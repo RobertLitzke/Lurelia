@@ -1,0 +1,12 @@
+{
+  "name": "race_drift_3",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "A drift charged all the way.",
+  "color": [214, 40, 46],
+  "pop": {"slot": "drift", "scale": 0.8, "secs": 0.35},
+  "tint": {"alpha": 0.24, "secs": 0.35},
+  "view": {"fov": -0.015, "secs": 0.3},
+  "sound": {"chime": "tick", "gain": 0.6, "pitch": 1.5},
+  "rumble": 0.35
+}

@@ -237,35 +237,59 @@ struct GradeU {
 // direction holding the sine of the skyline's elevation, then a last layer
 // holding how much of the sky the cell can see.
 @group(0) @binding(18) var horizonmap: texture_2d_array<f32>;
-@group(0) @binding(19) var<storage, read> lamplist: array<Lamp>;
+// The lamps, after a grid of 8 m squares round the camera listing which
+// reach each (render/lamps.rs `Grid`, whose sizes these are).
+struct LampBuf {
+    head: vec4<i32>,               // the first square's x and z, how many lamps are wide
+    cells: array<u32, 4096>,       // each square's start in `index` * 256 + its count
+    index: array<u32, 32768>,
+    list: array<Lamp>,
+};
+@group(0) @binding(19) var<storage, read> lampbuf: LampBuf;
 
 // What the lamps near this point add to it. Distance falls off smoothly to
 // nothing at the reach, and a surface facing away still takes a little, so a
 // wall under a lamp is dim rather than black ("wrap" lighting, which stands
 // in for the bounce this engine does not trace).
+fn one_lamp(i: u32, world: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
+    let l = lampbuf.list[i];
+    let d = l.pos.xyz - world;
+    let dist = length(d);
+    if (dist >= l.pos.w) {
+        return vec3<f32>(0.0);
+    }
+    let k = 1.0 - dist / l.pos.w;
+    let fall = k * k;
+    let ndl = dot(n, d / max(dist, 1e-4));
+    // Half-Lambert: 1 straight at the lamp, 0.25 at right angles, a
+    // little under 0 behind.
+    let wrap = max(ndl * 0.5 + 0.5, 0.0);
+    // A spot lights only inside its cone, fading over its outer edge.
+    var cone = 1.0;
+    if (l.dir.w > -1.5) {
+        let c = dot(-d / max(dist, 1e-4), l.dir.xyz);
+        cone = smoothstep(l.dir.w, mix(l.dir.w, 1.0, 0.35), c);
+    }
+    return l.color.rgb * (l.color.w * fall * wrap * wrap * cone);
+}
+
 fn lamp_light(world: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
     var acc = vec3<f32>(0.0);
-    let count = u32(g.lamps.x);
+    if (g.lamps.x < 0.5) {
+        return acc;
+    }
+    for (var i = 0u; i < u32(lampbuf.head.z); i = i + 1u) {
+        acc = acc + one_lamp(i, world, n);
+    }
+    let c = vec2<i32>(floor(world.xz / 8.0)) - lampbuf.head.xy;
+    if (any(c < vec2<i32>(0)) || any(c >= vec2<i32>(64))) {
+        return acc;
+    }
+    let cell = lampbuf.cells[u32(c.y * 64 + c.x)];
+    let start = cell >> 8u;
+    let count = cell & 255u;
     for (var i = 0u; i < count; i = i + 1u) {
-        let l = lamplist[i];
-        let d = l.pos.xyz - world;
-        let dist = length(d);
-        if (dist >= l.pos.w) {
-            continue;
-        }
-        let k = 1.0 - dist / l.pos.w;
-        let fall = k * k;
-        let ndl = dot(n, d / max(dist, 1e-4));
-        // Half-Lambert: 1 straight at the lamp, 0.25 at right angles, a
-        // little under 0 behind.
-        let wrap = max(ndl * 0.5 + 0.5, 0.0);
-        // A spot lights only inside its cone, fading over its outer edge.
-        var cone = 1.0;
-        if (l.dir.w > -1.5) {
-            let c = dot(-d / max(dist, 1e-4), l.dir.xyz);
-            cone = smoothstep(l.dir.w, mix(l.dir.w, 1.0, 0.35), c);
-        }
-        acc = acc + l.color.rgb * (l.color.w * fall * wrap * wrap * cone);
+        acc = acc + one_lamp(lampbuf.index[start + i], world, n);
     }
     return acc;
 }

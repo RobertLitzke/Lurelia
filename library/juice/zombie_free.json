@@ -1,0 +1,10 @@
+{
+  "name": "zombie_free",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "Out of their hands: the view, pulled about and closed in while held, springs back.",
+  "view": {"fov": 0.06, "secs": 0.5},
+  "rush": {"blur": 0.2, "secs": 0.4},
+  "sound": {"chime": "snap", "gain": 0.5},
+  "rumble": 0.3
+}

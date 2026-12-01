@@ -265,7 +265,8 @@ impl Watch {
                 emit(Noise::ear(Kind::Hit { head: sh.mark_head }, 0.7));
             }
             if now.kill > was.kill + 1e-4 {
-                emit(Noise::ear(Kind::Kill, 0.8));
+                // Quieter among zombies, where there are so many of them.
+                emit(Noise::ear(Kind::Kill, if sh.zed.is_some() { 0.3 } else { 0.8 }));
             }
         }
         self.me = Some(now);

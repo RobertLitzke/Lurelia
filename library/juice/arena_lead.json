@@ -1,0 +1,9 @@
+{
+  "name": "arena_lead",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "The player, or their side, took the lead.",
+  "color": [255, 215, 95],
+  "say": {"lane": "banner", "size": 2.2, "hold_s": 1.5, "priority": 1, "expire_s": 2.0, "style": "arena_hot"},
+  "sound": {"chime": "best", "gain": 0.4}
+}

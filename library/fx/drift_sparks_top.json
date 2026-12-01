@@ -2,7 +2,7 @@
   "name": "drift_sparks_top",
   "version": 1,
   "introduced_by": "kart_race",
-  "notes": "Sparks off a drifting kart's back wheels once the drift has charged the full boost (fx/hooks.rs `drift`).",
+  "notes": "Sparks off a drifting kart's back wheels once the drift has charged the full boost (fx/hooks.rs `drift`). The colour here is only a fallback: the code gives it the kart's own colour, greyer at the lower levels (vehicle/draw.rs `drift_colour`).",
   "shape": "streak",
   "count": [2, 4],
   "speed": [2.0, 4.5],
@@ -11,6 +11,6 @@
   "size": [0.012, 0.006],
   "gravity": 6.0,
   "drag": 0.8,
-  "color": [255, 110, 230],
-  "glow": 3.0
+  "color": [214, 40, 46],
+  "glow": 5.0
 }

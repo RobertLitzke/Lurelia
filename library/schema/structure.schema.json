@@ -31,6 +31,17 @@
       ],
       "default": null
     },
+    "beacon": {
+      "description": "A lighthouse's turning lamp (world/glow.rs).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BeaconDef"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "decays": {
       "description": "Whether it weathers with the age it is placed at (parts decay, loose\npieces fall, moss grows). False for natural features: rock, logs.",
       "type": "boolean",
@@ -149,6 +160,62 @@
           "type": "string",
           "const": "bed"
         }
+      ]
+    },
+    "BeaconDef": {
+      "description": "A lamp whose beams turn about it after dark.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "description": "The lamp's place in the structure, voxels.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "maxItems": 3,
+          "minItems": 3
+        },
+        "beams": {
+          "description": "How many beams, evenly round it.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "colour": {
+          "description": "Its colour, sRGB bytes.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "maxItems": 3,
+          "minItems": 3
+        },
+        "dip": {
+          "description": "How far each beam falls for each metre out.",
+          "type": "number",
+          "format": "float",
+          "default": 0.0
+        },
+        "period_s": {
+          "description": "Seconds a whole turn takes.",
+          "type": "number",
+          "format": "float"
+        },
+        "reach": {
+          "description": "How far the light on the land and water reaches, metres. The beam\nitself is drawn as far.",
+          "type": "number",
+          "format": "float"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "at",
+        "colour",
+        "reach",
+        "period_s",
+        "beams"
       ]
     },
     "MatRef": {

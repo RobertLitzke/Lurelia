@@ -1,0 +1,14 @@
+{
+  "name": "race_slammed",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "A rival slammed into the player: as race_slam, with orange on the side it came from in place of the ring.",
+  "color": [255, 120, 50],
+  "say": {"size": 1.8, "hold_s": 0.9, "priority": 2, "style": "race_alert"},
+  "tint": {"alpha": 0.35, "secs": 0.4, "toward": true},
+  "view": {"fov": -0.04, "roll_deg": 1.6, "shake": 0.2, "attack": 0.015, "secs": 0.5},
+  "rush": {"fringe": 0.9, "attack": 0.01, "secs": 0.35},
+  "hush": {"depth": 0.5, "attack": 0.02, "secs": 0.35},
+  "sound": {"chime": "deep", "gain": 0.8},
+  "rumble": 1.0
+}

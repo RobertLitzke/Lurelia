@@ -2,7 +2,7 @@
   "name": "drift_smoke_1",
   "version": 1,
   "introduced_by": "kart_race",
-  "notes": "Tyre smoke off a drifting kart once its drift has charged the first level of boost: fuller and tinted blue (fx/hooks.rs `drift`).",
+  "notes": "Tyre smoke off a drifting kart once its drift has charged the first level of boost: fuller, with a tint of the kart's colour (fx/hooks.rs `drift`). The colour here is only a fallback: the code gives it the kart's own colour, greyer at the lower levels (vehicle/draw.rs `drift_colour`).",
   "shape": "puff",
   "count": [1, 1],
   "speed": [0.4, 1.2],
@@ -13,7 +13,7 @@
   "gravity": -0.4,
   "drag": 2.4,
   "wind": 0.8,
-  "color": [170, 205, 255],
+  "color": [208, 147, 149],
   "alpha": 0.38,
   "near_fade": 0.6
 }

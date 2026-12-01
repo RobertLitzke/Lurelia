@@ -1,0 +1,14 @@
+{
+  "name": "arena",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "The arena's own: cold light on heavy type, stamped down.",
+  "face": "arena",
+  "fill": [[170, 255, 255], [28, 112, 255]],
+  "outline": [8, 10, 52],
+  "width": 0.075,
+  "shadow": [206, 30, 200],
+  "depth": [0.045, 0.07],
+  "enter": "slam",
+  "shine_s": 1.8
+}

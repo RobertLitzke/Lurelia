@@ -1,0 +1,10 @@
+{
+  "name": "glass_ear_cap",
+  "version": 1,
+  "introduced_by": "bonebight",
+  "notes": "The dark honey-brown upper side and edge of a glass-ear's shelf, barely lit from below.",
+  "like": "glass_ear_amber",
+  "glow": 0.12,
+  "texture": {"base": [140, 84, 44], "alt": [176, 116, 66], "calm": {"base": [144, 88, 48], "alt": [178, 120, 70]}},
+  "casts": null
+}

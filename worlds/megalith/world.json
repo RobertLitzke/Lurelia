@@ -1,5 +1,6 @@
 {
   "name": "megalith",
+  "blurb": "A chalk canyon and the caves under it, on open steppe, with a flag at each end.",
   "size_m": 256,
   "height_m": 96,
   "sea_level_m": 2.0,

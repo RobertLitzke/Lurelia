@@ -1,0 +1,9 @@
+{
+  "name": "race_repaired",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "A wrench picked up.",
+  "color": [100, 255, 130],
+  "say": {"size": 1.6, "hold_s": 1.0, "style": "race_go"},
+  "tint": {"alpha": 0.16, "secs": 0.5}
+}

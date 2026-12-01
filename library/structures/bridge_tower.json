@@ -17,7 +17,7 @@
     "floor": "city_flags",
     "red": "falu_red",
     "white": "kite_cloth_white",
-    "gilt": "star_gold"
+    "gilt": "gold_leaf"
   },
   "ops": [
     {"op": "box", "from": [4, 0, 4], "to": [44, 84, 48], "mat": "wall", "part": "wall"},

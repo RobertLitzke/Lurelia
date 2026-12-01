@@ -1,0 +1,11 @@
+{
+  "name": "arena_won",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "The match is won. The board under it says by how much.",
+  "color": [255, 220, 110],
+  "say": {"lane": "banner", "size": 3.8, "hold_s": 6.0, "priority": 8, "clears": true, "style": "arena_win"},
+  "confetti": {"count": 160, "secs": 5.0},
+  "sound": {"chime": "fanfare", "gain": 0.7},
+  "rumble": 0.4
+}

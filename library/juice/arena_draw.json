@@ -1,0 +1,9 @@
+{
+  "name": "arena_draw",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "The match ended level.",
+  "color": [235, 230, 215],
+  "say": {"lane": "banner", "size": 3.4, "hold_s": 6.0, "priority": 8, "clears": true, "style": "arena_loss"},
+  "sound": {"chime": "up", "gain": 0.5, "pitch": 0.8}
+}

@@ -23,6 +23,8 @@ cargo run --release
 
 The first build takes about a minute; later builds take 5 to 20 seconds.
 
+To play on a TV through Sunshine and Moonlight, see docs/STREAMING.md.
+
 The game opens on the title screen (borderless fullscreen, or a maximized
 window with fullscreen off): CONTINUE (the world you were last in, as you left
 it), PLAY, settings, controls, or quit. PLAY is the one screen
@@ -85,10 +87,10 @@ On an RTX 3060 at 1080p, 4x costs about 1.0 ms of frame time over off. 2x is
 not offered: it measured no cheaper than 4x on a 3060 and looks worse, and a
 settings file that says 2 shows as 4. `--msaa 2` still takes it,
 for comparing. The in-game
-keys G, T, B, F3, F6 and F11 change the same settings. Flags such as `--style`,
+keys G, T, B, F3, F6, F11 and \ change the same settings. Flags such as `--style`,
 `--no-shadows`, `--blocky`, `--view`, `--msaa` and `--vsync` override them for the run
 (and are saved if a setting changes). Headless, `--show-menu` with
-`title|settings|worlds|loading|pause|race-courses|race-karts|race` draws a menu screen into `--screenshot`
+`title|settings|juice|worlds|loading|pause|race-courses|race-karts|race` draws a menu screen into `--screenshot`
 (`--rivals N` and `--laps N` set a race's field for a headless `--ride race`),
 `--edit NAME` draws the EDIT page over its studio (see "The EDIT page"),
 and `--show-menu look`, `look-light`,
@@ -144,6 +146,7 @@ sound device) at 0.16.0 for the same reason: 0.17 and later depend on
 | F7 | The LOOK page: the light, the colour ramps and the grade (see "The LOOK page") |
 | F8 | The EDIT page: a creature or plant in a studio, with its library entry beside it (see "The EDIT page") |
 | H or F1 / F3 | Help / stats overlay. Its last line names what the crosshair is on: a creature or find, else the material, its id, distance and voxel, and `IN <name>` when that voxel belongs to a library structure |
+| \ | Juice (announcements, effects and feedback) on or off for the game you are playing; SETTINGS, JUICE has a level for each kind (docs/JUICE.md) |
 | F6 | Debug minimap: the ground 320 m round you in the map colours, north up |
 | ` (backquote) | Animal debug view on or off. P, I, O, `.` and `,` below work only while it is on; off closes the map, lets the pinned animal go and lets the animals run again |
 | P | Ecology map: the whole world with every animal as a dot coloured by what it is doing (calm, alert, fleeing, hunting, display), the spawn and drop rings round you, and a legend |
@@ -230,7 +233,7 @@ third less gravity for the length of that jump, which is a noticeably longer,
 floatier arc. Landing clears it.
 
 Going fast enough (upwards of 13 m/s, and more so sprinting), thin streaks run outward at the rim of the view (post.wgsl, driven by
-`Camera::streaks`), on top of the radial blur. They
+`Juice::ease`, docs/JUICE.md), on top of the radial blur. They
 lighten a dark view and darken a bright one, relative to the pixel under them
 and blended between the two, so they show against sky as well as ground
 without laying a navy smudge over bright sunset cloud at the rim.
@@ -534,22 +537,26 @@ between matches (`wants_world_clean`).
 
 Rows of pickups stand across the road on the straights, each one you can
 see before you reach it: the shooter's ammunition for a weapon, the blue
-breastplate for a shield, a green cross for a wrench, a lit blob for a boost
-or overdrive. Steer for the one you want. Which stands where is fixed by the
-row, nothing random, the same whatever your place. With nothing carried you
+breastplate for a shield, a green cross for a wrench, an orange diamond for a
+boost, three yellow ones stacked for overdrive. Steer for the one you want.
+Which stands where is random, rolled again each time a taken one comes back
+(2.4 s later). The odds go by the race place of the next kart to reach it:
+rockets, boosts and overdrive are likelier for karts further back, but any
+item can come up for anyone. With nothing carried you
 take it into the slot bottom left; carrying something, you drive through and
 leave it for the next kart. A wrench mends 5% of your damage at once. The
 left mouse button uses what you carry. The weapons are the shooter's, retuned for karts: a machine gun
 along the nose that bends onto a kart near its line, a guided rocket that
-follows where you look or a kart near the middle of the view, goo and a block
-dropped behind, and a disc up the road that bounces off the edge of the track
+follows where you look or locks onto a kart near where it is aimed, goo and a
+block (in your kart's colour) dropped behind, and a disc up the road that bounces off the edge of the track
 wall or no wall. A heavy hit (a rocket, a disc, goo) spins a kart out for a
 second; machine-gun rounds slow it and a burst spins it; a block slows it.
 Hits also do damage, which stays for the race: a damaged kart's top speed
 and drive are down by the damage, up to 15% at the most, and a rocket does
 about 2% (the bar under the slot). Goo goes off in a green puff when a kart
 touches it. The rest: a boost, a shield (a blue bubble round the kart,
-flickering as it runs out) that turns every hit for ten seconds, and
+flickering as it runs out) that turns every hit for ten seconds and lets you
+run into animals without slowing, and
 overdrive, six seconds faster with nothing able to spin you, and any kart
 you touch spun out. With nothing carried, Shift is a short
 boost that takes eight seconds to come back. `KART_ARMS=all` gives every
@@ -558,10 +565,33 @@ kart every weapon, refilled, with 1 to 5 picking yours, for trying them out
 rocket out of the back, the disc back down the road), and Alt held looks
 behind, and fires behind too. The right mouse button uses the item as the
 left does, except that goo and a block are thrown ahead rather than dropped
-behind (W is the throttle, so the keys can't say ahead). Every number the
-items go by, from how long a shield lasts to the order the pickups come
-round in, is the `items` block of `library/games/race.json`. Karts are drawn 1.3 times the size of their
+behind (W is the throttle, so the keys can't say ahead). Carrying a rocket,
+amber brackets mark the kart it would lock onto if you fired now (within 12
+degrees of its aim and 90 m); once fired they turn red until it lands. Every
+number the items go by, such as how long a shield lasts, is in the `items`
+block of `library/games/race.json`, except how often each pickup comes up
+(`Item::odds`). A boost, a boost pad and a drift's boost also raise your top
+speed by 5% on top of the usual boost (`vehicle/mod.rs` `FAST_TOP`). On a jump of more than 1.2
+seconds, a kart turns its nose to the slope it will land on, whatever keys are
+held, and sticks to it when it lands (`Vehicle::nose_for`, `stick_to`). Karts are drawn 1.3 times the size of their
 physics, and are that much bigger to hit; they handle as before.
+
+Running into someone costs little (`src/vehicle/touch.rs`). A spun-out kart
+slides, since its tyres hardly grip. Drive into it, or into any kart going
+much slower than you, and it is pushed off to one side while you keep most
+of your speed. It gets little speed from it, so ramming a kart
+you have shot doesn't undo the hit. In other hits from behind, the kart
+behind loses less than the one in front gains. How big a hit feels is
+how fast the karts close times how square it is: straight into a tail or the
+middle of a side counts in full, and a clipped corner or a rub along the side
+hardly at all. Over 6 m/s of that is a slam, with a thud, sparks and (juice)
+the view punching in, all growing with it. The kart that takes it is drawn
+hopping, but doesn't really leave the road, and its own first-person view
+stays level. A kart going
+over 7 m/s sends any animal it hits tumbling through the air, unharmed, and
+loses up to a tenth of its speed, once however many it hits together. Karts
+behind pass under the animal while it is up. Rivals hit animals too
+(`Game::shove_animals`, `src/creatures/tossed.rs`).
 
 The rivals are a third a little faster (2% more top speed and drive), a
 third a little slower (3% less), dealt afresh each race, the rest as their
@@ -2410,13 +2440,26 @@ the moment one puts a roof on: a roofed room is pitch black.
 A lamp is a point light a world places with the `lamp` chronicle event: a
 position, a reach and a strength. It casts no shadow of its own and is not
 touched by the sky map, so it is the only thing that lights an interior.
-`Game::prepare_frame` sends the nearest 64 to the camera and the scene shader
-loops over them (`src/render/lamps.rs`, `lamp_light` in `common.wgsl`), with
-a half-Lambert falloff so a wall under a lamp is dim rather than black.
+`Game::prepare_frame` sends the nearest 1024 to the camera with a grid of 8 m
+squares listing which lamps reach each, so a pixel loops over only the few near
+it (`src/render/lamps.rs`, `lamp_light` in `common.wgsl`), with a half-Lambert
+falloff so a wall under a lamp is dim rather than black.
 
 A lamp is light and nothing else. The fitting it hangs from is voxels in
 whatever structure holds it, and giving that fitting a material with `glow`
 is what makes the lamp itself look lit.
+
+Most night light needs no `lamp` event. A material with `casts` (candles,
+lanterns, lit windows, glass-ears; library/README.md) lights its surroundings
+after dark wherever a placed structure holds it: `src/world/glow.rs` finds
+those voxels when the world is built and leaves one light for each cluster,
+skipping any within 3 m of a `lamp` event's and any building that has stood
+empty 30 years. Lights lit only after dark fade in between 210 and 150 m.
+Flames waver, and the ones with a `halo` glow in the air, more in mist. A
+structure with a `beacon` (`lighthouse`, `gannet_light`) turns a beam over the
+land and water, seen from 3 km off; an abandoned one is dark. City-kit
+buildings (Rib Town, Vila Azul) are not placed structures, so their windows
+throw no light yet.
 
 ## Platforms
 
@@ -2631,13 +2674,20 @@ cargo run --release -- --map shots/map.png
 event did, the points of interest, every built structure with its position,
 peaks, a height table every 64 m and biome shares (with `VG_PROBE=x,z,step`
 set it adds a close-up height grid round that point); `--map` draws biomes,
-rivers, structures, buried items and the spawn from above.
+rivers, streets, buried items and the spawn from above, with the roofs of town
+buildings and structures and the decks of walkways in their own shapes and
+colours (`src/world/atlas.rs`). A built structure under 3 pixels across, or a
+natural one under 12 m, stays a dot, and a biome that colours its water tints
+the sea. `VG_MAP_PX` sets the image's width (1024); the world's size in metres
+is full resolution.
 
 Voxels are a byte, so only 238 library materials fit in one world. The
 library as a whole may hold more: each world gets its own ids at load
 (`Library::assign_ids`). The materials a world reaches (`worldload::reach`:
-any name in its world.json and chronicle.json, then in the biomes, plants and
-structures those name) keep the id their file asks for, materials without an
+any name in its world.json and chronicle.json, then in the plants, structures
+and its own biomes those name; a biome is read with its `like` parents merged
+in, so a list a child replaces reaches nothing, and another world's biome
+never counts) keep the id their file asks for, materials without an
 `id` take free ones, room is kept for the grain copies of the world's woods,
 and whatever is left goes to the rest. Saves name materials, not ids, so this
 is safe; the renderer re-uploads its material map when a world installs new
@@ -3292,8 +3342,9 @@ ash north-east of it and hot springs on its west flank.
 
 Cascadelle, the city, is a `mesa` island in the mere (capped in
 `city_flags`). Four stone bridges in the Charles Bridge manner cross to the
-shores, each a chain of `bridge_bay` arches (pier, arch, parapets, a saint
-over each pier) hung at deck height, with a gothic `bridge_tower` at the
+shores, each a chain of `bridge_bay` arches (pier, arch, parapets, and over each
+pier a pair of robed dinosaur saints, a long-neck and a horned one, with plain
+gold details and no Christian symbols) hung at deck height, with a gothic `bridge_tower` at the
 shore end and a `sauropod_gate` at the island end. The city is a radial `village` of Venetian
 palazzi, canal houses, mansard blocks and wedge, trapezoid, crescent,
 L-shaped and narrow infill buildings, the Rotunda and a campanile. The
@@ -3445,8 +3496,9 @@ so Rib Town, a `town` event of about 440 buildings on the `bonebight` city kit
 (cedar shingle over bone footings), fills the lane, the ground under the
 bows and between the ribs, and spills past both ends of the cage and down to
 the harbour: a cove (`subside`) with a quay and breakwater of bone blocks
-(`earthwork` with `mat`), a pier, boats, a fish house and net shed. Its `hang`
-key puts 42 clusters of glowing glass-ear fungi under the ribs. A second,
+(`earthwork` with `mat`), a pier, boats, a fish house and net shed. Its `colony`
+key puts about 75 colonies of glass-ear shelf fungi, each amber or teal and lighting the ground below at night, on the overhanging outer
+faces of the ribs. The ferry line's marker buoys (`pg_buoy`) are platforms that float. A second,
 toothed skeleton lies from the shore dunes up into the Plain; titan teeth and
 loose vertebrae (`bb_vertebra`, `_b`) lie scattered in the dunes. Vila Azul is
 a dense walled maze `town` of about 145 buildings on the `vila_azul` kit, a
@@ -3457,17 +3509,25 @@ as landmarks, a windmill on the headland and a wayside chapel on the coast road,
 Frondwell, an `atoll` in basalt whose regions carry a prefix (`regions`) so
 its cold-water biomes (`fw_kelp`, `fw_wall`, `fw_flat`, `fw_lagoon`,
 `fw_islet`) claim them and the tropical reef biomes stay out of the world: a
-base capsule south of the ring joined by `pelagos_walk` trusses to three rim
-capsules, and Station Calypso alone on the north-east rim inside a `bloom`,
-where `fw_pale` turns the kelp and rock to glass growth. The chain ferry (a
+base station south of the ring joined by `pelagos_walk` trusses to three rim
+stations, and Station Calypso alone on the north-east rim inside a `bloom`,
+where `fw_pale` turns the kelp and rock to glass growth. The stations are
+steel hulls 19 to 23 m across and 34 to 37 m high, written by
+`tools/pelagos_stations.py`: nine storeys of rooms round a hall with two
+stairs, a roof deck, and outside galleries where the walkways land. Two more
+`bloom`s, at Calypso and at the white-crusted pale islet 45 m south-east of
+it, are strong enough for `fw_pale_milk` and `fw_pale_water`, whose `water`
+colours stain the sea between them milk-white (they take both of the world's
+alternate water colours). The chain ferry (a
 platform drawn as `bb_ferry_skiff`, floating with the tide) runs straight from
-Vila Azul's quay to the base, and fifteen drift-bells ride the tide in the
+Vila Azul's quay to the steps of the base's stage, and fifteen drift-bells ride the tide in the
 pens off the bight and the quay. In the north-west the temple on Kagami Pond
 stands in a dense redwood and spruce wood, all its buildings on the north
-shore, koi in the pond, reached only by a footpath that fades out. The Lessa's
+shore (the lake's `keep_islands` holds its level above the outlet's cut, and
+`bank_slope` gives it gentle banks), koi in the pond, reached only by a footpath that fades out. The Lessa's
 easternmost channel is the salmon run, a knee-deep riffle (`shallow` on the
-watercourse) where `black_bear_fisher` comes down to fish (`fish` display)
-for `spawning_salmon`; the driftwood graveyard heaps giant logs along the
+watercourse) where the `bear`, common there through its biome's
+`spawn_chance`, comes down to fish (`fish` display) for `spawning_salmon`; the driftwood graveyard heaps giant logs along the
 marsh shore. Wolves range the spruce hollows and the Plain's edge and a cougar the
 temple wood, so the elk and deer herds are hunted (`--eco-soak` holds steady
 over twenty game days). Smaller finds: a schooner wreck on the bay floor below
@@ -3482,9 +3542,9 @@ cedar shingle, bone block, marrow crystal, glass-ear fungus, the outpost's
 1970s paints (`pg_*`), raked gravel and temple timber; plants `momiji`,
 `hydrangea`, `pale_kelp`; kits `pelagos_walk`, `oyster_walk`, `va_street`;
 the structures named above with the prefixes `bb_`, `va_`, `pg_`, `tm_` and
-`drift_bell`; creatures `black_bear_fisher`, `spawning_salmon` and four for
+`drift_bell`; creatures `spawning_salmon` and four for
 Frondwell's water. Engine: platforms drawn as structures, `floats`, the
-`tide` trigger and `absolute` heights; watercourse `shallow`; ribcage `hang`
+`tide` trigger and `absolute` heights; watercourse `shallow`; ribcage `colony`
 and `open_under`; atoll `regions`; kite `up`; the `fish` display. Anomalies: the marrow-crystal that drives the
 ferry, the drift-bells that lift with the tide, and the pale spreading from
 the black glass under Calypso.
@@ -3616,7 +3676,7 @@ cargo run --release -- --headless --screenshot shot.png --stats stats.json
   biome and how well each plant's ground suits it, and exits. Run it under
   `VG_PLANTS=v1` and `VG_PLANTS=v2` to compare the two placements
   (docs/PLANTS.md).
-- The animal debug view (notes/ANIMAL_SIM_PLAN.md) headless: `--eco-map creatures`
+- The animal debug view headless: `--eco-map creatures`
   draws the ecology map in the shot, `--eco-pin NAME` pins the nearest walker
   whose species has NAME in it (`nearest` for any), and `--eco-dump FILE`
   writes one JSON line of every animal each `--eco-every` seconds (default
@@ -3629,7 +3689,7 @@ cargo run --release -- --headless --screenshot shot.png --stats stats.json
   heatmap under the animals, and `fit` and `border` show how well the plants
   suit their ground and which crossed a biome border; in the game `[` and `]`
   step through the layers while the map is open.
-- The world survey (notes/WORLD_SURVEY_PLAN.md, `src/world/survey/`): every world
+- The world survey (`src/world/survey/`): every world
   that can be explored ships a `survey.bin` of 4 m grids (passability, water,
   forage, cover, roofs, openness, rise, built-up, underfoot, lamplight, roads).
   Its key hashes the built world and the survey code, so a stale file is

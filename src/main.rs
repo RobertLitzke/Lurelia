@@ -16,6 +16,7 @@ mod games;
 mod inherit;
 mod input;
 mod items;
+mod juice;
 mod launch;
 mod library;
 mod lookpage;
@@ -178,6 +179,11 @@ pub(crate) fn new_game(args: &Args) -> Result<Game, String> {
         show_stats: true,
         minimap: false,
         drive_chase: args.drive_chase.unwrap_or(crate::game::Settings::default().drive_chase),
+        juice: match (args.no_juice, args.juice_extras) {
+            (true, _) => juice::Settings::off(),
+            (_, true) => juice::Settings::default().with_extras(),
+            _ => juice::Settings::default(),
+        },
     };
     let mut game = Game::new(args.save_dir.clone(), args.view, args.threads, args.fresh || args.headless, chosen, settings)?;
     // The material blocks for this world's materials, painted here on the
@@ -340,6 +346,10 @@ enum Screen {
     Settings {
         back: Back,
     },
+    /// SETTINGS, its JUICE page.
+    Juice {
+        back: Back,
+    },
     /// The race's own launch screens (racemenu.rs): `step` 0 the course
     /// cards, 1 the kart cards, 2 the race's options and GO.
     Race {
@@ -376,7 +386,7 @@ impl Screen {
     fn over_world(&self) -> bool {
         match self {
             Screen::Playing | Screen::Paused => true,
-            Screen::Launch { back, .. } | Screen::Race { back, .. } | Screen::Settings { back } | Screen::Look { back, .. } | Screen::Edit { back, .. } | Screen::Help { back } => *back != Back::Title,
+            Screen::Launch { back, .. } | Screen::Race { back, .. } | Screen::Settings { back } | Screen::Juice { back } | Screen::Look { back, .. } | Screen::Edit { back, .. } | Screen::Help { back } => *back != Back::Title,
             Screen::Title | Screen::Loading => false,
         }
     }
@@ -436,13 +446,6 @@ fn merge(k: &MoveInput, p: &MoveInput) -> MoveInput {
     }
 }
 
-/// How many frames the swapchain may queue ahead of the display. Under vsync
-/// each queued frame is another refresh between moving the mouse and seeing
-/// it, and the GPU frame is a few milliseconds, so one is enough. Without
-/// vsync it needs three: with two, mailbox frames on the RTX 3060 at 60 Hz
-/// came in uneven pairs and averaged 120 to 190 fps; with three they ran an
-/// even 260 (field route, 1080p, shadows on).
-/// `VOXEL_FRAME_LATENCY=N` overrides it for comparisons.
 /// The key that steps along a row of cards: Some(true) for the next card
 /// (D, S, right, down), Some(false) for the one before (A, W, left, up).
 fn row_step(code: KeyCode) -> Option<bool> {
@@ -453,6 +456,13 @@ fn row_step(code: KeyCode) -> Option<bool> {
     }
 }
 
+/// How many frames the swapchain may queue ahead of the display. Under vsync
+/// each queued frame is another refresh between moving the mouse and seeing
+/// it, and the GPU frame is a few milliseconds, so one is enough. Without
+/// vsync it needs three: with two, mailbox frames on the RTX 3060 at 60 Hz
+/// came in uneven pairs and averaged 120 to 190 fps; with three they ran an
+/// even 260 (field route, 1080p, shadows on).
+/// `VOXEL_FRAME_LATENCY=N` overrides it for comparisons.
 fn frame_latency(mode: wgpu::PresentMode) -> u32 {
     if let Some(n) = std::env::var("VOXEL_FRAME_LATENCY").ok().and_then(|v| v.parse().ok()) {
         return n;
@@ -464,13 +474,19 @@ fn frame_latency(mode: wgpu::PresentMode) -> u32 {
     }
 }
 
+/// How frames reach the display. With vsync off, immediate comes before
+/// mailbox: mailbox never tears, but it swaps at a refresh and can make the
+/// loop wait for a free image, which ties the frame rate to the display's.
+/// Immediate doesn't wait for a refresh, and can tear.
+/// `VOXEL_PRESENT=mailbox` puts mailbox first for comparisons.
 fn present_mode(modes: &[wgpu::PresentMode], vsync: bool) -> wgpu::PresentMode {
+    use wgpu::PresentMode::{Immediate, Mailbox};
+    let mailbox = std::env::var("VOXEL_PRESENT").is_ok_and(|v| v == "mailbox");
+    let order = if mailbox { [Mailbox, Immediate] } else { [Immediate, Mailbox] };
     if vsync {
         wgpu::PresentMode::Fifo
-    } else if modes.contains(&wgpu::PresentMode::Mailbox) {
-        wgpu::PresentMode::Mailbox
-    } else if modes.contains(&wgpu::PresentMode::Immediate) {
-        wgpu::PresentMode::Immediate
+    } else if let Some(&m) = order.iter().find(|m| modes.contains(m)) {
+        m
     } else {
         wgpu::PresentMode::Fifo
     }
@@ -548,7 +564,7 @@ impl Running {
             }
             Setting::View | Setting::Msaa => {}
             Setting::Sound | Setting::Volume | Setting::Ambience | Setting::Effects | Setting::Wildlife | Setting::Music => self.sound.set_levels(p.sound),
-            Setting::Style | Setting::Shadows | Setting::Slopes | Setting::Creatures | Setting::Stats => {
+            Setting::Style | Setting::Shadows | Setting::Slopes | Setting::Creatures | Setting::Stats | Setting::Juice(_) | Setting::JuiceLevel(_) | Setting::DamageNumbers | Setting::SlowMotion => {
                 if let Some(g) = &mut self.game {
                     let resmooth = g.settings.slopes != p.settings.slopes;
                     g.settings = p.settings;
@@ -700,6 +716,7 @@ impl Running {
                 menu::launch_items(&self.prefs.last, here.as_deref())
             }
             Screen::Settings { .. } => menu::settings_items(&self.prefs, self.game.is_some(), self.renderer.msaa()),
+            Screen::Juice { .. } => menu::juice_items(&self.prefs.settings.juice),
             Screen::Look { page, pick, .. } => match pick {
                 Some(code) => {
                     let g = self.renderer.grade_of(self.style_now());
@@ -754,7 +771,7 @@ impl Running {
         match &self.screen {
             Screen::Title => Back::Title,
             Screen::Playing => Back::Playing,
-            Screen::Launch { back, .. } | Screen::Race { back, .. } | Screen::Settings { back } | Screen::Look { back, .. } | Screen::Edit { back, .. } | Screen::Help { back } => *back,
+            Screen::Launch { back, .. } | Screen::Race { back, .. } | Screen::Settings { back } | Screen::Juice { back } | Screen::Look { back, .. } | Screen::Edit { back, .. } | Screen::Help { back } => *back,
             _ => Back::Paused,
         }
     }
@@ -798,6 +815,12 @@ impl Running {
             }
             Screen::Paused => Screen::Playing,
             Screen::Title => return,
+            // The JUICE page closes onto its own line.
+            Screen::Juice { back } => {
+                self.set_screen(Screen::Settings { back: *back });
+                self.menu.at = self.items().iter().position(|i| i.choice == Choice::Juice).unwrap_or(0);
+                return;
+            }
             // The race's steps back out one at a time, each onto what was
             // picked on it.
             Screen::Race { back, step } if *step > 0 => {
@@ -1094,6 +1117,7 @@ impl Running {
                 }
             }
             Choice::Settings => self.set_screen(Screen::Settings { back }),
+            Choice::Juice => self.set_screen(Screen::Juice { back }),
             Choice::Controls => self.set_screen(Screen::Help { back }),
             Choice::Quit => self.quit = true,
             Choice::Resume => self.set_screen(Screen::Playing),
@@ -1635,7 +1659,7 @@ impl Running {
     fn pad_frame(&mut self, args: &Args, dt: f32) {
         use pad::*;
         let playing = self.screen == Screen::Playing;
-        let kick = self.game.as_mut().map_or(0.0, |g| std::mem::take(&mut g.ride.rumble));
+        let kick = self.game.as_mut().map_or(0.0, |g| std::mem::take(&mut g.ride.rumble).max(g.juice.take_rumble()));
         let Some(s) = self.pad.poll(dt) else {
             self.pad_input = MoveInput::default();
             self.pad_fire = (false, false);
@@ -1645,6 +1669,11 @@ impl Running {
         // game to the pad until a key or mouse button is pressed.
         if s.pressed != 0 || s.left.length() > 0.3 || s.right.length() > 0.3 || s.rt > 0.3 || s.lt > 0.3 {
             self.pad_on = true;
+        }
+        // Without focus the game is silent, and there is no mouse at the far
+        // end of a stream to click on it: any button brings it back.
+        if args.stream && !self.focused && s.pressed != 0 {
+            self.window.focus_window();
         }
         self.pad.rumble(kick, playing && self.focused && self.pad_on, dt);
         if !playing {
@@ -1909,6 +1938,7 @@ impl Running {
             }
             Action::Stats => g.settings.show_stats = !g.settings.show_stats,
             Action::Minimap => g.settings.minimap = !g.settings.minimap,
+            Action::Juice => g.toggle_juice(),
             Action::Look => self.set_screen(Screen::Look {
                 page: 0,
                 pick: None,
@@ -1940,7 +1970,7 @@ impl Running {
             // Held actions returned above.
             Action::Forward | Action::Back | Action::Left | Action::Right | Action::Jump | Action::Sprint | Action::Down | Action::Hook | Action::LookAround => {}
         }
-        if matches!(a, Action::Shadows | Action::Slopes | Action::Style | Action::Stats | Action::Minimap) {
+        if matches!(a, Action::Shadows | Action::Slopes | Action::Style | Action::Stats | Action::Minimap | Action::Juice) {
             self.prefs_from_game(args);
         }
     }
@@ -2154,6 +2184,9 @@ impl Running {
             }
             Screen::Settings { .. } => {
                 menu::draw_menu(&mut self.hud, &mut self.menu, "SETTINGS", &items, "Left and right, or a click, to change", place, w, h);
+            }
+            Screen::Juice { .. } => {
+                menu::draw_menu(&mut self.hud, &mut self.menu, "JUICE", &items, menu::JUICE_FOOT, place, w, h);
             }
             Screen::Look { page, pick, .. } => {
                 let (page, pick) = (*page, *pick);
@@ -2480,7 +2513,8 @@ impl Running {
                 (sound::Heard::default(), [0.0, -1.0])
             }
         };
-        self.sound.update(heard, facing, duck);
+        let loud = self.game.as_ref().map_or(1.0, |g| g.loudness());
+        self.sound.update(heard, facing, duck * loud);
         if self.hearing && in_world {
             let s = (h / 1080.0).max(0.6) * 15.0;
             let mut y = h * 0.18;
@@ -2587,7 +2621,11 @@ impl ApplicationHandler for App {
             .with_inner_size(winit::dpi::PhysicalSize::new(a.size.0, a.size.1))
             .with_maximized(true)
             .with_visible(false);
-        if prefs.fullscreen {
+        // Sunshine captures the primary monitor unless told otherwise. These
+        // two leave the prefs alone, so a stream doesn't change the saved ones.
+        if a.stream {
+            attrs = attrs.with_fullscreen(Some(Fullscreen::Borderless(el.primary_monitor())));
+        } else if prefs.fullscreen {
             attrs = attrs.with_fullscreen(Some(Fullscreen::Borderless(None)));
         }
         let window = Arc::new(el.create_window(attrs).expect("window"));
@@ -2596,7 +2634,7 @@ impl ApplicationHandler for App {
         let gpu = Gpu::new(instance, Some(&surface));
         let caps = surface.get_capabilities(&gpu.adapter);
         let format = caps.formats.iter().copied().find(|f| f.is_srgb()).unwrap_or(caps.formats[0]);
-        let present = present_mode(&caps.present_modes, prefs.vsync);
+        let present = present_mode(&caps.present_modes, prefs.vsync || a.stream);
         let size = window.inner_size();
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
@@ -2689,6 +2727,10 @@ impl ApplicationHandler for App {
         // window gets no redraw events) and only then show it.
         run.frame(&self.args);
         run.window.set_visible(true);
+        if self.args.stream {
+            // Started by a service, it can open behind what is on the desktop.
+            run.window.focus_window();
+        }
         self.run = Some(run);
     }
 

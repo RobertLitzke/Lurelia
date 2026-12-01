@@ -88,6 +88,42 @@ pub enum Pick {
     Weapon,
 }
 
+/// The juice layer's own sounds (src/juice), by the names its recipes
+/// (`library/juice/`) give them.
+#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Chime {
+    /// A short click with a note in it: something charged a step.
+    Tick,
+    /// Air let go: a boost fired.
+    Boost,
+    /// A crack of air: a slipstream catching.
+    Snap,
+    /// Two notes up, and two down.
+    Up,
+    Down,
+    /// Four notes up: something worth stopping for.
+    Best,
+    /// An engine missing.
+    Sputter,
+    /// A hard, low warning note.
+    Warn,
+    /// A struck glass ring.
+    Ring,
+    /// Something soft and heavy struck.
+    Thud,
+    /// A round turned by a plate, and one that went in clean.
+    Plink,
+    Snick,
+    /// A heartbeat: two low beats.
+    Heart,
+    /// A match won, and one lost.
+    Fanfare,
+    Fall,
+    /// A long low drop.
+    Deep,
+}
+
 /// Something that happened, for the effects bus.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind {
@@ -131,6 +167,8 @@ pub enum Kind {
     Death,
     /// A bot hit, and a bot down.
     Clank,
+    /// Two karts slamming together, or a kart into an animal.
+    Slam,
     Shutdown,
     Pickup(Pick),
     /// A bot picked something up, off to one side.
@@ -164,6 +202,11 @@ pub enum Kind {
     Lap(bool),
     /// Home: the race finished.
     Finish,
+    /// A horde setting off somewhere out there: many voices at once. The
+    /// player needs it to know which way one is coming from, so it is not a
+    /// `Chime`.
+    Horde,
+    Chime(Chime),
     /// An animal's call (sound/call.rs), on the wildlife bus: what kind, the
     /// caller's size (1 as the kind is made), the seed that makes it this
     /// call, and the species (an index into `Entities::species`, or
@@ -292,6 +335,7 @@ pub fn loudness_of(k: Kind) -> f32 {
     match k {
         Kind::Shot(r) => loudness(r),
         Kind::Burst(r) => 2.0 * (r / 3.0).clamp(0.4, 2.0).sqrt(),
+        Kind::Slam => 1.7,
         _ => 1.0,
     }
 }
@@ -666,6 +710,21 @@ fn recipe(k: Kind) -> Recipe {
         Hurt(_) => r(&[low(260.0, 1.0, 0.12), tone(120.0, 55.0, 0.06, 0.8, 0.1), band(900.0, 1.0, 0.2, 0.04)], 0.2),
         Death => r(&[tone(220.0, 55.0, 0.5, 0.8, 0.45), low(300.0, 0.8, 0.35), later(low(150.0, 0.5, 0.4), 0.1)], 0.8),
         Clank => r(&[band(1100.0, 8.0, 1.0, 0.09), band(2300.0, 6.0, 0.5, 0.06), band(3000.0, 1.0, 0.4, 0.008)], 0.4),
+        // A helmet-to-helmet hit: a hard front, a body blow dropping almost
+        // out of hearing, a boom under it, and a crunch just after.
+        Slam => g(
+            &[
+                pulse(5.0, 1.4),
+                crack(1500.0, 0.7, 0.005),
+                tone(140.0, 38.0, 0.09, 1.3, 0.2),
+                boom(70.0, 6.0, 0.22),
+                low(420.0, 1.1, 0.07),
+                later(band(900.0, 1.2, 0.5, 0.06), 0.015),
+                later(band(2100.0, 2.5, 0.25, 0.08), 0.03),
+            ],
+            0.35,
+            1.5,
+        ),
         Beep(false) => r(&[tone(660.0, 660.0, 0.0, 0.45, 0.16)], 0.05),
         Beep(true) => r(&[tone(1320.0, 1320.0, 0.0, 0.5, 0.45), tone(660.0, 660.0, 0.0, 0.2, 0.3)], 0.1),
         Lap(false) => r(&[tone(784.0, 784.0, 0.0, 0.4, 0.14), later(tone(1047.0, 1047.0, 0.0, 0.4, 0.3), 0.09)], 0.2),
@@ -686,6 +745,66 @@ fn recipe(k: Kind) -> Recipe {
                 later(tone(523.0, 523.0, 0.0, 0.25, 0.6), 0.3),
             ],
             0.4,
+        ),
+        Chime(self::Chime::Tick) => r(&[tone(880.0, 880.0, 0.0, 0.35, 0.07), band(3200.0, 3.0, 0.3, 0.012)], 0.05),
+        Chime(self::Chime::Boost) => r(&[swept(band(500.0, 1.2, 0.8, 0.35), 2600.0, 0.18), tone(110.0, 60.0, 0.1, 0.6, 0.16)], 0.2),
+        Chime(self::Chime::Snap) => r(&[high(2600.0, 0.5, 0.02), later(swept(band(1800.0, 1.0, 0.5, 0.2), 500.0, 0.15), 0.01)], 0.15),
+        Chime(self::Chime::Up) => r(&[tone(740.0, 740.0, 0.0, 0.35, 0.08), later(tone(1109.0, 1109.0, 0.0, 0.35, 0.16), 0.07)], 0.15),
+        Chime(self::Chime::Down) => r(&[tone(554.0, 554.0, 0.0, 0.3, 0.08), later(tone(370.0, 370.0, 0.0, 0.3, 0.16), 0.07)], 0.15),
+        Chime(self::Chime::Best) => r(
+            &[
+                tone(784.0, 784.0, 0.0, 0.3, 0.1),
+                later(tone(988.0, 988.0, 0.0, 0.3, 0.1), 0.07),
+                later(tone(1175.0, 1175.0, 0.0, 0.3, 0.1), 0.14),
+                later(tone(1568.0, 1568.0, 0.0, 0.35, 0.4), 0.21),
+            ],
+            0.3,
+        ),
+        Chime(self::Chime::Sputter) => r(
+            &[
+                from(tone(90.0, 55.0, 0.08, 0.5, 0.07), Src::Saw),
+                later(from(tone(75.0, 45.0, 0.08, 0.5, 0.07), Src::Saw), 0.14),
+                later(from(tone(60.0, 38.0, 0.1, 0.5, 0.12), Src::Saw), 0.3),
+                low(400.0, 0.4, 0.2),
+            ],
+            0.1,
+        ),
+        Chime(self::Chime::Warn) => r(&[from(tone(440.0, 440.0, 0.0, 0.22, 0.09), Src::Square), tone(220.0, 220.0, 0.0, 0.3, 0.1)], 0.05),
+        Chime(self::Chime::Ring) => r(&[tone(1760.0, 1760.0, 0.0, 0.35, 0.4), tone(2637.0, 2637.0, 0.0, 0.2, 0.25), band(4200.0, 3.0, 0.3, 0.02)], 0.3),
+        Chime(self::Chime::Thud) => r(&[tone(150.0, 60.0, 0.05, 0.7, 0.09), low(500.0, 0.7, 0.05), band(1300.0, 2.0, 0.2, 0.02)], 0.05),
+        Chime(self::Chime::Plink) => r(&[tone(2100.0, 1900.0, 0.02, 0.3, 0.08), band(4600.0, 5.0, 0.4, 0.03)], 0.1),
+        Chime(self::Chime::Snick) => r(&[band(3400.0, 2.0, 0.7, 0.02), later(tone(1800.0, 900.0, 0.03, 0.4, 0.05), 0.01)], 0.05),
+        Chime(self::Chime::Heart) => r(&[tone(62.0, 42.0, 0.08, 1.0, 0.11), later(tone(54.0, 38.0, 0.08, 0.8, 0.13), 0.17)], 0.05),
+        Chime(self::Chime::Fanfare) => r(
+            &[
+                tone(523.0, 523.0, 0.0, 0.3, 0.16),
+                later(tone(659.0, 659.0, 0.0, 0.3, 0.16), 0.12),
+                later(tone(784.0, 784.0, 0.0, 0.35, 0.7), 0.24),
+                later(tone(1047.0, 1047.0, 0.0, 0.35, 0.9), 0.36),
+                later(tone(262.0, 262.0, 0.0, 0.3, 0.9), 0.36),
+            ],
+            0.4,
+        ),
+        Chime(self::Chime::Fall) => r(
+            &[
+                tone(392.0, 392.0, 0.0, 0.3, 0.2),
+                later(tone(330.0, 330.0, 0.0, 0.3, 0.2), 0.18),
+                later(tone(262.0, 247.0, 0.4, 0.35, 0.8), 0.36),
+                later(tone(131.0, 123.0, 0.4, 0.3, 0.8), 0.36),
+            ],
+            0.4,
+        ),
+        Chime(self::Chime::Deep) => r(&[tone(95.0, 32.0, 0.35, 0.9, 0.5), slow(low(220.0, 0.6, 0.5), 0.05)], 0.2),
+        Horde => r(
+            &[
+                slow(from(tone(170.0, 115.0, 0.7, 0.35, 0.9), Src::Saw), 0.3),
+                later(slow(from(tone(215.0, 140.0, 0.6, 0.3, 0.8), Src::Saw), 0.25), 0.22),
+                later(slow(from(tone(140.0, 95.0, 0.8, 0.35, 1.0), Src::Saw), 0.35), 0.5),
+                slow(band(700.0, 1.4, 1.0, 0.9), 0.3),
+                later(slow(band(950.0, 1.6, 0.8, 0.8), 0.25), 0.4),
+                slow(low(260.0, 0.8, 1.0), 0.3),
+            ],
+            0.9,
         ),
         Shutdown => r(
             &[

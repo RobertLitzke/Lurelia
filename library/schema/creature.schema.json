@@ -281,7 +281,7 @@
         },
         "spawn_chance": {
           "default": 1.0,
-          "description": "Chance, each half-second check while its biome wants one, that a\nmissing one turns up. Below 1 makes a creature rare (whales).",
+          "description": "Chance, each half-second check while its biome wants one, that a\nmissing one turns up. Below 1 makes a creature rare (whales). A\nbiome's entry for it can say otherwise (`CreatureUse`).",
           "format": "float",
           "type": "number"
         },
@@ -645,7 +645,7 @@
         },
         "food": {
           "default": null,
-          "description": "What it carries in its bill or mouth while the display says so: a\ncollectible's name (`acorn`) or a creature's (`lizard`), drawn there\nsmall. Its model is built in every world this creature is in.",
+          "description": "What it carries in its bill or mouth while the display says so: a\ncollectible's name (`acorn`) or a creature's (`lizard`), drawn there\nsmall. Its model is built in every world this creature is in, unless\nthe display's `local` param is 1 (`food_local`).",
           "type": [
             "string",
             "null"

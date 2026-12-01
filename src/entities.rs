@@ -382,6 +382,9 @@ impl Entities {
         }
         crate::creatures::roost::rise(world, dt);
         circle::update(world, species, &terrain, dt, threat, &mut stats, &mut self.cues);
+        // Last of what moves them: an animal a kart has sent into the air
+        // is where it was sent, wherever its mover put it.
+        crate::creatures::tossed::update(world, store, dt);
         self.pathing = stats;
         birds::animate(world, species, dt, models);
         let now = crate::creatures::voice::Now {
@@ -556,6 +559,8 @@ impl Entities {
                 spawn::dissolved(appear.map(|a| self.clock - a.0), d, spawn::reach(&self.species[c.species], models).1)
             });
             let first = out.len();
+            let tossed = self.world.get::<&crate::creatures::tossed::Tossed>(e).ok().map(|t| t.rot(alpha));
+            let middle = Vec3::new(p.x, p.y + m.height * scale * 0.5, p.z);
             if let Some(rig) = skeleton.or(m.rig.as_ref()) {
                 // Rigged creatures draw one instance per part (src/anim).
                 let pose = match anim {
@@ -573,6 +578,9 @@ impl Entities {
                     i.glow[0] = gain;
                     i.fade[0] = gone;
                 });
+                if let Some(by) = tossed {
+                    crate::creatures::tossed::turned(&mut out[first..], by, middle);
+                }
                 let food = self.world.get::<&crate::creatures::display::Show>(e).ok().filter(|s| s.out.held).and_then(|s| s.food);
                 if let (Some(f), false) = (food, skeleton.is_some()) {
                     let mouth = at + Quat::from_rotation_y(yaw) * mouth_at(rig, &fk, m.voxel * scale * head, m.height * scale);
@@ -593,6 +601,9 @@ impl Entities {
                     fade: [gone, 0.0, 0.0, 0.0],
                 },
             ));
+            if let Some(by) = tossed {
+                crate::creatures::tossed::turned(&mut out[first..], by, middle);
+            }
         }
         out.sort_by_key(|(m, _)| *m);
     }

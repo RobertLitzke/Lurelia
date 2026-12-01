@@ -452,5 +452,6 @@
     {"op": "box", "from": [23, 18, 8], "to": [26, 19, 9], "mat": "tower", "part": "wall"},
     {"op": "box", "from": [24, 19, 8], "to": [25, 20, 9], "mat": "tower", "part": "wall"},
     {"op": "box", "from": [24, 16, 8], "to": [25, 18, 9], "mat": "trim", "part": "timber"}
-  ]
+  ],
+  "beacon": {"at": [24.5, 124, 24.5], "colour": [255, 236, 196], "reach": 320, "period_s": 16, "beams": 2, "dip": 0.06}
 }

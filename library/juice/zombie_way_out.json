@@ -1,0 +1,11 @@
+{
+  "name": "zombie_way_out",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "The way out is open.",
+  "color": [150, 255, 165],
+  "say": {"lane": "banner", "size": 3.4, "hold_s": 3.6, "priority": 8, "expire_s": 6.0, "style": "horror_out"},
+  "tint": {"alpha": 0.35, "secs": 1.4},
+  "sound": {"chime": "best", "gain": 0.6},
+  "rumble": 0.4
+}

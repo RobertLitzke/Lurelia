@@ -1,0 +1,11 @@
+{
+  "name": "race_bogged",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "The throttle held too soon: the engine bogs and the view sags.",
+  "color": [170, 170, 175],
+  "say": {"lane": "banner", "size": 3.4, "hold_s": 1.2, "priority": 5, "style": "race_alert"},
+  "view": {"fov": -0.07, "attack": 0.12, "secs": 0.8},
+  "sound": {"chime": "sputter", "gain": 0.8},
+  "rumble": 0.4
+}

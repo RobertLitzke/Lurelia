@@ -543,9 +543,9 @@ pub fn world_creatures(
             continue;
         }
         let sp = &species[s];
-        if sp.beh.spawn_chance < 1.0 && rng.unit() >= sp.beh.spawn_chance {
-            continue;
-        }
+        // One roll a check, held against the chance in whichever biome each
+        // try lands in.
+        let luck = rng.unit();
         let mover = sp.verb().mover;
         let whale = mover == Mover::Breach;
         let large = sp.large(models);
@@ -584,9 +584,7 @@ pub fn world_creatures(
             };
             let r = lo + rng.unit() * (hi - lo);
             let (x, z) = (player.x + dir.x * r, player.z + dir.z * r);
-            let i = f.idx(x, z);
-            let lists = land.lib.biomes[f.biome[i] as usize].creatures.iter().any(|c| c.creature == sp.name);
-            if !lists {
+            if chance_at(land, x, z, sp).is_none_or(|c| luck >= c) {
                 continue;
             }
             let group = sp.beh.group.clone().unwrap_or_default();
@@ -662,16 +660,14 @@ fn far_band(
             continue;
         }
         let sp = &species[s];
-        if sp.beh.spawn_chance < 1.0 && rng.unit() >= sp.beh.spawn_chance {
-            continue;
-        }
+        let luck = rng.unit();
         for _ in 0..4 {
             // Across the view (`in_view`'s 75 degrees either side).
             let a = ahead + (rng.unit() - 0.5) * 2.6;
             let (lo, hi) = far_band_m(sp, models);
             let r = lo + rng.unit() * (hi - lo);
             let (x, z) = (player.x + a.cos() * r, player.z + a.sin() * r);
-            if !land.lib.biomes[f.biome[f.idx(x, z)] as usize].creatures.iter().any(|c| c.creature == sp.name) {
+            if chance_at(land, x, z, sp).is_none_or(|c| luck >= c) {
                 continue;
             }
             let group = sp.beh.group.clone().unwrap_or_default();
@@ -830,6 +826,19 @@ pub(crate) fn biome_pick<'a>(land: &'a Land, x: f32, z: f32, name: &str) -> Opti
     let f = &land.f;
     let b = &land.lib.biomes[f.biome[f.idx(x, z)] as usize];
     b.creatures.iter().find(|c| c.creature == name)?.morph.as_ref()
+}
+
+/// The chance each check that a missing one of `sp` turns up at (x, z), in
+/// the biome there. None where the biome doesn't list it.
+fn chance_at(land: &Land, x: f32, z: f32, sp: &Species) -> Option<f32> {
+    let f = &land.f;
+    chance_in(&land.lib.biomes[f.biome[f.idx(x, z)] as usize].creatures, &sp.name, sp.beh.spawn_chance)
+}
+
+/// The chance a biome's `list` gives creature `name`: its entry's own, or
+/// the creature's (`own`). None when it isn't listed.
+fn chance_in(list: &[crate::library::CreatureUse], name: &str, own: f32) -> Option<f32> {
+    list.iter().find(|c| c.creature == name).map(|c| c.spawn_chance.unwrap_or(own))
 }
 
 /// A group's size for the dev hook: the smallest group the species keeps.
@@ -1242,6 +1251,16 @@ mod tests {
     use super::*;
     use crate::library::{Coat as LibCoat, MorphPick, Paint};
     use crate::variety::Morph;
+
+    #[test]
+    fn a_biome_sets_how_rare_an_animal_is_in_it() {
+        let list: Vec<crate::library::CreatureUse> =
+            serde_json::from_str(r#"[{"creature": "pteranodon", "count": 1, "spawn_chance": 0.0005}, {"creature": "bear", "count": 1}, {"creature": "wren", "count": 3}]"#).unwrap();
+        assert_eq!(chance_in(&list, "pteranodon", 1.0), Some(0.0005), "the biome's over the animal's");
+        assert_eq!(chance_in(&list, "bear", 0.00133), Some(0.00133), "the animal's where the biome has none");
+        assert_eq!(chance_in(&list, "wren", 1.0), Some(1.0));
+        assert_eq!(chance_in(&list, "elk", 1.0), None, "not listed, never set down");
+    }
 
     #[test]
     fn newcomers_dissolve_in_and_far_ones_out() {

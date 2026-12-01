@@ -59,13 +59,17 @@ pub struct Skeleton {
     /// Ribcage only: the ribs' radius at the head, metres.
     #[serde(default)]
     rib_radius: Option<f32>,
-    /// Ribcage only: a structure hung under the low outward bow of the ribs,
-    /// its anchor voxel on the bone's underside and its front facing out
-    /// (Bonebight's glass-ear fungi).
+    /// Ribcage only: structures that grow in colonies on the overhanging
+    /// outer face of the ribs, smallest first (Bonebight's glass-ear
+    /// shelves). Each piece is set with its anchor voxel just under the
+    /// bone's own surface, so draw it round its anchor: half is buried.
     #[serde(default)]
-    hang: Option<String>,
+    colony: Vec<String>,
+    /// Ribcage only: slot swaps for `colony`; each colony takes one.
+    #[serde(default)]
+    colony_slots: Vec<crate::util::FxHashMap<String, String>>,
     /// Ribcage only: the chance each of three spots up each rib's lower bow
-    /// carries `hang`.
+    /// carries a `colony`.
     #[serde(default = "default_hang_share")]
     hang_share: f32,
     /// Ribcage only: take only the ground round each rib's root, not the

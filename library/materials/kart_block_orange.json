@@ -1,0 +1,10 @@
+{
+  "name": "kart_block_orange",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "A block dropped by the orange kart in a race (src/vehicle/draw.rs KART_BLOCKS), in its body colour. It glows a little, so the colour reads at night.",
+  "crisp": true,
+  "glow": 0.2,
+  "surface": "rock",
+  "texture": {"pattern": "noise", "base": [240, 120, 30], "alt": [211, 105, 26], "scale": 4, "contrast": 0.25}
+}

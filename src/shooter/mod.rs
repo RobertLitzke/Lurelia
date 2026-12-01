@@ -14,6 +14,7 @@
 //! player in it at all.
 
 pub mod corpse;
+mod feats;
 pub mod flag;
 pub mod gibs;
 pub(crate) mod hold;
@@ -65,10 +66,9 @@ const CLIMB_MAX: f32 = 14.0;
 pub(crate) const MARK_S: f32 = 0.3;
 /// Seconds the killing-blow marker stays on the crosshair.
 pub(crate) const KILL_MARK_S: f32 = 0.5;
-/// Seconds the kill banner is up, and the most apart two kills may be to
-/// count toward the same streak (DOUBLE KILL and on).
-pub(crate) const BANNER_S: f32 = 1.6;
-const STREAK_S: f32 = 3.0;
+/// Under this share of their health the player is badly hurt, as far as
+/// `Feel::hurt` goes.
+const BADLY_HURT: f32 = 0.35;
 /// Seconds a line of the kill feed is shown for.
 const FEED_S: f32 = 3.5;
 /// How many times the nav graph is rebuilt while the world streams in, and
@@ -140,11 +140,11 @@ pub struct Shooter {
     pub(crate) mark_head: bool,
     /// Seconds left of the killing-blow marker.
     pub(crate) mark_kill: f32,
-    /// The kill banner above the crosshair: who, the streak it is part of,
-    /// and seconds since it went up.
-    pub(crate) banner: Option<(String, u32, f32)>,
-    /// Kills in the current streak and seconds since the last of them.
-    streak: (u32, f32),
+    /// What the player is told of the fight (feats.rs).
+    pub(crate) feats: feats::Feats,
+    /// Where the player was last step and the way they faced, for the HUD's
+    /// pointers.
+    pub(crate) me_at: (Vec3, f32),
     /// Chunks of bodies lying about (gibs.rs): what a blast broke a bot
     /// into, and the pieces shot off a corpse. Seconds since they came off,
     /// and seconds before they are cleared away.
@@ -220,9 +220,6 @@ pub struct Shooter {
     pub(crate) flag_news: Vec<flag::Event>,
     /// Every flag event of the match, for the headless report.
     pub(crate) flag_log: Vec<(f32, flag::Event)>,
-    /// The alerts across the top of the screen: what, in whose colour, and
-    /// seconds since it went up (hud.rs). Newest last; one shows at a time.
-    pub(crate) alerts: Vec<(String, [f32; 4], f32)>,
     /// Each side's planner (`brain::team`), which fills `orders`.
     pub(crate) team_brains: [brain::team::TeamBrain; 2],
     /// Role changes under test, per side (`brain::Order::tweaks`).
@@ -339,8 +336,8 @@ impl Shooter {
             mark_size: 0.0,
             mark_head: false,
             mark_kill: 0.0,
-            banner: None,
-            streak: (0, 0.0),
+            feats: feats::Feats::fresh(),
+            me_at: (home.0, home.1),
             gibs: Vec::new(),
             corpses: Vec::new(),
             boost: None,
@@ -373,7 +370,6 @@ impl Shooter {
             flags: flag::Flags::default(),
             flag_news: Vec::new(),
             flag_log: Vec::new(),
-            alerts: Vec::new(),
             team_brains: Default::default(),
             tweaks: [0; 2],
             died_at: Vec::new(),
@@ -1078,14 +1074,6 @@ impl Shooter {
         }
     }
 
-    /// The player just killed fighter `who`: the killing-blow marker, and
-    /// the banner over the crosshair with the streak it is part of.
-    fn killed_one(&mut self, who: usize) {
-        self.mark_kill = KILL_MARK_S;
-        self.streak = if self.streak.0 > 0 && self.streak.1 < STREAK_S { (self.streak.0 + 1, 0.0) } else { (1, 0.0) };
-        self.banner = Some((self.name_of(who), self.streak.0, 0.0));
-    }
-
     /// Bot `i` has just been killed: sparks fly off its chest lamps, and if a
     /// burst did it the body comes apart, lamps and all. Done here, at the
     /// moment of death, because the pose it died in is the one the pieces
@@ -1220,6 +1208,11 @@ impl Shooter {
             self.break_lamps(who - 1, fling, blast);
         }
         let respawn = self.rules.respawn_s;
+        let credited = by != who && !self.teammates(who, by);
+        self.tell_down(who, by, at, credited, blast);
+        if credited && by == 0 {
+            self.tell_saved(who);
+        }
         self.zombie_down(who);
         if self.died_at.len() <= who {
             self.died_at.resize(who + 1, f32::NEG_INFINITY);
@@ -1251,7 +1244,7 @@ impl Shooter {
                 self.say(line);
             }
             if by == 0 {
-                self.killed_one(who);
+                self.mark_kill = KILL_MARK_S;
             }
         } else {
             if who == 0 {
@@ -1282,7 +1275,7 @@ impl Shooter {
         self.feed.clear();
         self.combat.clear();
         self.flags.reset();
-        self.alerts.clear();
+        self.feats = feats::Feats::fresh();
         self.flag_log.clear();
         for who in 0..=self.bots.len() {
             self.come_back(who, player, store);
@@ -1607,6 +1600,7 @@ impl Shooter {
             let dps = hurt_at(store, player.pos, player.body.half_w);
             if dps > 0.0 {
                 self.me.score.scalded += dps * dt;
+                self.feats.hurt(dps * dt / self.me.full_health.max(1.0), None);
                 if self.me.take(dps * dt) {
                     self.me.score.scald_deaths += 1;
                     fallen.push(0);
@@ -1842,10 +1836,9 @@ impl Shooter {
         };
         self.say(line);
         if let Some(a) = alert {
-            self.alerts.push((a, round::TEAM_INK[ink as usize], 0.0));
-            while self.alerts.len() > 3 {
-                self.alerts.remove(0);
-            }
+            let [r, g, b, _] = round::TEAM_INK[ink as usize];
+            let captured = matches!(e, Captured { .. });
+            self.feats.tell(crate::juice::ArenaMoment::Flag { text: a, ink: [r, g, b], captured });
         }
     }
 
@@ -1918,6 +1911,10 @@ impl Shooter {
                 self.mark_size = if fresh { size } else { self.mark_size.max(size) };
                 self.mark_head = h.head || (!fresh && self.mark_head);
                 self.mark = MARK_S + 0.15 * size;
+                if let Some(b) = self.bots.get(h.who - 1).filter(|b| b.fighter.alive()) {
+                    let (at, armour) = (b.pos() + Vec3::Y * b.height(), b.fighter.armour > 0.0);
+                    self.feats.tell(crate::juice::FightMoment::Hit { who: h.who, at, damage: h.damage, head: h.head, armour });
+                }
             }
             // What landed on somebody else, credited to whoever fired it.
             // This is the one number that says whether the aim model is
@@ -1946,7 +1943,12 @@ impl Shooter {
                     f.blame = Some((h.by, crate::brain::BLAME_S));
                 }
             }
+            self.feats.head = h.head;
             let killed = if h.who == 0 {
+                if self.me.alive() {
+                    let from = if h.by == 0 { None } else { self.bots.get(h.by - 1).map(|b| b.pos()) };
+                    self.feats.hurt(h.damage / self.me.full_health.max(1.0), from);
+                }
                 self.me.take(h.damage)
             } else {
                 self.bots.get_mut(h.who - 1).is_some_and(|b| {
@@ -1962,6 +1964,8 @@ impl Shooter {
                 self.down(h.who, h.by, player, h.fling, h.blast);
             }
         }
+        self.feats.head = false;
+        self.tell_blasts();
     }
 }
 
@@ -2070,6 +2074,8 @@ impl Activity for Shooter {
         self.now += dt;
         let (fire, alt) = self.held;
         let kills_before = self.combat.kills;
+        self.me_at = (player.pos, player.yaw);
+        self.feats.step(dt, self.zed.as_ref().map(|z| z.party), self.bots.iter().map(|b| b.body.body.on_ground || b.body.swimming));
 
         // --- the bots: think, move, shoot ---------------------------------
         self.settle_nav(store, player);
@@ -2214,17 +2220,6 @@ impl Activity for Shooter {
         }
         self.mark = (self.mark - dt).max(0.0);
         self.mark_kill = (self.mark_kill - dt).max(0.0);
-        self.streak.1 += dt;
-        for a in &mut self.alerts {
-            a.2 += dt;
-        }
-        self.alerts.retain(|a| a.2 < hud::ALERT_S);
-        if let Some((_, _, age)) = &mut self.banner {
-            *age += dt;
-            if *age > BANNER_S {
-                self.banner = None;
-            }
-        }
         // The dead and the pieces of them, until each is cleared away.
         self.gibs.retain(|g| g.1 > 0.0);
         for (age, left, g, _) in &mut self.gibs {
@@ -2255,6 +2250,7 @@ impl Activity for Shooter {
             };
             self.round.tick(dt, totals, &board, &sides);
         }
+        self.watch_match(&board);
         let mut keys = Actions {
             accept: std::mem::take(&mut self.again),
             ..Default::default()
@@ -2276,6 +2272,18 @@ impl Activity for Shooter {
 
     fn note(&mut self) -> Option<String> {
         self.note.take()
+    }
+
+    fn moments(&mut self) -> Vec<crate::juice::Moment> {
+        self.feats.take()
+    }
+
+    fn feel(&self, feel: &mut crate::juice::Feel) {
+        if self.alive() && !self.round.frozen() {
+            let whole = self.me.health / self.me.full_health.max(1.0);
+            feel.hurt = (1.0 - whole / BADLY_HURT).clamp(0.0, 1.0);
+            self.zombie_feel(feel);
+        }
     }
 
     fn shooter_mut(&mut self) -> Option<&mut Shooter> {
@@ -2444,6 +2452,9 @@ impl Activity for Shooter {
 
     fn instances(&self, player: &Player, alpha: f32, base: usize, models: &[Model], out: &mut Vec<(usize, Instance)>) {
         self.parked_instances(player, alpha, base, models, out);
+    }
+
+    fn held_instances(&self, player: &Player, alpha: f32, base: usize, models: &[Model], out: &mut Vec<(usize, Instance)>) {
         if !self.alive() {
             return;
         }
@@ -2532,10 +2543,10 @@ impl Activity for Shooter {
         self.flag_beacons(player, out);
     }
 
-    fn hud(&self, h: &mut Hud, w: f32, ht: f32, s: f32, _fov: f32) {
-        hud::draw(self, h, w, ht, s);
+    fn hud(&self, h: &mut Hud, pops: &crate::juice::Pops, w: f32, ht: f32, s: f32, _fov: f32) {
+        hud::draw(self, h, pops, w, ht, s);
         // Over everything, and only once the match is over.
-        self.round.draw(h, w, ht, s, &self.scores());
+        self.round.draw(h, pops, w, ht, s);
     }
 }
 
@@ -2956,8 +2967,15 @@ mod tests {
         run(&mut sh, &mut player, &store, 30, |_, _| {});
         sh.down(1, 0, &player, Vec3::new(4.0, 3.0, 0.0), true);
         assert!(sh.mark_kill > 0.0, "no killing-blow marker");
-        let (name, streak, _) = sh.banner.clone().expect("no banner");
-        assert_eq!((name, streak), (sh.bots[0].name.to_uppercase(), 1));
+        let kill = |sh: &mut Shooter| {
+            let found = sh.moments().into_iter().find_map(|m| match m {
+                crate::juice::Moment::Fight(crate::juice::FightMoment::Kill(k)) => Some(k),
+                _ => None,
+            });
+            found.expect("the kill was not told of")
+        };
+        let k = kill(&mut sh);
+        assert_eq!((k.name, k.streak), (sh.bots[0].name.to_uppercase(), 1));
         assert!(sh.corpses.is_empty(), "a blast kill left a whole corpse");
         let chunks = sh.gibs.first().map(|g| g.2.len()).expect("a blast kill left the body whole");
         assert_eq!(chunks, sh.avatar.body(0).rig.bones.len() + 2, "not every part came off");
@@ -2965,7 +2983,7 @@ mod tests {
         // player's own inside STREAK_S is a double.
         run(&mut sh, &mut player, &store, 30, |_, _| {});
         sh.down(2, 0, &player, Vec3::ZERO, false);
-        assert_eq!(sh.banner.as_ref().map(|b| b.1), Some(2), "the second kill was not a double");
+        assert_eq!(kill(&mut sh).streak, 2, "the second kill was not a double");
         assert_eq!(sh.gibs.len(), 1, "a kill with no blast broke the body up");
         assert_eq!(sh.corpses.len(), 1, "a kill with no blast left no corpse");
         // Back from the dead, with the chunks still lying where they fell:
@@ -2991,7 +3009,6 @@ mod tests {
             sh.gibs.iter().all(|g| g.0 <= life + STEP) && sh.corpses.iter().all(|c| c.age <= life + STEP),
             "something outlived its time"
         );
-        assert!(sh.banner.is_none(), "the banner never went away");
     }
 
     /// Two easy bots on a floor with the player in the open: they move, they
@@ -3342,7 +3359,11 @@ mod tests {
             player.pos = Vec3::new(-12.0, 2.0, 0.0);
             run(&mut sh, &mut player, &store, 2, |_, _| {});
             assert_eq!(sh.flags.carried_by(0), Some(0), "standing on cyan's stand did not take its flag");
-            assert!(sh.alerts.iter().any(|(a, _, _)| a == "YOU HAVE THE ENEMY FLAG"), "no alert: {:?}", sh.alerts);
+            let told = sh.moments();
+            assert!(
+                told.iter().any(|m| matches!(m, crate::juice::Moment::Arena(crate::juice::ArenaMoment::Flag { text, .. }) if text == "YOU HAVE THE ENEMY FLAG")),
+                "no alert: {told:?}"
+            );
             player.pos = Vec3::new(12.0, 2.0, 0.0);
             run(&mut sh, &mut player, &store, 2, |_, _| {});
             assert_eq!(sh.captures(), [0, k + 1]);
@@ -3394,14 +3415,15 @@ mod tests {
         run(&mut sh, &mut player, &store, 30, |_, _| {});
         let (w, h) = (1600.0, 900.0);
         let mut before = Hud::default();
-        hud::draw(&sh, &mut before, w, h, 2.0);
+        hud::draw(&sh, &mut before, &Default::default(), w, h, 2.0);
         player.pos = Vec3::new(-12.0, 2.0, 0.0);
         run(&mut sh, &mut player, &store, 2, |_, _| {});
         let mut during = Hud::default();
-        hud::draw(&sh, &mut during, w, h, 2.0);
+        hud::draw(&sh, &mut during, &Default::default(), w, h, 2.0);
         let border = |hd: &Hud| hd.items.iter().any(|it| it.rect[2] >= w - 1.0 && it.rect[3] < 20.0);
         assert!(!border(&before) && border(&during), "no border while carrying the flag");
-        assert!(during.items.len() > before.items.len() + 5, "the alert drew next to nothing");
+        let alert = |m: &crate::juice::Moment| matches!(m, crate::juice::Moment::Arena(crate::juice::ArenaMoment::Flag { .. }));
+        assert!(sh.moments().iter().any(alert), "the flag was taken and nothing was said of it");
         let marks = sh.marks(&player);
         assert!(marks.iter().any(|m| m.label.starts_with("HOME")), "no way home marked: {marks:?}");
         for it in &during.items {

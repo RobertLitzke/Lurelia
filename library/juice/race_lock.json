@@ -1,0 +1,9 @@
+{
+  "name": "race_lock",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "A rival's rocket has locked on the player.",
+  "color": [255, 90, 60],
+  "say": {"size": 2.0, "hold_s": 1.6, "priority": 6, "expire_s": 1.0, "style": "race_alert"},
+  "sound": {"chime": "warn", "gain": 0.5}
+}

@@ -1,0 +1,9 @@
+{
+  "name": "zombie_horde_beaten",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "The horde is down: a breath.",
+  "color": [190, 225, 185],
+  "say": {"size": 1.7, "hold_s": 1.8, "priority": 1, "style": "horror_safe"},
+  "tint": {"alpha": 0.12, "attack": 0.4, "secs": 1.8}
+}

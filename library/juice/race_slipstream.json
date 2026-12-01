@@ -1,0 +1,11 @@
+{
+  "name": "race_slipstream",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "The slipstream, charged, begins to pull. The streaks build as it charges.",
+  "color": [180, 230, 255],
+  "view": {"fov": 0.035, "secs": 0.5},
+  "rush": {"streaks": 0.5, "blur": 0.15, "secs": 0.5},
+  "sound": {"chime": "snap", "gain": 0.6},
+  "rumble": 0.2
+}

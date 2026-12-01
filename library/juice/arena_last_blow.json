@@ -1,0 +1,10 @@
+{
+  "name": "arena_last_blow",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "The kill or capture that ended the match. With slow motion on, the match runs on slowly for a moment before the board comes up.",
+  "view": {"fov": -0.05, "attack": 0.1, "secs": 0.5},
+  "slow": {"scale": 0.2, "secs": 1.6},
+  "sound": {"chime": "deep", "gain": 0.7},
+  "rumble": 0.5
+}

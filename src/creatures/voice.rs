@@ -18,7 +18,8 @@
 //!   display opens the jaw (the `call` display's howls, one per jaw).
 //!
 //! A call with `chorus` sets others of its species near it answering a
-//! second or few later; answers don't set off more answers. At most
+//! second or few later, if their own sex and age allow the call (a cow elk
+//! doesn't bugle back); answers don't set off more answers. At most
 //! `LIVE` calls sound at once, `PER_SPECIES` of any one species, so a herd
 //! of forty cows is not forty moos.
 //!
@@ -314,7 +315,8 @@ impl Voices {
             if o == e || cr.species != s || (ol.pos - look.pos).length() > reach || n >= 5 {
                 continue;
             }
-            if world.get::<&Age>(o).is_ok_and(|a| a.stage == Stage::Dead) {
+            let stage = world.get::<&Age>(o).map(|a| a.stage).unwrap_or(Stage::Adult);
+            if stage == Stage::Dead || !allowed(c, now, stage, world.get::<&Sex>(o).ok().map(|s| *s)) {
                 continue;
             }
             if rng.unit() < c.chorus {

@@ -229,8 +229,14 @@ Under vsync the swapchain now queues one frame, not two (`frame_latency` in
 main.rs; `VOXEL_FRAME_LATENCY=N` overrides it). Each queued frame is another
 refresh between moving the mouse and seeing it, and with the GPU frame at 3-6
 ms nothing is gained by queueing more. On redrock the worst loop waits went
-from 47 ms to 34 ms and the average stayed 60 fps. Without vsync it is still
-two.
+from 47 ms to 34 ms and the average stayed 60 fps. Without vsync it queues
+three.
+
+With vsync off the window presents in immediate mode, which can tear, and
+uses mailbox only where immediate isn't offered. Mailbox used to come first.
+In a game held at exactly 120 fps on a 60 Hz screen it is the suspected
+cause, not yet confirmed by a windowed comparison. `VOXEL_PRESENT=mailbox`
+puts mailbox first again to compare the two.
 
 ## Finding hitches in play
 

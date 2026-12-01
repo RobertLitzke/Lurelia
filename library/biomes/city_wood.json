@@ -30,7 +30,7 @@
     {"creature": "raccoon", "count": 3.3},
     {"creature": "skunk", "count": 1.1},
     {"creature": "bat", "count": 3.3},
-    {"creature": "great_horned_owl", "count": 1},
+    {"creature": "great_horned_owl", "count": 1, "spawn_chance": 0.0008},
     {"creature": "banana_slug", "count": 3.3}
   ]
 }

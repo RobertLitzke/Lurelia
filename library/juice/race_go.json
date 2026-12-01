@@ -1,0 +1,11 @@
+{
+  "name": "race_go",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "Away from the grid with no boost.",
+  "color": [115, 255, 140],
+  "say": {"lane": "banner", "size": 4.0, "hold_s": 0.8, "priority": 5, "style": "race_go"},
+  "tint": {"alpha": 0.25, "secs": 0.5},
+  "view": {"fov": 0.05, "secs": 0.6},
+  "rumble": 0.3
+}

@@ -86,6 +86,21 @@ pub fn flat_out_bend(s: &Spec, v: f32) -> f32 {
 /// turns as asked and never at the very edge.
 const MARGIN: f32 = 0.95;
 
+/// The share of `force` a kart pulls away with in reverse: twice a buggy's.
+pub const REVERSE: f32 = 1.2;
+
+/// The tallest step a kart's wheels roll up, metres: a voxel and a little
+/// over. Anything taller is a wall, which it slides along (`Body::collide`).
+pub const STEP: f32 = 0.3;
+
+/// Ground that rises more than this for each metre, over the `LOOK` metres
+/// ahead, is a bank to slide along: steeper than any road, banked or not.
+pub const STEEP: f32 = 0.7;
+pub const LOOK: f32 = 1.6;
+
+/// The share of their grip a spun-out kart's tyres have.
+pub const LOOSE: f32 = 0.2;
+
 /// How quickly the yaw rate follows what is asked, seconds.
 const YAW_TAU: f32 = 0.06;
 

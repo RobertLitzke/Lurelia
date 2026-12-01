@@ -156,8 +156,15 @@ pub trait Activity: Send {
     fn zoom(&self) -> f32 {
         1.0
     }
-    /// Its HUD; `fov` is the vertical field of view in radians.
-    fn hud(&self, _hud: &mut crate::render::hud::Hud, _w: f32, _h: f32, _s: f32, _fov: f32) {}
+    /// Its HUD; `fov` is the vertical field of view in radians, and `pops`
+    /// how the juice layer has its parts moving.
+    fn hud(&self, _hud: &mut crate::render::hud::Hud, _pops: &crate::juice::Pops, _w: f32, _h: f32, _s: f32, _fov: f32) {}
+    /// What happened since last asked, for the juice layer (src/juice).
+    fn moments(&mut self) -> Vec<crate::juice::Moment> {
+        Vec::new()
+    }
+    /// Add to how things feel now: the ride has filled in its part.
+    fn feel(&self, _feel: &mut crate::juice::Feel) {}
     /// Places in the world to mark on the HUD through walls: a dropped flag,
     /// a teammate carrying one. `Game` projects them, because it has the
     /// camera and the activity does not (`draw_marks`).
@@ -168,9 +175,13 @@ pub trait Activity: Send {
     fn overlay(&self, _player: &crate::player::Player, _out: &mut crate::render::overlay::Overlay) {}
     /// Models to draw this frame, as `(index, instance)`. `base` is where
     /// this activity's own models start in `models` (Game::add_ride_models
-    /// appends them). A gun held in the camera's frame goes here rather than
-    /// on the HUD, so it takes the light of the room it is in.
+    /// appends them). A gun in the player's hands is drawn this way too
+    /// (`held_instances`) rather than on the HUD, so it takes the light of
+    /// the room it is in.
     fn instances(&self, _player: &crate::player::Player, _alpha: f32, _base: usize, _models: &[crate::models::Model], _out: &mut Vec<(usize, crate::models::Instance)>) {}
+    /// What is held in the camera's frame, placed by the player's eye. `Game`
+    /// moves it with the view when the juice layer moves that.
+    fn held_instances(&self, _player: &crate::player::Player, _alpha: f32, _base: usize, _models: &[crate::models::Model], _out: &mut Vec<(usize, crate::models::Instance)>) {}
     /// The same while parked behind screenshot mode: what stands in the world
     /// (bots, pickups, flags), without anything held in the camera's frame.
     fn parked_instances(&self, _player: &crate::player::Player, _alpha: f32, _base: usize, _models: &[crate::models::Model], _out: &mut Vec<(usize, crate::models::Instance)>) {}
@@ -193,7 +204,7 @@ pub trait Activity: Send {
     }
     /// Calls `f` with each car the activity drives itself (a race's rivals),
     /// for their lights and their drift smoke.
-    fn each_race_kart(&self, _f: &mut dyn FnMut(&crate::vehicle::Vehicle)) {}
+    fn each_race_kart(&self, _f: &mut dyn FnMut(usize, &crate::vehicle::Vehicle)) {}
 
     /// The race, when this is one: `Game` hands it the ride after each
     /// fixed step, which the activity's context does not carry.

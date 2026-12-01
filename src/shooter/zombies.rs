@@ -1,4 +1,4 @@
-//! The zombie round (notes/ZOMBIES.md): the player and up to three bots
+//! The zombie round: the player and up to three bots
 //! cross an explore world in three legs, two to refuges and the last to an
 //! extraction, through zombies a director sends.
 //!
@@ -24,6 +24,7 @@
 use super::{new_fighter, stand, Shooter};
 use crate::brain::{self, companion::Companion, person, zombie, Bot, Goal, Order, Role};
 use crate::creatures::terrain::voxel_ground;
+use crate::juice::ZombieMoment;
 use crate::library::Library;
 use crate::player::Player;
 use crate::weapon_kit::KitDef;
@@ -136,6 +137,16 @@ const REFUGE_LEAVE_M: f32 = 25.0;
 const FINALE_S: (f32, f32) = (240.0, 120.0);
 /// Seconds between the finale's hordes.
 const FINALE_HORDE_S: f32 = 20.0;
+/// How loud a horde is as it sets off, 42 to 85 m away; how near one of it
+/// must be to be still about, and seconds with none that near to call it
+/// beaten.
+const HORDE_LOUD: f32 = 14.0;
+const HORDE_NEAR_M: f32 = 35.0;
+const HORDE_CLEAR_S: f32 = 3.0;
+/// A zombie after the player counts toward the danger from this near, more
+/// the nearer it is; this many right on top of them is all there is.
+const DANGER_M: f32 = 22.0;
+const DANGER_FULL: f32 = 4.0;
 /// The director's cycle, seconds: each phase lasts at least the first number
 /// and up to the second more. The round's first build-up and the one that
 /// starts each later leg have lengths of their own.
@@ -243,7 +254,7 @@ pub struct Leg {
     pub route: Vec<Vec3>,
 }
 
-/// The round's condition (notes/ZOMBIES.md "Round conditions"): the weather
+/// The round's condition: the weather
 /// and hour it is played in, and what that does to sight, sound and scent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Condition {
@@ -1167,8 +1178,18 @@ pub struct Run {
     pub culled: u32,
     /// The difficulty's share of the zombies (`CROWD`).
     crowd: f32,
-    /// Who a zombie has hold of (fighter number), and for how much longer.
-    grabs: Vec<(usize, f32)>,
+    /// Who a zombie has hold of (fighter number), for how much longer, and
+    /// which zombie (its fighter number too).
+    grabs: Vec<(usize, f32, usize)>,
+    /// A horde is on its way that the player has not been told of, and
+    /// whether the party's noise brought it.
+    untold: Option<bool>,
+    /// The horde under way: zombies killed when it set off, how many came,
+    /// and seconds with none of them near.
+    horde_up: Option<(u32, usize, f32)>,
+    /// What each leg's goal is called: the named area it is in, if any. The
+    /// zones' own names are the survey's, and not for showing.
+    places: Vec<Option<String>>,
     /// Per bot, party and zombies alike: a climb under way, and where it
     /// was last step and for how long it has been held up there.
     vaults: Vec<Option<Vault>>,
@@ -1232,6 +1253,9 @@ impl Run {
             vaults: Vec::new(),
             held_up: Vec::new(),
             grabs: Vec::new(),
+            untold: None,
+            horde_up: None,
+            places: Vec::new(),
         };
         run.phase_len = run.draw(FIRST_BUILD_S);
         run
@@ -1423,12 +1447,17 @@ impl Shooter {
         if z.over.is_some_and(|(_, t)| t > 1.5) && again {
             self.restart_zombies(&mut z, player, store);
         }
+        if let (true, Some(w)) = (z.places.is_empty(), land) {
+            let name = |l: &Leg| crate::world::places::naming(&w.areas, glam::Vec2::new(l.goal.x, l.goal.z), None).map(|i| w.areas[i].name.to_uppercase());
+            z.places = z.legs.iter().map(name).collect();
+        }
         if !z.placed {
             // Wait until the match has stood the player on the start.
             if self.me_to_the_field == 0 {
                 self.place_party(&z, player, store);
                 self.arm_me();
                 z.placed = true;
+                self.tell_leg(&z);
             }
             self.zed = Some(z);
             return;
@@ -1488,6 +1517,7 @@ impl Shooter {
                 Stage::Refuge => {}
                 Stage::Finale | Stage::Out => self.run_finale(&mut z, s, player, store, &survivors, dt),
             }
+            self.watch_horde(&mut z, player, dt);
             self.end_of_round(&mut z, player, store, dt);
         }
         self.orders_for(&mut z, player, store, &survivors, dt);
@@ -1608,6 +1638,7 @@ impl Shooter {
                     z.wave_due = 0.0;
                     z.wave_from = None;
                     z.hordes += 1;
+                    z.untold = Some(false);
                 }
             }
             Phase::Peak => {
@@ -1643,6 +1674,7 @@ impl Shooter {
             z.since_horde = 0.0;
             z.wave_from = None;
             z.hordes += 1;
+            z.untold = Some(true);
             let size = (z.draw(NOISE_SIZE) * z.press()).round() as usize;
             self.horde(z, s, player, store, survivors, size);
         }
@@ -1717,6 +1749,70 @@ impl Shooter {
             self.wake(z, Vec3::new(x, y + 0.05, zz), true, runner, false);
             placed += 1;
         }
+        if placed == 0 {
+            return;
+        }
+        let (kills, came) = z.horde_up.map_or((z.kills, 0), |(k, n, _)| (k, n));
+        z.horde_up = Some((kills, came + placed, 0.0));
+        // Told of once its first wave is really there, with what it sounds
+        // like from where it is.
+        if let Some(heard) = z.untold.take() {
+            crate::sound::emit(crate::sound::Noise::at(crate::sound::Kind::Horde, from, HORDE_LOUD));
+            self.feats.horde(from, heard);
+        }
+    }
+
+    /// The horde under way is beaten once most of it is dead and none is
+    /// left near the player for a few seconds.
+    fn watch_horde(&mut self, z: &mut Run, player: &Player, dt: f32) {
+        let Some((kills, came, clear)) = z.horde_up else { return };
+        let near = (z.party..self.bots.len()).any(|k| self.bots[k].fighter.alive() && z.slots[k - z.party].chasing && self.bots[k].pos().distance(player.pos) < HORDE_NEAR_M);
+        let clear = if near || z.waves > 0 { 0.0 } else { clear + dt };
+        z.horde_up = Some((kills, came, clear));
+        if clear > HORDE_CLEAR_S {
+            z.horde_up = None;
+            if (z.kills - kills) as usize * 2 >= came {
+                self.feats.tell(ZombieMoment::HordeBeaten);
+            }
+        }
+    }
+
+    /// The leg the party has just set out on.
+    fn tell_leg(&mut self, z: &Run) {
+        let what = if z.last_leg() { "THE EXTRACTION" } else { "THE REFUGE" };
+        let to = match z.places.get(z.leg) {
+            Some(Some(place)) => format!("{what}, {place}"),
+            _ => what.to_string(),
+        };
+        let condition = z.condition.title();
+        self.feats.tell(ZombieMoment::Leg { leg: z.leg + 1, of: z.legs.len(), to, condition });
+    }
+
+    /// The player killed zombie `who`: if it was the only one holding a
+    /// party member, that one was saved.
+    pub(super) fn tell_saved(&mut self, who: usize) {
+        let Some(z) = self.zed.as_ref() else { return };
+        let held = z.grabs.iter().find(|g| g.2 == who && g.0 > 0).map(|g| g.0);
+        let Some(friend) = held.filter(|&f| !z.grabs.iter().any(|g| g.0 == f && g.2 != who)) else { return };
+        if self.bots.get(friend - 1).is_some_and(|b| b.fighter.alive()) {
+            let name = self.name_of(friend);
+            self.feats.tell(ZombieMoment::Saved(name));
+        }
+    }
+
+    /// The zombie round's part of how things feel: how many are after the
+    /// player and how near, who has hold of them, and whether they are at a
+    /// refuge.
+    pub(super) fn zombie_feel(&self, feel: &mut crate::juice::Feel) {
+        let Some(z) = self.zed.as_ref().filter(|z| z.over.is_none()) else { return };
+        let me = self.me_at.0;
+        let press: f32 = (z.party..self.bots.len())
+            .filter(|&k| self.bots[k].fighter.alive() && z.slots[k - z.party].chasing)
+            .map(|k| (1.0 - self.bots[k].pos().distance(me) / DANGER_M).max(0.0))
+            .sum();
+        feel.danger = (press / DANGER_FULL + 0.3 * feel.hurt).min(1.0);
+        feel.held = z.grabs.iter().filter(|g| g.0 == 0).count() as u32;
+        feel.safe = z.stage == Stage::Refuge;
     }
 
     /// Somewhere to put a zombie: on ground a person can walk, connected to
@@ -1801,10 +1897,18 @@ impl Shooter {
     fn end_of_round(&mut self, z: &mut Run, player: &Player, store: &Store, dt: f32) {
         if !self.me.alive() {
             z.over = Some((Outcome::Lost, 0.0));
-            self.note = Some("THE DEAD GOT YOU".into());
+            self.tell_over(false);
             return;
         }
         z.stage_t += dt;
+        if z.stage == Stage::Finale {
+            // Half way, and then as the end comes.
+            let left = z.finale_len - z.stage_t;
+            let half = Some(z.finale_len * 0.5).filter(|&h| h > 45.0);
+            if let Some(mark) = [half, Some(30.0), Some(10.0)].into_iter().flatten().find(|&m| m < z.finale_len && left <= m && left + dt > m) {
+                self.feats.tell(ZombieMoment::HoldOut(mark.round() as u32));
+            }
+        }
         let at_goal = |z: &Run, m: f32| z.to_goal(player.pos) < m && (player.pos.y - z.goal.y).abs() < 4.0;
         match z.stage {
             Stage::Leg if at_goal(z, ARRIVE_M) => {
@@ -1817,12 +1921,12 @@ impl Shooter {
                     }
                     // The first horde soon after the call.
                     z.since_horde = FINALE_HORDE_S - 6.0;
-                    let m = z.finale_len as u32;
-                    self.note = Some(format!("EXTRACTION CALLED: HOLD OUT {}:{:02}", m / 60, m % 60));
+                    self.feats.tell(ZombieMoment::Finale(z.finale_len as u32));
                 } else {
                     z.stage = Stage::Refuge;
                     self.at_refuge(z, player, store);
-                    self.note = Some("REFUGE: HEAL AND RESUPPLY, LEAVE WHEN READY".into());
+                    z.horde_up = None;
+                    self.feats.tell(ZombieMoment::Refuge);
                 }
             }
             Stage::Refuge => {
@@ -1831,18 +1935,17 @@ impl Shooter {
                 let walker = z.headless.walk && z.stage_t > 8.0;
                 if z.to_goal(player.pos) > REFUGE_LEAVE_M || walker {
                     z.enter_leg(z.leg + 1);
-                    let to = if z.last_leg() { "THE EXTRACTION" } else { "THE NEXT REFUGE" };
-                    self.note = Some(format!("LEG {} OF {}: ON TO {to}", z.leg + 1, z.legs.len()));
+                    self.tell_leg(z);
                 }
             }
             Stage::Finale if z.stage_t >= z.finale_len => {
                 z.stage = Stage::Out;
                 z.stage_t = 0.0;
-                self.note = Some("THE WAY OUT IS OPEN: GET TO THE MARK".into());
+                self.feats.tell(ZombieMoment::WayOut);
             }
             Stage::Out if at_goal(z, OUT_M) => {
                 z.over = Some((Outcome::Made, 0.0));
-                self.note = Some("YOU MADE IT".into());
+                self.tell_over(true);
             }
             _ => {}
         }
@@ -1885,6 +1988,7 @@ impl Shooter {
             z.since_horde = 0.0;
             z.wave_from = None;
             z.hordes += 1;
+            z.untold = Some(false);
             let size = (z.draw(FINALE_SIZE) * z.press()).round() as usize;
             self.horde(z, s, player, store, survivors, size);
         }
@@ -2188,7 +2292,7 @@ impl Shooter {
                 let Some((who, p)) = hit else { continue };
                 z.slots[k - z.party].cool = BLOW_S * (0.85 + 0.3 * z.rng.unit());
                 z.slots[k - z.party].pause = GRAB_S;
-                z.grabs.push((who, GRAB_S));
+                z.grabs.push((who, GRAB_S, k + 1));
                 let push = Vec3::new(p.x - at.x, 0.0, p.z - at.z).normalize_or_zero() * 0.8;
                 let (f, body) = if who == 0 {
                     (&mut self.me, &mut player.body)
@@ -2200,7 +2304,12 @@ impl Shooter {
                 f.blame = Some((k + 1, brain::BLAME_S));
                 f.struck = Some(k + 1);
                 z.hurt += z.blow.min(f.health.max(0.0));
-                if f.take(z.blow) {
+                let share = z.blow / f.full_health.max(1.0);
+                let dead = f.take(z.blow);
+                if who == 0 {
+                    self.feats.hurt(share, Some(at));
+                }
+                if dead {
                     self.down(who, k + 1, player, push, false);
                 }
             }
@@ -2264,14 +2373,16 @@ impl Shooter {
         self.gibs.clear();
         self.combat.clear();
         self.feed.clear();
+        self.feats = super::feats::Feats::fresh();
         self.clean_world = true;
         // The pads go down again on the nav clock (`settle_nav`).
         self.pickups = super::pickup::Pickups::default();
         self.nav_tries = super::NAV_TRIES;
         self.nav_due = 0;
-        let legs = std::mem::take(&mut z.legs);
+        let (legs, places) = (std::mem::take(&mut z.legs), std::mem::take(&mut z.places));
         *z = Run::begin(z.start, legs, z.party, z.blow, z.crowd, z.condition, Rng::new(z.rng.state), true);
-        self.note = Some("ANOTHER GO".into());
+        z.places = places;
+        self.tell_leg(z);
     }
 
     /// The round for the headless report.

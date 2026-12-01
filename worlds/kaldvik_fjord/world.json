@@ -1,7 +1,7 @@
 {
   "name": "kaldvik_fjord",
   "title": "KALDVIK FJORD",
-  "blurb": "A blue winter dusk at the head of a fjord: seven switchbacks up the fjord wall under the aurora, a run over the fell, and a ski jump that gives the whole climb back in one long flight down to the line.",
+  "blurb": "A blue winter dusk at the head of a fjord: five wide hairpins up the fjord wall under the aurora, a fast run over the fell, and a ski jump that gives the whole climb back in one long flight down to the line.",
   "size_m": 768.0,
   "height_m": 96,
   "sea_level_m": 4,
@@ -61,10 +61,10 @@
   "moss": 0.1,
   "start_season": "winter",
   "spawn": [
-    270,
+    290,
     562
   ],
-  "spawn_bearing": 99,
+  "spawn_bearing": 90,
   "race": {
     "circuit": "kaldvik_fjord_ring",
     "track": "track.json",

@@ -1,0 +1,7 @@
+{
+  "name": "race_back_on_track",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "Put back on the road after going far out of bounds.",
+  "say": {"size": 1.7, "hold_s": 1.2, "priority": 1, "style": "race"}
+}

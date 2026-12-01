@@ -2,7 +2,7 @@
   "notes": "Gannet Harbor's whaling town: granite setts, granite kerbs and quay walls, plank piers.",
   "story": "a whaling town's granite streets and plank piers",
   "road": "granite_setts",
-  "kerb": "granite",
+  "kerb": "granite_kerb",
   "wall": "granite",
   "deck": "weathered_planks",
   "gate_post": "weathered_planks",

@@ -11,6 +11,25 @@ use crate::world::fields::Poi;
 use glam::{Vec2, Vec3};
 use std::f32::consts::PI;
 
+/// A rib's thickness out from the lane, against its width along it.
+const FLAT: f32 = 0.62;
+
+/// A colony's pieces: metres up the rib and along the lane from its middle,
+/// and which of the `colony` structures it is (0 smallest, 2 largest).
+const COLONY: [(f32, f32, usize); 8] = [(-2.2, 0.3, 0), (-1.4, -0.8, 1), (-0.8, 1.0, 1), (0.0, -0.5, 2), (0.6, 1.5, 0), (1.1, -1.5, 0), (1.5, 0.5, 1), (2.3, -0.5, 0)];
+/// How deep in the bone a piece's middle is set, metres.
+const ROOTED: f32 = 0.2;
+
+/// Where a line out of the rib from `from` (inside it) along `out` comes to
+/// its surface. None when it starts outside or never comes out.
+fn surface(rib: &[Bone], from: Vec3, out: Vec3) -> Option<Vec3> {
+    let inside = |p: Vec3| rib.iter().any(|b| b.margin(p).is_some());
+    if !inside(from) {
+        return None;
+    }
+    (1..400).map(|k| from + out * (k as f32 * 0.05)).find(|&p| !inside(p))
+}
+
 pub(super) fn lay(sk: &Skeleton, cx: &mut EventCtx, pts: &[Vec2]) -> String {
     let set = sk.bone_set(cx, 0.9);
     let cause = cx.cause;
@@ -30,17 +49,17 @@ pub(super) fn lay(sk: &Skeleton, cx: &mut EventCtx, pts: &[Vec2]) -> String {
     let mut occupy: Vec<(Vec2, f32)> = Vec::new();
     let mut tallest: f32 = 0.0;
     let sea = cx.f.sea;
-    // Hung structures draw from their own dice so the ribs come out the same
+    // Colonies draw from their own dice so the ribs come out the same
     // with or without them.
     let mut hdice = Dice(cx.seed ^ 0x4a6e);
-    let hang_def = sk.hang.as_ref().and_then(|n| {
-        let d = cx.lib.structure(n);
-        if d.is_none() {
-            cx.warnings.push(format!("skeleton {}: unknown hang structure {n}", sk.name));
+    let mut hang_defs = Vec::new();
+    for n in &sk.colony {
+        match cx.lib.structure(n) {
+            Some(d) => hang_defs.push(d),
+            None => cx.warnings.push(format!("skeleton {}: unknown colony structure {n}", sk.name)),
         }
-        d
-    });
-    let mut hung = 0;
+    }
+    let (mut colonies, mut hung, mut missed) = (0, 0, 0);
 
     for i in 0..nr {
         let u = if nr > 1 { i as f32 / (nr - 1) as f32 } else { 0.5 };
@@ -74,8 +93,9 @@ pub(super) fn lay(sk: &Skeleton, cx: &mut EventCtx, pts: &[Vec2]) -> String {
             // The curve, with a slow wobble so no two ribs match.
             let pt = |t: f32| cubic([base, c1, c2, c3], t) + t3 * (wob.1 * (t * 9.0 + wob.0).sin()) + side * (wob.1 * 0.6 * (t * 6.0 + wob.0 * 1.7).sin());
             // The rib's head, a knob half buried where it met the spine.
+            let root = bones.list.len();
             bones.list.push(Bone::capsule(base - side * 0.4 * rb, base + side * 0.4 * rb + Vec3::Y * 0.4 * rb, rb * 1.3, rb * 1.1, sid));
-            let prev = bent_bone(&mut bones.list, pt, 28, end, |w| (rb * (1.0 - 0.8 * w.powf(1.3))).max(0.5), t3, 0.62, sid);
+            let prev = bent_bone(&mut bones.list, pt, 28, end, |w| (rb * (1.0 - 0.8 * w.powf(1.3))).max(0.5), t3, FLAT, sid);
             tallest = tallest.max(prev.y.max(pt(0.75 * end).y) - sea);
             if sk.open_under {
                 // Only the root and the first low stretch of the bow.
@@ -84,25 +104,36 @@ pub(super) fn lay(sk: &Skeleton, cx: &mut EventCtx, pts: &[Vec2]) -> String {
             } else {
                 occupy.push((Vec2::new(base.x, base.z) + Vec2::new(side.x, side.z) * out * 0.4, out * 0.6 + rb));
             }
-            if let Some(def) = hang_def {
+            if !hang_defs.is_empty() {
+                let none = crate::util::FxHashMap::default();
                 for t in [0.07f32, 0.14, 0.22] {
                     if t > end || hdice.next() >= sk.hang_share {
                         continue;
                     }
                     let q = pt(t);
-                    let r = (rb * (1.0 - 0.8 * t.powf(1.3))).max(0.5);
-                    let at = Vec2::new(q.x, q.z) + Vec2::new(side.x, side.z) * r * 0.35;
-                    let y = q.y - r * 0.85;
-                    if y < cx.f.height(at.x, at.y) + 3.0 {
+                    if q.y < cx.f.height(q.x, q.z) + 5.0 {
                         continue;
                     }
-                    let bearing = crate::util::bearing(Vec2::new(side.x, side.z)).to_degrees();
-                    let seed = hdice.0;
-                    let no = crate::util::FxHashMap::default();
-                    if let Some(k) = cx.place(def, at, bearing, &no, 0.0, seed) {
-                        let lift = cx.lib.structures[def].anchor[1];
-                        cx.placed[k].origin[1] = (y * 4.0).round() as i32 - lift;
-                        hung += 1;
+                    let rate = (pt(t + 0.01) - q).length() / 0.01;
+                    let slots = match sk.colony_slots.len() {
+                        0 => &none,
+                        n => &sk.colony_slots[((hdice.next() * n as f32) as usize).min(n - 1)],
+                    };
+                    colonies += 1;
+                    for (up, over, size) in COLONY {
+                        let seed = (hdice.next() * 1.0e6) as u32;
+                        let from = pt((t + up / rate).max(0.0)) + t3 * over;
+                        let Some(edge) = surface(&bones.list[root..], from, side) else {
+                            missed += 1;
+                            continue;
+                        };
+                        let on = edge - side * ROOTED;
+                        let def = hang_defs[size.min(hang_defs.len() - 1)];
+                        if let Some(k) = cx.place(def, Vec2::new(on.x, on.z), 0.0, slots, 0.0, seed) {
+                            let lift = cx.lib.structures[def].anchor[1];
+                            cx.placed[k].origin[1] = (on.y * 4.0).floor() as i32 - lift;
+                            hung += 1;
+                        }
                     }
                 }
             }
@@ -114,7 +145,7 @@ pub(super) fn lay(sk: &Skeleton, cx: &mut EventCtx, pts: &[Vec2]) -> String {
                 let along = Vec3::new(ang.cos(), 0.0, ang.sin());
                 let half = (1.0 - end) * h * dice.range(0.25, 0.45);
                 let cc = v3(lie, gl + rb * 0.1);
-                bones.list.push(Bone { flat: Vec3::Y, squash: 0.62, cut_a: true, cut_b: true, ..Bone::capsule(cc - along * half, cc + along * half, rb * 0.42, rb * 0.34, sid) });
+                bones.list.push(Bone { flat: Vec3::Y, squash: FLAT, cut_a: true, cut_b: true, ..Bone::capsule(cc - along * half, cc + along * half, rb * 0.42, rb * 0.34, sid) });
             }
         }
     }
@@ -136,7 +167,7 @@ pub(super) fn lay(sk: &Skeleton, cx: &mut EventCtx, pts: &[Vec2]) -> String {
         len,
         gap,
         tallest,
-        if hung > 0 { format!(", {hung} hung under the ribs") } else { String::new() },
+        if hung > 0 { format!(", {hung} pieces in {colonies} colonies rooted in the ribs ({missed} found no bone)") } else { String::new() },
         names.join(", ")
     )
 }

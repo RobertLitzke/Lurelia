@@ -34,8 +34,8 @@
       "cause": "the whitewashed tombs above the ground",
       "structure": "raised_tombs",
       "at": {
-        "along": 1250,
-        "right": 26
+        "along": 1215,
+        "right": 20
       }
     },
     {
@@ -44,28 +44,198 @@
       "cause": "more of the tombs",
       "structure": "raised_tombs",
       "at": {
-        "along": 1200,
-        "right": 30
+        "along": 1185,
+        "right": 20
       }
     },
     {
-      "year": 1880,
+      "year": 1900,
       "event": "place",
-      "cause": "a cottage on the parish street",
+      "cause": "the parish store, at the line",
+      "structure": "cane_store",
+      "at": {
+        "along": 8,
+        "right": 20
+      }
+    },
+    {
+      "year": 1901,
+      "event": "place",
+      "cause": "the parish hall, across from the store",
+      "structure": "mire_chapel",
+      "at": {
+        "along": 8,
+        "left": 18
+      }
+    },
+    {
+      "year": 1902,
+      "event": "place",
+      "cause": "a house on the parish street",
+      "structure": "shotgun_double",
+      "at": {
+        "along": 48,
+        "right": 17.5
+      }
+    },
+    {
+      "year": 1903,
+      "event": "place",
+      "cause": "a house on the parish street",
+      "structure": "creole_cottage",
+      "at": {
+        "along": 24,
+        "left": 17
+      }
+    },
+    {
+      "year": 1904,
+      "event": "place",
+      "cause": "a house on the parish street",
       "structure": "cane_cottage",
       "at": {
-        "along": 70,
-        "right": 24
+        "along": 39,
+        "left": 17
       }
     },
     {
-      "year": 1881,
+      "year": 1905,
       "event": "place",
-      "cause": "a cottage on the parish street",
+      "cause": "a house on the parish street",
+      "structure": "shotgun_double",
+      "at": {
+        "along": 53,
+        "left": 17.5
+      }
+    },
+    {
+      "year": 1906,
+      "event": "place",
+      "cause": "a house on the parish street",
       "structure": "cane_cottage_b",
       "at": {
-        "along": 110,
+        "along": 68,
+        "left": 17
+      }
+    },
+    {
+      "year": 1907,
+      "event": "place",
+      "cause": "a house on the parish street",
+      "structure": "cane_cottage",
+      "at": {
+        "along": 63,
+        "right": 20
+      }
+    },
+    {
+      "year": 1908,
+      "event": "place",
+      "cause": "a house on the parish street",
+      "structure": "creole_cottage",
+      "at": {
+        "along": 77,
+        "right": 17
+      }
+    },
+    {
+      "year": 1909,
+      "event": "place",
+      "cause": "the juke joint, lamplit early",
+      "structure": "juke_joint",
+      "at": {
+        "along": 83,
         "left": 20
+      }
+    },
+    {
+      "year": 1910,
+      "event": "place",
+      "cause": "a house on the parish street",
+      "structure": "cane_cottage_b",
+      "at": {
+        "along": 92,
+        "right": 17
+      }
+    },
+    {
+      "year": 1911,
+      "event": "place",
+      "cause": "a house on the parish street",
+      "structure": "cane_cottage",
+      "at": {
+        "along": 98,
+        "left": 20
+      }
+    },
+    {
+      "year": 1912,
+      "event": "place",
+      "cause": "the parish school",
+      "structure": "mire_school",
+      "at": {
+        "along": 108,
+        "right": 17.5
+      }
+    },
+    {
+      "year": 1913,
+      "event": "place",
+      "cause": "a house on the parish street",
+      "structure": "creole_cottage",
+      "at": {
+        "along": 113,
+        "left": 17
+      }
+    },
+    {
+      "year": 1914,
+      "event": "place",
+      "cause": "a house on the parish street",
+      "structure": "cane_cottage",
+      "at": {
+        "along": 123,
+        "right": 17
+      }
+    },
+    {
+      "year": 1915,
+      "event": "place",
+      "cause": "the bait shop, on the way to the river",
+      "structure": "bait_shop",
+      "at": {
+        "along": 128,
+        "left": 17.5
+      }
+    },
+    {
+      "year": 1916,
+      "event": "place",
+      "cause": "a house by the line",
+      "structure": "cane_cottage_b",
+      "at": {
+        "along": 1233,
+        "left": 18
+      }
+    },
+    {
+      "year": 1917,
+      "event": "place",
+      "cause": "a house by the last bend",
+      "structure": "cane_cottage",
+      "at": {
+        "along": 1216,
+        "left": 19
+      }
+    },
+    {
+      "year": 1918,
+      "event": "place",
+      "cause": "a house by the last bend",
+      "structure": "shotgun_double",
+      "at": {
+        "along": 1199,
+        "left": 19.5
       }
     },
     {
@@ -105,8 +275,8 @@
       "cause": "cypress knees out of the black water",
       "structure": "cypress_knees",
       "at": {
-        "along": 1020,
-        "right": 16
+        "along": 1010,
+        "left": 20
       }
     },
     {
@@ -115,8 +285,8 @@
       "cause": "cypress knees out of the black water",
       "structure": "cypress_knees",
       "at": {
-        "along": 1090,
-        "left": 16
+        "along": 1100,
+        "right": 20
       }
     },
     {
@@ -125,7 +295,7 @@
       "name": "the Parish",
       "kind": "delta",
       "along": {
-        "from": 1230,
+        "from": 1185,
         "to": 140,
         "left": [
           0,
@@ -186,7 +356,7 @@
       "kind": "delta",
       "along": {
         "from": 900,
-        "to": 1176,
+        "to": 1140,
         "left": [
           0,
           60
@@ -200,8 +370,8 @@
       "name": "the Belle Marrow",
       "kind": "delta",
       "along": {
-        "from": 1176,
-        "to": 1212,
+        "from": 1140,
+        "to": 1185,
         "left": [
           0,
           30

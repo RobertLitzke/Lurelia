@@ -109,10 +109,11 @@ bank 1090 1230 2.2
 bank 1330 1470 2.2
 bank 1845 1935 2.2
 
-# Two natural arches over the road: one spanning the canyon floor, one in
-# the arch valley the second loop runs round.
-arch 150 24 13 8 mat wingate_sandstone
-arch 1500 26 15 9 mat navajo_sandstone
+# Two natural arches over the road, turned across it: a broad one spanning
+# the canyon floor, and a slender one in the arch valley the second loop
+# runs round (natural_arches.py).
+structure road_arch_broad along 150 right 0 90
+structure road_arch_slender along 1500 right 0 90
 
 # Width: 14.5 m. The canyon floor is wide; the mesa top narrower through
 # the pines, from past the corner onto it; the arch valley wide again; the

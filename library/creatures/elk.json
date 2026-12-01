@@ -25,9 +25,10 @@
           "season": ["autumn"],
           "sex": "male",
           "age": "adult",
-          "every_s": [90, 300],
+          "size": 1.25,
+          "every_s": [200, 600],
           "boost": 6,
-          "chorus": 0.35,
+          "chorus": 0.25,
           "chorus_m": 600
         },
         {"cry": "snort", "on": "flee", "size": 1.2, "chance": 0.5}

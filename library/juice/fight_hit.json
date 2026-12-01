@@ -1,0 +1,7 @@
+{
+  "name": "fight_hit",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "A round landed. The marker itself is the HUD's; this is its kick.",
+  "pop": {"slot": "cross", "scale": 0.15, "secs": 0.12}
+}

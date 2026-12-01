@@ -273,6 +273,9 @@ impl Library {
             if let Some(v) = &c.behaviour.voice {
                 crate::creatures::voice::validate(&c.name, v, &c.behaviour.displays, &mut out);
             }
+            for d in c.behaviour.displays.iter().filter(|d| d.food_local() && d.food.is_none()) {
+                out.push(format!("creature {}: display {} has the local param but no food", c.name, d.kind));
+            }
             for f in c.behaviour.displays.iter().filter_map(|d| d.food.as_ref()) {
                 if self.creature(f).is_none() && !self.collectibles.iter().any(|i| i.name == *f) {
                     out.push(format!("creature {}: display food {f} is no creature or collectible", c.name));
@@ -329,6 +332,9 @@ impl Library {
                 }
             }
             for c in b.creatures.iter().chain(&b.cave_creatures) {
+                if c.spawn_chance.is_some_and(|p| !(0.0..=1.0).contains(&p)) {
+                    out.push(format!("{what}: {}: spawn_chance is a chance, 0 to 1", c.creature));
+                }
                 match self.creature(&c.creature) {
                     None => out.push(format!("{what}: unknown creature {}", c.creature)),
                     Some(i) => check_pick(&c.morph, &self.creature_coats(i), &c.creature, &what, &mut out),

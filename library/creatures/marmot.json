@@ -2,7 +2,7 @@
   "name": "marmot",
   "version": 2,
   "introduced_by": "glassfall",
-  "notes": "Lives in the scree: a long, heavy-bodied ground squirrel, grizzled brown with a pale muzzle and a bushy dark-tipped tail. Sits up on a boulder to whistle. v2: two overlapping body ellipsoids, capsule legs with flattened paws, ellipsoid head, muzzle, ears and eyes. Drawn at 15 voxels per height, not the rule's 20 (Rob's choice, 2026-11-23): its long body made 20 cost more than a deer.",
+  "notes": "Lives in the scree: a long, heavy-bodied ground squirrel, grizzled brown with a pale muzzle and a bushy dark-tipped tail. Sits up on a boulder to whistle. v2: two overlapping body ellipsoids, capsule legs with flattened paws, ellipsoid head, muzzle, ears and eyes. Drawn at 15 voxels per height, not the rule's 20: its long body made 20 cost more than a deer.",
   "voxel": 0.02,
   "grid": [32, 32, 50],
   "half_w": 0.16,

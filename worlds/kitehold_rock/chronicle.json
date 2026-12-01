@@ -84,51 +84,227 @@
       "cause": "a house of the wind town on the rock",
       "structure": "kh_house",
       "at": [
-        392,
-        372
+        409,
+        314.3
       ],
-      "bearing": 0
+      "bearing": 180
     },
     {
       "year": 1251,
       "event": "place",
-      "cause": "a house of the wind town on the rock",
-      "structure": "kh_house_b",
+      "cause": "a kite makers' loft",
+      "structure": "kh_kite_loft",
       "at": [
-        450,
-        374
+        420,
+        315.5
+      ],
+      "bearing": 180
+    },
+    {
+      "year": 1252,
+      "event": "place",
+      "cause": "a house of the wind town on the rock",
+      "structure": "kh_house",
+      "at": [
+        432,
+        316
+      ],
+      "bearing": 180
+    },
+    {
+      "year": 1253,
+      "event": "place",
+      "cause": "a kite makers' loft",
+      "structure": "kh_kite_loft",
+      "at": [
+        385,
+        348.5
       ],
       "bearing": 0
     },
     {
+      "year": 1254,
+      "event": "place",
+      "cause": "a house of the wind town on the rock",
+      "structure": "kh_house",
+      "at": [
+        397,
+        348.5
+      ],
+      "bearing": 0
+    },
+    {
+      "year": 1255,
+      "event": "place",
+      "cause": "a house of the wind town on the rock",
+      "structure": "kh_house_b",
+      "at": [
+        409,
+        350
+      ],
+      "bearing": 0
+    },
+    {
+      "year": 1256,
+      "event": "place",
+      "cause": "the pilgrims' house",
+      "structure": "kh_pilgrim_house",
+      "at": [
+        432,
+        353
+      ],
+      "bearing": 0
+    },
+    {
+      "year": 1257,
+      "event": "place",
+      "cause": "a house of the wind town on the rock",
+      "structure": "kh_house",
+      "at": [
+        444,
+        356
+      ],
+      "bearing": 0
+    },
+    {
+      "year": 1258,
+      "event": "place",
+      "cause": "a kite makers' loft",
+      "structure": "kh_kite_loft",
+      "at": [
+        429,
+        396
+      ],
+      "bearing": 0
+    },
+    {
+      "year": 1259,
+      "event": "place",
+      "cause": "a house of the wind town on the rock",
+      "structure": "kh_house_b",
+      "at": [
+        385,
+        364
+      ],
+      "bearing": 90
+    },
+    {
       "year": 1260,
       "event": "place",
-      "cause": "a wind tower over the town's roofs",
-      "structure": "kh_wind_tower",
+      "cause": "a house of the wind town on the rock",
+      "structure": "kh_house",
       "at": [
-        421,
-        384
+        391,
+        379
+      ],
+      "bearing": 90
+    },
+    {
+      "year": 1261,
+      "event": "place",
+      "cause": "a house of the wind town on the rock",
+      "structure": "kh_house",
+      "at": [
+        403,
+        388
       ],
       "bearing": 0
     },
     {
       "year": 1262,
       "event": "place",
-      "cause": "the plaza mast",
+      "cause": "a kite makers' loft",
+      "structure": "kh_kite_loft",
+      "at": [
+        416,
+        391
+      ],
+      "bearing": 0
+    },
+    {
+      "year": 1263,
+      "event": "place",
+      "cause": "a house of the wind town on the rock",
+      "structure": "kh_house_b",
+      "at": [
+        440,
+        371
+      ],
+      "bearing": 270
+    },
+    {
+      "year": 1264,
+      "event": "place",
+      "cause": "the pilgrims' house",
+      "structure": "kh_pilgrim_house",
+      "at": [
+        452,
+        375
+      ],
+      "bearing": 270
+    },
+    {
+      "year": 1265,
+      "event": "place",
+      "cause": "a wind tower over the town's roofs",
+      "structure": "kh_wind_tower",
+      "at": [
+        397,
+        360
+      ],
+      "bearing": 0
+    },
+    {
+      "year": 1266,
+      "event": "place",
+      "cause": "a wind tower over the town's roofs",
+      "structure": "kh_wind_tower",
+      "at": [
+        430,
+        383
+      ],
+      "bearing": 0
+    },
+    {
+      "year": 1267,
+      "event": "place",
+      "cause": "a wind tower over the town's roofs",
+      "structure": "kh_wind_tower",
+      "at": [
+        422,
+        358
+      ],
+      "bearing": 180
+    },
+    {
+      "year": 1268,
+      "event": "place",
+      "cause": "the mill on the rim",
+      "structure": "kh_tower_mill",
+      "at": [
+        443,
+        389
+      ],
+      "bearing": 200
+    },
+    {
+      "year": 1269,
+      "event": "place",
+      "cause": "the mast in the middle of the square",
       "structure": "kh_flag_mast",
       "at": [
-        408,
-        362
+        419,
+        369
       ],
       "bearing": 0
     },
     {
       "year": 1270,
       "event": "flags",
-      "cause": "the plaza mast's flag lines",
+      "cause": "the mast's flag lines, staked out round the square",
       "mast": "kh_flag_mast",
       "fan": 10,
-      "fan_radius": 14,
+      "fan_radius": 12,
       "fan_up": 1.2,
       "size": [
         0.34,
@@ -138,18 +314,19 @@
     {
       "year": 1271,
       "event": "flags",
-      "cause": "flags strung from roof to roof across the street",
+      "cause": "flags strung from roof to roof",
       "link": [
         "kh_house",
         "kh_house_b",
-        "kh_wind_tower",
-        "kh_tower_mill"
+        "kh_kite_loft",
+        "kh_pilgrim_house",
+        "kh_wind_tower"
       ],
       "near": [
         420,
-        360
+        355
       ],
-      "radius": 50,
+      "radius": 60,
       "within": 20,
       "per": 2,
       "below": 0.6
@@ -157,39 +334,108 @@
     {
       "year": 1272,
       "event": "kites",
-      "cause": "kites flown from the rim every day there is wind, straining sideways in the gusts",
-      "around": [
-        420,
-        360
+      "cause": "kites flown from the town's roofs every day there is wind, straining sideways in the gusts",
+      "at": [
+        [
+          409,
+          314.3
+        ],
+        [
+          420,
+          315.5
+        ],
+        [
+          432,
+          316
+        ],
+        [
+          385,
+          348.5
+        ],
+        [
+          397,
+          348.5
+        ],
+        [
+          409,
+          350
+        ],
+        [
+          432,
+          353
+        ],
+        [
+          444,
+          356
+        ],
+        [
+          429,
+          396
+        ],
+        [
+          385,
+          364
+        ],
+        [
+          391,
+          379
+        ],
+        [
+          403,
+          388
+        ],
+        [
+          416,
+          391
+        ],
+        [
+          440,
+          371
+        ],
+        [
+          452,
+          375
+        ],
+        [
+          397,
+          360
+        ],
+        [
+          430,
+          383
+        ],
+        [
+          422,
+          358
+        ]
       ],
-      "radius": 48,
-      "count": 14,
+      "up": [
+        6,
+        7.5,
+        6,
+        7.5,
+        6,
+        6,
+        7.5,
+        6,
+        7.5,
+        6,
+        6,
+        6,
+        7.5,
+        6,
+        7.5,
+        11,
+        11,
+        11
+      ],
       "height": [
-        30,
-        80
+        22,
+        70
       ],
       "size": [
         1.5,
-        2.6
-      ]
-    },
-    {
-      "year": 1273,
-      "event": "kites",
-      "cause": "kites flown over the plain from the stakes along the straight",
-      "around": [
-        400,
-        660
-      ],
-      "radius": 80,
-      "count": 8,
-      "height": [
-        20,
-        50
-      ],
-      "size": [
-        1.4,
-        2.2
+        2.8
       ]
     }
   ]

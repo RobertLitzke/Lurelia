@@ -43,6 +43,12 @@ pub struct Lake {
     /// causeway. Without it the bowl is dug again over everything.
     #[serde(default)]
     keep_islands: bool,
+    /// How steeply the bank rises at the waterline (0.1 is 1 in 10). It
+    /// steepens further out, to meet a hillside without a cliff, and the
+    /// bed shelves gently too. Without it the bank is a plain 0.4 slope
+    /// and the bed drops off faster.
+    #[serde(default)]
+    bank_slope: Option<f32>,
 }
 
 fn default_ragged() -> f32 {
@@ -67,6 +73,7 @@ pub struct LakeRec {
     pub seed: u32,
     pub steep: bool,
     pub keep_islands: bool,
+    pub bank_slope: Option<f32>,
     /// The level found when the basin was dug (none until then); a lake
     /// that keeps its islands holds it, since what later events raised
     /// round its shore must not lower the water under them.
@@ -96,6 +103,7 @@ impl Process for Lake {
             seed: cx.seed,
             steep: self.steep,
             keep_islands: self.keep_islands,
+            bank_slope: self.bank_slope.map(|s| s.clamp(0.02, 1.0)),
             level: None,
         };
         // Dug now, so later events (a village on its shore, a river into it)
@@ -125,6 +133,21 @@ fn reach(rec: &LakeRec, p: Vec2) -> (f32, f32) {
     (r / shore, (r - shore) * scale)
 }
 
+/// How much the rise of a `bank_slope` bank steepens, per metre out squared,
+/// and how much further out than a plain bank it is graded, metres: far
+/// enough that it has climbed past any hillside (about 20 m up over
+/// `BANK_MORE`) before the grading stops.
+const BANK_CURVE: f32 = 0.012;
+const BANK_MORE: f32 = 40.0;
+
+/// Height of the graded bank over the waterline, `out` metres past it.
+fn bank_rise(slope: Option<f32>, out: f32) -> f32 {
+    match slope {
+        Some(s) => s * out + BANK_CURVE * out.max(0.0).powi(2),
+        None => out * 0.4,
+    }
+}
+
 /// Dig the basin and, with `water`, fill it: `f.inland` gets the lake's
 /// cells and a margin of shore, each claimed in `owner` (lakes win over
 /// rivers). Returns the water level.
@@ -147,7 +170,11 @@ pub fn shape(f: &mut Fields, rec: &LakeRec, owner: &mut HashMap<u32, f32>, water
     let sea = f.sea;
     let seed = rec.seed;
     let mut cells: Vec<usize> = Vec::new();
-    each_near(f, rec.centre, outer, |_f: &mut Fields, i, _, _| cells.push(i));
+    let graded = outer + if rec.bank_slope.is_some() { BANK_MORE } else { 0.0 };
+    each_near(f, rec.centre, graded, |_f: &mut Fields, i, _, _| cells.push(i));
+    // A plain bowl's sides are steepest at the shore; with a `bank_slope`
+    // they shelve evenly instead.
+    let bowl = if rec.bank_slope.is_some() { 1.0 } else { 0.6 };
     for i in cells {
         let p = f.centre(i);
         let (s, out) = reach(rec, p);
@@ -159,12 +186,12 @@ pub fn shape(f: &mut Fields, rec: &LakeRec, owner: &mut HashMap<u32, f32>, water
         }
         if s < 1.0 {
             // A bowl, shelving gently near the shore.
-            f.h[i] = level - 0.05 - (rec.depth - 0.05) * (1.0 - s * s).max(0.0).powf(0.6);
+            f.h[i] = level - 0.05 - (rec.depth - 0.05) * (1.0 - s * s).max(0.0).powf(bowl);
             f.water[i] = 1;
             let edge = 0.8 + 0.1 * perlin2(p.x * 0.3, p.y * 0.3, seed ^ 0x77);
             f.surface[i] = if rec.bank != 0 && s > edge { rec.bank } else { rec.bed };
         } else {
-            let bank = level - 0.05 + out * 0.4;
+            let bank = level - 0.05 + bank_rise(rec.bank_slope, out);
             // A river channel running out of the lake keeps its bed (no lip
             // across it); a steep shore keeps its rock past the waterline.
             let channel = f.water[i] == 1;

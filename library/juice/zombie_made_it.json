@@ -1,0 +1,11 @@
+{
+  "name": "zombie_made_it",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "Made it. The results come in under it, its tags last.",
+  "color": [165, 255, 180],
+  "tint": {"alpha": 0.35, "attack": 0.15, "secs": 2.0},
+  "slow": {"scale": 0.3, "secs": 1.4},
+  "sound": {"chime": "fanfare", "gain": 0.6},
+  "rumble": 0.4
+}

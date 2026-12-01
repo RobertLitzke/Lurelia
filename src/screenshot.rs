@@ -154,7 +154,7 @@ impl Activity for Screenshot {
     }
 
     /// Screenshot mode: a thirds grid, the keys and the lens, none of it in the image.
-    fn hud(&self, hud: &mut Hud, w: f32, h: f32, s: f32, fov: f32) {
+    fn hud(&self, hud: &mut Hud, _pops: &crate::juice::Pops, w: f32, h: f32, s: f32, fov: f32) {
         let ph = self;
         if ph.flash > 0.0 {
             hud.rect(0.0, 0.0, w, h, [1.0, 1.0, 1.0, (ph.flash * 2.4).min(0.6)]);

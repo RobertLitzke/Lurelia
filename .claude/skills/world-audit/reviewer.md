@@ -6,8 +6,8 @@ text below the line to an Opus subagent.
 
 ---
 
-You are reviewing a world for a voxel exploration game (repository
-F:\Programming\3D_game, world `{WORLD}`). Do not edit any files; only look and
+You are reviewing a world for a voxel exploration game (this
+repository, world `{WORLD}`). Do not edit any files; only look and
 report.
 
 Look at each screenshot with the Read tool, in order:

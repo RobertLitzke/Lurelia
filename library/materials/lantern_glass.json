@@ -13,5 +13,6 @@
     "contrast": 0.4,
     "calm": {"base": [254, 220, 158], "alt": [255, 236, 184]}
   },
-  "night_glow": true
+  "night_glow": true,
+  "casts": {"reach": 13, "strength": 1.5, "colour": [255, 190, 104], "gap": 1.5, "flicker": 0.08, "halo": 2.6}
 }

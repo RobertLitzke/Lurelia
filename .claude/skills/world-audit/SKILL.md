@@ -93,7 +93,7 @@ only reads and reports.
   jobs). Never change a library entry another world uses without making a
   `_v2` or asking.
 - What needs engine work, or what the owner's directions rule out, goes in
-  `F:\Programming\BACKLOG.md` (one row per world, kept current) instead.
+  the backlog (one row per world, kept current) instead.
 - Re-shoot every place you changed and look again.
 - Report: what the automated checks found, the soak table, the review's
   findings with what you did about each (fixed, dropped and why, backlogged),

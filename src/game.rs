@@ -27,14 +27,8 @@ pub mod eco;
 mod live;
 
 pub const STEP: f32 = 1.0 / 60.0;
-/// How a heavy footfall rocks the view at full strength (an elephant at
-/// arm's length): metres the eye drops, and radians it rolls
-/// (`Game::feel_steps`). Kept small on purpose: it should be felt more than
-/// seen.
-const THUMP_M: f32 = 0.012;
-const THUMP_ROLL: f32 = 0.0022;
-/// How fast it settles, per second.
-const THUMP_FADE: f32 = 16.0;
+/// A burst is felt out to this many times its radius.
+const BLAST_FELT: f32 = 2.5;
 /// How near the camera a `WorldVent` must be to breathe, metres.
 const VENT_REACH: f32 = 220.0;
 /// The hour the EDIT page's studio is lit at: late morning, the sun high
@@ -100,6 +94,13 @@ const LAMP_SLACK: f32 = 50.0;
 /// lamp dropped while it is lighting something on screen is a room that
 /// brightens as you walk into it.
 const LAMP_CONE: f32 = 2.75;
+/// A light lit only after dark is out of doors and seen from far off, so
+/// between these distances (metres) it fades in instead of appearing.
+const NIGHT_LAMP_M: [f32; 2] = [150.0, 210.0];
+/// How bright a lighthouse's beam is on what it sweeps over.
+const BEACON_STRENGTH: f32 = 2.2;
+/// How far off a lighthouse's beam is still drawn, metres.
+const BEACON_SEEN_M: f32 = 3000.0;
 pub const PALETTE_KEYS: [u8; 9] = [
     material::PLANKS,
     material::STONE,
@@ -202,6 +203,10 @@ pub struct Settings {
     /// the driver's seat. V while driving changes it, and every vehicle of
     /// `Mode::Drive` (all of them four-wheeled) opens in it.
     pub drive_chase: bool,
+    /// Which effects the juice layer plays (src/juice). One this build
+    /// cannot read takes the defaults.
+    #[serde(deserialize_with = "crate::util::or_default")]
+    pub juice: crate::juice::Settings,
 }
 
 impl Default for Settings {
@@ -214,6 +219,7 @@ impl Default for Settings {
             show_stats: false,
             minimap: false,
             drive_chase: true,
+            juice: crate::juice::Settings::default(),
         }
     }
 }
@@ -301,9 +307,8 @@ pub struct Game {
     /// Shrubs the big animals have flattened, and when each grows back
     /// (creatures/trample.rs).
     trample: crate::creatures::trample::Trample,
-    /// The last heavy footfall felt through the ground: how hard it came to
-    /// the player, and seconds since (`feel_steps`, `camera`).
-    thump: (f32, f32),
+    /// Announcements, effects and feedback (src/juice).
+    pub juice: crate::juice::Juice,
     pub streamer: Streamer,
     pub store: Store,
     pub player: Player,
@@ -638,7 +643,7 @@ impl Game {
             boot: (0.0, false),
             tyre_marks: [None; 2],
             trample: Default::default(),
-            thump: (0.0, 9.0),
+            juice: crate::juice::Juice::default(),
             weather,
             year,
             streamer,
@@ -1135,7 +1140,7 @@ impl Game {
     }
 
     pub fn tick(&mut self, dt: f32, input: &MoveInput, actions: &mut Actions) {
-        if self.clock_running && !self.activity.as_ref().is_some_and(|a| a.pauses_world()) && self.camera.book.is_none() {
+        if self.clock_running && !self.held_still() && self.camera.book.is_none() {
             let was = self.hour;
             self.hour = crate::world::clock::advance(self.hour, dt);
             // The weather runs on the game clock, not the wall clock, so a
@@ -1167,7 +1172,7 @@ impl Game {
         }
         self.follow_tide();
         self.follow_swell();
-        if !self.activity.as_ref().is_some_and(|a| a.pauses_world()) {
+        if !self.held_still() {
             let sky = self.weather.sky();
             self.lightning.advance(dt, &sky, self.player.pos);
         }
@@ -1211,7 +1216,12 @@ impl Game {
         // `fixed_step`, beside the player's body and the world's moving
         // parts, so a windowed match and a headless one are the same thing.
         self.with_activity(|a, mut cx| a.frame(&mut cx, input, actions, dt));
-        if self.activity.as_ref().is_some_and(|a| a.pauses_world()) {
+        // Slowed at the end of a decided match, if the player has asked for
+        // that (juice `SlowDef`): the clock here is the only thing it touches,
+        // each step is as long as ever.
+        let real = dt;
+        let dt = self.juice.pass(dt);
+        if self.held_still() {
             // The world waits, and actions the activity didn't take are
             // dropped. The activity's own steps still run: the scoreboard
             // counts down behind a finished match.
@@ -1333,7 +1343,7 @@ impl Game {
 
         // Turning with the keys is view input: once a frame, with the
         // frame's own dt, beside the mouse (see Player::turn_by_keys).
-        self.player.turn_by_keys(&self.ride, input, dt);
+        self.player.turn_by_keys(&self.ride, input, real);
         self.run_steps(input, dt, false);
         if let Some(m) = self.ride.note.take() {
             self.note(&m);
@@ -1571,8 +1581,18 @@ impl Game {
                 self.note("THE ARENA IS MENDED");
             }
         }
+        let mut blasts: Vec<crate::juice::Moment> = Vec::new();
         if let Some(sh) = a.shooter_mut() {
             let mut cues = sh.combat.take_cues();
+            let eye = self.player.eye(1.0);
+            for c in &cues {
+                if let crate::combat::Cue::Burst { at, radius, .. } = *c {
+                    let near = 1.0 - at.distance(eye) / (radius * BLAST_FELT);
+                    if near > 0.0 {
+                        blasts.push(crate::juice::FightMoment::Blast { at, near }.into());
+                    }
+                }
+            }
             // Only what bleeds bleeds.
             cues.retain(|c| !matches!(c, crate::combat::Cue::Flesh { who, .. } if !sh.bleeds(*who)));
             self.combat_fx(&cues);
@@ -1586,7 +1606,88 @@ impl Game {
         if let Some(m) = a.note() {
             self.note(&m);
         }
+        let mut moments = a.moments();
+        moments.extend(blasts);
         self.activity = Some(a);
+        if !moments.is_empty() {
+            self.follow_juice();
+            self.juice.take(moments, &self.mix());
+        }
+    }
+
+    /// The way of playing now, as far as juice goes.
+    pub fn juice_context(&self) -> crate::juice::Context {
+        use crate::juice::Context;
+        match &self.activity {
+            // Screenshot mode looks at whatever it was opened on.
+            Some(a) if a.id() == ModeId::Screenshot => self.juice.context(),
+            Some(a) if a.id() == ModeId::Race => Context::Race,
+            Some(a) => match a.shooter() {
+                Some(sh) if sh.zed.is_some() => Context::Zombies,
+                Some(_) => Context::Arena,
+                None => Context::Explore,
+            },
+            None => Context::Explore,
+        }
+    }
+
+    /// How much of each kind of effect the settings let through now.
+    fn mix(&self) -> crate::juice::Mix {
+        self.settings.juice.mix(self.juice.context())
+    }
+
+    /// Put the juice layer on this way of playing, with this world's recipes.
+    pub fn follow_juice(&mut self) {
+        self.juice.enter(self.juice_context());
+        if let Some(w) = self.streamer.generator().world.as_deref() {
+            self.juice.use_library(&w.lib);
+        }
+    }
+
+    fn step_juice(&mut self) {
+        self.follow_juice();
+        let mut feel = self.ride.feel(&self.player);
+        if let Some(a) = &self.activity {
+            a.feel(&mut feel);
+        }
+        let mix = self.mix();
+        self.juice.step(feel, &mix, STEP);
+    }
+
+    /// Turn juice on or off for this way of playing.
+    pub fn toggle_juice(&mut self) {
+        let c = self.juice_context();
+        self.settings.juice.toggle(c);
+        let on = if self.settings.juice.on(c) { "ON" } else { "OFF" };
+        self.note(&format!("JUICE {on}: {}", c.title()));
+    }
+
+    /// Play a recipe on its own, 8 m ahead of the camera. False if the
+    /// library has none by that name.
+    pub fn juice_demo(&mut self, name: &str) -> bool {
+        self.follow_juice();
+        let c = self.plain_camera();
+        let mix = self.mix();
+        self.juice.demo(name, c.eye + c.fwd * 8.0, &mix)
+    }
+
+    /// The activity is holding the world still, and it isn't running on,
+    /// slowed, for the end of a match.
+    fn held_still(&self) -> bool {
+        let running_on = self.juice.slowing() && !self.in_screenshot();
+        self.activity.as_ref().is_some_and(|a| a.pauses_world()) && !running_on
+    }
+
+    /// How loud everything is against its own level (sound/mod.rs).
+    pub fn loudness(&self) -> f32 {
+        self.juice.loudness(&self.mix())
+    }
+
+    /// Whether the view is the player's own, for the effects to move and
+    /// colour: not the free camera's, a photograph's or the EDIT page's.
+    fn juiced(&self) -> bool {
+        let framing = self.camera.active && self.camera.raised && self.activity.is_none();
+        !(self.in_screenshot() || self.player.fly || self.editing || framing)
     }
 
     fn fixed_step(&mut self, input: &MoveInput, paused: bool) {
@@ -1609,6 +1710,11 @@ impl Game {
         self.with_activity(|a, cx| a.step(cx, input));
         crate::trace::end("activity", tr);
         if paused {
+            // Screenshot mode holds the effects where they are; a match
+            // stopped on its scoreboard still has some to show.
+            if !self.in_screenshot() {
+                self.step_juice();
+            }
             return;
         }
         self.time += STEP;
@@ -1692,7 +1798,7 @@ impl Game {
             self.lay_marks();
             self.trample_shrubs();
         }
-        self.thump.1 += STEP;
+        self.step_juice();
         if self.spawned && !self.editing {
             self.hitch_step(input.focus_far && !self.camera.active);
         }
@@ -1727,11 +1833,7 @@ impl Game {
             }
             let k = s.weight * (1.0 - d / range).powi(2) * scale;
             self.ents.pathing.thumps_felt += 1;
-            // What is left of the last one, against this one.
-            let left = self.thump.0 * (-self.thump.1 * THUMP_FADE).exp();
-            if k > left {
-                self.thump = (k.min(2.5), 0.0);
-            }
+            self.juice.footfall(k);
         }
     }
 
@@ -1991,14 +2093,14 @@ impl Game {
         crate::fx::hooks::step(&mut self.fx, &body, &self.store, STEP);
         if let Some(car) = self.ride.car() {
             crate::fx::hooks::vehicle(&mut self.fx, car, &self.ride.drive_events, STEP);
-            crate::fx::hooks::drift(&mut self.fx, car, STEP);
+            crate::fx::hooks::drift(&mut self.fx, car, 0, STEP);
         }
         // The rivals' drifts smoke and spark as the player's do.
         if let Some(a) = &self.activity {
             let fx = &mut self.fx;
-            a.each_race_kart(&mut |car| {
+            a.each_race_kart(&mut |colour, car| {
                 if (car.pos() - eye).length() < 120.0 {
-                    crate::fx::hooks::drift(fx, car, STEP);
+                    crate::fx::hooks::drift(fx, car, colour, STEP);
                 }
             });
         }
@@ -2209,65 +2311,124 @@ impl Game {
         }
     }
 
-    /// A car meeting an animal: the animal is pushed out of the way unharmed
-    /// and sent off at a run, and the car loses a little speed for it, more
-    /// for a big one. Most are gone before it arrives (the car is a loud,
-    /// fast threat to creatures/startle.rs); this is for the rest.
+    /// A car meeting an animal, the player's or a rival's kart. A kart at
+    /// speed sends it tumbling through the air, where those behind pass
+    /// under it (creatures/tossed.rs); otherwise it is swept along and off
+    /// to the nearer side. Either way it is unharmed and runs, and the car
+    /// loses a little speed for it, once (`Vehicle::brush`). Most are gone
+    /// before it arrives (the car is a loud, fast threat to
+    /// creatures/startle.rs); this is for the rest.
     fn shove_animals(&mut self) {
         use crate::creatures::age::Age;
+        use crate::creatures::tossed::Tossed;
         use crate::creatures::walk::{Critter, Mood};
         use crate::creatures::Look;
         use crate::physics::Body;
-        let Some(car) = self.ride.car() else { return };
-        let (pos, rot) = (car.pos(), car.b.rot);
-        let inv = rot.inverse();
-        let s = &car.spec;
-        // The car's footprint in its own frame, from the ground up to the cage.
-        let half = Vec3::new(s.track * 0.5 + s.tyre_width * 0.5, 0.0, s.wheelbase * 0.5 + s.wheel_radius + 0.15);
-        let floor = -(s.wheel_radius + s.com_height);
-        let vel = car.b.vel;
-        let mut lost = 0.0f32;
-        for (look, body, crit, age) in self.ents.world.query_mut::<(&mut Look, &mut Body, Option<&mut Critter>, Option<&Age>)>() {
+        use crate::vehicle::{Handling, Vehicle};
+        /// A kart faster than this tosses what it hits, m/s.
+        const TOSS_SPEED: f32 = 7.0;
+        struct Car {
+            /// Whose: 0 the player's, then the rivals.
+            who: usize,
+            pos: Vec3,
+            rot: glam::Quat,
+            vel: Vec3,
+            /// Half its footprint in its own frame, and its lowest there.
+            half: Vec3,
+            floor: f32,
+            kart: bool,
+            met: f32,
+        }
+        let mut cars: Vec<Car> = Vec::new();
+        let mut add = |who: usize, car: &Vehicle| {
+            let s = &car.spec;
+            cars.push(Car {
+                who,
+                pos: car.pos(),
+                rot: car.b.rot,
+                vel: Vec3::new(car.b.vel.x, 0.0, car.b.vel.z),
+                half: Vec3::new(s.track * 0.5 + s.tyre_width * 0.5, 0.0, s.wheelbase * 0.5 + s.wheel_radius + 0.15),
+                floor: -(s.wheel_radius + s.com_height),
+                kart: s.handling == Handling::Kart,
+                met: 0.0,
+            });
+        };
+        // Once home, the player's kart is out of the race and not drawn.
+        if let Some(car) = self.ride.car().filter(|_| !self.ride.hide) {
+            add(0, car);
+        }
+        if let Some(a) = &self.activity {
+            a.each_race_kart(&mut |who, car| add(who, car));
+        }
+        if cars.is_empty() {
+            return;
+        }
+        let mut tossed: Vec<(hecs::Entity, Tossed)> = Vec::new();
+        for (e, look, body, crit, age) in self.ents.world.query::<(hecs::Entity, &mut Look, &mut Body, Option<&mut Critter>, Option<&Age>)>().without::<&Tossed>().iter() {
             if age.is_some_and(|a| a.dead()) {
                 continue;
             }
-            if (look.pos.x - pos.x).abs() > 4.0 || (look.pos.z - pos.z).abs() > 4.0 {
-                continue;
+            let mut crit = crit;
+            for car in &mut cars {
+                let (pos, rot, vel) = (car.pos, car.rot, car.vel);
+                if (look.pos.x - pos.x).abs() > 4.0 || (look.pos.z - pos.z).abs() > 4.0 {
+                    continue;
+                }
+                let rel = rot.inverse() * (look.pos - pos);
+                if rel.y + body.height < car.floor || rel.y > car.floor + 1.8 {
+                    continue;
+                }
+                // Overlap across and along, counting the animal's own width.
+                let ox = car.half.x + body.half_w - rel.x.abs();
+                let oz = car.half.z + body.half_w - rel.z.abs();
+                if ox <= 0.0 || oz <= 0.0 {
+                    continue;
+                }
+                let bulk = (body.half_w * 2.0).powi(2) * body.height * 600.0;
+                car.met = car.met.max(bulk);
+                let speed = vel.length();
+                let side = if rel.x >= 0.0 { 1.0 } else { -1.0 };
+                let across = rot * Vec3::new(side, 0.0, 0.0);
+                let away = Vec3::new(across.x, 0.0, across.z).normalize_or_zero();
+                if let Some(c) = &mut crit {
+                    c.mood = Mood::Flee;
+                    c.heading = (-away.x).atan2(-away.z);
+                    c.timer = c.timer.max(3.0);
+                }
+                let ahead = vel.dot(look.pos - pos) > 0.0;
+                if car.kart && speed > TOSS_SPEED && ahead {
+                    tossed.push((e, Tossed::new(&self.store, look.pos, (body.half_w, body.height), bulk, vel, away)));
+                    break;
+                }
+                // Off to the nearer side a little each step, faster the
+                // faster the car, and carried along with it meanwhile if it
+                // is in the way, so it slides off the nose.
+                if ahead {
+                    crate::physics::nudge(&self.store, &mut look.pos, vel * STEP, body.half_w, body.height);
+                }
+                crate::physics::nudge(&self.store, &mut look.pos, away * ox.min(0.04 + speed * 0.008), body.half_w, body.height);
+                body.vel = away * (2.0 + speed * 0.2).min(6.0) + vel.clamp_length_max(12.0) * 0.4 + Vec3::Y * (speed * 0.05).min(1.5);
             }
-            let rel = inv * (look.pos - pos);
-            if rel.y + body.height < floor || rel.y > floor + 1.8 {
-                continue;
-            }
-            // Overlap across and along, counting the animal's own width.
-            let ox = half.x + body.half_w - rel.x.abs();
-            let oz = half.z + body.half_w - rel.z.abs();
-            if ox <= 0.0 || oz <= 0.0 {
-                continue;
-            }
-            // Out to the nearer side, mostly across: an animal clipped by the
-            // nose is swept aside rather than pushed along in front.
-            let side = if rel.x >= 0.0 { 1.0 } else { -1.0 };
-            let by = if ox < oz * 1.5 {
-                rot * Vec3::new(side * ox, 0.0, 0.0)
-            } else {
-                rot * Vec3::new(0.0, 0.0, rel.z.signum() * oz)
-            };
-            let by = Vec3::new(by.x, 0.0, by.z);
-            crate::physics::nudge(&self.store, &mut look.pos, by, body.half_w, body.height);
-            let away = by.normalize_or_zero();
-            let speed = Vec3::new(vel.x, 0.0, vel.z).length();
-            body.vel = away * (2.0 + speed * 0.3).min(7.0) + Vec3::Y * (speed * 0.05).min(1.5);
-            if let Some(c) = crit {
-                c.mood = Mood::Flee;
-                c.heading = (-away.x).atan2(-away.z);
-                c.timer = c.timer.max(3.0);
-            }
-            // Bulk of the animal against the car's mass.
-            let bulk = (body.half_w * 2.0).powi(2) * body.height * 600.0;
-            lost = lost.max((bulk / s.mass).min(0.35));
         }
-        if lost > 0.0 {
-            self.ride.slow_car(1.0 - lost);
+        for (e, t) in tossed {
+            let _ = self.ents.world.insert_one(e, t);
+        }
+        for car in cars.iter().filter(|c| c.met > 0.0) {
+            // A shielded kart sends them flying as if they weighed nothing.
+            let shielded = self.activity.as_mut().and_then(|a| a.race_mut()).is_some_and(|r| r.shielded(car.who));
+            let bulk = if shielded { 0.0 } else { car.met };
+            let hit = match car.who {
+                0 => self.ride.car_mut().is_some_and(|c| c.brush(bulk)),
+                who => self.activity.as_mut().and_then(|a| a.race_mut()).is_some_and(|r| r.brush(who, bulk)),
+            };
+            if !hit || !car.kart || car.vel.length() <= TOSS_SPEED {
+                continue;
+            }
+            crate::sound::emit(crate::sound::Noise::at(crate::sound::Kind::Slam, car.pos, 0.45));
+            self.fx.burst("landing_dust", car.pos, Vec3::Y, crate::fx::hooks::ground_under(&self.store, car.pos), 1.0);
+            if let (0, Some(r)) = (car.who, self.activity.as_mut().and_then(|a| a.race_mut())) {
+                r.bowled(car.pos);
+            }
         }
     }
 
@@ -2409,14 +2570,24 @@ impl Game {
         self.player.eye(alpha)
     }
 
-    /// Where the ear is and which way it faces: the camera this frame is
-    /// drawn from (sound/bed.rs).
+    /// Where the ear is and which way it faces: the camera before the juice
+    /// layer shakes it (sound/bed.rs).
     pub fn listener(&self) -> (Vec3, Vec3) {
-        let c = self.camera();
+        let c = self.plain_camera();
         (c.eye, c.fwd)
     }
 
+    /// The camera this frame is drawn from.
     fn camera(&self) -> crate::rig::Camera {
+        let mut c = self.plain_camera();
+        if self.juiced() {
+            self.juice.camera(&mut c, &self.mix(), self.alpha, self.alpha * STEP);
+        }
+        c
+    }
+
+    /// The camera as the mode has it, with no effects on it.
+    fn plain_camera(&self) -> crate::rig::Camera {
         let mut c = if let Some(c) = self.activity.as_ref().and_then(|a| a.camera(&self.player)) {
             c
         } else if self.player.fly {
@@ -2430,16 +2601,6 @@ impl Game {
         let roll = *ROLL.get_or_init(|| std::env::var("VG_ROLL").ok().and_then(|s| s.parse().ok()).unwrap_or(0.0));
         if roll != 0.0 {
             c.up = glam::Quat::from_axis_angle(c.fwd.normalize(), roll.to_radians()) * c.up;
-        }
-        // A heavy footfall nearby (`feel_steps`): the view drops a touch and
-        // rocks, and settles within a fifth of a second.
-        let (k, t) = self.thump;
-        let t = t + self.alpha * STEP;
-        let fade = k * (-t * THUMP_FADE).exp();
-        if fade > 1e-3 && self.activity.is_none() {
-            c.eye.y -= THUMP_M * fade * (t * 45.0).cos();
-            let roll = THUMP_ROLL * fade * (t * 38.0).sin();
-            c.up = glam::Quat::from_axis_angle(c.fwd.normalize(), roll) * c.up;
         }
         c
     }
@@ -2476,12 +2637,22 @@ impl Game {
             self.lamps.sort_to(eye);
             return;
         };
-        for l in &w.lamps {
+        let mist = self.weather.sky().mist;
+        let each = w.lamps.iter().map(|l| (l, None)).chain(w.glows.iter().filter(|_| dark > 0.0).map(|g| (&g.lamp, Some(g))));
+        for (l, glow) in each {
             let v = l.pos - eye;
             let d = v.length();
             // Anything whose sphere reaches the eye lights the room you are
             // standing in, whichever way you are facing.
-            if d >= l.reach + LAMP_SLACK {
+            let fade = if l.after_dark {
+                let [near, far] = NIGHT_LAMP_M;
+                ((far - d) / (far - near)).clamp(0.0, 1.0)
+            } else if d < l.reach + LAMP_SLACK {
+                1.0
+            } else {
+                0.0
+            };
+            if fade <= 0.0 {
                 continue;
             }
             if d > l.reach + 2.0 {
@@ -2498,11 +2669,48 @@ impl Game {
                     continue;
                 }
             }
-            let strength = if l.after_dark { l.strength * dark } else { l.strength };
+            let waver = glow.map_or(1.0, |g| g.waver(self.time));
+            let strength = if l.after_dark { l.strength * dark * fade * waver } else { l.strength };
             if strength <= 0.01 {
                 continue;
             }
             self.lamps.push(l.pos, l.reach, l.colour, strength);
+            if let Some(g) = glow.filter(|g| g.halo > 0.0) {
+                // Pulled toward the eye, clear of the thing it shines from,
+                // and wider and stronger in mist.
+                let at = l.pos - v / d.max(0.1) * 0.5f32.min(d * 0.5);
+                let [r, gr, b] = l.colour;
+                let a = (0.16 + 0.3 * mist) * dark * fade * waver * (d / 3.0).min(1.0);
+                self.overlay.halo(at, eye, g.halo * (1.0 + mist), [r, gr, b, a.min(0.5)]);
+            }
+        }
+        // Lighthouses: each beam is a long spot on the land and water and a
+        // shaft of light in the air, brighter in mist.
+        for b in w.beacons.iter().filter(|_| dark > 0.0) {
+            let off = b.pos.distance(eye);
+            if off > BEACON_SEEN_M {
+                continue;
+            }
+            let [r, gr, bl] = b.colour;
+            // The lamp itself, a point of light from any side.
+            let near_by = (eye - b.pos).normalize_or(Vec3::Y) * 2.0f32.min(off * 0.5);
+            self.overlay.halo(b.pos + near_by, eye, 5.0 + off * 0.025, [r, gr, bl, 0.55 * dark]);
+            for dir in b.dirs(self.time) {
+                if off < b.def.reach + NIGHT_LAMP_M[1] {
+                    self.lamps.push_spot(b.pos, dir, 0.09, b.def.reach, b.colour, BEACON_STRENGTH * dark);
+                }
+                // Looked along, a flat shaft would show its edge: there the
+                // halo takes over, flaring as the beam comes round.
+                let end = b.pos + dir * b.def.reach;
+                let to_eye = (eye - b.pos).normalize_or(Vec3::Y);
+                let toward = dir.dot(to_eye);
+                let shaft = ((1.0 - toward.abs()) * 12.0).clamp(0.0, 1.0);
+                self.overlay.beam(b.pos, end, 1.2, b.def.reach * 0.1, [r, gr, bl, (0.45 + 0.5 * mist).min(0.9) * dark * shaft]);
+                let flare = ((toward - 0.97) / 0.03).clamp(0.0, 1.0);
+                if flare > 0.0 {
+                    self.overlay.halo(b.pos + to_eye * 3.0f32.min(off * 0.5), eye, 8.0 + off * 0.06, [r, gr, bl, 0.9 * flare * flare * dark]);
+                }
+            }
         }
         // The karts' lights after dark (and in heavy weather): headlights,
         // and tail lights brighter when braking (src/vehicle/lights.rs).
@@ -2523,7 +2731,7 @@ impl Game {
                 light(c);
             }
             if let Some(a) = &self.activity {
-                a.each_race_kart(&mut light);
+                a.each_race_kart(&mut |_, car| light(car));
             }
         }
         self.lamps.sort_to(eye);
@@ -2580,6 +2788,16 @@ impl Game {
         let pinned_from = self.inst.len();
         if let (Some(a), true) = (&self.activity, self.weapon_models != usize::MAX) {
             a.instances(&self.player, alpha, self.weapon_models, &self.models, &mut self.inst);
+            // What is in the player's hands goes with the view.
+            let from = self.inst.len();
+            a.held_instances(&self.player, alpha, self.weapon_models, &self.models, &mut self.inst);
+            let (plain, cam) = (self.plain_camera(), self.camera());
+            let turned = cam.orientation() * plain.orientation().inverse();
+            if turned.angle_between(glam::Quat::IDENTITY) > 1e-5 || cam.eye != plain.eye {
+                for (_, i) in &mut self.inst[from..] {
+                    i.carry(plain.eye, turned, cam.eye);
+                }
+            }
         }
         // A match parked behind screenshot mode still has its bots standing
         // where they were; only the gun in the player's hands goes.
@@ -2711,8 +2929,7 @@ impl Game {
             decimated: self.settings.smooth_creatures,
             style: self.settings.style,
             slopes: self.streamer.smooth(),
-            speed_fx: cam.speed_fx,
-            streaks: cam.streaks,
+            screen: if self.juiced() { self.juice.screen(&cam, &self.mix(), self.alpha * STEP) } else { Default::default() },
             // The EDIT page's own light: a fixed sun in a clear sky.
             hour: if self.studio_lit() { STUDIO_HOUR } else { self.hour },
             sky: if self.studio_lit() { crate::world::weather::Sky::default() } else { self.weather.sky() },
@@ -3089,6 +3306,18 @@ impl Game {
         hud.label(l.x, l.y0 + (l.show + 1) as f32 * l.line + 4.0, s * 0.8, dim, keys);
     }
 
+    /// The juice layer's part of the HUD. Its words are drawn from the free
+    /// camera too, since some of them are needed.
+    fn build_juice(&self, hud: &mut Hud, w: f32, h: f32, s: f32) {
+        if self.in_screenshot() || self.editing {
+            return;
+        }
+        let cam = self.camera();
+        let fov = (self.fov() * cam.fov_scale).min(2.2);
+        let vp = Mat4::perspective_infinite_reverse_rh(fov, w / h.max(1.0), NEAR) * Mat4::look_to_rh(cam.eye, cam.fwd, cam.up);
+        self.juice.hud(hud, &self.mix(), vp, self.alpha * STEP, w, h, s);
+    }
+
     pub fn build_hud(&self, hud: &mut Hud, w: f32, h: f32) {
         hud.clear();
         let white = [1.0, 1.0, 1.0, 0.95];
@@ -3123,7 +3352,8 @@ impl Game {
             return;
         }
         if let Some(a) = &self.activity {
-            a.hud(hud, w, h, s, self.fov());
+            let pops = if self.juiced() { self.juice.pops(&self.mix(), self.alpha * STEP) } else { Default::default() };
+            a.hud(hud, &pops, w, h, s, self.fov());
             let marks = a.marks(&self.player);
             if !marks.is_empty() {
                 let cam = self.camera();
@@ -3131,6 +3361,7 @@ impl Game {
                 let vp = Mat4::perspective_infinite_reverse_rh(fov, w / h.max(1.0), NEAR) * Mat4::look_to_rh(cam.eye, cam.fwd, cam.up);
                 crate::modes::draw_marks(hud, &marks, vp, w, h, s);
             }
+            self.build_juice(hud, w, h, s);
             if let Some((m, t)) = &self.message {
                 let a = t.min(1.0);
                 let mw = Hud::text_width(m, s * 1.5);
@@ -3170,6 +3401,7 @@ impl Game {
                 }
             }
         }
+        self.build_juice(hud, w, h, s);
         if self.spawned {
             // The compass is always in hand.
             let r = (22.0 * s).floor();

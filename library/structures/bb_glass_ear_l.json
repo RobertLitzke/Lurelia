@@ -1,0 +1,17 @@
+{
+  "name": "bb_glass_ear_l",
+  "version": 1,
+  "introduced_by": "bonebight",
+  "notes": "One large shelf of a glass-ear, a thin round plate with a dark cap over a glowing underside. A ribcage's `colony` sets its middle just inside the bone, so half of it is buried and half stands out as a bracket. `glow` is amber or teal.",
+  "size": [19, 2, 19],
+  "anchor": [9, 0, 9],
+  "level": false,
+  "decays": false,
+  "base": "rim",
+  "tags": ["natural"],
+  "slots": {"glow": "glass_ear_amber", "cap": "glass_ear_cap"},
+  "ops": [
+    {"op": "cylinder", "base": [9.5, 0, 9.5], "radius": 7, "height": 1, "mat": "glow", "part": "fungus"},
+    {"op": "cylinder", "base": [9.5, 1, 9.5], "radius": 8, "height": 1, "mat": "cap", "part": "fungus"}
+  ]
+}

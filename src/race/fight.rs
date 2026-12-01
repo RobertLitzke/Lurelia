@@ -4,6 +4,7 @@
 
 use super::arms::{assist, Harm, Item, Pose, Slot, KART_SIZE, TURNED_SECS};
 use super::{boost_kick, Bot, Race, NAMES};
+use crate::juice::{RaceMoment as Moment, Rival};
 use crate::player::Player;
 use crate::ride::Ride;
 use crate::vehicle::{Controls, Vehicle};
@@ -22,6 +23,9 @@ const SHIELD_DROP: f32 = 0.95;
 const GUN_ASSIST: f32 = 90.0;
 const GUN_AIM_AHEAD: f32 = 40.0;
 
+/// How much a thrown block's grey model is brightened by its kart's colour.
+const BLOCK_TINT: f32 = 2.0;
+
 /// Which way an item goes: the usual way (weapons ahead, goo and blocks
 /// dropped behind), behind, or (goo and blocks) thrown ahead.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,6 +39,11 @@ pub(super) enum Aim {
 /// metres.
 const BACK_GUN: f32 = 45.0;
 const BACK_ROCKET: f32 = 50.0;
+/// How far off the line a rocket is fired along a kart can be for it to
+/// lock on, degrees (the player's, then a rival's), and how far off, metres.
+const LOCK_CONE: f32 = 12.0;
+const LOCK_CONE_RIVAL: f32 = 25.0;
+const LOCK_RANGE: f32 = 90.0;
 /// The climb an unlocked rocket steers at, as a slope (about 2 degrees),
 /// so it clears gentle rises in the road ahead.
 const UNLOCKED_LIFT: f32 = 0.035;
@@ -44,6 +53,39 @@ const REAR_PATIENCE: f32 = 3.0;
 /// close it lets it come before dropping a block in its way, metres.
 const LOCK_SEEN: f32 = 60.0;
 const DODGE_BLOCK: f32 = 30.0;
+
+/// How far down the field (0 leading, 1 last) the next kart to reach `s`
+/// metres round a lap of `length` is, from each kart's distance round and
+/// how far down the field it is.
+fn next_place(field: &[(f32, f32)], s: f32, length: f32) -> f32 {
+    let ahead = |at: f32| (s - at).rem_euclid(length);
+    field.iter().min_by(|a, b| ahead(a.0).total_cmp(&ahead(b.0))).map_or(0.5, |f| f.1)
+}
+
+/// A kart's nose, level, and the way the player is looking (`look`), if
+/// that is well away from it (the mouse in the chase camera): items go that
+/// way, and looking back fires back.
+fn nose_and_away(pose: &Pose, look: Option<Vec3>) -> (Vec3, Option<Vec3>) {
+    let nose = Vec3::new(pose.fwd.x, 0.0, pose.fwd.z).normalize_or(pose.fwd);
+    let away = look.map(|l| Vec3::new(l.x, 0.0, l.z).normalize_or(nose)).filter(|l| l.dot(nose) < 20f32.to_radians().cos());
+    (nose, away)
+}
+
+/// Half the width of the brackets round a kart `d` metres off: never too
+/// small to see a long way off.
+fn lock_half(d: f32) -> f32 {
+    1.5f32.max(d * 0.035)
+}
+
+/// The colour of the player's rocket lock: amber for one to be had, red for
+/// a rocket on its way.
+fn lock_ink(away: bool) -> [f32; 4] {
+    if away {
+        [1.0, 0.2, 0.15, 1.0]
+    } else {
+        [1.0, 0.75, 0.15, 0.95]
+    }
+}
 
 /// Kart `k`'s car.
 pub(super) fn kart<'a>(bots: &'a mut [Bot], ride: &'a mut Ride, k: usize) -> Option<&'a mut Vehicle> {
@@ -61,6 +103,12 @@ pub(super) fn name(k: usize) -> &'static str {
     } else {
         NAMES[(k - 1) % NAMES.len()]
     }
+}
+
+/// Kart `k` as the juice layer is told of it.
+pub(super) fn rival(k: usize) -> Rival {
+    let [r, g, b, _] = crate::vehicle::draw::kart_colour(k);
+    Rival { name: name(k), ink: [r, g, b] }
 }
 
 impl Race {
@@ -108,11 +156,23 @@ impl Race {
             Item::Repair => harm.get(k).is_some_and(|h| h.damage > 0.0),
             _ => !all && slots.get(k) == Some(&Slot::Empty),
         };
-        for (k, item) in self.arms.boxes_taken(dt, wants) {
+        // A pickup that comes back is rolled for the next kart to reach it:
+        // each kart still racing, by how far round it is and how far down
+        // the field.
+        let field: Vec<(f32, f32)> = self
+            .standings()
+            .iter()
+            .enumerate()
+            .filter(|(_, &(k, _, fin))| fin.is_none() && (k == 0 || !self.bots[k - 1].ghost))
+            .map(|(place, &(k, _, _))| (self.lap_s(k), place as f32 / (n - 1).max(1) as f32))
+            .collect();
+        let (box_at, length) = (&self.box_at, self.track.length);
+        let next = |i: usize| next_place(&field, box_at[i].0, length);
+        for (k, item) in self.arms.boxes_taken(dt, wants, next) {
             if item == Item::Repair {
                 self.harm[k].hurt(&self.arms.rules, -self.arms.rules.repair);
                 if k == 0 {
-                    self.note = Some("REPAIRED".into());
+                    self.moments.push(Moment::Repaired);
                 }
             } else {
                 self.slots[k] = Slot::Have(item, self.arms.rules.uses(item));
@@ -149,16 +209,7 @@ impl Race {
             if let Slot::Have(item, _) = self.slots[0] {
                 let go = if item.held() { (self.trigger || self.ahead) && self.reload[0] <= 0.0 } else { pressed };
                 if go {
-                    // The stick or S held back, or looking behind: behind.
-                    // The stick held forward or the right button: goo or a
-                    // block thrown ahead.
-                    let aim = if self.stick_back || self.look_back {
-                        Aim::Back
-                    } else if self.stick_ahead || self.ahead {
-                        Aim::Ahead
-                    } else {
-                        Aim::Usual
-                    };
+                    let aim = self.my_aim();
                     let look = if aim == Aim::Back { -self.arms.poses[0].fwd } else { player.forward() };
                     self.use_item(0, item, Some(look), aim, ride);
                 }
@@ -280,18 +331,101 @@ impl Race {
         }
     }
 
+    /// Which way the player's item would go now. The stick or S held back,
+    /// or looking behind: behind. The stick held forward or the right
+    /// button: goo or a block thrown ahead.
+    fn my_aim(&self) -> Aim {
+        if self.stick_back || self.look_back {
+            Aim::Back
+        } else if self.stick_ahead || self.ahead {
+            Aim::Ahead
+        } else {
+            Aim::Usual
+        }
+    }
+
+    /// A rocket fired by kart `k` now: where from, the way it goes, and the
+    /// kart it locks on, if there is one near enough that way. `look` and
+    /// `aim` are `use_item`'s.
+    fn rocket_shot(&self, k: usize, look: Option<Vec3>, aim: Aim) -> (Vec3, Vec3, Option<usize>) {
+        let pose = self.arms.poses[k];
+        let (nose, away) = nose_and_away(&pose, look);
+        let way = if aim == Aim::Back { -nose } else { away.unwrap_or(nose) };
+        let from = pose.pos + Vec3::Y * 0.6;
+        let cone = if k == 0 { LOCK_CONE } else { LOCK_CONE_RIVAL };
+        match assist(&self.arms.poses, k, from, way, cone.to_radians(), LOCK_RANGE) {
+            Some((t, w)) => (from, w, Some(t)),
+            None => (from, way, None),
+        }
+    }
+
+    /// The kart the player's rocket is after, or the one it would lock on
+    /// if fired now, and whether it is on its way.
+    pub(super) fn my_lock(&self, player: &Player) -> Option<(usize, bool)> {
+        if self.me.finish.is_some() || self.arms.poses.is_empty() {
+            return None;
+        }
+        let on = |t: &usize| self.arms.poses.get(*t).is_some_and(|p| p.on);
+        if self.arms.combat.shells.iter().any(|s| s.guide > 0.0 && !s.stuck && s.by == 0) {
+            if let Some(t) = self.targets.first().copied().flatten().filter(on) {
+                return Some((t, true));
+            }
+        }
+        match self.slots.first() {
+            Some(Slot::Have(Item::Rocket, _)) => self.rocket_shot(0, Some(player.forward()), self.my_aim()).2.map(|t| (t, false)),
+            _ => None,
+        }
+    }
+
+    /// Brackets round the kart `my_lock` names, over everything: amber for
+    /// one a rocket would lock on, red once one is after it.
+    pub(super) fn draw_lock(&self, player: &Player, out: &mut crate::render::overlay::Overlay) {
+        let Some((t, away)) = self.my_lock(player) else { return };
+        let at = self.arms.poses[t].pos + Vec3::Y * 0.4;
+        let to = at - self.arms.poses[0].pos;
+        let right = Vec3::new(-to.z, 0.0, to.x).normalize_or(Vec3::X);
+        let d = to.length();
+        let half = lock_half(d) * if away { 1.0 + 0.12 * (self.clock * 12.0).sin() } else { 1.0 };
+        let (arm, width) = (half * 0.45, 0.06f32.max(d * 0.003));
+        let ink = lock_ink(away);
+        for (x, y) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
+            let corner = at + right * (x * half) + Vec3::Y * (y * half);
+            out.line_on_top(corner, corner - right * (x * arm), width, ink);
+            out.line_on_top(corner, corner - Vec3::Y * (y * arm), width, ink);
+        }
+    }
+
+    /// The word under the brackets.
+    pub(super) fn lock_mark(&self, player: &Player) -> Option<crate::modes::Mark> {
+        let (t, away) = self.my_lock(player)?;
+        let label = if away { format!("LOCKED ON {}", name(t)) } else { "ROCKET LOCK".to_string() };
+        let at = self.arms.poses[t].pos;
+        let under = Vec3::Y * (lock_half(at.distance(self.arms.poses[0].pos)) * 1.3 - 0.4);
+        Some(crate::modes::Mark { at: at - under, ink: lock_ink(away), label })
+    }
+
     /// How far off the nearest guided rocket after kart `k` is, metres, if
     /// one is within `LOCK_SEEN`.
     pub(super) fn locked_on(&self, k: usize) -> Option<f32> {
+        self.incoming(k).map(|(d, _)| d)
+    }
+
+    /// That rocket's distance and where it is.
+    fn incoming(&self, k: usize) -> Option<(f32, Vec3)> {
         let at = self.arms.poses.get(k)?.pos;
         self.arms
             .combat
             .shells
             .iter()
             .filter(|s| s.guide > 0.0 && !s.stuck && s.by != k && self.targets.get(s.by) == Some(&Some(k)))
-            .map(|s| s.pos.distance(at))
-            .filter(|&d| d < LOCK_SEEN)
-            .min_by(f32::total_cmp)
+            .map(|s| (s.pos.distance(at), s.pos))
+            .filter(|&(d, _)| d < LOCK_SEEN)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+    }
+
+    /// The rocket after the player: where it is and how near, 0 to 1.
+    pub(super) fn threat(&self) -> Option<(Vec3, f32)> {
+        self.incoming(0).map(|(d, at)| (at, 1.0 - d / LOCK_SEEN))
     }
 
     /// Kart `k` uses `item`; `look` is where the player is looking (None for
@@ -300,12 +434,8 @@ impl Race {
     /// kart near the line.
     fn use_item(&mut self, k: usize, item: Item, look: Option<Vec3>, aim: Aim, ride: &mut Ride) {
         let pose = self.arms.poses[k];
-        let nose = Vec3::new(pose.fwd.x, 0.0, pose.fwd.z).normalize_or(pose.fwd);
-        let flat_look = look.map(|l| Vec3::new(l.x, 0.0, l.z).normalize_or(nose));
-        // Looking well away from the nose (the mouse in the chase camera):
-        // that way, and looking back fires back.
-        let away = flat_look.filter(|l| l.dot(nose) < 20f32.to_radians().cos());
-        let back = aim == Aim::Back || flat_look.is_some_and(|l| l.dot(nose) < -0.3);
+        let (nose, away) = nose_and_away(&pose, look);
+        let back = aim == Aim::Back || away.is_some_and(|l| l.dot(nose) < -0.3);
         let up = Vec3::Y;
         match item {
             Item::Gun => {
@@ -325,14 +455,11 @@ impl Race {
                 self.reload[k] = self.arms.gap(item);
             }
             Item::Rocket => {
-                let way = if aim == Aim::Back { -nose } else { away.unwrap_or(nose) };
-                let from = pose.pos + up * 0.6;
-                let lock = assist(&self.arms.poses, k, from, way, if k == 0 { 6f32.to_radians() } else { 25f32.to_radians() }, 90.0);
-                self.targets[k] = lock.map(|(t, _)| t);
+                let (from, dir, lock) = self.rocket_shot(k, look, aim);
+                self.targets[k] = lock;
                 if k != 0 && self.targets[k] == Some(0) {
-                    self.note = Some(format!("{} ROCKET LOCKED ON YOU", name(k)));
+                    self.moments.push(Moment::RocketLock(rival(k)));
                 }
-                let dir = lock.map_or(way, |(_, w)| w);
                 self.arms.shoot(k, item, from, from + dir * 1.4, dir);
             }
             Item::Disc => {
@@ -366,7 +493,7 @@ impl Race {
                 self.harm[k].shield = self.arms.rules.shield_s;
                 crate::sound::emit(crate::sound::Noise::at(crate::sound::Kind::Pickup(crate::sound::Pick::Armour), pose.pos, 0.8));
                 if k == 0 {
-                    self.note = Some("SHIELD UP".into());
+                    self.moments.push(Moment::ShieldUp);
                 }
             }
             Item::Overdrive => self.harm[k].over = self.arms.rules.overdrive_s,
@@ -379,7 +506,7 @@ impl Race {
     }
 
     /// Kart `who` has just spun out (`Harm::spin_out`), hit by kart `by`:
-    /// it loses most of its speed and any drift or boost, and the player
+    /// it loses a good part of its speed (`spin_keep`) and any drift or boost, and the player
     /// hears and is told.
     fn spun(&mut self, ride: &mut Ride, who: usize, by: usize) {
         let keep = self.arms.rules.spin_keep;
@@ -387,14 +514,15 @@ impl Race {
             let v = car.b.vel;
             car.b.vel = Vec3::new(v.x * keep, v.y, v.z * keep);
             car.drift = None;
-            car.kick_t = 0.0;
+            car.boost_for(0.0);
             crate::sound::emit(crate::sound::Noise::at(crate::sound::Kind::Clank, car.pos(), 0.9));
         }
+        let at = |k: usize| self.arms.poses.get(k).map_or(Vec3::ZERO, |p| p.pos);
         if who == 0 {
-            self.note = Some(format!("HIT BY {}", name(by)));
+            self.moments.push(Moment::HitBy { rival: rival(by), at: at(by) });
             ride.jolt(10.0);
         } else if by == 0 {
-            self.note = Some(format!("HIT {}", name(who)));
+            self.moments.push(Moment::Hit { rival: rival(who), at: at(who) });
         }
     }
 
@@ -456,7 +584,7 @@ impl Race {
                 }
                 crate::sound::emit(crate::sound::Noise::at(crate::sound::Kind::Clank, pose.pos, 0.7));
                 if k == 0 {
-                    self.note = Some("BLOCK".into());
+                    self.moments.push(Moment::Block);
                     ride.jolt(6.0);
                     ride.rumble = ride.rumble.max(0.4);
                 }
@@ -464,6 +592,7 @@ impl Race {
             let h = self.harm[k];
             let (spin_s, over_top, over_push, slow_top) = (self.arms.rules.spin_s, self.arms.rules.overdrive_top, self.arms.rules.overdrive_push, self.arms.rules.block_slow_top);
             let Some(car) = kart(&mut self.bots, ride, k) else { continue };
+            car.loose = h.spin > 0.0;
             if h.spin > 0.0 {
                 // A full turn over the spin, about the kart's own up.
                 let turn = std::f32::consts::TAU / spin_s.max(0.1) * dt;
@@ -522,6 +651,13 @@ impl Race {
             if (s.pos - eye).length() < 0.22 {
                 continue;
             }
+            // A block in the air in its kart's colour, over its grey steel.
+            let tint = if s.spoil > 0.0 {
+                let [r, g, b, _] = crate::vehicle::draw::kart_colour(s.by);
+                [r * BLOCK_TINT, g * BLOCK_TINT, b * BLOCK_TINT]
+            } else {
+                [1.0; 3]
+            };
             let d = s.vel.normalize_or(Vec3::NEG_Z);
             let yaw = (-d.x).atan2(-d.z);
             let rot = Quat::from_rotation_x(d.y.asin()) * Quat::from_rotation_z(s.spin);
@@ -530,7 +666,7 @@ impl Race {
                 Instance {
                     pos_yaw: [s.pos.x, s.pos.y, s.pos.z, yaw],
                     info: [md.voxel, md.pivot.x, md.pivot.y, md.pivot.z],
-                    tint: [1.0, 1.0, 1.0, 0.0],
+                    tint: [tint[0], tint[1], tint[2], 0.0],
                     rot: [rot.x, rot.y, rot.z, rot.w],
                     shift: [0.0; 4],
                     flesh: [[0.0; 4]; 3],
@@ -541,8 +677,8 @@ impl Race {
         }
         // The pickups: each the shooter's ammunition for its weapon, turning
         // and bobbing over the road, see-through; the shield the shooter's
-        // breastplate, a wrench its health cross, a boost or overdrive the
-        // lit blob in its colour.
+        // breastplate, a wrench its health cross, a boost a lit orange
+        // diamond, and overdrive three yellow ones stacked.
         use crate::combat::viewmodel::{AMMO, AMMOS, COUNT};
         use crate::shooter::hold;
         let shells = weapons + COUNT;
@@ -564,12 +700,16 @@ impl Race {
                 Item::Disc => (ammo("discs"), PICKUP_SIZE, false),
                 Item::Shield => (Some(shells + crate::brain::avatar::ARMOUR_M), 0.9, true),
                 Item::Repair => (Some(shells + crate::brain::avatar::CROSS_M), 0.9, true),
-                Item::Boost | Item::Overdrive => (Some(shells + crate::brain::avatar::PAD_M), if b.item == Item::Overdrive { 1.6 } else { 1.2 }, true),
+                Item::Boost | Item::Overdrive => (Some(shells + crate::brain::avatar::PAD_M), 1.3, true),
             };
             let Some(model) = model else { continue };
-            let tint = if glow { tint } else { [1.0; 3] };
-            if let Some((m, inst)) = hold::sized(model, models, at, spin, Quat::IDENTITY, tint, size) {
-                out.push((m, inst.glass(0.9)));
+            // In linear light, or the glow washes the colour out.
+            let tint = if glow { tint.map(|c| c.powf(2.2)) } else { [1.0; 3] };
+            let stack: &[f32] = if b.item == Item::Overdrive { &[-0.15, 0.3, 0.75] } else { &[0.0] };
+            for &up in stack {
+                if let Some((m, inst)) = hold::sized(model, models, at + Vec3::Y * up, spin, Quat::IDENTITY, tint, size) {
+                    out.push((m, inst.glass(0.9)));
+                }
             }
             // A ring of the item's colour under it, so a row reads from afar.
             if !glow {
@@ -597,5 +737,22 @@ impl Race {
                 out.push((m, inst.glass(0.22 + flare * 0.4)));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::next_place;
+
+    /// The next kart is the nearest one short of the pickup, round the line
+    /// if need be, and never one just past it.
+    #[test]
+    fn the_next_kart_is_the_one_coming_up() {
+        // The leader just past 100 m, second place at 60, last at 950.
+        let field = [(102.0, 0.0), (60.0, 0.5), (950.0, 1.0)];
+        assert_eq!(next_place(&field, 100.0, 1000.0), 0.5);
+        assert_eq!(next_place(&field, 20.0, 1000.0), 1.0);
+        assert_eq!(next_place(&field, 500.0, 1000.0), 0.0);
+        assert_eq!(next_place(&[], 500.0, 1000.0), 0.5);
     }
 }

@@ -2,7 +2,7 @@
   "notes": "Saltmirror's pan and range: a salt-crust road, quartzite kerbs and walls, the dishes' grey paint.",
   "story": "a salt pan under abandoned radio dishes",
   "road": "salt_crust",
-  "kerb": "quartzite",
+  "kerb": "quartzite_kerb",
   "wall": "quartzite",
   "deck": "quartzite",
   "gate_post": "quartzite",

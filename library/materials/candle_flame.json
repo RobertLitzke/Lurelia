@@ -12,5 +12,6 @@
     "scale": 4,
     "contrast": 0.3,
     "calm": {"base": [255, 204, 120], "alt": [255, 230, 170]}
-  }
+  },
+  "casts": {"reach": 7, "strength": 1.5, "colour": [255, 166, 72], "gap": 1.5, "flicker": 0.35, "halo": 1.2}
 }

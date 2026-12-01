@@ -12,5 +12,6 @@
     "scale": 3,
     "contrast": 0.6,
     "calm": {"base": [220, 226, 238], "alt": [248, 240, 220]}
-  }
+  },
+  "casts": {"reach": 8, "strength": 0.6, "colour": [190, 210, 255], "gap": 3.0, "always": true}
 }

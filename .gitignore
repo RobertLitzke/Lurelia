@@ -1,6 +1,8 @@
 /target
 # A cargo run from a subfolder with a relative --target-dir lands here.
 /src/target/
+# The packaged game Sunshine streams (docs/STREAMING.md).
+/dist/
 /saves
 /shots
 /photos

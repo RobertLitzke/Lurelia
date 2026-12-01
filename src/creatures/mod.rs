@@ -43,6 +43,7 @@ pub mod display;
 pub mod flit;
 pub mod flock;
 pub mod flung;
+pub mod tossed;
 pub mod fowl;
 pub mod herd;
 pub mod hummer;

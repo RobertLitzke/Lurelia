@@ -14,6 +14,10 @@
 // c: xyz = the camera, w = sea level.
 // vp, ivp: the frame's view-projection and its inverse, for the
 //    reflections' march (`mirror`).
+// jt, jl, jd: the juice layer's (src/juice `ScreenFx`). jt = the edges' colour
+//    and its strength; jl.xy = the way on the screen it gathers, y down
+//    (zero: all round), z = colour fringes at the rim. jd = colour drained from the
+//    edges, the edges darkened, and the view warmed.
 struct Post {
     s: vec4<f32>,
     x: vec4<f32>,
@@ -23,6 +27,9 @@ struct Post {
     c: vec4<f32>,
     vp: mat4x4<f32>,
     ivp: mat4x4<f32>,
+    jt: vec4<f32>,
+    jl: vec4<f32>,
+    jd: vec4<f32>,
 };
 @group(0) @binding(1) var<uniform> post: Post;
 // Sun rays: xy = the sun's position on screen (uv), z = strength (0 = none),
@@ -605,6 +612,18 @@ fn graded(in: FsTri) -> vec3<f32> {
         c = acc / 9.0;
         c *= 1.0 - fx * 0.1 * smoothstep(0.6, 1.1, r);
     }
+    // Colour fringes: red pulled out and blue pulled in, more toward the
+    // rim. Added as differences, so what is already in c stays.
+    let fringe = post.jl.z;
+    if (fringe > 0.001) {
+        let dims = vec2<f32>(textureDimensions(hdr));
+        let d = in.clip.xy - dims * 0.5;
+        let k = d * fringe * 0.005 * smoothstep(0.25, 1.0, length(d) / length(dims * 0.5));
+        let here = textureLoad(hdr, p, 0).rgb;
+        let red = textureLoad(hdr, vec2<i32>(clamp(in.clip.xy - k, vec2<f32>(0.0), dims - 1.0)), 0).r;
+        let blue = textureLoad(hdr, vec2<i32>(clamp(in.clip.xy + k, vec2<f32>(0.0), dims - 1.0)), 0).b;
+        c = max(c + vec3<f32>(red - here.r, 0.0, blue - here.b), vec3<f32>(0.0));
+    }
     if (shafts.z > 0.001) {
         c += textureSampleLevel(rays_tex, lin, in.uv, 0.0).rgb;
     }
@@ -680,5 +699,22 @@ fn graded(in: FsTri) -> vec3<f32> {
     }
     let v = in.uv - 0.5;
     c *= 1.0 - dot(v, v) * gd.d.w;
+    if (post.jd.x + post.jd.y + post.jd.z > 0.001) {
+        let rim = smoothstep(0.25, 0.72, length(v));
+        c = mix(c, vec3<f32>(lum(c)), post.jd.x * (0.25 + 0.75 * rim));
+        c *= 1.0 - post.jd.y * rim;
+        c *= mix(vec3<f32>(1.0), vec3<f32>(1.05, 1.0, 0.9), post.jd.z);
+    }
+    // The edges' colour. With a direction it keeps to that side, and the
+    // middle of the screen is always left clear.
+    if (post.jt.w > 0.001) {
+        let e = abs(v) * 2.0;
+        var k = smoothstep(0.72, 1.0, max(e.x, e.y));
+        let way = length(post.jl.xy);
+        if (way > 0.01) {
+            k *= smoothstep(0.1, 0.9, dot(v / max(length(v), 1e-4), post.jl.xy / way));
+        }
+        c = mix(c, post.jt.rgb, k * post.jt.w);
+    }
     return clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
 }

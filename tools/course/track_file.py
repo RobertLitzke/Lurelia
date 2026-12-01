@@ -196,8 +196,8 @@ def parse(path):
                 c["items"].append((s, across, rest))
             elif k == "pad":
                 side = w[2] if len(w) > 2 else "centre"
-                if side not in SIDES:
-                    raise LayoutError(f"a pad's side is left, centre or right, not {side}")
+                if side not in SIDES and side != "full":
+                    raise LayoutError(f"a pad's side is left, centre, right or full, not {side}")
                 c["pads"].append((float(w[1]), side, float(w[3]) if len(w) > 3 else 6.0))
             elif k == "jump":
                 if "boost" in w:
@@ -207,7 +207,8 @@ def parse(path):
                 c.setdefault("skews", {})[len(c["jumps"]) - 1] = float(w[4]) if len(w) > 4 else 0.0
             elif k == "landing":
                 c["landings"].append((float(w[1]), float(w[2]), float(w[3]) if len(w) > 3 else KART_V,
-                                      float(w[4]) if len(w) > 4 else 3.0))
+                                      float(w[4]) if len(w) > 4 else LANDING_HIT,
+                                      float(w[5]) if len(w) > 5 else OUTRUN))
             elif k == "ford":
                 c["fords"].append((float(w[1]), float(w[2]), float(w[3]), True))
             elif k == "flood":
@@ -301,9 +302,13 @@ def parse(path):
 # to fly rolls down it instead of dropping off a step. The engine slants it
 # across the road the same way (race_track.rs `jump_profile`).
 JUMP_BACK = 0.5
-# The steepest a landing hill falls, as a slope (tan): where the flight
-# path has steepened to this, it meets the hill.
-LANDING_SLOPE = 0.7
+# A landing hill: how hard karts meet it, m/s square on (a level landing from
+# full speed off a 1.2 m lip is about the same); where it starts past the
+# lip and how far below it, metres; and the steepest it falls (tan). Karts
+# tumble down much more than that.
+LANDING_HIT = 10.0
+LANDING_FROM = (8.0, 1.0)
+LANDING_STEEPEST = 0.5
 # Over how far a fixed-angle bank's road rises to it either side, metres.
 LIFT_EASE = 50.0
 # The curve at the foot of a landing hill, metres.
@@ -315,6 +320,31 @@ JUMP_BACK_MIN = 3.0
 
 def jump_back(H):
     return max(H / JUMP_BACK, JUMP_BACK_MIN)
+
+
+def landing_hill(k, v, hit):
+    """The hill under a jump whose lip rises at slope k, out to where a kart
+    leaving it at v m/s lands: (metres on, metres over the lip). Each point
+    is reached by a kart of just one speed, and the hill is tilted there so
+    that kart meets it at `hit` m/s square on. A hill drawn under one
+    flight is right for that speed only: slower karts come down short, on
+    its brow, and are thrown off it again."""
+    g, step = KART_G, 0.25
+    x, h = LANDING_FROM[0], -LANDING_FROM[1]
+    xs, hs = [0.0, x], [0.0, h]
+    while True:
+        # The speed (squared) of the kart that comes down here, the slope of
+        # its path as it does, and how fast it is then going.
+        u2 = g * x * x * (1 + k * k) / (2 * (k * x - h))
+        if u2 >= v * v or x > 400:
+            return np.array(xs), np.array(hs)
+        path = k - g * x * (1 + k * k) / u2
+        speed = math.sqrt(u2 - 2 * g * h)
+        tilt = math.atan(path) + math.asin(min(hit / speed, 1.0))
+        h += max(math.tan(min(tilt, 0.0)), -LANDING_STEEPEST) * step
+        x += step
+        xs.append(x)
+        hs.append(h)
 
 
 def jump_profile(d, H, LEN):
@@ -484,13 +514,11 @@ def resolve(c):
         y = y + jump_profile((s - (S - LEN)) % L, H, LEN)
         nobank |= ((s - (S - LEN - 10)) % L) < LEN + jump_back(H) + 30
 
-    # Landing hills: from A (the take-off) to B the road is shaped to the
-    # flight of a kart leaving A at V m/s along the road's slope there: GAP m
-    # under its path at most, meeting it where the path has fallen to the
-    # steepest a landing slope may be (LANDING_SLOPE), then running on down
-    # that slope and easing out to the road at B. A kart flies down the hill
-    # and touches down along it, as a ski jumper does.
-    for A, B, V, GAP in c["landings"]:
+    # Landing hills: from A (the take-off) to B the road is shaped so that a
+    # kart meets it equally hard, HIT m/s square on, at whatever speed it
+    # left up to V m/s (`landing_hill`), then runs on down at the slope it
+    # has where the fastest comes down, and eases out level over RUN m.
+    for A, B, V, HIT, RUN in c["landings"]:
         a, b = A % L, B % L
         on = in_run(s, a, b)
         d = (s - a) % L
@@ -508,22 +536,22 @@ def resolve(c):
         else:
             y0 = float(y[ia])
             k0 = float((y[ia] - y[ia - 3]) / max(s[ia] - s[ia - 3], 1e-3))
-        # Where the path is falling at LANDING_SLOPE: there it meets the hill.
-        dl = max((k0 + LANDING_SLOPE) * V * V / KART_G, 10.0)
-        fly = y0 + k0 * d - KART_G * d * d / (2 * V * V)
-        hill = fly - GAP * np.sin(np.pi * np.clip(d / dl, 0.0, 1.0))
-        # Past touchdown: on down the hill at LANDING_SLOPE, then a curve
-        # OUTRUN m long eases it level onto the road at B's height, and it
-        # runs on level to B.
-        y1 = y0 + k0 * dl - KART_G * dl * dl / (2 * V * V)
+        hx, hy = landing_hill(k0, V, HIT)
+        dl, y1 = float(hx[-1]), y0 + float(hy[-1])
+        fall = float((hy[-2] - hy[-1]) / (hx[-1] - hx[-2]))
         yb = float(y[ib])
-        bend = LANDING_SLOPE * OUTRUN / 2
-        d2 = dl + max(y1 - (yb + bend), 0.0) / LANDING_SLOPE
-        q = np.clip(d - d2, 0.0, OUTRUN)
-        out = np.where(d < d2, y1 - LANDING_SLOPE * (d - dl), yb + bend - (LANDING_SLOPE * q - LANDING_SLOPE * q * q / (2 * OUTRUN)))
-        if d2 + OUTRUN > span:
-            raise LayoutError(f"the landing hill {A:g} to {B:g} needs {d2 + OUTRUN:.0f} m to come down level; it has {span:.0f}")
-        y = np.where(on, np.where(d < dl, hill, out), y)
+        bend = fall * RUN / 2
+        if fall < 0.05 or y1 < yb + bend - 0.5:
+            raise LayoutError(f"the landing hill {A:g} to {B:g} is {y1:.1f} m up where the fastest kart lands, falling at {fall:.2f}: to come "
+                              f"down to {yb:.1f} over {RUN:g} m it needs to be {yb + bend:.1f} m up there")
+        d2 = dl + max(y1 - (yb + bend), 0.0) / fall
+        q = np.clip(d - d2, 0.0, RUN)
+        out = np.where(d < d2, y1 - fall * (d - dl), yb + bend - (fall * q - fall * q * q / (2 * RUN)))
+        c.setdefault("landing_notes", []).append(f"landing hill from {a:.0f} m: a kart leaving at {V:g} m/s lands {dl:.0f} m on, {y0 - y1:.0f} m down; "
+                                                 f"falls at {fall:.2f} there, level {d2 + RUN:.0f} m on")
+        if d2 + RUN > span:
+            raise LayoutError(f"the landing hill {A:g} to {B:g} needs {d2 + RUN:.0f} m to come down level; it has {span:.0f}")
+        y = np.where(on, np.where(d < dl, y0 + np.interp(d, hx, hy), out), y)
         nobank |= on
         c.setdefault("landing_runs", []).append((a, b, dl))
 
@@ -593,24 +621,25 @@ def resolve(c):
     unflat = 1.0 - np.minimum(near_flat * 2.0, 1.0)
     bank = -np.clip(t13 * 4.0, -0.18, 0.18) * bank_k * np.where(nobank, 0.0, unflat)
     # Fixed-angle banks: the outside of the turn lifted to a set slope,
-    # eased in and out over 15 m.
+    # eased in and out over LIFT_EASE outside the stretch.
     for (_, _, deg), a, b in ranges(L, c.get("bank_deg", [])):
         on = in_run(s, a, b)
         span = (b - a) % L
-        u = ((s - a) % L) / max(span, 1.0)
-        ease = np.clip(np.minimum(u, 1.0 - u) * span / 15.0, 0.0, 1.0)
-        k_ = math.tan(math.radians(deg)) * (0.5 - 0.5 * np.cos(np.pi * ease))
-        fixed = -np.sign(t13) * k_
-        bank = np.where(on, fixed, bank)
+        # Tipped in step with the road's rise to it (below), so the inner
+        # edge stays level all the way in and out; and one way throughout,
+        # the bend's, however the run up to it wanders.
+        into = np.minimum((s - (a - LIFT_EASE)) % L, (b + LIFT_EASE - s) % L)
+        near = in_run(s, (a - LIFT_EASE) % L, (b + LIFT_EASE) % L)
+        roll_in = 0.5 - 0.5 * np.cos(np.pi * np.clip(into / LIFT_EASE, 0.0, 1.0))
+        way = -np.sign(t13[on].sum())
+        own = bank * (1.0 - roll_in)
+        bank = np.where(near, own + way * math.tan(math.radians(deg)) * roll_in, bank)
         # Tipped about its inner edge, not its middle: the inside stays at
         # the road's own height and the outside climbs the wall, so the bowl
         # never sinks into a trench. The road rises to it over LIFT_EASE m
         # either side.
         top = math.tan(math.radians(deg)) * (float(width[(int(a) + int(span / 2)) % n]) / 2 + 1.0)
-        into = np.minimum((s - (a - LIFT_EASE)) % L, (b + LIFT_EASE - s) % L)
-        near = in_run(s, (a - LIFT_EASE) % L, (b + LIFT_EASE) % L)
-        lift_u = np.clip(into / LIFT_EASE, 0.0, 1.0)
-        y = y + np.where(near, top * (0.5 - 0.5 * np.cos(np.pi * lift_u)), 0.0)
+        y = y + np.where(near, top * roll_in, 0.0)
         nobank |= near & ~on
 
 
@@ -917,6 +946,7 @@ def report(c, r):
         if radius[span].min() < 40:
             problems.append(f"the jump at {S:.0f} m lands on a bend ({radius[span].min():.0f} m) {s[span[np.argmin(radius[span])]]:.0f} m round")
 
+    lines.extend(c.get("landing_notes", []))
     for name, at in (("items", [t[0] for t in c["items"]]), ("pad", [t[0] for t in c["pads"]]), ("checkpoint", c["checkpoints"])):
         for S in at:
             if not 0 <= S < L:
@@ -1144,6 +1174,19 @@ def arch_shape(c, r, a):
     return {"mat": a["mat"] or c["mats"]["wall"], "at": [x0, y_lo, z0], "size": size, "boxes": boxes, "line": a["line"]}, clear
 
 
+def pad_sides(r, S, side):
+    """Where a pad's middles stand, -1 left to 1 right of the road's
+    half-width less 2 m, as the engine lays them. A `full` one is a row of
+    pads edge to edge, the middle one first, since the race's drivers make
+    for the first of a row."""
+    if side != "full":
+        return [SIDES[side]]
+    reach = max(float(r["width"][int(round(S % r["L"])) % r["n"]]) / 2 - 2.0, 0.0)
+    # Each is 3 m across.
+    k = math.ceil(reach / 2.9)
+    return sorted((i / max(k, 1) for i in range(-k, k + 1)), key=abs)
+
+
 def track_json(c, r):
     L, n = r["L"], r["n"]
     rows = [[r2(r["x"][i]), r2(r["z"][i]), r2(r["y"][i]), r2(r["bank"][i], 4), r2(r["width"][i]), r2(r["wall"][i]),
@@ -1187,7 +1230,7 @@ def track_json(c, r):
     if c["items"]:
         out["items"] = [{"s": r2(S % L, 1), "across": a, "kinds": kinds} for S, a, kinds in c["items"]]
     if c["pads"]:
-        out["pads"] = [{"s": r2(S % L, 1), "side": SIDES[side], "len": LEN} for S, side, LEN in c["pads"]]
+        out["pads"] = [{"s": r2(S % L, 1), "side": r2(at, 3), "len": LEN} for S, side, LEN in c["pads"] for at in pad_sides(r, S, side)]
     if c["jumps"]:
         skews = c.get("skews", {})
         out["jumps"] = [{"s": r2(S % L, 1), "height": H, "len": LEN, **({"skew": skews[k]} if skews.get(k) else {})}

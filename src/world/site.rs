@@ -1,4 +1,4 @@
-//! Plant site fields (notes/PLANT_SIM_PLAN.md, P1): what each patch of
+//! Plant site fields: what each patch of
 //! ground offers a plant, measured from the finished land before any plant
 //! is placed. Biomes say which plants may grow somewhere; these say where
 //! inside a biome each one would do well.

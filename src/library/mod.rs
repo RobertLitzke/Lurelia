@@ -76,7 +76,13 @@ pub struct Library {
     /// instead (world/city.rs `Kit`).
     pub cities: Vec<crate::world::city::Kit>,
     pub creatures: Vec<CreatureDef>,
+    /// One world's biomes once `keep_biomes` has run. A biome is stored per
+    /// cell as a byte: its position here.
     pub biomes: Vec<BiomeDef>,
+    /// Each biome's JSON by name with its `like` parents merged in and the
+    /// `like` taken out: what `worldload::reach` follows, so a list a child
+    /// replaces reaches nothing.
+    pub biome_json: HashMap<String, serde_json::Value>,
     /// The kinds of ground biomes are instances of (`BiomeDef::habitat`).
     pub habitats: Vec<HabitatDef>,
     /// Which worlds life comes from (`realms` on species, biomes, worlds).
@@ -91,6 +97,10 @@ pub struct Library {
     pub weapon_json: HashMap<String, serde_json::Value>,
     /// Particle effects: dust, splashes, chips, falling leaves (src/fx).
     pub fx: Vec<crate::fx::FxDef>,
+    /// The juice layer's recipes (src/juice).
+    pub juice: Vec<crate::juice::RecipeDef>,
+    /// How its words are lettered (src/juice/lettering.rs).
+    pub lettering: Vec<crate::juice::StyleDef>,
     /// The library names the world being built reaches (`worldload::reach`),
     /// or None when no world is known: then every material counts.
     pub reach: Option<std::collections::HashSet<String>>,
@@ -130,7 +140,14 @@ fn positions<'a>(names: impl Iterator<Item = &'a String>) -> HashMap<String, usi
 /// Like `load_dir`, but entries may name a parent with `like` (src/inherit.rs).
 fn load_dir_inherit<T: for<'de> Deserialize<'de>>(dir: &Path, errors: &mut Vec<String>) -> Vec<(String, T)> {
     let raw: Vec<(String, serde_json::Value)> = load_dir(dir, errors);
-    crate::inherit::resolve(raw, errors)
+    let resolved = crate::inherit::resolve(raw, errors);
+    parse_resolved(dir, resolved, errors)
+}
+
+/// The second half of `load_dir_inherit`: entries already merged with their
+/// parents, parsed.
+fn parse_resolved<T: for<'de> Deserialize<'de>>(dir: &Path, resolved: Vec<(String, serde_json::Value)>, errors: &mut Vec<String>) -> Vec<(String, T)> {
+    resolved
         .into_iter()
         .filter_map(|(file, v)| match parse_known::<T>(v, |k| errors.push(format!("{}: unknown key {k}", dir.join(&file).display()))) {
             Ok(t) => Some((file, t)),
@@ -208,8 +225,23 @@ impl Library {
         let lib_dir = root.join("library");
         let mut errors = Vec::new();
         let weapon_json = raw_dir(&lib_dir.join("weapons"));
+        // Biomes inherit (`"like": "city_park"`), lists replaced whole.
+        let biome_dir = lib_dir.join("biomes");
+        let biome_raw: Vec<(String, serde_json::Value)> = load_dir(&biome_dir, &mut errors);
+        let biome_raw = crate::inherit::resolve(biome_raw, &mut errors);
+        let mut biome_json = HashMap::new();
+        for (_, v) in &biome_raw {
+            let mut v = v.clone();
+            if let Some(o) = v.as_object_mut() {
+                o.remove("like");
+            }
+            if let Some(n) = v.get("name").and_then(|n| n.as_str()).map(str::to_string) {
+                biome_json.entry(n).or_insert(v);
+            }
+        }
         let mut lib = Library {
             weapon_json,
+            biome_json,
             index: Index::default(),
             reach: None,
             // Materials inherit (`"like": "quartzite", "shade": 0.78`), so a
@@ -221,14 +253,15 @@ impl Library {
             // City kits inherit (`"like": "modern"`), so a theme is a short file.
             cities: load_dir_inherit::<crate::world::city::Kit>(&lib_dir.join("cities"), &mut errors).into_iter().map(|x| x.1).collect(),
             creatures: load_dir_inherit::<CreatureDef>(&lib_dir.join("creatures"), &mut errors).into_iter().map(|x| x.1).collect(),
-            // Biomes inherit too (`"like": "city_park"`), lists replaced whole.
-            biomes: load_dir_inherit::<BiomeDef>(&lib_dir.join("biomes"), &mut errors).into_iter().map(|x| x.1).collect(),
+            biomes: parse_resolved::<BiomeDef>(&biome_dir, biome_raw, &mut errors).into_iter().map(|x| x.1).collect(),
             habitats: load_dir::<HabitatDef>(&lib_dir.join("habitats"), &mut errors).into_iter().map(|x| x.1).collect(),
             realms: load_dir::<RealmDef>(&lib_dir.join("realms"), &mut errors).into_iter().map(|x| x.1).collect(),
             collectibles: load_dir::<CollectibleDef>(&lib_dir.join("collectibles"), &mut errors).into_iter().map(|x| x.1).collect(),
             signs: load_dir::<crate::world::places::SignStyle>(&lib_dir.join("signs"), &mut errors).into_iter().map(|x| x.1).collect(),
             weapons: load_dir::<WeaponDef>(&lib_dir.join("weapons"), &mut errors).into_iter().map(|x| x.1).collect(),
             fx: load_dir::<crate::fx::FxDef>(&lib_dir.join("fx"), &mut errors).into_iter().map(|x| x.1).collect(),
+            lettering: load_dir::<crate::juice::StyleDef>(&lib_dir.join("lettering"), &mut errors).into_iter().map(|x| x.1).collect(),
+            juice: load_dir::<crate::juice::RecipeDef>(&lib_dir.join("juice"), &mut errors).into_iter().map(|x| x.1).collect(),
         };
         lib.index = Index {
             materials: HashMap::new(),
@@ -245,6 +278,15 @@ impl Library {
         lib.coat_materials();
         lib.assign_ids(None);
         (lib, errors)
+    }
+
+    /// Keep only the biomes named, for one world (`worldload::biomes_of`).
+    /// They stay in library order, because the first of equal priority wins
+    /// a cell. Parents are merged in at load, so one the world doesn't use
+    /// itself can go. Validate the library before this, not after.
+    pub fn keep_biomes(&mut self, names: &std::collections::HashSet<String>) {
+        self.biomes.retain(|b| names.contains(&b.name));
+        self.index.biomes = positions(self.biomes.iter().map(|b| &b.name));
     }
 
     /// Give materials voxel ids (17..254) for one world. Voxels are a byte, so

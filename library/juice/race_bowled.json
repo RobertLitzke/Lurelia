@@ -1,0 +1,10 @@
+{
+  "name": "race_bowled",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "The player sent an animal flying.",
+  "view": {"fov": -0.025, "shake": 0.07, "attack": 0.015, "secs": 0.3},
+  "mark": {"size": 80, "secs": 0.35},
+  "sound": {"chime": "thud", "gain": 0.8, "pitch": 0.8},
+  "rumble": 0.5
+}

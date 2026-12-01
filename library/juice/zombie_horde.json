@@ -1,0 +1,12 @@
+{
+  "name": "zombie_horde",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "A horde has set off: the edges go dark on its side. Its howl, and the pointer toward it, are the game's own.",
+  "color": [8, 12, 8],
+  "say": {"lane": "banner", "size": 2.5, "hold_s": 2.2, "priority": 5, "expire_s": 3.0, "style": "horror_blood"},
+  "tint": {"alpha": 0.6, "attack": 0.35, "secs": 2.2, "toward": true},
+  "hush": {"depth": 0.25, "attack": 0.2, "secs": 1.4},
+  "sound": {"chime": "deep", "gain": 0.6},
+  "rumble": 0.4
+}

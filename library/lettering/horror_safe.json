@@ -1,0 +1,14 @@
+{
+  "name": "horror_safe",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "A refuge, the horde down, somebody saved: warm light, gently.",
+  "face": "horror",
+  "fill": [[255, 246, 170], [255, 158, 44]],
+  "outline": [58, 24, 8],
+  "width": 0.065,
+  "shadow": [110, 40, 20],
+  "depth": [0.03, 0.06],
+  "scale": 1.25,
+  "enter": "rise"
+}

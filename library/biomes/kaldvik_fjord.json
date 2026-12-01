@@ -7,8 +7,8 @@
   "creatures": [
     {"creature": "herring_shoal", "count": 264},
     {"creature": "herring", "count": 66},
-    {"creature": "humpback", "count": 2.2, "morph": {"grey": 6, "white": 1}},
-    {"creature": "orca", "count": 4.4},
+    {"creature": "humpback", "count": 2.2, "spawn_chance": 0.004, "morph": {"grey": 6, "white": 1}},
+    {"creature": "orca", "count": 4.4, "spawn_chance": 0.004},
     {"creature": "harbor_seal", "count": 2.2},
     {"creature": "moon_jelly", "count": 4.4},
     {"creature": "eider", "count": 6},

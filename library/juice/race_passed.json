@@ -1,0 +1,9 @@
+{
+  "name": "race_passed",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "A place lost, in the rival's colour.",
+  "say": {"size": 1.6, "hold_s": 1.2, "priority": 2, "expire_s": 1.5, "style": "race"},
+  "pop": {"slot": "place", "scale": 0.15, "slide": 4, "secs": 0.5},
+  "sound": {"chime": "down", "gain": 0.45}
+}

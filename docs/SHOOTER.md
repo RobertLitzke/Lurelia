@@ -493,8 +493,10 @@ second (`lamp_dying`), with sparks off them at the moment of death.
 
 What the player sees of their own hits: a hit marker of four diagonal dashes,
 longer for a bigger hit and red on a head shot; a red and white X on the
-killing blow; and a gold KILLED NAME banner at 30% of the screen's height, with
-DOUBLE / TRIPLE / MULTI KILL under it for kills less than three seconds apart.
+killing blow; and KILLED NAME, with medals under it for kills less than three
+seconds apart and other feats (`shooter/feats.rs`). The words are the juice
+layer's (docs/JUICE.md), plain with juice off, and ordinary zombies get none.
+Being hurt shows as red arcs round the crosshair toward what did it.
 A death in the slag within half a second of another fighter's hit is that
 fighter's kill (`Fighter::blame`).
 
@@ -688,8 +690,8 @@ floor just above the surface pushes off hard enough to land on it
 ## The zombie round
 
 The game `zombies` (`library/games/zombies.json`, `launch::Mode::Zombies`)
-plays the shooter's rules on an explore world, from the brief in
-`notes/ZOMBIES.md`. Every explore world offers it; it needs the world's
+plays the shooter's rules on an explore world.
+Every explore world offers it; it needs the world's
 survey, which only explore worlds carry. It is `src/shooter/zombies.rs`,
 with two brains, `brain/zombie.rs` and `brain/companion.rs`.
 

@@ -143,13 +143,14 @@ skystone that fell on Glassfall. The kelp round it had gone pale. By 1984
 the pale had spread up the station's legs and over its decks, and the station
 was abandoned to it. It is still spreading: the coral-like glass growth and
 pale weed reach out along the north-east rim into the kelp, with spiral pines
-on the islet nearest, and the further from Calypso, the more ordinary
+on the islet nearest, which is crusted white. The sea between the islet and
+the station has gone milky, with a lilac edge, and the further from Calypso, the more ordinary
 everything is again.
 
 Nobody knows what the crystal on the ferry runs on.
 
 In the north-west corner of the spruce, out of sight of everything else,
-stands a temple on Kagami Pond, in a dense wood of coast redwood and spruce,: a cedar hall with open wooden floors, a gate
-standing in the water, stone lanterns and a raked gravel garden. No road goes
+stands a temple on Kagami Pond, in a dense wood of coast redwood and spruce: a cedar hall with open wooden floors, a gate
+on the bank, stone lanterns along the shore and a raked gravel garden. No road goes
 there, only a path that fades out in the trees. It is swept, and the lanterns
 are lit at dusk. Neither Bonebight nor Vila Azul says who keeps it.

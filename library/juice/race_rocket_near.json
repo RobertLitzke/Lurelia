@@ -1,0 +1,10 @@
+{
+  "name": "race_rocket_near",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "A beat of warning on the rocket's side, coming faster and harder as it closes.",
+  "color": [255, 60, 40],
+  "tint": {"alpha": 0.45, "secs": 0.32, "toward": true},
+  "sound": {"chime": "warn", "gain": 0.5, "pitch": 1.2},
+  "rumble": 0.2
+}

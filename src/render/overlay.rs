@@ -10,7 +10,8 @@ use glam::Vec3;
 pub const MAX_LINES: usize = 4096;
 
 /// One line as the shader reads it: ends (xyz) with the width in metres in
-/// `a.w`, and a linear RGBA colour.
+/// `a.w`, and a linear RGBA colour. `b.w` is 0 for a plain line, a beam's
+/// width at `b`, or -1 for a halo.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Debug)]
 pub struct Line {
@@ -33,6 +34,28 @@ impl Overlay {
         self.depth_tested.push(Line {
             a: [a.x, a.y, a.z, width],
             b: [b.x, b.y, b.z, 0.0],
+            color,
+        });
+    }
+
+    /// A beam of light from `a`, `width` metres wide there and `spread` at
+    /// `b`, soft at its edges and dying away toward `b`.
+    pub fn beam(&mut self, a: Vec3, b: Vec3, width: f32, spread: f32, color: [f32; 4]) {
+        self.depth_tested.push(Line {
+            a: [a.x, a.y, a.z, width],
+            b: [b.x, b.y, b.z, spread.max(0.01)],
+            color,
+        });
+    }
+
+    /// A soft round halo `across` metres wide at `at`, square on to `eye`.
+    pub fn halo(&mut self, at: Vec3, eye: Vec3, across: f32, color: [f32; 4]) {
+        let to = (eye - at).normalize_or(Vec3::X);
+        let up = (Vec3::Y - to * to.y).normalize_or(Vec3::X) * across * 0.5;
+        let (a, b) = (at - up, at + up);
+        self.depth_tested.push(Line {
+            a: [a.x, a.y, a.z, across],
+            b: [b.x, b.y, b.z, -1.0],
             color,
         });
     }

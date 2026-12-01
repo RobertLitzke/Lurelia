@@ -1,0 +1,9 @@
+{
+  "name": "race_best_sector",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "A sector quicker than the player's best.",
+  "color": [90, 255, 120],
+  "tint": {"alpha": 0.2, "secs": 0.5},
+  "sound": {"chime": "tick", "gain": 0.4, "pitch": 1.6}
+}

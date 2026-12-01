@@ -754,6 +754,15 @@ fn hash(a: i32, b: i32, s: u32) -> f32 {
 // ---- building faces -------------------------------------------------------------------
 
 impl Building {
+    /// The top of the roof over `p`, metres, or None where `p` is outside the
+    /// walls or over a courtyard (for the map; the eaves are left off).
+    pub fn top_at(&self, p: Vec2) -> Option<f32> {
+        if p.x < self.lo.x || p.y < self.lo.y || p.x > self.hi.x || p.y > self.hi.y || !inside(&self.rings, p) {
+            return None;
+        }
+        Some(self.roof_line(p, nearest_edge(&self.rings, p).0))
+    }
+
     /// Height of the roof's eave line plane at `p`: the wall top at the walls,
     /// rising inward at the pitch (hip: from every wall; gable: from the two
     /// eave walls toward the ridge), falling outward under the eaves.

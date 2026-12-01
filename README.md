@@ -9,11 +9,13 @@ Lurelia is an engine that allows you to play different games in different worlds
 
 - A peaceful open-world exploration game where you hike, mountain bike,
   wingsuit, kayak, free-climb and scuba dive across landscapes shaped by
-  simulated geological history. You'll share terrain as varied as paleolithic grasslands, tropical karst towers, nordic fjords, faerie forests and an upland where dinosaurs never died out, with 227 species of wildlife, 176 species of plants, and dozens of procedural structures, artifacts, towns, trails and roads.
+  simulated geological history. You'll share terrain as varied as paleolithic grasslands, tropical karst towers, nordic fjords, faerie forests and an upland where dinosaurs never died out, with more than 260 species of wildlife, 181 species of plants, and dozens of procedural structures, artifacts, towns, trails and roads.
 - A fast retro arena deathmatch where triple jumps, double dodges,   terrain-carving, trap-laying, enemy-decimating weapons that change each map, each time you play it. No multiplayer, but supports smart local bots.
 - Kart racing on hand-built circuits: drift boosts, pickup rows of weapons,
   shields and boosts, a racing line that polishes in as karts wear it, and
   bots bred in tournaments.
+- A zombie round that crosses any open world: you and up to three bots fight
+  from refuge to refuge, then hold out until the way out opens.
 
 ## Part I: the open world
 
@@ -62,11 +64,11 @@ flow into one another:
   allows it, and take it over dunes, voxel steps and dirt roads on long soft
   suspension, hopping and drifting as a kart does.
 
-### 227 creatures and 176 plants
+### 275 creatures and 181 plants
 
-All of the life is procedural. The library holds 176 plant species across
+All of the life is procedural. The library holds 181 plant species across
 twenty-eight growth forms, from tall conifers, weeping willows and hollow
-walk-in baobabs to kelp beds and antler coral, and 227 animal species, sauropods and tyrannosaurs among them, animated
+walk-in baobabs to kelp beds and antler coral, and more than 260 animal species, sauropods and tyrannosaurs among them, animated
 in real time by bone motors rather than recorded clips.
 
 Wildlife fills the air, land and water with behaviour of its own:
@@ -132,7 +134,7 @@ made of live, destructible voxels.
 
 ## The worlds
 
-Lurelia ships with twelve open-world landscapes, three kart circuits and
+Lurelia ships with fourteen open-world landscapes, ten kart circuits and
 eight arenas, and
 can also load random islands and worlds you keep locally:
 
@@ -164,10 +166,19 @@ can also load random islands and worlds you keep locally:
 - Saurischia: the upland east of Hemlow where the great animals never died
   out, with sauropod herds, horned skulls and trackways, a lava field and
   the villages of the people who stayed to live beside them.
-- Peregrine Ridge, Vermilion Mesa and Ribstrand: the kart circuits. A fast
+- Kitehold: a grass plain with wild horses, a kite-flying town on a basalt
+  plug, lava tubes, and maple woods that climb through redwoods to cloud
+  forest.
+- Bonebight: a town built inside a titan's ribcage in the dunes, a driftwood
+  marsh, and a chain ferry out to an abandoned research outpost on a drowned
+  caldera.
+- Peregrine Ridge, Vermilion Mesa and Ribstrand: kart circuits. A fast
   loop over chalk downs, a figure-eight up a red rock mesa and back through
   a tunnel under its own road, and a lap of a grey beach and its dunes that
   ends down the middle of a titan's ribcage.
+- Gannet Harbor, Hemlow Lanes, Kaldvik Fjord, Kitehold Rock, Lowmouth Bayou,
+  Saltmirror Array and Thornpan Delta: seven more circuits, each set in the
+  country of the world it is named after.
 - Porch, Transmission, Slagdeck and Duelbox: the arenas. A frozen outpost of
   rooms and a long porch, a three-storey relay station inside a glacier, an
   offshore smelter over molten slag, and a plain box for testing weapons.
@@ -184,13 +195,13 @@ On an RTX 3060 at 1440p with 4x MSAA a frame takes 2.3 to 5 ms, thanks to GPU
 depth-pyramid occlusion culling, leaf crowns meshed in larger blocks, draw
 lists bucketed near to far, and shadow cascades updated in slices.
 
-Content is data: 507 materials, 358 structures, 227 creatures, 227 biomes and
-176 plants, each a short JSON file in `library/`. Two studios built into the
+Content is data: over 550 materials, 402 structures, 275 creatures, 249 biomes and
+181 plants, each a short JSON file in `library/`. Two studios built into the
 game let you change it while it runs: one grades the sky, fog and colour ramps
 live, and a turntable studio edits creatures, plants, materials and weapons and
 writes the change straight back to disk. The engine also runs headless from
 the command line to take screenshots, draw top-down world maps, run bot
-tournaments and run its 770 unit and shader tests.
+tournaments and run more than 800 unit and shader tests.
 
 ## Installation
 
@@ -214,6 +225,7 @@ assembler. The first build takes about a minute and opens on the title screen.
 ## License
 
 Dual-licensed under [MIT](LICENSE-MIT) and [Apache 2.0](LICENSE-APACHE), at
-your option. The two bundled fonts, Cinzel and Cormorant Garamond, are under
-the SIL Open Font License 1.1, whose text ships beside them in
+your option. The five bundled fonts (Cinzel, Cormorant Garamond, Creepster,
+Racing Sans One and Russo One) are under the SIL Open Font License 1.1, whose
+text ships beside them in
 [library/fonts/](library/fonts/).

@@ -1,0 +1,11 @@
+{
+  "name": "zombie_hold_out",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "Half the holdout is done, then 30 and 10 seconds are left.",
+  "color": [255, 165, 100],
+  "say": {"lane": "banner", "size": 2.4, "hold_s": 1.6, "priority": 4, "expire_s": 2.0, "style": "horror_blood"},
+  "tint": {"alpha": 0.2, "secs": 0.7},
+  "sound": {"chime": "warn", "gain": 0.4, "pitch": 0.9},
+  "rumble": 0.2
+}

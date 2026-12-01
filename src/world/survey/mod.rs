@@ -1,4 +1,4 @@
-//! The world survey (notes/WORLD_SURVEY_PLAN.md): what the ground offers,
+//! The world survey: what the ground offers,
 //! measured once from the built world and read by anything that needs to
 //! know where water, food, cover or a way through is. It records physical
 //! facts only (how steep, how open, what grows); what a game makes of them

@@ -1,0 +1,9 @@
+{
+  "name": "race_block",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "Ran into a block.",
+  "color": [200, 200, 205],
+  "say": {"size": 1.7, "hold_s": 0.9, "priority": 1, "style": "race_alert"},
+  "view": {"roll_deg": 0.8, "secs": 0.4}
+}

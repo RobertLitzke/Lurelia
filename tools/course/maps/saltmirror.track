@@ -121,9 +121,6 @@ items 100
 items 900
 items 1700
 
-# A quartzite arch in the fynbos, where the climb leaves the pan.
-arch 1200 24 11 6 mat quartzite
-
 # Width: 18 m on the pan. Wider in the dish and on the brine flat; the
 # slalom round the knolls and the climb over the blind crests narrower;
 # the dunes narrower again.

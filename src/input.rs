@@ -51,6 +51,8 @@ pub enum Action {
     Stats,
     /// The debug minimap, under the stats panel.
     Minimap,
+    /// Backslash: juice on or off for the game being played (src/juice).
+    Juice,
     /// The LOOK page: the light, the distance ramp and the grade.
     Look,
     /// The EDIT page: a creature or plant in a studio, with its library entry
@@ -254,6 +256,11 @@ pub const BINDINGS: &[Binding] = &[
         keys: &[K::F6],
         name: "F6",
         action: Action::Minimap,
+    },
+    Binding {
+        keys: &[K::Backslash],
+        name: "\\",
+        action: Action::Juice,
     },
     Binding {
         keys: &[K::F7],
@@ -463,6 +470,7 @@ pub const HELP: &[HelpBox] = &[
                 mode: Some(ModeId::Screenshot),
             },
             row(&[Action::Stats, Action::Minimap], "STATS / DEBUG MINIMAP"),
+            row(&[Action::Juice], "JUICE: EFFECTS AND ANNOUNCEMENTS ON OR OFF"),
             row(&[Action::FreeCamera, Action::Save, Action::Fullscreen], "FREE CAMERA / SAVE / FULLSCREEN"),
             row(&[Action::Escape], "PAUSE MENU"),
         ],

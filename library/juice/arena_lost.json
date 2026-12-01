@@ -1,0 +1,9 @@
+{
+  "name": "arena_lost",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "The match is lost.",
+  "color": [190, 190, 205],
+  "say": {"lane": "banner", "size": 3.4, "hold_s": 6.0, "priority": 8, "clears": true, "style": "arena_loss"},
+  "sound": {"chime": "fall", "gain": 0.6}
+}

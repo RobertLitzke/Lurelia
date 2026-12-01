@@ -1,0 +1,9 @@
+{
+  "name": "race_record",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "The finish beat a record: its words go up again with the record beside the time.",
+  "color": [255, 230, 120],
+  "say": {"lane": "banner", "size": 3.6, "hold_s": 5.0, "priority": 7, "style": "race_record"},
+  "sound": {"chime": "best", "gain": 0.6, "pitch": 1.12}
+}

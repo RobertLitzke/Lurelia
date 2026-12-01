@@ -1,4 +1,4 @@
-//! The animal debug view (notes/ANIMAL_SIM_PLAN.md, D1 to D5), turned on and
+//! The animal debug view, turned on and
 //! off with backquote. While it is on: a whole-world ecology map (P), an
 //! inspector for one pinned animal (I) with its world lines, and time
 //! controls for the animals (O freeze, `.` step one think, `,` ten times as

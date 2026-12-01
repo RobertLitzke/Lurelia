@@ -1,0 +1,9 @@
+{
+  "name": "arena_minute",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "The last minute of a match with a clock.",
+  "color": [255, 225, 170],
+  "say": {"lane": "banner", "size": 2.4, "hold_s": 1.8, "priority": 2, "expire_s": 3.0, "style": "arena_alert"},
+  "sound": {"chime": "warn", "gain": 0.4, "pitch": 0.8}
+}

@@ -4,8 +4,7 @@
 //! habitat says, in the site fields' own terms (`world/site.rs`), what the
 //! ground there is like on the whole. Nothing a world builds reads it unless
 //! the world asks for fill (`WorldDef::fill`): then plants from the world's
-//! own pool that suit their biome's habitat join its lists. Plan in
-//! `notes/LIBRARY_HABITATS_PLAN.md`.
+//! own pool that suit their biome's habitat join its lists.
 
 use super::*;
 use crate::world::site::SiteChan;

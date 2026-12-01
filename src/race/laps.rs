@@ -3,6 +3,7 @@
 use crate::vehicle::bot::{Place, Track};
 use crate::vehicle::{ground, yaw_along, Vehicle};
 use crate::world::store::Store;
+use crate::world::surface::Surface;
 use glam::Vec3;
 
 /// Seconds far out of bounds before a car is put back on the track: the
@@ -113,9 +114,11 @@ impl Laps {
         (self.passed / m) as f32 * length + checks[(self.passed % m) as usize]
     }
 
-    /// After a put-back: the timers cleared, and a moment passing through
+    /// After a put-back: where it is looked for afresh over the whole lap (it
+    /// may have been on another loop of the road), the timers cleared, and a moment passing through
     /// the other cars.
     pub(super) fn clear(&mut self) {
+        self.place = None;
         self.slow = 0.0;
         self.idle = 0.0;
         self.best = self.progress;
@@ -156,12 +159,21 @@ pub(super) fn put_back(car: &mut Vehicle, track: &Track, s: f32, store: &Store) 
     *car = Vehicle::new(car.spec.clone(), Vec3::new(p.x, y, p.y), yaw_along(d));
 }
 
-/// Off the road past its kerb, a car is dragged down toward this share of
-/// its top speed...
-const VERGE_SPEED: f32 = 0.6;
-/// ...this hard for each m/s over it, m/s² per m/s, on top of a steady
-/// VERGE_DRAG m/s². The ground's own feel is too close to the road's on
-/// some circuits (ice road beside snow) to be any penalty by itself.
+/// Off the road past its kerb, a car is dragged down toward a share of its
+/// top speed that depends on the ground under it: little off firm ground, a
+/// lot off mud.
+fn verge_speed(s: Surface) -> f32 {
+    match s {
+        Surface::Hardpack | Surface::Rock | Surface::Ice => 0.8,
+        Surface::SandWet => 0.75,
+        Surface::Grass => 0.7,
+        Surface::Snow | Surface::SandSoft => 0.6,
+        Surface::Mud => 0.5,
+    }
+}
+/// How hard it is dragged: this for each m/s over that, m/s² per m/s, on top
+/// of a steady VERGE_DRAG m/s². The ground's own feel is too close to the
+/// road's on some circuits (ice road beside snow) to be any penalty by itself.
 const VERGE_BITE: f32 = 0.8;
 const VERGE_DRAG: f32 = 1.0;
 
@@ -176,7 +188,9 @@ pub(super) fn verge(car: &mut Vehicle, off: f32, width: f32, dt: f32) {
     if v < 0.5 {
         return;
     }
-    let cap = car.spec.top_speed * VERGE_SPEED;
+    // Averaged over the wheels, so a seam between two grounds isn't a jolt.
+    let (sum, k) = car.wheels.iter().filter(|w| w.down).filter_map(|w| w.contact).fold((0.0, 0.0), |(a, k), c| (a + verge_speed(c.surface), k + 1.0));
+    let cap = car.spec.top_speed * if k > 0.0 { sum / k } else { 1.0 };
     let slow = (VERGE_DRAG + VERGE_BITE * (v - cap).max(0.0)) * dt;
     car.b.vel -= flat / v * slow.min(v);
 }
@@ -206,24 +220,41 @@ mod tests {
         assert!((l.progress - 98.0).abs() < 1e-3, "{}", l.progress);
     }
 
-    /// Past the kerb a car at full speed loses a good part of it within a
-    /// second, and settles toward VERGE_SPEED of its top; on the road it
-    /// keeps it all.
+    /// Past the kerb a car at full speed loses some of it within a second,
+    /// more the softer the ground (`verge_speed`); on the road it keeps it
+    /// all.
     #[test]
     fn the_verge_slows_a_car() {
         let spec = Spec { top_speed: 29.0, ..Spec::default() };
-        let run = |off: f32| {
+        let run = |off: f32, surface: Surface| {
             let mut car = Vehicle::new(spec.clone(), Vec3::ZERO, 0.0);
             car.grounded = 4;
+            for w in &mut car.wheels {
+                w.down = true;
+                w.contact = Some(crate::vehicle::wheel::Contact { point: Vec3::ZERO, n: Vec3::Y, mat: 0, surface, depth: 0.0 });
+            }
             car.b.vel = Vec3::new(0.0, 0.0, -29.0);
             for _ in 0..60 {
                 verge(&mut car, off, 12.0, 1.0 / 60.0);
             }
             car.b.vel.length()
         };
-        assert_eq!(run(6.5), 29.0);
-        let v = run(9.0);
-        assert!(v > 17.0 && v < 23.0, "{v}");
+        assert_eq!(run(6.5, Surface::Mud), 29.0);
+        let (rock, grass, sand, mud) = (run(9.0, Surface::Rock), run(9.0, Surface::Grass), run(9.0, Surface::SandSoft), run(9.0, Surface::Mud));
+        assert!(rock > 23.0 && rock < 27.0, "rock {rock}");
+        assert!(mud > 15.0 && mud < 21.0, "mud {mud}");
+        assert!(rock > grass && grass > sand && sand > mud, "rock {rock}, grass {grass}, sand {sand}, mud {mud}");
+    }
+
+    /// A put-back forgets which stretch the car was on: kept, a kart thrown
+    /// onto another switchback was looked for there, found far off the road
+    /// and put back for ever.
+    #[test]
+    fn a_put_back_forgets_the_stretch() {
+        let mut l = Laps::start(100.0, 1000.0);
+        l.place = Some(Place { seg: 300, s: 600.0, off: -40.0 });
+        l.clear();
+        assert!(l.place.is_none());
     }
 
     /// A car that cuts across a gap to a later stretch gains nothing: the

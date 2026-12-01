@@ -183,6 +183,10 @@ pub struct MaterialDef {
     /// Its `glow` is a lamp behind it: dark by day, lit from dusk to dawn.
     #[serde(default)]
     pub night_glow: bool,
+    /// It lights what is round it after dark, wherever a structure holds it
+    /// (world/glow.rs). `glow` alone only makes the material itself bright.
+    #[serde(default)]
+    pub casts: Option<CastsDef>,
     /// A thin stem the mesher draws as an octagon instead of a square
     /// (vines, culms, canes, poles): the edges along the stem are bevelled.
     /// Default: the leaf of a vine and the stem of bamboo, canes or kelp.
@@ -273,6 +277,35 @@ pub struct MaterialDef {
     pub top: Option<Recipe>,
     #[serde(default)]
     pub bottom: Option<Recipe>,
+}
+
+/// The light a glowing material throws on its surroundings (`casts`).
+#[derive(Deserialize, Clone, Debug, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CastsDef {
+    /// How far it reaches, metres.
+    pub reach: f32,
+    /// How bright it is at the light: 1 is about open daylight on a grey day.
+    pub strength: f32,
+    /// Its colour, sRGB bytes; the texture's `base` when left out.
+    #[serde(default)]
+    pub colour: Option<[f32; 3]>,
+    /// Voxels within this many metres of each other are one light.
+    #[serde(default = "default_gap")]
+    pub gap: f32,
+    /// A flame: how much its light wavers, 0 (steady) to 1.
+    #[serde(default)]
+    pub flicker: f32,
+    /// A soft halo in the air round it, metres across; 0 for none.
+    #[serde(default)]
+    pub halo: f32,
+    /// It grows or burns by itself, so it stays lit in an empty ruin.
+    #[serde(default)]
+    pub always: bool,
+}
+
+fn default_gap() -> f32 {
+    2.0
 }
 
 /// The ends of a material's broad colour field (`drift`), in sRGB bytes: one

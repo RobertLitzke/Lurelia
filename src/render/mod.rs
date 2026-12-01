@@ -450,10 +450,9 @@ pub struct FrameParams<'a> {
     /// Sloped ground and rounded trees: tilted quads can face away from their
     /// direction, so they are drawn whenever they might show.
     pub slopes: bool,
-    /// Speed effect strength, 0 to 1: radial blur and vignette in post.
-    pub speed_fx: f32,
-    /// Speed streaks at the rim of the view, 0 to 1 (post.wgsl).
-    pub streaks: f32,
+    /// The juice layer's part of the post pass: blur, streaks, fringes and
+    /// the edges' colour.
+    pub screen: crate::juice::ScreenFx,
     /// Time of day in hours (see daylight.rs).
     pub hour: f32,
     /// The weather (world/weather.rs): the light, the cloud deck, the haze,
@@ -1412,12 +1411,12 @@ impl Renderer {
         let cascade_buf = buf("cascades", 256 * SHADOW_LAYERS as u64, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST);
         let einst_buf = buf("entity instances", MAX_INSTANCES as u64 * std::mem::size_of::<Instance>() as u64, st);
         let overlay_buf = buf("overlay lines", (overlay::MAX_LINES * std::mem::size_of::<overlay::Line>()) as u64, st);
-        let lamp_buf = buf("lamps", (lamps::MAX * std::mem::size_of::<lamps::Lamp>()) as u64, st);
+        let lamp_buf = buf("lamps", lamps::LAMPS_AT + (lamps::MAX * std::mem::size_of::<lamps::Lamp>()) as u64, st);
         let plate_buf = buf("sign plates", (plates::MAX_PLATES * std::mem::size_of::<plates::Plate>()) as u64, st);
         let river_buf = buf("river surface", (RIVER_CAP * std::mem::size_of::<RiverQuad>()) as u64, st);
         let spray_buf = buf("waterfall spray", (SPRAY_CAP * std::mem::size_of::<Spray>()) as u64, st);
         let equad_buf = buf("entity quads", MAX_ENTITY_QUADS as u64 * 16, st);
-        let hud_buf = buf("hud", MAX_HUD as u64 * 48, st);
+        let hud_buf = buf("hud", MAX_HUD as u64 * std::mem::size_of::<HudInst>() as u64, st);
         let hud_screen_buf = buf("hud screen", 16, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST);
 
         // Material table: (top, side, bottom) texture layer per material.
@@ -1763,9 +1762,9 @@ impl Renderer {
             label: Some("post"),
             // Six vec4s and two matrices: the style and speed, the streaks,
             // the weather, the camera's heading, the mirage and reflections,
-            // the camera; then the view-projection and its inverse
-            // (post.wgsl `Post`).
-            size: 96 + 128,
+            // the camera; then the view-projection and its inverse, and three
+            // vec4s of juice (post.wgsl `Post`).
+            size: 96 + 128 + 48,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -3010,10 +3009,10 @@ impl Renderer {
             0,
             bytemuck::cast_slice(&[
                 calm,
-                p.speed_fx.clamp(0.0, 1.0),
+                p.screen.blur.clamp(0.0, 1.0),
                 near,
                 self.air.warmth,
-                p.streaks.clamp(0.0, 1.0),
+                p.screen.streaks.clamp(0.0, 1.0),
                 p.time.rem_euclid(64.0),
                 p.mirage_floor,
                 0.0,
@@ -3042,6 +3041,8 @@ impl Renderer {
         let vp = p.proj * p.view;
         self.queue.write_buffer(&self.post_buf, 96, bytemuck::cast_slice(&vp.to_cols_array()));
         self.queue.write_buffer(&self.post_buf, 160, bytemuck::cast_slice(&vp.inverse().to_cols_array()));
+        let j = &p.screen;
+        self.queue.write_buffer(&self.post_buf, 224, bytemuck::cast_slice(&[j.tint, [j.lean[0], j.lean[1], j.fringe, 0.0], [j.drain, j.dark, j.warmth, 0.0]]));
         let l = p.lens.unwrap_or_default();
         let lens = [l.frame[0], l.frame[1], l.frame[2], l.frame[3], l.focus_m, l.blur_inf, l.blur_max, l.mask];
         self.queue.write_buffer(&self.lens_buf, 0, bytemuck::cast_slice(&lens));
@@ -3419,7 +3420,13 @@ impl Renderer {
         }
         self.lamp_n = p.lamps.len().min(lamps::MAX) as u32;
         if self.lamp_n > 0 {
-            self.queue.write_buffer(&self.lamp_buf, 0, bytemuck::cast_slice(&p.lamps.packed()[..self.lamp_n as usize]));
+            let grid = p.lamps.grid();
+            self.queue.write_buffer(&self.lamp_buf, 0, bytemuck::cast_slice(&grid.head));
+            self.queue.write_buffer(&self.lamp_buf, 16, bytemuck::cast_slice(&grid.cells));
+            if !grid.index.is_empty() {
+                self.queue.write_buffer(&self.lamp_buf, 16 + (lamps::SIDE * lamps::SIDE * 4) as u64, bytemuck::cast_slice(&grid.index));
+            }
+            self.queue.write_buffer(&self.lamp_buf, lamps::LAMPS_AT, bytemuck::cast_slice(&p.lamps.packed()[..self.lamp_n as usize]));
         }
         self.plate_n = p.plates.len() as u32;
         if self.plate_n > 0 {

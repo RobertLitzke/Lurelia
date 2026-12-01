@@ -156,6 +156,7 @@ impl Course {
         } else if !self.gliding[k] && car.air_time < 0.3 && self.at("glide", s).next().is_some() {
             self.gliding[k] = true;
         }
+        car.gliding = self.gliding[k];
         if self.gliding[k] {
             let g = self.zones.iter().find(|z| z.kind == "glide").map_or(0.3, |z| z.value.max(0.05));
             let flat = Vec3::new(car.b.vel.x, 0.0, car.b.vel.z);
@@ -411,6 +412,11 @@ impl Course {
         for c in cues {
             crate::fx::cue(&mut self.cues, c);
         }
+    }
+
+    /// A burst for the game to make.
+    pub fn burst(&mut self, name: &'static str, at: Vec3, amount: f32) {
+        crate::fx::cue(&mut self.cues, Cue { name, at, radius: 0.3, dir: Vec3::Y, amount });
     }
 
     /// The voxel changes and bursts waiting, for the game to make.

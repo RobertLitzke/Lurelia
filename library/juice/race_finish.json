@@ -1,0 +1,11 @@
+{
+  "name": "race_finish",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "Home. First place gets all the confetti and the rest get half.",
+  "color": [255, 215, 95],
+  "say": {"lane": "banner", "size": 3.4, "hold_s": 4.0, "priority": 6, "clears": true, "style": "race_gold"},
+  "tint": {"alpha": 0.3, "secs": 1.0},
+  "confetti": {"count": 160, "secs": 5.0},
+  "rumble": 0.5
+}

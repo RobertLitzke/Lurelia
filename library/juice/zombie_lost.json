@@ -1,0 +1,12 @@
+{
+  "name": "zombie_lost",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "The dead got the player.",
+  "color": [35, 0, 0],
+  "tint": {"alpha": 0.6, "attack": 0.3, "secs": 3.0},
+  "hush": {"depth": 0.6, "attack": 0.3, "secs": 3.0},
+  "slow": {"scale": 0.25, "secs": 1.8},
+  "sound": {"chime": "fall", "gain": 0.6, "pitch": 0.8},
+  "rumble": 0.8
+}

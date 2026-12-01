@@ -36,6 +36,7 @@ fn prelude() -> String {
         format!("const BACKDROP_GLYPH: u32 = {}u;", hud::BACKDROP),
         format!("const LOGO_GLYPH: u32 = {}u;", hud::LOGO),
         format!("const TEXT_GLYPH: u32 = {}u;", hud::TEXT),
+        format!("const FANCY_GLYPH: u32 = {}u;", hud::FANCY),
         format!("const GRAD_H_GLYPH: u32 = {}u;", hud::GRAD_H),
         format!("const ATLAS_SIZE: vec2<f32> = {};", v2([super::font::font().width as f32, super::font::font().height as f32])),
         format!("const ATLAS_SPREAD: f32 = {:?};", super::font::font().spread),

@@ -1,5 +1,6 @@
 //! The HUD's type: a distance-field atlas of Cinzel and Cormorant Garamond
-//! Italic baked by `library/fonts/bake_atlas.py`, and the Lurelia logo. Both
+//! Italic, and the juice layer's three display faces, baked by
+//! `library/fonts/bake_atlas.py`, and the Lurelia logo. Both
 //! are compiled in, so headless tools and tests see the same text the window
 //! does.
 
@@ -15,7 +16,8 @@ const LOGO_PNG: &[u8] = include_bytes!("../../library/logo/lurelia-black-outline
 pub const STAR: char = '\u{2726}';
 
 /// Which face a run of text is set in.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "lowercase")]
 pub enum Face {
     /// Cinzel 600: menus, headings, in-game lines.
     Caps = 0,
@@ -23,6 +25,11 @@ pub enum Face {
     CapsBold = 1,
     /// Cormorant Garamond Italic 500: notes and sentences.
     Italic = 2,
+    /// The juice layer's words (src/juice/lettering.rs). Racing Sans One,
+    /// Russo One and Creepster.
+    Race = 3,
+    Arena = 4,
+    Horror = 5,
 }
 
 /// One glyph's cell in the atlas (atlas pixels) and how it sits on the pen;
@@ -240,7 +247,7 @@ mod tests {
     #[test]
     fn atlas_has_every_face_and_the_star() {
         let f = font();
-        assert_eq!(f.faces.len(), 3);
+        assert_eq!(f.faces.len(), 6);
         for face in &f.faces {
             for ch in ('A'..='Z').chain('0'..='9') {
                 assert!(face.glyphs.contains_key(&ch), "missing {ch}");

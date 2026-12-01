@@ -8,6 +8,10 @@ struct Inst {
     color: vec4<f32>,
     // x: glyph number; yzw: per-kind data (see render/hud.rs).
     glyph: vec4<u32>,
+    // FANCY_GLYPH only (render/hud.rs `HudInst`).
+    color2: vec4<f32>,
+    form: vec4<f32>,
+    span: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> screen: Screen;
 @group(0) @binding(1) var<storage, read> items: array<Inst>;
@@ -30,6 +34,7 @@ const K_TEXT: u32 = 4u;
 const K_LOGO: u32 = 5u;
 const K_GRAD_H: u32 = 6u;
 const K_GRAD_V: u32 = 7u;
+const K_FANCY: u32 = 8u;
 
 struct Out {
     @builtin(position) clip: vec4<f32>,
@@ -50,7 +55,16 @@ fn vs_hud(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> O
         vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0));
     let c = corners[vi];
     let it = items[ii];
-    let px = it.rect.xy + it.rect.zw * c;
+    var px = it.rect.xy + it.rect.zw * c;
+    if (it.glyph.x == FANCY_GLYPH) {
+        // Leant about the baseline, then turned about its middle.
+        px.x += (it.rect.y + it.form.w - px.y) * it.form.y;
+        let mid = it.rect.xy + it.rect.zw * 0.5;
+        let d = px - mid;
+        let sn = sin(it.form.z);
+        let cs = cos(it.form.z);
+        px = mid + vec2<f32>(d.x * cs - d.y * sn, d.x * sn + d.y * cs);
+    }
     var out: Out;
     out.clip = vec4<f32>(px.x / screen.size.x * 2.0 - 1.0, 1.0 - px.y / screen.size.y * 2.0, 0.0, 1.0);
     out.color = it.color;
@@ -75,6 +89,16 @@ fn vs_hud(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> O
         let ppt = max(it.rect.z / wh.x, 1e-3);
         out.params = vec2<f32>(ppt * 2.0 * ATLAS_SPREAD, bitcast<f32>(it.glyph.w));
         out.lod = max(0.0, log2(1.0 / ppt) - 0.5);
+    } else if (gl == FANCY_GLYPH) {
+        out.kind = K_FANCY;
+        let cell = vec2<f32>(f32(it.glyph.y & 0xffffu), f32(it.glyph.y >> 16u));
+        let wh = vec2<f32>(f32(it.glyph.z & 0xffffu), f32(it.glyph.z >> 16u));
+        out.texel = (cell + c * wh) / ATLAS_SIZE;
+        let ppt = max(it.rect.z / wh.x, 1e-3);
+        out.params = vec2<f32>(ppt * 2.0 * ATLAS_SPREAD, it.form.x);
+        out.lod = max(0.0, log2(1.0 / ppt) - 0.5);
+        out.color2 = it.color2;
+        out.uv.y = mix(it.span.x, it.span.y, c.y);
     } else if (gl == LOGO_GLYPH) {
         out.kind = K_LOGO;
         out.lod = max(0.0, log2(LOGO_SIZE.x / max(it.rect.z, 1.0)));
@@ -118,6 +142,14 @@ fn fs_hud(in: Out) -> @location(0) vec4<f32> {
         }
         let a = clamp(dist + 0.5, 0.0, 1.0);
         return vec4<f32>(in.color.rgb, in.color.a * a);
+    }
+    if (in.kind == K_FANCY) {
+        let d = textureSampleLevel(atlas, mip_samp, in.texel, in.lod).r;
+        // Short of the field's own edge, where it says nothing.
+        let dist = (d - 0.5) * in.params.x + in.params.y;
+        let a = clamp(dist + 0.5, 0.0, 1.0) * smoothstep(0.0, 0.04, d);
+        let ink = mix(in.color, in.color2, smoothstep(0.1, 0.9, in.uv.y));
+        return vec4<f32>(ink.rgb, ink.a * a);
     }
     if (in.kind == K_LOGO) {
         // Premultiplied sRGB: divide the alpha back out, then to linear.

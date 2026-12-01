@@ -2111,7 +2111,8 @@ fn fs_spray(in: SprayOut) -> @location(0) vec4<f32> {
 
 struct OverlayLine {
     a: vec4<f32>,      // xyz, width in metres
-    b: vec4<f32>,
+    b: vec4<f32>,      // xyz, w: 0 a plain line; above 0 a beam that wide at
+                       // this end; below 0 a halo round a
     color: vec4<f32>,  // linear RGBA
 };
 @group(0) @binding(11) var<storage, read> overlay: array<OverlayLine>;
@@ -2119,6 +2120,7 @@ struct OverlayLine {
 struct OverlayOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) color: vec4<f32>,
+    @location(1) at: vec3<f32>,  // along (0 to 1), across (-1 to 1), and l.b.w
 };
 
 // A ribbon between the line's ends, turned to face the camera: six vertices
@@ -2131,15 +2133,29 @@ fn vs_overlay(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) 
     let p = mix(l.a.xyz, l.b.xyz, t[vi]);
     let along = l.b.xyz - l.a.xyz;
     let side_dir = cross(along, g.cam_pos.xyz - p);
-    let side = side_dir / max(length(side_dir), 1e-6) * l.a.w * 0.5 * s[vi];
+    let width = select(l.a.w, mix(l.a.w, l.b.w, t[vi]), l.b.w > 0.0);
+    let side = side_dir / max(length(side_dir), 1e-6) * width * 0.5 * s[vi];
     var out: OverlayOut;
     out.clip = g.view_proj * vec4<f32>(p + side, 1.0);
     out.color = l.color;
+    out.at = vec3<f32>(t[vi], s[vi], l.b.w);
     return out;
 }
 
 @fragment
 fn fs_overlay(in: OverlayOut) -> @location(0) vec4<f32> {
+    if (in.at.z > 0.0) {
+        // A beam: soft at its edges, dying away along its length.
+        let across = 1.0 - in.at.y * in.at.y;
+        let along = 1.0 - in.at.x;
+        return vec4<f32>(in.color.rgb, in.color.a * across * across * along * along);
+    }
+    if (in.at.z < 0.0) {
+        // A halo: round, brightest in the middle.
+        let r = length(vec2<f32>(in.at.x * 2.0 - 1.0, in.at.y));
+        let k = max(1.0 - r, 0.0);
+        return vec4<f32>(in.color.rgb, in.color.a * k * k);
+    }
     return in.color;
 }
 

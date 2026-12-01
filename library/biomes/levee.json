@@ -28,7 +28,7 @@
     {"creature": "crow", "count": 6},
     {"creature": "starling", "count": 30},
     {"creature": "sandhill_crane", "count": 3},
-    {"creature": "great_horned_owl", "count": 2},
+    {"creature": "great_horned_owl", "count": 2, "spawn_chance": 0.0008},
     {"creature": "killdeer", "count": 3},
     {"creature": "raccoon", "count": 3.3},
     {"creature": "skunk", "count": 1.1},

@@ -658,6 +658,14 @@ pub fn run_headless(args: Args) {
             game.set_camera(Vec3::new(x, y, z), (-(-a.sin())).atan2(-a.cos()), -0.1, true);
             tour_t += game::STEP;
         }
+        if let Some((name, at)) = &args.juice_demo {
+            // Early enough to be that far in by the last frame, or on the
+            // first if there are too few.
+            if frame == frames.saturating_sub((at / game::STEP).round() as u32 + 1) && !game.juice_demo(name) {
+                eprintln!("--juice-demo: no recipe called {name} in library/juice");
+                std::process::exit(1);
+            }
+        }
         if eco_freeze == Some(frame) {
             game.eco_freeze();
         }
@@ -1109,6 +1117,7 @@ fn menu_shot(gpu: &Gpu, target: &wgpu::Texture, view: &wgpu::TextureView, format
                 hf,
             );
         }
+        "juice" => menu::draw_menu(&mut hud, &mut m, "JUICE", &menu::juice_items(&prefs.settings.juice), menu::JUICE_FOOT, Place::Left, wf, hf),
         // "launch-open" shows the world list standing open on it.
         "worlds" | "launch" | "launch-open" => {
             let mut l = crate::launch::Launch::default();
@@ -1147,7 +1156,7 @@ fn menu_shot(gpu: &Gpu, target: &wgpu::Texture, view: &wgpu::TextureView, format
                 .collect();
             let mut round = crate::shooter::round::Round::new(15);
             round.after_kill(1, 0, &board);
-            round.draw(&mut hud, wf, hf, menu::scale(hf), &board);
+            round.draw(&mut hud, &Default::default(), wf, hf, menu::scale(hf));
         }
         // The race's screens (racemenu.rs), on the world on the line.
         "race-courses" | "race-karts" | "race" => {

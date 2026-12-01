@@ -9,7 +9,12 @@
   "height": 1.0,
   "colors": {"bear": [36, 28, 24], "muzzle": [210, 180, 140], "dark": [36, 28, 24]},
   "behaviour": {
-    "displays": [{"kind": "roll"}, {"kind": "rub", "params": {"style": "back"}}, {"kind": "play"}],
+    "displays": [
+      {"kind": "fish", "food": "spawning_salmon", "rate": 14, "params": {"local": 1}},
+      {"kind": "roll"},
+      {"kind": "rub", "params": {"style": "back"}},
+      {"kind": "play"}
+    ],
     "movement": "graze",
     "sleeps_on_side": true,
     "walk_speed": 0.9,

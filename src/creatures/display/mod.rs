@@ -714,6 +714,29 @@ pub struct World<'a> {
     pub sky: &'a crate::world::weather::Sky,
 }
 
+/// How far off a biome listing its food may be for a `local` display
+/// to start, metres.
+const FOOD_NEAR_M: f32 = 40.0;
+
+/// Whether the biome at `p`, or one within `FOOD_NEAR_M` of it, lists `food`.
+fn food_near(land: Option<&crate::world::fields::World>, p: Vec3, food: &str) -> bool {
+    let Some(land) = land else { return false };
+    let lists = |x: f32, z: f32| has_food(&land.lib.biomes[land.f.biome[land.f.idx(x, z)] as usize], food);
+    lists(p.x, p.z)
+        || [0.5, 1.0].iter().any(|share| {
+            (0..12).any(|k| {
+                let a = k as f32 / 12.0 * std::f32::consts::TAU;
+                let r = FOOD_NEAR_M * share;
+                lists(p.x + a.sin() * r, p.z + a.cos() * r)
+            })
+        })
+}
+
+/// Whether biome `b` lists `food` among its creatures or collectibles.
+fn has_food(b: &crate::library::BiomeDef, food: &str) -> bool {
+    b.creatures.iter().any(|c| c.creature == food) || b.collectibles.iter().any(|c| c.item == food)
+}
+
 /// A member as the display sees it, or None if it is gone.
 fn member(world: &hecs::World, e: hecs::Entity, w: &World) -> Option<Member> {
     let ent = world.entity(e).ok()?;
@@ -977,6 +1000,9 @@ impl Shows {
     /// Find the cast round `first` and start. False if it couldn't.
     fn begin(&mut self, world: &mut hecs::World, w: &World, k: &'static Kind, def: &DisplayDef, first: &Member, pool: &[Member]) -> bool {
         if !has_roles(&w.models[w.species[first.species].model], k) && !k.roles.is_empty() {
+            return false;
+        }
+        if def.food_local() && !def.food.as_ref().is_some_and(|f| food_near(w.terrain.land, first.pos, f)) {
             return false;
         }
         let cast = (k.cast)().over(def.cast.as_ref());

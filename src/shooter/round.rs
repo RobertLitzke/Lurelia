@@ -22,6 +22,9 @@ use crate::render::ui::{Corner, Side};
 /// The least time the scoreboard is up before it will take a key, so the
 /// click or shot that ended the match cannot start the next one.
 const SETTLE_S: f32 = 0.9;
+/// When the board's first row comes in, and the gap between rows, seconds.
+const ROW_AFTER: f32 = 0.25;
+const ROW_GAP: f32 = 0.1;
 
 /// What the rules do when a match restarts. Applied by `mod.rs`, because
 /// reviving a body needs the world.
@@ -129,7 +132,6 @@ impl Round {
 
     /// The side that won a team match that is over; None while it is being
     /// fought, for a draw, and in a deathmatch.
-    #[cfg(test)]
     pub fn winning_side(&self) -> Option<u8> {
         self.over.as_ref().and_then(|b| b.side)
     }
@@ -231,8 +233,10 @@ impl Round {
 
     /// The final scoreboard, drawn over the HUD once the match is over and
     /// nothing at all before that.
-    pub fn draw(&self, hud: &mut Hud, w: f32, h: f32, s: f32, _scores: &[(String, Score)]) {
-        let Some(board) = &self.over else { return };
+    /// It waits for a match that is running on, and with the juice layer's
+    /// announcements on its rows come in from the last place up.
+    pub fn draw(&self, hud: &mut Hud, pops: &crate::juice::Pops, w: f32, h: f32, s: f32) {
+        let Some(board) = self.over.as_ref().filter(|_| !pops.running_on) else { return };
         // Everything the match was is behind this; dim it.
         hud.rect(0.0, 0.0, w, h, [0.04, 0.03, 0.05, 0.7]);
         let ink = [1.0, 0.97, 0.94, 0.95];
@@ -263,6 +267,9 @@ impl Round {
         let right = |k: usize| name_w + (col + num_w) * (k as f32 + 1.0);
         for (i, (name, sc, team)) in board.rows.iter().enumerate().rev() {
             let row = c.row(table, 13.0 * big);
+            if pops.reveal && self.shown < ROW_AFTER + ROW_GAP * (board.rows.len() - 1 - i) as f32 {
+                continue;
+            }
             // In a team match a row is its side's colour, the player's own
             // row at full strength.
             let tint = match team {
@@ -382,12 +389,11 @@ mod tests {
         let (w, h) = (1600.0, 900.0);
         let mut hud = Hud::default();
         let mut r = Round::new(2);
-        let running = board(&[1, 0, 0]);
-        r.draw(&mut hud, w, h, 2.0, &running);
+        r.draw(&mut hud, &Default::default(), w, h, 2.0);
         assert!(hud.items.is_empty(), "a match still being fought drew a scoreboard");
         let done = board(&[2, 0, 1]);
         r.after_kill(1, 0, &done);
-        r.draw(&mut hud, w, h, 2.0, &done);
+        r.draw(&mut hud, &Default::default(), w, h, 2.0);
         assert!(hud.items.len() > 10, "the scoreboard drew almost nothing: {} items", hud.items.len());
         for it in &hud.items {
             let [x, y, iw, ih] = it.rect;
@@ -442,7 +448,7 @@ mod tests {
         let mut hud = Hud::default();
         let mut r = Round::playing(Goal::Captures, 1, 0.0);
         r.after_capture([1, 0], &board(&[2, 1, 0]), &teams());
-        r.draw(&mut hud, w, h, 2.0, &board(&[2, 1, 0]));
+        r.draw(&mut hud, &Default::default(), w, h, 2.0);
         assert!(hud.items.len() > 10);
         for it in &hud.items {
             let [x, y, iw, ih] = it.rect;

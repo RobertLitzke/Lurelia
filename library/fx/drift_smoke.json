@@ -13,7 +13,7 @@
   "gravity": -0.4,
   "drag": 2.4,
   "wind": 0.8,
-  "color": [228, 228, 232],
+  "color": [205, 205, 205],
   "alpha": 0.3,
   "near_fade": 0.6
 }

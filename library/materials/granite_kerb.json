@@ -1,0 +1,10 @@
+{
+  "name": "granite_kerb",
+  "version": 1,
+  "introduced_by": "gannet_harbor",
+  "notes": "A racing kerb of the speckled granite, dressed smooth: on a banked or sloping road the rock itself is drawn as voxel steps, and this as the slope the karts drive on.",
+  "like": "granite",
+  "smooth": true,
+  "surface": "rock",
+  "facet": false
+}

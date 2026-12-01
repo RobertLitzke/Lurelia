@@ -88,6 +88,28 @@ pub fn air(spec: &Spec, b: &Body, c: &Controls, ground_n: Option<Vec3>) -> Vec3 
     t
 }
 
+/// How hard a kart on a long flight is turned to its landing, and how that is
+/// damped (about critically), 1/s² and 1/s.
+const FLY_PULL: f32 = 12.0;
+const FLY_DAMP: f32 = 6.5;
+/// How far A and D lean it from there, radians at full.
+const FLY_LEAN: f32 = 0.1;
+
+/// A kart on a long flight (`Vehicle::nose_to`): its nose brought to `nose`,
+/// the angle of the slope it will land on (up positive), and its roll to
+/// level. W and S are its pedals, held all the way across, so they do
+/// nothing here, and A and D only lean it a little: `air`'s turn it for as
+/// long as they are held, and over a couple of seconds that puts it on its
+/// nose.
+pub fn fly(spec: &Spec, b: &Body, c: &Controls, nose: f32) -> Vec3 {
+    let right = b.rot * Vec3::X;
+    let back = b.rot * Vec3::Z;
+    let up = b.rot * Vec3::Y;
+    let pitch = nose - (-back.y).clamp(-1.0, 1.0).asin();
+    let roll = up.cross(Vec3::Y).dot(back) - c.roll * FLY_LEAN;
+    right * ((pitch * FLY_PULL - b.ang.dot(right) * FLY_DAMP) * spec.inertia[0]) + back * ((roll * FLY_PULL - b.ang.dot(back) * FLY_DAMP) * spec.inertia[2])
+}
+
 /// Turning a car on its side or roof back onto its wheels: a torque toward
 /// upright, damped, and a lift so it does not grind round on its roof.
 pub fn right_up(spec: &Spec, b: &Body) -> (Vec3, Vec3) {

@@ -1,0 +1,9 @@
+{
+  "name": "race_shield",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "The shield goes up.",
+  "color": [115, 165, 255],
+  "say": {"size": 1.7, "hold_s": 1.0, "priority": 1, "style": "race_go"},
+  "tint": {"alpha": 0.22, "secs": 0.6}
+}

@@ -1,0 +1,11 @@
+{
+  "name": "race_drift_1",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "A drift charged to its first boost. The three tiers rise in pitch and wear their sparks' colours, which juice/race.rs takes from the player's kart.",
+  "color": [208, 147, 149],
+  "pop": {"slot": "drift", "scale": 0.4, "secs": 0.3},
+  "tint": {"alpha": 0.14, "secs": 0.3},
+  "sound": {"chime": "tick", "gain": 0.5},
+  "rumble": 0.15
+}

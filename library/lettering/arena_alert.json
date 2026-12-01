@@ -1,0 +1,14 @@
+{
+  "name": "arena_alert",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "Match point, the last minute, a lead lost: orange into red.",
+  "face": "arena",
+  "fill": [[255, 220, 90], [255, 60, 24]],
+  "outline": [58, 6, 10],
+  "width": 0.075,
+  "shadow": [24, 4, 30],
+  "depth": [0.045, 0.07],
+  "enter": "slam",
+  "idle": "shake"
+}

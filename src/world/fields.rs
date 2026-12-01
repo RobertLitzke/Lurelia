@@ -1689,6 +1689,11 @@ pub struct World {
     /// Point lights this world places (event `lamp`): the only thing that
     /// lights anything with a roof over it. See `render/lamps.rs`.
     pub lamps: Vec<WorldLamp>,
+    /// The light its glowing things throw after dark, and its lighthouses'
+    /// turning lamps (world/glow.rs). Kept apart from `lamps`, which the
+    /// survey measures.
+    pub glows: Vec<super::glow::Glow>,
+    pub beacons: Vec<super::glow::Beacon>,
     /// Steam, smoke: what breathes particles all the time (`WorldVent`).
     pub vents: Vec<WorldVent>,
     pub biome_mats: Vec<BiomeMats>,

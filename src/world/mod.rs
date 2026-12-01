@@ -17,6 +17,7 @@ pub mod falls;
 pub mod fields;
 pub mod flora;
 pub mod gen;
+pub mod glow;
 pub mod gravity;
 pub mod lightning;
 pub mod live;

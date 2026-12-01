@@ -345,7 +345,10 @@ pub fn build_world_with(dir: &Path, lib: Library, edges: &[super::seam::Edge]) -
         ..
     } = cx;
 
-    // Biomes.
+    // Biomes. A cell holds one as a byte, so a 257th would come out as the first.
+    if lib.biomes.len() > 256 {
+        return Err(format!("{} biomes, and a world can hold 256: list its own in world.json `biomes`", lib.biomes.len()));
+    }
     let biome_default = lib.biome(&def.default_biome).ok_or(format!("default biome {} not in the library", def.default_biome))?;
     let seabed = def.seabed_biome.as_ref().and_then(|b| lib.biome(b));
     // The world's own biome list; without one every library biome competes.
@@ -425,6 +428,8 @@ pub fn build_world_with(dir: &Path, lib: Library, edges: &[super::seam::Edge]) -
         areas,
         signs,
         lamps,
+        glows: Vec::new(),
+        beacons: Vec::new(),
         vents,
         biome_mats,
         rock,
@@ -531,6 +536,11 @@ pub fn build_world_with(dir: &Path, lib: Library, edges: &[super::seam::Edge]) -
     // Yaw 0 looks north and turns toward the west as it grows: yaw = -bearing.
     world.spawn_yaw = -(world.def.spawn_bearing + 90.0 * spawn_at.map_or(0, |s| s.1) as f32).to_radians();
     world.index();
+    (world.glows, world.beacons) = super::glow::lights(&world);
+    if !world.glows.is_empty() || !world.beacons.is_empty() {
+        world.log.push(format!("  night lights: {} from glowing things, {} beacons", world.glows.len(), world.beacons.len()));
+    }
+    stage("night lights", &mut stages);
     for (name, ms) in stages {
         if ms >= 1.0 {
             world.log.push(format!("        {name:<18} {ms:>7.0} ms"));

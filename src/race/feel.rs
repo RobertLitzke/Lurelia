@@ -4,6 +4,7 @@
 
 use super::fight::kart;
 use super::{Phase, Race};
+use crate::juice::{RaceMoment as Moment, Start};
 use crate::ride::Ride;
 use crate::vehicle::Vehicle;
 use glam::{Quat, Vec2, Vec3};
@@ -39,9 +40,13 @@ impl Race {
                     let (q, o, _) = at(self, j);
                     j != k && (1.5..DRAFT_BACK).contains(&(q - p)) && (o - off).abs() < DRAFT_SIDE
                 });
-            self.draft[k] = if behind { self.draft[k] + dt } else { 0.0 };
+            let was = self.draft[k];
+            self.draft[k] = if behind { was + dt } else { 0.0 };
             if self.draft[k] < DRAFT_AFTER {
                 continue;
+            }
+            if k == 0 && was < DRAFT_AFTER {
+                self.moments.push(Moment::Slipstream);
             }
             if let Some(car) = kart(&mut self.bots, ride, k) {
                 let top = car.spec.top_speed * DRAFT_TOP;
@@ -52,6 +57,11 @@ impl Race {
                 }
             }
         }
+    }
+
+    /// How far the player's slipstream has charged, 0 to 1.
+    pub(super) fn draft_charge(&self) -> f32 {
+        self.draft.first().map_or(0.0, |&d| (d / DRAFT_AFTER).min(1.0))
     }
 
     /// Whether the player is in a slipstream now, for the HUD.
@@ -65,18 +75,20 @@ impl Race {
     /// bogged engine for one who held it from before "2", and a rocket start
     /// for about half the rivals.
     pub(super) fn rocket_start(&mut self, ride: &mut Ride) {
+        let mut start = Start::Clean;
         if let Some(from) = self.gas_from.take() {
             if from > 2.0 {
                 self.bog = BOG_SECS;
                 ride.hold = true;
-                self.note = Some("BOGGED DOWN".into());
+                start = Start::Bogged;
             } else if from <= 1.0 {
                 if let Some(car) = ride.car_mut() {
                     rocket_kick(car);
                 }
-                self.note = Some("ROCKET START".into());
+                start = Start::Rocket;
             }
         }
+        self.moments.push(Moment::Started(start));
         let n = self.bots.len();
         for i in 0..n {
             if (i + self.laps as usize) % 2 == 0 {

@@ -1,0 +1,11 @@
+{
+  "name": "fight_died",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "The player went down.",
+  "color": [120, 8, 8],
+  "tint": {"alpha": 0.55, "attack": 0.08, "secs": 1.6},
+  "hush": {"depth": 0.5, "attack": 0.1, "secs": 1.6},
+  "sound": {"chime": "deep", "gain": 0.6},
+  "rumble": 0.8
+}

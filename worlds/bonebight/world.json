@@ -105,6 +105,8 @@
     "fw_patch",
     "fw_islet",
     "fw_pale",
+    "fw_pale_milk",
+    "fw_pale_water",
     "fw_pale_islet"
   ],
   "water": {
@@ -140,9 +142,9 @@
       ],
       "path": [
         [
-          823.0,
+          826.5,
           0.0,
-          -137.0
+          -161.5
         ]
       ],
       "speed": 2.5,
@@ -157,6 +159,98 @@
       ],
       "model": "bb_ferry_skiff",
       "model_drop": 1.25
+    },
+    {
+      "name": "marker buoy 1",
+      "at": [
+        517,
+        1289
+      ],
+      "up": 35.5,
+      "absolute": true,
+      "size": [
+        1.75,
+        2.0,
+        1.75
+      ],
+      "floats": true,
+      "material": "rust_iron",
+      "colour": [
+        196,
+        96,
+        44
+      ],
+      "model": "pg_buoy",
+      "model_drop": 1.0
+    },
+    {
+      "name": "marker buoy 2",
+      "at": [
+        681,
+        1257
+      ],
+      "up": 35.5,
+      "absolute": true,
+      "size": [
+        1.75,
+        2.0,
+        1.75
+      ],
+      "floats": true,
+      "material": "rust_iron",
+      "colour": [
+        196,
+        96,
+        44
+      ],
+      "model": "pg_buoy",
+      "model_drop": 1.0
+    },
+    {
+      "name": "marker buoy 3",
+      "at": [
+        846,
+        1224
+      ],
+      "up": 35.5,
+      "absolute": true,
+      "size": [
+        1.75,
+        2.0,
+        1.75
+      ],
+      "floats": true,
+      "material": "rust_iron",
+      "colour": [
+        196,
+        96,
+        44
+      ],
+      "model": "pg_buoy",
+      "model_drop": 1.0
+    },
+    {
+      "name": "marker buoy 4",
+      "at": [
+        1010,
+        1192
+      ],
+      "up": 35.5,
+      "absolute": true,
+      "size": [
+        1.75,
+        2.0,
+        1.75
+      ],
+      "floats": true,
+      "material": "rust_iron",
+      "colour": [
+        196,
+        96,
+        44
+      ],
+      "model": "pg_buoy",
+      "model_drop": 1.0
     },
     {
       "name": "drift-bell 1",

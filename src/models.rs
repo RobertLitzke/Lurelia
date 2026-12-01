@@ -651,6 +651,16 @@ pub struct Instance {
 pub const GLASS: f32 = 3.0;
 
 impl Instance {
+    /// Turn it by `turn` about `from`, and put what was at `from` at `to`.
+    /// Its own yaw goes into its rotation.
+    pub fn carry(&mut self, from: glam::Vec3, turn: glam::Quat, to: glam::Vec3) {
+        let [x, y, z, yaw] = self.pos_yaw;
+        let own = if self.rot == [0.0; 4] { glam::Quat::IDENTITY } else { glam::Quat::from_array(self.rot) };
+        let p = to + turn * (glam::Vec3::new(x, y, z) - from);
+        self.pos_yaw = [p.x, p.y, p.z, 0.0];
+        self.rot = (turn * glam::Quat::from_rotation_y(yaw) * own).to_array();
+    }
+
     /// Draw this see-through, `alpha` of it opaque (more at grazing angles,
     /// where the edges hold the shape: scene.wgsl `fs_entity_glass`).
     pub fn glass(mut self, alpha: f32) -> Instance {

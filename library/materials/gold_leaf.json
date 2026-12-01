@@ -1,0 +1,15 @@
+{
+  "name": "gold_leaf",
+  "version": 1,
+  "introduced_by": "saurischia",
+  "notes": "Old gold leaf on stone: warm and a little worn, with no light of its own. The halos of the bridge saints and the crest over the gate towers.",
+  "smooth": false,
+  "texture": {
+    "pattern": "noise",
+    "base": [206, 164, 72],
+    "alt": [178, 136, 54],
+    "scale": 5,
+    "contrast": 0.6,
+    "calm": {"base": [210, 170, 82], "alt": [184, 144, 64]}
+  }
+}

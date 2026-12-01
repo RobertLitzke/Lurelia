@@ -74,7 +74,8 @@ pub struct Behaviour {
     #[serde(default)]
     pub leap: f32,
     /// Chance, each half-second check while its biome wants one, that a
-    /// missing one turns up. Below 1 makes a creature rare (whales).
+    /// missing one turns up. Below 1 makes a creature rare (whales). A
+    /// biome's entry for it can say otherwise (`CreatureUse`).
     #[serde(default = "one_f")]
     pub spawn_chance: f32,
     /// Swimmers (`school`): cruise at the surface with the back and eyes out
@@ -275,9 +276,21 @@ pub struct DisplayDef {
     pub params: std::collections::BTreeMap<String, serde_json::Value>,
     /// What it carries in its bill or mouth while the display says so: a
     /// collectible's name (`acorn`) or a creature's (`lizard`), drawn there
-    /// small. Its model is built in every world this creature is in.
+    /// small. Its model is built in every world this creature is in, unless
+    /// the display's `local` param is 1 (`food_local`).
     #[serde(default)]
     pub food: Option<String>,
+}
+
+impl DisplayDef {
+    /// Whether it starts only where its `food` is to be had (the `local`
+    /// param, which `fish` takes): where a biome within 40 m lists it among
+    /// its creatures or collectibles, so a bear fishes on a salmon run and
+    /// nowhere else. A param and not a key of its own, since a build that
+    /// doesn't know a key here throws out the whole creature.
+    pub fn food_local(&self) -> bool {
+        self.params.get("local").and_then(|v| v.as_f64()).is_some_and(|v| v > 0.0)
+    }
 }
 
 /// Who a display needs. The first member is the one that starts it; the rest

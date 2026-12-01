@@ -1,0 +1,10 @@
+{
+  "name": "fight_hit_head",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "A head shot.",
+  "color": [255, 80, 60],
+  "pop": {"slot": "cross", "scale": 0.5, "secs": 0.22},
+  "sound": {"chime": "snick", "gain": 0.5},
+  "rumble": 0.1
+}

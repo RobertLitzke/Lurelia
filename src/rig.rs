@@ -22,15 +22,14 @@ pub struct Camera {
     pub eye: Vec3,
     pub fwd: Vec3,
     pub up: Vec3,
+    /// Field of view as a multiple of the normal one: 1 from every mode;
+    /// the juice layer widens it (`Juice::camera`).
     pub fov_scale: f32,
-    pub speed_fx: f32,
-    /// Speed streaks at the rim of the view, 0 to 1 (post.wgsl).
-    pub streaks: f32,
 }
 
 impl Camera {
     /// A plain first-person view: at `eye`, looking where `yaw` and `pitch`
-    /// say, level, with no speed about it. What the free camera and the
+    /// say, level. What the free camera and the
     /// screenshot camera both want.
     pub fn looking(eye: Vec3, yaw: f32, pitch: f32) -> Camera {
         let (sy, cy) = yaw.sin_cos();
@@ -40,9 +39,13 @@ impl Camera {
             fwd: Vec3::new(-sy * cp, sp, -cy * cp),
             up: Vec3::Y,
             fov_scale: 1.0,
-            speed_fx: 0.0,
-            streaks: 0.0,
         }
+    }
+
+    /// Which way the camera is turned, as a rotation of one that looks
+    /// north and level.
+    pub fn orientation(&self) -> glam::Quat {
+        glam::Quat::from_mat3(&glam::Mat3::from_mat4(glam::Mat4::look_to_rh(Vec3::ZERO, self.fwd, self.up))).inverse()
     }
 
     /// The same, rolled about the view direction (screenshot mode tilts).
@@ -125,7 +128,7 @@ impl Chase {
     ///
     /// `dist` is how far back to sit, `up` the camera's up vector (rolled by
     /// the caller, which knows how far the body is leaning).
-    pub fn camera(&self, fwd: Vec3, up: Vec3, dist: f32, store: &Store, alpha: f32, fov_scale: f32, speed_fx: f32, streaks: f32) -> Camera {
+    pub fn camera(&self, fwd: Vec3, up: Vec3, dist: f32, store: &Store, alpha: f32) -> Camera {
         let target = self.prev_pt.lerp(self.pt, alpha);
         let back = (-fwd + Vec3::Y * 0.25).normalize_or(-fwd);
         // Keep the camera out of the ground and the trees.
@@ -158,9 +161,7 @@ impl Chase {
             eye,
             fwd,
             up,
-            fov_scale,
-            speed_fx,
-            streaks,
+            fov_scale: 1.0,
         }
     }
 }
@@ -230,7 +231,7 @@ mod tests {
         ch.follow(Vec3::ZERO, SPEC, 0, 1.0 / 60.0);
         ch.begin_step();
         let fwd = Vec3::NEG_Z;
-        let c = ch.camera(fwd, Vec3::Y, SPEC.dist, &store, 1.0, 1.0, 0.0, 0.0);
+        let c = ch.camera(fwd, Vec3::Y, SPEC.dist, &store, 1.0);
         let target = Vec3::Y * SPEC.height;
         assert!((c.eye - target).length() > SPEC.dist - 0.01, "it should be {} m back", SPEC.dist);
         assert!(c.eye.z > target.z, "it should be behind a body looking north");
@@ -267,9 +268,9 @@ mod tests {
         ch.follow(Vec3::new(8.0, 0.0, 8.0), SPEC, 0, 1.0 / 60.0);
         ch.begin_step();
         let target = Vec3::new(8.0, SPEC.height, 8.0);
-        let post = ch.camera(Vec3::NEG_Z, Vec3::Y, SPEC.dist, &scene(false), 1.0, 1.0, 0.0, 0.0);
+        let post = ch.camera(Vec3::NEG_Z, Vec3::Y, SPEC.dist, &scene(false), 1.0);
         assert!((post.eye - target).length() > SPEC.dist - 0.01, "pulled in for a post: {:?}", post.eye);
-        let wall = ch.camera(Vec3::NEG_Z, Vec3::Y, SPEC.dist, &scene(true), 1.0, 1.0, 0.0, 0.0);
+        let wall = ch.camera(Vec3::NEG_Z, Vec3::Y, SPEC.dist, &scene(true), 1.0);
         assert!((wall.eye - target).length() < 2.5, "not pulled in for a wall: {:?}", wall.eye);
     }
 }

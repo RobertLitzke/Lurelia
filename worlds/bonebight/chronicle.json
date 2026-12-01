@@ -47,6 +47,10 @@
   "temple": [
    205,
    152
+  ],
+  "pale_islet": [
+   1374,
+   722
   ]
  },
  "events": [
@@ -326,6 +330,8 @@
    "event": "lake",
    "cause": "Kagami Pond: a hollow among the spruce in the north-west corner, where the creek rises",
    "name": "kagami_pond",
+   "keep_islands": true,
+   "bank_slope": 0.12,
    "at": "kagami",
    "radius": 40,
    "depth": 3,
@@ -580,7 +586,8 @@
    "wet": "bone_barnacles",
    "wet_depth": 5.0,
    "deep": "drowned_bone",
-   "hang": "bb_glass_ear",
+   "colony": ["bb_glass_ear_s", "bb_glass_ear", "bb_glass_ear_l"],
+   "colony_slots": [{"glow": "glass_ear_amber"}, {"glow": "glass_ear_teal"}],
    "hang_share": 0.85,
    "open_under": true
   },
@@ -1193,7 +1200,7 @@
    "cause": "PELAGOS OUTPOST: the base station on its legs south of the ring, labs, the ferry dock and the radar room",
    "structure": "pg_station_main",
    "at": "pg_base",
-   "bearing": 200,
+   "bearing": 180,
    "poi": "Pelagos Outpost"
   },
   {
@@ -1211,7 +1218,7 @@
    "cause": "Station Ondine on the south-west rim",
    "structure": "pg_station",
    "at": "pg_west",
-   "bearing": 215,
+   "bearing": 270,
    "poi": "Station Ondine"
   },
   {
@@ -1220,7 +1227,7 @@
    "cause": "Station Nereid on the south-east rim",
    "structure": "pg_station",
    "at": "pg_east",
-   "bearing": 150,
+   "bearing": 90,
    "poi": "Station Nereid"
   },
   {
@@ -1229,7 +1236,7 @@
    "cause": "Station Calypso, alone on the north-east rim, built to study the black glass in the lagoon and given up to the pale in 1984",
    "structure": "pg_calypso",
    "at": "calypso",
-   "bearing": 40,
+   "bearing": 0,
    "poi": "Station Calypso"
   },
   {
@@ -1251,8 +1258,34 @@
    "event": "ribbon",
    "cause": "a bridge on legs between two of the stations",
    "path": [
-    "pg_base",
-    "pg_south"
+    {
+     "from": "pg_base",
+     "by": [
+      0,
+      -14.5
+     ]
+    },
+    {
+     "from": "pg_base",
+     "by": [
+      0,
+      -25
+     ]
+    },
+    {
+     "from": "pg_south",
+     "by": [
+      0,
+      27
+     ]
+    },
+    {
+     "from": "pg_south",
+     "by": [
+      0,
+      13
+     ]
+    }
    ],
    "kit": "pelagos_walk",
    "height": 4.5
@@ -1262,8 +1295,38 @@
    "event": "ribbon",
    "cause": "a bridge on legs between two of the stations",
    "path": [
-    "pg_south",
-    "pg_west"
+    {
+     "from": "pg_south",
+     "by": [
+      -13,
+      0
+     ]
+    },
+    {
+     "from": "pg_south",
+     "by": [
+      -23,
+      0
+     ]
+    },
+    [
+     1186,
+     952
+    ],
+    {
+     "from": "pg_west",
+     "by": [
+      28,
+      0
+     ]
+    },
+    {
+     "from": "pg_west",
+     "by": [
+      12.5,
+      0
+     ]
+    }
    ],
    "kit": "pelagos_walk",
    "height": 4.5
@@ -1273,8 +1336,34 @@
    "event": "ribbon",
    "cause": "a bridge on legs between two of the stations",
    "path": [
-    "pg_south",
-    "pg_east"
+    {
+     "from": "pg_south",
+     "by": [
+      13,
+      0
+     ]
+    },
+    {
+     "from": "pg_south",
+     "by": [
+      25,
+      0
+     ]
+    },
+    {
+     "from": "pg_east",
+     "by": [
+      -25,
+      0
+     ]
+    },
+    {
+     "from": "pg_east",
+     "by": [
+      -12.5,
+      0
+     ]
+    }
    ],
    "kit": "pelagos_walk",
    "height": 4.5
@@ -1292,6 +1381,22 @@
    },
    "radius": 190,
    "strength": 0.9
+  },
+  {
+   "year": 1984,
+   "event": "bloom",
+   "cause": "the pale where it is strongest, round Station Calypso's foot: the water itself has gone milky",
+   "at": "calypso",
+   "radius": 42,
+   "strength": 0.6
+  },
+  {
+   "year": 1984,
+   "event": "bloom",
+   "cause": "the pale round the islet across from Calypso, staining the water between them",
+   "at": "pale_islet",
+   "radius": 34,
+   "strength": 0.5
   },
   {
    "year": 1904,
@@ -1333,13 +1438,13 @@
   {
    "year": 1906,
    "event": "place",
-   "cause": "the gate at the water's edge in front of the hall, facing out over the pond",
+   "cause": "the gate on the bank in front of the hall, facing out over the pond",
    "structure": "torii",
    "at": {
     "from": "temple",
     "by": [
      2,
-     34
+     12.5
     ]
    },
    "bearing": 180
@@ -1353,7 +1458,7 @@
     "from": "temple",
     "by": [
      -10,
-     30
+     18
     ]
    },
    "bearing": 180
@@ -1367,7 +1472,7 @@
     "from": "temple",
     "by": [
      14,
-     30
+     14
     ]
    },
    "bearing": 180
@@ -1380,8 +1485,8 @@
    "at": {
     "from": "temple",
     "by": [
-     -26,
-     26
+     -22,
+     22
     ]
    },
    "bearing": 180
@@ -1395,7 +1500,7 @@
     "from": "temple",
     "by": [
      30,
-     26
+     14
     ]
    },
    "bearing": 180
@@ -2035,50 +2140,6 @@
    "poi": "the ermida"
   },
   {
-   "year": 1975,
-   "event": "place",
-   "cause": "a marker buoy along the ferry's line, orange and gold, its light long out",
-   "structure": "pg_buoy",
-   "at": [
-    517,
-    1294
-   ],
-   "bearing": 0
-  },
-  {
-   "year": 1975,
-   "event": "place",
-   "cause": "a marker buoy along the ferry's line, orange and gold, its light long out",
-   "structure": "pg_buoy",
-   "at": [
-    681,
-    1266
-   ],
-   "bearing": 0
-  },
-  {
-   "year": 1975,
-   "event": "place",
-   "cause": "a marker buoy along the ferry's line, orange and gold, its light long out",
-   "structure": "pg_buoy",
-   "at": [
-    846,
-    1239
-   ],
-   "bearing": 0
-  },
-  {
-   "year": 1975,
-   "event": "place",
-   "cause": "a marker buoy along the ferry's line, orange and gold, its light long out",
-   "structure": "pg_buoy",
-   "at": [
-    1010,
-    1211
-   ],
-   "bearing": 0
-  },
-  {
    "year": 1820,
    "event": "seat",
    "cause": "a flat gravel bank beside the salmon run",
@@ -2219,12 +2280,16 @@
      830
     ],
     [
-     1380,
-     740
+     1412,
+     745
     ],
     [
-     1352,
+     1388,
      700
+    ],
+    [
+     1362,
+     684
     ]
    ],
    "kit": "pelagos_tether",
@@ -2349,30 +2414,27 @@
   {
    "year": -400000,
    "event": "tower",
-   "cause": "a rocky islet on Frondwell's rim: a knob of basalt standing a few metres out of the sea by Calypso, gone pale",
-   "at": [
-    1351,
-    696
-   ],
-   "radius": 11,
+   "cause": "the pale islet: a knob of basalt on Frondwell's rim across the water from Calypso, crusted white by the pale from the waterline up",
+   "at": "pale_islet",
+   "radius": 14,
    "crown": "knobs",
    "rock": "basalt",
    "bulge": 0.3,
    "joints": 0.5,
    "notch": 1.0,
-   "tideline": "mussel_black",
+   "tideline": "coral_white",
    "crown_plants": [
     "spiral_pine"
    ],
-   "crown_count": 3,
-   "undergrowth": [
-    "salal"
-   ],
+   "crown_count": 4,
+   "undergrowth": [],
    "rubble": [
     "basalt_boulder"
    ],
    "rubble_count": 4,
-   "top": 8.2
+   "top": 8.2,
+   "mantle": "coral_white",
+   "mantle_share": 0.75
   },
   {
    "year": 1863,

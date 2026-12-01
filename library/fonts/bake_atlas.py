@@ -10,6 +10,9 @@ Faces, all SIL Open Font License (licence texts beside the fonts):
   0 caps        Cinzel, weight 600: menus, headings, every in-game line
   1 caps_bold   Cinzel, weight 700: the selected menu item, headings
   2 italic      Cormorant Garamond Italic, weight 500: notes and sentences
+  3 race        Racing Sans One: the juice layer's words in a race
+  4 arena       Russo One: the same in an arena
+  5 horror      Creepster: the same in the zombie round
 Glyph 0x2726 in face 0 is the logo's four-point star.
 
 Needs Pillow, numpy, scipy and fontTools.
@@ -34,12 +37,17 @@ FACES = [
     ('caps', 'Cinzel-VariableFont_wght.ttf', 600),
     ('caps_bold', 'Cinzel-VariableFont_wght.ttf', 700),
     ('italic', 'CormorantGaramond-Italic-VariableFont_wght.ttf', 500),
+    ('race', 'RacingSansOne-Regular.ttf', None),
+    ('arena', 'RussoOne-Regular.ttf', None),
+    ('horror', 'Creepster-Regular.ttf', None),
 ]
 CHARS = [chr(c) for c in range(32, 127)] + list('·‹›–—’×°')
 STAR = 0x2726
 
 
 def instance(path, wght):
+    if wght is None:  # one weight only
+        return ImageFont.truetype(os.path.join(HERE, path), EM * HI)
     f = TTFont(os.path.join(HERE, path))
     inst = instancer.instantiateVariableFont(f, {'wght': wght})
     buf = io.BytesIO()

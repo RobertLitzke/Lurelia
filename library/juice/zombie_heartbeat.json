@@ -1,0 +1,10 @@
+{
+  "name": "zombie_heartbeat",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "The player's heart, faster and harder the worse it is.",
+  "color": [25, 0, 0],
+  "tint": {"alpha": 0.22, "attack": 0.08, "secs": 0.5},
+  "sound": {"chime": "heart", "gain": 0.55},
+  "rumble": 0.12
+}

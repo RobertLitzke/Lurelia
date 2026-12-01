@@ -1,0 +1,9 @@
+{
+  "name": "fight_blast",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "A burst went off nearby, as strong as it was near. It only rolls the view, so the aim stays true.",
+  "view": {"roll_deg": 1.8, "fov": 0.015, "secs": 0.45},
+  "rush": {"fringe": 0.5, "secs": 0.35},
+  "rumble": 0.7
+}

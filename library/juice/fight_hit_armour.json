@@ -1,0 +1,9 @@
+{
+  "name": "fight_hit_armour",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "A round landed on armour: the marker goes blue and it rings.",
+  "color": [120, 190, 255],
+  "pop": {"slot": "cross", "scale": 0.2, "secs": 0.2},
+  "sound": {"chime": "plink", "gain": 0.4}
+}

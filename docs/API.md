@@ -131,7 +131,7 @@ anything enclosed:
 - **Lamps are the answer** (`render/lamps.rs`). A world places them with the
   `lamp` chronicle event; they carry a position, a reach and a strength, cast
   no shadow and ignore the sky map. `Game::prepare_frame` picks the nearest
-  `lamps::MAX` (64) to the camera into a storage buffer and the shader loops
+  `lamps::MAX` (1024) to the camera into a storage buffer and the shader loops
   over them with a half-Lambert falloff, so a surface facing away from a lamp
   is dim rather than black.
 

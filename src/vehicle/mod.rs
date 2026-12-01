@@ -20,7 +20,7 @@ pub mod lights;
 pub mod spec;
 pub mod touch;
 pub mod tune;
-mod wheel;
+pub(crate) mod wheel;
 
 pub use body::Body;
 #[allow(unused_imports)]
@@ -33,11 +33,37 @@ use wheel::Contact;
 
 /// Seconds a drift's boost holds the boosted top speed, for each tier of
 /// charge it fired with.
-const DRIFT_KICK_SECS: f32 = 0.7;
+const DRIFT_KICK_SECS: f32 = 0.84;
+/// The share of its own top speed that a drift's boost, a boost pad and the
+/// BOOST item add on top of `Spec::boost_speed` (`Vehicle::boost_for`). A
+/// landing, a rocket start and Shift don't.
+const FAST_TOP: f32 = 0.05;
 /// The levels a drift charges, one each `Spec::drift_charge` seconds.
 pub const DRIFT_TIERS: u32 = 3;
 
+/// On a flight this many seconds long from lip to landing, a kart turns its
+/// nose to its landing (`Vehicle::nose_for`) and sticks to it
+/// (`Vehicle::stick_to`). An ordinary jump is about a second and is left as
+/// it is. Off the ground for `OFF_GROUND`, it isn't just over a bump.
+const LONG_AIR: f32 = 1.2;
+const OFF_GROUND: f32 = 0.1;
+/// Seconds after such a flight that a bounce counts as more of it.
+const FLEW_SECS: f32 = 2.0;
+/// After such a flight, for this long from touching down, a kart leaves the
+/// ground no faster than this, m/s.
+const STICK_SECS: f32 = 1.8;
+const STICK_BOUNCE: f32 = 0.5;
+/// How far ahead along its path it looks for the ground and how often,
+/// seconds; how far either side of there the slope is taken over, metres;
+/// and the steepest it turns to, radians.
+const NOSE_AHEAD: f32 = 1.25;
+const NOSE_STEP: f32 = 0.05;
+const NOSE_SPAN: f32 = 2.5;
+const NOSE_MOST: f32 = 0.6;
+
 pub const SUBSTEPS: usize = 4;
+/// Seconds clear of animals before running into one costs speed again.
+const BRUSH_SECS: f32 = 0.5;
 
 /// What the driver (or a bot) asks of the car this step.
 #[derive(Clone, Copy, Default, Debug)]
@@ -118,7 +144,18 @@ pub struct Vehicle {
     /// The kart's drift, and seconds of drift boost left.
     pub drift: Option<Drift>,
     pub kick_t: f32,
+    /// Seconds left of `FAST_TOP` more top speed (`boost_for`).
+    pub fast_t: f32,
     pub air_time: f32,
+    /// The angle a kart on a long flight turns its nose to (`nose_for`).
+    nose_to: Option<f32>,
+    /// Seconds it goes on doing so after one, off any bounce.
+    flew: f32,
+    /// Seconds left of sticking to the ground it came down on.
+    stick_t: f32,
+    /// Gliding (race/course.rs): its nose and its bank steer it, so they
+    /// are the driver's however long it is up.
+    pub gliding: bool,
     pub grounded: usize,
     /// Extra on the spec's gravity, as a multiple (1: none). A race sets it
     /// on a low-gravity stretch.
@@ -151,9 +188,58 @@ pub struct Vehicle {
     /// Whether the ground is drawn sloped (the last step's): the chassis
     /// meets the same ground the wheels do.
     slopes: bool,
+    /// A kart: the ground just ahead is steeper than any road
+    /// (`kart::STEEP`), so it is met as a wall and not climbed.
+    steep: bool,
+    /// A kart spun out: its tyres hardly grip (`kart::LOOSE`), so it slides
+    /// on, and anyone who runs into it shoves it aside (touch.rs).
+    pub loose: bool,
+    /// Seconds since which another kart's shove, and an animal, count as
+    /// the same bump still: no second knock, and no more speed lost.
+    nudged: f32,
+    brushed: f32,
+    /// A hop it is drawn making when another kart slams into it.
+    pub(crate) bounce: Bounce,
     pub events: Events,
     /// The buffers `Window` copies each step's voxels into, kept between steps.
     window: WindowBuf,
+}
+
+/// A hop that is only drawn (draw.rs): how far off the road a kart is shown
+/// over where it really is, m, now and a step ago, and how fast it rises.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Bounce {
+    up: f32,
+    prev: f32,
+    vel: f32,
+}
+
+impl Bounce {
+    /// Start one at `vel` m/s, or leave the one under way if it is higher.
+    fn hop(&mut self, vel: f32) {
+        self.vel = self.vel.max(vel);
+    }
+
+    #[cfg(test)]
+    fn hopping(&self) -> bool {
+        self.vel > 0.0 || self.up > 0.0
+    }
+
+    fn step(&mut self, gravity: f32, dt: f32) {
+        self.prev = self.up;
+        if self.up > 0.0 || self.vel > 0.0 {
+            self.vel -= gravity * dt;
+            self.up += self.vel * dt;
+            if self.up <= 0.0 {
+                (self.up, self.vel) = (0.0, 0.0);
+            }
+        }
+    }
+
+    /// How far up it is drawn, `alpha` of the way through the step.
+    pub fn at(&self, alpha: f32) -> f32 {
+        self.prev + (self.up - self.prev) * alpha
+    }
 }
 
 fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
@@ -189,12 +275,12 @@ pub fn yaw_along(d: glam::Vec2) -> f32 {
 
 /// Two cars touching, as a race has them: two karts by their footprints
 /// (`touch::karts`; with `store`, neither is pushed into a wall), any other
-/// pair by their chassis spheres (`bump`). Returns how hard they met, m/s.
-pub fn meet(a: &mut Vehicle, b: &mut Vehicle, store: Option<&Store>) -> f32 {
+/// pair by their chassis spheres (`bump`), which makes no blow.
+pub fn meet(a: &mut Vehicle, b: &mut Vehicle, store: Option<&Store>) -> touch::Met {
     if a.spec.handling == Handling::Kart && b.spec.handling == Handling::Kart {
         touch::karts(a, b, store)
     } else {
-        bump(a, b)
+        touch::Met { hard: bump(a, b), ..Default::default() }
     }
 }
 
@@ -248,7 +334,7 @@ impl Vehicle {
     pub fn fits(&self, store: &Store) -> bool {
         self.spec.collide.iter().all(|s| {
             let c = self.b.pos + self.b.rot * Vec3::new(s[0], s[1], s[2]);
-            body::push_out(store, c, s[3], self.slopes).is_none_or(|(_, pen)| pen < 0.08)
+            body::push_out(store, c, s[3], self.slopes, None).is_none_or(|(_, pen)| pen < 0.08)
         })
     }
 
@@ -299,6 +385,11 @@ impl Vehicle {
             hop_was: false,
             drift: None,
             kick_t: 0.0,
+            fast_t: 0.0,
+            nose_to: None,
+            flew: 0.0,
+            stick_t: 0.0,
+            gliding: false,
             air_time: 0.0,
             grounded: 0,
             gravity_k: 1.0,
@@ -320,6 +411,11 @@ impl Vehicle {
             asleep: false,
             waiting: false,
             slopes: false,
+            steep: false,
+            loose: false,
+            nudged: 0.0,
+            brushed: 0.0,
+            bounce: Bounce::default(),
             events: Events::default(),
             window: WindowBuf::default(),
         }
@@ -394,6 +490,52 @@ impl Vehicle {
         }
     }
 
+    /// How long until a car in the air comes down, at most `NOSE_AHEAD`
+    /// seconds, and the angle of the ground it will come down on, along the
+    /// way it is going, up positive: where its path as it falls meets the
+    /// ground. Level if that is more than `NOSE_AHEAD` off. No steeper
+    /// than `NOSE_MOST` down or half that up, so a kerb or a wall in the way
+    /// doesn't stand it on end.
+    fn nose_for(&self, store: &Store) -> (f32, f32) {
+        let flat = Vec3::new(self.b.vel.x, 0.0, self.b.vel.z);
+        if flat.length() < 1.0 {
+            return (0.0, 0.0);
+        }
+        let g = self.spec.gravity * self.gravity_k;
+        let steps = (NOSE_AHEAD / NOSE_STEP) as i32;
+        let hit = (1..=steps).map(|k| k as f32 * NOSE_STEP).find_map(|t| {
+            let q = self.b.pos + self.b.vel * t - Vec3::Y * (0.5 * g * t * t);
+            let h = draw_ground(store, q)?;
+            (h >= q.y).then_some((t, Vec3::new(q.x, h, q.z)))
+        });
+        let Some((t, q)) = hit else { return (NOSE_AHEAD, 0.0) };
+        (t, self.slope_at(store, q).map_or(0.0, |s| s.atan().clamp(-NOSE_MOST, NOSE_MOST * 0.5)))
+    }
+
+    /// How steep the ground round `q` is along the way the car is going: the
+    /// rise per metre over `NOSE_SPAN` either side.
+    fn slope_at(&self, store: &Store, q: Vec3) -> Option<f32> {
+        let way = Vec3::new(self.b.vel.x, 0.0, self.b.vel.z).try_normalize()?;
+        let (a, b) = (draw_ground(store, q + way * NOSE_SPAN)?, draw_ground(store, q - way * NOSE_SPAN)?);
+        Some((a - b) / (2.0 * NOSE_SPAN))
+    }
+
+    /// Just down from a long flight, the springs throw a kart back up off a
+    /// slope, to bounce down it. Its speed away from ground falling at
+    /// `slope` along its way is held to `STICK_BOUNCE`; the rest of its
+    /// speed is left alone.
+    fn stick_to(&mut self, slope: Option<f32>, dt: f32) {
+        self.stick_t = (self.stick_t - dt).max(0.0);
+        let way = Vec3::new(self.b.vel.x, 0.0, self.b.vel.z).try_normalize();
+        // A steep rise is a wall or a kerb, not what it landed on.
+        let (Some(way), Some(slope)) = (way, slope.filter(|s| s.abs() < 1.0)) else { return };
+        let n = (Vec3::Y - way * slope).normalize();
+        let away = self.b.vel.dot(n);
+        if away > STICK_BOUNCE {
+            self.b.vel -= n * (away - STICK_BOUNCE);
+        }
+    }
+
     /// Whether the world has streamed in under the car and 0.6 s ahead of
     /// it at its speed. Until it has, `step` holds the car where it is.
     pub fn ground_loaded(&self, store: &Store) -> bool {
@@ -416,6 +558,9 @@ impl Vehicle {
             w.prev_roll = w.roll;
         }
         self.events = Events::default();
+        self.nudged = (self.nudged - dt).max(0.0);
+        self.brushed = (self.brushed - dt).max(0.0);
+        self.bounce.step(self.spec.gravity, dt);
 
         // The world hasn't streamed in under or ahead of the car: wait at the
         // edge of it, as the bike does.
@@ -447,6 +592,22 @@ impl Vehicle {
         let rate = self.spec.steer_rate.to_radians() * dt * pace;
         self.steer += (want - self.steer).clamp(-rate, rate);
 
+        // Whether this is a long flight is known as soon as it is off the
+        // ground, from where it will come down, so the keys never get to
+        // turn it.
+        self.nose_to = None;
+        self.flew = (self.flew - dt).max(0.0);
+        if self.spec.handling != Handling::Kart || self.gliding {
+            self.flew = 0.0;
+        } else if self.grounded == 0 && (self.air_time > OFF_GROUND || self.flew > 0.0) {
+            let (lands, nose) = self.nose_for(store);
+            if self.air_time > OFF_GROUND && self.air_time + lands > LONG_AIR {
+                self.flew = FLEW_SECS;
+            }
+            self.nose_to = (self.flew > 0.0).then_some(nose);
+        }
+        let under = if self.stick_t > 0.0 { self.slope_at(store, self.b.pos) } else { None };
+
         // Every voxel the step reads, copied out once: the wheels read the
         // same few thousand many times over (each ground sample smooths over
         // the columns round it), and from the store each is a hash lookup.
@@ -476,6 +637,7 @@ impl Vehicle {
         self.window = win.into_buf();
         self.events.thump = thump;
         self.events.crash = crash;
+        self.stick_to(under, dt);
         self.after(c, dt);
     }
 
@@ -506,13 +668,28 @@ impl Vehicle {
     fn probe(&mut self, store: &impl VoxelRead, level: f32, slopes: bool) {
         let s = &self.spec;
         let (r, travel) = (s.wheel_radius, s.travel);
+        let kart = s.handling == Handling::Kart;
         let up = self.up();
         let fwd = self.forward();
+        if kart {
+            let v = Vec3::new(self.b.vel.x, 0.0, self.b.vel.z);
+            let way = if v.length() > 1.0 { v.normalize() } else { Vec3::new(fwd.x, 0.0, fwd.z).normalize_or(Vec3::NEG_Z) };
+            let foot = self.b.pos.y - r - s.com_height;
+            self.steep = [-1.0f32, 0.0, 1.0].iter().any(|&a| {
+                let q = self.b.pos + Quat::from_rotation_y(a) * way * kart::LOOK;
+                wheel::height_under(store, q.x, q.z, foot + 2.0 * kart::LOOK, 4.0 * kart::LOOK, slopes, true, true).is_some_and(|(h, _)| h - foot > kart::STEEP * kart::LOOK)
+            });
+        }
+        let climb = self.climb();
+        let s = &self.spec;
         for w in &mut self.wheels {
             let mount = self.b.pos + self.b.rot * w.mount;
             let hub = mount - up * w.t;
             // Look from a little above the tyre's top to well below full droop.
-            let from = mount.y.max(hub.y + r * 0.6);
+            // A kart's from over the tallest step it rolls up, which its
+            // own low mount is under.
+            let over = if kart { kart::STEP + 0.02 - r } else { r * 0.6 };
+            let from = mount.y.max(hub.y + over);
             let reach = (from - hub.y) + travel + r + 1.5;
             // A small wheel rolls on with the slope it was on, and a little
             // more; ground above that is a kerb's face, met by the chassis.
@@ -521,11 +698,35 @@ impl Vehicle {
                 Some(c) if c.n.y > 0.3 => {
                     let d = hub - c.point;
                     let on = c.point.y - (c.n.x * d.x + c.n.z * d.z) / c.n.y;
-                    on.max(hub.y - r) + s.climb
+                    on.max(hub.y - r) + climb
                 }
                 _ => hub.y,
             });
-            w.contact = wheel::probe(store, hub, fwd, r, from, reach, level, slopes, limit, self.spec.wade > 0.0);
+            w.contact = wheel::probe(store, hub, fwd, r, from, reach, level, slopes, limit, self.spec.wade > 0.0, kart);
+        }
+    }
+
+    /// The car has run into an animal of `bulk` kilograms: it loses a little
+    /// speed, more to a big one, and only once however long they touch or
+    /// however many there are in the herd. Returns whether this was the
+    /// first of it.
+    pub fn brush(&mut self, bulk: f32) -> bool {
+        let first = self.brushed <= 0.0;
+        self.brushed = BRUSH_SECS;
+        if first {
+            let (share, most) = if self.spec.handling == Handling::Kart { (0.3, 0.1) } else { (1.0, 0.35) };
+            self.b.vel *= 1.0 - (bulk / self.spec.mass * share).min(most);
+        }
+        first
+    }
+
+    /// How much of a rise the wheels roll onto, metres (0: any the tyre's
+    /// shape takes).
+    fn climb(&self) -> f32 {
+        if self.spec.handling == Handling::Kart && !self.steep {
+            self.spec.climb.max(kart::STEP)
+        } else {
+            self.spec.climb
         }
     }
 
@@ -547,6 +748,7 @@ impl Vehicle {
                 slopes,
                 None,
                 s.wade > 0.0,
+                s.handling == Handling::Kart,
             );
             match (now, w.contact) {
                 (Some(a), Some(b)) => (a.point.y - b.point.y).abs() > 0.02,
@@ -604,7 +806,7 @@ impl Vehicle {
         let wade = if s.wade > 0.0 { s.wade } else { r };
         let drown = (1.0 - (depth - wade) / (0.5 * wade)).clamp(0.0, 1.0);
         self.stalled = drown <= 0.0;
-        let top = s.top_speed + if self.boosting { s.boost_speed } else { 0.0 };
+        let top = s.top_speed + if self.boosting { s.boost_speed } else { 0.0 } + if self.fast_t > 0.0 { s.top_speed * FAST_TOP } else { 0.0 };
         let mut drive = 0.0;
         let mut brake = 0.0;
         if c.throttle > 0.0 {
@@ -621,7 +823,7 @@ impl Vehicle {
             if v_fwd > 0.8 {
                 brake = brake.max(c.brake);
             } else if c.throttle == 0.0 {
-                drive = -s.force * 0.6 * c.brake * ((s.reverse_speed + v_fwd) / 2.0).clamp(0.0, 1.0);
+                drive = -s.force * if kart { kart::REVERSE } else { 0.6 } * c.brake * ((s.reverse_speed + v_fwd) / 2.0).clamp(0.0, 1.0);
             }
         }
         drive *= drown;
@@ -659,7 +861,7 @@ impl Vehicle {
                 let load = sp.force.max(1.0);
                 k_load += sp.force;
                 k_n += n * load;
-                k_mu += s.grip * feel.grip * (1.0 - 0.3 * wet) * load;
+                k_mu += s.grip * feel.grip * (1.0 - 0.3 * wet) * load * if self.loose { kart::LOOSE } else { 1.0 };
                 k_drag += (feel.drag + feel.soft / (1.0 + speed / 6.0) + 3.0 * wet) * load;
                 continue;
             }
@@ -818,7 +1020,10 @@ impl Vehicle {
         }
         if down == 0 {
             let below = self.wheels.iter().find_map(|w| w.contact.map(|c| c.n));
-            t += assist::air(s, &self.b, c, below);
+            t += match self.nose_to {
+                Some(nose) => assist::fly(s, &self.b, c, nose),
+                None => assist::air(s, &self.b, c, below),
+            };
         }
         if self.righting > 0.0 {
             let (rt, lift) = assist::right_up(s, &self.b);
@@ -853,7 +1058,9 @@ impl Vehicle {
         let r = s.wheel_radius;
         let tyres = self.wheels.iter().map(|w| [w.mount.x, w.mount.y - w.t + 0.3 * r, w.mount.z, 0.7 * r]);
         let crash = if kart {
-            let glance = Some(self.wheels.iter().filter_map(|w| w.contact.map(|c| c.n)).sum::<Vec3>().normalize_or(Vec3::Y));
+            let up = self.wheels.iter().filter_map(|w| w.contact.map(|c| c.n)).sum::<Vec3>().normalize_or(Vec3::Y);
+            let foot = self.wheels.iter().map(|w| w.t - w.mount.y).sum::<f32>() / 4.0 + r;
+            let glance = Some(body::Glance { up, foot, step: self.climb() });
             let tyres: Vec<[f32; 4]> = tyres.collect();
             self.b.collide(store, &s.collide, self.slopes, glance, false).max(self.b.collide(store, &tyres, self.slopes, glance, true))
         } else {
@@ -904,6 +1111,9 @@ impl Vehicle {
         } else if was == 0 && self.air_time > 0.0 {
             let impact = self.wheels.iter().map(|w| w.x_dot).fold(0.0f32, f32::max);
             self.landing = Some((0.0, impact, self.air_time));
+            if self.air_time > LONG_AIR && self.flew > 0.0 {
+                self.stick_t = STICK_SECS;
+            }
             self.air_time = 0.0;
             if impact > 3.0 {
                 self.events.thump = self.events.thump.max(impact);
@@ -1018,6 +1228,7 @@ impl Vehicle {
         }
         self.hop_was = c.hop;
         self.kick_t = (self.kick_t - dt).max(0.0);
+        self.fast_t = (self.fast_t - dt).max(0.0);
         let v = self.v_fwd();
         match &mut self.drift {
             None => {
@@ -1048,7 +1259,7 @@ impl Vehicle {
                     let held = (d.t / charge.max(0.1)).min(DRIFT_TIERS as f32);
                     if !c.hop && held >= 1.0 {
                         self.b.vel += fwd * boost * (0.5 + 0.5 * held);
-                        self.kick_t = DRIFT_KICK_SECS * held;
+                        self.boost_for(DRIFT_KICK_SECS * held);
                     }
                     self.drift = None;
                 }
@@ -1071,6 +1282,13 @@ impl Vehicle {
         let roll = (mean(1, 3) - mean(0, 2)) / s.track;
         b.pos += up * lift;
         b.rot = (Quat::from_axis_angle(right, pitch) * Quat::from_axis_angle(back, roll) * b.rot).normalize();
+    }
+
+    /// Hold the boosted top speed, `FAST_TOP` higher, for `secs`: a drift's
+    /// boost, a boost pad's or the BOOST item's.
+    pub fn boost_for(&mut self, secs: f32) {
+        self.kick_t = secs;
+        self.fast_t = secs;
     }
 
     /// The boost a drift has charged so far: 0 to `DRIFT_TIERS`.
@@ -1544,6 +1762,193 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Edges beside the road, met at a shallow angle at speed: a voxel high,
+    /// it is driven over with hardly any speed lost; two voxels or more, or
+    /// broken up into teeth or posts, it is slid along. Neither spins it.
+    #[test]
+    fn an_edge_never_spins_a_kart() {
+        let cases: [(&str, fn(f32, f32) -> f32, bool); 5] = [
+            ("low edge", |_, z| if z >= 3.0 { 2.25 } else { 2.0 }, true),
+            ("low teeth", |x, z| if z >= 3.0 + (x * 0.5).floor().rem_euclid(2.0) * 0.5 { 2.25 } else { 2.0 }, true),
+            ("ledge", |_, z| if z >= 3.0 { 2.5 } else { 2.0 }, false),
+            ("toothed wall", |x, z| if z >= 3.0 + (x * 0.5).floor().rem_euclid(2.0) * 0.25 { 4.0 } else { 2.0 }, false),
+            ("posts", |x, z| if z >= 3.0 && (z >= 4.0 || x.rem_euclid(3.0) < 0.5) { 4.0 } else { 2.0 }, false),
+        ];
+        for (what, top, over) in cases {
+            let s = land(top, STONE, (-1, 14), (-2, 4));
+            for slopes in [false, true] {
+                for deg in [5.0f32, 12.0, 20.0] {
+                    let v = 26.0;
+                    let (mut k, _) = kart_at(&s, Vec3::new(10.0, 2.0, 0.0), EAST - deg.to_radians(), v, slopes);
+                    let (mut turned, mut rate, mut min_up) = (0.0f32, 0.0f32, 1.0f32);
+                    let start = k.forward();
+                    run(&mut k, &s, Controls { throttle: 1.0, ..Default::default() }, 1.5, slopes, |k, _| {
+                        turned = turned.max(k.forward().angle_between(start).to_degrees());
+                        rate = rate.max(k.b.ang.y.abs());
+                        min_up = min_up.min(k.up().y);
+                    });
+                    let tag = format!("{what}, slopes {slopes}, {deg} deg");
+                    let speed = k.b.vel.length();
+                    if std::env::var("KTRACE").is_ok_and(|t| t == "edge") {
+                        eprintln!("{tag}: turned {turned:.0}, {rate:.1} rad/s, {speed:.1} m/s, z {:.1}, up {min_up:.2}", k.pos().z);
+                        continue;
+                    }
+                    assert!(turned < deg + 25.0 && rate < 4.0, "{tag}: spun {turned:.0} deg, {rate:.1} rad/s");
+                    assert!(min_up > 0.9, "{tag}: tipped to up.y {min_up:.2}");
+                    assert!(speed > if over { 0.9 } else { 0.6 } * v, "{tag}: down to {speed:.1} m/s");
+                    assert!(k.pos().y < 3.0, "{tag}: up the wall at y {:.1}", k.pos().y);
+                    assert!(!over || k.pos().z > 3.5, "{tag}: held off a low edge at z {:.1}", k.pos().z);
+                }
+            }
+        }
+    }
+
+    /// A steep bank run into at speed, square or at a slant, is a wall: the
+    /// kart doesn't drive up it one step at a time. One as steep as a road
+    /// gets it does climb.
+    #[test]
+    fn a_kart_does_not_climb_a_cliff() {
+        for slopes in [false, true] {
+            for (deg, climbs) in [(20.0f32, true), (55.0, false), (65.0, false), (75.0, false)] {
+                for slant in [0.0f32, 30.0, 60.0] {
+                    let g = deg.to_radians().tan();
+                    let s = land(move |_, z| 2.0 + ((z - 4.0) * g).clamp(0.0, 10.0), STONE, (-1, 14), (-2, 6));
+                    let (mut k, y0) = kart_at(&s, Vec3::new(10.0, 2.0, -6.0), EAST - (90.0 - slant).to_radians(), 30.0, slopes);
+                    let mut rise = 0.0f32;
+                    run(&mut k, &s, Controls { throttle: 1.0, ..Default::default() }, 1.5, slopes, |k, _| rise = rise.max(k.pos().y - y0));
+                    let tag = format!("slopes {slopes}, a {deg} degree bank at a {slant} degree slant");
+                    if std::env::var("KTRACE").is_ok_and(|t| t == "cliff") {
+                        eprintln!("{tag}: rose {rise:.1} m, at z {:.1}", k.pos().z);
+                        continue;
+                    }
+                    assert!(climbs || rise < 1.5, "{tag}: climbed {rise:.1} m");
+                    assert!(!climbs || rise > 2.0, "{tag}: rose only {rise:.1} m");
+                }
+            }
+        }
+    }
+
+    /// A slammed kart's hop is drawn and over in well under a second, and
+    /// moves nothing of the kart itself.
+    #[test]
+    fn a_bounce_is_only_drawn() {
+        let pad = land(|_, _| 2.0, DIRT, (-12, 12), (-12, 12));
+        let go = |hop: bool| {
+            let (mut k, _) = kart_at(&pad, Vec3::new(-40.0, 2.0, 0.0), EAST, 20.0, false);
+            if hop {
+                k.bounce.hop(4.4);
+            }
+            let (mut high, mut secs) = (0.0f32, 0.0f32);
+            run(&mut k, &pad, Controls { throttle: 1.0, ..Default::default() }, 1.5, false, |k, t| {
+                high = high.max(k.bounce.at(1.0));
+                if k.bounce.hopping() {
+                    secs = t;
+                }
+            });
+            (k.pos(), k.b.vel, high, secs)
+        };
+        let (flat, hopped) = (go(false), go(true));
+        assert_eq!((flat.0, flat.1), (hopped.0, hopped.1), "the hop moved the kart");
+        assert_eq!(flat.2, 0.0);
+        assert!(hopped.2 > 0.5 && hopped.2 < 0.8 && hopped.3 < 0.8, "{:.2} m for {:.2} s", hopped.2, hopped.3);
+    }
+
+    /// Spun out, a kart slides on instead of its tyres stopping it.
+    #[test]
+    fn a_loose_kart_slides() {
+        let pad = land(|_, _| 2.0, DIRT, (-12, 12), (-12, 12));
+        let left = |loose: bool| {
+            let (mut k, _) = kart_at(&pad, Vec3::new(-40.0, 2.0, 0.0), EAST, 0.0, false);
+            // Side on to the way it is going, as halfway through a spin.
+            k.b.vel = Vec3::new(0.0, 0.0, 15.0);
+            k.loose = loose;
+            run(&mut k, &pad, Controls::default(), 0.5, false, |_, _| {});
+            k.b.vel.length()
+        };
+        let (gripping, sliding) = (left(false), left(true));
+        assert!(sliding > 11.0 && sliding < 14.5, "sliding {sliding:.1}");
+        assert!(sliding > gripping + 3.0, "sliding {sliding:.1}, gripping {gripping:.1}");
+    }
+
+    /// On a long flight, with the throttle and the steering held as a driver
+    /// holds them, a kart comes down with its nose along the hill and stays
+    /// on it: it isn't put on its nose by W, or thrown back up by its
+    /// springs. A short hop is left alone, and so is a glide.
+    #[test]
+    fn a_long_flight_lands_along_the_hill_and_sticks() {
+        let hill = |x: f32| 46.0 - 0.3 * x.max(-8.0);
+        let s = land(|x, _| hill(x), DIRT, (-1, 18), (-1, 1));
+        let keys = Controls { throttle: 1.0, pitch: 1.0, roll: 0.5, ..Default::default() };
+        let fly = |up: f32, glide: bool| {
+            let mut k = Vehicle::new(the_kart(), Vec3::new(0.0, hill(0.0) + 1.0, 0.0), EAST);
+            k.b.vel = Vec3::new(30.0, up, 0.0);
+            k.gliding = glide;
+            k
+        };
+        let slope = -(0.3f32.atan());
+        let mut k = fly(2.0, false);
+        let (mut nose, mut bounce, mut upright) = (None, 0.0f32, 1.0f32);
+        run(&mut k, &s, keys, 3.0, true, |k, _| {
+            if nose.is_none() && k.grounded > 0 {
+                nose = Some(k.forward().y.asin());
+            }
+            if nose.is_some() {
+                bounce = bounce.max(k.pos().y - hill(k.pos().x));
+                upright = upright.min(k.up().y);
+            }
+        });
+        let nose = nose.expect("never landed");
+        assert!((nose - slope).abs() < 0.2, "came down at {nose:.2} on a slope of {slope:.2}");
+        assert!(bounce < 1.0, "bounced {bounce:.2} m off the hill");
+        assert!(upright > 0.7, "tipped to {upright:.2}");
+        // Neither a short hop nor a glide is taken over.
+        let mut hop = fly(-9.0, false);
+        run(&mut hop, &s, keys, 0.3, true, |k, _| assert!(k.nose_to.is_none(), "took over a hop"));
+        let mut glider = fly(2.0, true);
+        run(&mut glider, &s, keys, 1.0, true, |k, _| assert!(k.nose_to.is_none(), "took over a glide"));
+    }
+
+    /// Running into an animal costs a kart a little speed once, not again
+    /// each step they touch, and again only after it has been clear of them.
+    #[test]
+    fn an_animal_costs_a_kart_a_little_speed_once() {
+        let pad = land(|_, _| 2.0, DIRT, (-12, 12), (-12, 12));
+        let (mut k, _) = kart_at(&pad, Vec3::new(-40.0, 2.0, 0.0), EAST, 25.0, false);
+        let v = k.b.vel.length();
+        k.brush(800.0);
+        let once = k.b.vel.length();
+        assert!(once < v && once >= 0.89 * v, "{v:.1} to {once:.1}");
+        for _ in 0..30 {
+            k.brush(800.0);
+        }
+        assert_eq!(k.b.vel.length(), once, "it went on losing speed");
+        run(&mut k, &pad, Controls { throttle: 1.0, ..Default::default() }, 0.6, false, |_, _| {});
+        let before = k.b.vel.length();
+        k.brush(800.0);
+        assert!(k.b.vel.length() < before, "a second animal cost nothing");
+        // None at all, which is what a shielded kart is told, costs nothing.
+        run(&mut k, &pad, Controls { throttle: 1.0, ..Default::default() }, 0.6, false, |_, _| {});
+        let before = k.b.vel.length();
+        assert!(k.brush(0.0));
+        assert_eq!(k.b.vel.length(), before);
+    }
+
+    /// Backing up, a kart pulls away twice as hard as it did at the 0.6 of
+    /// its force the other cars use, to the same top speed.
+    #[test]
+    fn a_kart_backs_up_briskly() {
+        let pad = land(|_, _| 2.0, DIRT, (-12, 12), (-12, 12));
+        let (mut k, _) = kart_at(&pad, Vec3::ZERO.with_y(2.0), EAST, 0.0, false);
+        let spec = the_kart();
+        let back = Controls { brake: 1.0, ..Default::default() };
+        run(&mut k, &pad, back, 0.15, false, |_, _| {});
+        let a = -k.v_fwd() / 0.15;
+        let before = 0.6 * spec.force / spec.mass;
+        assert!(a > 1.7 * before && a < 2.1 * before, "backs up at {a:.1} m/s2, where it was {before:.1}");
+        run(&mut k, &pad, back, 2.0, false, |_, _| {});
+        assert!(-k.v_fwd() <= spec.reverse_speed + 0.1, "backs up at {:.1} m/s", -k.v_fwd());
     }
 
     #[test]
@@ -2233,7 +2638,7 @@ mod tests {
             for i in 0..3 {
                 for j in i + 1..3 {
                     let (a, b) = cars.split_at_mut(j);
-                    if meet(&mut a[i], &mut b[0], Some(ground)) > 1.0 {
+                    if meet(&mut a[i], &mut b[0], Some(ground)).hard > 1.0 {
                         out.hits += 1;
                     }
                 }

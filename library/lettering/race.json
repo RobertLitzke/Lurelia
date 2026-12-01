@@ -1,0 +1,16 @@
+{
+  "name": "race",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "The race's own: hot and fast, in from the left and out to the right.",
+  "face": "race",
+  "fill": [[255, 244, 92], [255, 84, 16]],
+  "outline": [24, 10, 58],
+  "width": 0.075,
+  "shadow": [232, 24, 112],
+  "depth": [0.05, 0.075],
+  "slant": 0.12,
+  "scale": 1.2,
+  "enter": "sweep",
+  "shine_s": 1.6
+}

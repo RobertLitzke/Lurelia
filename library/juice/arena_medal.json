@@ -1,0 +1,12 @@
+{
+  "name": "arena_medal",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "A kill that earned a medal or two, which go under the name. Each kill of a streak sounds higher.",
+  "color": [255, 170, 80],
+  "say": {"size": 2.2, "hold_s": 1.8, "priority": 3, "style": "arena_hot"},
+  "pop": {"slot": "cross", "scale": 0.8, "secs": 0.35},
+  "tint": {"alpha": 0.12, "secs": 0.4},
+  "sound": {"chime": "up", "gain": 0.55},
+  "rumble": 0.35
+}

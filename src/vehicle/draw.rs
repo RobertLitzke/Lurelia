@@ -63,6 +63,20 @@ const KART_COLOURS: [(Rgb, Rgb); KARTS] = [
     ((232, 96, 160), (30, 30, 38)),
 ];
 
+/// The material of the blocks each kart drops in a race, in its body colour
+/// (`library/materials/`). Every world with a race reaches them
+/// (`worldload::reach`).
+pub const KART_BLOCKS: [&str; KARTS] = [
+    "kart_block_red",
+    "kart_block_blue",
+    "kart_block_green",
+    "kart_block_yellow",
+    "kart_block_purple",
+    "kart_block_orange",
+    "kart_block_cyan",
+    "kart_block_pink",
+];
+
 /// Added to a kart's colours while it flashes after taking damage.
 const FLASH: f32 = 0.6;
 
@@ -80,6 +94,21 @@ pub fn kart_colour(i: usize) -> [f32; 4] {
     let ((r, g, b), _) = KART_COLOURS[i % KARTS];
     [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0]
 }
+
+/// Drift smoke before any boost is charged, sRGB.
+const DRIFT_GREY: f32 = 205.0;
+/// How far from that grey to the kart's own colour a drift is at each level
+/// of boost charged.
+const DRIFT_SHARE: [f32; crate::vehicle::DRIFT_TIERS as usize + 1] = [0.0, 0.35, 0.7, 1.0];
+
+/// The colour of kart `i`'s drift with `tier` levels of boost charged, sRGB:
+/// grey at none, the kart's own colour at full.
+pub fn drift_colour(i: usize, tier: u32) -> [u8; 3] {
+    let ((r, g, b), _) = KART_COLOURS[i % KARTS];
+    let k = DRIFT_SHARE[(tier as usize).min(DRIFT_SHARE.len() - 1)];
+    [r, g, b].map(|c| (DRIFT_GREY + (c as f32 - DRIFT_GREY) * k).round() as u8)
+}
+
 /// Palette slots the karts' blocks repaint: cream for stripes and helmets,
 /// and the helmet visor.
 const CREAM: u8 = 55;
@@ -864,6 +893,9 @@ pub fn instances_in(v: &Vehicle, alpha: f32, base: usize, models: &[Model], driv
     let (vr, vp) = v.visual_lean(alpha);
     let shown = rot * Quat::from_rotation_z(vr) * Quat::from_rotation_x(vp);
     if v.spec.model == "kart" {
+        // Slammed, it hops, but not seen from its own seat, which stays
+        // where the kart is.
+        let pos = if hands { pos } else { pos + Vec3::Y * v.bounce.at(alpha) };
         kart_instances(v, alpha, base, models, (driver, hands), colour % KARTS, (pos, rot, shown), out);
         return;
     }
@@ -1032,6 +1064,19 @@ fn atv_instances(v: &Vehicle, alpha: f32, base: usize, models: &[Model], (driver
 
 #[cfg(test)]
 mod tests {
+    /// Every kart's drift starts grey, only grows more saturated as it
+    /// charges, and ends as the kart's own colour.
+    #[test]
+    fn drifts_grow_into_the_karts_colour() {
+        for (i, &((r, g, b), _)) in super::KART_COLOURS.iter().enumerate() {
+            let spread = |c: [u8; 3]| c.iter().max().unwrap() - c.iter().min().unwrap();
+            let ramp: Vec<_> = (0..=crate::vehicle::DRIFT_TIERS).map(|t| spread(super::drift_colour(i, t))).collect();
+            assert_eq!(ramp[0], 0, "kart {i} starts coloured");
+            assert!(ramp.windows(2).all(|w| w[0] < w[1]), "kart {i}: {ramp:?}");
+            assert_eq!(super::drift_colour(i, crate::vehicle::DRIFT_TIERS), [r, g, b]);
+        }
+    }
+
     #[test]
     fn vehicle_models_mesh() {
         let mut palette = vec![[0.0; 4]; crate::models::FIXED_SLOTS];

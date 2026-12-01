@@ -122,13 +122,19 @@ pub fn write_map(args: &Args, path: &std::path::Path) {
 pub fn check_world(args: &Args) -> i32 {
     let name = worldload::selected();
     let (edges, seam_problems) = worldload::edges_for(&name);
-    let (lib, errors) = worldload::library_for(&name);
+    // Every entry is checked, and then the world is built as the game
+    // builds it, with only its own biomes.
+    let (mut lib, errors) = worldload::whole_library_for(&name);
     let mut problems: Vec<String> = errors;
     problems.extend(seam_problems);
     problems.extend(lib.validate());
-    problems.extend(crate::brain::avatar::build(Some(&lib), &mut crate::models::palette()).problems);
-    println!("library: {}; {} texture layers for this world", lib.summary(), world::matlib::layer_count());
+    let summary = lib.summary();
     let dir = worldload::world_dir(&name);
+    if let Some(mine) = worldload::biomes_of(&dir) {
+        lib.keep_biomes(&mine);
+    }
+    problems.extend(crate::brain::avatar::build(Some(&lib), &mut crate::models::palette()).problems);
+    println!("library: {summary}; {} biomes and {} texture layers for this world", lib.biomes.len(), world::matlib::layer_count());
     match world::chronicle::build_world_with(&dir, lib, &edges) {
         Ok(w) => {
             if args.gazetteer {

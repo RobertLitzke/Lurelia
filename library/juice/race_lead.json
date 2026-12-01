@@ -1,0 +1,12 @@
+{
+  "name": "race_lead",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "Into first place.",
+  "color": [255, 210, 80],
+  "say": {"size": 2.6, "hold_s": 1.8, "priority": 3, "expire_s": 1.5, "style": "race_gold"},
+  "pop": {"slot": "place", "scale": 0.5, "slide": 5, "secs": 0.7},
+  "tint": {"alpha": 0.28, "secs": 0.8},
+  "sound": {"chime": "best", "gain": 0.5},
+  "rumble": 0.25
+}

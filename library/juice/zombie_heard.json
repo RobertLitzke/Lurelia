@@ -1,0 +1,12 @@
+{
+  "name": "zombie_heard",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "A horde the party's own noise brought, which it should know was its doing.",
+  "color": [225, 70, 45],
+  "say": {"lane": "banner", "size": 2.7, "hold_s": 2.4, "priority": 6, "expire_s": 3.0, "style": "horror_blood"},
+  "tint": {"alpha": 0.45, "attack": 0.2, "secs": 1.8, "toward": true},
+  "hush": {"depth": 0.25, "attack": 0.2, "secs": 1.4},
+  "sound": {"chime": "deep", "gain": 0.7, "pitch": 1.15},
+  "rumble": 0.5
+}

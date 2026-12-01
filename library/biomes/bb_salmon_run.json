@@ -16,7 +16,7 @@
   ],
   "features": [{"structure": "boulder", "density": 0.0008}],
   "creatures": [
-    {"creature": "black_bear_fisher", "count": 4},
+    {"creature": "bear", "count": 4, "spawn_chance": 0.7},
     {"creature": "spawning_salmon", "count": 40},
     {"creature": "heron", "count": 2},
     {"creature": "eagle", "count": 2},

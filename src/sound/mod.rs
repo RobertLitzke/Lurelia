@@ -24,7 +24,7 @@ pub mod voice;
 pub mod watch;
 
 pub use call::Cry;
-pub use fx::{Kind, Noise, Pick};
+pub use fx::{Chime, Kind, Noise, Pick};
 
 use dsp::{Glide, OnePole, Room, Wander};
 use fx::{Fx, Shot};
@@ -664,6 +664,30 @@ fn limit(x: f32) -> f32 {
     }
 }
 
+/// The name of Windows' default output device.
+fn default_name() -> Option<String> {
+    use cpal::traits::{DeviceTrait, HostTrait};
+    cpal::default_host().default_output_device()?.name().ok()
+}
+
+/// Set `moved` whenever the default output device changes. A stream stays on
+/// the device it was opened on, and Sunshine can make its own device the
+/// default after the game has started, which would leave the stream silent.
+/// Asking can be slow, so it is done off the frame loop, until `Sound` is gone.
+fn watch_default(moved: &Arc<AtomicBool>) {
+    let moved = Arc::downgrade(moved);
+    let mut last = default_name();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        let Some(moved) = moved.upgrade() else { return };
+        let now = default_name();
+        if now.is_some() && now != last {
+            last = now;
+            moved.store(true, Ordering::Relaxed);
+        }
+    });
+}
+
 /// The sound device: a cpal output stream running the engine on the
 /// device's own thread, and the slot the game writes the moment into.
 pub struct Sound {
@@ -673,6 +697,8 @@ pub struct Sound {
     shots: Arc<Mutex<Vec<Shot>>>,
     rng: dsp::Rng,
     broken: Arc<AtomicBool>,
+    /// Windows' default output device is another one now (`watch_default`).
+    moved: Arc<AtomicBool>,
     retry: Option<Instant>,
     levels: Levels,
     pub device: String,
@@ -690,11 +716,13 @@ impl Sound {
             shots: Arc::new(Mutex::new(Vec::with_capacity(SHOTS_KEPT))),
             rng: dsp::Rng::new(7),
             broken: Arc::new(AtomicBool::new(false)),
+            moved: Arc::new(AtomicBool::new(false)),
             retry: None,
             levels,
             device: String::new(),
             rate: 0,
         };
+        watch_default(&s.moved);
         if levels.on {
             s.open();
         }
@@ -807,6 +835,10 @@ impl Sound {
         if self.broken.load(Ordering::Relaxed) && self.stream.is_some() {
             self.stream = None;
             self.retry = Some(Instant::now());
+        }
+        if self.moved.swap(false, Ordering::Relaxed) && self.stream.is_some() {
+            self.stream = None;
+            self.open();
         }
         if self.stream.is_none() && self.retry.is_some_and(|t| t.elapsed().as_secs_f32() > 2.0) {
             self.open();
@@ -1071,6 +1103,7 @@ mod tests {
             K::Hurt(0.3),
             K::Death,
             K::Clank,
+            K::Slam,
             K::Shutdown,
             K::Pickup(Pick::Weapon),
             K::Pickup(Pick::Ammo),

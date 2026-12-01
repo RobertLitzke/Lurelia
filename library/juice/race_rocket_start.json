@@ -1,0 +1,13 @@
+{
+  "name": "race_rocket_start",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "The throttle held at the right moment: the start's boost.",
+  "color": [255, 200, 70],
+  "say": {"lane": "banner", "size": 4.4, "hold_s": 1.2, "priority": 5, "style": "race_record"},
+  "tint": {"alpha": 0.35, "secs": 0.6},
+  "view": {"fov": 0.11, "shake": 0.06, "secs": 0.9},
+  "rush": {"blur": 0.4, "streaks": 0.7, "fringe": 0.5, "secs": 0.9},
+  "sound": {"chime": "boost", "gain": 0.8},
+  "rumble": 0.7
+}

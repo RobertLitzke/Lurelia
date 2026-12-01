@@ -70,6 +70,15 @@ pub struct CreatureUse {
     /// fraction is an extra one in that share of the country: 2.2 keeps two,
     /// and a third in about one 128 m square in five.
     pub count: f32,
+    /// How readily a missing one turns up in this biome, in place of the
+    /// creature's own `behaviour.spawn_chance`: the chance each half-second
+    /// check. 0.00025 is one in about half an hour, so an animal common in
+    /// one biome can be very rare in another. Herds and hunters kept as
+    /// records (creatures/roster.rs) take no notice of either: give those a
+    /// low `count`.
+    #[serde(default)]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub spawn_chance: Option<f32>,
     /// Which of the creature's coats turn up here (see `MorphPick`): the glass
     /// country's elk pale, the faerie wood's herons recoloured.
     #[serde(default)]

@@ -29,7 +29,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIB = os.path.join(ROOT, "library")
-KINDS = ["materials", "plants", "structures", "kits", "cities", "creatures", "collectibles", "biomes", "habitats", "realms", "signs", "weapons", "fx"]
+KINDS = ["materials", "plants", "structures", "kits", "cities", "creatures", "collectibles", "biomes", "habitats", "realms", "signs", "weapons", "fx", "juice", "lettering"]
 WIDTH = 118
 
 FIRST = ["name", "version", "introduced_by", "_generated_by", "notes"]
@@ -47,6 +47,8 @@ ORDER = {
     "weapons": ["display", "slot", "ammo_max", "ammo_start", "mag", "reload_s", "zoom", "fire", "alt", "dig", "view", "grip", "tint"],
     "fx": ["shape", "count", "speed", "cone_deg", "life", "size", "size_jitter", "gravity", "drag", "wind", "settle", "flutter", "color",
            "material", "alpha", "glow", "near_fade"],
+    "lettering": ["face", "fill", "outline", "width", "shadow", "depth", "slant", "scale", "enter", "idle", "shine_s", "rainbow"],
+    "juice": ["color", "say", "pop", "tint", "view", "rush", "mark", "confetti", "hush", "slow", "sound", "rumble"],
 }
 
 
@@ -146,18 +148,19 @@ def load_all():
     return lib
 
 
-def engine_materials():
+def engine_materials(file=("worldload.rs",), name="ENGINE_MATERIALS"):
     """The materials the engine names in its own code, read from the Rust so
     the two lists cannot drift (`worldload::ENGINE_MATERIALS`). Every world
-    reaches these, whatever its biomes say."""
-    path = os.path.join(ROOT, "src", "worldload.rs")
+    reaches these, whatever its biomes say; every world with a race also
+    reaches its karts' blocks (`vehicle/draw.rs` `KART_BLOCKS`)."""
+    path = os.path.join(ROOT, "src", *file)
     try:
         with open(path, encoding="utf-8") as fh:
             src = fh.read()
     except OSError:
         return []
     # The definition, not the first mention (a comment above it names it too).
-    i = src.find("const ENGINE_MATERIALS")
+    i = src.find(f"const {name}")
     if i < 0:
         return []
     # After the `=`: the type, `[&str; 19]`, has brackets of its own.
@@ -238,6 +241,7 @@ def world_uses(lib):
     would drift from the engine every time an event takes a new param."""
     uses = {}
     engine = engine_materials()
+    kart_blocks = engine_materials(("vehicle", "draw.rs"), "KART_BLOCKS")
     by_name = {}
     for kind in KINDS:
         for n in lib[kind]:
@@ -254,6 +258,8 @@ def world_uses(lib):
             m = pad_material(p)
             if m:
                 todo.append(m)
+        if wd.get("race"):
+            todo.extend(kart_blocks)
         if "biomes" not in wd:
             todo.extend(lib["biomes"])
         for f in list(todo):
@@ -262,7 +268,7 @@ def world_uses(lib):
                 if d is not None:
                     strings(d, todo)
         seen = set()
-        hit = {("fx", n) for n in lib["fx"]}
+        hit = {(kind, n) for kind in ("fx", "juice", "lettering") for n in lib[kind]}
         while todo:
             n = todo.pop()
             if n in seen:

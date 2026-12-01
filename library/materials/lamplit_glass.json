@@ -7,5 +7,6 @@
   "id": 69,
   "glow": 0.8,
   "texture": {"alt": [250, 210, 130], "calm": {"alt": [250, 212, 134], "base": [236, 182, 100]}, "base": [236, 180, 96]},
-  "night_glow": false
+  "night_glow": false,
+  "casts": {"reach": 10, "strength": 1.4, "colour": [255, 178, 92], "gap": 3.0, "flicker": 0.06}
 }

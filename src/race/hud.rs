@@ -5,11 +5,18 @@ use super::laps::AWAY_SECS;
 use super::arms::{Item, Slot};
 use super::fight::name;
 use super::{Phase, Race, RUN_IN, WRONG_AFTER};
+use crate::juice::{Pops, Slot as Part};
 use crate::render::hud::Hud;
 use crate::vehicle::bot::Track;
 use crate::vehicle::draw::kart_colour;
 use glam::Vec2;
 
+/// With the juice layer's announcements on, the results come in from the
+/// last place up, this long after the finish and this far apart, and a
+/// cup's new points are counted up over this long.
+const REVEAL_AFTER: f32 = 0.4;
+const REVEAL_GAP: f32 = 0.15;
+const COUNT_SECS: f32 = 1.2;
 /// Seconds a split stays on the HUD.
 const SPLIT_SECS: f32 = 3.0;
 
@@ -45,7 +52,7 @@ impl Map {
 
 impl Race {
     /// The whole HUD (`Activity::hud`).
-    pub(super) fn draw_hud(&self, hud: &mut Hud, w: f32, h: f32, s: f32) {
+    pub(super) fn draw_hud(&self, hud: &mut Hud, pops: &Pops, w: f32, h: f32, s: f32) {
         let white = [1.0, 1.0, 1.0, 0.95];
         let dim = [0.85, 0.9, 0.95, 0.85];
         let warm = [1.0, 0.82, 0.35, 1.0];
@@ -62,7 +69,19 @@ impl Race {
         let place = ordinal(self.position());
         let ow = Hud::text_width(&of, small);
         hud.label((edge - ow).floor(), 20.0 + 6.4 * (big - small), small, dim, &of);
-        hud.label((edge - ow - Hud::text_width(&place, big) - 2.0 * s).floor(), 20.0, big, white, &place);
+        // A new place grows and slides in, its right edge where it was.
+        let pop = pops.at(Part::Place);
+        let size = big * pop.scale;
+        let y = 20.0 - 3.2 * (size - big) + pop.slide * s;
+        // Its medal's colour, or a rival's as it changes.
+        let medal = match self.position() {
+            1 => [1.0, 0.82, 0.2],
+            2 => [0.75, 0.85, 0.95],
+            3 => [0.95, 0.6, 0.3],
+            _ => [0.45, 0.75, 1.0],
+        };
+        let [r, g, b, _] = pop.over([medal[0], medal[1], medal[2], 1.0]);
+        pops.words(hud, (edge - ow - pops.width(&place, size) - 9.0 * s).floor(), y, size, Some([r, g, b]), white, &place);
         let right = |hud: &mut Hud, y: f32, size: f32, c: [f32; 4], t: &str| {
             let tw = Hud::text_width(t, size);
             hud.label((edge - tw).floor(), y, size, c, t);
@@ -133,7 +152,18 @@ impl Race {
             t => format!("DRIFT {}", "*".repeat(t as usize)),
         };
         if !home && !pips.is_empty() {
-            centre(hud, h - 50.0 * s, s * 1.2, warm, &pips);
+            let pop = pops.at(Part::Drift);
+            let size = s * 1.2 * pop.scale;
+            // A drift's in the colour of its smoke, a boost's in amber.
+            let ink = match self.tier {
+                0 => [1.0, 0.65, 0.2, 1.0],
+                t => {
+                    let [r, g, b] = crate::vehicle::draw::drift_colour(0, t).map(|c| c as f32 / 255.0);
+                    [r, g, b, 1.0]
+                }
+            };
+            let [r, g, b, _] = pop.over(ink);
+            pops.words(hud, (w - pops.width(&pips, size)) * 0.5, h - 50.0 * s, size, Some([r, g, b]), pop.over(warm), &pips);
         } else if !home && self.drafting() {
             centre(hud, h - 50.0 * s, s * 1.2, [0.7, 0.9, 1.0, 0.95], "SLIPSTREAM");
         }
@@ -142,7 +172,16 @@ impl Race {
                 let left = t.ceil() as u32;
                 let say = if left > 3 { "READY".to_string() } else { left.to_string() };
                 // Above where the gantry's lights stand from the grid.
-                centre(hud, h * 0.16, s * 4.0, warm, &say);
+                let pop = pops.at(Part::Count);
+                let size = s * 4.0 * pop.scale;
+                // Red, amber and yellow as it comes down.
+                let count = match left {
+                    3 => [1.0, 0.25, 0.2],
+                    2 => [1.0, 0.55, 0.15],
+                    1 => [1.0, 0.9, 0.2],
+                    _ => [0.6, 0.85, 1.0],
+                };
+                pops.words(hud, (w - pops.width(&say, size)) * 0.5, h * 0.16 - 3.2 * (size - s * 4.0), size, Some(count), pop.over(warm), &say);
                 centre(hud, h * 0.16 + 44.0 * s, s, dim, "W DRIVE  A D STEER  SPACE HOP, HOLD TO DRIFT  LEFT MOUSE USES THE ITEM, RIGHT THROWS IT AHEAD  SHIFT BOOSTS");
                 if let Some(c) = &self.cup {
                     centre(hud, h * 0.16 - 22.0 * s, s * 1.3, white, &format!("CUP  RACE {} OF {}", c.at + 1, c.courses.len()));
@@ -162,6 +201,9 @@ impl Race {
                 hud.rect((mid - bw * 0.5).floor(), y0 - 8.0 * s, bw, bh, [0.0, 0.0, 0.0, 0.5]);
                 at(hud, mid, y0, s * 1.8, white, "RESULTS");
                 for (k, (who, _, fin)) in self.standings().iter().enumerate() {
+                    if pops.reveal && since < REVEAL_AFTER + REVEAL_GAP * (n - 1 - k) as f32 {
+                        continue;
+                    }
                     let time = fin.map_or_else(|| if since > RUN_IN { "DNF".to_string() } else { "RACING".to_string() }, |t| clock(t, 1));
                     let c = if *who == 0 { warm } else { white };
                     at(hud, mid, y0 + (22.0 + 14.0 * k as f32) * s, s * 1.2, c, &format!("{}  {:<6}  {}", ordinal(k + 1), name(*who), time));
@@ -183,7 +225,14 @@ impl Race {
                     if !c.scored() {
                         at(hud, x, y0 + 22.0 * s, s * 1.1, dim, "POINTS WHEN ALL ARE HOME");
                     }
+                    let counted = match self.scored_at {
+                        Some(at) if pops.reveal => ((since - at) / COUNT_SECS).clamp(0.0, 1.0),
+                        _ => 1.0,
+                    };
                     for (k, (who, pts)) in c.table().iter().enumerate().filter(|_| c.scored()) {
+                        // Up from what it had before this race.
+                        let had = self.cup_was.as_ref().and_then(|c| c.points.get(*who)).copied().unwrap_or(0).min(*pts);
+                        let pts = had + ((pts - had) as f32 * counted).round() as u32;
                         let ink = if *who == 0 { warm } else { white };
                         at(hud, x, y0 + (22.0 + 14.0 * k as f32) * s, s * 1.2, ink, &format!("{}  {:<6}  {pts:>2} PTS", ordinal(k + 1), name(*who)));
                     }

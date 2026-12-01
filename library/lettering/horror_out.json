@@ -1,0 +1,16 @@
+{
+  "name": "horror_out",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "The way out is open.",
+  "face": "horror",
+  "fill": [[240, 255, 190], [40, 224, 120]],
+  "outline": [4, 44, 36],
+  "width": 0.07,
+  "shadow": [0, 96, 130],
+  "depth": [0.04, 0.07],
+  "scale": 1.35,
+  "enter": "bounce",
+  "idle": "wave",
+  "shine_s": 1.3
+}

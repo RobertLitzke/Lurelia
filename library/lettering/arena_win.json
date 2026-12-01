@@ -1,0 +1,16 @@
+{
+  "name": "arena_win",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "Victory: every colour there is.",
+  "face": "arena",
+  "fill": [[255, 255, 255], [255, 180, 0]],
+  "outline": [26, 10, 74],
+  "width": 0.08,
+  "shadow": [84, 30, 190],
+  "depth": [0.06, 0.09],
+  "enter": "bounce",
+  "idle": "wave",
+  "shine_s": 1.3,
+  "rainbow": true
+}

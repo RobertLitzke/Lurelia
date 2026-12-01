@@ -1,0 +1,12 @@
+{
+  "name": "zombie_party_down",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "One of the party went down: the sound drops, and the edge shows which way.",
+  "color": [225, 145, 50],
+  "say": {"size": 2.2, "hold_s": 2.4, "priority": 7, "expire_s": 4.0, "style": "horror_blood"},
+  "tint": {"alpha": 0.4, "attack": 0.1, "secs": 1.4, "toward": true},
+  "hush": {"depth": 0.6, "attack": 0.1, "secs": 2.0},
+  "sound": {"chime": "down", "gain": 0.5, "pitch": 0.7},
+  "rumble": 0.4
+}

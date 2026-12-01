@@ -12,7 +12,7 @@ Each layer uses the ones below it and never the ones above.
 | App | window, screens (title, launch, settings, loading, playing, pause menu, help), what a run was launched with, the games a world can be played as, key table, CLI, dev tools | `main.rs`, `menu.rs`, `launch.rs`, `games.rs`, `input.rs`, `pad.rs`, `cli.rs`, `tools/` |
 | Sound | the device, the mixer and its four buses, the ambient voices, the one-shot effects and the animal calls, all synthesised; what the ear gets from the world, worked out by `bed.rs` and `watch.rs`, the two files with game knowledge | `sound/`; see GUIDE.md, "Sound" |
 | Editing | the LOOK page (F7) and the EDIT page (F8): a creature or plant in a studio with its library entry beside it, written back to `library/`; both drawn as one form, with one kind of knob | `form.rs`, `lookpage.rs`, `editor/`; see `docs/LOOK.md`, `docs/EDITOR.md` |
-| On-screen type | distance-field text (Cinzel, Cormorant Garamond Italic, OFL) and the Lurelia logo, compiled in; rebake the atlas with `library/fonts/bake_atlas.py` | `render/font.rs`, `render/hud.rs`, `library/fonts/`, `library/logo/` |
+| On-screen type | distance-field text (Cinzel and Cormorant Garamond Italic, and Racing Sans One, Russo One and Creepster for juice; all OFL) and the Lurelia logo, compiled in; rebake the atlas with `library/fonts/bake_atlas.py` | `render/font.rs`, `render/hud.rs`, `library/fonts/`, `library/logo/` |
 | Modes | walking, bike, glider, climbing, rope, kayak, four wheels (`vehicle/`); the camera rig every mode hands the renderer; the camera (film, tasks, scrapbook); screenshot mode, the shooter's rules and a race (`race/`, set up by `racemenu.rs`) as activities | `modes.rs`, `ride.rs`, `ride/`, `vehicle/`, `race/`, `racemenu.rs`, `rig.rs`, `camera/`, `screenshot.rs`, `shooter/`, `player.rs` |
 | Combat | guns, shots, shells, bursts and damage, with no rules about why | `combat.rs`, `combat/`, `library/weapons/`; see `docs/SHOOTER.md` |
 | Game | the session: one world, its player, creatures and saves, a fixed 60 Hz step; the lifts and portals step through `WorldParts`, which the tournament drives too | `game.rs`, `world_parts.rs` |
@@ -222,7 +222,8 @@ Each layer uses the ones below it and never the ones above.
   put back on the player's return (`creatures/tracked.rs`, held by
   `Entities::tracked`).
 
-- **Lamps.** `render/lamps.rs`: point lights a world places (`lamp` event),
+- **Lamps.** `render/lamps.rs`: point lights a world places (`lamp` event) or
+  its glowing materials throw (`casts`, `world/glow.rs`),
   the only light anything with a roof over it gets. `Game::prepare_frame`
   picks the nearest to the camera; `lamp_light` in `common.wgsl` adds them in
   `light()`, unshadowed and untouched by the sky-openness map.
@@ -238,6 +239,13 @@ Each layer uses the ones below it and never the ones above.
 - **Overlay.** `render/overlay.rs`: lines a mode pushes each frame
   (`Game::overlay`, or `Activity::overlay`), drawn as ribbons in the world,
   depth-tested or on top.
+
+- **Juice.** `juice/`: announcements, effects and feedback the player can
+  turn off. Activities report `Moment`s and `Feel`; a director for each way
+  of playing picks recipes from `library/juice/`, whose words wear a style
+  from `library/lettering/`. `Game::camera` is
+  `plain_camera` with its effects on, and the post pass gets a `ScreenFx`.
+  It never touches the game. See `docs/JUICE.md`.
 
 ## Adding things
 
@@ -290,6 +298,8 @@ Each layer uses the ones below it and never the ones above.
   the small example and `shooter/` the full one, which also shows how
   `Game::park_activity` keeps an activity aside while another borrows the
   slot.
+- **An announcement or effect:** a recipe in `library/juice/` and a line in
+  a director (`docs/JUICE.md`, "Adding to it").
 - **A weapon:** JSON in `library/weapons/`; its shape in the hand is a
   function in `combat/viewmodel.rs` and a name in `SHAPES`.
 - **A light indoors:** a `lamp` event in the world's chronicle.

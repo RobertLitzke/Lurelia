@@ -1,0 +1,10 @@
+{
+  "name": "kart_block_pink",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "A block dropped by the pink kart in a race (src/vehicle/draw.rs KART_BLOCKS), in its body colour. It glows a little, so the colour reads at night.",
+  "crisp": true,
+  "glow": 0.2,
+  "surface": "rock",
+  "texture": {"pattern": "noise", "base": [232, 96, 160], "alt": [204, 84, 140], "scale": 4, "contrast": 0.25}
+}

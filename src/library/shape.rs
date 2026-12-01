@@ -293,11 +293,34 @@ pub struct StructureDef {
     #[serde(default)]
     #[schemars(range(min = 0.0, max = 1.0))]
     pub vines: Option<f32>,
+    /// A lighthouse's turning lamp (world/glow.rs).
+    #[serde(default)]
+    pub beacon: Option<BeaconDef>,
     /// One sentence on what it is and how to place it: which way it faces,
     /// what it carves.
     #[serde(default)]
     #[allow(dead_code)] // read by tools/libfmt.py and people
     pub notes: String,
+}
+
+/// A lamp whose beams turn about it after dark.
+#[derive(Deserialize, Clone, Debug, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BeaconDef {
+    /// The lamp's place in the structure, voxels.
+    pub at: [f32; 3],
+    /// Its colour, sRGB bytes.
+    pub colour: [f32; 3],
+    /// How far the light on the land and water reaches, metres. The beam
+    /// itself is drawn as far.
+    pub reach: f32,
+    /// Seconds a whole turn takes.
+    pub period_s: f32,
+    /// How many beams, evenly round it.
+    pub beams: u32,
+    /// How far each beam falls for each metre out.
+    #[serde(default)]
+    pub dip: f32,
 }
 
 pub(super) fn yes() -> bool {

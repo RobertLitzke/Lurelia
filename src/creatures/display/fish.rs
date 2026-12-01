@@ -5,7 +5,8 @@
 //!
 //! Params: `time` (seconds it watches the water at most), `reach` (metres it
 //! looks for shallow water), `catch` (the chance a lunge brings up a fish),
-//! `deep` (the deepest water it wades into, metres).
+//! `deep` (the deepest water it wades into, metres), `local` (1: only near a
+//! biome that lists its `food`; display/mod.rs checks it).
 
 use super::{face, Cast, Ctx, Drive, Kind, Member, Out, Overlay, Params, Run, Step};
 use crate::anim::life::Act;
@@ -17,7 +18,7 @@ pub const KIND: Kind = Kind {
     rate: 8.0,
     holds: 0.5,
     cast: Cast::solo,
-    params: &["time", "reach", "catch", "deep"],
+    params: &["time", "reach", "catch", "deep", "local"],
     words: &[],
     approach: false,
     roles: &[],

@@ -24,7 +24,7 @@
       "cause": "a market stall for the winter fair",
       "structure": "stall_green",
       "at": {
-        "along": 125,
+        "along": 100,
         "left": 14
       }
     },
@@ -34,7 +34,7 @@
       "cause": "a market stall for the winter fair",
       "structure": "stall_red",
       "at": {
-        "along": 140,
+        "along": 112,
         "right": 14
       }
     },
@@ -44,7 +44,7 @@
       "cause": "a market stall for the winter fair",
       "structure": "stall_red",
       "at": {
-        "along": 165,
+        "along": 130,
         "left": 14
       }
     },
@@ -54,7 +54,7 @@
       "cause": "a market stall for the winter fair",
       "structure": "stall_green",
       "at": {
-        "along": 180,
+        "along": 142,
         "right": 14
       }
     },
@@ -64,7 +64,7 @@
       "cause": "a market stall for the winter fair",
       "structure": "stall_green",
       "at": {
-        "along": 205,
+        "along": 160,
         "left": 14
       }
     },
@@ -73,38 +73,38 @@
       "event": "place",
       "cause": "a market stall for the winter fair",
       "structure": "stall_red",
+      "at": {
+        "along": 172,
+        "right": 14
+      }
+    },
+    {
+      "year": 1993,
+      "event": "place",
+      "cause": "a market stall for the winter fair",
+      "structure": "stall_red",
+      "at": {
+        "along": 190,
+        "left": 14
+      }
+    },
+    {
+      "year": 1993,
+      "event": "place",
+      "cause": "a market stall for the winter fair",
+      "structure": "stall_green",
+      "at": {
+        "along": 202,
+        "right": 14
+      }
+    },
+    {
+      "year": 1994,
+      "event": "place",
+      "cause": "a market stall for the winter fair",
+      "structure": "stall_green",
       "at": {
         "along": 220,
-        "right": 14
-      }
-    },
-    {
-      "year": 1993,
-      "event": "place",
-      "cause": "a market stall for the winter fair",
-      "structure": "stall_red",
-      "at": {
-        "along": 245,
-        "left": 14
-      }
-    },
-    {
-      "year": 1993,
-      "event": "place",
-      "cause": "a market stall for the winter fair",
-      "structure": "stall_green",
-      "at": {
-        "along": 260,
-        "right": 14
-      }
-    },
-    {
-      "year": 1994,
-      "event": "place",
-      "cause": "a market stall for the winter fair",
-      "structure": "stall_green",
-      "at": {
-        "along": 285,
         "left": 14
       }
     },
@@ -114,7 +114,7 @@
       "cause": "a market stall for the winter fair",
       "structure": "stall_red",
       "at": {
-        "along": 300,
+        "along": 232,
         "right": 15
       }
     },
@@ -124,7 +124,7 @@
       "cause": "the fair's spruce, hung with lights",
       "structure": "market_spruce",
       "at": {
-        "along": 205,
+        "along": 170,
         "left": 24
       }
     },
@@ -164,7 +164,7 @@
       "cause": "a fisherman's cabin at the head of the fjord",
       "structure": "rorbu",
       "at": {
-        "along": 320,
+        "along": 345,
         "right": 26
       }
     },
@@ -174,7 +174,7 @@
       "cause": "a hut on the fell",
       "structure": "aframe_cabin",
       "at": {
-        "along": 1580,
+        "along": 1550,
         "left": 30
       }
     },
@@ -183,7 +183,7 @@
       "event": "lamp",
       "cause": "the fair's lights strung over the market street",
       "at": {
-        "along": 205,
+        "along": 170,
         "left": 0
       },
       "points": [
@@ -228,8 +228,8 @@
       "name": "the Market",
       "kind": "fjord",
       "along": {
-        "from": 100,
-        "to": 320,
+        "from": 80,
+        "to": 260,
         "left": [
           0,
           30
@@ -243,8 +243,8 @@
       "name": "the Switchbacks",
       "kind": "fjord",
       "along": {
-        "from": 400,
-        "to": 1490,
+        "from": 425,
+        "to": 1225,
         "left": [
           0,
           60
@@ -258,8 +258,8 @@
       "name": "the Fell",
       "kind": "fjord",
       "along": {
-        "from": 1480,
-        "to": 1650,
+        "from": 1225,
+        "to": 1800,
         "left": [
           0,
           60
@@ -273,8 +273,8 @@
       "name": "the Jump",
       "kind": "fjord",
       "along": {
-        "from": 1650,
-        "to": 2010,
+        "from": 1800,
+        "to": 2190,
         "left": [
           0,
           40

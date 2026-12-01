@@ -59,7 +59,7 @@
     {"creature": "pteranodon", "count": 4},
     {"creature": "deer", "count": 4},
     {"creature": "wolf", "count": 3},
-    {"creature": "bear", "count": 1},
+    {"creature": "bear", "count": 1, "spawn_chance": 0.003},
     {"creature": "fox", "count": 2},
     {"creature": "pileated_woodpecker", "count": 3}
   ],

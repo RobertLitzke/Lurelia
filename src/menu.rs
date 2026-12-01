@@ -5,6 +5,7 @@
 //! (fullscreen, style, view distance...) are kept in `settings.json` in the
 //! save folder.
 
+use crate::juice::{Channel, Context};
 use crate::render::font::{hex, Face};
 use crate::render::hud::{with_a, Hud, Ink, Type, BACKDROP_H, BACKDROP_W};
 use crate::render::Renderer;
@@ -122,6 +123,12 @@ pub enum Setting {
     Effects,
     Wildlife,
     Music,
+    /// Juice as a whole for one way of playing, and one kind of effect
+    /// (src/juice).
+    Juice(Context),
+    JuiceLevel(Channel),
+    DamageNumbers,
+    SlowMotion,
 }
 
 /// What a menu line does when chosen.
@@ -157,6 +164,8 @@ pub enum Choice {
     ChooseWorld(u8),
     ChooseMode(u8),
     Settings,
+    /// SETTINGS, its JUICE page.
+    Juice,
     Controls,
     Quit,
     Resume,
@@ -446,6 +455,7 @@ pub fn settings_items(p: &Prefs, in_world: bool, msaa_now: u32) -> Vec<Item> {
         set("VIEW DISTANCE", Setting::View, view),
         set("VSYNC", Setting::Vsync, on(p.vsync)),
         set("PERFORMANCE STATS", Setting::Stats, on(p.settings.show_stats)),
+        Item::new("JUICE", Choice::Juice),
         set("SOUND", Setting::Sound, on(p.sound.on)),
         set("VOLUME", Setting::Volume, p.sound.volume.to_string()),
         set("AMBIENCE", Setting::Ambience, p.sound.ambience.to_string()),
@@ -454,6 +464,21 @@ pub fn settings_items(p: &Prefs, in_world: bool, msaa_now: u32) -> Vec<Item> {
         set("MUSIC", Setting::Music, p.sound.music.to_string()),
         Item::new("BACK", Choice::Back),
     ]
+}
+
+/// The line under the JUICE page.
+pub const JUICE_FOOT: &str = "Announcements, effects and feedback; \\ in the game switches the one you are playing";
+
+/// The JUICE page: which ways of playing have it, then how much of each
+/// kind of effect they all get.
+pub fn juice_items(j: &crate::juice::Settings) -> Vec<Item> {
+    let mut out: Vec<Item> = Context::ALL.iter().map(|&c| Item::value(c.title(), Choice::Set(Setting::Juice(c)), if j.on(c) { "On" } else { "Off" }.to_string())).collect();
+    out.extend(Channel::ALL.iter().map(|&c| Item::value(c.title(), Choice::Set(Setting::JuiceLevel(c)), j.level(c).name().to_string())));
+    let on = |b: bool| if b { "On" } else { "Off" }.to_string();
+    out.push(Item::value("DAMAGE NUMBERS", Choice::Set(Setting::DamageNumbers), on(j.damage_numbers)));
+    out.push(Item::value("SLOW MOTION", Choice::Set(Setting::SlowMotion), on(j.slow_motion)));
+    out.push(Item::new("BACK", Choice::Back));
+    out
 }
 
 /// A level one step of ten up or down, held between 0 and 100.
@@ -484,6 +509,10 @@ pub fn step(p: &mut Prefs, s: Setting, dir: i32) {
         Setting::Effects => p.sound.effects = tens(p.sound.effects, dir),
         Setting::Wildlife => p.sound.wildlife = tens(p.sound.wildlife, dir),
         Setting::Music => p.sound.music = tens(p.sound.music, dir),
+        Setting::Juice(c) => p.settings.juice.toggle(c),
+        Setting::JuiceLevel(c) => p.settings.juice.step(c, dir),
+        Setting::DamageNumbers => p.settings.juice.damage_numbers = !p.settings.juice.damage_numbers,
+        Setting::SlowMotion => p.settings.juice.slow_motion = !p.settings.juice.slow_motion,
         Setting::View => {
             let n = VIEWS.len() as i32;
             let at = VIEWS.iter().position(|v| (*v - p.view).abs() < 1.0).unwrap_or(2) as i32;
@@ -1490,6 +1519,21 @@ mod settings_tests {
         assert!(!dir.join("settings.tmp").exists());
         assert_eq!(Prefs::load(&dir).view, p.view);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The juice choices are kept, and ones this build cannot read cost
+    /// only themselves.
+    #[test]
+    fn juice_settings_are_kept() {
+        let mut p = Prefs::default();
+        step(&mut p, Setting::Juice(Context::Race), 1);
+        step(&mut p, Setting::JuiceLevel(Channel::Motion), -1);
+        let back: Prefs = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert!(back.settings.juice == p.settings.juice && back.settings.juice != crate::juice::Settings::default());
+        let odd: Prefs = serde_json::from_str(r#"{"view":96.0,"shadows":false,"juice":{"race":"sometimes"}}"#).unwrap();
+        assert!(odd.settings.juice == crate::juice::Settings::default());
+        assert_eq!((odd.view, odd.settings.shadows), (96.0, false));
+        assert_eq!(juice_items(&p.settings.juice).len(), 13);
     }
 
     /// Antialiasing is off or 4x: 2x measured no cheaper than 4x on a 3060

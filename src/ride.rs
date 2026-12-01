@@ -166,8 +166,6 @@ pub struct Ride {
     /// The charge the jump under way was launched with: how much lighter the
     /// air is, 0 to 1.
     float: f32,
-    /// Streaks at the rim of the view, eased, 0 to 1.
-    streaks: f32,
     /// Boost meter used up, 0 (full) to 1 (empty).
     spent: f32,
     /// Emptied the meter: no boost until Shift is let go.
@@ -264,9 +262,6 @@ pub struct Ride {
     body_pitch: f32,
     prev_body_pitch: f32,
     // Camera feel.
-    fov_k: f32,
-    prev_fov_k: f32,
-    fx: f32,
     eye_y: f32,
     prev_eye_y: f32,
     eye_v: f32,
@@ -611,7 +606,6 @@ impl Ride {
         self.prev_lean = self.lean;
         self.prev_spin = self.spin;
         self.prev_body_pitch = self.body_pitch;
-        self.prev_fov_k = self.fov_k;
         self.prev_eye_y = self.eye_y;
         self.chase.begin_step();
         self.t += dt;
@@ -725,7 +719,7 @@ impl Ride {
         } else {
             self.rope_idle = 0.0;
         }
-        self.feel(p, dt);
+        self.follow(p, dt);
         handled
     }
 
@@ -1046,32 +1040,26 @@ impl Ride {
         hits_hard(store, Vec3::new(q.x, floor + 0.55, q.z), 0.25, 1.0)
     }
 
-    /// Field of view, blur, the eye spring and the chase camera's follow
-    /// point, for any mode.
-    fn feel(&mut self, p: &Player, dt: f32) {
-        let spd = self.speed(p);
-        // Flying close to anything adds to the rush: without sound this is
-        // most of what a near miss feels like.
+    /// How the ride feels now, for the juice layer (src/juice): the field
+    /// of view, blur, streaks and shake are its to draw.
+    pub fn feel(&self, p: &Player) -> crate::juice::Feel {
+        let speed = self.speed(p);
         let close = match (self.mode, self.soar.near) {
-            (Mode::Wing, Some(d)) => (1.0 - smoothstep(1.5, 10.0, d)) * smoothstep(12.0, 28.0, spd),
+            (Mode::Wing, Some(d)) => (1.0 - smoothstep(1.5, 10.0, d)) * smoothstep(12.0, 28.0, speed),
             _ => 0.0,
         };
-        let target = 1.0 + 0.34 * smoothstep(7.0, 38.0, spd) + 0.08 * self.boost_glow + 0.10 * close;
-        if self.fov_k == 0.0 {
-            self.fov_k = target;
-            self.prev_fov_k = target;
+        crate::juice::Feel {
+            on_foot: self.mode == Mode::Foot,
+            speed,
+            boost: self.boost_glow,
+            close,
+            shake: self.shake,
+            ..Default::default()
         }
-        self.fov_k += (target - self.fov_k) * (1.0 - (-3.0 * dt).exp());
-        let fx = (smoothstep(12.0, 42.0, spd) + 0.35 * self.boost_glow + close * 0.6).min(1.0) * if self.mode == Mode::Foot { 0.5 } else { 1.0 };
-        self.fx += (fx - self.fx) * (1.0 - (-4.0 * dt).exp());
-        // Streaks at the rim of the view: only when really moving, and never
-        // on foot, where nothing is fast enough to earn them.
-        let st = if self.mode == Mode::Foot {
-            0.0
-        } else {
-            (smoothstep(13.0, 26.0, spd) + 0.3 * self.boost_glow).min(1.0)
-        };
-        self.streaks += (st - self.streaks) * (1.0 - (-3.0 * dt).exp());
+    }
+
+    /// The eye spring and the chase camera's follow point, for any mode.
+    fn follow(&mut self, p: &Player, dt: f32) {
         if self.mode == Mode::Foot {
             self.lean *= 1.0 - (dt * 6.0).min(1.0);
             self.body_pitch *= 1.0 - (dt * 6.0).min(1.0);
@@ -1125,13 +1113,9 @@ impl Ride {
     /// Where the camera is and where it looks.
     pub fn camera(&self, p: &Player, store: &Store, alpha: f32) -> Camera {
         let lerp = |a: f32, b: f32| a + (b - a) * alpha;
-        let fov_scale = lerp(self.prev_fov_k, self.fov_k).max(1.0);
         let lean = lerp(self.prev_lean, self.lean);
         let spin = lerp(self.prev_spin, self.spin);
         let body_pitch = lerp(self.prev_body_pitch, self.body_pitch);
-        let t = self.t;
-        let sh = self.shake.min(0.3);
-        let jitter = Vec3::new(((t * 37.0).sin() + (t * 23.3).sin() * 0.6) * sh * 0.05, ((t * 41.0).sin() + (t * 17.9).cos() * 0.6) * sh * 0.05, 0.0);
         let chase = self.chase_on() && self.mode != Mode::Foot;
         // On the bike the view tips with the slope, and more with the flight.
         let tip = match self.mode {
@@ -1149,8 +1133,8 @@ impl Ride {
             0.0
         };
         let back = if self.look_back && self.mode == Mode::Drive { std::f32::consts::PI } else { 0.0 };
-        let yaw = p.yaw + behind + back + jitter.x;
-        let pitch = (p.pitch + tip + jitter.y).clamp(-1.55, 1.55);
+        let yaw = p.yaw + behind + back;
+        let pitch = (p.pitch + tip).clamp(-1.55, 1.55);
         let (sy, cy) = yaw.sin_cos();
         let (sp, cp) = pitch.sin_cos();
         let fwd = Vec3::new(-sy * cp, sp, -cy * cp);
@@ -1164,22 +1148,18 @@ impl Ride {
             Mode::Drive => lean * if chase { 0.15 } else { 0.7 },
         };
         let up = (Vec3::Y * roll.cos() - right * roll.sin()).normalize();
-        let speed_fx = self.fx;
-        let streaks = self.streaks;
         if !chase {
             let eye = if self.mode == Mode::Foot { p.eye(alpha) } else { self.head(p, alpha) };
             return Camera {
                 eye,
                 fwd,
                 up,
-                fov_scale,
-                speed_fx,
-                streaks,
+                fov_scale: 1.0,
             };
         }
         // Faster, further back, so the bike does not fill the frame.
         let dist = self.mode.cam(self.air).dist + self.speed(p) * 0.03;
-        self.chase.camera(fwd, up, dist, store, alpha, fov_scale, speed_fx, streaks)
+        self.chase.camera(fwd, up, dist, store, alpha)
     }
 
     /// The rider model to draw this frame, if any. `first` is the index of the

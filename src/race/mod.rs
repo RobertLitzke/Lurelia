@@ -19,6 +19,7 @@ mod laps;
 mod polish;
 pub mod records;
 
+use crate::juice::{Feel, Moments, RaceMoment as Moment};
 use crate::modes::{Activity, ActivityCtx, ModeId};
 use crate::player::{MoveInput, Player};
 use crate::render::hud::Hud;
@@ -34,6 +35,7 @@ use arms::{Arms, Harm, Item, Slot};
 pub use arms::ItemRules;
 pub use cup::Cup;
 use brain::{Brain, Lineup, Tier};
+use crate::vehicle::touch::{Met, SLAM};
 use laps::{put_back, verge, Laps};
 use polish::Polish;
 
@@ -51,6 +53,8 @@ const NAMES: [&str; 7] = ["BLUE", "GREEN", "YELLOW", "PURPLE", "ORANGE", "CYAN",
 pub const MAX_RIVALS: u32 = 7;
 /// Seconds going the wrong way round before the HUD says so.
 const WRONG_AFTER: f32 = 1.0;
+/// Seconds a new place must hold before it is told of.
+const PLACE_HOLD: f32 = 0.5;
 
 
 struct Bot {
@@ -126,11 +130,21 @@ pub struct Race {
     clock: f32,
     placed: bool,
     again: bool,
-    note: Option<String>,
-    /// The player's car as the HUD shows it.
+    /// What has happened, for the juice layer (src/juice).
+    moments: Moments,
+    /// The player's place as last told of, and the one it may have changed
+    /// to: which, and for how long (`watch_place`).
+    place: usize,
+    place_new: (usize, f32),
+    /// Seconds into the run-in when a cup's race was scored.
+    scored_at: Option<f32>,
+    /// The player's car as the HUD shows it, with how long its boost had
+    /// left and its shield's flare.
     speed: f32,
     tier: u32,
     boosting: bool,
+    kick_was: f32,
+    turned_was: f32,
     /// A bot driving the player's car (headless runs).
     autopilot: Option<Driver>,
     /// The player's lap times so far, laps counted, and when the lap under
@@ -398,10 +412,15 @@ impl Race {
             clock: 0.0,
             placed: false,
             again: false,
-            note: None,
+            moments: Moments::fresh(),
+            place: 0,
+            place_new: (0, 0.0),
+            scored_at: None,
             speed: 0.0,
             tier: 0,
             boosting: false,
+            kick_was: 0.0,
+            turned_was: 0.0,
             autopilot,
             course,
         }
@@ -505,6 +524,8 @@ impl Race {
             Some(t) => (0..=n).map(|k| t.get(k).copied().unwrap_or(Tier::Normal)).collect(),
             None => std::iter::once(Tier::Normal).chain(Tier::deal(n, seed)).collect(),
         };
+        // The pickups too, but a lineup's races have to repeat.
+        self.arms.deal(if self.lineup.is_some() { self.races as u32 } else { seed as u32 });
         self.bases = self.raw.iter().zip(&self.tiers).map(|(&(top, power, force), t)| (top * t.share(), power * t.share(), force * t.share())).collect();
         for i in 0..n {
             let (p, d, lane, s) = self.slot(i);
@@ -542,6 +563,9 @@ impl Race {
             if left <= 3 && left != self.beeped {
                 self.beeped = left;
                 crate::sound::emit(crate::sound::Noise::ear(crate::sound::Kind::Beep(left == 0), 0.8));
+                if left > 0 {
+                    self.moments.push(Moment::Count(left));
+                }
             }
             for b in &mut self.bots {
                 b.car.step(&Controls::default(), store, sea, slopes, dt);
@@ -555,7 +579,6 @@ impl Race {
             }
             if go {
                 self.phase = Phase::Racing;
-                self.note = Some("GO".into());
                 ride.hold = false;
                 self.rocket_start(ride);
             }
@@ -618,6 +641,7 @@ impl Race {
             } else if b.ghost {
                 // Back on loaded ground: set down on it where it has got to.
                 put_back(&mut b.car, &self.track, places[i].s, store);
+                b.driver.place = None;
                 b.car.b.vel = b.car.forward() * b.driver.want.min(b.car.spec.top_speed) * 0.8;
                 b.ghost = false;
             }
@@ -640,13 +664,20 @@ impl Race {
         let mut hardest = 0.0f32;
         // Which karts touched (0 the player), for overdrive.
         let mut touched: Vec<(usize, usize)> = Vec::new();
+        // The player's slams (who with, where, how big a blow, whether it
+        // was theirs), and the rivals' among themselves.
+        let mut slams: Vec<(usize, Vec3, f32, bool)> = Vec::new();
+        let mut theirs: Vec<(Vec3, f32)> = Vec::new();
         if let (Some(mine), None) = (ride.car_mut(), self.me.finish) {
             for (i, b) in self.bots.iter_mut().enumerate().filter(|(_, b)| !b.ghost && !b.home() && b.laps.ghost <= 0.0 && self.me.ghost <= 0.0) {
-                let (hard, at) = meet(mine, &mut b.car, store);
+                let (Met { hard, blow, by_first }, at) = meet(mine, &mut b.car, store);
                 if hard > 0.0 {
                     hardest = hardest.max(hard);
                     knock_sound(at, hard);
                     touched.push((0, i + 1));
+                    if blow > SLAM {
+                        slams.push((i + 1, at, blow, by_first));
+                    }
                 }
             }
         }
@@ -656,17 +687,27 @@ impl Race {
                 if a[i].ghost || b[0].ghost || a[i].home() || b[0].home() || a[i].laps.ghost > 0.0 || b[0].laps.ghost > 0.0 {
                     continue;
                 }
-                let (hard, at) = meet(&mut a[i].car, &mut b[0].car, store);
+                let (Met { hard, blow, .. }, at) = meet(&mut a[i].car, &mut b[0].car, store);
                 if hard > 2.0 && (at - player.pos).length() < 60.0 {
                     knock_sound(at, hard);
                 }
                 if hard > 0.0 {
                     touched.push((i + 1, j + 1));
+                    if blow > SLAM {
+                        theirs.push((at, blow));
+                    }
                 }
             }
         }
         if hardest > 3.0 {
             ride.jolt(hardest);
+        }
+        for (who, at, hard, mine) in slams {
+            self.slammed(at, hard);
+            self.moments.push(Moment::Slam { rival: fight::rival(who), at, power: power(hard), mine });
+        }
+        for (at, hard) in theirs {
+            self.slammed(at, hard);
         }
         self.rammed(ride, &touched);
 
@@ -713,6 +754,7 @@ impl Race {
                     b.laps.road_s = at;
                 }
                 put_back(&mut b.car, &self.track, at, store);
+                b.driver.place = None;
                 b.laps.clear();
                 b.unstick = 0.0;
             }
@@ -738,6 +780,7 @@ impl Race {
             if done > self.counted {
                 self.counted = done;
                 let t = self.clock - self.lap_start;
+                let beat = self.best_lap().is_some_and(|best| t < best);
                 if let Some(best) = self.best_lap() {
                     self.split = Some((t - best, self.clock));
                 }
@@ -748,10 +791,8 @@ impl Race {
                 if next <= self.laps {
                     crate::sound::emit(crate::sound::Noise::ear(crate::sound::Kind::Lap(next == self.laps), 0.7));
                 }
-                if next < self.laps {
-                    self.note = Some(format!("LAP {next}/{}   {}", self.laps, clock(t, 1)));
-                } else if next == self.laps {
-                    self.note = Some(format!("FINAL LAP   {}", clock(t, 1)));
+                if next <= self.laps {
+                    self.moments.push(Moment::Lap { next, of: self.laps, time: clock(t, 1), best: beat });
                 }
             }
             // The sector lines (`split_at`): the time to each against the
@@ -762,6 +803,9 @@ impl Race {
                 let t = self.clock - self.lap_start;
                 if self.best_split[k] < f32::MAX {
                     self.split = Some((t - self.best_split[k], self.clock));
+                    if t < self.best_split[k] {
+                        self.moments.push(Moment::BestSector);
+                    }
                 }
                 self.best_split[k] = self.best_split[k].min(t);
                 self.sectors += 1;
@@ -782,7 +826,7 @@ impl Race {
             if self.me.progress >= total {
                 self.me.finish = Some(self.clock);
                 let pos = self.position();
-                self.note = Some(format!("FINISHED {}   {}", ordinal(pos), clock(self.clock, 1)));
+                self.moments.push(Moment::Finish { place: pos, ordinal: ordinal(pos), time: clock(self.clock, 1) });
                 crate::sound::emit(crate::sound::Noise::ear(crate::sound::Kind::Finish, 0.8));
                 self.phase = Phase::Done(0.0);
                 // Home: the kart is gone from the road and the player
@@ -802,7 +846,7 @@ impl Race {
                     put_back(car, &self.track, at, store);
                 }
                 self.me.clear();
-                self.note = Some("BACK ON THE TRACK".into());
+                self.moments.push(Moment::BackOnTrack);
             }
         }
         if self.me.finish.is_some() {
@@ -814,12 +858,14 @@ impl Race {
         }
         if let Phase::Done(t) = &mut self.phase {
             *t += dt;
+            let since = *t;
             // A cup's race is scored once everyone is home, or the time for
             // them is up, or the player moves on.
             if self.cup.is_some() && (self.again || self.all_home()) {
                 let order: Vec<usize> = self.standings().iter().map(|s| s.0).collect();
                 if let Some(c) = &mut self.cup {
                     c.score(&order);
+                    self.scored_at.get_or_insert(since);
                 }
             }
             if self.again {
@@ -837,7 +883,35 @@ impl Race {
         self.again = false;
         self.checkpoints();
         self.watch(ride);
+        self.watch_place(dt);
         self.engines(player);
+    }
+
+    /// Two karts have met squarely at `at`, a blow of `blow` m/s: a thud,
+    /// and sparks and dust from between them, all bigger the bigger it is.
+    fn slammed(&mut self, at: Vec3, blow: f32) {
+        let p = power(blow);
+        crate::sound::emit(crate::sound::Noise::at(crate::sound::Kind::Slam, at, 0.35 + 0.65 * p));
+        for (name, amount) in [("burst_sparks", p), ("impact_sparks", 0.5 + 1.5 * p), ("landing_dust", 0.5 + 1.5 * p)] {
+            self.course.burst(name, at, amount);
+        }
+    }
+
+    /// Rival `who`'s kart has run into an animal of `bulk` kilograms
+    /// (`Vehicle::brush`). Returns whether it hadn't just hit another.
+    pub fn brush(&mut self, who: usize, bulk: f32) -> bool {
+        self.bots.get_mut(who.wrapping_sub(1)).is_some_and(|b| b.car.brush(bulk))
+    }
+
+    /// Whether kart `who` (0 the player's) has its shield up, so running
+    /// into an animal costs it no speed.
+    pub fn shielded(&self, who: usize) -> bool {
+        self.harm.get(who).is_some_and(|h| h.shield > 0.0)
+    }
+
+    /// The player has sent an animal flying at `at`.
+    pub fn bowled(&mut self, at: Vec3) {
+        self.moments.push(Moment::Bowled { at });
     }
 
     /// Where kart `k`, `s` metres round, should drive for an item box: with
@@ -912,13 +986,50 @@ impl Race {
         }
     }
 
-    /// The player's car, copied for the HUD.
+    /// The player's car, copied for the HUD, and what its drift and shield
+    /// did this step.
     fn watch(&mut self, ride: &Ride) {
+        let turned = self.harm.first().map_or(0.0, |h| h.turned);
         if let Some(c) = ride.car() {
             self.my_pos = Vec2::new(c.pos().x, c.pos().z);
             self.speed = c.v_fwd();
-            self.tier = c.drift_tier();
+            let tier = c.drift_tier();
+            if tier > self.tier {
+                self.moments.push(Moment::DriftTier(tier));
+            } else if self.tier > 0 && c.drift.is_none() && c.kick_t > self.kick_was {
+                // Let go rather than lost: it fired its boost.
+                self.moments.push(Moment::DriftBoost(self.tier));
+            }
+            self.tier = tier;
+            self.kick_was = c.kick_t;
             self.boosting = c.kick_t > 0.0;
+            if turned > self.turned_was {
+                self.moments.push(Moment::ShieldTurned { at: c.pos() });
+            }
+        }
+        self.turned_was = turned;
+    }
+
+    /// Tell of a change in the player's place once it has held for
+    /// `PLACE_HOLD`, so two karts side by side don't trade it every moment.
+    fn watch_place(&mut self, dt: f32) {
+        if self.me.finish.is_some() {
+            return;
+        }
+        let order = self.standings();
+        let now = order.iter().position(|s| s.0 == 0).map_or(1, |p| p + 1);
+        if self.place == 0 {
+            // The grid's own order is nobody's doing.
+            self.place = now;
+        }
+        self.place_new = if now == self.place_new.0 { (now, self.place_new.1 + dt) } else { (now, 0.0) };
+        if now != self.place && self.place_new.1 >= PLACE_HOLD {
+            // Who was passed is just behind, and who went by just ahead.
+            let k = if now < self.place { now } else { now - 2 };
+            if let Some(&(who, _, _)) = order.get(k) {
+                self.moments.push(Moment::Place { from: self.place, to: now, rival: fight::rival(who) });
+            }
+            self.place = now;
         }
     }
 
@@ -950,8 +1061,7 @@ impl Race {
             (false, true) => "LAP RECORD",
             (false, false) => return,
         };
-        let was = self.note.take().unwrap_or_default();
-        self.note = Some(if was.is_empty() { what.to_string() } else { format!("{was}   {what}") });
+        self.moments.push(Moment::Record(what));
     }
 
     /// The player's place in the race, 1 for leading.
@@ -1089,8 +1199,8 @@ fn unstick(left: &mut f32, slow: f32, off: f32, dt: f32) -> Option<Controls> {
     Some(Controls { brake: 1.0, steer: off.signum(), ..Default::default() })
 }
 
-/// Two cars touching (`vehicle::meet`): how hard they met, m/s, and where.
-fn meet(a: &mut Vehicle, b: &mut Vehicle, store: &Store) -> (f32, Vec3) {
+/// Two cars touching (`vehicle::meet`): how they met, and where.
+fn meet(a: &mut Vehicle, b: &mut Vehicle, store: &Store) -> (Met, Vec3) {
     let at = (a.pos() + b.pos()) * 0.5;
     (crate::vehicle::meet(a, b, Some(store)), at)
 }
@@ -1108,8 +1218,14 @@ fn boost_kick(car: &mut Vehicle, secs: f32) {
 fn boost_kick_by(car: &mut Vehicle, secs: f32, k: f32) {
     let fwd = car.forward();
     car.b.vel += fwd * car.spec.drift_boost.max(3.0) * 2.0 * k;
-    car.kick_t = secs;
+    car.boost_for(secs);
 }
+
+/// How big a slam is, 0 to 1: full at a blow of `SLAM_FULL` m/s.
+fn power(blow: f32) -> f32 {
+    ((blow - SLAM) / (SLAM_FULL - SLAM)).clamp(0.0, 1.0)
+}
+const SLAM_FULL: f32 = 20.0;
 
 /// The knock of two karts meeting, louder the harder.
 fn knock_sound(at: Vec3, hard: f32) {
@@ -1179,20 +1295,32 @@ impl Activity for Race {
 
     fn overlay(&self, player: &Player, out: &mut crate::render::overlay::Overlay) {
         self.arms.combat.draw(player.eye(1.0), out);
+        self.draw_lock(player, out);
+    }
+
+    fn marks(&self, player: &Player) -> Vec<crate::modes::Mark> {
+        self.lock_mark(player).into_iter().collect()
     }
 
     fn race_mut(&mut self) -> Option<&mut Race> {
         Some(self)
     }
 
-    fn each_race_kart(&self, f: &mut dyn FnMut(&Vehicle)) {
-        for b in self.bots.iter().filter(|b| !b.ghost && !b.home()) {
-            f(&b.car);
+    fn each_race_kart(&self, f: &mut dyn FnMut(usize, &Vehicle)) {
+        for (i, b) in self.bots.iter().enumerate().filter(|(_, b)| !b.ghost && !b.home()) {
+            f(i + 1, &b.car);
         }
     }
 
-    fn note(&mut self) -> Option<String> {
-        self.note.take()
+    fn moments(&mut self) -> Vec<crate::juice::Moment> {
+        self.moments.take()
+    }
+
+    fn feel(&self, feel: &mut Feel) {
+        if matches!(self.phase, Phase::Racing) {
+            feel.draft = self.draft_charge();
+            feel.threat = self.threat();
+        }
     }
 
     fn instances(&self, player: &Player, alpha: f32, weapons: usize, models: &[crate::models::Model], out: &mut Vec<(usize, crate::models::Instance)>) {
@@ -1217,7 +1345,7 @@ impl Activity for Race {
         }
     }
 
-    fn hud(&self, hud: &mut Hud, w: f32, h: f32, s: f32, _fov: f32) {
-        self.draw_hud(hud, w, h, s);
+    fn hud(&self, hud: &mut Hud, pops: &crate::juice::Pops, w: f32, h: f32, s: f32, _fov: f32) {
+        self.draw_hud(hud, pops, w, h, s);
     }
 }

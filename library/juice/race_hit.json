@@ -1,0 +1,10 @@
+{
+  "name": "race_hit",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "The player spun a rival out: a ring on the kart in its colour.",
+  "say": {"size": 1.9, "hold_s": 1.2, "priority": 3, "style": "race"},
+  "mark": {"size": 70, "secs": 0.5},
+  "sound": {"chime": "up", "gain": 0.6, "pitch": 1.2},
+  "rumble": 0.2
+}

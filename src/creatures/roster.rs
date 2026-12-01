@@ -1,4 +1,4 @@
-//! Herd records (notes/ANIMAL_SIM_PLAN.md C1): every prey herd in the world,
+//! Herd records: every prey herd in the world,
 //! kept whether or not anyone is near it.
 //!
 //! Before this, herds were made up round the player and dropped behind

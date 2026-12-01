@@ -1,0 +1,16 @@
+{
+  "name": "arena_hot",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "Medals and the lead: yellow into hot pink.",
+  "face": "arena",
+  "fill": [[255, 246, 96], [255, 36, 132]],
+  "outline": [48, 4, 66],
+  "width": 0.08,
+  "shadow": [92, 40, 224],
+  "depth": [0.055, 0.08],
+  "slant": 0.06,
+  "enter": "bounce",
+  "idle": "pulse",
+  "shine_s": 1.1
+}

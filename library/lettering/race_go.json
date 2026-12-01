@@ -1,0 +1,17 @@
+{
+  "name": "race_go",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "GO: green, and stamped down.",
+  "face": "race",
+  "fill": [[214, 255, 96], [22, 200, 72]],
+  "outline": [6, 34, 40],
+  "width": 0.08,
+  "shadow": [0, 120, 190],
+  "depth": [0.06, 0.09],
+  "slant": 0.16,
+  "scale": 1.25,
+  "enter": "slam",
+  "idle": "pulse",
+  "shine_s": 1.0
+}

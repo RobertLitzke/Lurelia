@@ -1,0 +1,12 @@
+{
+  "name": "zombie_finale",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "The extraction is called and the holdout begins.",
+  "color": [255, 130, 80],
+  "say": {"lane": "banner", "size": 3.2, "hold_s": 3.4, "priority": 7, "expire_s": 6.0, "style": "horror_blood"},
+  "tint": {"alpha": 0.3, "secs": 1.2},
+  "view": {"fov": 0.03, "secs": 0.8},
+  "sound": {"chime": "warn", "gain": 0.5, "pitch": 0.7},
+  "rumble": 0.5
+}

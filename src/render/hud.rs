@@ -20,6 +20,10 @@ pub const BACKDROP: u32 = 1001;
 pub const LOGO: u32 = 1003;
 /// A glyph from the font atlas: `_pad` holds its cell and edge softness.
 pub const TEXT: u32 = 2000;
+/// A glyph of the juice layer's lettering, slanted, turned and shaded down
+/// its height: `_pad` as for TEXT, and the rest in `color2`, `form` and
+/// `span` (`Hud::fancy`).
+pub const FANCY: u32 = 2001;
 /// A rectangle shading from `color` at the left (GRAD_H) or top (GRAD_V) to
 /// the colour packed in `_pad[0]` at the other side.
 pub const GRAD_H: u32 = 3000;
@@ -35,6 +39,49 @@ pub struct HudInst {
     pub color: [f32; 4],
     pub glyph: u32,
     pub _pad: [u32; 3],
+    /// FANCY only, zero for the rest. The colour at the capitals' feet
+    /// (`color` is at their heads).
+    pub color2: [f32; 4],
+    /// Pixels it is grown by all round, its slant, how far it is turned
+    /// about its middle (radians), and how far down the rect the baseline is.
+    pub form: [f32; 4],
+    /// How far down from the capitals' heads (0) to their feet (1) the
+    /// rect's top and bottom are.
+    pub span: [f32; 4],
+}
+
+impl HudInst {
+    const ZERO: HudInst = HudInst { rect: [0.0; 4], color: [0.0; 4], glyph: 0, _pad: [0; 3], color2: [0.0; 4], form: [0.0; 4], span: [0.0; 4] };
+}
+
+/// One pass of a line of lettering: its type, how far it slants, and how
+/// many pixels its letters are grown by (an outline; 0 for the letters
+/// themselves).
+#[derive(Clone, Copy, Debug)]
+pub struct Fancy {
+    pub t: Type,
+    pub slant: f32,
+    pub grow: f32,
+}
+
+/// How one letter of it is drawn: how far off its place, its size against
+/// its own, how far it is turned, and its colours at its head and its feet.
+/// `alpha` is for whoever picks the colours.
+#[derive(Clone, Copy, Debug)]
+pub struct Letter {
+    pub dx: f32,
+    pub dy: f32,
+    pub scale: f32,
+    pub angle: f32,
+    pub alpha: f32,
+    pub top: [f32; 4],
+    pub bottom: [f32; 4],
+}
+
+impl Default for Letter {
+    fn default() -> Self {
+        Letter { dx: 0.0, dy: 0.0, scale: 1.0, angle: 0.0, alpha: 1.0, top: [1.0; 4], bottom: [1.0; 4] }
+    }
 }
 
 /// How a run of text is set: face, size in pixels per em, and extra letter
@@ -96,6 +143,7 @@ impl Hud {
             color,
             glyph: SOLID,
             _pad: [0; 3],
+            ..HudInst::ZERO
         });
     }
 
@@ -106,6 +154,7 @@ impl Hud {
             color: a,
             glyph: GRAD_H,
             _pad: [pack_rgba(b), 0, 0],
+            ..HudInst::ZERO
         });
     }
 
@@ -116,6 +165,7 @@ impl Hud {
             color: a,
             glyph: GRAD_V,
             _pad: [pack_rgba(b), 0, 0],
+            ..HudInst::ZERO
         });
     }
 
@@ -126,6 +176,7 @@ impl Hud {
             color: [1.0; 4],
             glyph: MAP,
             _pad: [0; 3],
+            ..HudInst::ZERO
         });
     }
 
@@ -136,6 +187,7 @@ impl Hud {
             color: [1.0, 1.0, 1.0, alpha],
             glyph: BACKDROP + slot as u32,
             _pad: [0; 3],
+            ..HudInst::ZERO
         });
     }
 
@@ -148,6 +200,7 @@ impl Hud {
             color: [1.0, 1.0, 1.0, alpha],
             glyph: LOGO,
             _pad: [0; 3],
+            ..HudInst::ZERO
         });
     }
 
@@ -165,6 +218,7 @@ impl Hud {
             color,
             glyph: TEXT,
             _pad: [g.cell[0] as u32 | (g.cell[1] as u32) << 16, g.cell[2] as u32 | (g.cell[3] as u32) << 16, soft.to_bits()],
+            ..HudInst::ZERO
         });
     }
 
@@ -227,6 +281,39 @@ impl Hud {
             cx += adv + t.track * t.size;
         }
         cx - x - t.track * t.size
+    }
+
+    /// One pass over `text` with its left at `x`: each letter drawn as
+    /// `letter` says, given its number.
+    pub fn fancy(&mut self, f: Fancy, x: f32, baseline: f32, text: &str, letter: impl Fn(usize) -> Letter) {
+        let fo = font();
+        let face = fo.face(f.t.face);
+        let k = f.t.size / fo.em;
+        let cap = f.t.cap().max(1.0);
+        let mut pen = x;
+        for (i, ch) in text.chars().enumerate() {
+            let g = face.glyph(ch);
+            let l = letter(i);
+            if g.cell[2] != 0 && l.top[3].max(l.bottom[3]) > 0.004 {
+                let (w, h) = (g.cell[2] as f32 * k, g.cell[3] as f32 * k);
+                let (ox, oy) = (g.ox * k, g.oy * k);
+                // Grown about the middle of its capital height.
+                let (mx, my) = (pen + g.adv * k * 0.5, baseline - cap * 0.5);
+                let s = l.scale;
+                let left = mx + (pen + ox - mx) * s + l.dx;
+                let top = my + (baseline + oy - my) * s + l.dy;
+                self.items.push(HudInst {
+                    rect: [left, top, w * s, h * s],
+                    color: l.top,
+                    glyph: FANCY,
+                    _pad: [g.cell[0] as u32 | (g.cell[1] as u32) << 16, g.cell[2] as u32 | (g.cell[3] as u32) << 16, 0],
+                    color2: l.bottom,
+                    form: [f.grow * s, f.slant, l.angle, -oy * s],
+                    span: [1.0 + oy / cap, 1.0 + (oy + h) / cap, 0.0, 0.0],
+                });
+            }
+            pen += g.adv * k + f.t.track * f.t.size;
+        }
     }
 
     /// Set `text` with its baseline at `baseline`; returns the width.

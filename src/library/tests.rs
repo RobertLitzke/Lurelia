@@ -342,6 +342,39 @@ fn every_world_has_ids_for_the_materials_it_reaches() {
     }
 }
 
+/// A world keeps only its own biomes, in library order (the first of equal
+/// priority wins a cell), each already merged with its parent.
+#[test]
+fn a_world_keeps_only_its_own_biomes_in_order() {
+    let root = data_root();
+    let (whole, _) = Library::load(&root);
+    let order: Vec<String> = whole.biomes.iter().map(|b| b.name.clone()).collect();
+    let Ok(rd) = std::fs::read_dir(root.join("worlds")) else {
+        return;
+    };
+    for dir in rd.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.join("chronicle.json").exists()) {
+        let mine = crate::worldload::biomes_of(&dir).unwrap_or_else(|| panic!("{} lists its biomes", dir.display()));
+        let (mut lib, _) = Library::load(&root);
+        lib.keep_biomes(&mine);
+        let kept: Vec<String> = lib.biomes.iter().map(|b| b.name.clone()).collect();
+        let want: Vec<String> = order.iter().filter(|n| mine.contains(*n)).cloned().collect();
+        assert_eq!(kept, want, "{}", dir.display());
+        for (i, n) in kept.iter().enumerate() {
+            assert_eq!(lib.biome(n), Some(i), "{}: {n}", dir.display());
+        }
+        assert!(order.iter().filter(|n| !mine.contains(*n)).all(|n| lib.biome(n).is_none()));
+    }
+    // A child whose parent goes is still whole: kh_ribbon_red takes its
+    // plants from kh_ribbon.
+    let (mut lib, _) = Library::load(&root);
+    let plants = |l: &Library, n: &str| l.biomes[l.biome(n).unwrap()].plants.iter().map(|u| u.plant.clone()).collect::<Vec<_>>();
+    let parent = plants(&lib, "kh_ribbon");
+    lib.keep_biomes(&["kh_ribbon_red".to_string()].into());
+    assert_eq!(plants(&lib, "kh_ribbon_red"), parent);
+    assert!(lib.biome_json["kh_ribbon_red"].get("like").is_none(), "reach would follow the parent");
+    assert!(lib.biome_json["kh_ribbon_red"].get("plants").is_some(), "reach sees the inherited lists");
+}
+
 /// Every world up to 2 km builds without warnings (bigger ones take too
 /// long for a unit test; check those with --validate).
 #[test]
@@ -485,6 +518,9 @@ fn small_worlds_build_cleanly() {
         lib.reach_coats(&mut reach);
         lib.ghost_twins(&crate::worldload::lamp_posts(&dir), &mut reach);
         lib.assign_ids(Some(reach));
+        if let Some(mine) = crate::worldload::biomes_of(&dir) {
+            lib.keep_biomes(&mine);
+        }
         let world = crate::world::chronicle::build_world(&dir, lib).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
         assert!(world.warnings.is_empty(), "{}: {:#?}", dir.display(), world.warnings);
     }

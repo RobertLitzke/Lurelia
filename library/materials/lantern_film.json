@@ -16,5 +16,6 @@
     "calm": {"base": [116, 126, 132], "alt": [102, 112, 120]}
   },
   "glow_specks": true,
-  "facet": true
+  "facet": true,
+  "casts": {"reach": 12, "strength": 2.2, "colour": [90, 225, 205], "gap": 2.0, "halo": 3.0, "always": true}
 }

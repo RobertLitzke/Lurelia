@@ -1,0 +1,13 @@
+{
+  "name": "arena_loss",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "Defeat, and a match that ended level: steel.",
+  "face": "arena",
+  "fill": [[226, 234, 248], [98, 112, 152]],
+  "outline": [16, 18, 38],
+  "width": 0.075,
+  "shadow": [56, 34, 92],
+  "depth": [0.045, 0.07],
+  "enter": "rise"
+}

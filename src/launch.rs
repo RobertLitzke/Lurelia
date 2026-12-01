@@ -32,7 +32,7 @@ pub enum Mode {
     /// Laps against bots, on a world with a `race` block (src/race.rs).
     Race,
     /// A party of four crossing an explore world to a refuge through
-    /// zombies (src/shooter/zombies.rs, notes/ZOMBIES.md).
+    /// zombies (src/shooter/zombies.rs).
     Zombies,
 }
 

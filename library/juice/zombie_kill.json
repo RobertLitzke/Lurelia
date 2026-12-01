@@ -1,0 +1,9 @@
+{
+  "name": "zombie_kill",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "An ordinary kill: felt and never announced, so a horde lands harder.",
+  "pop": {"slot": "cross", "scale": 0.25, "secs": 0.2},
+  "sound": {"chime": "thud", "gain": 0.45, "pitch": 0.85},
+  "rumble": 0.12
+}

@@ -27,6 +27,8 @@ biomes/        rules for where a biome applies, and what grows and lives there;
                a variant is `like` another
 signs/         how a sign's board and lettering look, and the post under it
 fx/            particle effects: dust, splashes, chips, falling leaves (src/fx)
+lettering/     how the juice layer's words look and move: face, gradient, outline, shadow, motion
+juice/         what each announcement and effect of the juice layer does (src/juice, docs/JUICE.md)
 sprites/       PNG overrides for the detail sprites (see its own README)
 looks/         the light each style is drawn in: sky, fill, sun, haze
 CATALOGUE.md   generated: every entry, who added it, which worlds use it
@@ -44,8 +46,11 @@ entries, and never edit it by hand.
 ## How a world picks entries
 
 - **Biomes** compete for every cell, so each world lists the biomes it allows in
-  `world.json` (`"biomes": [...]`). A world without the list gets all of them,
-  and every biome a later world adds would leak into it.
+  `world.json` (`"biomes": [...]`). It loads only those, its default and
+  seabed biomes, and any its chronicle pins (a tower's `biome`); a parent
+  named by `like` is merged in and need not be listed. A world without the
+  list gets every biome, including ones later worlds add, and won't load once
+  the library holds more than 256.
 - Everything else is reached by name: plants, features, creatures and
   collectibles through the world's biomes; structures, materials, sign styles
   and items through chronicle events, structure slots and `strata`.
@@ -152,6 +157,14 @@ optional:
 - `"water": true`: water drawn as solid voxels; walking creatures keep out.
 - `"glow": 1.1`: gives its own light (0 to about 1.5): bioluminescent moss,
   glowing cave ceilings.
+- `"casts": {"reach": 13, "strength": 1.5}`: it lights what is round it after
+  dark, wherever a placed structure holds it (`glow` alone only makes the
+  material itself bright). Also `colour` (its `base` if left out), `gap`
+  (voxels this many metres apart are one light; 2), `flicker` (0 to 1, for a
+  flame), `halo` (a soft glow in the air, metres across) and `always` (it
+  grows or burns by itself, so an empty ruin keeps it). A child inherits it;
+  `"casts": null` turns it off. A structure's `beacon` is a lighthouse's
+  turning beam. Both are `src/world/glow.rs`.
 - `"night_glow": true`: the glow is a lamp behind glass, lit only from dusk
   to dawn, the glass dark by day (Kaldvik's windows, fairy lights, lanterns).
 - `"glints": true`: single texels flash in the sun. Defaults to true when the

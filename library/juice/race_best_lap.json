@@ -1,0 +1,9 @@
+{
+  "name": "race_best_lap",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "The player's best lap so far, beside race_lap's or race_final_lap's banner.",
+  "color": [90, 255, 120],
+  "tint": {"alpha": 0.3, "secs": 0.9},
+  "sound": {"chime": "best", "gain": 0.4}
+}

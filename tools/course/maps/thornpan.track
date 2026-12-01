@@ -109,9 +109,6 @@ items 300
 items 760
 items 1330
 
-# A granite arch under Lamp Kopje, the dome's shell split and left standing.
-arch 1180 24 11 6 mat granite
-
 # Width: 16 m. Wide over the main channel and round Lamp Kopje; the
 # fault trough narrow between its rock walls.
 width 425 600 20

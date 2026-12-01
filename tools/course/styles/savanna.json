@@ -2,7 +2,7 @@
   "notes": "Thornpan's dry delta: a pale gravel road, granite kerbs and walls, white sand verges.",
   "story": "an inland delta in a dry country, golden grass and white sand",
   "road": "fan_gravel",
-  "kerb": "granite",
+  "kerb": "granite_kerb",
   "wall": "granite",
   "deck": "granite",
   "gate_post": "granite",

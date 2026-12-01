@@ -1981,7 +1981,7 @@ fn shade_at(shade: &[f32], ns: usize, p: Vec2) -> f32 {
     a * (1.0 - tz) + b * tz
 }
 
-/// Placement v2 (notes/PLANT_SIM_PLAN.md P3): by the ground each plant
+/// Placement v2: by the ground each plant
 /// suits. Biomes still say which plants may grow where. The plants go in by
 /// layer, tallest first; in a layer each plant bids for spots on its own
 /// grid at its density over its mean suitability in its biome, keeping a

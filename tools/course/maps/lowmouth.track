@@ -1,16 +1,20 @@
 # Lowmouth Bayou: a serpentine through the delta, folding back on itself
 # the way the old channel does. Units in metres: x east, z south.
 #
-# North up the parish street by St. Anne's; east along the top of the
-# levee with the river below; across the breach, where the Marrow broke
-# through, on a pad and a lip, or into the deep water; south into the cane,
+# North up the parish street by St. Anne's, between its houses; east along
+# the top of the levee with the river below; down the levee's slumped end
+# and over the breach, where the Marrow broke through; south into the cane,
 # every corner blind; west through the back swamp on cypress boardwalks with
-# no rails over shallow water (a kart that falls in drives out up a log);
-# through the hull of the Belle Marrow where she lies on the old channel;
-# a mud stretch; and back through the tombs to the line.
+# no rails over shallow water, and over the gap where they have fallen in;
+# and through the mud and round past the Belle Marrow and the tombs to the
+# line.
+#
+# The water in both gaps is the world's own, 0.35 m deep over a bed a kart
+# drives across and out of: coming down short costs a splash and a little
+# speed, never a stop.
 track lowmouth_bayou size 768 style bayou
 title LOWMOUTH BAYOU
-blurb A humid summer morning in the delta, fog on the water: the levee top with the river below, a jump across the breach, blind bends through the cane, railless boardwalks over the cypress swamp and a run through a wrecked steamboat's hull.
+blurb A humid summer morning in the delta, fog on the water: the levee top with the river below, a jump across the breach, blind bends through the cane, railless boardwalks over the cypress swamp and a jump where they have fallen in.
 race laps 3 rivals 5 vehicle kart
 road 14.5 bank 1.2
 land 30 0.8
@@ -20,7 +24,7 @@ hour 8
 # south-west; the breach channel cutting north through the levee.
 plateau 20 20 160,300 700,300 700,420 560,400 420,396 300,398 160,404
 plateau 28.7 14 210,600 460,600 470,720 210,720
-plateau 21 6 356,380 394,380 394,470 356,470
+plateau 21 6 356,380 394,380 394,510 356,510
 
 # The parish street, north.
 point 150 640                  # start / finish
@@ -30,13 +34,16 @@ point 160 495
 # Up onto the levee and east along its top.
 point 180 462 at 31.5
 point 214 446 at 33.5
-point 260 440 at 34
-point 310 440 at 34
-point 345 440 at 34            # the near side of the breach
-point 375 440 at 34
-point 405 440 at 34            # the far side
-point 440 441 at 34
-point 490 444 at 34
+point 260 440 at 33.5
+point 296 440 at 32            # the levee slumps toward the breach
+point 325 440 at 30.4
+point 340 440 at 30.2          # just past the lip
+point 356 440 at 28.65         # the bed, under the river
+point 374 440 at 28.65
+point 384 440 at 29.4          # out of the water
+point 405 440 at 29.5
+point 440 441 at 31.2
+point 490 444 at 33
 point 540 452 at 33.5
 # Down off the levee into the cane.
 point 576 474 at 32
@@ -50,27 +57,29 @@ point 444 530
 point 424 556
 # West into the back swamp on the boardwalks.
 point 400 590 at 31
-point 372 612 at 31.4
+point 372 608 at 31.4
 point 344 622 at 31.4
-point 318 640 at 31.4
-point 290 656 at 31.4
-point 260 664 at 31.4
-point 232 676 at 31.4
-point 204 690 at 31
-# Through the Belle Marrow's hull and the mud, and round to the line.
-point 172 698 at 30.4
-point 152 696
-point 138 684
-point 140 664
+point 322 632.6 at 31.2
+point 301 642.8 at 30.2
+point 292 647.2 at 30.1        # just past the lip
+point 281 652.5 at 28.65       # the swamp's bed, under the water
+point 262 661.7 at 29.35       # out of the water
+point 243.2 670.8 at 29.55
+point 216 684 at 30.2
+# Round past the Belle Marrow to the line.
+point 194 694.5 at 30
+point 178 699.3 at 30
+point 164 695.5 at 30
+point 153.8 685.3 at 30
+point 150 671 at 30
+point 150 655 at 30
 
 # The levee: built up on its own bank, the river below on the right.
-ramp 160 565 20
-# The breach: one pad, a lip on the near side, and the gap the river broke
-# through, deep on every lap. A kart that comes down in it is pulled out on
-# the far side.
-pad 296 centre 8
-jump 346 1.8 12 boost
-flood 350 402 -4.5 -4.5 -4.5 dip 6.5
+ramp 160 610 20
+# The breach: a kart off the pad lands dry on the far side, and one
+# without it comes down in the last of the shallows.
+pad 312 centre 8
+jump 346 1.2 12
 
 # The cane: on the inside of the blind bends, a wall of cane a kart can
 # slice through, a little slower, and see round next lap.
@@ -81,28 +90,27 @@ smash 840 left 8.5 cane 7
 
 # The boardwalks: cypress planks with no rail, over shallow water. Fall
 # off and drive out up a log.
-walls 905 1176 -1
-add ramp 330 630 348 634 w 28.6 31.3 mat weathered_planks drive
-add ramp 263 667 283 671 w 28.6 31.3 mat weathered_planks drive
-add ramp 263 648 283 652 w 28.6 31.3 mat weathered_planks drive
-add ramp 201 693 219 697 w 28.6 31.1 mat weathered_planks drive
+walls 905 1140 -1
+add ramp 322 638.6 340 642.6 w 28.6 31.1 mat weathered_planks drive
+# Where they have fallen in: full speed clears the gap.
+jump 1039 1.1 12
 
-# The Belle Marrow: through her hull, bow to stern; then the mud.
-tunnel 1176 1212 4.5 mat weathered_planks portal weathered_planks
-surface 1212 1250 delta_mud
+# Mud, where the road comes off the swamp: short of the last bend and the
+# grid, which want their grip.
+surface 1102 1134 delta_mud
 
 items 60
 items 520
 items 1000
 
-# Width: 14.5 m on the parish street. The levee and the breach as they
-# were, 12 m: the river is below the levee, and the breach's lip and
-# landing are laid for that width. The cane, the boardwalks and the hull keep their
-# 12 m: the cane's corners are blind, the logs up out of the water are
-# laid to the boardwalks, and a kart that comes onto the railless deck off
-# a wider road runs off its edge; the hairpin round the tombs out of the mud is wide.
+# Width: 14.5 m on the parish street. The levee and the breach are 12 m:
+# the river is below the levee, and the lip and landing are laid for that
+# width. The cane and the boardwalks keep their 12 m: the cane's corners
+# are blind, and a kart that comes onto a railless deck off a wider road
+# runs off its edge. The last bend is wide.
 width 150 420 12
-width 590 1212 12
-width 1215 1260 17
-# with a short run-off there, the tombs close on its inside.
-verge 1190 1265 - 5
+width 590 1140 12
+width 1145 1245 17
+# Short run-offs, so the parish's houses stand close to the street and the
+# tombs inside the last bend.
+verge 1150 140 - 4

@@ -34,6 +34,9 @@ pub struct Args {
     /// report every creature met, by species.
     pub tour: Option<f32>,
     pub vsync: bool,
+    /// Streamed to another screen (docs/STREAMING.md): fullscreen on the
+    /// primary monitor with vsync, whatever the settings say, and in front.
+    pub stream: bool,
     pub dx12: bool,
     /// Antialiasing samples (1, 2 or 4); the saved setting when left out.
     pub msaa: Option<u32>,
@@ -88,6 +91,13 @@ pub struct Args {
     pub world: Option<String>,
     /// A race's rivals (1 to 7) and laps, as the race's own screens set them.
     pub rivals: Option<u32>,
+    /// Start with the juice layer off (src/juice).
+    pub no_juice: bool,
+    /// Start with damage numbers and slow motion on as well.
+    pub juice_extras: bool,
+    /// (headless) play this juice recipe so it is this many seconds in when
+    /// the frames end.
+    pub juice_demo: Option<(String, f32)>,
     pub laps: Option<u32>,
     pub hour: Option<f32>,
     /// Hold the weather at one kind (world/weather.rs): sun, heat, clouds,
@@ -186,6 +196,8 @@ into that world.
   --full-detail METRES  full-detail radius (default the view distance, at most 128)
   --threads N           chunk worker threads (default: cores - 4, at most 8)
   --vsync               cap to the display refresh rate
+  --stream              for Sunshine and Moonlight (docs/STREAMING.md): fullscreen on the
+                        primary monitor with vsync, without changing the saved settings
   --dx12                use DirectX 12 instead of Vulkan
   --msaa N              antialiasing samples: 1 (off) or 4 (default the saved setting); 2 is
                         still taken here for comparing, though SETTINGS no longer offers it
@@ -290,6 +302,10 @@ Headless (no window):
   --book N              (headless) show the logbook (0) or scrapbook page N
   --chase               (headless) chase camera while riding
   --rivals N, --laps N  a race's rivals (1 to 7) and laps
+  --no-juice            start with the juice layer off (docs/JUICE.md)
+  --juice-extras        start with its damage numbers and slow motion on as well
+  --juice-demo NAME[,S] (headless) play a juice recipe (library/juice), S seconds in
+                        (0.15) when the frames end
   --boost               (headless) hold Shift while riding
   --tuck                (headless) hold Ctrl while riding: the bike tucks, which stores
                         a charge on a descent and floats the next jump
@@ -340,12 +356,16 @@ pub fn parse_args() -> Args {
         full_detail: None,
         save_dir: PathBuf::from("saves"),
         rivals: None,
+        no_juice: false,
+        juice_extras: false,
+        juice_demo: None,
         laps: None,
         fresh: false,
         bench: false,
         bench_route: crate::tools::bench::Route::Fly,
         tour: None,
         vsync: false,
+        stream: false,
         dx12: false,
         msaa: None,
         hud: true,
@@ -517,6 +537,7 @@ pub fn parse_args() -> Args {
             }
             "--tour" => a.tour = Some(span(&mut i, 0.0, 36000.0)),
             "--vsync" => a.vsync = true,
+            "--stream" => a.stream = true,
             "--dx12" => a.dx12 = true,
             "--msaa" => {
                 let n = count(&mut i);
@@ -561,6 +582,16 @@ pub fn parse_args() -> Args {
             "--show-worlds" => a.show_worlds = true,
             "--show-menu" => a.show_menu = Some(val(&mut i)),
             "--hour" => a.hour = Some(span(&mut i, 0.0, 24.0)),
+            "--no-juice" => a.no_juice = true,
+            "--juice-extras" => a.juice_extras = true,
+            "--juice-demo" => {
+                let v = val(&mut i);
+                let (name, at) = v.split_once(',').unwrap_or((&v, "0.15"));
+                match at.trim().parse::<f32>() {
+                    Ok(t) if t >= 0.0 => a.juice_demo = Some((name.to_string(), t)),
+                    _ => bad(&format!("--juice-demo {v}: the seconds after the comma are not a number")),
+                }
+            }
             "--rivals" => a.rivals = Some(span(&mut i, 1.0, 7.0) as u32),
             "--laps" => a.laps = Some(span(&mut i, 1.0, 9.0) as u32),
             "--weather" => a.weather = Some(val(&mut i)),

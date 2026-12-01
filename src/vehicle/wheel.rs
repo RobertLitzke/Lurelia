@@ -27,13 +27,16 @@ pub struct Contact {
 /// The drawn ground under (x, z), searching down from `y` for `reach`
 /// metres; water voxels count as ground, as they do for every ride.
 pub fn height(store: &impl VoxelRead, x: f32, z: f32, y: f32, reach: f32, slopes: bool) -> Option<(f32, u8)> {
-    height_under(store, x, z, y, reach, slopes, false)
+    height_under(store, x, z, y, reach, slopes, false, false)
 }
 
 /// `height`, or with `through_water` the bed under any water voxels: a kart
 /// made to wade sinks through a ford to the road under it, and feels the
-/// water's depth (`probe`'s `level`) instead of driving on its top.
-pub fn height_under(store: &impl VoxelRead, x: f32, z: f32, y: f32, reach: f32, slopes: bool, through_water: bool) -> Option<(f32, u8)> {
+/// water's depth (`probe`'s `level`) instead of driving on its top. With
+/// `soften` (the kart), ground that isn't drawn sloped is taken as if it
+/// were (`softened`), so bare rock's voxel steps don't kick a small wheel.
+#[allow(clippy::too_many_arguments)]
+pub fn height_under(store: &impl VoxelRead, x: f32, z: f32, y: f32, reach: f32, slopes: bool, through_water: bool, soften: bool) -> Option<(f32, u8)> {
     let (vx, vz) = ((x * 4.0).floor() as i32, (z * 4.0).floor() as i32);
     let top = (y * 4.0).floor() as i32;
     let bottom = ((y - reach) * 4.0).floor() as i32;
@@ -42,15 +45,43 @@ pub fn height_under(store: &impl VoxelRead, x: f32, z: f32, y: f32, reach: f32, 
         if cell == Cell::Solid || (cell == Cell::Water && !through_water) {
             let t = vy + 1;
             let mut h = t as f32 / 4.0;
-            if slopes {
-                if let Some(d) = store.ground_height(x * 4.0, z * 4.0, t as f32) {
-                    h = (d / 4.0).clamp(h - 0.3, h + 0.3);
-                }
+            match slopes.then(|| store.ground_height(x * 4.0, z * 4.0, t as f32)).flatten() {
+                Some(d) => h = (d / 4.0).clamp(h - 0.3, h + 0.3),
+                None if soften => h = softened(store, x * 4.0, z * 4.0, t) / 4.0,
+                None => {}
             }
             return Some((h, store.get(vx, vy, vz).unwrap_or(AIR)));
         }
     }
     None
+}
+
+/// The height, in voxels, of ground whose column at (x, z) (voxels) tops out
+/// at `t`: the mean of the columns over a metre square round it, so a
+/// one-voxel step is a ramp a metre long. A taller step or a drop is left
+/// out, as an edge and not a slope.
+fn softened(store: &impl VoxelRead, x: f32, z: f32, t: i32) -> f32 {
+    let solid = |cx: i32, cy: i32, cz: i32| store.cell(cx, cy, cz) == Cell::Solid;
+    let top = |cx: i32, cz: i32| {
+        if solid(cx, t, cz) {
+            if solid(cx, t + 1, cz) { t } else { t + 1 }
+        } else if !solid(cx, t - 1, cz) && solid(cx, t - 2, cz) {
+            t - 1
+        } else {
+            t
+        }
+    };
+    const HALF: f32 = 2.0;
+    let (x0, z0) = (x - HALF, z - HALF);
+    // How much of column `c` the square covers along one axis.
+    let cover = |c: i32, lo: f32| ((c + 1) as f32).min(lo + 2.0 * HALF) - (c as f32).max(lo);
+    let mut sum = 0.0;
+    for cz in z0.floor() as i32..=(z0 + 2.0 * HALF).floor() as i32 {
+        for cx in x0.floor() as i32..=(x0 + 2.0 * HALF).floor() as i32 {
+            sum += cover(cx, x0).max(0.0) * cover(cz, z0).max(0.0) * (top(cx, cz) - t) as f32;
+        }
+    }
+    t as f32 + sum / (4.0 * HALF * HALF)
 }
 
 /// The ground plane under a wheel at `hub` rolling along `fwd`, looked for
@@ -59,7 +90,7 @@ pub fn height_under(store: &impl VoxelRead, x: f32, z: f32, y: f32, reach: f32, 
 /// not ground under the tyre: a small wheel meets a voxel step as a kerb.
 #[allow(clippy::too_many_arguments)]
 #[allow(clippy::too_many_arguments)]
-pub fn probe(store: &impl VoxelRead, hub: Vec3, fwd: Vec3, r: f32, from: f32, reach: f32, level: f32, slopes: bool, limit: Option<f32>, through_water: bool) -> Option<Contact> {
+pub fn probe(store: &impl VoxelRead, hub: Vec3, fwd: Vec3, r: f32, from: f32, reach: f32, level: f32, slopes: bool, limit: Option<f32>, through_water: bool, soften: bool) -> Option<Contact> {
     let f = Vec3::new(fwd.x, 0.0, fwd.z).normalize_or(Vec3::NEG_Z);
     // A column that is still solid where the search starts is a wall or a
     // trunk beside the tyre, not ground under it: the chassis meets it.
@@ -68,7 +99,7 @@ pub fn probe(store: &impl VoxelRead, hub: Vec3, fwd: Vec3, r: f32, from: f32, re
         if inside {
             None
         } else {
-            height_under(store, x, z, from, reach, slopes, through_water).filter(|c| limit.is_none_or(|l| c.0 <= l))
+            height_under(store, x, z, from, reach, slopes, through_water, soften).filter(|c| limit.is_none_or(|l| c.0 <= l))
         }
     };
     // The highest the ground may rise round the hub and still be rolled

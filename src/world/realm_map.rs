@@ -16,7 +16,7 @@
 //! Painting a third realm onto a cell replaces the weaker of its two. A
 //! cell's share of a realm is its overlays at their strength (scaled down if
 //! they sum past 1), and the rest of the cell is the world mix. About 300 KB
-//! on a 1536 m world. Plan: `notes/LIBRARY_HABITATS_PLAN.md` (H9).
+//! on a 1536 m world.
 
 use super::fields::World;
 use super::survey::{self, CELL_M};

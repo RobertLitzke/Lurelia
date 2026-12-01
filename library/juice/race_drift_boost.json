@@ -1,0 +1,10 @@
+{
+  "name": "race_drift_boost",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "A drift let go for its boost: a third as strong from the first tier as from the third.",
+  "view": {"fov": 0.1, "attack": 0.07, "secs": 0.8},
+  "rush": {"blur": 0.35, "streaks": 0.8, "fringe": 0.5, "attack": 0.05, "secs": 0.8},
+  "sound": {"chime": "boost", "gain": 1.0},
+  "rumble": 0.6
+}

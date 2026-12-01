@@ -113,6 +113,42 @@ pub fn library() -> (Library, Vec<String>) {
 /// Load the library with material ids for world `name` (`reach`) and install
 /// them. Reached materials that found no id are reported as errors.
 pub fn library_for(name: &str) -> (Library, Vec<String>) {
+    let (mut lib, errors) = whole_library_for(name);
+    if let Some(mine) = biomes_of(&world_dir(name)) {
+        lib.keep_biomes(&mine);
+    }
+    (lib, errors)
+}
+
+/// The biomes world `dir` can use: its `biomes` list, its default and seabed
+/// biomes, and any its chronicle pins (a tower's `biome`). None when it has
+/// no world.json or lists no biomes, which means all of them. Being here
+/// doesn't let a biome compete for cells: only the list does that.
+pub fn biomes_of(dir: &std::path::Path) -> Option<std::collections::HashSet<String>> {
+    use serde_json::Value;
+    fn pinned(v: &Value, out: &mut std::collections::HashSet<String>) {
+        match v {
+            Value::Object(o) => {
+                out.extend(o.get("biome").and_then(|b| b.as_str()).map(String::from));
+                o.values().for_each(|x| pinned(x, out));
+            }
+            Value::Array(a) => a.iter().for_each(|x| pinned(x, out)),
+            _ => {}
+        }
+    }
+    let read = |f: &str| std::fs::read_to_string(dir.join(f)).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok());
+    let world = read("world.json")?;
+    let mut out: std::collections::HashSet<String> = world.get("biomes")?.as_array()?.iter().filter_map(|b| b.as_str()).map(String::from).collect();
+    out.extend(["default_biome", "seabed_biome"].iter().filter_map(|k| world.get(*k)?.as_str()).map(String::from));
+    if let Some(c) = read("chronicle.json") {
+        pinned(&c, &mut out);
+    }
+    Some(out)
+}
+
+/// `library_for` with every biome still in it, for checking the library
+/// itself (`--validate`).
+pub fn whole_library_for(name: &str) -> (Library, Vec<String>) {
     let root = library::data_root();
     let (mut lib, mut errors) = Library::load(&root);
     let dir = world_dir(name);
@@ -227,10 +263,11 @@ pub const ENGINE_MATERIALS: [&str; 21] = [
 /// Every library name world `dir` can reach: any string in its world.json
 /// and chronicle.json that names a library entry, then any string in those
 /// entries' files, and so on (a biome's plants, a plant's bark, a structure's
-/// slots, a sign style's post, a parent named by `like`), and any string in a
-/// .json data file the world names (a city import). The biomes are the world's `biomes` list
-/// (all of them when it has none). Names the engine holds in code come three
-/// ways: `ENGINE_MATERIALS` for every world, `chronicle::event_defaults` for
+/// slots, a sign style's post, the parent a plant names by `like`), and any string in a
+/// .json data file the world names (a city import). The biomes are the
+/// world's own (`biomes_of`; all of them when it lists none), read after
+/// `like` is merged in. Names the engine holds in code come four
+/// ways: `KART_BLOCKS` for a world with a race, `ENGINE_MATERIALS` for every world, `chronicle::event_defaults` for
 /// what an event falls back on, and a city kit's own defaults. Over-counting
 /// only costs ids; a material missed gets no id and is not drawn.
 pub fn reach(lib_dir: &std::path::Path, dir: &std::path::Path, lib: &Library) -> std::collections::HashSet<String> {
@@ -272,6 +309,10 @@ pub fn reach(lib_dir: &std::path::Path, dir: &std::path::Path, lib: &Library) ->
     if world.get("race").and_then(|r| r.get("track")).is_some_and(|t| !t.is_null()) {
         todo.extend(chronicle::race_track::DEFAULTS.map(String::from));
     }
+    // The blocks a race's karts drop are named in code.
+    if world.get("race").is_some_and(|r| !r.is_null()) {
+        todo.extend(crate::vehicle::draw::KART_BLOCKS.map(String::from));
+    }
     // A world that lists no biomes may use any of them. The noise island
     // has no world.json at all and uses none: its ground is the built-in
     // stone, dirt, sand and snow, and its trees the built-in bark and
@@ -299,7 +340,8 @@ pub fn reach(lib_dir: &std::path::Path, dir: &std::path::Path, lib: &Library) ->
         }
     }
     // The kinds whose files can name materials or other entries.
-    let kinds = ["biomes", "plants", "structures", "signs", "kits", "cities"];
+    let kinds = ["plants", "structures", "signs", "kits", "cities"];
+    let mine = biomes_of(dir);
     let mut seen = std::collections::HashSet::new();
     while let Some(n) = todo.pop() {
         if !seen.insert(n.clone()) {
@@ -308,6 +350,12 @@ pub fn reach(lib_dir: &std::path::Path, dir: &std::path::Path, lib: &Library) ->
         // A city kit's roles have defaults its file may leave out.
         if let Some(kit) = lib.city_kit(&n) {
             todo.extend(kit.names().cloned());
+        }
+        // Only this world's own biomes, as they are after `like`. Any other
+        // name that happens to be a biome's (a town called Harlow) reaches
+        // nothing.
+        if let Some(b) = lib.biome_json.get(&n).filter(|_| mine.as_ref().is_none_or(|m| m.contains(&n))) {
+            strings(b, &mut todo);
         }
         for k in kinds {
             let p = lib_dir.join(k).join(format!("{n}.json"));
@@ -453,8 +501,9 @@ pub fn used_entries(world: &World) -> std::collections::HashSet<String> {
         for c in &lib.creatures {
             if used.contains(&c.name) {
                 used.extend(c.behaviour.hunts.iter().filter(|n| *n != "player").cloned());
-                // What it carries in a display (an acorn, a lizard).
-                used.extend(c.behaviour.displays.iter().filter_map(|d| d.food.clone()));
+                // What it carries in a display (an acorn, a lizard), but not
+                // what it only takes where a biome already lists it.
+                used.extend(c.behaviour.displays.iter().filter(|d| !d.food_local()).filter_map(|d| d.food.clone()));
             }
             if c.rarity > 0.0 && c.like.as_ref().is_some_and(|p| used.contains(p)) {
                 used.insert(c.name.clone());

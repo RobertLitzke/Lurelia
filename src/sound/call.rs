@@ -259,7 +259,9 @@ impl Cry {
             Cry::Hoot => 0.7,
             Cry::Howl => 0.75,
             Cry::Yip => 0.75,
-            Cry::Bugle => 0.56,
+            // 3 dB over the rest: the elk's `boost` is already at `gain_of`'s
+            // ceiling, so this is what makes a bugle louder.
+            Cry::Bugle => 0.79,
             Cry::Moo => 1.55,
             Cry::Neigh => 0.51,
             Cry::Trumpet => 0.6,

@@ -5,7 +5,7 @@
 //! a biome may set its own (`BiomeDef::realms`). Today only fill reads them:
 //! it draws a species into a biome only where they share a realm. Later a
 //! realm also carries its look (ground swaps, mist, glow) and its iconic cast
-//! by habitat. Plan in `notes/LIBRARY_HABITATS_PLAN.md`.
+//! by habitat.
 
 use super::*;
 

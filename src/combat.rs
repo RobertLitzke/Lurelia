@@ -172,6 +172,9 @@ pub struct Combat {
     /// The material a shell with a `spoil` lays down: the map's own, set by
     /// the rules (`ShooterDef::spoil`). 0 until they set it, which is stone.
     pub spoil_mat: u8,
+    /// The same by who fired it, over `spoil_mat`: a kart race's blocks are
+    /// each in the colour of the kart that threw them. Empty elsewhere.
+    pub spoil_by: Vec<u8>,
 }
 
 /// Lay a cube of `mat`, `size` metres across, where a shell flying along
@@ -1037,7 +1040,8 @@ impl Combat {
                     }
                     // A block of spoil that found the world becomes part of it.
                     if s.spoil > 0.0 && beast.is_none() && man.is_none() {
-                        lay_block(scene, at, s.vel, s.spoil, self.spoil_mat, &mut self.edits);
+                        let mat = self.spoil_by.get(s.by).copied().unwrap_or(self.spoil_mat);
+                        lay_block(scene, at, s.vel, s.spoil, mat, &mut self.edits);
                     }
                     match (s.goo_r > 0.0 && beast.is_none() && man.is_none(), s.splash) {
                         (true, Some(sp)) => {

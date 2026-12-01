@@ -1,0 +1,17 @@
+{
+  "name": "race_gold",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "First place, the last lap and the finish.",
+  "face": "race",
+  "fill": [[255, 252, 190], [255, 160, 0]],
+  "outline": [70, 22, 4],
+  "width": 0.08,
+  "shadow": [226, 30, 60],
+  "depth": [0.06, 0.09],
+  "slant": 0.12,
+  "scale": 1.25,
+  "enter": "slam",
+  "idle": "wave",
+  "shine_s": 1.2
+}

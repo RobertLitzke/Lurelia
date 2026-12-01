@@ -1,0 +1,10 @@
+{
+  "name": "fight_hurt",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "The player was hurt: red from the side it came from, or all round. The pointers round the crosshair are the HUD's own.",
+  "color": [215, 25, 18],
+  "tint": {"alpha": 0.5, "secs": 0.5, "toward": true},
+  "view": {"roll_deg": 0.5, "secs": 0.25},
+  "rumble": 0.35
+}

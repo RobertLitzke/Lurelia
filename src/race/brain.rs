@@ -70,8 +70,8 @@ pub struct Brain {
 }
 
 impl Default for Brain {
-    /// What six rounds of three brains bred from the original (notes/done/
-    /// KART_BRAINS.md): it fires back and throws ahead, shields against an
+    /// What six rounds of three brains bred from the original:
+    /// it fires back and throws ahead, shields against an
     /// armed kart behind, drifts the bends as tight for its kart as 1/62 m
     /// is for the plain kart, rides slipstreams, and trusts 12% more grip
     /// and 6% more braking than the style fitted to its kart.

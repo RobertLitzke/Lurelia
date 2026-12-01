@@ -1,0 +1,7 @@
+{
+  "name": "arena_flag",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "News of a flag, in its side's colour. The flag's own sounds are the match's.",
+  "say": {"lane": "banner", "size": 2.0, "hold_s": 2.3, "priority": 4, "expire_s": 3.0, "style": "arena"}
+}

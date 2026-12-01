@@ -1,0 +1,10 @@
+{
+  "name": "race_thump",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "A slam between the player and a rival too small for race_slam or race_slammed: a short kick and a thud, and no words.",
+  "view": {"fov": -0.03, "roll_deg": 0.6, "shake": 0.1, "attack": 0.015, "secs": 0.3},
+  "hush": {"depth": 0.3, "attack": 0.02, "secs": 0.25},
+  "sound": {"chime": "thud", "gain": 0.8, "pitch": 0.7},
+  "rumble": 0.7
+}

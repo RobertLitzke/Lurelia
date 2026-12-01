@@ -1,6 +1,6 @@
 {
   "name": "bb_marsh",
-  "version": 1,
+  "version": 2,
   "introduced_by": "bonebight",
   "notes": "The Lessa's marsh on the north shore of the bay: reed and cattail on hummocks between tidal channels.",
   "rules": {"region": "rivmarsh", "elev": [-1.5, 3], "amphibious": true},
@@ -8,13 +8,20 @@
   "creatures": [
     {"creature": "heron", "count": 3},
     {"creature": "great_egret", "count": 3},
-    {"creature": "mallard", "count": 10},
+    {"creature": "mallard", "count": 18},
     {"creature": "goose", "count": 8},
-    {"creature": "frog", "count": 8},
+    {"creature": "frog", "count": 16},
     {"creature": "dragonfly", "count": 8},
     {"creature": "otter", "count": 2},
     {"creature": "sandhill_crane", "count": 4},
-    {"creature": "swan", "count": 4}
+    {"creature": "swan", "count": 4},
+    {"creature": "bullfrog", "count": 5},
+    {"creature": "toad", "count": 6},
+    {"creature": "nutria", "count": 5},
+    {"creature": "hedgehog", "count": 4},
+    {"creature": "raccoon", "count": 2},
+    {"creature": "kingfisher", "count": 2},
+    {"creature": "pteranodon", "count": 1, "spawn_chance": 0.00025}
   ],
   "like": "kh_marsh"
 }

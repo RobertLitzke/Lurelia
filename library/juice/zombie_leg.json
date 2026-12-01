@@ -1,0 +1,8 @@
+{
+  "name": "zombie_leg",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "A leg begins: where to, and what kind of day it is.",
+  "color": [225, 240, 215],
+  "say": {"lane": "banner", "size": 3.0, "hold_s": 3.6, "priority": 4, "expire_s": 6.0, "style": "horror"}
+}

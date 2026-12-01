@@ -1,0 +1,16 @@
+{
+  "name": "race_alert",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "A rocket, a hit taken: red and trembling.",
+  "face": "race",
+  "fill": [[255, 226, 120], [255, 26, 26]],
+  "outline": [60, 0, 16],
+  "width": 0.08,
+  "shadow": [20, 0, 10],
+  "depth": [0.05, 0.075],
+  "slant": 0.12,
+  "scale": 1.2,
+  "enter": "slam",
+  "idle": "shake"
+}

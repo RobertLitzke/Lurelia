@@ -26,7 +26,7 @@
     {"creature": "mallard", "count": 6},
     {"creature": "trout", "count": 10},
     {"creature": "salmon", "count": 10},
-    {"creature": "black_bear_fisher", "count": 2},
+    {"creature": "bear", "count": 2, "spawn_chance": 0.7},
     {"creature": "spawning_salmon", "count": 12}
   ]
 }

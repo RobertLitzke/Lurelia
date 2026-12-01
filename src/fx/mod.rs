@@ -190,6 +190,8 @@ struct Particle {
     def: u16,
     /// The material whose colour it wears; 0 for its own.
     mat: u8,
+    /// A colour in place of the def's, sRGB (`trickle_in`).
+    color: Option<[u8; 3]>,
     /// Lying on the ground.
     rest: bool,
     seed: u32,
@@ -333,7 +335,7 @@ impl Fx {
                 let (a, r) = (self.roll() * std::f32::consts::TAU, radius * self.roll().sqrt());
                 from += Vec3::new(a.cos() * r, 0.0, a.sin() * r);
             }
-            self.spawn(i, from, dir, mat);
+            self.spawn(i, from, dir, mat, None);
         }
     }
 
@@ -347,6 +349,16 @@ impl Fx {
     /// A steady stream of `name` at `rate` a second, for one step of `dt`:
     /// call every step for as long as it should run.
     pub fn trickle(&mut self, name: &str, at: Vec3, dir: Vec3, mat: u8, rate: f32, dt: f32) {
+        self.stream(name, at, dir, (mat, None), rate, dt);
+    }
+
+    /// `trickle`, in the sRGB colour `color` in place of the effect's own: a
+    /// kart's drift smokes and sparks in the kart's colour.
+    pub fn trickle_in(&mut self, name: &str, at: Vec3, dir: Vec3, color: [u8; 3], rate: f32, dt: f32) {
+        self.stream(name, at, dir, (0, Some(color)), rate, dt);
+    }
+
+    fn stream(&mut self, name: &str, at: Vec3, dir: Vec3, (mat, color): (u8, Option<[u8; 3]>), rate: f32, dt: f32) {
         if !self.on {
             return;
         }
@@ -354,12 +366,12 @@ impl Fx {
         self.owed[i] += rate.max(0.0) * dt;
         while self.owed[i] >= 1.0 {
             self.owed[i] -= 1.0;
-            self.spawn(i, at, dir, mat);
+            self.spawn(i, at, dir, mat, color);
         }
     }
 
     /// One particle of def `i`.
-    fn spawn(&mut self, i: usize, at: Vec3, dir: Vec3, mat: u8) {
+    fn spawn(&mut self, i: usize, at: Vec3, dir: Vec3, mat: u8, color: Option<[u8; 3]>) {
         if self.items.len() >= MAX_PARTICLES {
             return;
         }
@@ -382,6 +394,7 @@ impl Fx {
             spin_rate,
             def: i as u16,
             mat: if d.material { mat } else { 0 },
+            color,
             rest: false,
             seed,
         });
@@ -459,7 +472,7 @@ impl Fx {
                 continue;
             }
             let glow = d.glow.max(0.0);
-            let rgb = d.color.map(srgb_to_linear);
+            let rgb = p.color.unwrap_or(d.color).map(srgb_to_linear);
             let k = if glow > 0.0 { glow } else { 1.0 };
             let g = GpuParticle {
                 pos: [pos.x, pos.y, pos.z, size],

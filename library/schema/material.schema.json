@@ -76,6 +76,64 @@
       ],
       "type": "object"
     },
+    "CastsDef": {
+      "additionalProperties": false,
+      "description": "The light a glowing material throws on its surroundings (`casts`).",
+      "properties": {
+        "always": {
+          "default": false,
+          "description": "It grows or burns by itself, so it stays lit in an empty ruin.",
+          "type": "boolean"
+        },
+        "colour": {
+          "default": null,
+          "description": "Its colour, sRGB bytes; the texture's `base` when left out.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "flicker": {
+          "default": 0.0,
+          "description": "A flame: how much its light wavers, 0 (steady) to 1.",
+          "format": "float",
+          "type": "number"
+        },
+        "gap": {
+          "default": 2.0,
+          "description": "Voxels within this many metres of each other are one light.",
+          "format": "float",
+          "type": "number"
+        },
+        "halo": {
+          "default": 0.0,
+          "description": "A soft halo in the air round it, metres across; 0 for none.",
+          "format": "float",
+          "type": "number"
+        },
+        "reach": {
+          "description": "How far it reaches, metres.",
+          "format": "float",
+          "type": "number"
+        },
+        "strength": {
+          "description": "How bright it is at the light: 1 is about open daylight on a grey day.",
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "reach",
+        "strength"
+      ],
+      "type": "object"
+    },
     "Drift": {
       "anyOf": [
         {
@@ -283,6 +341,17 @@
           "type": "null"
         }
       ]
+    },
+    "casts": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CastsDef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "It lights what is round it after dark, wherever a structure holds it\n(world/glow.rs). `glow` alone only makes the material itself bright."
     },
     "crisp": {
       "default": false,

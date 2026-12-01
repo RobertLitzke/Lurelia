@@ -12,6 +12,7 @@ use super::round::TEAM_INK;
 use super::Shooter;
 use crate::brain::Score;
 use crate::combat::viewmodel;
+use crate::juice::{Pops, Slot as Part};
 use crate::render::hud::Hud;
 use crate::render::ui::{Corner, Side, Tint};
 
@@ -43,20 +44,15 @@ const AMMO: Tint = Tint {
     ink: [1.0, 0.95, 0.9, 0.95],
 };
 
-pub fn draw(sh: &Shooter, hud: &mut Hud, w: f32, h: f32, s: f32) {
+pub fn draw(sh: &Shooter, hud: &mut Hud, pops: &Pops, w: f32, h: f32, s: f32) {
     let line = 10.0 * s;
-    if sh.me.hurt > 0.0 {
-        let a = (sh.me.hurt / crate::brain::HURT_S) * 0.32;
-        hud.rect(0.0, 0.0, w, h, [0.7, 0.05, 0.04, a]);
-    }
     carrying(sh, hud, w, h, s);
-    crosshair(sh, hud, w, h, s);
-    banner(sh, hud, w, h, s);
+    crosshair(sh, hud, pops, w, h, s);
+    pointers(sh, hud, w, h, s);
     standing(sh, hud, w, h, s);
-    alert(sh, hud, w, h, s);
     score(sh, hud, w, h, s);
     if sh.zed.is_some() {
-        zombie_round(sh, hud, w, h, s);
+        zombie_round(sh, hud, pops, w, h, s);
         if !sh.alive() {
             return;
         }
@@ -80,7 +76,7 @@ pub fn draw(sh: &Shooter, hud: &mut Hud, w: f32, h: f32, s: f32) {
 /// Four ticks round a gap that opens with the weapon's spread, and turns
 /// when something was hit. Down a sight it is hairlines across the whole
 /// frame instead, which is the one readout that says the view is narrowed.
-fn crosshair(sh: &Shooter, hud: &mut Hud, w: f32, h: f32, s: f32) {
+fn crosshair(sh: &Shooter, hud: &mut Hud, pops: &Pops, w: f32, h: f32, s: f32) {
     let (cx, cy) = ((w * 0.5).floor(), (h * 0.5).floor());
     if sh.sighted {
         let t = (1.0 * s).max(1.0);
@@ -122,17 +118,18 @@ fn crosshair(sh: &Shooter, hud: &mut Hud, w: f32, h: f32, s: f32) {
     hud.rect(cx + gap, cy - t * 0.5, len, t, c);
     hud.rect(cx - t * 0.5, cy - gap - len, t, len, c);
     hud.rect(cx - t * 0.5, cy + gap, t, len, c);
-    marker(sh, hud, cx, cy, s);
+    marker(sh, hud, pops, cx, cy, s);
 }
 
 /// The hit marker: four diagonal dashes round the crosshair, longer for a
 /// bigger hit and red for a head shot, opening out as they fade. The
-/// killing blow is a bigger, thicker X that holds a moment longer.
-fn marker(sh: &Shooter, hud: &mut Hud, cx: f32, cy: f32, s: f32) {
+/// killing blow is a bigger, thicker X that holds a moment longer. Its pop,
+/// and the colour of a hit on armour, are the juice layer's.
+fn marker(sh: &Shooter, hud: &mut Hud, pops: &Pops, cx: f32, cy: f32, s: f32) {
+    let cross = pops.at(Part::Cross);
     if sh.mark_kill > 0.0 {
         let k = sh.mark_kill / super::KILL_MARK_S;
-        // Pops in large and settles.
-        let pop = 1.0 + 0.5 * (k - 0.7).max(0.0) / 0.3;
+        let pop = cross.scale;
         let c = [1.0, 0.3, 0.2, 0.25 + 0.75 * k];
         diagonals(hud, cx, cy, 7.0 * s * pop, 17.0 * s * pop, 2.2 * s, c);
         diagonals(hud, cx, cy, 8.0 * s * pop, 15.0 * s * pop, 1.0 * s, [1.0, 1.0, 1.0, k]);
@@ -145,8 +142,8 @@ fn marker(sh: &Shooter, hud: &mut Hud, cx: f32, cy: f32, s: f32) {
     let size = sh.mark_size.clamp(0.25, 1.0);
     let open = (1.0 - k) * 3.0 * s;
     let inner = 6.0 * s + open;
-    let outer = inner + (4.0 + 8.0 * size) * s;
-    let c = if sh.mark_head { [1.0, 0.25, 0.2, k] } else { [1.0, 1.0, 1.0, 0.9 * k] };
+    let outer = inner + (4.0 + 8.0 * size) * s * cross.scale;
+    let c = cross.over(if sh.mark_head { [1.0, 0.25, 0.2, k] } else { [1.0, 1.0, 1.0, 0.9 * k] });
     diagonals(hud, cx, cy, inner, outer, (1.0 + 0.8 * size) * s, c);
 }
 
@@ -166,32 +163,46 @@ fn diagonals(hud: &mut Hud, cx: f32, cy: f32, inner: f32, outer: f32, t: f32, c:
     }
 }
 
-/// The kill banner, a third of the way down the screen so it stays clear of
-/// the crosshair: who you killed, popping in large and settling, with the
-/// streak under it from the second kill on. Gone in `BANNER_S`.
-fn banner(sh: &Shooter, hud: &mut Hud, w: f32, h: f32, s: f32) {
-    let Some((name, streak, age)) = &sh.banner else { return };
-    let age = *age;
-    let fade = ((super::BANNER_S - age) / 0.4).clamp(0.0, 1.0);
-    let pop = 1.0 + 0.4 * (1.0 - age / 0.12).max(0.0);
-    let cx = (w * 0.5).floor();
-    let y = (h * 0.30).floor();
-    let msg = format!("KILLED {name}");
-    let k = s * 1.8 * pop;
-    let wm = Hud::text_width(&msg, k);
-    hud.label(cx - wm * 0.5 + s, y + s, k, [0.0, 0.0, 0.0, 0.5 * fade], &msg);
-    hud.label(cx - wm * 0.5, y, k, [1.0, 0.86, 0.42, fade], &msg);
-    let tag = match streak {
-        0 | 1 => return,
-        2 => "DOUBLE KILL",
-        3 => "TRIPLE KILL",
-        _ => "MULTI KILL",
-    };
-    let k = s * 1.2 * pop;
-    let wt = Hud::text_width(tag, k);
-    let ty = y + 26.0 * s;
-    hud.label(cx - wt * 0.5 + s, ty + s, k, [0.0, 0.0, 0.0, 0.5 * fade], tag);
-    hud.label(cx - wt * 0.5, ty, k, [1.0, 0.55, 0.3, fade], tag);
+/// A short arc round the crosshair toward each thing the player should know
+/// the way to: what is hurting them, a horde setting off, a teammate gone
+/// down. Far enough out to leave the crosshair clear. One with nowhere to
+/// point is four of them.
+fn pointers(sh: &Shooter, hud: &mut Hud, w: f32, h: f32, s: f32) {
+    const HALF: f32 = 0.2;
+    // Down, there is nowhere to turn, and what killed them is said.
+    if !sh.alive() {
+        return;
+    }
+    let (cx, cy) = (w * 0.5, h * 0.5);
+    // Inside the lines of words over it (juice/announce.rs), which would
+    // hide one pointing straight ahead.
+    let r = h * 0.15;
+    let t = (2.6 * s).max(2.0);
+    let (me, yaw) = sh.me_at;
+    let (sn, cs) = yaw.sin_cos();
+    let steps = (r * HALF * 2.0 / (t * 0.8)).ceil().max(3.0) as i32;
+    for p in &sh.feats.pointers {
+        let (life, [red, green, blue]) = p.about.look();
+        let a = ((life - p.age) / (life * 0.5)).min(1.0) * 0.85;
+        // Round from straight ahead, to the right.
+        let ways = match p.from {
+            Some(at) => {
+                let d = at - me;
+                let (right, ahead) = (d.x * cs - d.z * sn, -d.x * sn - d.z * cs);
+                vec![right.atan2(ahead)]
+            }
+            None => (0..4).map(|k| k as f32 * std::f32::consts::FRAC_PI_2).collect(),
+        };
+        for way in ways {
+            for k in 0..=steps {
+                let off = (k as f32 / steps as f32 * 2.0 - 1.0) * HALF;
+                let (x, y) = (way + off).sin_cos();
+                // Thickest in the middle.
+                let thick = t * (1.5 - 0.9 * (off / HALF).abs());
+                hud.rect(cx + x * r - thick * 0.5, cy - y * r - thick * 0.5, thick, thick, [red, green, blue, a]);
+            }
+        }
+    }
 }
 
 /// Health and armour, bottom left: the armour's bar lowest, then the health
@@ -291,25 +302,6 @@ fn score(sh: &Shooter, hud: &mut Hud, w: f32, h: f32, s: f32) {
     }
 }
 
-/// How long an alert is up, seconds.
-pub(crate) const ALERT_S: f32 = 2.6;
-
-/// The newest flag alert, across the top of the screen in the colour of the
-/// side it is about: YOUR FLAG HAS BEEN TAKEN and the rest (`Shooter::heard_flag`).
-fn alert(sh: &Shooter, hud: &mut Hud, w: f32, h: f32, s: f32) {
-    let Some((msg, ink, age)) = sh.alerts.last() else { return };
-    if *age > ALERT_S {
-        return;
-    }
-    let fade = ((ALERT_S - age) / 0.5).clamp(0.0, 1.0);
-    let pop = 1.0 + 0.3 * (1.0 - age / 0.15).max(0.0);
-    let k = s * 2.0 * pop;
-    let wm = Hud::text_width(msg, k);
-    let (cx, y) = ((w * 0.5).floor(), (h * 0.17).floor());
-    hud.label(cx - wm * 0.5 + s, y + s, k, [0.0, 0.0, 0.0, 0.55 * fade], msg);
-    hud.label(cx - wm * 0.5, y, k, [ink[0], ink[1], ink[2], fade], msg);
-}
-
 /// Top middle, always up in a team match: each side's score and, in capture
 /// the flag, where each flag is, with the clock between them.
 fn standing(sh: &Shooter, hud: &mut Hud, w: f32, _h: f32, s: f32) {
@@ -369,7 +361,7 @@ fn carrying(sh: &Shooter, hud: &mut Hud, w: f32, h: f32, s: f32) {
 
 /// The zombie round's readouts: the way to the refuge, the party, the time,
 /// and across the middle how it ended.
-fn zombie_round(sh: &Shooter, hud: &mut Hud, w: f32, h: f32, s: f32) {
+fn zombie_round(sh: &Shooter, hud: &mut Hud, pops: &Pops, w: f32, h: f32, s: f32) {
     let Some(z) = sh.zed.as_ref() else { return };
     let (up, of) = z.standing(sh);
     let clock = format!("{}:{:02}", (z.clock / 60.0) as u32, (z.clock % 60.0) as u32);
@@ -398,7 +390,7 @@ fn zombie_round(sh: &Shooter, hud: &mut Hud, w: f32, h: f32, s: f32) {
         hud.label(cx - wt * 0.5, y, *k, *ink, text);
         y += 10.0 * k + 4.0 * s;
     }
-    let Some((how, _)) = z.over else { return };
+    let Some((how, since)) = z.over else { return };
     let (msg, tint) = match how {
         super::zombies::Outcome::Made => ("YOU MADE IT", [0.7, 1.0, 0.75, 0.95]),
         super::zombies::Outcome::Lost => ("THE DEAD GOT YOU", [1.0, 0.86, 0.8, 0.95]),
@@ -425,6 +417,10 @@ fn zombie_round(sh: &Shooter, hud: &mut Hud, w: f32, h: f32, s: f32) {
     }
     lines.push("ENTER FOR ANOTHER GO".to_string());
     for (k, l) in lines.iter().enumerate() {
+        // One by one, all of them up before Enter is taken.
+        if pops.reveal && since < 0.3 + 0.3 * k as f32 {
+            continue;
+        }
         let wl = Hud::text_width(l, s);
         hud.label(cx - wl * 0.5, cy - line * (2.5 - 1.4 * k as f32), s, [1.0, 0.95, 0.9, 0.85], l);
     }

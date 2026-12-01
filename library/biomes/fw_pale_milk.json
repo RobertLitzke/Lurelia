@@ -1,0 +1,12 @@
+{
+  "name": "fw_pale_milk",
+  "version": 1,
+  "introduced_by": "bonebight",
+  "notes": "The edge of the stained water round Calypso, thinning from milk back to the sea's own green.",
+  "habitat": "kelp_forest",
+  "priority": 25,
+  "rules": {"underwater": true, "strange": [0.8, 1.0]},
+  "map_color": [158, 172, 184],
+  "water": {"shallow": [158, 172, 184], "deep": [88, 106, 128]},
+  "like": "fw_pale"
+}

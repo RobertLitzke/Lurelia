@@ -20,6 +20,17 @@
             }
           ],
           "description": "Which of the creature's coats turn up here (see `MorphPick`): the glass\ncountry's elk pale, the faerie wood's herons recoloured."
+        },
+        "spawn_chance": {
+          "default": null,
+          "description": "How readily a missing one turns up in this biome, in place of the\ncreature's own `behaviour.spawn_chance`: the chance each half-second\ncheck. 0.00025 is one in about half an hour, so an animal common in\none biome can be very rare in another. Herds and hunters kept as\nrecords (creatures/roster.rs) take no notice of either: give those a\nlow `count`.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
         }
       },
       "required": [

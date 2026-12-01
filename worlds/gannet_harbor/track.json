@@ -6,7 +6,7 @@
  "length": 1337.22,
  "mats": {
   "road": "granite_setts",
-  "kerb": "granite",
+  "kerb": "granite_kerb",
   "wall": "granite",
   "deck": "weathered_planks",
   "pad": "boost_pad",

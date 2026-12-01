@@ -149,7 +149,7 @@ fn kart_lab() {
         for i in 0..n {
             for j in i + 1..n {
                 let (a, b) = cars.split_at_mut(j);
-                if meet(&mut a[i], &mut b[0], Some(&store)) > 1.0 {
+                if meet(&mut a[i], &mut b[0], Some(&store)).hard > 1.0 {
                     contacts += 1;
                 }
             }

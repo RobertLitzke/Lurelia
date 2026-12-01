@@ -161,5 +161,6 @@
     {"op": "cylinder", "base": [16, 73, 16], "radius": 2, "height": 1, "mat": "dark", "part": "metal"},
     {"op": "cylinder", "base": [16, 74, 16], "radius": 1.2, "height": 1, "mat": "dark", "part": "metal"},
     {"op": "cylinder", "base": [16, 75, 16], "radius": 0.5, "height": 3, "mat": "dark", "part": "metal"}
-  ]
+  ],
+  "beacon": {"at": [16.5, 63.5, 16.5], "colour": [255, 236, 196], "reach": 220, "period_s": 12, "beams": 1, "dip": 0.06}
 }

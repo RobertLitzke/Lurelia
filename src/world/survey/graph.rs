@@ -1,4 +1,4 @@
-//! The survey's graph (notes/WORLD_SURVEY_PLAN.md, S3-S5): zones, anchors and
+//! The survey's graph: zones, anchors and
 //! the links between them, found on the static grids after they are
 //! measured, and kept in survey.bin with them.
 //!

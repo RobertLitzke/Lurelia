@@ -1,4 +1,4 @@
-//! The live grid (notes/WORLD_SURVEY_PLAN.md, S2; beside the static survey
+//! The live grid (beside the static survey
 //! in world/survey, kept out of its module so editing this file leaves the
 //! shipped survey files current): what is happening on the
 //! land now, on an 8 m grid that changes every few seconds. Threat, noise

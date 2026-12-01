@@ -1,0 +1,9 @@
+{
+  "name": "zombie_feat",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "Several down to one blast, or a party member saved.",
+  "color": [255, 205, 110],
+  "say": {"size": 1.9, "hold_s": 1.6, "priority": 2, "expire_s": 1.5, "style": "horror_safe"},
+  "sound": {"chime": "up", "gain": 0.4, "pitch": 0.9}
+}

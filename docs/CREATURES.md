@@ -300,7 +300,17 @@ from the voxels under the surface rather than the height map, which holds the la
 | water_snake | anaconda | subspecies (jade shallows, cenote) | nearly three times the size, darker, rare (`spawn_chance` 0.15) |
 | rattlesnake | garter_snake | subspecies (meadows, forest, river banks) | half the size, olive, quick to leave, no rattle |
 
-The black bear and the humpback are rare through `spawn_chance` (0.00133 and 0.0008 per
+A biome's entry can set its own `spawn_chance`, used there in place of the creature's, so one
+animal can be common in one biome and very rare in another: the pteranodon flocks in
+Saurischia, and turns up in Bonebight's marsh about once in half an hour
+(`{"creature": "pteranodon", "count": 1, "spawn_chance": 0.00025}`). Bears are common on the two salmon
+runs (0.7), the great horned owl a rare visitor to city woods, prairie and levee (0.0008), and whales more frequent in Kaldvik's
+fjord (0.004). The average wait is 0.5 / chance seconds, so even 0.1 is only 5 s; for 5 to
+30 minutes use 0.0017 to 0.0003. Don't add a copy of a creature to make it rarer or
+commoner somewhere. Herds and hunters kept as records (`roster.rs`) are
+seeded over the whole map from `count` and take no notice of either chance.
+
+By default, the black bear and the humpback are rare through `spawn_chance` (0.00133 and 0.0008 per
 half-second check while a biome round you wants one): on paper a bear every 6 minutes in its
 biome and a whale every 10 near deep water, and either stays until it is 130 m (bear) or 260 m
 (whale) away and out of view. In practice a bear is rarer than the paper rate: half an hour of `--tour 1800`
@@ -484,7 +494,7 @@ library loads, ignoring a tail tip or claw only a voxel or two across.
 
 ## Where a herd goes
 
-In a world with a survey (notes/WORLD_SURVEY_PLAN.md), every prey herd (a walking group whose
+In a world with a survey, every prey herd (a walking group whose
 species hunts nothing) has a trip, worked out every 2 s in `creatures/roam.rs`:
 
 - The need, in order: away from where it last bolted (for a minute), water at the ends of the
@@ -1035,7 +1045,7 @@ the tick (2.7 -> 3.0 ms) and 0.02 ms of creature drawing on the GPU, on an RTX 3
 Every creature is modelled at the same detail for its size, then baked into two decimated
 triangle meshes that are what the game draws. The rule and the steps below apply to a new
 creature and to migrating an old one; Kitehold's animals were the first done this way
-(2026-11-23). Backlog #476 has the measurements behind it.
+(2026-11-23).
 
 ### The voxel rule
 
@@ -1216,6 +1226,8 @@ once in Rust under `src/creatures/display/`, and a species opts in from its entr
   mid-shove, 1 the usual nerves.
 - `on_approach`: started by the player coming within the kind's `near` param, in place
   of `rate`. `threat` is by default; the others aren't.
+- `food`: what it carries while it runs (below). With the param `"local": 1` (`fish` only), it
+  starts only where a biome within 40 m lists that food: bears fish on the salmon runs and nowhere else.
 - `params`: numbers the kind reads; each file's header lists them. Give a number, or
   `[low, high]` for a random pick. A few take a word (`call`'s `posture`, `threat`'s
   `style`).
@@ -1327,7 +1339,7 @@ say its food is held (`held`): a display entry's `food` names a collectible or c
 (`acorn`, `herring`, `lobster`, `lizard`), and while `held` entities.rs draws that model
 across the mouth, at the front of the jaw or head bone's hull, no taller than a third of
 the creature, a rigged one in its rest pose. worldload.rs builds the food's model in every
-world that has the creature (`used_entries`). `cache`, `wash` (while the paws are at the
+world that has the creature (`used_entries`), except for a display with `"local": 1`. `cache`, `wash` (while the paws are at the
 mouth), `plunge` and `courtship` hold it.
 
 `display::apply` lays the `Overlay` over the composed pose by bone role: head pitch and turn,
@@ -1405,7 +1417,8 @@ watching the creatures, so no mover knows about sound.
   names `hours`, and not running, and is quiet in heavy rain unless `"rain": true`. A song's
   timer runs up to four times faster around sunrise, which is the dawn chorus.
 - `boost` raises a marquee call, in dB. `chorus` is the chance each other of its species
-  within `chorus_m` (300 m) answers a second or a few later; answers don't set off more.
+  within `chorus_m` (300 m) answers a second or a few later, if its own sex and age allow the call (cow elk don't
+  bugle back); answers don't set off more.
 - At most 12 calls sound at once and 4 of any one species (6 counting answers), and an animal
   makes one call at a time. Each call follows its animal while it sounds.
 

@@ -16,7 +16,7 @@
 //!   on what it hits or once it is past the course's edge.
 //! - Goo: the goo gun's grown glob, dropped behind; it goes off under the
 //!   next kart and spins it.
-//! - Block: the bore's block of spoil, dropped behind; a kart that runs into
+//! - Block: the bore's block of spoil, in its kart's colour, dropped behind; a kart that runs into
 //!   it breaks it, takes damage, loses 15% of its speed and is held to 60%
 //!   of its top speed for a second and a half.
 //! - Disc: the skipjack's disc, up the road; it bounces at the edge of the
@@ -25,10 +25,12 @@
 //!
 //! Items stand on the road in rows across it (`ItemBox`), each a pickup you
 //! can see before you reach it, drawn as the shooter's ammunition for it:
-//! steer for the one you want. Which item stands where is fixed by the row
-//! and the place in it, nothing random, the same whatever your place (no
-//! rubber banding). A kart already carrying something drives through an
-//! item without taking it; a wrench mends a damaged kart at once.
+//! steer for the one you want. Which item stands where is random, rolled
+//! again each time a taken one comes back. Its odds go by the race place of
+//! the next kart to reach it (`Item::odds`): better items for karts further
+//! back, but any item can come up for anyone. A kart already carrying
+//! something drives through an item without taking it; a wrench mends a
+//! damaged kart at once.
 //!
 //! Hits do damage (`Harm::damage`): a share of the kart's speed it loses
 //! until the race ends, up to `ItemRules::damage_max`, about 2% for a rocket. The numbers
@@ -40,6 +42,7 @@ use crate::combat::{Combat, Hit, Hitbox, Scene};
 use crate::library::{FireDef, Library};
 use crate::world::fields::ItemRow;
 use crate::vehicle::bot::Track;
+use crate::vehicle::draw::KART_BLOCKS;
 use glam::{Vec2, Vec3};
 
 /// What a kart can hold.
@@ -59,7 +62,6 @@ pub enum Item {
 }
 
 impl Item {
-    #[cfg(test)]
     pub const ALL: [Item; 9] = [Item::Gun, Item::Rocket, Item::Goo, Item::Block, Item::Disc, Item::Boost, Item::Shield, Item::Overdrive, Item::Repair];
     /// The weapons, in the order the digits pick them with `KART_ARMS=all`.
     pub const WEAPONS: [Item; 5] = [Item::Gun, Item::Rocket, Item::Goo, Item::Block, Item::Disc];
@@ -78,6 +80,40 @@ impl Item {
             "repair" => Item::Repair,
             _ => return None,
         })
+    }
+
+    /// How often a pickup comes up as this when the next kart to reach it
+    /// leads the race, and when it is last: shares out of 100. A kart
+    /// between the two gets odds between them. Never 0, so nothing is sure.
+    fn odds(self) -> (f32, f32) {
+        match self {
+            Item::Gun => (14.0, 10.0),
+            Item::Goo => (14.0, 5.0),
+            Item::Block => (14.0, 4.0),
+            Item::Disc => (14.0, 10.0),
+            Item::Repair => (10.0, 5.0),
+            Item::Shield => (11.0, 12.0),
+            Item::Rocket => (9.0, 18.0),
+            Item::Boost => (9.0, 18.0),
+            Item::Overdrive => (5.0, 18.0),
+        }
+    }
+
+    /// The item a pickup comes up as for a kart `back` of the way down the
+    /// field (0 leading, 1 last); `roll` is 0 to 1, even.
+    fn rolled(back: f32, roll: f32) -> Item {
+        let odds = |i: Item| {
+            let (lead, last) = i.odds();
+            lead + (last - lead) * back.clamp(0.0, 1.0)
+        };
+        let mut at = roll * Item::ALL.iter().map(|&i| odds(i)).sum::<f32>();
+        for i in Item::ALL {
+            at -= odds(i);
+            if at < 0.0 {
+                return i;
+            }
+        }
+        Item::Gun
     }
 
     pub fn name(self) -> &'static str {
@@ -134,10 +170,6 @@ pub enum Slot {
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ItemRules {
-    /// The pickups along the rows a track doesn't fill itself, in order:
-    /// each row takes the next ones, so the rows differ and every item
-    /// comes round.
-    pub cycle: Vec<Item>,
     /// Seconds a taken pickup takes to come back.
     pub pickup_back_s: f32,
     /// What one pickup gives: rounds of the gun, blocks, discs. The rest
@@ -166,7 +198,8 @@ pub struct ItemRules {
     pub block_hop: f32,
     pub block_slow_s: f32,
     pub block_slow_top: f32,
-    /// Seconds of shield (it turns every hit), of overdrive, of the BOOST
+    /// Seconds of shield (it turns every hit, and animals don't slow the
+    /// kart), of overdrive, of the BOOST
     /// item and of a boost pad. Overdrive raises top speed by
     /// `overdrive_top` and pushes toward it at `overdrive_push` m/s².
     pub shield_s: f32,
@@ -202,10 +235,8 @@ pub struct ItemRules {
 
 impl Default for ItemRules {
     fn default() -> ItemRules {
-        use Item::*;
         ItemRules {
-            cycle: vec![Gun, Rocket, Boost, Repair, Goo, Disc, Shield, Gun, Block, Rocket, Boost, Repair, Disc, Overdrive, Goo, Shield],
-            pickup_back_s: 3.0,
+            pickup_back_s: 2.4,
             gun_rounds: 45,
             blocks: 2,
             discs: 3,
@@ -215,7 +246,7 @@ impl Default for ItemRules {
             slow_per_hit: 0.4,
             spin_s: 0.9,
             spin_grace_s: 1.5,
-            spin_keep: 0.35,
+            spin_keep: 0.5,
             knock_max: 6.0,
             block_keep: 0.85,
             block_hop: 1.2,
@@ -225,8 +256,8 @@ impl Default for ItemRules {
             overdrive_s: 6.0,
             overdrive_top: 1.15,
             overdrive_push: 8.0,
-            boost_s: 2.0,
-            pad_s: 2.4,
+            boost_s: 2.4,
+            pad_s: 2.88,
             pad_kick: 2.0,
             small_boost_s: 1.2,
             small_boost_refill_s: 8.0,
@@ -376,12 +407,14 @@ impl Harm {
     }
 }
 
-/// One pickup of a row across the road: where it stands, what it is, and
-/// seconds until a taken one is back.
+/// One pickup of a row across the road: where it stands, what it is,
+/// whether the track names it (so it is never rolled), and seconds until a
+/// taken one is back.
 #[derive(Clone, Debug)]
 pub struct ItemBox {
     pub at: Vec3,
     pub item: Item,
+    fixed: bool,
     pub back: f32,
 }
 
@@ -512,21 +545,23 @@ impl Arms {
     pub fn new(lib: &Library, track: &Track, rows: &[ItemRow], rules: ItemRules) -> Arms {
         let all = std::env::var("KART_ARMS").is_ok_and(|v| v == "all");
         // KART_ARMS=off races with no boxes: a clean race, for timing.
-        let boxes = if std::env::var("KART_ARMS").is_ok_and(|v| v == "off") { Vec::new() } else { place_boxes(track, rows, &rules.cycle) };
-        Arms::with(fires(lib, &rules), boxes, all, rules)
+        let boxes = if std::env::var("KART_ARMS").is_ok_and(|v| v == "off") { Vec::new() } else { place_boxes(track, rows) };
+        // Each kart's blocks in its own colour, so you can see whose they are
+        // and tell them from the road and the goo.
+        let mats = KART_BLOCKS.iter().map(|n| lib.material(n).unwrap_or(crate::world::material::STONE)).collect();
+        Arms::with(fires(lib, &rules), boxes, mats, all, rules)
     }
 
     /// These weapons and boxes as a new race has them: nothing fired or
-    /// lying on the road, and every box standing.
+    /// lying on the road, and every box standing (`deal` rolls them).
     pub fn fresh(&self) -> Arms {
         let boxes = self.boxes.iter().map(|b| ItemBox { back: 0.0, ..b.clone() }).collect();
-        Arms::with(self.fires.clone(), boxes, self.all, self.rules.clone())
+        Arms::with(self.fires.clone(), boxes, self.combat.spoil_by.clone(), self.all, self.rules.clone())
     }
 
-    fn with(fires: Vec<FireDef>, boxes: Vec<ItemBox>, all: bool, rules: ItemRules) -> Arms {
+    fn with(fires: Vec<FireDef>, boxes: Vec<ItemBox>, block_mats: Vec<u8>, all: bool, rules: ItemRules) -> Arms {
         let mut combat = Combat::new(0x6b61_7274);
-        // Spoil lands as plain stone: easy to tell from the road and the goo.
-        combat.spoil_mat = crate::world::material::STONE;
+        combat.spoil_by = block_mats;
         Arms {
             combat,
             fires,
@@ -541,6 +576,15 @@ impl Arms {
             seed: 0x51ed,
             all,
             rules,
+        }
+    }
+
+    /// Roll every pickup for a new race, whose every roll follows from
+    /// `seed`. Nobody has earned a place yet, so at middling odds.
+    pub fn deal(&mut self, seed: u32) {
+        self.seed = crate::world::noise::hash32(seed);
+        for i in 0..self.boxes.len() {
+            self.reroll(i, 0.5);
         }
     }
 
@@ -571,23 +615,45 @@ impl Arms {
         }
     }
 
+    /// The next random number, 0 up to 65535.
+    fn random(&mut self) -> u32 {
+        self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        self.seed >> 16
+    }
+
     /// A weapon at random, evenly (`KART_ARMS=all`).
     pub fn roll_weapon(&mut self) -> Item {
-        self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        Item::WEAPONS[(self.seed >> 16) as usize % Item::WEAPONS.len()]
+        Item::WEAPONS[self.random() as usize % Item::WEAPONS.len()]
+    }
+
+    /// Roll what pickup `i` is, for a kart `back` of the way down the field
+    /// (`Item::rolled`), unless the track names it.
+    fn reroll(&mut self, i: usize, back: f32) {
+        let roll = self.random() as f32 / 65536.0;
+        let b = &mut self.boxes[i];
+        if !b.fixed {
+            b.item = Item::rolled(back, roll);
+        }
     }
 
     /// Seconds pass for the pickups; each kart (by pose) that takes one this
     /// step, and what. `wants` says whether a kart has a use for an item: a
-    /// pickup a kart can't use stays standing for the next.
-    pub fn boxes_taken(&mut self, dt: f32, wants: impl Fn(usize, Item) -> bool) -> Vec<(usize, Item)> {
+    /// pickup a kart can't use stays standing for the next. One that comes
+    /// back is rolled for a kart `next(i)` of the way down the field, the
+    /// place of the next kart to reach pickup `i`.
+    pub fn boxes_taken(&mut self, dt: f32, wants: impl Fn(usize, Item) -> bool, next: impl Fn(usize) -> f32) -> Vec<(usize, Item)> {
         let mut took: Vec<(usize, Item)> = Vec::new();
         let back = self.rules.pickup_back_s;
-        for b in &mut self.boxes {
-            b.back = (b.back - dt).max(0.0);
-            if b.back > 0.0 {
+        for i in 0..self.boxes.len() {
+            let was = self.boxes[i].back;
+            self.boxes[i].back = (was - dt).max(0.0);
+            if self.boxes[i].back > 0.0 {
                 continue;
             }
+            if was > 0.0 {
+                self.reroll(i, next(i));
+            }
+            let b = &mut self.boxes[i];
             let near = |p: &Pose| p.on && Vec2::new(p.pos.x - b.at.x, p.pos.z - b.at.z).length() < BOX_REACH && (p.pos.y - b.at.y).abs() < 2.0;
             if let Some(k) = self.poses.iter().enumerate().position(|(k, p)| near(p) && !took.iter().any(|(j, _)| *j == k) && wants(k, b.item)) {
                 b.back = back;
@@ -657,7 +723,7 @@ impl Arms {
         // What landed, blocks of spoil kept track of. A new race wipes it all
         // with the rest of what the race did to the world (`Race::clean_world`).
         for (v, m) in self.combat.take_edits() {
-            if m == crate::world::material::STONE {
+            if self.combat.spoil_by.contains(&m) {
                 let at = (Vec3::new(v[0] as f32, v[1] as f32, v[2] as f32) + 0.5) * crate::world::gen::VOXEL;
                 match self.blocks.iter_mut().find(|b| b.at.distance(at) < 1.0) {
                     Some(b) => b.voxels.push(v),
@@ -765,10 +831,10 @@ fn fires(lib: &Library, r: &ItemRules) -> Vec<FireDef> {
 }
 
 /// The rows of boxes: where the track puts them (`rows`), each of the kinds
-/// it names from the left and `cycle` for the rest; or, for a track that
-/// names none, on the straights, 80 m or more past the line, at least 200 m
-/// apart, up to three a lap, each four across the road.
-fn place_boxes(track: &Track, rows: &[ItemRow], cycle: &[Item]) -> Vec<ItemBox> {
+/// it names from the left and the rest random (`Arms::deal`); or,
+/// for a track with no rows, on the straights, 80 m or more past the line,
+/// at least 200 m apart, up to three a lap, each four across the road.
+fn place_boxes(track: &Track, rows: &[ItemRow]) -> Vec<ItemBox> {
     let len = track.length;
     let rows: Vec<(f32, u32, Vec<Option<Item>>)> = if rows.is_empty() {
         let mut at: Vec<f32> = Vec::new();
@@ -788,7 +854,6 @@ fn place_boxes(track: &Track, rows: &[ItemRow], cycle: &[Item]) -> Vec<ItemBox> 
         rows.iter().map(|r| (r.s, r.across.clamp(1, 8), r.kinds.iter().map(|k| Item::named(k)).collect())).collect()
     };
     let mut out = Vec::new();
-    let mut next = 0;
     for (s, across, kinds) in rows {
         let (p, d) = track.at(s);
         let right = Vec2::new(-d.y, d.x);
@@ -798,15 +863,8 @@ fn place_boxes(track: &Track, rows: &[ItemRow], cycle: &[Item]) -> Vec<ItemBox> 
             // Spread over the middle of the road, clear of the kerbs.
             let off = (k as f32 - (across - 1) as f32 * 0.5) * (width * 0.8 / across as f32);
             let q = p + right * off;
-            let item = match kinds.get(k as usize).copied().flatten() {
-                Some(item) => item,
-                None if cycle.is_empty() => continue,
-                None => {
-                    next += 1;
-                    cycle[(next - 1) % cycle.len()]
-                }
-            };
-            out.push(ItemBox { at: Vec3::new(q.x, y, q.y), item, back: 0.0 });
+            let named = kinds.get(k as usize).copied().flatten();
+            out.push(ItemBox { at: Vec3::new(q.x, y, q.y), item: named.unwrap_or(Item::Gun), fixed: named.is_some(), back: 0.0 });
         }
     }
     out
@@ -996,16 +1054,57 @@ mod tests {
         assert!((h.damage - (r().damage_max - r().repair)).abs() < 1e-6);
     }
 
-    /// The pickups along the rows are fixed and every item comes round, in
-    /// the race game's file as in the default.
+    /// The race game's file has an items block, and it loads.
     #[test]
-    fn every_item_stands_somewhere_in_the_rows() {
-        let file = crate::games::get("race").and_then(|g| g.items.clone()).expect("race.json has an items block");
-        for rules in [r(), file] {
-            for i in Item::ALL {
-                assert!(rules.cycle.contains(&i), "{i:?} never stands in a row");
+    fn the_race_file_has_its_items() {
+        assert!(crate::games::get("race").is_some_and(|g| g.items.is_some()));
+    }
+
+    /// Any item can come up for any place, and the further back the kart,
+    /// the likelier the good ones.
+    #[test]
+    fn karts_further_back_get_better_items() {
+        let count = |back: f32| {
+            let mut n = [0; Item::ALL.len()];
+            for k in 0..1000 {
+                let item = Item::rolled(back, k as f32 / 1000.0);
+                n[Item::ALL.iter().position(|&i| i == item).unwrap()] += 1;
             }
+            n
+        };
+        let good = |n: &[i32]| -> i32 { Item::ALL.iter().zip(n).filter(|(i, _)| matches!(i, Item::Rocket | Item::Boost | Item::Overdrive)).map(|(_, c)| c).sum() };
+        let (lead, mid, last) = (count(0.0), count(0.5), count(1.0));
+        for n in [&lead, &mid, &last] {
+            assert!(n.iter().all(|&c| c > 0), "an item never comes up: {n:?}");
         }
+        assert!(good(&lead) < good(&mid) && good(&mid) < good(&last));
+    }
+
+    /// A taken pickup is rolled when it comes back, for the kart it is told
+    /// is next, and not before; one the track names stays as it is.
+    #[test]
+    fn a_pickup_is_rolled_as_it_comes_back() {
+        let (lib, _) = Library::load(&crate::library::data_root());
+        let spot = |x: f32, fixed: bool| ItemBox { at: Vec3::new(x, 0.0, 0.0), item: Item::Goo, fixed, back: 0.0 };
+        let mut arms = Arms::with(fires(&lib, &r()), vec![spot(0.0, false), spot(100.0, true)], Vec::new(), false, r());
+        let asked = std::cell::RefCell::new(Vec::new());
+        let mut seen = Vec::new();
+        for _ in 0..200 {
+            arms.poses = vec![Pose { on: true, ..Default::default() }, Pose { pos: Vec3::new(100.0, 0.0, 0.0), on: true, ..Default::default() }];
+            let next = |i: usize| {
+                asked.borrow_mut().push(i);
+                1.0
+            };
+            let took = arms.boxes_taken(0.1, |_, _| true, next);
+            assert_eq!(took.len(), 2);
+            assert_eq!(took[1].1, Item::Goo, "the named pickup was rolled");
+            seen.push(took[0].1);
+            assert_eq!(asked.borrow().len(), 2 * (seen.len() - 1), "rolled while standing");
+            // Nobody near until just before they are back.
+            arms.poses.clear();
+            arms.boxes_taken(r().pickup_back_s - 0.05, |_, _| true, |_| panic!("rolled before it was back"));
+        }
+        assert!(seen.iter().any(|i| *i != seen[0]), "always the same item");
     }
 
     /// Light hits slow a kart, and enough of them close together spin it.

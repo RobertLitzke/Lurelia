@@ -1,0 +1,7 @@
+{
+  "name": "race_lap",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "A lap begun, with the time of the last. The race sounds its own chime.",
+  "say": {"lane": "banner", "size": 2.6, "hold_s": 2.0, "priority": 3, "style": "race"}
+}

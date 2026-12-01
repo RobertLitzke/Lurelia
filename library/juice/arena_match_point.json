@@ -1,0 +1,10 @@
+{
+  "name": "arena_match_point",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "One more wins it.",
+  "color": [255, 120, 80],
+  "say": {"lane": "banner", "size": 2.8, "hold_s": 2.0, "priority": 3, "expire_s": 3.0, "style": "arena_alert"},
+  "tint": {"alpha": 0.16, "secs": 0.7},
+  "sound": {"chime": "warn", "gain": 0.5}
+}

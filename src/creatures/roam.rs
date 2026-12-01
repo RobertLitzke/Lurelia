@@ -1,5 +1,5 @@
 //! Herds going somewhere: the first reader of the world survey's graph
-//! (notes/WORLD_SURVEY_PLAN.md) and of the live grid.
+//! and of the live grid.
 //!
 //! Every couple of seconds each prey herd (a walking group whose species
 //! hunts nothing) is given a trip: what it needs now, the survey anchor that

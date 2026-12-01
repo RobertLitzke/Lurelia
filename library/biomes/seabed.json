@@ -13,7 +13,7 @@
   "creatures": [
     {"creature": "herring", "count": 33},
     {"creature": "humpback", "count": 1.1},
-    {"creature": "manta_ray", "count": 1.1},
+    {"creature": "manta_ray", "count": 1.1, "spawn_chance": 0.0008},
     {"creature": "harbor_seal", "count": 1.1},
     {"creature": "sea_turtle", "count": 1.1},
     {"creature": "moon_jelly", "count": 6.6},

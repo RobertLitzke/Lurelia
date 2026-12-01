@@ -1,0 +1,10 @@
+{
+  "name": "zombie_refuge",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "Into a refuge. While the player is there the view is warmer and everything is quieter.",
+  "color": [255, 205, 130],
+  "say": {"lane": "banner", "size": 3.0, "hold_s": 3.6, "priority": 6, "expire_s": 6.0, "style": "horror_safe"},
+  "tint": {"alpha": 0.25, "attack": 0.4, "secs": 2.2},
+  "sound": {"chime": "up", "gain": 0.4, "pitch": 0.75}
+}

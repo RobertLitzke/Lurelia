@@ -1,0 +1,12 @@
+{
+  "name": "race_shield_hit",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "The shield turned a hit: a ring and a ripple.",
+  "color": [140, 190, 255],
+  "tint": {"alpha": 0.22, "secs": 0.4},
+  "rush": {"fringe": 0.6, "blur": 0.15, "secs": 0.35},
+  "mark": {"size": 150, "secs": 0.45},
+  "sound": {"chime": "ring", "gain": 0.6},
+  "rumble": 0.3
+}
