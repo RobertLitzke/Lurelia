@@ -55,6 +55,7 @@
 //! coverage with the lifts switched off. The `rides`, `tele` and `took`
 //! columns say whether the bot used any of it.
 
+use crate::world::material::Mat;
 use crate::brain::person;
 use crate::cli::Args;
 use crate::player::{MoveInput, Player};
@@ -379,7 +380,7 @@ pub fn open(args: &Args) -> Result<Field, String> {
         fn free(&mut self, _c: &crate::stream::GpuChunk) {}
     }
     let name = worldload::selected();
-    let loaded = worldload::load(&name)?;
+    let loaded = crate::launch::load(&name)?;
     let world = loaded.world.clone();
     let rules = world.def.shooter.clone().ok_or_else(|| format!("world {name} has no shooter block, so there is no match to run"))?;
     let gen = crate::world::gen::Generator::with_world(world.clone());
@@ -482,7 +483,7 @@ fn play(f: &Field, store: &mut Store, bots: Vec<BotDef>, watch: usize, seconds: 
     // What the voxels were before, so the next round starts on the same
     // ground: the store is shared, and a round that found the platforms
     // already down would be a different round from the first.
-    let mut was: Vec<([i32; 3], u8)> = Vec::new();
+    let mut was: Vec<([i32; 3], Mat)> = Vec::new();
     for _ in 0..steps {
         // The player is benched, so only the bots ride.
         parts.step(step, store, None, Some(&mut sh));
@@ -496,6 +497,7 @@ fn play(f: &Field, store: &mut Store, bots: Vec<BotDef>, watch: usize, seconds: 
             slopes: false,
             screenshot_request: &mut shot,
             edits: &mut edits,
+            guests: &mut [],
         };
         crate::modes::Activity::frame(&mut sh, &mut cx, &input, &mut actions, step);
         crate::modes::Activity::step(&mut sh, cx, &input);

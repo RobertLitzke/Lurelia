@@ -1,0 +1,15 @@
+{
+  "name": "ice_elk_female",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The ice elk's female form (ice_elk `forms`): smaller, no antlers, the same glowing glacier-blue coat. Only its model is used.",
+  "colors": {
+    "coat": [132, 192, 238, 0.4],
+    "belly": [176, 226, 255, 0.5],
+    "mane": [150, 216, 255, 0.7],
+    "rump": [190, 236, 255, 0.5],
+    "leg": [60, 120, 200, 0.3]
+  },
+  "like": "elk_female",
+  "realms": ["fae"]
+}

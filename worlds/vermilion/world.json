@@ -1,7 +1,7 @@
 {
   "name": "vermilion",
   "title": "VERMILION MESA",
-  "blurb": "A figure-eight in red rock country: a broad sweep along a canyon floor, switchbacks up a ravine of aspens, a run through the pines on top of the mesa, a plunge through the boulders and a long tunnel through the mesa's foot.",
+  "blurb": "A figure-eight in red rock country at sunset: a broad sweep along a canyon floor, switchbacks up a ravine of aspens, a run through the pines on top of the mesa, a plunge through the boulders and a long tunnel through the mesa's foot.",
   "size_m": 768.0,
   "height_m": 96,
   "sea_level_m": 4,
@@ -23,7 +23,7 @@
   "vehicles": [
     "kart"
   ],
-  "start_hour": 15.5,
+  "start_hour": 18.4,
   "rock": [
     [
       "wingate_sandstone",
@@ -82,7 +82,8 @@
     "sun": 1.5,
     "heat": 1.2,
     "clouds": 0.5,
-    "fog": 0.05
+    "fog": 0.05,
+    "thunder": 0.1
   },
   "start_weather": "sun",
   "weathering": 0.2,

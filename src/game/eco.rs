@@ -13,12 +13,12 @@ use super::Game;
 use crate::creatures::inspect::Inspect;
 use crate::creatures::walk::{Critter, Mood};
 use crate::creatures::{herd::Kin, spawn, Creature, Look};
-use crate::render::hud::Hud;
-use crate::world::site::{Site, SiteChan};
 use crate::world::live::{Live, LiveChan};
+use crate::world::site::{Site, SiteChan};
 use crate::world::survey::graph::{Class, Kind};
 use crate::world::survey::{self, Chan, Scale, Survey};
 use glam::Vec3;
+use lur_ui::hud::Hud;
 
 /// What the map draws over the ground: the animals alone, or a channel of
 /// the world survey under them.
@@ -51,7 +51,10 @@ impl Layer {
             "fit" => Some(Layer::Fit),
             "border" => Some(Layer::Border),
             "realm" => Some(Layer::Realm),
-            _ => Chan::parse(s).map(Layer::Survey).or_else(|| SiteChan::parse(s).map(Layer::Site)).or_else(|| LiveChan::parse(s).map(Layer::Live))
+            _ => Chan::parse(s)
+                .map(Layer::Survey)
+                .or_else(|| SiteChan::parse(s).map(Layer::Site))
+                .or_else(|| LiveChan::parse(s).map(Layer::Live))
                 .or_else(|| Class::ALL.into_iter().find(|c| s.strip_prefix("links_") == Some(c.name())).map(Layer::Graph)),
         }
     }
@@ -428,7 +431,8 @@ pub struct Eco {
     /// The map's ground went up to the page image; cleared when it closes.
     map_sent: bool,
     /// The ground under the map for the window it was drawn for.
-    ground: Option<(Win, Vec<u8>)>,
+    /// The map's ground, for the window and the corner of the tile it shows.
+    ground: Option<((Win, [f32; 2]), Vec<u8>)>,
     /// The map's view: the world point at its middle (None: the world's
     /// middle) and how far in it is (1 shows the whole world).
     pub centre: Option<(f32, f32)>,
@@ -594,7 +598,7 @@ impl Game {
         if !self.eco.map || self.eco.map_sent {
             return None;
         }
-        let w = self.generator().world.clone()?;
+        let (w, corner) = self.eco_tile()?;
         let win = self.eco_window(w.f.size);
         // While the view is moving, at most ten new pictures a second.
         if let Some((last, at)) = self.eco.sent {
@@ -604,9 +608,10 @@ impl Game {
         }
         self.eco.map_sent = true;
         self.eco.sent = Some((win, std::time::Instant::now()));
-        let px = crate::render::hud::IMAGE_PX;
-        if self.eco.ground.as_ref().is_none_or(|g| g.0 != win) {
-            self.eco.ground = Some((win, ground_image(&w, win, px)));
+        let px = lur_ui::hud::IMAGE_PX;
+        let key = (win, [corner.x, corner.y]);
+        if self.eco.ground.as_ref().is_none_or(|g| g.0 != key) {
+            self.eco.ground = Some((key, ground_image(&w, win, px)));
         }
         let ground = &self.eco.ground.as_ref()?.1;
         match (self.eco.layer, w.survey.as_ref()) {
@@ -615,10 +620,19 @@ impl Game {
             (Layer::Fit, _) => Some(fit_image(ground, &w, win, px)),
             (Layer::Border, _) => Some(border_image(ground, &w, win, px)),
             (Layer::Realm, _) if w.site.is_some() => Some(realm_image(ground, w.site.as_ref()?, win, px)),
-            (Layer::Live(c), _) => Some(live_image(ground, &self.ents.live, c, win, px)),
+            // The live grid lies over the whole atlas.
+            (Layer::Live(c), _) => Some(live_image(ground, &self.ents.live, c, (win.0 + corner.x, win.1 + corner.y, win.2), px)),
             (Layer::Graph(c), Some(s)) => Some(graph_image(ground, s, c, win, px)),
             _ => Some(ground.clone()),
         }
+    }
+
+    /// The world the map shows and the corner it lies from: the tile under
+    /// the player in an atlas, the one world at the origin otherwise. The
+    /// map's window is in that tile's own metres; animals and herds, which
+    /// live in atlas metres, are moved by the corner to go on it.
+    fn eco_tile(&self) -> Option<(std::sync::Arc<crate::world::fields::World>, glam::Vec2)> {
+        self.here().map(|(w, at)| (w.clone(), at)).or_else(|| self.generator().world.clone().map(|w| (w, glam::Vec2::ZERO)))
     }
 
     /// The part of a world `size` metres across the map shows now.
@@ -632,7 +646,7 @@ impl Game {
 
     /// The world point under a screen point, if it is on the map.
     fn eco_world_at(&self, (sx, sy): (f32, f32)) -> Option<(f32, f32)> {
-        let size = self.generator().world.as_ref()?.f.size;
+        let size = self.eco_tile()?.0.f.size;
         let (x0, y0, side) = self.eco.rect.get();
         if side <= 0.0 || sx < x0 || sy < y0 || sx >= x0 + side || sy >= y0 + side {
             return None;
@@ -646,7 +660,7 @@ impl Game {
     pub fn eco_mouse_move(&mut self, x: f32, y: f32) {
         self.eco.cursor = Some((x, y));
         let Some(((sx, sy), (cx, cz))) = self.eco.drag else { return };
-        let Some(size) = self.generator().world.as_ref().map(|w| w.f.size) else { return };
+        let Some(size) = self.eco_tile().map(|w| w.0.f.size) else { return };
         let span = self.eco_window(size).2;
         let side = self.eco.rect.get().2.max(1.0);
         let k = span / side;
@@ -666,7 +680,7 @@ impl Game {
         if left {
             if down {
                 if let (Some(c), Some(_)) = (self.eco.cursor, self.eco.cursor.and_then(|c| self.eco_world_at(c))) {
-                    let size = self.generator().world.as_ref().map_or(0.0, |w| w.f.size);
+                    let size = self.eco_tile().map_or(0.0, |w| w.0.f.size);
                     let (wx, wz, span) = self.eco_window(size);
                     self.eco.drag = Some((c, (wx + span * 0.5, wz + span * 0.5)));
                 }
@@ -684,7 +698,7 @@ impl Game {
     /// The wheel over the map: zoom in (up) or out, about the point under the
     /// mouse, so it stays under the mouse.
     pub fn eco_wheel(&mut self, d: f32) {
-        let Some(size) = self.generator().world.as_ref().map(|w| w.f.size) else { return };
+        let Some(size) = self.eco_tile().map(|w| w.0.f.size) else { return };
         let under = self.eco.cursor.and_then(|c| self.eco_world_at(c));
         let old = self.eco_window(size);
         let zoom = (self.eco.zoom.max(1.0) * 1.25f32.powf(d.clamp(-4.0, 4.0))).clamp(1.0, MAX_ZOOM);
@@ -835,10 +849,11 @@ impl Game {
         let white = [1.0, 1.0, 1.0, 0.95];
         let line = 10.0 * s;
         hud.rect(0.0, 0.0, w, h, [0.02, 0.03, 0.04, 0.92]);
-        let Some(world) = self.generator().world.as_ref() else {
+        let Some((world, corner)) = self.eco_tile() else {
             hud.label(24.0, 24.0, s * 1.5, white, "NO MAP: THIS WORLD HAS NO FIELDS");
             return (24.0, 24.0 + line * 3.0);
         };
+        let world = &world;
         let size = world.f.size;
         let m = (16.0 * s).floor();
         let side = (h - 2.0 * m).min(w * 0.62).floor();
@@ -847,7 +862,10 @@ impl Game {
         hud.page(x0, y0, side, side);
         let (vx, vz, span) = self.eco_window(size);
         let k = side / span;
-        let at = |p: Vec3| (x0 + (p.x - vx) * k, y0 + (p.z - vz) * k);
+        // Atlas metres onto the map; the tile's own survey's points are
+        // moved out to its corner first.
+        let at = |p: Vec3| (x0 + (p.x - corner.x - vx) * k, y0 + (p.z - corner.y - vz) * k);
+        let own = |x: f32, z: f32| at(Vec3::new(x + corner.x, 0.0, z + corner.y));
         let inside = |(sx, sy): (f32, f32)| sx >= x0 && sy >= y0 && sx < x0 + side && sy < y0 + side;
 
         // The rings, as dots round the player.
@@ -907,7 +925,7 @@ impl Game {
         // The survey graph's anchors and zone names.
         if let (Layer::Graph(_), Some(sv)) = (self.eco.layer, world.survey.as_ref()) {
             for z in sv.graph.zones.iter() {
-                let (zx, zy) = at(Vec3::new(z.centre[0], 0.0, z.centre[1]));
+                let (zx, zy) = own(z.centre[0], z.centre[1]);
                 let ls = s * if z.named { 0.7 } else { 0.55 };
                 let name = z.name.to_uppercase().replace('_', " ");
                 let tw = Hud::text_width(&name, ls);
@@ -916,7 +934,7 @@ impl Game {
                 }
             }
             for a in &sv.graph.anchors {
-                let (ax, ay) = at(Vec3::new(a.pos[0], 0.0, a.pos[2]));
+                let (ax, ay) = own(a.pos[0], a.pos[2]);
                 if inside((ax, ay)) {
                     let r = (1.8 * s).max(2.5);
                     hud.rect(ax - r - 1.0, ay - r - 1.0, r * 2.0 + 2.0, r * 2.0 + 2.0, [0.0, 0.0, 0.0, 0.9]);
@@ -928,11 +946,15 @@ impl Game {
         // Herds kept as records and not drawn now (creatures/roster.rs): a
         // hollow square where each one's middle is, red for a pack or a lone
         // hunter.
-        for hd in self.ents.roster.herds.iter().filter(|h| !h.drawn) {
+        for hd in self.ents.herds().filter(|h| !h.drawn) {
             let q = at(hd.centre);
             if inside(q) {
                 let r = (1.5 + (hd.size as f32).sqrt()) * s.max(1.0);
-                let c = if self.ents.species[hd.species].hunts.is_empty() { [0.95, 0.95, 0.75, 0.8] } else { [1.0, 0.3, 0.25, 0.9] };
+                let c = if self.ents.species[hd.species].hunts.is_empty() {
+                    [0.95, 0.95, 0.75, 0.8]
+                } else {
+                    [1.0, 0.3, 0.25, 0.9]
+                };
                 for (dx, dy, ww, hh) in [(-r, -r, 2.0 * r, 1.0), (-r, r - 1.0, 2.0 * r, 1.0), (-r, -r, 1.0, 2.0 * r), (r - 1.0, -r, 1.0, 2.0 * r)] {
                     hud.rect(q.0 + dx, q.1 + dy, ww, hh, c);
                 }
@@ -941,7 +963,7 @@ impl Game {
 
         // Kills made out of sight (creatures/roster.rs `encounters`): a red
         // cross where each one lies.
-        for k in &self.ents.roster.kills {
+        for k in self.ents.rosters.iter().flat_map(|r| r.kills.iter()) {
             let q = at(k.at);
             if inside(q) {
                 let r = 6.0 * s.max(1.0);
@@ -1005,14 +1027,24 @@ impl Game {
         let all = Layer::all();
         let at = all.iter().position(|l| *l == self.eco.layer).unwrap_or(0);
         for l in [
-            format!("LAYER {}  ({} OF {})  {:.0} M ACROSS, ZOOM {:.1}X", self.eco.layer.name().to_uppercase(), at + 1, all.len(), span, size / span),
+            format!(
+                "LAYER {}  ({} OF {})  {:.0} M ACROSS, ZOOM {:.1}X",
+                self.eco.layer.name().to_uppercase(),
+                at + 1,
+                all.len(),
+                span,
+                size / span
+            ),
             format!("{:02}:{:02}  ANIMALS {speed}", self.hour.floor(), (self.hour.fract() * 60.0) as u32),
             format!("{} ANIMALS  {} HERDS", counts.iter().sum::<usize>(), herds.len()),
             {
-                let r = &self.ents.roster;
-                let drawn = r.herds.iter().filter(|h| h.drawn).count();
-                let hunters = r.herds.iter().filter(|h| !self.ents.species[h.species].hunts.is_empty()).count();
-                format!("{} RECORDS, {hunters} OF THEM PACKS AND LONE HUNTERS IN RED ({drawn} DRAWN, HOLLOW SQUARES THE REST), {} LOST", r.herds.len(), r.lost)
+                let drawn = self.ents.herds().filter(|h| h.drawn).count();
+                let hunters = self.ents.herds().filter(|h| !self.ents.species[h.species].hunts.is_empty()).count();
+                format!(
+                    "{} RECORDS, {hunters} OF THEM PACKS AND LONE HUNTERS IN RED ({drawn} DRAWN, HOLLOW SQUARES THE REST), {} LOST",
+                    self.ents.herds().count(),
+                    self.ents.rosters.iter().map(|r| r.lost).sum::<u32>()
+                )
             },
         ] {
             hud.label(lx, y, s, dim, &l);
@@ -1084,16 +1116,19 @@ impl Game {
         hud.label(lx, y, s * 0.85, dim, "P CLOSE  [ ] LAYER  I PIN  O FREEZE  . STEP  , 10X  ` OFF");
         y += line;
         hud.label(lx, y, s * 0.85, dim, "WHEEL ZOOM  LEFT DRAG PAN  RIGHT CLICK WHOLE WORLD  HOVER FOR DETAIL");
-        self.eco_hover(hud, world, w, h, s, k);
+        self.eco_hover(hud, world, corner, w, h, s, k);
         (lx, y + line * 2.0)
     }
 
     /// What is under the mouse on the map, in a box beside it: where, the
     /// ground and zone, this layer's value there, and the nearest anchor and
     /// animal within a few pixels. `k` is screen pixels per metre.
-    fn eco_hover(&self, hud: &mut Hud, world: &crate::world::fields::World, w: f32, h: f32, s: f32, k: f32) {
+    fn eco_hover(&self, hud: &mut Hud, world: &crate::world::fields::World, corner: glam::Vec2, w: f32, h: f32, s: f32, k: f32) {
         let Some(c) = self.eco.cursor else { return };
         let Some((wx, wz)) = self.eco_world_at(c) else { return };
+        // The same point in atlas metres, where animals, herds and the live
+        // grid are.
+        let (ax, az) = (wx + corner.x, wz + corner.y);
         let f = &world.f;
         let i = f.idx(wx, wz);
         let biome = world.lib.biomes.get(f.biome[i] as usize).map_or("-".to_string(), |b| b.name.to_uppercase().replace('_', " "));
@@ -1108,8 +1143,14 @@ impl Game {
             let zi = sv.graph.zone_of.get(sv.idx(wx, wz)).copied().unwrap_or(0);
             if zi > 0 {
                 let z = &sv.graph.zones[zi as usize - 1];
-                lines.push((format!("ZONE {}  ({})", z.name.to_uppercase().replace('_', " "), z.tags.join(", ").to_uppercase().replace('_', " ")), dim));
-                lines.push((format!("  OPEN {:.2}  COVER {:.2}  FORAGE {:.2}  ENCLOSED {:.2}  {} CELLS", z.open, z.cover, z.forage, z.enclosure, z.cells), dim));
+                lines.push((
+                    format!("ZONE {}  ({})", z.name.to_uppercase().replace('_', " "), z.tags.join(", ").to_uppercase().replace('_', " ")),
+                    dim,
+                ));
+                lines.push((
+                    format!("  OPEN {:.2}  COVER {:.2}  FORAGE {:.2}  ENCLOSED {:.2}  {} CELLS", z.open, z.cover, z.forage, z.enclosure, z.cells),
+                    dim,
+                ));
             }
         }
         match self.eco.layer {
@@ -1124,7 +1165,7 @@ impl Game {
                 }
             }
             Layer::Live(c) => {
-                lines.push((format!("{}: {:.2}", c.name().to_uppercase(), self.ents.live.value(c, wx, wz)), [1.0, 0.9, 0.5, 1.0]));
+                lines.push((format!("{}: {:.2}", c.name().to_uppercase(), self.ents.live.value(c, ax, az)), [1.0, 0.9, 0.5, 1.0]));
             }
             Layer::Fit => {
                 // The plant nearest the cursor, and how its ground suits it,
@@ -1151,7 +1192,10 @@ impl Game {
                                 ] {
                                     if let Some(r) = r {
                                         let v = site.value(c, t.pos.x, t.pos.z);
-                                        lines.push((format!("  {} {v:.2} IN {:.2}-{:.2}: FIT {:.2}", c.name().to_uppercase(), r[0], r[1], crate::world::site::fit(r, v)), dim));
+                                        lines.push((
+                                            format!("  {} {v:.2} IN {:.2}-{:.2}: FIT {:.2}", c.name().to_uppercase(), r[0], r[1], crate::world::site::fit(r, v)),
+                                            dim,
+                                        ));
                                     }
                                 }
                                 if let Some(r) = prefs.shade {
@@ -1168,7 +1212,13 @@ impl Game {
         // The nearest anchor within 10 px.
         if let Some(sv) = sv {
             let reach = 10.0 / k;
-            let near = sv.graph.anchors.iter().map(|a| (((a.pos[0] - wx).powi(2) + (a.pos[2] - wz).powi(2)).sqrt(), a)).filter(|(d, _)| *d <= reach).min_by(|a, b| a.0.total_cmp(&b.0));
+            let near = sv
+                .graph
+                .anchors
+                .iter()
+                .map(|a| (((a.pos[0] - wx).powi(2) + (a.pos[2] - wz).powi(2)).sqrt(), a))
+                .filter(|(d, _)| *d <= reach)
+                .min_by(|a, b| a.0.total_cmp(&b.0));
             if let Some((_, a)) = near {
                 let zone = sv.graph.zones.get(a.zone as usize).map_or("-".to_string(), |z| z.name.to_uppercase());
                 lines.push((format!("{} ANCHOR IN {zone}", a.kind.name().to_uppercase()), kind_colour(a.kind)));
@@ -1186,7 +1236,11 @@ impl Game {
                     ),
                     dim,
                 ));
-                let links = sv.graph.links.iter().filter(|l| sv.graph.anchors.get(l.a as usize).is_some_and(|x| std::ptr::eq(x, a)) || sv.graph.anchors.get(l.b as usize).is_some_and(|x| std::ptr::eq(x, a)));
+                let links = sv
+                    .graph
+                    .links
+                    .iter()
+                    .filter(|l| sv.graph.anchors.get(l.a as usize).is_some_and(|x| std::ptr::eq(x, a)) || sv.graph.anchors.get(l.b as usize).is_some_and(|x| std::ptr::eq(x, a)));
                 let mut per = [0usize; 3];
                 for l in links {
                     per[Class::ALL.iter().position(|&c| c == l.class).unwrap_or(0)] += 1;
@@ -1198,8 +1252,13 @@ impl Game {
         // The nearest animal within 8 px.
         let reach = 8.0 / k;
         let mut best: Option<(f32, String)> = None;
-        for (look, c, crit, show, kin) in self.ents.world.query::<(&Look, &Creature, Option<&Critter>, Option<&crate::creatures::display::Show>, Option<&Kin>)>().iter() {
-            let d = ((look.pos.x - wx).powi(2) + (look.pos.z - wz).powi(2)).sqrt();
+        for (look, c, crit, show, kin) in self
+            .ents
+            .world
+            .query::<(&Look, &Creature, Option<&Critter>, Option<&crate::creatures::display::Show>, Option<&Kin>)>()
+            .iter()
+        {
+            let d = ((look.pos.x - ax).powi(2) + (look.pos.z - az).powi(2)).sqrt();
             if d <= reach && best.as_ref().is_none_or(|b| d < b.0) {
                 let name = crate::creatures::display_name(&self.ents.species, c.species).replace('_', " ").to_uppercase();
                 let st = State::of(crit, show.is_some());
@@ -1219,7 +1278,13 @@ impl Game {
         if let Some((_, l)) = best {
             lines.push((l, [0.6, 1.0, 0.6, 1.0]));
         }
-        let near = self.ents.roster.herds.iter().filter(|h| !h.drawn).map(|h| (((h.centre.x - wx).powi(2) + (h.centre.z - wz).powi(2)).sqrt(), h)).filter(|(d, _)| *d <= 10.0 / k).min_by(|a, b| a.0.total_cmp(&b.0));
+        let near = self
+            .ents
+            .herds()
+            .filter(|h| !h.drawn)
+            .map(|h| (((h.centre.x - ax).powi(2) + (h.centre.z - az).powi(2)).sqrt(), h))
+            .filter(|(d, _)| *d <= 10.0 / k)
+            .min_by(|a, b| a.0.total_cmp(&b.0));
         if let Some((_, hd)) = near {
             let name = crate::creatures::display_name(&self.ents.species, hd.species).replace('_', " ").to_uppercase();
             let trip = self.ents.roam.trip(hd.id).map_or("NO TRIP".to_string(), |t| match t.arrived {
@@ -1303,7 +1368,13 @@ impl Game {
             Keep::Counted => "COUNTED EACH TICK".to_string(),
             Keep::Lingers => format!("COUNTED, THEN FADES TO HALF IN {:.0} MIN", c.half_life() / 60.0),
         };
-        hud.label(lx, y, s * 0.85, dim, &format!("LIVE {CELL_M} M CELLS, TICK {TICK_S} S ({} SO FAR, {:.2} MS)  {keep}", l.ticks, l.tick_ms));
+        hud.label(
+            lx,
+            y,
+            s * 0.85,
+            dim,
+            &format!("LIVE {CELL_M} M CELLS, TICK {TICK_S} S ({} SO FAR, {:.2} MS)  {keep}", l.ticks, l.tick_ms),
+        );
         y += line * 1.3;
         let sw = 6.0 * s;
         for k in [1.0, 0.75, 0.5, 0.25] {
@@ -1394,7 +1465,13 @@ impl Game {
         if !self.eco.on {
             return;
         }
-        let state = if self.freeze_creatures { "  FROZEN" } else if self.eco.speed > 1 { "  10X" } else { "" };
+        let state = if self.freeze_creatures {
+            "  FROZEN"
+        } else if self.eco.speed > 1 {
+            "  10X"
+        } else {
+            ""
+        };
         let text = format!("ANIMAL DEBUG{state}  P MAP  I PIN  O FREEZE  . STEP  , 10X  ` OFF");
         let ls = s * 0.85;
         let tw = Hud::text_width(&text, ls);
@@ -1508,7 +1585,7 @@ impl Game {
             }
         }
         // The flee radius round it, on the ground.
-        let ring = |ov: &mut crate::render::overlay::Overlay, c: Vec3, r: f32, col: [f32; 4]| {
+        let ring = |ov: &mut lur_scene::overlay::Overlay, c: Vec3, r: f32, col: [f32; 4]| {
             let n = ((r * 1.5) as usize).clamp(24, 96);
             let pt = |i: usize| {
                 let a = i as f32 / n as f32 * std::f32::consts::TAU;
@@ -1645,10 +1722,9 @@ impl Game {
             })
             .collect();
         out["trips"] = json!(trips);
-        let r = &self.ents.roster;
-        let records: Vec<serde_json::Value> = r
-            .herds
-            .iter()
+        let records: Vec<serde_json::Value> = self
+            .ents
+            .herds()
             .map(|h| {
                 let stages: Vec<&str> = h.members.iter().map(|m| m.stage.name()).collect();
                 json!({
@@ -1663,9 +1739,11 @@ impl Game {
                 })
             })
             .collect();
-        let kills: Vec<serde_json::Value> = r
-            .kills
+        let kills: Vec<serde_json::Value> = self
+            .ents
+            .rosters
             .iter()
+            .flat_map(|r| r.kills.iter())
             .map(|k| {
                 json!({
                     "at": [k.at.x.round(), k.at.z.round()],
@@ -1676,11 +1754,24 @@ impl Game {
                 })
             })
             .collect();
-        out["roster"] = json!({"herds": r.herds.len(), "drawn": r.drawn, "stored": r.stored, "lost": r.lost, "killed": r.killed, "kills": kills, "list": records});
+        // Summed over an atlas's tiles, with each tile's own after.
+        let rs = &self.ents.rosters;
+        let sum = |f: fn(&crate::creatures::roster::Roster) -> u32| rs.iter().map(f).sum::<u32>();
+        let tiles: Vec<serde_json::Value> = self
+            .ents
+            .roster_tiles()
+            .map(|(r, w)| json!({"tile": w.def.name, "herds": r.herds.len(), "drawn": r.herds.iter().filter(|h| h.drawn).map(|h| h.size).sum::<u32>(), "animals": r.herds.iter().map(|h| h.size).sum::<u32>()}))
+            .collect();
+        out["roster"] = json!({"herds": self.ents.herds().count(), "drawn": sum(|r| r.drawn), "stored": sum(|r| r.stored), "lost": sum(|r| r.lost), "killed": sum(|r| r.killed), "kills": kills, "list": records, "tiles": tiles});
         if !self.ents.live.is_empty() {
             let r2 = |v: f32| (v as f64 * 100.0).round() / 100.0;
-            let stats: serde_json::Map<String, serde_json::Value> =
-                self.ents.live.stats().into_iter().map(|(n, sum, max)| (n.to_string(), json!({"sum": r2(sum), "max": r2(max)}))).collect();
+            let stats: serde_json::Map<String, serde_json::Value> = self
+                .ents
+                .live
+                .stats()
+                .into_iter()
+                .map(|(n, sum, max)| (n.to_string(), json!({"sum": r2(sum), "max": r2(max)})))
+                .collect();
             out["live"] = json!({"ticks": self.ents.live.ticks, "tick_ms": r2(self.ents.live.tick_ms), "chans": stats});
         }
         if let Some(e) = self.eco.pinned {

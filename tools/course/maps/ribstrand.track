@@ -95,3 +95,13 @@ pad 1265 centre 8
 width 0 360 18
 width 510 1110 12
 width 1480 1600 12
+
+# The tide comes in through the race: low water on lap 1, half tide on
+# lap 2 and high water on lap 3, the sea creeping up the beach toward the
+# road (the world's tide range is 2.5 m).
+tide 1 0.5 0
+
+# Surf breaking at the water's edge beside the Strand, out to the right.
+event 120 45 big_splash+splash_mist every 5 up 0 radius 8
+event 230 48 big_splash+splash_mist every 6 up 0 radius 8
+event 330 44 big_splash+splash_mist every 5.5 up 0 radius 8

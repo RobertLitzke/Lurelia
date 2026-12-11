@@ -81,13 +81,6 @@ ramp 160 610 20
 pad 312 centre 8
 jump 346 1.2 12
 
-# The cane: on the inside of the blind bends, a wall of cane a kart can
-# slice through, a little slower, and see round next lap.
-smash 640 right 8.5 cane 7
-smash 700 right 8.5 cane 7
-smash 815 left 8.5 cane 7
-smash 840 left 8.5 cane 7
-
 # The boardwalks: cypress planks with no rail, over shallow water. Fall
 # off and drive out up a log.
 walls 905 1140 -1

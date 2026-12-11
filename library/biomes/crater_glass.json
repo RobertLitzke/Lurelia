@@ -1,0 +1,17 @@
+{
+  "name": "crater_glass",
+  "version": 1,
+  "introduced_by": "glassfall_crater",
+  "notes": "The floor of the crater on Glassfall Crater: the dark glass the thing from the sky left, smooth enough to see the sky in. Nothing grows on it; spikes of the same glass push up here and there.",
+  "habitat": "bare_rock",
+  "priority": 9,
+  "rules": {"region": "glass_bowl"},
+  "surface": "skyglass",
+  "subsurface": "skyglass",
+  "soil": 0.0,
+  "map_color": [40, 34, 62],
+  "plants": [],
+  "features": [{"structure": "glass_spikes", "density": 0.0015, "placement": {"verb": "scatter", "params": {}}}],
+  "creatures": [],
+  "sound": {"wind": 1.2}
+}

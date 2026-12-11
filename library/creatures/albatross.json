@@ -1,8 +1,8 @@
 {
   "name": "albatross",
-  "version": 3,
+  "version": 4,
   "introduced_by": "ribshore",
-  "notes": "glide: Laysan albatross: white head and body, long narrow pale grey wings four and a half metres across, a pale pink hooked bill. A few circle wide over the swell and the strand on wings held out flat and beaten once or twice in half a minute, more like vultures than gulls, and only now and then come down together on the highest ground near, a ridge or a bleached rib, to sit out the fog. Its own model at 50 mm voxels so the 4.5 m wings fit the 96-voxel grid; long wings in an inner and a tip bone each, a hooked pink bill, dark eyes under a grey brow.",
+  "notes": "glide: Laysan albatross: white head and body, long narrow pale grey wings four and a half metres across, a pale pink hooked bill. A few circle wide over the swell and the strand on wings held out flat and beaten once or twice in half a minute, more like vultures than gulls, and only now and then come down together on the highest ground near, a ridge or a bleached rib, to sit out the fog. Its own model at 50 mm voxels so the 4.5 m wings fit the 96-voxel grid; long wings in an inner and a tip bone each, a hooked pink bill, dark eyes under a grey brow. v4: each wing is one long narrow slab, straight leading edge across the joint, chord tapering to the tip; fly_tip 0.25.",
   "voxel": 0.05,
   "grid": [94, 32, 56],
   "colors": {
@@ -43,10 +43,50 @@
     {"op": "ellipsoid", "centre": [50.1, 16.0, 14.2], "radius": [1.2, 1.3, 1.5], "mat": "brow", "part": "head"},
     {"op": "ellipsoid", "centre": [43.7, 16.0, 14.0], "radius": [1.0, 1.0, 1.2], "mat": "eye", "part": "head"},
     {"op": "ellipsoid", "centre": [50.3, 16.0, 14.0], "radius": [1.0, 1.0, 1.2], "mat": "eye", "part": "head"},
-    {"op": "ellipsoid", "centre": [33.8, 14.6, 29.5], "radius": [10.4, 1.4, 4.6], "mat": "wing", "part": "wing_l"},
-    {"op": "ellipsoid", "centre": [13.5, 14.6, 28.2], "radius": [11.6, 1.2, 3.0], "mat": "wing", "part": "wing_l_tip"},
-    {"op": "ellipsoid", "centre": [60.2, 14.6, 29.5], "radius": [10.4, 1.4, 4.6], "mat": "wing", "part": "wing_r"},
-    {"op": "ellipsoid", "centre": [80.5, 14.6, 28.2], "radius": [11.6, 1.2, 3.0], "mat": "wing", "part": "wing_r_tip"},
+    {"op": "ellipsoid", "centre": [42.5, 14.6, 29.66], "radius": [6.3, 1.5, 4.22], "mat": "wing", "part": "wing_l"},
+    {"op": "ellipsoid", "centre": [38.0, 14.6, 29.52], "radius": [6.3, 1.5, 4.0], "mat": "wing", "part": "wing_l"},
+    {"op": "ellipsoid", "centre": [33.5, 14.6, 29.38], "radius": [6.3, 1.5, 3.77], "mat": "wing", "part": "wing_l"},
+    {"op": "ellipsoid", "centre": [29.0, 14.6, 29.25], "radius": [6.3, 1.5, 3.55], "mat": "wing", "part": "wing_l"},
+    {"op": "ellipsoid", "centre": [24.5, 14.6, 29.09], "radius": [6.3, 1.5, 3.3], "mat": "wing", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [20.0, 14.6, 28.98], "radius": [6.3, 1.4, 3.1], "mat": "wing", "part": "wing_l_tip"},
+    {
+      "op": "ellipsoid",
+      "centre": [15.5, 14.6, 28.73],
+      "radius": [6.3, 1.3, 2.76],
+      "mat": "wing",
+      "part": "wing_l_tip"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [11.0, 14.6, 28.41],
+      "radius": [6.3, 1.21, 2.35],
+      "mat": "wing",
+      "part": "wing_l_tip"
+    },
+    {"op": "ellipsoid", "centre": [6.5, 14.6, 28.03], "radius": [5, 1.11, 1.88], "mat": "wing", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [6.5, 14.6, 28.03], "radius": [5, 1.11, 1.88], "mat": "wing", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [51.5, 14.6, 29.66], "radius": [6.3, 1.5, 4.22], "mat": "wing", "part": "wing_r"},
+    {"op": "ellipsoid", "centre": [56.0, 14.6, 29.52], "radius": [6.3, 1.5, 4.0], "mat": "wing", "part": "wing_r"},
+    {"op": "ellipsoid", "centre": [60.5, 14.6, 29.38], "radius": [6.3, 1.5, 3.77], "mat": "wing", "part": "wing_r"},
+    {"op": "ellipsoid", "centre": [65.0, 14.6, 29.25], "radius": [6.3, 1.5, 3.55], "mat": "wing", "part": "wing_r"},
+    {"op": "ellipsoid", "centre": [69.5, 14.6, 29.09], "radius": [6.3, 1.5, 3.3], "mat": "wing", "part": "wing_r_tip"},
+    {"op": "ellipsoid", "centre": [74.0, 14.6, 28.98], "radius": [6.3, 1.4, 3.1], "mat": "wing", "part": "wing_r_tip"},
+    {
+      "op": "ellipsoid",
+      "centre": [78.5, 14.6, 28.73],
+      "radius": [6.3, 1.3, 2.76],
+      "mat": "wing",
+      "part": "wing_r_tip"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [83.0, 14.6, 28.41],
+      "radius": [6.3, 1.21, 2.35],
+      "mat": "wing",
+      "part": "wing_r_tip"
+    },
+    {"op": "ellipsoid", "centre": [87.5, 14.6, 28.03], "radius": [5, 1.11, 1.88], "mat": "wing", "part": "wing_r_tip"},
+    {"op": "ellipsoid", "centre": [87.5, 14.6, 28.03], "radius": [5, 1.11, 1.88], "mat": "wing", "part": "wing_r_tip"},
     {"op": "ellipsoid", "centre": [47, 13.4, 40.5], "radius": [2.8, 1.1, 4.3], "mat": "tail", "part": "tail"},
     {
       "op": "segment",
@@ -72,13 +112,14 @@
     "bones": [
       {"name": "body", "role": "root"},
       {"name": "head", "role": "head", "parent": "body", "joint": [47.0, 14.4, 18.4]},
-      {"name": "wing_l", "role": "wing", "parent": "body", "joint": [43.8, 14.4, 29.6], "side": "l"},
-      {"name": "wing_l_tip", "role": "wing", "parent": "wing_l", "joint": [24.6, 14.4, 28.0], "side": "l"},
-      {"name": "wing_r", "role": "wing", "parent": "body", "joint": [50.2, 14.4, 29.6], "side": "r"},
-      {"name": "wing_r_tip", "role": "wing", "parent": "wing_r", "joint": [69.4, 14.4, 28.0], "side": "r"},
+      {"name": "wing_l", "role": "wing", "parent": "body", "joint": [44, 14.6, 28.6], "side": "l"},
+      {"name": "wing_l_tip", "role": "wing", "parent": "wing_l", "joint": [24.5, 14.6, 28.6], "side": "l"},
+      {"name": "wing_r", "role": "wing", "parent": "body", "joint": [50, 14.6, 28.6], "side": "r"},
+      {"name": "wing_r_tip", "role": "wing", "parent": "wing_r", "joint": [69.5, 14.6, 28.6], "side": "r"},
       {"name": "tail", "role": "tail", "parent": "body", "joint": [47.0, 14.4, 37.6]},
       {"name": "leg_l", "role": "leg", "parent": "body", "joint": [45.4, 9.6, 29.6], "side": "l", "pair": 0},
       {"name": "leg_r", "role": "leg", "parent": "body", "joint": [48.6, 9.6, 29.6], "side": "r", "pair": 0}
-    ]
+    ],
+    "fly_tip": 0.25
   }
 }

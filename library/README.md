@@ -13,7 +13,8 @@ agent asked to review a structure file.
 
 ```
 materials/     one block material each: texture recipe, flags, what grows on it
-               (`sprites`); a variant is `like` another
+               (`sprites`) and what lies on it (`scatter`: leaf litter,
+               pebbles, shells...); a variant is `like` another
 plants/        a growth form (a verb) and its sizes, bark and leaf materials,
                and optionally what it `affords` animals (docs/CREATURES.md)
 structures/    shape programs in 0.25 m voxels: buildings, arches, boulders
@@ -25,10 +26,13 @@ creatures/     a 32^3 shape program plus a movement verb
 collectibles/  small finds, also 32^3 shape programs
 biomes/        rules for where a biome applies, and what grows and lives there;
                a variant is `like` another
+substances/    what materials are made of: how hard they dig and break, how
+               fast they weather in a ruin; each names its materials outright
+               or by a fragment of their names (crates/lur_world/src/world/substance.rs)
 signs/         how a sign's board and lettering look, and the post under it
-fx/            particle effects: dust, splashes, chips, falling leaves (src/fx)
+fx/            particle effects: dust, splashes, chips, falling leaves (crates/lur_play/src/fx)
 lettering/     how the juice layer's words look and move: face, gradient, outline, shadow, motion
-juice/         what each announcement and effect of the juice layer does (src/juice, docs/JUICE.md)
+juice/         what each announcement and effect of the juice layer does (crates/lur_modes/src/juice, docs/JUICE.md)
 sprites/       PNG overrides for the detail sprites (see its own README)
 looks/         the light each style is drawn in: sky, fill, sun, haze
 CATALOGUE.md   generated: every entry, who added it, which worlds use it
@@ -43,6 +47,12 @@ private worlds there), plus the materials the engine names in its own code,
 so an entry listed as unused is one no world can get at. It is generated: run `python tools/libfmt.py --catalogue` after you add or change
 entries, and never edit it by hand.
 
+Biomes are grouped by habitat in the catalogue, each child under its parent.
+Look under the habitat first: one biome can cover places in several worlds
+(each paints its region name), and a biome that differs in a few plants or
+animals is a child of another with `add` and `drop`
+(`.claude/skills/worldgen/reference.md`).
+
 ## How a world picks entries
 
 - **Biomes** compete for every cell, so each world lists the biomes it allows in
@@ -54,6 +64,10 @@ entries, and never edit it by hand.
 - Everything else is reached by name: plants, features, creatures and
   collectibles through the world's biomes; structures, materials, sign styles
   and items through chronicle events, structure slots and `strata`.
+- A world folder may keep structures of its own in `<world>/structures/`,
+  loaded for that world alone and replacing a library entry of the same name.
+  Imported maps keep their geometry there, so a hundred maps of a few MB
+  each are not parsed and hashed by every other world.
 - Each creature and collectible model gets a palette block of its own, so a
   world has no limit on how many colours its entries use, and there is no need
   to reuse exact RGB values from other entries. One model can use up to 192
@@ -69,7 +83,7 @@ entries, and never edit it by hand.
   lands on (`soft`, `grass`, `leaves`, `stone` or `water`; otherwise from the
   surface material's name). Most biomes need none.
 - A world can limit how it is played with `"modes"` in `world.json` (walk,
-  bike, glide, climb, rope, screenshot, camera; see `src/modes.rs`). Leaving it
+  bike, glide, climb, rope, screenshot, camera; see `crates/lur_modes/src/modes.rs`). Leaving it
   out allows them all.
 - A world says which games it is built for with `"games"`, each a name in
   `library/games/`, its own first. The launch screen offers those and opens on
@@ -83,7 +97,29 @@ entries, and never edit it by hand.
   `"pickups": false` for a bare floor, `target`, `captures`, `return_s`,
   `need_home`, `laps`, `rivals`. A rule left out is the map's own. A variant
   says `"like": "deathmatch"` and what it changes; `instagib.json` is the
-  example. See `src/games.rs`.
+  example. See `src/games.rs`. A race game with `"rivals": 0` is a time trial
+  (`time_trial.json`), offered on every world that offers a race.
+- A kart cup (`library/cups/<name>.json`) is a `title`, an `order` among the
+  cup cards, and `courses`: world folder names in the order they are raced.
+  A name that is not a race world yet shows on the card as still to be
+  built, and the cup races the rest. See `src/racemenu.rs`. An arena cup
+  says `"way": "arena"` and lists `rounds` instead, each a `world` with its
+  `game`, `skill`, `target`, `minutes` and `bots` where they differ, and
+  `"bots"` for the cup; `"rotation": true` plays them round and round with
+  no points. See `crates/lur_modes/src/cup.rs` and docs/SHOOTER.md.
+- A style card (`library/styles/<name>.json`) is everything a place's look
+  needs, read by the Python tools and not by the engine: `personality` (one
+  line), `notes`, the `look` and `biome`, a `world` block of world.json
+  defaults, a `course` section for kart courses (tools/course/FORMAT.md,
+  "Styles") and an `arena` section for arenas (tools/arena/styles.py), with
+  `why` saying the reasons for its choices. `explore_world` names the world a
+  card belongs to; `creatures`, `structures` and `events` are for later.
+- A world's menu card shows `card.png` in its folder, else (an arena)
+  `schematic.png`, else the first of `pictures/`. An arena's plan is drawn
+  for it: the arena grid redraws `schematic.png` whenever it is missing or
+  older than the arena's `world.json`, `chronicle.json`, `ground.bin` or a
+  library structure its chronicle names (`src/thumbs.rs`). By hand it is
+  `--world NAME --schematic`.
 
 ## Rules
 
@@ -91,11 +127,10 @@ entries, and never edit it by hand.
 - Never change an entry another world uses (check "used by" in the catalogue);
   add `name_v2` or a new name. You may change entries only your own world uses,
   and delete ones no world uses.
-- `id` is legacy: leave it out of anything new. Voxels are a byte, so one
-  world has room for 238 materials, and the library holds more than that. At
-  load each world gets its own ids (`Library::assign_ids`): the materials it
-  reaches keep the id their file asks for (older entries have one, 17 to 254;
-  255 is `carve`), the rest take free ids, and the grain copies of its woods
+- `id` is legacy: leave it out of anything new. At load each world gets its
+  own ids (`Library::assign_ids`), with room for 4077: the materials it
+  reaches keep the id their file asks for (older entries have one, 17 to
+  254), the rest take free ids, and the grain copies of its woods
   (plant barks and materials named like bark or wood, two each, along X and Z)
   take what is left. Saves name materials by key (`dead_wood@x`), never by
   number, so the ids in the older files no longer buy anything.
@@ -164,7 +199,12 @@ optional:
   flame), `halo` (a soft glow in the air, metres across) and `always` (it
   grows or burns by itself, so an empty ruin keeps it). A child inherits it;
   `"casts": null` turns it off. A structure's `beacon` is a lighthouse's
-  turning beam. Both are `src/world/glow.rs`.
+  turning beam. Both are `crates/lur_world/src/world/glow.rs`.
+- `"sheds": "lantern_seed"`: an fx (`library/fx/`) that comes off this
+  material after dark, more on a still evening, wherever a plant or
+  structure wears it within 45 m of the camera (`fx/ambient.rs`). Jokulgil's
+  `elder_needles` let lantern seeds go. An fx with `lure` drifts toward the
+  world's `lure_bearing`.
 - `"night_glow": true`: the glow is a lamp behind glass, lit only from dusk
   to dawn, the glass dark by day (Kaldvik's windows, fairy lights, lanterns).
 - `"glints": true`: single texels flash in the sun. Defaults to true when the
@@ -174,7 +214,7 @@ optional:
 - `"tint": "meadow" | "leaves" | "needles"`: broad colour fields across the
   land, as on built-in grass and leaves.
 
-The flags live in `src/world/matlib.rs` (`flag`); the shaders read the same
+The flags live in `crates/lur_world/src/world/matlib.rs` (`flag`); the shaders read the same
 bits.
 
 ## Checking your entries

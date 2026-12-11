@@ -9,6 +9,8 @@
   "underwater": {"visibility": 16, "light": 0.13},
   "seed": 7,
   "plants": "v2",
+  "fill": 0.15,
+  "realm_looks": true,
   "seeds": 1,
   "rock": [["basalt", 0.55], ["tuff", 0.3], ["stone_dark", 0.15]],
   "spawn": [812, 641],
@@ -21,9 +23,12 @@
     "rain": 0.8,
     "fog": 0.45,
     "snow": 0.15,
-    "heat": 0.15
+    "heat": 0.15,
+    "thunder": 0.2
   },
   "start_weather": "sun",
+  "ruin_climate": true,
+  "moss": 1.5,
   "default_biome": "mixed_forest",
   "seabed_biome": "seabed",
   "biomes": [

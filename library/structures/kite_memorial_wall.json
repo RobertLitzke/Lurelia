@@ -1,0 +1,42 @@
+{
+  "name": "kite_memorial_wall",
+  "version": 1,
+  "introduced_by": "kitehold",
+  "notes": "A dry-stone wall 7.5 m long with four 1 m niches, each lined with a faded kite, three poles behind it 4 m tall flying old kites flown for the dead, and a low stone bench along the front. Front (-Z) is the bench side; it carves nothing.",
+  "size": [32, 18, 12],
+  "anchor": [16, 0, 6],
+  "foundation": 1,
+  "decays": true,
+  "tags": ["kitehold", "memorial", "kites"],
+  "slots": {
+    "wall": "fieldstone",
+    "cap": "stucco_tan",
+    "timber": "timber_frame",
+    "cloth": "kite_cloth_red",
+    "cloth2": "kite_cloth_saffron",
+    "cloth3": "kite_cloth_indigo"
+  },
+  "ops": [
+    {"op": "box", "from": [2, 0, 6], "to": [30, 10, 9], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [1, 10, 5], "to": [31, 11, 10], "mat": "cap", "part": "wall"},
+    {"op": "box", "from": [4, 0, 2], "to": [28, 2, 4], "mat": "cap", "part": "wall"},
+    {"op": "box", "from": [5, 3, 6], "to": [9, 8, 8], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [5, 3, 8], "to": [9, 8, 9], "mat": "cloth", "part": "cloth"},
+    {"op": "box", "from": [6, 3, 7], "to": [8, 4, 8], "mat": "cap", "part": "wall"},
+    {"op": "box", "from": [11, 3, 6], "to": [15, 8, 8], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [11, 3, 8], "to": [15, 8, 9], "mat": "cloth2", "part": "cloth"},
+    {"op": "box", "from": [12, 3, 7], "to": [14, 4, 8], "mat": "cap", "part": "wall"},
+    {"op": "box", "from": [17, 3, 6], "to": [21, 8, 8], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [17, 3, 8], "to": [21, 8, 9], "mat": "cloth", "part": "cloth"},
+    {"op": "box", "from": [18, 3, 7], "to": [20, 4, 8], "mat": "cap", "part": "wall"},
+    {"op": "box", "from": [23, 3, 6], "to": [27, 8, 8], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [23, 3, 8], "to": [27, 8, 9], "mat": "cloth2", "part": "cloth"},
+    {"op": "box", "from": [24, 3, 7], "to": [26, 4, 8], "mat": "cap", "part": "wall"},
+    {"op": "box", "from": [3, 0, 9], "to": [4, 15, 10], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [16, 0, 9], "to": [17, 15, 10], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [28, 0, 9], "to": [29, 15, 10], "mat": "timber", "part": "timber"},
+    {"op": "ellipsoid", "centre": [3.5, 13, 9.5], "radius": [2.5, 3, 0.8], "mat": "cloth", "part": "cloth"},
+    {"op": "ellipsoid", "centre": [16.5, 13, 9.5], "radius": [2.5, 3, 0.8], "mat": "cloth3", "part": "cloth"},
+    {"op": "ellipsoid", "centre": [28.5, 13, 9.5], "radius": [2.5, 3, 0.8], "mat": "cloth2", "part": "cloth"}
+  ]
+}

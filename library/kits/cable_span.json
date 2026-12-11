@@ -1,0 +1,19 @@
+{
+  "name": "cable_span",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "A steel suspension footbridge strung high across a gorge: a 1.5 m grating deck sagging 3 m at mid-span, steel handrail cables at waist and hip height on thin steel uprights every 2 m. Light and long, for a gorge below a glacier.",
+  "ground": "deck",
+  "width": 1.5,
+  "mat": "works_grate",
+  "lift": 0.0,
+  "sag": 3.0,
+  "max_span": 160.0,
+  "deck": {"thick": 0.25, "mat": "works_grate"},
+  "rails": [
+    {"side": "both", "out": 0.0, "from": 1.05, "to": 1.25, "thick": 0.25, "mat": "bridge_steel"},
+    {"side": "both", "out": 0.0, "from": 0.5, "to": 0.6, "thick": 0.25, "mat": "bridge_steel"}
+  ],
+  "posts": [{"side": "both", "out": 0.0, "every": 2.0, "size": [0.25, 1.25, 0.25], "mat": "bridge_steel"}],
+  "tags": ["bridge", "rope"]
+}

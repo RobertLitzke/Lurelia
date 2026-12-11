@@ -1,0 +1,43 @@
+{
+  "name": "cinderhorn",
+  "title": "Saurischia fern jungle",
+  "explore_world": "saurischia",
+  "personality": "Green, wet and loud: the great animals never left.",
+  "notes": "Saurischia Falls (world folder cinderhorn_falls): a rolled red laterite road, fern green and cream kerbs, mossy laid-stone walls, timber decks, moss verges, in a fern jungle on grey upland rock.",
+  "look": "saurischia",
+  "world": {
+    "height_m": 256,
+    "sea_level_m": 10,
+    "rock": [["stone_dark", 1.0]],
+    "biomes": [
+      "sau_fernwood",
+      "sau_brake",
+      "sau_glade",
+      "sau_titan",
+      "sau_highwood",
+      "sau_marsh",
+      "sau_spray",
+      "seabed"
+    ],
+    "default_biome": "sau_fernwood",
+    "seabed_biome": "seabed",
+    "seasons": ["spring", "summer", "autumn", "winter"],
+    "weather": {"sun": 1.0, "heat": 0.8, "clouds": 0.8, "rain": 0.6, "fog": 0.6, "storm": 0.1},
+    "start_weather": "heat",
+    "start_season": "summer",
+    "weathering": 0.3,
+    "moss": 1.1
+  },
+  "course": {
+    "story": "a fern jungle under the Steps where the great animals never died out",
+    "road": "laterite_road",
+    "kerb": "jungle_kerb",
+    "wall": "mossy_stone",
+    "deck": "timber_frame",
+    "gate_post": "timber_frame",
+    "pad": "boost_pad"
+  },
+  "creatures": [],
+  "structures": [],
+  "events": []
+}

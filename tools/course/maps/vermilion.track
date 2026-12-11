@@ -11,12 +11,12 @@
 
 track vermilion size 768 style redrock
 title VERMILION MESA
-blurb A figure-eight in red rock country: a broad sweep along a canyon floor, switchbacks up a ravine of aspens, a run through the pines on top of the mesa, a plunge through the boulders and a long tunnel through the mesa's foot.
+blurb A figure-eight in red rock country at sunset: a broad sweep along a canyon floor, switchbacks up a ravine of aspens, a run through the pines on top of the mesa, a plunge through the boulders and a long tunnel through the mesa's foot.
 race laps 3 rivals 3 vehicle kart
 road 14.5
 materials verge red_sand
 land 30 1.5
-hour 15.5
+hour 18.4
 
 # The canyon floor and the arch valley: not quite level.
 hill 470 560 90 -1         # a shallow dip in the canyon floor under the Vermilion Cliffs
@@ -114,6 +114,10 @@ bank 1845 1935 2.2
 # runs round (natural_arches.py).
 structure road_arch_broad along 150 right 0 90
 structure road_arch_slender along 1500 right 0 90
+
+# Small cairns of red stone at the edge of the run-off all the way round,
+# one every 18 m each side. A kart passes through them.
+posts 0 0 18 both kind cairn
 
 # Width: 14.5 m. The canyon floor is wide; the mesa top narrower through
 # the pines, from past the corner onto it; the arch valley wide again; the

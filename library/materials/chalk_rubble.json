@@ -4,6 +4,7 @@
   "introduced_by": "windbarrow",
   "notes": "Broken chalk and flint underfoot: the trails, the pit floors and the bared ground of the Tepe.",
   "smooth": true,
+  "scatter": [{"sprite": "cobbles", "share": 0.08}],
   "texture": {
     "pattern": "gravel",
     "base": [170, 162, 146],

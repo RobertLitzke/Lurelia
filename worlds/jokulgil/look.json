@@ -1,0 +1,56 @@
+{
+  "notes": "Clear cold alpine light: deep blue sky over white peaks, the sun white rather than gold, blue in the shadows and the distance, little haze.",
+  "zenith": [
+    0.18,
+    0.42,
+    1.05
+  ],
+  "sun_tint": [
+    0.9,
+    0.95,
+    1.06
+  ],
+  "ambient": [
+    0.72,
+    0.86,
+    1.2
+  ],
+  "ramp": [
+    {
+      "at": 0,
+      "color": [
+        0.92,
+        0.96,
+        1.0
+      ]
+    },
+    {
+      "at": 0.5,
+      "color": [
+        0.72,
+        0.82,
+        0.98
+      ]
+    },
+    {
+      "at": 1,
+      "color": [
+        0.56,
+        0.66,
+        0.94
+      ]
+    }
+  ],
+  "knobs": {
+    "ramp_reach": 1100.0,
+    "haze_density": 0.35,
+    "saturation": 1.1,
+    "sky_ramp": 1.1,
+    "time_tint": 0.4
+  },
+  "horizon": [
+    0.66,
+    0.8,
+    1.0
+  ]
+}

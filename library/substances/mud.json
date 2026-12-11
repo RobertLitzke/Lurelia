@@ -1,0 +1,10 @@
+{
+  "name": "mud",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Mud, silt and peat.",
+  "hardness": 0.7,
+  "weathering": 1.0,
+  "materials": ["brine_mud"],
+  "match": ["mud", "silt", "muck", "peat", "mire", "sludge", "ooze"]
+}

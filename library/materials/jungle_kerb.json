@@ -1,0 +1,15 @@
+{
+  "name": "jungle_kerb",
+  "version": 1,
+  "introduced_by": "cinderhorn_falls",
+  "notes": "Racing kerb for Saurischia Falls, banded fern green and bone cream, so the road's edge reads against the red laterite and the green of the jungle. Smooth, for the banked bend.",
+  "like": "track_kerb",
+  "texture": {
+    "pattern": "columns",
+    "base": [46, 102, 50],
+    "alt": [228, 218, 188],
+    "scale": 8,
+    "contrast": 1.0,
+    "calm": {"base": [56, 112, 58], "alt": [222, 212, 184]}
+  }
+}

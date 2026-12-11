@@ -1,0 +1,100 @@
+{
+  "name": "maya_palace",
+  "version": 1,
+  "introduced_by": "jabiru",
+  "notes": "A Maya palace range, 28 m long and 7.5 m deep on a 2 m platform with a 15 m stair; it faces local -Z and has seven doorways into corbel-vaulted rooms and a back gallery. The west end has lost its roof and frieze and one vault stands open to the sky, with rubble spilled over the front; it carves a level platform.",
+  "size": [128, 32, 58],
+  "anchor": [64, 0, 24],
+  "foundation": 8,
+  "decays": true,
+  "weathering": 0.03,
+  "massive": true,
+  "tags": ["maya", "ruin", "palace"],
+  "slots": {"stone": "maya_limestone", "core": "maya_rubble", "stucco": "maya_stucco_red"},
+  "ops": [
+    {"op": "box", "from": [0, 0, 16], "to": [128, 8, 58], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [34, 0, 0], "to": [94, 1, 2], "mat": "stone", "part": "floor"},
+    {"op": "box", "from": [34, 0, 2], "to": [94, 2, 4], "mat": "stone", "part": "floor"},
+    {"op": "box", "from": [34, 0, 4], "to": [94, 3, 6], "mat": "stone", "part": "floor"},
+    {"op": "box", "from": [34, 0, 6], "to": [94, 4, 8], "mat": "stone", "part": "floor"},
+    {"op": "box", "from": [34, 0, 8], "to": [94, 5, 10], "mat": "stone", "part": "floor"},
+    {"op": "box", "from": [34, 0, 10], "to": [94, 6, 12], "mat": "stone", "part": "floor"},
+    {"op": "box", "from": [34, 0, 12], "to": [94, 7, 14], "mat": "stone", "part": "floor"},
+    {"op": "box", "from": [34, 0, 14], "to": [94, 8, 16], "mat": "stone", "part": "floor"},
+    {"op": "box", "from": [8, 8, 24], "to": [120, 22, 54], "mat": "core", "part": "wall"},
+    {"op": "walls", "from": [8, 8, 24], "to": [120, 22, 54], "thick": 1, "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [6, 20, 22], "to": [122, 22, 56], "mat": "stone", "part": "wall"},
+    {"op": "box", "from": [9, 22, 25], "to": [119, 26, 53], "mat": "stone", "part": "roof"},
+    {"op": "box", "from": [7, 26, 23], "to": [121, 30, 55], "mat": "stone", "part": "roof"},
+    {"op": "box", "from": [7, 30, 23], "to": [121, 31, 55], "mat": "stone", "part": "roof"},
+    {
+      "op": "repeat",
+      "count": 14,
+      "step": [8, 0, 0],
+      "ops": [
+        {"op": "box", "from": [9, 29, 23], "to": [16, 30, 24], "mat": "stucco", "part": "wall"},
+        {"op": "box", "from": [9, 26, 23], "to": [10, 30, 24], "mat": "stucco", "part": "wall"},
+        {"op": "box", "from": [15, 27, 23], "to": [16, 30, 24], "mat": "stucco", "part": "wall"},
+        {"op": "box", "from": [11, 27, 23], "to": [14, 28, 24], "mat": "stucco", "part": "wall"},
+        {"op": "box", "from": [11, 26, 23], "to": [12, 28, 24], "mat": "stucco", "part": "wall"}
+      ]
+    },
+    {
+      "op": "repeat",
+      "count": 7,
+      "step": [15, 0, 0],
+      "ops": [
+        {"op": "box", "from": [13, 8, 27], "to": [25, 19, 41], "mat": "air", "part": "floor"},
+        {"op": "box", "from": [14, 19, 27], "to": [24, 20, 41], "mat": "air", "part": "floor"},
+        {"op": "box", "from": [15, 20, 27], "to": [23, 21, 41], "mat": "air", "part": "floor"},
+        {"op": "box", "from": [16, 21, 27], "to": [22, 22, 41], "mat": "air", "part": "floor"},
+        {"op": "box", "from": [17, 22, 27], "to": [21, 23, 41], "mat": "air", "part": "floor"},
+        {"op": "box", "from": [18, 23, 27], "to": [20, 24, 41], "mat": "air", "part": "floor"}
+      ]
+    },
+    {
+      "op": "repeat",
+      "count": 7,
+      "step": [15, 0, 0],
+      "ops": [{"op": "box", "from": [16, 8, 24], "to": [22, 17, 27], "mat": "air", "part": "floor"}]
+    },
+    {"op": "box", "from": [31, 8, 41], "to": [37, 17, 44], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [61, 8, 41], "to": [67, 17, 44], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [91, 8, 41], "to": [97, 17, 44], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [13, 8, 44], "to": [115, 19, 51], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [13, 19, 45], "to": [115, 20, 50], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [13, 20, 46], "to": [115, 21, 49], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [13, 21, 47], "to": [115, 22, 48], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [115, 8, 45], "to": [120, 17, 50], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [6, 26, 22], "to": [20, 32, 56], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [20, 28, 22], "to": [34, 32, 56], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [34, 29, 22], "to": [44, 32, 56], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [30, 24, 27], "to": [38, 32, 41], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [30, 20, 24], "to": [38, 32, 27], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [6, 30, 22], "to": [15, 32, 56], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [24, 26, 23], "to": [30, 29, 28], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [36, 26, 23], "to": [41, 29, 28], "mat": "air", "part": "floor"},
+    {
+      "op": "repeat",
+      "count": 7,
+      "step": [15, 0, 0],
+      "ops": [
+        {"op": "box", "from": [13, 16, 27], "to": [14, 18, 41], "mat": "stucco", "part": "wall"},
+        {"op": "box", "from": [24, 16, 27], "to": [25, 18, 41], "mat": "stucco", "part": "wall"},
+        {"op": "box", "from": [15, 9, 24], "to": [16, 17, 27], "mat": "stucco", "part": "wall"},
+        {"op": "box", "from": [22, 9, 24], "to": [23, 17, 27], "mat": "stucco", "part": "wall"},
+        {"op": "box", "from": [15, 10, 41], "to": [23, 16, 42], "mat": "stucco", "part": "wall"}
+      ]
+    },
+    {"op": "ellipsoid", "centre": [27, 9, 20], "radius": [9, 4, 6], "mat": "core", "part": "stone"},
+    {"op": "ellipsoid", "centre": [36, 9, 17], "radius": [6, 3, 4], "mat": "core", "part": "stone"},
+    {"op": "ellipsoid", "centre": [17, 9, 22], "radius": [5, 3, 3], "mat": "core", "part": "stone"},
+    {"op": "ellipsoid", "centre": [38, 5, 10], "radius": [5, 3, 4], "mat": "core", "part": "stone"},
+    {"op": "ellipsoid", "centre": [34, 9, 34], "radius": [4, 2, 5], "mat": "core", "part": "stone"},
+    {"op": "ellipsoid", "centre": [4, 9, 30], "radius": [4, 3, 9], "mat": "core", "part": "stone"},
+    {"op": "ellipsoid", "centre": [44, 9, 28], "radius": [3, 2, 4], "mat": "core", "part": "stone"},
+    {"op": "box", "from": [24, 8, 13], "to": [27, 10, 15], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [31, 8, 22], "to": [34, 10, 24], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [40, 8, 18], "to": [43, 9, 21], "mat": "stone", "part": "stone"}
+  ]
+}

@@ -6,7 +6,7 @@
 //! build rather than a reload, and dropping the subject is a truncate: no
 //! entity but the subject's own ever refers to them.
 //!
-//! This mirrors the per-creature part of `worldload::creatures`. The two are
+//! This mirrors the per-creature part of `worldmodels::creatures`. The two are
 //! kept apart on purpose: the loader builds every creature of a world at once,
 //! while the editor builds one at a time, over and over, and must leave the
 //! world's own models alone.
@@ -118,16 +118,16 @@ pub fn creature(def: &CreatureDef, lib: &Library, model_base: usize, block: u32,
         paint.slot.get(n).copied()
     };
     let dims = crate::anim::slice::Dims(def.grid);
-    let s = crate::world::shape::compile(&def.ops, def.grid, &resolve);
+    let (s, cells) = crate::world::shape::compile_slots(&def.ops, def.grid, &resolve);
     if s.solid == 0 {
         return Err(format!("{}: the ops fill nothing", def.name));
     }
-    let mut model = models::from_grid(&s.mat, dims, def.voxel, def.half_w, def.height);
+    let mut model = models::from_grid(&cells, dims, def.voxel, def.half_w, def.height);
     let mut parts: Vec<Model> = Vec::new();
     let stages = crate::creatures::age::Stages::resolve(&def.ages, def.height);
     let mut has_bones = false;
     if let Some(rig_def) = def.rig.as_ref() {
-        let sliced = crate::anim::slice::slice(rig_def, &def.ops, &s.mat, dims, &|n| resolve(n).is_some(), def.voxel, def.half_w, def.height);
+        let sliced = crate::anim::slice::slice(rig_def, &def.ops, &cells, dims, &|n| resolve(n).is_some(), def.voxel, def.half_w, def.height);
         problems.extend(sliced.oversize.iter().map(|b| crate::anim::slice::oversize_problem(&def.name, b)));
         let base = sliced.rig.clone();
         let skeleton = stages
@@ -183,7 +183,7 @@ pub struct Prop {
 
 /// Build a found thing: one model from its ops, in colours of its own. It
 /// has no species and nothing drives it, so this is the creature build with
-/// everything but the model taken out (`worldload::creatures` builds the
+/// everything but the model taken out (`worldmodels::creatures` builds the
 /// world's own the same way).
 /// `block` is where its colours will start in the palette.
 pub fn collectible(def: &crate::library::CollectibleDef, block: u32) -> Result<Prop, String> {
@@ -203,13 +203,13 @@ pub fn collectible(def: &crate::library::CollectibleDef, block: u32) -> Result<P
         }
         slot.get(n).copied()
     };
-    let s = crate::world::shape::compile(&def.ops, [32, 32, 32], &resolve);
+    let (s, cells) = crate::world::shape::compile_slots(&def.ops, [32, 32, 32], &resolve);
     if s.solid == 0 {
         return Err(format!("{}: the ops fill nothing", def.name));
     }
     let span = span_of(&s, def.voxel);
     let tall = (s.top.max(1) as f32 * def.voxel).max(0.02);
-    let mut model = models::from_cells(&s.mat, def.voxel, span * 0.5, tall);
+    let mut model = models::from_cells(&cells, def.voxel, span * 0.5, tall);
     model.block = block;
     Ok(Prop {
         models: vec![model],

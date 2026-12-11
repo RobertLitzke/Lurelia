@@ -1,0 +1,18 @@
+{
+  "name": "california_quail",
+  "version": 1,
+  "introduced_by": "redrock",
+  "notes": "covey: California quail, a cock: close kin of the Gambel's and built on it, but browner above, a brown crown in place of the chestnut one, olive-brown flanks streaked white, a scaled buff belly with a chestnut patch where the Gambel's has black, and the same black face edged white and black teardrop plume. Coveys run between the pinyons and junipers in run-stop-peck, one up on a bush top keeping watch; pressed they run, and close to they burst up together.",
+  "colors": {
+    "grey": [118, 116, 112],
+    "buff": [206, 186, 142],
+    "chestnut": [112, 92, 68],
+    "head": [112, 100, 84],
+    "patch": [150, 70, 40],
+    "wing": [116, 100, 82]
+  },
+  "behaviour": {"group": {"size": [8, 24], "spacing": 0.8, "range": 10}, "flees_from": ["player", "coyote", "badger"]},
+  "like": "gambels_quail",
+  "scale": 1.0,
+  "extra_ops": [{"op": "recolour", "at": [14, 7, 13], "until": [20, 9, 17], "from": "black", "to": "patch"}]
+}

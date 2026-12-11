@@ -1,0 +1,34 @@
+{
+  "name": "jk_fell",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Fell above the meadows: short alpine turf broken by scree, moss campion cushions and gentians, dwarf willow and alpenrose in the hollows, krummholz pine in the lee of boulders, saxifrage on the rock, ibex on the ledges.",
+  "habitat": "alpine_fell",
+  "priority": 6,
+  "rules": {"elev": [198, 700]},
+  "surface": "alpine_turf",
+  "subsurface": "scree",
+  "soil": 0.5,
+  "map_color": [170, 170, 164],
+  "plants": [
+    {"plant": "moss_campion", "density": 0.04, "placement": {"verb": "clustered", "params": {"size": 8}}},
+    {"plant": "mountain_pine", "density": 0.012, "placement": {"verb": "clustered", "params": {"size": 12}}},
+    {"plant": "saxifrage", "density": 0.25},
+    {"plant": "rock_lichen", "density": 0.03},
+    {"plant": "edelweiss", "density": 0.004, "placement": {"verb": "clustered", "params": {"size": 4}}},
+    {"plant": "dwarf_willow", "density": 0.03, "placement": {"verb": "clustered", "params": {"size": 8}}},
+    {"plant": "alpenrose", "density": 0.012, "placement": {"verb": "clustered", "params": {"size": 5}}},
+    {"plant": "trumpet_gentian", "density": 0.03, "placement": {"verb": "clustered", "params": {"size": 6}}},
+    {"plant": "stone_pine", "density": 0.003, "placement": {"verb": "clustered", "params": {"size": 14}}}
+  ],
+  "creatures": [
+    {"creature": "ibex", "count": 4},
+    {"creature": "ptarmigan", "count": 3},
+    {"creature": "alpine_chough", "count": 14},
+    {"creature": "wallcreeper", "count": 2},
+    {"creature": "bearded_vulture", "count": 1},
+    {"creature": "snowfinch", "count": 6},
+    {"creature": "marmot", "count": 3}
+  ],
+  "sound": {"wind": 1.35}
+}

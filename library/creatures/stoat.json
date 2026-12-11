@@ -1,0 +1,21 @@
+{
+  "name": "stoat",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Stoat in ermine: a small white weasel with a black tail tip, quick and nosy among the rocks.",
+  "colors": {"coat": [236, 236, 232], "belly": [246, 244, 238], "muzzle": [246, 244, 238]},
+  "behaviour": {
+    "movement": "skulk",
+    "swims": false,
+    "back_float": false,
+    "displays": [],
+    "wary": 6,
+    "flightiness": 1.6,
+    "walk_speed": 1.4,
+    "flee_speed": 6.0,
+    "active": "diurnal",
+    "voice": {"calls": []}
+  },
+  "like": "otter",
+  "scale": 0.42
+}

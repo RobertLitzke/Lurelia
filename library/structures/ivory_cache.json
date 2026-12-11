@@ -1,0 +1,109 @@
+{
+  "name": "ivory_cache",
+  "version": 1,
+  "introduced_by": "windbarrow",
+  "notes": "A diggers' cache of mammoth ivory 9 m by 9 m: twelve tusks about four metres in length, stacked three layers high on a spread of rubble, the back half under a hide sheet weighted with six chalk blocks, a dug skull standing beside it and an antler pick leaning at the back (+Z). The tusk ends face local -Z. It carves nothing.",
+  "size": [44, 22, 40],
+  "anchor": [22, 0, 20],
+  "foundation": 2,
+  "level": false,
+  "tags": ["windbarrow", "workings"],
+  "slots": {"rubble": "bone_rubble", "bone": "old_bone", "hide": "rawhide", "stone": "chalk_block"},
+  "ops": [
+    {"op": "ellipsoid", "centre": [22, 0, 22], "radius": [16, 1.5, 12], "mat": "rubble", "part": "wall"},
+    {
+      "op": "segment",
+      "points": [[6, 3, 14.0], [22, 4.5, 14.5], [38, 6, 14.0]],
+      "radius": 1.6,
+      "mat": "bone",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[6, 3, 18.0], [22, 4.5, 18.5], [38, 6, 18.0]],
+      "radius": 1.6,
+      "mat": "bone",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[6, 3, 22.0], [22, 4.5, 22.5], [38, 6, 22.0]],
+      "radius": 1.6,
+      "mat": "bone",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[6, 3, 26.0], [22, 4.5, 26.5], [38, 6, 26.0]],
+      "radius": 1.6,
+      "mat": "bone",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[6, 3, 30.0], [22, 4.5, 30.5], [38, 6, 30.0]],
+      "radius": 1.6,
+      "mat": "bone",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[6, 6, 16.0], [22, 6.5, 16.5], [38, 9, 16.0]],
+      "radius": 1.6,
+      "mat": "bone",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[6, 6, 20.0], [22, 6.5, 20.5], [38, 9, 20.0]],
+      "radius": 1.6,
+      "mat": "bone",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[6, 6, 24.0], [22, 6.5, 24.5], [38, 9, 24.0]],
+      "radius": 1.6,
+      "mat": "bone",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[6, 6, 28.0], [22, 6.5, 28.5], [38, 9, 28.0]],
+      "radius": 1.6,
+      "mat": "bone",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[6, 9, 18.0], [22, 10.5, 18.5], [38, 12, 18.0]],
+      "radius": 1.6,
+      "mat": "bone",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[6, 9, 22.0], [22, 10.5, 22.5], [38, 12, 22.0]],
+      "radius": 1.6,
+      "mat": "bone",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[6, 9, 26.0], [22, 10.5, 26.5], [38, 12, 26.0]],
+      "radius": 1.6,
+      "mat": "bone",
+      "part": "stone"
+    },
+    {"op": "box", "from": [14, 12, 16], "to": [34, 13, 30], "mat": "hide", "part": "cloth"},
+    {"op": "ellipsoid", "centre": [32, 3, 6], "radius": [5, 4, 5.5], "mat": "bone", "part": "stone"},
+    {"op": "segment", "points": [[28, 3, 3], [28, 5, 0.5]], "radius": 1.0, "mat": "bone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [14, 12, 16], "radius": [2.2, 1.2, 2.2], "mat": "stone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [34, 12, 16], "radius": [2.2, 1.2, 2.2], "mat": "stone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [14, 12, 30], "radius": [2.2, 1.2, 2.2], "mat": "stone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [34, 12, 30], "radius": [2.2, 1.2, 2.2], "mat": "stone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [24, 12, 16], "radius": [2.2, 1.2, 2.2], "mat": "stone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [24, 12, 30], "radius": [2.2, 1.2, 2.2], "mat": "stone", "part": "stone"},
+    {"op": "segment", "points": [[4, 0, 34], [10, 8, 28]], "radius": 0.9, "mat": "bone", "part": "stone"}
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "name": "masthead_lookout",
+  "version": 1,
+  "introduced_by": "ribshore",
+  "notes": "A whalers' lookout: a 14 m spruce mast stepped in a stone footing with iron-strapped chocks, rungs up its front (local -Z) face to a hooped barrel crow's nest at 13 m, a flag above, and four guys to the ground. The nest is open at the top. It sits on the ground.",
+  "size": [34, 70, 34],
+  "anchor": [16, 0, 16],
+  "foundation": 3,
+  "level": true,
+  "tags": ["ribshore", "whaling"],
+  "slots": {
+    "stone": "fieldstone",
+    "mast": "weathered_planks",
+    "iron": "rust_iron",
+    "nest": "weathered_planks",
+    "rung": "timber_frame",
+    "flag": "canvas",
+    "rope": "ship_rigging"
+  },
+  "ops": [
+    {"op": "box", "from": [5, 0, 5], "to": [27, 1, 27], "mat": "stone", "part": "floor"},
+    {"op": "cylinder", "base": [16, 1, 16], "radius": 5, "height": 3, "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [16, 4, 16], "radius": 4, "height": 1, "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [16, 1, 16], "radius": 2, "height": 56, "mat": "mast", "part": "timber"},
+    {"op": "box", "from": [13, 4, 13], "to": [19, 5, 14], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [13, 4, 18], "to": [19, 5, 19], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [13, 4, 14], "to": [14, 5, 18], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [18, 4, 14], "to": [19, 5, 18], "mat": "iron", "part": "metal"},
+    {"op": "cylinder", "base": [16, 50, 16], "radius": 5, "height": 1, "mat": "mast", "part": "timber"},
+    {"op": "cylinder", "base": [16, 51, 16], "radius": 5, "height": 5, "mat": "nest", "part": "wall"},
+    {"op": "cylinder", "base": [16, 52, 16], "radius": 4, "height": 5, "mat": "air", "part": "wall"},
+    {"op": "cylinder", "base": [16, 51, 16], "radius": 5.5, "height": 1, "mat": "iron", "part": "metal"},
+    {"op": "cylinder", "base": [16, 55, 16], "radius": 5.5, "height": 1, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[16, 56, 16], [16, 66, 16]], "radius": 1, "mat": "mast", "part": "timber"},
+    {"op": "box", "from": [17, 64, 16], "to": [26, 68, 17], "mat": "flag", "part": "cloth"},
+    {
+      "op": "repeat",
+      "count": 11,
+      "step": [0, 4, 0],
+      "ops": [{"op": "box", "from": [14, 6, 12], "to": [18, 7, 14], "mat": "rung", "part": "timber"}]
+    },
+    {"op": "segment", "points": [[12, 50, 12], [2, 1, 2]], "radius": 0.5, "mat": "rope", "part": "cloth"},
+    {"op": "segment", "points": [[20, 50, 12], [30, 1, 2]], "radius": 0.5, "mat": "rope", "part": "cloth"},
+    {"op": "segment", "points": [[12, 50, 20], [2, 1, 30]], "radius": 0.5, "mat": "rope", "part": "cloth"},
+    {"op": "segment", "points": [[20, 50, 20], [30, 1, 30]], "radius": 0.5, "mat": "rope", "part": "cloth"},
+    {"op": "box", "from": [16, 1, 16], "to": [17, 2, 17], "mat": "mast", "part": "timber"}
+  ]
+}

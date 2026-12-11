@@ -1,0 +1,51 @@
+{
+  "name": "jk_alpine_meadow",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The high meadows above the town: short cool turf thick with gentian, edelweiss on the stony knolls, marmots and the white butterflies.",
+  "habitat": "meadow",
+  "priority": 5,
+  "rules": {"elev": [150, 200], "slope": [0, 0.5]},
+  "surface": "alpine_flower_turf",
+  "subsurface": "dirt",
+  "soil": 0.6,
+  "map_color": [120, 150, 84],
+  "plants": [
+    {"plant": "trumpet_gentian", "density": 0.06, "placement": {"verb": "clustered", "params": {"size": 8}}},
+    {"plant": "edelweiss", "density": 0.01, "placement": {"verb": "clustered", "params": {"size": 5}}},
+    {"plant": "moss_campion", "density": 0.03, "placement": {"verb": "clustered", "params": {"size": 6}}},
+    {"plant": "alpenrose", "density": 0.008, "placement": {"verb": "clustered", "params": {"size": 4}}},
+    {"plant": "dwarf_willow", "density": 0.03, "placement": {"verb": "clustered", "params": {"size": 8}}},
+    {"plant": "rock_lichen", "density": 0.03},
+    {"plant": "birdsfoot_trefoil", "density": 0.05, "placement": {"verb": "clustered", "params": {"size": 10}}},
+    {
+      "plant": "larch",
+      "density": 0.002,
+      "placement": {"verb": "clustered", "params": {"size": 40, "min": 0.4, "max": 1}}
+    },
+    {
+      "plant": "stone_pine",
+      "density": 0.0015,
+      "placement": {"verb": "clustered", "params": {"size": 40, "min": 0.4, "max": 1}}
+    },
+    {"plant": "harebell", "density": 0.03, "placement": {"verb": "clustered", "params": {"size": 8}}},
+    {"plant": "red_clover", "density": 0.04, "placement": {"verb": "clustered", "params": {"size": 8}}},
+    {"plant": "primrose_inlay", "density": 0.02, "placement": {"verb": "clustered", "params": {"size": 6}}}
+  ],
+  "features": [
+    {"structure": "cairn", "density": 8e-05, "placement": {"verb": "lone", "params": {"spacing": 120}}},
+    {"structure": "raccard", "density": 0.00012, "placement": {"verb": "lone", "params": {"spacing": 70}}},
+    {"structure": "alpine_log_house", "density": 9e-05, "placement": {"verb": "lone", "params": {"spacing": 70}}}
+  ],
+  "creatures": [
+    {"creature": "marmot", "count": 5},
+    {"creature": "chamois", "count": 3},
+    {"creature": "mountain_hare", "count": 3},
+    {"creature": "apollo", "count": 6},
+    {"creature": "alpine_salamander", "count": 3},
+    {"creature": "snowfinch", "count": 8},
+    {"creature": "ice_elk", "count": 2.2},
+    {"creature": "bearded_vulture", "count": 1}
+  ],
+  "sound": {"wind": 1.15}
+}

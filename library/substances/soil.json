@@ -1,0 +1,10 @@
+{
+  "name": "soil",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Packed earth, forest floor and paths: the yardstick, hardness 1.",
+  "hardness": 1.0,
+  "weathering": 1.0,
+  "materials": ["forest_floor", "jungle_floor", "fernwood_floor", "garden_bed", "karst_soil", "cane_soil"],
+  "match": ["dirt", "soil", "loam", "earth", "duff", "hardpack", "laterite", "litter"]
+}

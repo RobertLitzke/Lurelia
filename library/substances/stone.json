@@ -1,0 +1,10 @@
+{
+  "name": "stone",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Plain hard stone: field stone, flags, setts, slate, flint and quartzite. Anything that drives like rock and names no other substance.",
+  "hardness": 4.0,
+  "weathering": 0.25,
+  "materials": ["petrified_wood", "drift_bell_dome", "drift_bell_rib"],
+  "match": ["stone", "rock", "slate", "flint", "quartzite", "flag", "setts", "cobble", "cairn", "crag"]
+}

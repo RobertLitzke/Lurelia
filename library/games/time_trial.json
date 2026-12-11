@@ -1,0 +1,11 @@
+{
+  "name": "time_trial",
+  "version": 1,
+  "introduced_by": "engine",
+  "kind": "race",
+  "title": "TIME TRIAL",
+  "notes": "The course alone against the clock: no rivals (a race with none is a trial, race/mod.rs), no item boxes, the boost pads kept. The best lap on each course in each kart is kept as a ghost in saves/ghosts/. Offered wherever a race is (launch.rs `games`).",
+  "help": "The course alone against the clock and your own ghost: no rivals, no items.",
+  "laps": 3,
+  "rivals": 0
+}

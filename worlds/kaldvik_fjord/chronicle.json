@@ -223,6 +223,45 @@
       "after_dark": true
     },
     {
+      "year": 1949,
+      "event": "region",
+      "name": "jk_moraine_field",
+      "at": [
+        570,
+        153
+      ],
+      "radius": 58,
+      "cause": "the cirque's floor: raw moraine and boulders the old glacier left, nothing grown on it but lichen"
+    },
+    {
+      "year": 1950,
+      "event": "deposit",
+      "cause": "the tarn in the cirque, frozen over and swept clear by the wind",
+      "at": [
+        570,
+        153
+      ],
+      "radius": 46,
+      "thickness": 0.6,
+      "mat": "young_ice",
+      "shape": "dome"
+    },
+    {
+      "year": 1,
+      "event": "area",
+      "name": "the Cirque",
+      "kind": "fjord",
+      "along": {
+        "from": 1222,
+        "to": 1379,
+        "left": [
+          0,
+          70
+        ]
+      },
+      "cause": "the Cirque"
+    },
+    {
       "year": 1,
       "event": "area",
       "name": "the Market",
@@ -258,7 +297,7 @@
       "name": "the Fell",
       "kind": "fjord",
       "along": {
-        "from": 1225,
+        "from": 1380,
         "to": 1800,
         "left": [
           0,

@@ -1,0 +1,21 @@
+{
+  "name": "dust_devil",
+  "version": 1,
+  "introduced_by": "ambient",
+  "notes": "The column of a dust devil (fx/ambient.rs devils): the ground's own dust lifted in a narrow cone, rising and widening, leaning off with the breeze at the top.",
+  "shape": "puff",
+  "count": [1, 1],
+  "speed": [4.0, 7.0],
+  "cone_deg": 8,
+  "life": [3.0, 5.0],
+  "size": [0.5, 2.6],
+  "size_jitter": 0.35,
+  "gravity": -0.6,
+  "drag": 0.35,
+  "wind": 0.5,
+  "flutter": 0.9,
+  "color": [235, 225, 205],
+  "material": true,
+  "alpha": 0.5,
+  "near_fade": 6.0
+}

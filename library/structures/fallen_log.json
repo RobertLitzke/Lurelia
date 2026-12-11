@@ -1,16 +1,25 @@
 {
   "name": "fallen_log",
-  "version": 1,
+  "version": 2,
   "introduced_by": "glassfall",
-  "notes": "A fallen trunk with its root plate.",
-  "size": [44, 10, 10],
-  "anchor": [22, 0, 5],
+  "notes": "A newer fallen log 7 m long and 1 m thick lying flat, bark intact, with a clean broken end showing pale rings at +x, a slightly flared base and two short branch stubs. Carves nothing.",
+  "size": [32, 7, 9],
+  "anchor": [16, 0, 4],
   "level": false,
   "decays": false,
   "tags": ["natural"],
-  "slots": {"wood": "dead_wood"},
+  "slots": {"bark": "larch_bark", "pale": "maple_planks", "heart": "path_dirt"},
   "ops": [
-    {"op": "log", "base": [3, 3, 5], "radius": 2.4, "length": 40, "axis": "x", "mat": "wood"},
-    {"op": "disc", "centre": [2, 5, 5], "radius": 4.5, "thick": 2, "axis": "x", "mat": "wood"}
+    {"op": "log", "base": [3, 1.6, 4.5], "radius": 1.9, "length": 24, "axis": "x", "mat": "bark", "part": "log"},
+    {"op": "log", "base": [3, 1.6, 4.5], "radius": 2.3, "length": 3, "axis": "x", "mat": "bark", "part": "log"},
+    {"op": "disc", "centre": [27.5, 1.6, 4.5], "radius": 1.9, "thick": 1, "axis": "x", "mat": "pale", "part": "log"},
+    {"op": "disc", "centre": [27.5, 1.6, 4.5], "radius": 1.0, "thick": 1, "axis": "x", "mat": "heart", "part": "log"},
+    {"op": "set", "at": [28, 3, 4], "mat": "pale", "part": "log"},
+    {"op": "set", "at": [28, 2, 5], "mat": "pale", "part": "log"},
+    {"op": "set", "at": [29, 3, 4], "mat": "pale", "part": "log"},
+    {"op": "segment", "points": [[10, 2.8, 4.5], [11, 4.6, 2.6]], "radius": 0.6, "mat": "bark", "part": "log"},
+    {"op": "set", "at": [11, 4, 2], "mat": "pale", "part": "log"},
+    {"op": "segment", "points": [[18, 2.8, 4.5], [18, 4.0, 6.6]], "radius": 0.6, "mat": "bark", "part": "log"},
+    {"op": "set", "at": [18, 4, 6], "mat": "pale", "part": "log"}
   ]
 }

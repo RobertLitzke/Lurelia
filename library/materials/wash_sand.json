@@ -6,6 +6,7 @@
   "id": 110,
   "smooth": true,
   "surface": "sand_wet",
+  "scatter": [{"sprite": "pebbles", "share": 0.12}, {"sprite": "cobbles", "share": 0.04}, {"sprite": "twigs", "share": 0.02}],
   "texture": {
     "pattern": "speckle",
     "base": [212, 182, 142],

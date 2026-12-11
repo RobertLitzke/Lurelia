@@ -6,6 +6,11 @@
   "id": 119,
   "smooth": true,
   "surface": "sand_soft",
+  "scatter": [
+    {"sprite": "pebbles", "share": 0.06},
+    {"sprite": "rushes", "share": 0.04, "shore": 0.6},
+    {"sprite": "twigs", "share": 0.02}
+  ],
   "texture": {
     "pattern": "noise",
     "base": [214, 190, 152],

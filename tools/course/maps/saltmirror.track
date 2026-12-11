@@ -1,22 +1,23 @@
-# Saltmirror Array: mostly flat-out on the salt, broken by two banks and a
-# run through the fynbos range. Units in metres: x east, z south.
+# Saltmirror Array: mostly flat-out on the salt, broken by a wall ride, a bank
+# and a run through the fynbos range. Units in metres: x east, z south.
 #
-# East down the array's arm, 600 m between the dish pedestals with a pad
-# every 120 m; round the inside wall of a dish that fell off its mount, a
-# bowl banked at 45 degrees; out over its rim past the first cactus knoll
-# (a kart that kept its boosts and takes the pad high on the wall flies
-# straight over the knoll); a slalom round the other two; north into the
+# East down the array's arm, 500 m between the dish pedestals with a pad
+# every 120 m, under the last dish still working; round the inside wall of a dish that fell off its mount,
+# ridden tipped at 70 degrees over the sinkhole its weight broke open;
+# out past the first cactus knoll; a slalom round the other two; north into the
 # fynbos over blind crests and up onto the old shoreline, where a long
 # sweeper round a spur is the second bank; down off the benches through the
 # gypsum dunes and across the brine flat, slick as ice, to the line.
 track saltmirror_array size 1024 style saltpan
 title SALTMIRROR ARRAY
-blurb A late-summer evening on a salt pan under eleven abandoned radio dishes: a pad-chained straight down the array, a fallen dish ridden as a 45-degree bowl, a slalom round the cactus knolls, a climb through the fynbos to the old shoreline, and the brine flat home.
+blurb A late-summer night on a salt pan under the array's radio dishes, one still working: a pad-chained straight down the array between their pedestals, a fallen dish ridden round its wall over a brine sinkhole, a slalom round the cactus knolls, a climb through the fynbos to the old shoreline, and the brine flat home.
 race laps 2 rivals 5 vehicle kart
 road 18 bank 1.2
 land 30 0.6
-hour 18
-materials verge salt_plates
+hour 22
+# Lamps along the road and round the lap: the race starts at 22:00.
+lights 25
+materials verge salt_plates ribbon dish_panel deck dish_paint
 
 # The range in the north: the old shorelines as benches, 12 and 26 m over
 # the pan, and a spur the upper one goes round.
@@ -28,6 +29,10 @@ hill 190 470 70 5
 hill 700 632 12 4
 hill 620 616 11 3.5
 hill 540 640 11 3.5
+# Where the fallen dish's weight broke the crust: a sinkhole of brine under
+# its bowl, 10 m down, its sides rising under the dish's panels: only
+# under the dish, so the salt between the roads on and off it stands.
+plateau 20 8 781.6,628.6 790.0,627.5 798.4,628.6 806.2,631.9 813.0,637.0 818.1,643.8 821.4,651.6 822.5,660.0 821.4,668.4 818.1,676.2 813.0,683.0 806.2,688.1 798.4,691.4 790.0,692.5 781.6,691.4
 
 # The array's arm, east.
 point 214 700                  # start / finish
@@ -36,15 +41,17 @@ point 390 700
 point 510 700
 point 630 700
 point 720 698
-point 762 696
+point 762 696 at 30
 # The fallen dish: half way round its wall.
-point 790 696
-point 815.5 685.5
-point 826 660
-point 815.5 634.5
-point 790 624
+point 790.0 696.0 at 30
+point 808.0 691.2 at 30
+point 821.2 678.0 at 30
+point 826.0 660.0 at 30
+point 821.2 642.0 at 30
+point 808.0 628.8 at 30
+point 790.0 624.0 at 30
 # Over the rim, and the slalom round the knolls.
-point 758 622
+point 758 622 at 30
 point 728 616
 point 700 604
 point 672 610
@@ -95,15 +102,33 @@ pad 160 centre 4
 pad 280 centre 4
 pad 400 centre 4
 
-# The fallen dish: its painted inside wall banked at 24 degrees. A kart
-# carrying the arm's boosts rides high on it, where a last pad sits on the
-# outer lane by the rim, and the lip over the rim throws a fast kart clean
-# over the first knoll.
-bank 568 700 deg 24
-surface 560 706 dish_floor
-pad 655 right 5
+# The arm's dishes stand either side of the road, their pads just past a
+# narrow run-off and their bowls 40 m up over it. The last one, by the turn
+# onto the fallen dish, is still working: tipped toward the road, lit, with
+# red warning lights on its rim and mast like the others.
+verge 0 520 salt_plates 4
+structure array_dish along 60 right 25
+structure array_dish along 160 left 25
+structure array_dish along 260 right 25
+structure array_dish along 360 left 25
+structure array_dish_working along 465 right 26
 
-ramp 505 765 24
+# Reflector poles at the edge of the run-off all the way round, their red
+# tops lit at night. A kart passes through them.
+posts 0 0 15 both kind pole cap marker_reflector_red
+
+# The fallen dish: the road rides round the inside of its bowl, on the
+# aluminium panels, tipped 70 degrees toward the middle: about right for
+# a kart still carrying the arm's boosts (31 m/s), and slower ones slide
+# down to the short inside lane. The bowl's middle broke through the crust
+# into the brine: a kart that cuts it drops 10 m into the sinkhole and is
+# put back. The road narrows onto the dish between low walls.
+roll 578 686 70 ease 15 width 12
+surface 540 720 dish_floor
+width 540 578 12
+walls 545 575 1.2
+
+ramp 455 765 24
 
 
 # The range: the climb, the shoreline benches and the way down are on the
@@ -113,9 +138,10 @@ bank 1410 1676 2.6
 jump 1880 0.8 12
 jump 1938 0.8 12
 
-# The brine flat: slick as ice to the line.
-surface 1985 2100 brine_skin
-verge 1985 2100 brine_skin 10
+# The brine flat: slick as ice down the straight to the line. Not on the
+# last bend (1985 to 2050), where ice left karts unable to turn.
+surface 2050 2100 brine_skin
+verge 2050 2100 brine_skin 10
 
 items 100
 items 900
@@ -124,7 +150,6 @@ items 1700
 # Width: 18 m on the pan. Wider in the dish and on the brine flat; the
 # slalom round the knolls and the climb over the blind crests narrower;
 # the dunes narrower again.
-width 560 708 20
 width 725 1030 16
 width 1060 1385 15
 width 1710 1880 15

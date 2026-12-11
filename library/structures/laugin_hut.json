@@ -1,0 +1,67 @@
+{
+  "name": "laugin_hut",
+  "version": 1,
+  "introduced_by": "kaldvik",
+  "notes": "A bathers' hut by the hot pool: a plank cabin 4.5 x 3 m under a turf roof with a 1 m door on local -Z, a bench and clothes pegs inside, a duckboard path of planks in front and a towel rail beside the door. Levels the ground.",
+  "size": [34, 22, 30],
+  "anchor": [8, 0, 0],
+  "foundation": 2,
+  "tags": ["kaldvik", "house"],
+  "slots": {
+    "floor": "weathered_planks",
+    "timber": "weathered_planks",
+    "trim": "trim_white",
+    "roof": "turf_roof",
+    "stone": "fieldstone",
+    "glass": "window_warm",
+    "peg": "rust_iron",
+    "cloth": "canvas"
+  },
+  "ops": [
+    {"op": "box", "from": [4, 0, 0], "to": [12, 1, 14], "mat": "floor", "part": "floor"},
+    {
+      "op": "repeat",
+      "count": 4,
+      "step": [0, 0, 4],
+      "ops": [{"op": "box", "from": [3, 0, 2], "to": [13, 1, 3], "mat": "timber", "part": "timber"}]
+    },
+    {"op": "box", "from": [15, 0, 13], "to": [21, 1, 15], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [2, 0, 14], "to": [22, 1, 28], "mat": "floor", "part": "floor"},
+    {"op": "walls", "from": [3, 1, 15], "to": [21, 12, 27], "mat": "timber", "part": "timber"},
+    {"op": "gable", "from": [3, 12, 15], "to": [4, 12, 27], "axis": "z", "rise": 1, "mat": "timber", "part": "timber"},
+    {
+      "op": "gable",
+      "from": [20, 12, 15],
+      "to": [21, 12, 27],
+      "axis": "z",
+      "rise": 1,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {"op": "gable", "from": [2, 12, 13], "to": [22, 12, 29], "axis": "z", "rise": 1, "mat": "roof", "part": "roof"},
+    {"op": "box", "from": [10, 1, 15], "to": [14, 10, 16], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [9, 1, 15], "to": [10, 11, 16], "mat": "trim", "part": "timber"},
+    {"op": "box", "from": [14, 1, 15], "to": [15, 11, 16], "mat": "trim", "part": "timber"},
+    {"op": "box", "from": [9, 10, 15], "to": [15, 11, 16], "mat": "trim", "part": "timber"},
+    {"op": "box", "from": [3, 5, 19], "to": [4, 9, 23], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [3, 5, 19], "to": [4, 9, 23], "mat": "glass", "part": "glass"},
+    {"op": "box", "from": [4, 2, 24], "to": [20, 3, 26], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [4, 1, 24], "to": [5, 2, 26], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [19, 1, 24], "to": [20, 2, 26], "mat": "timber", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 4,
+      "step": [4, 0, 0],
+      "ops": [
+        {"op": "box", "from": [6, 8, 26], "to": [7, 9, 27], "mat": "peg", "part": "metal"},
+        {"op": "box", "from": [6, 6, 26], "to": [7, 7, 27], "mat": "peg", "part": "metal"}
+      ]
+    },
+    {"op": "box", "from": [4, 2, 16], "to": [8, 3, 18], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [24, 1, 15], "to": [25, 10, 16], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [30, 1, 15], "to": [31, 10, 16], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [24, 9, 15], "to": [31, 10, 16], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [25, 4, 15], "to": [27, 9, 16], "mat": "cloth", "part": "cloth"},
+    {"op": "box", "from": [28, 5, 15], "to": [30, 9, 16], "mat": "cloth", "part": "cloth"}
+  ]
+}

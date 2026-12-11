@@ -1,0 +1,20 @@
+{
+  "name": "bisse_trestle",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The bisse over a gap: the same 0.6 m trough and 0.5 m walkway carried 1.1 m up on a light timber trestle, a pair of legs every 3 m, with a low rail along the walkway edge. Reaches 30 m.",
+  "ground": "deck",
+  "width": 0.6,
+  "mat": "fall_ice_blue",
+  "lift": 0.0,
+  "max_span": 30.0,
+  "walk": {"side": "left", "width": 0.5, "mat": "maple_planks"},
+  "deck": {"thick": 0.2, "mat": "fall_ice_blue", "under": "maple_planks"},
+  "rails": [
+    {"side": "both", "out": 0.0, "from": 0.0, "to": 0.4, "thick": 0.15, "mat": "maple_planks"},
+    {"side": "left", "out": 0.5, "from": 0.0, "to": 0.9, "thick": 0.1, "mat": "larch_bark"}
+  ],
+  "posts": [{"side": "left", "out": 0.5, "every": 1.5, "size": [0.12, 0.9, 0.12], "mat": "larch_bark"}],
+  "piers": {"every": 3.0, "radius": 0.25, "mat": "larch_bark", "min_drop": 0.5},
+  "tags": ["bridge"]
+}

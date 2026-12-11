@@ -1,0 +1,9 @@
+{
+  "name": "brick",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Fired clay: brick, terracotta, tile and glazed work.",
+  "hardness": 3.0,
+  "weathering": 0.45,
+  "match": ["brick", "terracotta", "tile", "adobe", "azulejo", "mosaic", "glaze"]
+}

@@ -5,6 +5,7 @@
   "id": 42,
   "smooth": false,
   "sprites": "heather",
+  "scatter": [{"sprite": "moss", "share": 0.04}],
   "texture": {
     "pattern": "blotch",
     "base": [90, 58, 96],

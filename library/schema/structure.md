@@ -52,6 +52,8 @@ Top-level keys (required: `name`, `size`, `ops`):
 | `ops` | the shape program, run in order; a later op overwrites earlier voxels |
 | `tags` | labels; the engine reads `ruin` and `anomaly` |
 | `decays` | weathers with age (default true); false for rock and logs |
+| `weathering` | multiplier on how fast its parts crumble with age (default 1); moss keeps its pace. A solid pyramid wants 0.01 to 0.03 to stay recognisable at age 1000 |
+| `massive` | solid masonry (default false): `stone` parts lose facing in patches, worst at corners and high up, and keep their core, instead of crumbling from the top |
 | `level` | ground levelled under it (default true); false settles it into the lowest ground |
 | `base` | `sea` (y = 0 one metre under sea level), `rim` (anchor at the highest ground, for spans; a bridge is seated on its banks, see below), `bed` (sunk into the sea bed) |
 | `vines` | 0 to 1, how readily vines cover its walls |
@@ -79,7 +81,12 @@ the terrain) or `carve` (removes the terrain too). `part` decides decay:
 `roof`, `cloth`, `glass` fail in sections; `floor` never decays; everything
 else (`timber`, `frame`, `wall`, `stone`, `metal`, any other name, or none)
 crumbles from the top of each column, all at the same rate. So an op that
-must survive age whole (an iron kettle set in brick) needs `floor`.
+must survive age whole (an iron kettle set in brick) needs `floor`. That rate
+is the entry's `weathering` times the world's and the climate's where it
+stands (a biome's or habitat's `ruin` block). On a `massive` entry, `stone`
+loses facing in patches instead. Only `stone` and `wall` grow moss, so a ruin
+drawn all in `floor` stays clean: give its facing `stone` and a low
+`weathering` rather than `floor` (the Maya ruins).
 
 ## Bridges
 

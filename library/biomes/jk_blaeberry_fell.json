@@ -1,0 +1,32 @@
+{
+  "name": "jk_blaeberry_fell",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The dry mountain shoulders: heather and blaeberry, purple in late summer and crimson in autumn, with dwarf birch, juniper and knots of dwarf pine; grey stones through it.",
+  "habitat": "heath_moor",
+  "priority": 7,
+  "rules": {"elev": [175, 236], "moist": [0.0, 0.4], "slope": [0.0, 0.85]},
+  "surface": "heather",
+  "subsurface": "dirt",
+  "soil": 0.15,
+  "map_color": [120, 82, 96],
+  "plants": [
+    {"plant": "lowbush_blueberry", "density": 0.22},
+    {"plant": "heather", "density": 0.08},
+    {"plant": "dwarf_birch", "density": 0.014, "placement": {"verb": "clustered", "params": {"size": 8}}},
+    {"plant": "juniper", "density": 0.005, "placement": {"verb": "clustered", "params": {"size": 6}}},
+    {"plant": "mountain_pine", "density": 0.01, "placement": {"verb": "clustered", "params": {"size": 14}}},
+    {"plant": "rock_lichen", "density": 0.05},
+    {"plant": "stone_pine", "density": 0.0015, "placement": {"verb": "clustered", "params": {"size": 10}}}
+  ],
+  "features": [{"structure": "boulder", "density": 0.0008, "placement": {"verb": "clustered", "params": {"size": 20}}}],
+  "creatures": [
+    {"creature": "ibex", "count": 4},
+    {"creature": "ptarmigan", "count": 3},
+    {"creature": "alpine_chough", "count": 14},
+    {"creature": "wallcreeper", "count": 2},
+    {"creature": "bearded_vulture", "count": 1},
+    {"creature": "snowfinch", "count": 6},
+    {"creature": "marmot", "count": 4}
+  ]
+}

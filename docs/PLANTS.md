@@ -5,7 +5,7 @@ plants may grow in it, how dense and by which placement verb
 (`.claude/skills/worldgen/reference.md`, "biomes"). On top of that, every
 world measures what each patch of its ground offers a plant (the site fields),
 and a world on placement v2 puts each plant on the ground that suits it. The
-code is `src/world/site.rs` (the fields) and `src/world/flora.rs`
+code is `crates/lur_world/src/world/site.rs` (the fields) and `crates/lur_world/src/world/flora.rs`
 (`place_plants`, `place_by_list`, `place_by_site`).
 
 ## Choosing a placement
@@ -166,7 +166,9 @@ off.
 
 World.json `fill` (0 to 1; `VG_FILL` overrides it) lets plants a biome
 doesn't list join it where its habitat suits them (`fill_uses`). At 0, the
-default, biomes grow their lists only.
+default, biomes grow their lists only. The explore worlds set 0.15, which adds
+0.3% to 7.3% to their plants; race worlds leave it at 0. The build cache's key
+doesn't include `VG_FILL`, so compare shares with `VG_NO_CACHE=1`.
 
 - The pool is every plant some biome in this world lists, that has a site
   block, grows on land and is not a vine, crust or skeleton.
@@ -176,7 +178,10 @@ default, biomes grow their lists only.
   (`HabitatDef::suits`), and joins only at 0.5 or more.
 - Fill only adds to layers the biome already has: a grassland that lists no
   trees takes none. In each layer the newcomers share `fill` times the
-  biome's listed density in that layer, by how well they suit.
+  biome's listed density in that layer, by how well they suit times how
+  common each is in this world (its listed density times the area of the
+  biomes that list it). The biome's own plants count in that sum too, so a
+  rare plant can't take most of a layer just because it suits.
 - A plant listed only in field, garden or settlement biomes here is a crop
   or a garden plant and joins only those.
 - Realms: a newcomer must share a realm with the biome (world.json
@@ -203,6 +208,102 @@ fields too, so their grass and its colour follow the site as well.
 SITE LUSHNESS on the LOOK page's GRADE page scales it (0 off, 1 as tuned, up
 to 3). The colour follows at once, the grass a moment after the knob stops,
 when the land round you is built again. `VG_LUSH=0` turns it off entirely.
+
+## Ruins taken by plants
+
+In a rainforest a ruin is held together and hidden by plants more than it is
+worn down: a temple stands mostly whole under moss, ferns and shrubs, with
+vines down its faces and a fig on its summit. `world/overgrow.rs` does this
+after decay, gravity and the ordinary plants and vines, for each abandoned
+structure that decays. How much comes from the climate, not the structure:
+the `overgrowth` (0 to 1) of the `ruin` block resolved for the structure
+(`world/ruin.rs`: the biome's, else the habitat's, else worked out from the
+ground's wetness and the world's warmth in a world with `ruin_climate`; dry
+ground gives none), times the world's `overgrowth`. Under 0.15 a ruin gets
+only soil and crust, no plants or vines, and plants never stand on a standing
+`roof` part, a ridge or a peak, or a pitch with fewer than three level
+neighbours. It is 0 unless something sets it, so worlds built before it look
+as they did. The amount also grows with the
+ruin's `age`: times the square root of `age / 60`, so a building left five
+years carries moss and a few herbs and one left sixty or more the full
+amount, and a big tree needs 50 years.
+
+It reads the structure's top column by column (the highest voxel still
+standing) and finds:
+
+- ledges: columns with at least five of their eight neighbours level with
+  them, which takes in terrace treads, cornices, roofs and rubble slopes but
+  not steep rubble;
+- lips: a drop of 1 m or more to the next column out;
+- stairs: the top voxel's part is `floor`;
+- doorways: covered space 1.5 m or more high under the top, beside open
+  ground at its floor.
+
+On the ledges it lays patches of the biome's `surface` and `subsurface`
+(crust patches facing up that recolour the top voxel, so they add no
+height), about one per square metre at full overgrowth, a few small ones on
+stairs. It plants one chance a square metre from the biome's own list: herbs
+and shrubs as they are, small trees as they are, tall trees as seedlings of
+2-3 m. Within 1 m of a stair or 1.5 m of a doorway only herbs grow. On the
+widest flat (2 m or more from its edge, clear of stairs and doorways) it
+stands one big tree at overgrowth 0.4 and up, sometimes a second above 0.6:
+a plant with `fig` or `kapok` in its name before any other broadleaf, grown
+to 13-22 m (kept 6 m under the world's ceiling), with bark-coloured roots
+hanging down the lips near it. Down the lips it hangs the biome's vines in
+curtains that follow the steps down and stop above a doorway, and puts the
+biome's crusts on the faces: moss or lichen patches over most of each face,
+the odd bromeliad or shelf. Water plants, vines, crusts and dead trees are
+not planted on ledges. A biome without a vine or a crust in its list gets
+none on its ruins.
+
+Everything is keyed by the world seed and the structure's seed, so it comes
+out the same every build. The build log has a line: `overgrowth: N ruins
+taken by plants: ...`. `VG_OVERGROWTH=0.8` overrides the climate for every
+ruin in the world, for comparing.
+
+## Palms, paddle leaves and floating rosettes
+
+These are drawing options, not placement, but they live with the plants.
+
+A plant with a `palm` block (flora.rs `palm`) is drawn as a palm whatever its
+form. Its data keeps `form: "umbrella"`, because a build from before the key
+fails on a form name it doesn't know and would drop the whole library, while
+an unknown key only warns. The trunk is a chain of capsules leaning a little
+from the foot and curving back toward upright. The fronds and fan segments are
+`Rib` shapes (world/canopy.rs): flat strips and ovals drawn solid, with no
+ragged edge. A leaf strip in a foliage material is about 0.6 m thick, since the
+leaf mesher draws foliage in 0.5 m cells that need five of their eight voxels
+filled, and a thinner strip vanishes. Frond stalks are one voxel line in a
+`tube` material, which the mesher draws as a smooth thin tube.
+
+Cost, measured with `--stats` on a scratch copy of Jabiru's shore holding 94
+buriti (14-20 fans each) and nothing else tall: the palms add about 205k
+resident quads, about 2,200 a palm, against 53k (570 a palm) drawn as
+umbrellas; in one view over the grove, 73k drawn against 22k. The frond
+stalks are handed to the mesher as threads (gen.rs `threads`), so a stalk
+costs about what a cane does; fitted without them, they cost about three
+times as much.
+
+`cabbage_palm` (Lowmouth) still draws as an umbrella: a ringed pole under a
+flattened ball of fronds with fan sprites round it. Given
+`"palm": {"leaf": "palmate"}` it would come out as a 7-11 m palm with 14-20
+fans of 0.7-1.2 m radius on 1-2 m stalks (from its `crown_radius`), close to a real
+cabbage palm's round head. It would want a `rachis` material and fewer dead
+fronds, since a cabbage palm keeps a skirt of old leaf bases, not hanging
+fronds.
+
+Form "canes" with a `paddles` block (flora.rs `paddles`) draws a clump of
+stalks with paddle leaves: heliconia now, and banana or bird of paradise by
+their numbers. The blades are `Rib` ovals one voxel thick, so their material
+must not be foliage (`"foliage": false`), which leaves them to the ordinary
+rounded mesher. With a `flower` most stalks end in a zig-zag column of bracts.
+
+A herb whose marker material says `"sprites": "floating rosette"`
+(mesh/sprites.rs `Herb::Rosettes`) grows mats of water hyacinth rosettes on
+the water over its bed: each rosette is a leaf card lying on the water
+(`hyacinth_mat`) and a crossed pair standing out of it (`hyacinth`), and about
+one in eight has a lilac spike (`hyacinth_spike`). The material keeps
+`floating`, so older builds still draw lily pads.
 
 ## Comparison switches
 

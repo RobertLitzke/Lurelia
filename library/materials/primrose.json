@@ -1,0 +1,16 @@
+{
+  "name": "primrose",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Primrose (sprites): wrinkled green rosettes under pale butter-yellow flowers.",
+  "smooth": false,
+  "sprites": "flower",
+  "texture": {
+    "pattern": "noise",
+    "base": [80, 112, 58],
+    "alt": [232, 220, 120],
+    "scale": 5,
+    "contrast": 1.0,
+    "calm": {"base": [86, 118, 64], "alt": [232, 220, 120]}
+  }
+}

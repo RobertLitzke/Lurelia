@@ -1,0 +1,18 @@
+{
+  "name": "lantern_cone",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The arolla elders' lantern cones: violet-blue cones that glow amber at the scales after dark; they shed lantern seeds on still evenings.",
+  "smooth": false,
+  "glow": 0.6,
+  "texture": {
+    "pattern": "speckle",
+    "base": [92, 70, 120],
+    "alt": [240, 190, 90],
+    "scale": 6,
+    "contrast": 1.0,
+    "calm": {"base": [100, 80, 128], "alt": [244, 198, 104]}
+  },
+  "night_glow": true,
+  "sheds": "lantern_seed"
+}

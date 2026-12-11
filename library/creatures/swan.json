@@ -1,8 +1,8 @@
 {
   "name": "swan",
-  "version": 2,
+  "version": 3,
   "introduced_by": "glassfall",
-  "notes": "Trumpeter swan: big and white with a black bill, alone or in pairs on quiet water, and slow to leave it. The goose's body with the neck redrawn about twice as long, in an S.",
+  "notes": "Trumpeter swan: big and white with a black bill, alone or in pairs on quiet water, and slow to leave it. The goose's body with the neck redrawn about twice as long, in an S. v3: the neck has its own bone (`neck`, role neck) so it stretches out ahead in flight (fly_neck 1.3).",
   "colors": {
     "body": [240, 236, 228],
     "head": [240, 236, 228],
@@ -37,14 +37,14 @@
       "points": [[33.0, 13.23, 22.22], [33.0, 17.64, 21.212], [33.0, 23.94, 20.204]],
       "radius": 2.646,
       "mat": "neck",
-      "part": "head"
+      "part": "neck"
     },
     {
       "op": "segment",
       "points": [[33.0, 23.94, 20.204], [33.0, 31.5, 21.212], [33.0, 37.8, 18.944], [33.0, 40.824, 16.928]],
       "radius": 2.016,
       "mat": "neck",
-      "part": "head"
+      "part": "neck"
     },
     {
       "op": "ellipsoid",
@@ -56,5 +56,22 @@
     {"op": "box", "from": [32, 40, 8], "to": [34, 42, 13], "mat": "beak", "part": "head"},
     {"op": "ellipsoid", "centre": [31.1, 42.6, 14.3], "radius": [1.0, 1.0, 1.0], "mat": "eye", "part": "head"},
     {"op": "ellipsoid", "centre": [34.9, 42.6, 14.3], "radius": [1.0, 1.0, 1.0], "mat": "eye", "part": "head"}
-  ]
+  ],
+  "rig": {
+    "plan": "bird",
+    "bones": [
+      {"name": "body", "role": "root"},
+      {"name": "neck", "role": "neck", "parent": "body", "joint": [33.0, 13.86, 22.22]},
+      {"name": "head", "role": "head", "parent": "neck", "joint": [33.0, 40.824, 16.928]},
+      {"name": "wing_l", "role": "wing", "parent": "body", "joint": [30, 14.6, 28.0], "side": "l"},
+      {"name": "wing_l_tip", "role": "wing", "parent": "wing_l", "joint": [17.5, 14.6, 28.0], "side": "l"},
+      {"name": "wing_r", "role": "wing", "parent": "body", "joint": [36, 14.6, 28.0], "side": "r"},
+      {"name": "wing_r_tip", "role": "wing", "parent": "wing_r", "joint": [48.5, 14.6, 28.0], "side": "r"},
+      {"name": "tail", "role": "tail", "parent": "body", "joint": [33.0, 12.348, 41.624]},
+      {"name": "leg_l", "role": "leg", "parent": "body", "joint": [30.228, 7.056, 31.67], "side": "l", "pair": 0},
+      {"name": "leg_r", "role": "leg", "parent": "body", "joint": [35.772, 7.056, 31.67], "side": "r", "pair": 0}
+    ],
+    "fly_tip": 0.35,
+    "fly_neck": 1.3
+  }
 }

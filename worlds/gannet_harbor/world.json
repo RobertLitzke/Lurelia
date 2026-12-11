@@ -1,7 +1,7 @@
 {
   "name": "gannet_harbor",
   "title": "GANNET HARBOR",
-  "blurb": "A street circuit in an empty whaling town in the autumn fog: granite setts between the houses, out and back along two plank piers over the bay, up Church Hill, and one long fall straight down it into the dark of the ropewalk.",
+  "blurb": "A street circuit in an empty whaling town on a winter night in a thunderstorm: granite setts between the houses, out and back along two plank piers over the bay, up Church Hill, and one long fall straight down it into the dark of the ropewalk.",
   "size_m": 512.0,
   "height_m": 96,
   "sea_level_m": 4,
@@ -23,7 +23,7 @@
   "vehicles": [
     "kart"
   ],
-  "start_hour": 7.0,
+  "start_hour": 21.5,
   "rock": [
     [
       "granite",
@@ -55,12 +55,13 @@
     "fog": 1.4,
     "clouds": 1.4,
     "sun": 0.5,
-    "rain": 1.1
+    "rain": 1.1,
+    "thunder": 0.8
   },
-  "start_weather": "fog",
+  "start_weather": "thunder",
   "weathering": 0.3,
   "moss": 0.3,
-  "start_season": "autumn",
+  "start_season": "winter",
   "spawn": [
     175,
     410

@@ -1,0 +1,21 @@
+{
+  "name": "glacier_table",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "A glacier table: a 2.5 m grey granite boulder on a 2 m pedestal of ice that narrows under it, on a low ice base 5 m across. Natural; any facing, set on ice.",
+  "size": [28, 18, 26],
+  "anchor": [14, 0, 13],
+  "level": false,
+  "decays": false,
+  "tags": ["natural"],
+  "ops": [
+    {"op": "ellipsoid", "centre": [14, 1, 13], "radius": [11, 2.4, 9.5], "mat": "glacier_ice", "part": "stone"},
+    {"op": "cylinder", "base": [14, 1, 13], "radius": 5.5, "height": 2, "mat": "glacier_ice", "part": "stone"},
+    {"op": "cylinder", "base": [14, 3, 13], "radius": 4.2, "height": 2, "mat": "fall_ice_blue", "part": "stone"},
+    {"op": "cylinder", "base": [14, 5, 13], "radius": 3.2, "height": 2, "mat": "glacier_ice", "part": "stone"},
+    {"op": "cylinder", "base": [14, 7, 13], "radius": 2.6, "height": 1.5, "mat": "fall_ice_blue", "part": "stone"},
+    {"op": "ellipsoid", "centre": [14, 12, 13], "radius": [5.5, 4, 5], "mat": "granite", "part": "stone"},
+    {"op": "ellipsoid", "centre": [16, 13.5, 12], "radius": [3.5, 2.5, 3.5], "mat": "granite", "part": "stone"},
+    {"op": "ellipsoid", "centre": [11.5, 11.5, 14], "radius": [3, 2.5, 3], "mat": "granite", "part": "stone"}
+  ]
+}

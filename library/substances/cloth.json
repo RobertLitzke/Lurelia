@@ -1,0 +1,10 @@
+{
+  "name": "cloth",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Canvas, cloth, paper, hide and rope: it tears.",
+  "hardness": 0.3,
+  "weathering": 1.6,
+  "materials": ["stall_green", "stall_red"],
+  "match": ["canvas", "cloth", "sail", "paper", "awning", "rigging", "rawhide", "_net"]
+}

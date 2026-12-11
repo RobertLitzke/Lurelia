@@ -1,0 +1,10 @@
+{
+  "name": "glass",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Glass and windows: it shatters.",
+  "hardness": 1.0,
+  "weathering": 1.0,
+  "materials": ["bottle_blue", "bottle_violet"],
+  "match": ["glass", "window", "porthole", "lens"]
+}

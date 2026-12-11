@@ -1,0 +1,74 @@
+{
+  "name": "herring_gutting_stage",
+  "version": 1,
+  "introduced_by": "kaldvik",
+  "notes": "An open plank stage 11 x 4 m under a tar roof on posts, for the herring season: a 7 m gutting table, a line of stockfish, barrels, two brine tubs, a salt heap and a stone hearth with an iron kettle. Open on both long sides, front on local -Z; levels the ground.",
+  "size": [48, 28, 28],
+  "anchor": [24, 0, 14],
+  "foundation": 2,
+  "tags": ["kaldvik", "house"],
+  "slots": {
+    "floor": "weathered_planks",
+    "timber": "oak_post",
+    "roof": "roof_tar",
+    "fish": "stockfish",
+    "cask": "weathered_planks",
+    "salt": "white_sand",
+    "stone": "fieldstone",
+    "iron": "rust_iron"
+  },
+  "ops": [
+    {"op": "box", "from": [2, 0, 6], "to": [46, 1, 22], "mat": "floor", "part": "floor"},
+    {
+      "op": "repeat",
+      "count": 6,
+      "step": [8, 0, 0],
+      "ops": [
+        {"op": "box", "from": [2, 1, 6], "to": [4, 15, 8], "mat": "timber", "part": "timber"},
+        {"op": "box", "from": [2, 1, 20], "to": [4, 15, 22], "mat": "timber", "part": "timber"}
+      ]
+    },
+    {"op": "box", "from": [2, 12, 6], "to": [46, 13, 8], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [2, 12, 20], "to": [46, 13, 22], "mat": "timber", "part": "timber"},
+    {"op": "gable", "from": [0, 14, 4], "to": [48, 14, 24], "axis": "x", "rise": 1, "mat": "roof", "part": "roof"},
+    {"op": "box", "from": [6, 4, 10], "to": [34, 5, 15], "mat": "timber", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 4,
+      "step": [9, 0, 0],
+      "ops": [
+        {"op": "box", "from": [7, 1, 10], "to": [8, 4, 11], "mat": "timber", "part": "timber"},
+        {"op": "box", "from": [7, 1, 14], "to": [8, 4, 15], "mat": "timber", "part": "timber"}
+      ]
+    },
+    {"op": "box", "from": [4, 12, 9], "to": [44, 13, 10], "mat": "timber", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 9,
+      "step": [4, 0, 0],
+      "ops": [{"op": "box", "from": [6, 8, 9], "to": [7, 12, 10], "mat": "fish", "part": "cloth"}]
+    },
+    {
+      "op": "repeat",
+      "count": 4,
+      "step": [5, 0, 0],
+      "ops": [
+        {"op": "cylinder", "base": [7, 1, 17], "radius": 2.2, "height": 5, "mat": "cask", "part": "timber"},
+        {"op": "box", "from": [7, 5, 17], "to": [8, 6, 18], "mat": "air", "part": "wall"}
+      ]
+    },
+    {
+      "op": "repeat",
+      "count": 2,
+      "step": [7, 0, 0],
+      "ops": [
+        {"op": "cylinder", "base": [32, 1, 17], "radius": 3, "height": 4, "mat": "cask", "part": "timber"},
+        {"op": "cylinder", "base": [32, 3, 17], "radius": 2, "height": 2, "mat": "air", "part": "timber"}
+      ]
+    },
+    {"op": "ellipsoid", "centre": [38, 2, 12], "radius": [3, 1.5, 2.5], "mat": "salt", "part": "floor"},
+    {"op": "box", "from": [40, 1, 7], "to": [46, 4, 12], "mat": "stone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [43, 5, 9.5], "radius": [2.4, 1.8, 2.4], "mat": "iron", "part": "floor"},
+    {"op": "box", "from": [42, 1, 8], "to": [44, 3, 9], "mat": "air", "part": "stone"}
+  ]
+}

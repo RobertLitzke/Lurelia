@@ -1,0 +1,35 @@
+{
+  "name": "fishpond_hatch",
+  "version": 1,
+  "introduced_by": "hemlow",
+  "notes": "A monks' stone sluice, 10 m long and 4 m high at its piers, across the foot of a fishpond: a 2 m dam wall broken by a 3 m wide channel between two stone piers with a timber hatch board, a plank walk across the top with a handrail, and a flagged apron on the downstream side (local +Z); it carves nothing.",
+  "size": [40, 18, 16],
+  "anchor": [20, 0, 8],
+  "foundation": 4,
+  "tags": ["hemlow", "dam"],
+  "slots": {
+    "wall": "cotswold_stone",
+    "stone": "lichened_stone",
+    "floor": "moss_flagstone",
+    "timber": "timber_frame",
+    "planks": "weathered_planks"
+  },
+  "ops": [
+    {"op": "box", "from": [0, 0, 4], "to": [40, 8, 12], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [0, 8, 4], "to": [40, 9, 12], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [14, 0, 3], "to": [26, 1, 13], "mat": "floor", "part": "floor"},
+    {"op": "box", "from": [14, 1, 4], "to": [26, 12, 12], "mat": "air"},
+    {"op": "box", "from": [12, 0, 3], "to": [14, 14, 13], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [26, 0, 3], "to": [28, 14, 13], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [12, 14, 3], "to": [14, 15, 13], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [26, 14, 3], "to": [28, 15, 13], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [14, 1, 7], "to": [26, 8, 8], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [14, 11, 5], "to": [26, 12, 11], "mat": "planks", "part": "timber"},
+    {"op": "box", "from": [20, 8, 6], "to": [21, 15, 7], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [19, 14, 6], "to": [22, 15, 7], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [14, 12, 5], "to": [15, 16, 6], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [25, 12, 5], "to": [26, 16, 6], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [14, 16, 5], "to": [26, 17, 6], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [14, 1, 12], "to": [26, 2, 15], "mat": "stone", "part": "stone"}
+  ]
+}

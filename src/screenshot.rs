@@ -15,10 +15,10 @@ use crate::modes::{Activity, ActivityCtx, ModeId};
 use crate::physics::hits;
 use crate::player::MoveInput;
 use crate::player::Player;
-use crate::render::hud::Hud;
 use crate::rig::Camera;
 use crate::world::store::Store;
 use glam::Vec3;
+use lur_ui::hud::Hud;
 use std::path::{Path, PathBuf};
 
 /// The camera stays within this many metres of the player.
@@ -114,6 +114,8 @@ impl Screenshot {
     }
 }
 
+impl crate::world_parts::Bodies for Screenshot {}
+
 impl Activity for Screenshot {
     fn id(&self) -> ModeId {
         ModeId::Screenshot
@@ -145,16 +147,16 @@ impl Activity for Screenshot {
         true
     }
 
-    fn camera(&self, player: &Player) -> Option<Camera> {
+    fn camera(&self, _seat: usize, player: &Player) -> Option<Camera> {
         Some(Screenshot::camera(self, player.yaw, player.pitch))
     }
 
-    fn zoom(&self) -> f32 {
+    fn zoom(&self, _seat: usize) -> f32 {
         self.zoom
     }
 
     /// Screenshot mode: a thirds grid, the keys and the lens, none of it in the image.
-    fn hud(&self, hud: &mut Hud, _pops: &crate::juice::Pops, w: f32, h: f32, s: f32, fov: f32) {
+    fn hud(&self, _seat: usize, hud: &mut Hud, _pops: &crate::juice::Pops, w: f32, h: f32, s: f32, fov: f32) {
         let ph = self;
         if ph.flash > 0.0 {
             hud.rect(0.0, 0.0, w, h, [1.0, 1.0, 1.0, (ph.flash * 2.4).min(0.6)]);
@@ -267,7 +269,7 @@ pub fn render_rgba(
     let view = tex.create_view(&Default::default());
     let mut params = game.frame_params(w as f32 / h.max(1) as f32);
     params.lens = lens;
-    renderer.render(&game.streamer, &params, &crate::render::hud::Hud::default(), &view);
+    renderer.render(&game.streamer, &params, &lur_ui::hud::Hud::default(), &view);
     let mut pixels = crate::render::read_texture(gpu, &tex, w, h);
     let bgra = matches!(format, wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb);
     for px in pixels.chunks_exact_mut(4) {

@@ -1,0 +1,68 @@
+{
+  "name": "saeter_dairy",
+  "version": 1,
+  "introduced_by": "kaldvik",
+  "notes": "A turf-covered dairy at the summer farm: a mound 8 m across and 3 m high with a fieldstone front 5 m wide facing local -Z, a door 1 m wide, and a vaulted room 5 x 4 m inside with slate shelves for cheese and a slate slab table. A cheese press and a whey tub stand outside. Carves nothing.",
+  "size": [40, 26, 36],
+  "anchor": [20, 0, 10],
+  "foundation": 2,
+  "tags": ["kaldvik", "house"],
+  "slots": {
+    "turf": "turf_roof",
+    "slate": "slate",
+    "stone": "fieldstone",
+    "timber": "weathered_planks",
+    "cheese": "ochre_board"
+  },
+  "ops": [
+    {"op": "ellipsoid", "centre": [20, 1, 20], "radius": [15, 11, 14], "mat": "turf", "part": "roof"},
+    {"op": "box", "from": [0, 0, 0], "to": [40, 26, 10], "mat": "air", "part": "wall"},
+    {"op": "ellipsoid", "centre": [20, 1, 19], "radius": [10, 8, 8.5], "mat": "air", "part": "roof"},
+    {"op": "box", "from": [11, 0, 10], "to": [29, 1, 28], "mat": "slate", "part": "floor"},
+    {"op": "box", "from": [10, 1, 9], "to": [30, 11, 12], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [17, 1, 9], "to": [21, 10, 12], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [16, 1, 9], "to": [17, 11, 12], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [21, 1, 9], "to": [22, 11, 12], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [16, 10, 9], "to": [22, 11, 12], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [15, 0, 7], "to": [23, 1, 9], "mat": "slate", "part": "floor"},
+    {"op": "box", "from": [12, 3, 15], "to": [15, 4, 25], "mat": "slate", "part": "stone"},
+    {"op": "box", "from": [12, 6, 15], "to": [15, 7, 25], "mat": "slate", "part": "stone"},
+    {"op": "box", "from": [12, 1, 15], "to": [13, 3, 16], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [12, 1, 24], "to": [13, 3, 25], "mat": "timber", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 4,
+      "step": [0, 0, 2],
+      "ops": [{"op": "cylinder", "base": [13.5, 4, 16.5], "radius": 1.5, "height": 1, "mat": "cheese", "part": "cloth"}]
+    },
+    {
+      "op": "repeat",
+      "count": 4,
+      "step": [0, 0, 2],
+      "ops": [{"op": "cylinder", "base": [13.5, 7, 16.5], "radius": 1.5, "height": 1, "mat": "cheese", "part": "cloth"}]
+    },
+    {"op": "box", "from": [26, 3, 15], "to": [29, 4, 25], "mat": "slate", "part": "stone"},
+    {"op": "box", "from": [26, 6, 15], "to": [29, 7, 25], "mat": "slate", "part": "stone"},
+    {"op": "box", "from": [26, 1, 15], "to": [27, 3, 16], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [26, 1, 24], "to": [27, 3, 25], "mat": "timber", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 4,
+      "step": [0, 0, 2],
+      "ops": [{"op": "cylinder", "base": [27.5, 4, 16.5], "radius": 1.5, "height": 1, "mat": "cheese", "part": "cloth"}]
+    },
+    {
+      "op": "repeat",
+      "count": 4,
+      "step": [0, 0, 2],
+      "ops": [{"op": "cylinder", "base": [27.5, 7, 16.5], "radius": 1.5, "height": 1, "mat": "cheese", "part": "cloth"}]
+    },
+    {"op": "box", "from": [18, 1, 20], "to": [22, 3, 24], "mat": "slate", "part": "stone"},
+    {"op": "box", "from": [33, 0, 5], "to": [34, 12, 6], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [37, 0, 5], "to": [38, 12, 6], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [33, 10, 5], "to": [38, 11, 6], "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[35, 8, 5.5], [35.5, 5, 5.5]], "radius": 1, "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [34, 1, 4], "to": [37, 4, 7], "mat": "slate", "part": "stone"},
+    {"op": "cylinder", "base": [30, 0, 3], "radius": 2.5, "height": 4, "mat": "timber", "part": "timber"}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "race_photo_finish",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "The player crossed the line within a few tenths of a second of a rival (race/intro.rs). A camera flash, the world held almost still for a moment, a shutter and the margin. Every kart is slowed alike, so it changes nobody's race.",
+  "color": [255, 255, 255],
+  "say": {"lane": "banner", "size": 3.8, "hold_s": 4.5, "priority": 8, "clears": true, "style": "race_gold"},
+  "tint": {"alpha": 0.75, "secs": 0.45},
+  "slow": {"scale": 0.06, "secs": 1.3, "race": true},
+  "sound": {"chime": "snap", "gain": 0.8, "pitch": 0.8},
+  "rumble": 0.4
+}

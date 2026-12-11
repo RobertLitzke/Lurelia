@@ -12644,6 +12644,88 @@
    "seed": 432
   },
   {
+   "year": -400,
+   "event": "place",
+   "cause": "a thatched rest house for pilgrims, set back from the torii avenue",
+   "structure": "avenue_rest_shelter",
+   "at": [
+    313,
+    635
+   ],
+   "bearing": 270,
+   "age": 40,
+   "seed": 951
+  },
+  {
+   "year": -390,
+   "event": "place",
+   "cause": "a stele cut with a sutra, its characters filled with the cave light, beside the avenue below the temple stair",
+   "structure": "scripture_stele",
+   "at": [
+    314,
+    590
+   ],
+   "bearing": 270,
+   "age": 40,
+   "seed": 952
+  },
+  {
+   "year": -400,
+   "event": "place",
+   "cause": "the gate hall of the Order's temple, where the torii avenue meets the shore path",
+   "structure": "avenue_gatehouse",
+   "at": [
+    300,
+    716
+   ],
+   "bearing": 180,
+   "age": 40,
+   "poi": "the gate hall",
+   "seed": 954
+  },
+  {
+   "year": -395,
+   "event": "place",
+   "cause": "the monks' cells, a long range behind the bell house where the brothers slept and copied sutras",
+   "structure": "monks_cell_range",
+   "at": [
+    350,
+    520
+   ],
+   "bearing": 270,
+   "age": 40,
+   "poi": "the monks' cells",
+   "seed": 955
+  },
+  {
+   "year": -385,
+   "event": "place",
+   "cause": "the works where the temple mixed its lacquer with oil from the lantern film",
+   "structure": "lacquer_works",
+   "at": [
+    340,
+    612
+   ],
+   "bearing": 270,
+   "age": 40,
+   "poi": "the lacquer works",
+   "seed": 956
+  },
+  {
+   "year": -385,
+   "event": "place",
+   "cause": "a climbing kiln the monks fired their celadon in, the same green as the jars of the wreck",
+   "structure": "celadon_climbing_kiln",
+   "at": [
+    225,
+    625
+   ],
+   "bearing": 0,
+   "age": 40,
+   "poi": "the celadon kiln",
+   "seed": 957
+  },
+  {
    "year": -380,
    "event": "place",
    "cause": "a crossing of the Red Way, rope and plank lacquered red, over a gorge of the Old Wall",
@@ -12858,6 +12940,34 @@
    "seed": 448
   },
   {
+   "year": -380,
+   "event": "place",
+   "cause": "a hut on stilts where a monk sat through the evenings listening to the Choir sing in the east wind",
+   "structure": "choir_watch_hut",
+   "at": [
+    800,
+    830
+   ],
+   "bearing": 90,
+   "age": 40,
+   "poi": "the listening hut",
+   "seed": 959
+  },
+  {
+   "year": -390,
+   "event": "place",
+   "cause": "a stone fish weir the monks built in the shallows below the temple shore",
+   "structure": "tidal_fish_weir",
+   "at": [
+    320,
+    775
+   ],
+   "bearing": 0,
+   "age": 60,
+   "poi": "the fish weir",
+   "seed": 960
+  },
+  {
    "year": -200,
    "event": "place",
    "cause": "giant lilies on a cenote, in the light of its overhang",
@@ -12892,6 +13002,33 @@
    ],
    "age": 0,
    "seed": 711
+  },
+  {
+   "year": -380,
+   "event": "place",
+   "cause": "a shaduf the monks set on the rim of a jungle cenote to draw its water",
+   "structure": "cenote_shaduf",
+   "at": [
+    395,
+    456
+   ],
+   "bearing": 270,
+   "age": 30,
+   "seed": 953
+  },
+  {
+   "year": -390,
+   "event": "place",
+   "cause": "a hut where the monks' bamboo cutters lived while they worked the wet ground east of the Wall",
+   "structure": "bamboo_cutters_hut",
+   "at": [
+    335,
+    395
+   ],
+   "bearing": 180,
+   "age": 40,
+   "poi": "the cutters' hut",
+   "seed": 958
   },
   {
    "year": -200,

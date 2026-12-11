@@ -1,0 +1,13 @@
+{
+  "name": "chalk",
+  "version": 1,
+  "title": "CHALK CUP",
+  "notes": "The first cup, the simplest courses: wide roads and no ribbons. Peregrine in the morning, Ribstrand at noon, Vermilion at sunset, Gannet in a winter storm at night.",
+  "order": 1,
+  "courses": [
+    "peregrine",
+    "ribstrand",
+    "vermilion",
+    "gannet_harbor"
+  ]
+}

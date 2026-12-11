@@ -4,6 +4,7 @@
   "introduced_by": "saltmirror",
   "notes": "Grey quartzite: the range's rock, hard and grainy, in thick beds with darker partings between them.",
   "smooth": false,
+  "scatter": [{"sprite": "lichen", "share": 0.06}],
   "texture": {
     "pattern": "strata",
     "base": [132, 132, 130],

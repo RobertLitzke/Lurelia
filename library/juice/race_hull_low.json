@@ -1,0 +1,11 @@
+{
+  "name": "race_hull_low",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "The player's own hull fell into its last quarter: a warning, and what to do about it.",
+  "color": [255, 80, 50],
+  "say": {"size": 1.9, "hold_s": 1.4, "priority": 3, "style": "race_alert"},
+  "tint": {"alpha": 0.3, "secs": 0.8},
+  "sound": {"chime": "warn", "gain": 0.6},
+  "rumble": 0.4
+}

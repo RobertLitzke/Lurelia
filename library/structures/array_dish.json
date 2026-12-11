@@ -1,8 +1,8 @@
 {
   "name": "array_dish",
-  "version": 2,
+  "version": 3,
   "introduced_by": "saltmirror",
-  "notes": "One of the eleven Saltmirror Array dishes: a 100 m bowl on a leaning four-legged pedestal that rises 20 m to the turntable, with a quadripod holding the feed cabin 80 m up. Stairs on the back (local +Z) climb in flights to a bridge, a ladder goes up the drum to the turntable and on up the west arm; an equipment hut on the pad has a 1 m by 2.25 m doorway on its east side. Faces zenith; carves nothing.",
+  "notes": "One of the eleven Saltmirror Array dishes: a 100 m bowl on a leaning four-legged pedestal that rises 20 m to the turntable, with a quadripod holding the feed cabin 80 m up. Stairs on the back (local +Z) climb in flights to a bridge, a ladder goes up the drum to the turntable and on up the west arm; an equipment hut on the pad has a 1 m by 2.25 m doorway on its east side. Faces zenith; carves nothing. A red warning light tops the feed cabin's mast and four more stand on the rim, lit after dark.",
   "size": [460, 380, 460],
   "anchor": [230, 3, 230],
   "foundation": 4,
@@ -16,7 +16,8 @@
     "concrete": "concrete",
     "grate": "works_grate",
     "glass": "window_glass",
-    "lamp": "works_lamp"
+    "lamp": "works_lamp",
+    "beacon": "bauble_red"
   },
   "ops": [
     {"op": "box", "from": [186, 0, 186], "to": [274, 4, 290], "mat": "concrete", "part": "floor"},
@@ -4162,6 +4163,10 @@
     },
     {"op": "box", "from": [226, 322, 221], "to": [234, 334, 222], "mat": "glass", "part": "glass"},
     {"op": "segment", "points": [[230, 343, 230], [230, 354, 230]], "radius": 0.7, "mat": "steel", "part": "frame"},
-    {"op": "box", "from": [229, 354, 229], "to": [231, 356, 231], "mat": "lamp", "part": "glass"}
+    {"op": "box", "from": [227, 354, 227], "to": [233, 360, 233], "mat": "beacon", "part": "glass"},
+    {"op": "box", "from": [417, 246, 227], "to": [423, 252, 233], "mat": "beacon", "part": "glass"},
+    {"op": "box", "from": [227, 246, 417], "to": [233, 252, 423], "mat": "beacon", "part": "glass"},
+    {"op": "box", "from": [37, 246, 227], "to": [43, 252, 233], "mat": "beacon", "part": "glass"},
+    {"op": "box", "from": [227, 246, 37], "to": [233, 252, 43], "mat": "beacon", "part": "glass"}
   ]
 }

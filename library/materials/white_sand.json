@@ -5,6 +5,7 @@
   "notes": "White sand, fine and rippled by the wind: gypsum blown off a dry lake floor, lime sand on a lagoon floor (under shallow water it turns the sea turquoise). Replaces gypsum_sand and lime_sand.",
   "was": ["gypsum_sand", "lime_sand"],
   "smooth": true,
+  "scatter": [{"sprite": "shells", "share": 0.06, "shore": 2.0}, {"sprite": "wrack", "share": 0.03, "shore": 1.2}],
   "texture": {
     "pattern": "ripples",
     "base": [222, 218, 206],

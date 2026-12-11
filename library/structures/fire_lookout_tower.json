@@ -1,0 +1,91 @@
+{
+  "name": "fire_lookout_tower",
+  "version": 1,
+  "introduced_by": "saltmirror",
+  "notes": "A fire lookout 16.6 m high: a four-legged iron tower braced in three bays, a plank stair of three flights round the south, east and north faces to a railed deck, and a glazed cab with its open door (1 m by 2.25 m) on local -Z, a fire-finder table and a radio inside. It carves nothing.",
+  "size": [28, 66, 28],
+  "anchor": [14, 0, 14],
+  "foundation": 3,
+  "decays": true,
+  "tags": ["array", "landmark"],
+  "slots": {
+    "concrete": "concrete",
+    "iron": "rust_iron",
+    "timber": "weathered_planks",
+    "rail": "trim_white",
+    "glass": "window_glass",
+    "tin": "corrugated_tin"
+  },
+  "ops": [
+    {"op": "box", "from": [1, 0, 1], "to": [5, 2, 5], "mat": "concrete", "part": "floor"},
+    {"op": "box", "from": [23, 0, 1], "to": [27, 2, 5], "mat": "concrete", "part": "floor"},
+    {"op": "box", "from": [1, 0, 23], "to": [5, 2, 27], "mat": "concrete", "part": "floor"},
+    {"op": "box", "from": [23, 0, 23], "to": [27, 2, 27], "mat": "concrete", "part": "floor"},
+    {"op": "box", "from": [2, 2, 2], "to": [4, 48, 4], "mat": "iron", "part": "frame"},
+    {"op": "box", "from": [24, 2, 2], "to": [26, 48, 4], "mat": "iron", "part": "frame"},
+    {"op": "box", "from": [2, 2, 24], "to": [4, 48, 26], "mat": "iron", "part": "frame"},
+    {"op": "box", "from": [24, 2, 24], "to": [26, 48, 26], "mat": "iron", "part": "frame"},
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [0, 16, 0],
+      "ops": [
+        {"op": "segment", "points": [[3, 2, 3], [25, 18, 3]], "radius": 0.6, "mat": "iron", "part": "frame"},
+        {"op": "segment", "points": [[25, 2, 3], [3, 18, 3]], "radius": 0.6, "mat": "iron", "part": "frame"},
+        {"op": "segment", "points": [[3, 2, 25], [25, 18, 25]], "radius": 0.6, "mat": "iron", "part": "frame"},
+        {"op": "segment", "points": [[25, 2, 25], [3, 18, 25]], "radius": 0.6, "mat": "iron", "part": "frame"},
+        {"op": "segment", "points": [[3, 2, 3], [3, 18, 25]], "radius": 0.6, "mat": "iron", "part": "frame"},
+        {"op": "segment", "points": [[3, 2, 25], [3, 18, 3]], "radius": 0.6, "mat": "iron", "part": "frame"},
+        {"op": "segment", "points": [[25, 2, 3], [25, 18, 25]], "radius": 0.6, "mat": "iron", "part": "frame"},
+        {"op": "segment", "points": [[25, 2, 25], [25, 18, 3]], "radius": 0.6, "mat": "iron", "part": "frame"},
+        {
+          "op": "segment",
+          "points": [[3, 17, 3], [25, 17, 3], [25, 17, 25], [3, 17, 25], [3, 17, 3]],
+          "radius": 0.6,
+          "mat": "iron",
+          "part": "frame"
+        }
+      ]
+    },
+    {"op": "box", "from": [0, 46, 0], "to": [28, 48, 28], "mat": "timber", "part": "floor"},
+    {"op": "box", "from": [5, 47, 23], "to": [13, 48, 26], "mat": "air"},
+    {
+      "op": "repeat",
+      "count": 16,
+      "step": [1, 1, 0],
+      "ops": [{"op": "box", "from": [5, 0, 2], "to": [7, 1, 5], "mat": "timber", "part": "timber"}]
+    },
+    {"op": "box", "from": [21, 15, 2], "to": [26, 16, 8], "mat": "timber", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 16,
+      "step": [0, 1, 1],
+      "ops": [{"op": "box", "from": [23, 16, 8], "to": [26, 17, 10], "mat": "timber", "part": "timber"}]
+    },
+    {"op": "box", "from": [21, 31, 23], "to": [26, 32, 26], "mat": "timber", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 15,
+      "step": [-1, 1, 0],
+      "ops": [{"op": "box", "from": [19, 32, 23], "to": [21, 33, 26], "mat": "timber", "part": "timber"}]
+    },
+    {"op": "walls", "from": [0, 48, 0], "to": [28, 53, 28], "mat": "rail", "thick": 1, "part": "wall"},
+    {"op": "box", "from": [3, 48, 22], "to": [9, 53, 28], "mat": "air"},
+    {"op": "walls", "from": [6, 48, 6], "to": [22, 52, 22], "mat": "timber", "thick": 1, "part": "wall"},
+    {"op": "walls", "from": [6, 52, 6], "to": [22, 58, 22], "mat": "glass", "thick": 1, "part": "glass"},
+    {"op": "box", "from": [6, 48, 6], "to": [7, 59, 7], "mat": "iron", "part": "frame"},
+    {"op": "box", "from": [21, 48, 6], "to": [22, 59, 7], "mat": "iron", "part": "frame"},
+    {"op": "box", "from": [6, 48, 21], "to": [7, 59, 22], "mat": "iron", "part": "frame"},
+    {"op": "box", "from": [21, 48, 21], "to": [22, 59, 22], "mat": "iron", "part": "frame"},
+    {"op": "box", "from": [12, 48, 6], "to": [16, 57, 7], "mat": "air"},
+    {"op": "box", "from": [11, 48, 6], "to": [12, 57, 7], "mat": "rail", "part": "wall"},
+    {"op": "box", "from": [16, 48, 6], "to": [17, 57, 7], "mat": "rail", "part": "wall"},
+    {"op": "box", "from": [11, 57, 6], "to": [17, 58, 7], "mat": "rail", "part": "wall"},
+    {"op": "box", "from": [4, 58, 4], "to": [24, 59, 24], "mat": "tin", "part": "roof"},
+    {"op": "box", "from": [10, 59, 10], "to": [18, 60, 18], "mat": "tin", "part": "roof"},
+    {"op": "segment", "points": [[20, 60, 20], [20, 66, 20]], "radius": 0.5, "mat": "iron", "part": "frame"},
+    {"op": "cylinder", "base": [14, 48, 14], "radius": 2, "height": 4, "mat": "iron", "part": "frame"},
+    {"op": "cylinder", "base": [14, 52, 14], "radius": 4, "height": 1, "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [16, 48, 19], "to": [20, 51, 21], "mat": "iron", "part": "frame"}
+  ]
+}

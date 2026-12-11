@@ -1,0 +1,16 @@
+{
+  "name": "verdigris_copper",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Old copper roofing gone verdigris: sea-green with darker streaks where the meltwater runs, on Vesper Dome's domes and steep roofs.",
+  "smooth": false,
+  "glints": true,
+  "texture": {
+    "pattern": "planks",
+    "base": [98, 152, 128],
+    "alt": [66, 116, 100],
+    "scale": 2,
+    "contrast": 0.8,
+    "calm": {"base": [104, 154, 132], "alt": [74, 122, 106]}
+  }
+}

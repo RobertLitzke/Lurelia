@@ -36,7 +36,7 @@ feature brief hasn't been run yet; note its tokens and quality here.
 Structures, creatures and plants are data: those agents edit JSON and never
 build. A feature is drawn by Rust, so its agent changes code and builds into
 its own `target/{TARGET}`. A plant agent that finds a shape no form can give
-reports it, and that becomes a feature job on `src/world/flora.rs`.
+reports it, and that becomes a feature job on `crates/lur_world/src/world/flora.rs`.
 
 ## Cost
 
@@ -60,7 +60,7 @@ shadow quads +123%, walking frame p50 3.96 -> 4.21 ms.
    - structures: grep `worlds/*/chronicle.json` for where each is placed;
    - creatures: grep `library/creatures/*.json` for `"parent"` to find children;
    - plants: grep `library/CATALOGUE.md` for the worlds and biomes using each;
-   - features: the event file is `src/world/chronicle/events/<event>.rs`, plus
+   - features: the event file is `crates/lur_world/src/world/chronicle/events/<event>.rs`, plus
      any helper it calls for the shape (`world/bones.rs` for `skeleton`). Grep
      the chronicles for `"event": "<event>"` for the instances. Give
      `{TARGET}` a short name, such as `rework_<event>`.

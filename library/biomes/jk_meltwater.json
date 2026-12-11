@@ -1,0 +1,21 @@
+{
+  "name": "jk_meltwater",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The ravine of the glacier stream: milky blue water over grey gravel between dark walls, willow scrub on the ledges, dippers on the stones.",
+  "habitat": "riparian",
+  "priority": 9,
+  "rules": {"region": "jk_ravine"},
+  "surface": "river_gravel",
+  "subsurface": "river_gravel",
+  "soil": 0.2,
+  "map_color": [110, 150, 160],
+  "plants": [
+    {"plant": "dwarf_willow", "density": 0.03, "placement": {"verb": "clustered", "params": {"size": 8}}},
+    {"plant": "fern", "density": 0.02, "placement": {"verb": "clustered", "params": {"size": 8}}},
+    {"plant": "rock_moss", "density": 0.2}
+  ],
+  "creatures": [{"creature": "dipper", "count": 3}, {"creature": "otter", "count": 1}],
+  "sound": {"ground": "stone"},
+  "water": {"shallow": [150, 206, 204], "deep": [52, 140, 160]}
+}

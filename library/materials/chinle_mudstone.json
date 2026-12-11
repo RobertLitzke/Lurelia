@@ -5,6 +5,7 @@
   "notes": "Banded purple, grey and pale blue mudstone at the bottom of the stack; badlands and petrified logs.",
   "id": 100,
   "smooth": true,
+  "scatter": [{"sprite": "pebbles", "share": 0.06}],
   "texture": {
     "pattern": "strata",
     "base": [150, 118, 138],

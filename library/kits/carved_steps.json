@@ -1,0 +1,14 @@
+{
+  "name": "carved_steps",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "A stair cut into the mountainside: 2 m wide, risers half a metre high where it climbs, in the spires' own conglomerate with scree shoulders. Route it with a high grade so it climbs straight; the treads are cut stone (the conglomerate itself is smoothed by the mesher).",
+  "ground": "grade",
+  "width": 2.0,
+  "mat": "montserrat_conglomerate",
+  "shoulder": "scree",
+  "margin": 2.0,
+  "deck": {"thick": 0.5, "mat": "fieldstone"},
+  "steps": 0.5,
+  "tags": ["path", "stair"]
+}

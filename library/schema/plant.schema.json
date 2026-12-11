@@ -1,5 +1,21 @@
 {
   "$defs": {
+    "Bracts": {
+      "description": "How a paddle plant's bracts stand (plant `paddles.bracts`).",
+      "oneOf": [
+        {
+          "enum": [
+            "upright"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "hanging",
+          "description": "Hanging from a stalk bent over at the top (lobster claw).",
+          "type": "string"
+        }
+      ]
+    },
     "Canopy": {
       "description": "How a branching plant's foliage is massed (`canopy`).",
       "oneOf": [
@@ -73,6 +89,21 @@
       ],
       "type": "string"
     },
+    "Frond": {
+      "description": "A palm's leaf (plant `palm.leaf`).",
+      "oneOf": [
+        {
+          "const": "pinnate",
+          "description": "Feather fronds, leaflets either side of the stalk (coconut, acai).",
+          "type": "string"
+        },
+        {
+          "const": "palmate",
+          "description": "A fan blade on the end of a long bare stalk (buriti, cabbage palm).",
+          "type": "string"
+        }
+      ]
+    },
     "MorphDef": {
       "additionalProperties": false,
       "description": "One named coat a species or plant comes in: the purple wisteria, the pale\nhare, the white humpback. A morph says only what colour it changes, so\neverything else about the individual is the entry's own. `shades` is how\nmany distinct draws it takes from inside its range, so one cluster of\npurple wisteria is not quite the colour of the next.\n\nA morph is not a species: it carries no shape, which is what separates it\nfrom a `like` child. See docs/CREATURES.md, \"Coats\".",
@@ -110,6 +141,94 @@
       ],
       "type": "object"
     },
+    "PaddleDef": {
+      "additionalProperties": false,
+      "description": "Paddle leaves on a clump of stalks (plant `paddles`). Every field has a\ndefault.",
+      "properties": {
+        "bract_count": {
+          "default": null,
+          "description": "Bracts in a column, [lo, hi] (default [5, 8]).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "bracts": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Bracts"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How the `flower` bracts stand: \"upright\" or \"hanging\" (lobster\nclaw), a zig-zag column of boat-shaped bracts at a stalk tip.\nDefault upright."
+        },
+        "leaves": {
+          "default": null,
+          "description": "Leaves on each stalk, [lo, hi] (default [2, 4]).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "length": {
+          "default": null,
+          "description": "A blade's length, metres, [lo, hi] (default [0.9, 1.6]).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "petiole": {
+          "default": null,
+          "description": "The petiole's length as a share of the blade's (default 0.35; long\nfor bird of paradise).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "torn": {
+          "default": null,
+          "description": "Share of the older leaves split from edge to midrib (default 0.35).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "width": {
+          "default": null,
+          "description": "A blade's width as a share of its length (default 0.28; banana 0.35).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Paint": {
       "anyOf": [
         {
@@ -139,6 +258,102 @@
         }
       ],
       "description": "What a morph puts in one of an entry's colour slots: another material by\nname (a plant's leaf, where the material already exists), or the range of\ncolour the slot is drawn in, as two ends in sRGB bytes with an optional\nfourth emissive value. One colour is a range with both ends the same."
+    },
+    "PalmDef": {
+      "additionalProperties": false,
+      "description": "A palm's crown (plant `palm`). Every field has a default.",
+      "properties": {
+        "dead": {
+          "default": null,
+          "description": "Dead fronds hanging under the head, [lo, hi] (default [1, 4]).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "droop": {
+          "default": null,
+          "description": "0 to 1: how far the fronds bend down toward their tips, more on the\nold low ones than the young ones standing up (default 0.5).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fan": {
+          "default": null,
+          "description": "Palmate: the fan's radius as a share of the frond's length (default 0.4).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "frond_length": {
+          "default": null,
+          "description": "A frond's length with its stalk, metres, [lo, hi] (default 1.2 to\n1.6 times `crown_radius`).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "fronds": {
+          "default": null,
+          "description": "Live fronds in the crown, [lo, hi] (default [14, 20]).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "leaf": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Frond"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "\"pinnate\" (feather fronds: coconut, acai; the default) or \"palmate\"\n(a fan blade on a long bare stalk: buriti, cabbage palm)."
+        },
+        "lean": {
+          "default": null,
+          "description": "Largest lean of the trunk at its foot, radians (default 0.06); it\ncurves part of the way back to upright toward the crown.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rachis": {
+          "default": null,
+          "description": "Material of the frond stalks and the knob of leaf bases they leave\n(default the bark). Give it `tube` so a stalk is a smooth thin tube.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
     },
     "SitePrefs": {
       "additionalProperties": false,
@@ -513,7 +728,7 @@
     },
     "hosts": {
       "default": [],
-      "description": "Form \"vine\": what it hangs from, \"tree\" (crowns of broadleaf trees,\nand swags between them), \"cliff\" (the lip of a drop) and/or \"wall\"\n(the outer walls of placed structures). Empty means all three.\nForm \"crust\": what it grows on, \"tree\" (trunks) and/or \"rock\" (steep\nfaces of bare ground). Empty means both.",
+      "description": "Form \"vine\": what it hangs from, \"tree\" (crowns of broadleaf trees,\nand swags between them), \"cliff\" (the lip of a drop) and/or \"wall\"\n(the outer walls of placed structures). Empty means all three.\nForm \"crust\": what it grows on, \"tree\" (trunks) and/or \"rock\" (steep\nfaces of bare ground) and/or \"ground\" (level ground, a patch inlaid flush;\nonly when named). Empty means tree and rock.",
       "items": {
         "type": "string"
       },
@@ -565,7 +780,7 @@
       "type": "number"
     },
     "like": {
-      "description": "The entry this one is a variant of (src/inherit.rs): it starts from that entry and overrides what it gives.",
+      "description": "The entry this one is a variant of (inherit.rs): it starts from that entry and overrides what it gives.",
       "type": "string"
     },
     "limb": {
@@ -610,6 +825,28 @@
         "number",
         "null"
       ]
+    },
+    "paddles": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PaddleDef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Form \"canes\": a clump of upright stalks carrying big paddle leaves on\npetioles (`flora::paddles`: heliconia, banana, bird of paradise),\nwith the `flower` as a column of bracts at some stalk tips. The canes\nare the stalks (`stems`, `cane_lean`, `trunk_radius`)."
+    },
+    "palm": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PalmDef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Drawn as a palm (`flora::palm`): a ringed trunk leaning a little and\ncurving back up, under a crown of long arching fronds and a few dead\nones hanging below. Read whatever the `form`; keep the form\n\"umbrella\", which builds from before this key still draw."
     },
     "rarity": {
       "default": 0.0,

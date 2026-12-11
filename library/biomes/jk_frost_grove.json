@@ -1,0 +1,31 @@
+{
+  "name": "jk_frost_grove",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The Frost-Edge Grove: the forest's glacier side, where cold air spills into the canopy, gnarled old pines and tall moss-draped stones cased in hoarfrost.",
+  "habitat": "conifer_forest",
+  "priority": 9,
+  "rules": {"region": "jk_frost_grove"},
+  "surface": "packed_snow",
+  "subsurface": "dirt",
+  "soil": 0.2,
+  "map_color": [150, 176, 170],
+  "plants": [
+    {"plant": "mountain_pine", "density": 0.006, "placement": {"verb": "clustered", "params": {"size": 16}}},
+    {"plant": "stone_pine", "density": 0.004, "placement": {"verb": "clustered", "params": {"size": 16}}},
+    {"plant": "beard_lichen", "density": 0.8},
+    {"plant": "dwarf_willow", "density": 0.02, "placement": {"verb": "clustered", "params": {"size": 8}}}
+  ],
+  "features": [
+    {"structure": "frost_grove_stone", "density": 0.0005, "placement": {"verb": "clustered", "params": {"size": 40}}},
+    {
+      "structure": "frost_grove_stone_tall",
+      "density": 0.0003,
+      "placement": {"verb": "clustered", "params": {"size": 40}}
+    },
+    {"structure": "rime_fern", "density": 0.003, "placement": {"verb": "clustered", "params": {"size": 20}}},
+    {"structure": "rime_spire", "density": 0.0015, "placement": {"verb": "clustered", "params": {"size": 24}}}
+  ],
+  "creatures": [{"creature": "ice_elk", "count": 2}, {"creature": "rime_fox", "count": 1}, {"creature": "stoat", "count": 1.5}],
+  "mist": 0.3
+}

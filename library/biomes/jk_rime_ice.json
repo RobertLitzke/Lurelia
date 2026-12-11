@@ -1,0 +1,17 @@
+{
+  "name": "jk_rime_ice",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The Gil's north margin under the forest: glacier ice furred with hoarfrost, the rime gardens' crystal ferns, fans and spires growing out over the ice from the frost-cased trees.",
+  "like": "jk_glacier",
+  "priority": 13,
+  "rules": {"region": "jk_rime_ice"},
+  "surface": "jk_snow",
+  "map_color": [200, 228, 246],
+  "features": [
+    {"structure": "rime_fern", "density": 0.0014, "placement": {"verb": "clustered", "params": {"size": 30}}},
+    {"structure": "rime_fan", "density": 0.0011, "placement": {"verb": "clustered", "params": {"size": 30}}},
+    {"structure": "rime_spire", "density": 0.0008, "placement": {"verb": "clustered", "params": {"size": 30}}}
+  ],
+  "creatures": [{"creature": "ice_elk", "count": 2}, {"creature": "rime_hare", "count": 2}, {"creature": "icewing", "count": 8}]
+}

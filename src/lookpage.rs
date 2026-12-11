@@ -4,15 +4,16 @@
 //!
 //! The page is drawn down the left so the world stays visible on the right,
 //! and every change goes straight into the renderer's live Look and Grade
-//! (render/grade.rs), so the frame behind it answers at once.
+//! (world/grade.rs), so the frame behind it answers at once.
 
-use crate::form::{self, Field, Form, Num, Row, Side, Unit, Val};
+use crate::form::{self, Field, Form, Num, Side, Unit, Val};
+use crate::menu::Row;
 use crate::menu::{self, Choice, Item};
-use crate::render::font::Face;
 use crate::render::grade::{Grade, ROW_MAP, ROW_RAMP, ROW_TINT};
-use crate::render::hud::{with_a, Hud, Ink, Type};
-use crate::render::{Look, Style};
+use crate::render::{exp, Look, Style};
 use glam::Vec3;
+use lur_ui::font::Face;
+use lur_ui::hud::{with_a, Hud, Ink, Type};
 use serde::Serialize;
 
 /// Swatch codes: the light's own colours, then a stop on each strip.
@@ -345,6 +346,17 @@ pub const KNOBS: &[KnobDef] = &[
     ),
 ];
 
+/// Step experiment `i`: a switch flips, a number moves a step. True when it
+/// changed.
+pub fn step_exp(i: u8, dir: i32) -> bool {
+    let Some(d) = exp::DEFS.get(i as usize) else {
+        return false;
+    };
+    let v = exp::get(i as usize);
+    let next = if d.step >= 1.0 && d.hi <= 1.0 { 1.0 - v.round() } else { v + d.step * dir as f32 };
+    exp::set(i as usize, next)
+}
+
 /// Move knob `i` one step and keep it in range.
 pub fn step_knob(look: &mut Look, grade: &mut Grade, i: u8, dir: i32) {
     let Some(k) = KNOBS.get(i as usize) else {
@@ -361,6 +373,7 @@ pub fn page_title(page: u8) -> &'static str {
         3 => "TINT",
         4 => "GRADIENT MAP",
         5 => "GRADE",
+        6 => "EXPERIMENTS",
         _ => "LOOK AND COLOUR",
     }
 }
@@ -575,6 +588,19 @@ pub fn items(page: u8, look: &Look, grade: &Grade) -> Vec<Item> {
         5 => {
             knobs(&mut out, 5);
         }
+        6 => {
+            for (i, d) in exp::DEFS.iter().enumerate() {
+                let v = exp::get(i);
+                let text = if d.step >= 1.0 && d.hi <= 1.0 {
+                    (if v > 0.5 { "ON" } else { "OFF" }).to_string()
+                } else {
+                    format!("{v:.2}")
+                };
+                let mut it = Item::value(d.label, Choice::Exp(i as u8), text);
+                it.help = d.help;
+                out.push(it);
+            }
+        }
         _ => {
             let page = |label: &str, choice: Choice, help: &'static str| {
                 let mut it = Item::new(label, choice);
@@ -598,6 +624,11 @@ pub fn items(page: u8, look: &Look, grade: &Grade) -> Vec<Item> {
                 "The same kind of strip, also read by brightness, but it replaces the hue instead of multiplying it. Push it and the picture flattens onto the strip's colours.",
             ));
             out.push(page("GRADE", Choice::Look(5), "Exposure, saturation, contrast and vignette: what is left after the strips."));
+            out.push(page(
+                "EXPERIMENTS",
+                Choice::Look(6),
+                "Renderer changes under trial, each on a switch so it can be compared with what it replaces (notes/DETAIL_AND_SPEED_IDEAS.md). Not saved: VOXEL_EXP sets them at start.",
+            ));
             out.push(page(
                 "EXPORT TO THE LOOK FILE",
                 Choice::Export,
@@ -761,7 +792,7 @@ pub fn picker_rects(w: f32, h: f32) -> ([f32; 4], [f32; 4], [f32; 4]) {
     ([x, sq_y, side, side], [x, hue_y, side, bar], [x, slider_y, side, bar])
 }
 
-/// The page: a form down the left (src/form.rs), the same panel the EDIT
+/// The page: a form down the left (lur_ui/src/form.rs), the same panel the EDIT
 /// page has on the right, with the world showing beside it.
 pub fn draw(hud: &mut Hud, m: &mut menu::Menu, heading: &str, items: &[Item], foot: &str, w: f32, h: f32) {
     let rows = rows(items);
@@ -1296,7 +1327,7 @@ mod tests {
     /// whole point of EXPORT, so it is checked end to end on a real file.
     #[test]
     fn export_reads_back_as_what_was_written() {
-        let mut look = crate::render::builtin_look(Style::Saturated);
+        let mut look = crate::world::look::builtin_look(Style::Saturated);
         look.sun_gain = 1.23;
         look.zenith = [0.11, 0.37, 0.81];
         let mut grade = Grade::default();
@@ -1325,7 +1356,7 @@ mod tests {
     /// applying the patch to the style's look reproduces what was on screen.
     #[test]
     fn a_world_patch_is_the_difference_and_puts_it_back() {
-        let base_look = crate::render::builtin_look(Style::Saturated);
+        let base_look = crate::world::look::builtin_look(Style::Saturated);
         let base_grade = Grade::default();
         let mut look = base_look;
         let mut grade = base_grade.clone();
@@ -1364,7 +1395,7 @@ mod tests {
     /// style would otherwise swallow them.
     #[test]
     fn the_style_export_leaves_the_worlds_own_values_to_the_world() {
-        let base_look = crate::render::builtin_look(Style::Saturated);
+        let base_look = crate::world::look::builtin_look(Style::Saturated);
         let base_grade = Grade::default();
         let mut world = crate::library::WorldLook::default();
         world.knobs.insert("ramp_reach".to_string(), 1500.0);
@@ -1433,7 +1464,7 @@ mod tests {
 
     #[test]
     fn every_knob_reads_back_what_it_wrote() {
-        let mut look = crate::render::builtin_look(Style::Saturated);
+        let mut look = crate::world::look::builtin_look(Style::Saturated);
         let mut grade = Grade::default();
         for (i, k) in KNOBS.iter().enumerate() {
             let (get, set, n) = (k.reach.get, k.reach.set, num_of(k));
@@ -1454,7 +1485,7 @@ mod tests {
     /// on none.
     #[test]
     fn every_knob_is_on_a_page() {
-        let look = crate::render::builtin_look(Style::Saturated);
+        let look = crate::world::look::builtin_look(Style::Saturated);
         let grade = Grade::default();
         let shown: Vec<u8> = (1..=5u8)
             .flat_map(|p| items(p, &look, &grade))
@@ -1472,9 +1503,9 @@ mod tests {
     /// Every page's lines point at something that exists.
     #[test]
     fn pages_are_well_formed() {
-        let look = crate::render::builtin_look(Style::Saturated);
+        let look = crate::world::look::builtin_look(Style::Saturated);
         let grade = Grade::default();
-        for page in 0..=5u8 {
+        for page in 0..=6u8 {
             let items = items(page, &look, &grade);
             assert!(!items.is_empty());
             assert_eq!(items.last().map(|i| i.choice), Some(Choice::Back), "page {page} ends in BACK");

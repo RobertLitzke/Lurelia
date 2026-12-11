@@ -1,0 +1,179 @@
+{
+  "name": "fog_catcher",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Four weathered timber masts 8 to 10 m tall in a slight curve, with three 4 x 4 m sails of copper mesh and reed net strung between them on rope rigging, guy ropes to timber stakes and a 12 m fieldstone trough under the sails. Footprint about 14 x 5 m, the trough on the local -Z side; carves nothing.",
+  "size": [56, 44, 20],
+  "anchor": [28, 0, 10],
+  "foundation": 2,
+  "level": true,
+  "decays": true,
+  "tags": ["kitehold", "wayfinders", "fog_catcher"],
+  "slots": {
+    "timber": "timber_frame",
+    "mesh": "copper_mesh",
+    "net": "reed_net",
+    "rope": "timber_frame",
+    "stone": "fieldstone",
+    "iron": "rust_iron"
+  },
+  "ops": [
+    {"op": "cylinder", "base": [4, 0, 13], "radius": 1.5, "height": 34, "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [2, 33, 11], "to": [6, 34, 15], "mat": "iron", "part": "metal"},
+    {"op": "cylinder", "base": [20, 0, 9], "radius": 1.5, "height": 40, "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [18, 39, 7], "to": [22, 40, 11], "mat": "iron", "part": "metal"},
+    {"op": "cylinder", "base": [36, 0, 9], "radius": 1.5, "height": 38, "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [34, 37, 7], "to": [38, 38, 11], "mat": "iron", "part": "metal"},
+    {"op": "cylinder", "base": [52, 0, 13], "radius": 1.5, "height": 32, "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [50, 31, 11], "to": [54, 32, 15], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [6, 9, 12], "to": [8, 25, 13], "mat": "mesh", "part": "cloth"},
+    {"op": "box", "from": [8, 9, 12], "to": [10, 25, 13], "mat": "mesh", "part": "cloth"},
+    {"op": "box", "from": [10, 9, 11], "to": [12, 25, 12], "mat": "mesh", "part": "cloth"},
+    {"op": "box", "from": [12, 9, 11], "to": [14, 25, 12], "mat": "mesh", "part": "cloth"},
+    {"op": "box", "from": [14, 9, 10], "to": [16, 25, 11], "mat": "mesh", "part": "cloth"},
+    {"op": "box", "from": [16, 9, 10], "to": [18, 25, 11], "mat": "mesh", "part": "cloth"},
+    {"op": "box", "from": [22, 9, 9], "to": [24, 25, 10], "mat": "net", "part": "cloth"},
+    {"op": "box", "from": [24, 9, 9], "to": [26, 25, 10], "mat": "net", "part": "cloth"},
+    {"op": "box", "from": [26, 9, 9], "to": [28, 25, 10], "mat": "net", "part": "cloth"},
+    {"op": "box", "from": [28, 9, 9], "to": [30, 25, 10], "mat": "net", "part": "cloth"},
+    {"op": "box", "from": [30, 9, 9], "to": [32, 25, 10], "mat": "net", "part": "cloth"},
+    {"op": "box", "from": [32, 9, 9], "to": [34, 25, 10], "mat": "net", "part": "cloth"},
+    {"op": "box", "from": [38, 9, 10], "to": [40, 25, 11], "mat": "mesh", "part": "cloth"},
+    {"op": "box", "from": [40, 9, 10], "to": [42, 25, 11], "mat": "mesh", "part": "cloth"},
+    {"op": "box", "from": [42, 9, 11], "to": [44, 25, 12], "mat": "mesh", "part": "cloth"},
+    {"op": "box", "from": [44, 9, 11], "to": [46, 25, 12], "mat": "mesh", "part": "cloth"},
+    {"op": "box", "from": [46, 9, 12], "to": [48, 25, 13], "mat": "mesh", "part": "cloth"},
+    {"op": "box", "from": [48, 9, 12], "to": [50, 25, 13], "mat": "mesh", "part": "cloth"},
+    {
+      "op": "segment",
+      "points": [[5.5, 8.5, 12.625], [12.0, 8.5, 11.0], [18.5, 8.5, 9.375]],
+      "radius": 0.6,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[5.5, 25.5, 12.625], [12.0, 25.5, 11.0], [18.5, 25.5, 9.375]],
+      "radius": 0.6,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[5.5, 8.5, 12.625], [5.5, 25.5, 12.625]],
+      "radius": 0.6,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[18.5, 8.5, 9.375], [18.5, 25.5, 9.375]],
+      "radius": 0.6,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[12.0, 8.5, 11.0], [12.0, 25.5, 11.0]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[4, 32, 13], [12.0, 25.5, 11.0], [20, 38, 9]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[21.5, 8.5, 9.0], [28.0, 8.5, 9.0], [34.5, 8.5, 9.0]],
+      "radius": 0.6,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[21.5, 25.5, 9.0], [28.0, 25.5, 9.0], [34.5, 25.5, 9.0]],
+      "radius": 0.6,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {"op": "segment", "points": [[21.5, 8.5, 9.0], [21.5, 25.5, 9.0]], "radius": 0.6, "mat": "rope", "part": "timber"},
+    {"op": "segment", "points": [[34.5, 8.5, 9.0], [34.5, 25.5, 9.0]], "radius": 0.6, "mat": "rope", "part": "timber"},
+    {"op": "segment", "points": [[28.0, 8.5, 9.0], [28.0, 25.5, 9.0]], "radius": 0.5, "mat": "rope", "part": "timber"},
+    {
+      "op": "segment",
+      "points": [[20, 38, 9], [28.0, 25.5, 9.0], [36, 36, 9]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[37.5, 8.5, 9.375], [44.0, 8.5, 11.0], [50.5, 8.5, 12.625]],
+      "radius": 0.6,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[37.5, 25.5, 9.375], [44.0, 25.5, 11.0], [50.5, 25.5, 12.625]],
+      "radius": 0.6,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[37.5, 8.5, 9.375], [37.5, 25.5, 9.375]],
+      "radius": 0.6,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[50.5, 8.5, 12.625], [50.5, 25.5, 12.625]],
+      "radius": 0.6,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[44.0, 8.5, 11.0], [44.0, 25.5, 11.0]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[36, 36, 9], [44.0, 25.5, 11.0], [52, 30, 13]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {"op": "segment", "points": [[4, 33, 13], [4, 1, 1.5]], "radius": 0.5, "mat": "rope", "part": "timber"},
+    {"op": "segment", "points": [[4, 33, 13], [4, 1, 19]], "radius": 0.5, "mat": "rope", "part": "timber"},
+    {"op": "box", "from": [3, 0, 0], "to": [5, 3, 2], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [3, 0, 18], "to": [5, 3, 20], "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[20, 39, 9], [20, 1, 1.5]], "radius": 0.5, "mat": "rope", "part": "timber"},
+    {"op": "segment", "points": [[20, 39, 9], [20, 1, 19]], "radius": 0.5, "mat": "rope", "part": "timber"},
+    {"op": "box", "from": [19, 0, 0], "to": [21, 3, 2], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [19, 0, 18], "to": [21, 3, 20], "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[36, 37, 9], [36, 1, 1.5]], "radius": 0.5, "mat": "rope", "part": "timber"},
+    {"op": "segment", "points": [[36, 37, 9], [36, 1, 19]], "radius": 0.5, "mat": "rope", "part": "timber"},
+    {"op": "box", "from": [35, 0, 0], "to": [37, 3, 2], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [35, 0, 18], "to": [37, 3, 20], "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[52, 31, 13], [52, 1, 1.5]], "radius": 0.5, "mat": "rope", "part": "timber"},
+    {"op": "segment", "points": [[52, 31, 13], [52, 1, 19]], "radius": 0.5, "mat": "rope", "part": "timber"},
+    {"op": "box", "from": [51, 0, 0], "to": [53, 3, 2], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [51, 0, 18], "to": [53, 3, 20], "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[4, 32, 13], [1, 1, 13]], "radius": 0.5, "mat": "rope", "part": "timber"},
+    {"op": "box", "from": [0, 0, 12], "to": [2, 3, 14], "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[52, 30, 13], [55, 1, 13]], "radius": 0.5, "mat": "rope", "part": "timber"},
+    {"op": "box", "from": [54, 0, 12], "to": [56, 3, 14], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [3, 0, 4], "to": [53, 3, 8], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [4, 1, 5], "to": [52, 3, 7], "mat": "air", "part": "stone"},
+    {"op": "box", "from": [4, 1, 5], "to": [52, 2, 7], "mat": "stone", "part": "stone"}
+  ]
+}

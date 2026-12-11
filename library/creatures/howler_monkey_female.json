@@ -1,0 +1,15 @@
+{
+  "name": "howler_monkey_female",
+  "version": 1,
+  "introduced_by": "jabiru",
+  "notes": "The howler monkey's female form (howler_monkey `forms`): golden-buff and a tenth smaller, with a slighter beard. Only its model is used; it spawns as a howler monkey.",
+  "colors": {
+    "coat": [196, 156, 92],
+    "belly": [210, 174, 112],
+    "beard": [182, 140, 78],
+    "face": [80, 64, 54],
+    "eye": [90, 56, 24]
+  },
+  "like": "howler_monkey",
+  "scale": 0.9
+}

@@ -1,0 +1,36 @@
+{
+  "name": "ruddy_turnstone",
+  "version": 1,
+  "introduced_by": "ribshore",
+  "notes": "patter: Ruddy turnstone: a stocky, short-legged shorebird in a harlequin of rufous-and-black back, white head streaked black, a black bib and bright orange legs, with a short wedge of a bill. Works the wrack line and the rocks in small parties, shoving its bill under stones and clumps of weed and heaving them over to snap up what was beneath (the flip display).",
+  "colors": {
+    "back": [156, 90, 50],
+    "head": [232, 230, 224],
+    "wing": [128, 74, 44],
+    "tip": [40, 34, 30],
+    "patch": [24, 22, 22],
+    "tail": [52, 44, 40],
+    "legs": [226, 122, 48]
+  },
+  "behaviour": {
+    "displays": [{"kind": "flip"}],
+    "group": {"size": [2, 10], "spacing": 1.6, "range": 12},
+    "walk_speed": 1.1,
+    "wary": 7,
+    "voice": {
+      "size": 0.9,
+      "calls": [
+        {"cry": "chatter", "on": "takeoff", "chance": 0.8},
+        {"cry": "chatter", "on": "idle", "every_s": [60, 200], "chance": 0.5}
+      ]
+    }
+  },
+  "like": "snowy_plover",
+  "scale": 1.3,
+  "extra_ops": [
+    {"op": "recolour", "at": [14, 13, 12], "until": [24, 16, 15], "from": "belly", "to": "patch"},
+    {"op": "recolour", "at": [14, 13, 12], "until": [24, 16, 15], "from": "back", "to": "patch"},
+    {"op": "recolour", "at": [15, 16, 10], "until": [23, 18, 13], "from": "belly", "to": "patch"},
+    {"op": "recolour", "at": [13, 14, 17], "until": [25, 18, 19], "from": "wing", "to": "patch"}
+  ]
+}

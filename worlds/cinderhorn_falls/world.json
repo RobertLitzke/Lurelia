@@ -1,0 +1,81 @@
+{
+  "name": "cinderhorn_falls",
+  "title": "SAURISCHIA FALLS",
+  "blurb": "A lap of the Steps in the fern jungle: past the long-necks crossing the glade, through a gallery behind the Veil with the falls coming down past its windows, up the face of the Steps on a timber trestle and over the loop at the top, down the spur and off the rock rib, round the banked bend by the springs and back through the old monkey-puzzles.",
+  "size_m": 768.0,
+  "height_m": 256,
+  "sea_level_m": 10,
+  "seed": 11862,
+  "sun": {
+    "latitude": 48
+  },
+  "modes": [
+    "walk",
+    "drive",
+    "race",
+    "screenshot",
+    "camera"
+  ],
+  "games": [
+    "race"
+  ],
+  "vehicles": [
+    "kart"
+  ],
+  "start_hour": 17.0,
+  "rock": [
+    [
+      "stone_dark",
+      1.0
+    ]
+  ],
+  "biomes": [
+    "sau_fernwood",
+    "sau_brake",
+    "sau_glade",
+    "sau_titan",
+    "sau_highwood",
+    "sau_marsh",
+    "sau_spray",
+    "seabed"
+  ],
+  "default_biome": "sau_fernwood",
+  "seabed_biome": "seabed",
+  "seasons": [
+    "spring",
+    "summer",
+    "autumn",
+    "winter"
+  ],
+  "weather": {
+    "sun": 1.0,
+    "heat": 0.8,
+    "clouds": 0.8,
+    "rain": 0.6,
+    "fog": 0.6,
+    "storm": 0.1,
+    "thunder": 0.35
+  },
+  "start_weather": "heat",
+  "weathering": 0.3,
+  "moss": 1.1,
+  "start_season": "summer",
+  "spawn": [
+    330,
+    92
+  ],
+  "spawn_bearing": 84,
+  "race": {
+    "circuit": "cinderhorn_falls_ring",
+    "track": "track.json",
+    "laps": 3,
+    "rivals": 5,
+    "vehicle": "kart"
+  },
+  "plants": "v2",
+  "strange_realm": "dinosaur",
+  "realms": {
+    "real": 0.5,
+    "dinosaur": 0.5
+  }
+}

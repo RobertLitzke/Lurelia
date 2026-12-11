@@ -1,0 +1,9 @@
+[package]
+name = "lur_body"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Bodies with nothing holding them up: rigid parts joined at their joints, falling and settling on any ground. Knows nothing of voxels."
+
+[dependencies]
+glam = { workspace = true }

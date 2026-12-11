@@ -104,9 +104,11 @@ impl Ear {
     fn survey(&mut self, game: &Game, dt: f32) -> Heard {
         let (eye, fwd) = game.listener();
         let _ = fwd;
-        let sky = game.weather.sky();
+        let sky = game.sky();
         let store = &game.store;
-        let world = game.generator().world.clone();
+        // The tile under the ear, and the ear in that tile's own metres.
+        let world = game.generator().world_at(eye.x, eye.z).map(|(w, _)| w.clone());
+        let le = game.generator().world_at(eye.x, eye.z).map_or(eye, |(_, at)| eye - Vec3::new(at.x, 0.0, at.y));
         let day = (sky.wind / 1.5).clamp(0.0, 1.0);
 
         // The biome, on rings round the listener.
@@ -138,27 +140,27 @@ impl Ear {
                 grass += pg * k;
                 total += k;
             };
-            add(at(eye.x, eye.z), 3.0);
+            add(at(le.x, le.z), 3.0);
             for (r, k) in [(12.0, 1.0), (30.0, 0.5)] {
                 for i in 0..8 {
                     let a = i as f32 * std::f32::consts::TAU / 8.0;
-                    add(at(eye.x + r * a.cos(), eye.z + r * a.sin()), k);
+                    add(at(le.x + r * a.cos(), le.z + r * a.sin()), k);
                 }
             }
             bed.wind = wind / total;
             bed.leaves = leaves / total;
             bed.grass = grass / total;
-            if let Some(p) = at(eye.x, eye.z) {
+            if let Some(p) = at(le.x, le.z) {
                 bed.name = p.name.clone();
                 bed.ground = p.ground;
             }
-            ground_here = f.height(eye.x, eye.z);
+            ground_here = f.height(le.x, le.z);
             // How far the eye stands above the land round it: a ridge or a
             // summit, or the air high over everything.
             let mut sum = 0.0;
             for i in 0..8 {
                 let a = i as f32 * std::f32::consts::TAU / 8.0;
-                sum += f.height(eye.x + 40.0 * a.cos(), eye.z + 40.0 * a.sin()).max(f.sea);
+                sum += f.height(le.x + 40.0 * a.cos(), le.z + 40.0 * a.sin()).max(f.sea);
             }
             rise = eye.y - sum / 8.0;
         }
@@ -206,8 +208,8 @@ impl Ear {
         };
 
         // The loud things.
-        let (water, flow, surf, surf_wave) = world.as_ref().map_or((Emitter::default(), 0.0, Emitter::default(), [0.0; 3]), |w| waters(&w.f, eye));
-        let (falls, falls_size, spray) = world.as_ref().map_or((Emitter::default(), 0.0, 0.0), |w| fall(&w.f, eye));
+        let (water, flow, surf, surf_wave) = world.as_ref().map_or((Emitter::default(), 0.0, Emitter::default(), [0.0; 3]), |w| waters(&w.f, le));
+        let (falls, falls_size, spray) = world.as_ref().map_or((Emitter::default(), 0.0, 0.0), |w| fall(&w.f, le));
 
         // The room: walls round the ear and sky over it.
         let room = (0.1 + 0.65 * walled * (1.0 - 0.5 * open) + 0.15 * near).clamp(0.0, 1.0);
@@ -590,7 +592,7 @@ mod probe {
     #[ignore]
     fn probe_the_water() {
         let Ok(name) = std::env::var("LURELIA_WATER_PROBE") else { return };
-        let w = crate::worldload::load(&name).unwrap().world;
+        let w = crate::launch::load(&name).unwrap().world;
         let f = &w.f;
         let mut n = 0;
         let mut z = 0.0;

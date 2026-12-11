@@ -3,6 +3,7 @@
   "version": 1,
   "introduced_by": "gannet",
   "notes": "Hogback over the grotto: the island's turf above, and below it the cave pool, lit blue by the sea coming in under the rock, with reef fish round its coral.",
+  "like": "gh_island",
   "habitat": "pasture",
   "priority": 7,
   "rules": {"region": "grotto"},
@@ -20,6 +21,5 @@
     {"creature": "lobster", "count": 6.6},
     {"creature": "giant_octopus", "count": 1.1}
   ],
-  "like": "gh_island",
   "water": {"shallow": [70, 200, 215], "deep": [12, 96, 150]}
 }

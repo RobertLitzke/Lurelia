@@ -1,65 +1,180 @@
-# Kitehold Rock: a lollipop on the windy grass plain. Units in metres:
-# x east, z south, from the world's north-west corner.
+# Kitehold Rock: a lap of the windy grass plain and the basalt plug. Units
+# in metres: x east, z south, from the world's north-west corner.
 #
-# The stick is a long straight west across the plain into the wind, and
-# north up its west side. The head spirals up the outside of the basalt
-# plug three quarters of the way round, crosses the kite town on its top,
-# and leaves the east edge over a lip, where the kart opens a kite and
-# glides out over the plain. A dust devil off the sun-warmed rock south of
-# the glide lifts a kart that banks into it: more hang time, a bigger kick
-# on landing, against the lower, quicker dive straight down onto the road.
-# No pads: the wind, the slope and the glide do their work.
+# The plug is a crag and tail. The wind off the plain blows from the
+# east-north-east, toward 240, and the ice that shaped the plug came the
+# same way: the crag's sheer face looks into the wind and a long tail of
+# rock and till trails off its lee side, west-south-west, falling 40 m to
+# the plain over 330 m. The lap runs west along the plain, swings round a
+# knoll at the tail's tip and climbs the tail on one straight ramp into
+# the gusts, the ground falling away both sides, over a crest into the kite
+# town on the top. Through the town's street, off the east edge over a lip,
+# where the kart opens a kite and glides out over the plain. A dust devil
+# off the sun-warmed rock south of the glide lifts a kart that banks into
+# it: more hang time, a bigger kick on landing, against the lower, quicker
+# dive straight down onto the road. No pads: the wind, the slope and the
+# glide do their work.
 track kitehold_rock size 768 style basalt
 title KITEHOLD ROCK
-blurb A blustery spring day on the grass plain: a long straight into the wind, a spiral round the black rock to the kite town on its top, and a kite glide off its edge back down to the plain.
+blurb A blustery spring day on the grass plain: a long straight across the wind, a straight climb into the gusts up the black rock's tail to the kite town on its top, and a kite glide off its edge back down to the plain.
 race laps 3 rivals 5 vehicle kart
 road 15.5 bank 1.3
 land 30 2
 hour 13
 
-# The plug: a basalt rock 42 m over the plain, sheer all round, its top
-# wide enough for houses on both sides of the street.
-plateau 72 4 400,309 440,309 457,324 466,345 466,376 452,396 433,406 407,406 388,396 374,376 374,344 386,324
+# The plain rolls. Knolls 55 m off the road, on alternate sides, rise as
+# grass banks from the edge of its run-off, with mills, cairns and oaks on
+# their tops; broader downs stand behind them, highest at the world's
+# edges, so there is always a slope beside the road and a skyline behind
+# it. Inside the loop they stay low, well under the glide.
+# South of the start straight.
+hill 470 566 31 8
+hill 384 679 32 8
+hill 292 566 30 8
+hill 540 705 60 16
+hill 420 712 45 10
+hill 300 702 55 14
+hill 190 700 50 13
+hill 660 680 45 11
+# The west: a copse knoll inside the turn at the tail's tip, the downs
+# behind the turn, and knolls north of the tail.
+hill 142 540 30 9
+hill 40 430 50 16
+hill 45 665 50 14
+hill 116 410 32 9
+hill 228 362 26 7
+hill 78 330 55 15
+hill 130 215 60 16
+# North of the Rock.
+hill 280 192 32 8
+hill 344 204 30 7
+hill 268 302 24 6
+hill 300 130 70 16
+hill 430 175 60 14
+hill 560 210 70 16
+# East of the dive.
+hill 730 500 30 9
+hill 742 440 50 14
+hill 736 570 45 12
+hill 700 345 45 12
+# The downs at the corners of the world.
+hill 40 40 120 24
+hill 730 60 110 22
+hill 40 740 110 20
+hill 740 740 100 20
+# Inside the loop, south of the rock.
+hill 330 500 50 9
+hill 450 545 45 8
+hill 565 505 50 9
 
-# The plain, west across it into the wind.
+# The tail: bells along its spine from the crag's west face toward 240,
+# adding up to a crest a metre or two under the road, high at the crag and
+# tapering out past the turn at its tip (their heights fitted by least
+# squares to the road's). A broad low chain is the apron of till; two
+# chains either side of the spine, wandering in and out for spurs and
+# bays, give it a broad crest and steep flanks, steepest near the crag,
+# where the rock shows.
+# The apron of till: broad, low bells along the spine.
+hill 363.3 345.0 64 8.47
+hill 337.4 360.0 62 4.36
+hill 311.4 375.0 60 2.23
+hill 285.4 390.0 57 2.46
+hill 259.4 405.0 55 3.22
+hill 233.4 420.0 53 3.09
+hill 207.5 435.0 51 2.38
+hill 181.5 450.0 48 1.84
+hill 155.5 465.0 46 1.52
+hill 129.5 480.0 44 1.03
+hill 103.5 495.0 42 0.24
+# The rock: narrow bells either side of the spine.
+hill 382.6 358.4 24 17.61
+hill 366.3 370.2 26 11.15
+hill 349.9 381.6 28 8.92
+hill 333.1 392.6 29 8.96
+hill 316.1 403.1 30 8.67
+hill 298.7 413.1 31 7.75
+hill 281.2 422.7 31 6.77
+hill 263.3 431.7 31 5.89
+hill 245.5 440.9 30 5.09
+hill 228.1 450.8 28 4.47
+hill 210.5 460.4 28 4.09
+hill 193.2 470.3 27 3.83
+hill 176.0 480.5 27 3.48
+hill 158.7 490.6 26 2.95
+hill 141.2 500.2 25 2.24
+hill 123.3 509.2 24 1.38
+hill 105.1 517.7 22 0.57
+hill 360.3 319.8 26 18.33
+hill 343.1 329.9 26 12.08
+hill 326.0 340.4 26 9.50
+hill 308.9 350.8 26 8.97
+hill 291.5 360.6 26 8.14
+hill 273.8 370.0 27 7.16
+hill 255.8 378.8 29 6.50
+hill 238.0 387.9 31 6.04
+hill 220.0 396.7 33 5.48
+hill 202.1 405.7 32 4.80
+hill 184.9 415.9 32 4.16
+hill 168.1 426.8 30 3.63
+hill 151.6 438.3 28 3.20
+hill 135.4 450.3 26 2.80
+hill 119.4 462.4 23 2.27
+hill 103.2 474.4 21 1.48
+hill 86.8 485.9 19 0.62
+
+# The crag: a basalt rock 42 m over the plain, sheer except where the tail
+# leaves it, the town on its top south of the street and towers on the
+# rim north of it. Its rim bays in and out; the chronicle weathers it.
+plateau 72 4 400,309 409,311 417,308 425,312 431,309 440,309 446,313 450,315 457,324 461,331 463,337 466,345 466,360 463,366 467,371 466,376 459,383 458,389 452,396 433,406 407,406 388,396 374,376 374,344 386,324
+# A level top on the Straight Mill's knoll, so the mill stands on it
+# without cutting a pad into the slope.
+plateau 42.6 14 383,677 397,677 397,689 383,689
+# The top steps up in tiers from the street: the town on the street's
+# level, a basalt bastion on the west rim over the tail, and the crown
+# over the south rim, 8 m over the street, for the kite tower and the
+# flyers' terrace.
+plateau 76 4 376,356 390,356 394,370 392,386 386,394 376,378
+plateau 80 4 400,392 440,392 449,398 433,406 407,406 393,398
+
+# The plain, west across it, the gusts from the north on the right.
 point 560 620                  # start / finish
 point 500 622
 point 440 624
 point 380 624
+point 350.1 623.2 1.5          # moguls: gentle humps in the plain road
 point 320 622
+point 290.1 620.9 0.8
 point 260 618
-point 214 602
-point 186 572
-point 174 530
-point 170 480
-point 170 430
-point 172 380
-point 180 330
-point 196 290
-point 226 262
-point 266 248
-point 310 250
-point 350 262
-point 390 278 at 30
-# The spiral round the plug, climbing.
-point 420 290 at 31.4
-point 455 299.4 at 35.4
-point 480.6 325 at 39.3
-point 490 360 at 44
-point 480.6 395 at 48.7
-point 455 420.6 at 53.3
-point 420 430 at 58
-point 385 420.6 at 62
-point 359.4 395 at 66.3
-point 350 360 at 70.2
-# Onto the top and through the kite town.
-point 354 340 at 71.6
-point 368 330 at 72
-point 392 328 at 72
-point 420 332 at 72
+point 235.8 617.7 at 30.20
+point 211.6 617.4 at 30.20
+point 187.4 617.1 at 30.20
+point 163.2 616.9 at 30.21
+point 139.2 615.7 at 30.25          # round the copse knoll at the tail's tip, climbing gently
+point 117.0 606.8 at 30.34
+point 100.1 590.0 at 30.54
+point 91.0 567.9 at 30.93
+point 90.0 543.8 at 31.64
+point 91.3 520.0 at 32.84
+point 102.3 498.8 at 34.77
+point 121.8 484.4 at 37.69          # the tail: one straight ramp toward 60, 13.3%, into the wind
+point 142.4 472.5 at 40.90
+point 163.5 460.4 at 44.10
+point 184.5 448.3 at 47.31
+point 205.1 436.4 at 50.52
+point 226.1 424.2 at 53.72
+point 247.1 412.1 at 56.93
+point 267.7 400.2 at 60.13
+point 288.8 388.1 at 63.34
+point 309.8 375.9 at 66.54
+point 330.4 364.0 at 69.75
+point 351.4 351.9 at 72.53
+point 372.0 340.0 at 73.50          # the crest, onto the Rock
+# Through the kite town.
+point 392 333 at 72.6
+point 420 333 at 72
 point 446 340 at 72
 point 462 346 at 72            # the lip
-# The dive: down the plug's tail, over the spiral on a bridge, to the plain.
+# The dive down the landslip off the east face to the plain.
 point 492 352 at 69.4
 point 530 356 at 64.4
 point 578 368 at 57.6
@@ -70,41 +185,40 @@ point 674 536 at 31.6
 point 650 584 at 30
 point 610 612 at 30
 
-# The spiral is a ramp of earth and rock built up round the plug; the dive
-# comes down the plug's tail on the land, but crosses the spiral on a
-# bridge.
-ramp 924 1253 18
-ramp 1450 1790 20
+# The tail is land, never a deck: built up the last metre to the road,
+# its edges falling away steeply. The dive comes down the landslip off the
+# crag's east face on the land too.
+ramp 585 892 18
+ramp 975 1373 20
 
 # The lip at the town's east edge, and the glide off it: a kart that leaves
 # the ground here floats down at 0.3 of its weight until it lands.
-jump 1389 0.7 10
-glide 1385 1700 0.3
+jump 972 0.7 10
+glide 968 1283 0.3
 # The dust devil off the sun-warmed rock, south of the glide.
 thermal 546 398 26 11 30
 
-# The wind: across the plain straight, up the west side, and hardest on
-# the spiral, in gusts the dust streaks give away a beat early.
+# The wind: gusts across the plain straight, and down the tail the whole
+# way up it, toward 240 along its spine, so a climbing kart meets each gust
+# head on, hard enough to take a kart from 108 km/h to 65-90. The dust
+# streaks give each gust away a beat early.
 wind 20 320 6 180 2.0
-wind 400 720 5 90 2.6
-wind 930 1250 7 90 1.6
+wind 590 880 10 240 1.6
 
-smash 1276 right 4.5 crates
-checkpoint 620
-checkpoint 1300
+checkpoint 600
+checkpoint 950
 items 150
-items 800
-items 1600
+items 640
+items 1183
 
-# Width: 15.5 m. Wide on the plain into the wind; the spiral round the
-# plug narrower, a cliff on its outside; the kite town narrowest, between
-# its houses; the dive back down to the plain wide.
-width 0 350 17
-width 930 1250 14
-width 1274 1385 13
-width 1420 1840 17
+# Width: 15.5 m. Wide on the plain and round the turn at the tail's tip;
+# the tail at the base width; the kite town narrowest, between its houses;
+# the dive back down to the plain wide.
+width 0 590 17
+width 880 968 13
+width 1003 1423 17
 
-# Short run-offs where the town's houses line the street, and round the
-# spiral, whose inside is the rock they stand on.
-verge 930 1253 - 4
-verge 1274 1385 - 2.5
+# Short run-offs on the tail's crest, whose edges fall away, and where the
+# town's houses line the street.
+verge 590 878 - 5
+verge 880 968 - 2.5

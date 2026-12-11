@@ -1,15 +1,14 @@
 {
   "name": "squirrel",
-  "version": 2,
+  "version": 3,
   "introduced_by": "base",
-  "notes": "Grey squirrel: bounds over the ground between trees with its tail plumed up behind it, and flicks away round a trunk when you come. Remodelled at 16 mm voxels as a hunched body with a haunch, segment limbs and tail, and a snout and eyes.",
+  "notes": "Grey squirrel: forages on the ground round the foot of its tree for much of the day, bounding between spots with its tail plumed up behind it, and when you come it runs up the far side of the trunk and clings there out of sight (scamper). Remodelled at 16 mm voxels as a hunched body with a haunch, segmented tail and fine paws.",
   "voxel": 0.016,
   "half_w": 0.09,
   "height": 0.32,
   "colors": {"coat": [150, 150, 146], "belly": [240, 236, 228], "dark": [36, 28, 24], "eye": [14, 10, 10]},
   "behaviour": {
-    "displays": [{"kind": "chase"}],
-    "movement": "hop",
+    "movement": "scamper",
     "walk_speed": 1.4,
     "flee_speed": 6.0,
     "wary": 7,
@@ -21,7 +20,8 @@
         {"cry": "chatter", "on": "idle", "hours": "day", "every_s": [90, 300], "chance": 0.6},
         {"cry": "chatter", "on": "flee", "chance": 0.7}
       ]
-    }
+    },
+    "ground": 0.6
   },
   "ops": [
     {"op": "ellipsoid", "centre": [16, 10.3, 15.5], "radius": [4.2, 4.7, 6.5], "mat": "coat"},

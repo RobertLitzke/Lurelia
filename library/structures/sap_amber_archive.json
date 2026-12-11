@@ -1,0 +1,447 @@
+{
+  "name": "sap_amber_archive",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The Sap-Amber Archive: a stone dome 22 m across (25 m with its roots) and 16 m high, built of leaning gneiss slabs and gripped from the crown to the ground by pine roots, with a 3 x 6 m doorway on local -Z, a 3.5 m gap in the crown, and about 26 niches in the hall wall sealed with golden amber. It carves its hall and niches out of its own mass.",
+  "size": [104, 68, 104],
+  "anchor": [52, 0, 52],
+  "foundation": 6,
+  "level": true,
+  "decays": false,
+  "tags": ["treefolk", "monolith"],
+  "slots": {
+    "rock": "monolith_gneiss",
+    "root": "stone_pine_bark",
+    "amber": "amber_resin",
+    "bone": "fossil_bone",
+    "iron": "rust_iron"
+  },
+  "ops": [
+    {
+      "op": "segment",
+      "points": [
+        [62.43, 61.87, 57.18],
+        [68.66, 58.64, 61.09],
+        [76.2, 51.81, 65.56],
+        [84.37, 40.66, 68.22],
+        [91.36, 26.73, 67.71],
+        [95.76, 10.98, 65.63],
+        [96.75, 0.0, 64.64],
+        [95.17, 1, 75.18]
+      ],
+      "radius": 3,
+      "mat": "root",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[89.51, 31.63, 67.54], [82.64, 13.2, 86.37], [83.94, 1, 87.83]],
+      "radius": 2,
+      "mat": "root",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [
+        [55.14, 61.87, 63.22],
+        [57.41, 58.64, 70.19],
+        [61.43, 51.81, 78.09],
+        [67.25, 40.66, 84.84],
+        [72.32, 26.73, 89.19],
+        [74.28, 10.98, 92.05],
+        [73.36, 0.0, 93.3],
+        [66.14, 1, 98.92]
+      ],
+      "radius": 3,
+      "mat": "root",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[67.54, 31.63, 89.51], [49.36, 13.2, 97.96], [49.25, 1, 99.92]],
+      "radius": 2,
+      "mat": "root",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [
+        [46.89, 61.87, 62.47],
+        [44.65, 58.64, 69.5],
+        [43.17, 51.81, 78.29],
+        [42.15, 40.66, 86.84],
+        [39.9, 26.73, 92.61],
+        [35.89, 10.98, 94.91],
+        [33.1, 0.0, 94.49],
+        [28.82, 1, 95.17]
+      ],
+      "radius": 3,
+      "mat": "root",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[36.46, 31.63, 89.51], [17.63, 13.2, 82.64], [16.17, 1, 83.94]],
+      "radius": 2,
+      "mat": "root",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [
+        [41.49, 61.87, 57.02],
+        [35.26, 58.64, 60.95],
+        [27.83, 51.81, 65.6],
+        [19.84, 40.66, 68.63],
+        [12.91, 26.73, 68.37],
+        [8.41, 10.98, 66.15],
+        [7.31, 0.0, 64.86],
+        [5.08, 1, 66.14]
+      ],
+      "radius": 3,
+      "mat": "root",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[14.49, 31.63, 67.54], [6.04, 13.2, 49.36], [4.08, 1, 49.25]],
+      "radius": 2,
+      "mat": "root",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [
+        [40.78, 61.87, 48.85],
+        [33.77, 58.64, 46.72],
+        [25.77, 51.81, 42.97],
+        [18.92, 40.66, 37.29],
+        [14.64, 26.73, 32.0],
+        [12.03, 10.98, 29.57],
+        [10.94, 0.0, 30.18],
+        [8.83, 1, 28.82]
+      ],
+      "radius": 3,
+      "mat": "root",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[14.49, 31.63, 36.46], [21.36, 13.2, 17.63], [20.06, 1, 16.17]],
+      "radius": 2,
+      "mat": "root",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [
+        [46.74, 61.87, 41.61],
+        [44.35, 58.64, 34.63],
+        [42.78, 51.81, 25.84],
+        [41.99, 40.66, 17.21],
+        [40.21, 26.73, 11.3],
+        [36.58, 10.98, 8.84],
+        [33.82, 0.0, 9.2],
+        [37.86, 1, 5.08]
+      ],
+      "radius": 3,
+      "mat": "root",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[36.46, 31.63, 14.49], [54.64, 13.2, 6.04], [54.75, 1, 4.08]],
+      "radius": 2,
+      "mat": "root",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [
+        [56.86, 61.87, 41.41],
+        [60.77, 58.64, 35.16],
+        [65.59, 51.81, 27.82],
+        [68.99, 40.66, 20.03],
+        [69.03, 26.73, 13.2],
+        [66.74, 10.98, 8.6],
+        [65.17, 0.0, 7.4],
+        [75.18, 1, 8.83]
+      ],
+      "radius": 3,
+      "mat": "root",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[67.54, 31.63, 14.49], [86.37, 13.2, 21.36], [87.83, 1, 20.06]],
+      "radius": 2,
+      "mat": "root",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [
+        [63.21, 61.87, 48.82],
+        [70.26, 58.64, 46.82],
+        [78.35, 51.81, 43.33],
+        [85.32, 40.66, 37.84],
+        [89.57, 26.73, 32.4],
+        [91.94, 10.98, 29.52],
+        [92.86, 0.0, 29.8],
+        [98.92, 1, 37.86]
+      ],
+      "radius": 3,
+      "mat": "root",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[89.51, 31.63, 36.46], [97.96, 13.2, 54.64], [99.92, 1, 54.75]],
+      "radius": 2,
+      "mat": "root",
+      "part": "stone"
+    },
+    {"op": "ellipsoid", "centre": [52, 0, 52], "radius": [44, 62, 44], "mat": "rock", "part": "stone"},
+    {
+      "op": "segment",
+      "points": [
+        [71.22, 57.55, 57.15],
+        [78.91, 50.97, 59.21],
+        [86.49, 40.5, 61.24],
+        [92.45, 26.62, 62.84],
+        [95.5, 13.1, 63.66],
+        [96.43, 0.0, 63.91]
+      ],
+      "radius": 3,
+      "mat": "rock",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [
+        [66.07, 57.55, 66.07],
+        [71.7, 50.97, 71.7],
+        [77.25, 40.5, 77.25],
+        [81.61, 26.62, 81.61],
+        [83.85, 13.1, 83.85],
+        [84.53, 0.0, 84.53]
+      ],
+      "radius": 3,
+      "mat": "rock",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [
+        [57.15, 57.55, 71.22],
+        [59.21, 50.97, 78.91],
+        [61.24, 40.5, 86.49],
+        [62.84, 26.62, 92.45],
+        [63.66, 13.1, 95.5],
+        [63.91, 0.0, 96.43]
+      ],
+      "radius": 3,
+      "mat": "rock",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [
+        [46.85, 57.55, 71.22],
+        [44.79, 50.97, 78.91],
+        [42.76, 40.5, 86.49],
+        [41.16, 26.62, 92.45],
+        [40.34, 13.1, 95.5],
+        [40.09, 0.0, 96.43]
+      ],
+      "radius": 3,
+      "mat": "rock",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [
+        [37.93, 57.55, 66.07],
+        [32.3, 50.97, 71.7],
+        [26.75, 40.5, 77.25],
+        [22.39, 26.62, 81.61],
+        [20.15, 13.1, 83.85],
+        [19.47, 0.0, 84.53]
+      ],
+      "radius": 3,
+      "mat": "rock",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [
+        [32.78, 57.55, 57.15],
+        [25.09, 50.97, 59.21],
+        [17.51, 40.5, 61.24],
+        [11.55, 26.62, 62.84],
+        [8.5, 13.1, 63.66],
+        [7.57, 0.0, 63.91]
+      ],
+      "radius": 3,
+      "mat": "rock",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [
+        [32.78, 57.55, 46.85],
+        [25.09, 50.97, 44.79],
+        [17.51, 40.5, 42.76],
+        [11.55, 26.62, 41.16],
+        [8.5, 13.1, 40.34],
+        [7.57, 0.0, 40.09]
+      ],
+      "radius": 3,
+      "mat": "rock",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [
+        [37.93, 57.55, 37.93],
+        [32.3, 50.97, 32.3],
+        [26.75, 40.5, 26.75],
+        [22.39, 26.62, 22.39],
+        [20.15, 13.1, 20.15],
+        [19.47, 0.0, 19.47]
+      ],
+      "radius": 3,
+      "mat": "rock",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [
+        [46.85, 57.55, 32.78],
+        [44.79, 50.97, 25.09],
+        [42.76, 40.5, 17.51],
+        [41.16, 26.62, 11.55],
+        [40.34, 13.1, 8.5],
+        [40.09, 0.0, 7.57]
+      ],
+      "radius": 3,
+      "mat": "rock",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [
+        [57.15, 57.55, 32.78],
+        [59.21, 50.97, 25.09],
+        [61.24, 40.5, 17.51],
+        [62.84, 26.62, 11.55],
+        [63.66, 13.1, 8.5],
+        [63.91, 0.0, 7.57]
+      ],
+      "radius": 3,
+      "mat": "rock",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [
+        [66.07, 57.55, 37.93],
+        [71.7, 50.97, 32.3],
+        [77.25, 40.5, 26.75],
+        [81.61, 26.62, 22.39],
+        [83.85, 13.1, 20.15],
+        [84.53, 0.0, 19.47]
+      ],
+      "radius": 3,
+      "mat": "rock",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [
+        [71.22, 57.55, 46.85],
+        [78.91, 50.97, 44.79],
+        [86.49, 40.5, 42.76],
+        [92.45, 26.62, 41.16],
+        [95.5, 13.1, 40.34],
+        [96.43, 0.0, 40.09]
+      ],
+      "radius": 3,
+      "mat": "rock",
+      "part": "stone"
+    },
+    {"op": "ellipsoid", "centre": [52, 0, 52], "radius": [38, 56, 38], "mat": "air", "part": "stone"},
+    {"op": "cylinder", "base": [52, 48, 52], "radius": 7, "height": 20, "mat": "air"},
+    {"op": "segment", "points": [[60.31, 59, 55.44], [63.09, 57, 56.59]], "radius": 2, "mat": "root", "part": "stone"},
+    {"op": "segment", "points": [[55.44, 59, 60.31], [56.59, 57, 63.09]], "radius": 2, "mat": "root", "part": "stone"},
+    {"op": "segment", "points": [[48.56, 59, 60.31], [47.41, 57, 63.09]], "radius": 2, "mat": "root", "part": "stone"},
+    {"op": "segment", "points": [[43.69, 59, 55.44], [40.91, 57, 56.59]], "radius": 2, "mat": "root", "part": "stone"},
+    {"op": "segment", "points": [[43.69, 59, 48.56], [40.91, 57, 47.41]], "radius": 2, "mat": "root", "part": "stone"},
+    {"op": "segment", "points": [[48.56, 59, 43.69], [47.41, 57, 40.91]], "radius": 2, "mat": "root", "part": "stone"},
+    {"op": "segment", "points": [[55.44, 59, 43.69], [56.59, 57, 40.91]], "radius": 2, "mat": "root", "part": "stone"},
+    {"op": "segment", "points": [[60.31, 59, 48.56], [63.09, 57, 47.41]], "radius": 2, "mat": "root", "part": "stone"},
+    {"op": "box", "from": [46, 0, 0], "to": [58, 19, 22], "mat": "air"},
+    {"op": "ellipsoid", "centre": [52, 19, 8], "radius": [6, 5.5, 10], "mat": "air", "part": "stone"},
+    {"op": "cylinder", "base": [52, 0, 52], "radius": 38, "height": 1, "mat": "rock", "part": "floor"},
+    {"op": "box", "from": [44, 0, 2], "to": [60, 1, 14], "mat": "rock", "part": "floor"},
+    {"op": "cylinder", "base": [52, 1, 52], "radius": 8, "height": 2, "mat": "rock", "part": "floor"},
+    {"op": "ellipsoid", "centre": [89.26, 9, 63.53], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [87.35, 9, 62.94], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [73.14, 9, 84.78], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [72.05, 9, 83.1], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [47.12, 9, 90.7], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [47.37, 9, 88.72], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [23.39, 9, 78.51], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [24.85, 9, 77.15], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [13.04, 9, 53.91], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [15.04, 9, 53.82], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [20.93, 9, 28.42], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [22.52, 9, 29.63], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [87.96, 9, 36.88], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [86.11, 9, 37.65], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [84.7, 22, 68.08], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [82.91, 22, 67.2], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [63.75, 22, 86.5], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [63.11, 22, 84.6], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [35.92, 22, 84.7], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [36.8, 22, 82.91], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [17.5, 22, 63.75], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [19.4, 22, 63.11], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [19.3, 22, 35.92], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [21.09, 22, 36.8], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [86.5, 22, 40.25], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [84.6, 22, 40.89], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [81.77, 35, 61.21], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [79.86, 35, 60.62], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [58.91, 35, 82.39], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [58.47, 35, 80.44], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [29.14, 35, 73.18], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [30.61, 35, 71.82], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [22.23, 35, 42.79], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [24.14, 35, 43.38], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [45.09, 35, 21.61], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [45.53, 35, 23.56], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [74.86, 35, 30.82], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [73.39, 35, 32.18], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [65.88, 46, 70.55], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [64.69, 46, 68.95], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [33.45, 46, 65.88], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [35.05, 46, 64.69], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [38.12, 46, 33.45], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [39.31, 46, 35.05], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [70.55, 46, 38.12], "radius": [4.8, 5.5, 4.8], "mat": "air", "part": "stone"},
+    {"op": "ellipsoid", "centre": [68.95, 46, 39.31], "radius": [3.4, 4.2, 3.4], "mat": "amber", "part": "stone"},
+    {"op": "ellipsoid", "centre": [86.11, 9.0, 62.55], "radius": [0.9, 1.6, 0.9], "mat": "bone", "part": "floor"},
+    {"op": "ellipsoid", "centre": [47.53, 8.5, 87.43], "radius": [1.2, 0.8, 0.8], "mat": "iron", "part": "floor"},
+    {"op": "ellipsoid", "centre": [16.34, 9.5, 53.75], "radius": [0.9, 1.6, 0.9], "mat": "bone", "part": "floor"},
+    {"op": "ellipsoid", "centre": [84.91, 9.0, 38.16], "radius": [1.2, 0.8, 0.8], "mat": "iron", "part": "floor"},
+    {"op": "ellipsoid", "centre": [62.69, 21.5, 83.37], "radius": [0.9, 1.6, 0.9], "mat": "bone", "part": "floor"},
+    {"op": "ellipsoid", "centre": [20.63, 22.5, 62.69], "radius": [1.2, 0.8, 0.8], "mat": "iron", "part": "floor"},
+    {"op": "ellipsoid", "centre": [83.37, 22.0, 41.31], "radius": [0.9, 1.6, 0.9], "mat": "bone", "part": "floor"},
+    {"op": "ellipsoid", "centre": [58.18, 34.5, 79.17], "radius": [1.2, 0.8, 0.8], "mat": "iron", "part": "floor"},
+    {"op": "ellipsoid", "centre": [25.38, 35.5, 43.77], "radius": [0.9, 1.6, 0.9], "mat": "bone", "part": "floor"},
+    {"op": "ellipsoid", "centre": [72.44, 35.0, 33.06], "radius": [1.2, 0.8, 0.8], "mat": "iron", "part": "floor"},
+    {"op": "ellipsoid", "centre": [36.09, 45.5, 63.91], "radius": [0.9, 1.6, 0.9], "mat": "bone", "part": "floor"},
+    {"op": "ellipsoid", "centre": [67.91, 46.5, 40.09], "radius": [1.2, 0.8, 0.8], "mat": "iron", "part": "floor"}
+  ]
+}

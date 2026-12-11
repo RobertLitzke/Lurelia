@@ -1,0 +1,75 @@
+{
+  "name": "tide_gauge_house",
+  "version": 1,
+  "introduced_by": "gannet",
+  "notes": "A tide gauge station on a short pier, 6.8 m square overall: a 3 m by 3 m flat-roofed recorder hut with an open 1 m door facing the pier (local -Z) and a desk with a chart drum, beside a stilling-well tower of 2.5 m a side, 7 m to its rail, with a slit window, a ladder and a rail round its top, and a black and white striped staff at the pier end. It carves nothing.",
+  "size": [32, 30, 34],
+  "anchor": [20, 0, 3],
+  "foundation": 3,
+  "decays": true,
+  "tags": ["gannet", "station", "instrument"],
+  "slots": {
+    "floor": "concrete",
+    "wall": "concrete",
+    "roof": "concrete",
+    "door": "door_green",
+    "glass": "window_glass",
+    "desk": "weathered_planks",
+    "iron": "rust_iron",
+    "rail": "rust_iron",
+    "pier": "pier_planks",
+    "dark": "trim_dark",
+    "white": "trim_white"
+  },
+  "ops": [
+    {"op": "box", "from": [2, 0, 14], "to": [14, 1, 26], "mat": "floor", "part": "floor"},
+    {"op": "walls", "from": [2, 1, 14], "to": [14, 11, 26], "thick": 2, "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [1, 11, 13], "to": [15, 13, 27], "mat": "roof", "part": "roof"},
+    {"op": "box", "from": [6, 1, 14], "to": [10, 10, 16], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [10, 1, 10], "to": [11, 11, 14], "mat": "door", "part": "door"},
+    {
+      "op": "repeat",
+      "count": 1,
+      "step": [0, 0, 0],
+      "ops": [
+        {"op": "box", "from": [2, 5, 18], "to": [4, 8, 23], "mat": "air", "part": "wall"},
+        {"op": "box", "from": [2, 5, 18], "to": [3, 8, 23], "mat": "glass", "part": "glass"}
+      ]
+    },
+    {"op": "box", "from": [12, 5, 18], "to": [14, 8, 23], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [13, 5, 18], "to": [14, 8, 23], "mat": "glass", "part": "glass"},
+    {"op": "box", "from": [4, 1, 20], "to": [10, 3, 24], "mat": "desk", "part": "timber"},
+    {"op": "cylinder", "base": [7, 3, 22], "radius": 1.5, "height": 2, "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [3, 6, 24], "to": [13, 7, 26], "mat": "desk", "part": "timber"},
+    {"op": "walls", "from": [17, 0, 16], "to": [27, 26, 26], "thick": 2, "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [21, 8, 16], "to": [23, 20, 18], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [17, 26, 16], "to": [27, 27, 26], "mat": "roof", "part": "roof"},
+    {"op": "box", "from": [16, 27, 15], "to": [28, 28, 27], "mat": "rail", "part": "metal"},
+    {"op": "box", "from": [22, 22, 17], "to": [23, 26, 18], "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[26, 2, 15], [26, 24, 15]], "radius": 0.7, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[24, 2, 15], [24, 24, 15]], "radius": 0.7, "mat": "iron", "part": "metal"},
+    {
+      "op": "repeat",
+      "count": 8,
+      "step": [0, 3, 0],
+      "ops": [{"op": "segment", "points": [[24, 3, 15], [26, 3, 15]], "radius": 0.7, "mat": "iron", "part": "metal"}]
+    },
+    {"op": "box", "from": [17, 0, 0], "to": [23, 1, 16], "mat": "pier", "part": "floor"},
+    {
+      "op": "segment",
+      "points": [[18, 3, 17], [18, 2, 2], [18, 1.5, 1.5]],
+      "radius": 1.5,
+      "mat": "iron",
+      "part": "metal"
+    },
+    {
+      "op": "repeat",
+      "count": 5,
+      "step": [0, 4, 0],
+      "ops": [
+        {"op": "box", "from": [20, 0, 2], "to": [23, 2, 3], "mat": "dark", "part": "timber"},
+        {"op": "box", "from": [20, 2, 2], "to": [23, 4, 3], "mat": "white", "part": "timber"}
+      ]
+    }
+  ]
+}

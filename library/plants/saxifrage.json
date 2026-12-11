@@ -1,0 +1,16 @@
+{
+  "name": "saxifrage",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Saxifrage: grey-green rosettes and white flowers in the cracks of steep rock. A crust plant; its density is the chance a 4 m cell of steep ground carries a colony.",
+  "form": "crust",
+  "height": [0.0, 6.0],
+  "trunk_radius": [0.0, 0.0],
+  "crown_radius": [0.3, 0.6],
+  "bark": "saxifrage",
+  "leaf": "saxifrage",
+  "max_slope": 9,
+  "crust": "patch",
+  "hosts": ["rock"],
+  "shaded": false
+}

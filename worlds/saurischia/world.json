@@ -6,6 +6,8 @@
   "sea_level_m": 34,
   "seed": 8117,
   "plants": "v2",
+  "fill": 0.15,
+  "realm_looks": true,
   "strange_realm": "dinosaur",
   "realms": {"real": 0.5, "dinosaur": 0.5},
   "neighbours": {
@@ -50,7 +52,8 @@
     "rain": 0.6,
     "fog": 0.5,
     "storm": 0.15,
-    "snow": 0.05
+    "snow": 0.05,
+    "thunder": 0.3
   },
   "start_weather": "sun",
   "start_hour": 16.5,

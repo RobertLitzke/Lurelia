@@ -12,6 +12,7 @@
   },
   "seed": 1207,
   "plants": "v2",
+  "fill": 0.15,
   "seeds": 2,
   "rock": [
     [

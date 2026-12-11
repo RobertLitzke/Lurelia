@@ -1,0 +1,9 @@
+{
+  "name": "ember_kerb",
+  "version": 1,
+  "introduced_by": "cinderhorn_falls",
+  "notes": "Racing kerb for Cinderhorn, banded basalt black and ember orange, so the road's edge reads against the dark cinders and the green of the Fernwood.",
+  "like": "track_kerb",
+  "surface": "hardpack",
+  "texture": {"base": [36, 34, 36], "alt": [222, 104, 36], "calm": {"base": [44, 42, 44], "alt": [214, 112, 50]}}
+}

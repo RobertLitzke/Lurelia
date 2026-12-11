@@ -1,0 +1,11 @@
+{
+  "name": "chalk_figure",
+  "version": 1,
+  "introduced_by": "peregrine",
+  "notes": "A line of a hill figure: the turf cut away and the trench rammed with white chalk, flush with the ground and following it, 4 m wide. Draw a figure as `ribbon` lines (meander 0) on a scarp.",
+  "ground": "follow",
+  "width": 0.0,
+  "deck": {"thick": 0.75, "mat": "chalk_white"},
+  "rails": [{"side": "centre", "out": 0.0, "from": -0.6, "to": 0.0, "thick": 4.0, "mat": "chalk_white"}],
+  "tags": ["figure"]
+}

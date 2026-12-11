@@ -5,9 +5,10 @@ names others, comma-separated).
 usage: python tools/kart_brains/run.py ROUND BRAINS.json [OUT_DIR]
 
 The JSON is {"order": ["a", "b", "c"], "brains": {"a": {...}, ...}}, each
-brain's fields those of `Brain` in src/race/brain.rs; "original" and
+brain's fields those of `Brain` in crates/lur_modes/src/race/brain.rs; "original" and
 "default" are the built-in brains. It needs a release build in target/release
-(or KART_EXE set to one). Each race's lineup and log, and the round's table,
+(or KART_EXE set to one, as an absolute path). KART_JOBS sets how many races
+run at once (3). Each race's lineup and log, and the round's table,
 go to OUT_DIR (default: kart_brains/ in the system temp dir).
 
 Seat s (0 the player's kart, driven by the autopilot from the back of the
@@ -25,6 +26,9 @@ EXE = os.environ.get("KART_EXE", os.path.join(GAME, "target", "release", "lureli
 OUT = sys.argv[3] if len(sys.argv) > 3 else os.path.join(tempfile.gettempdir(), "kart_brains")
 TIERS = ["GGNNBB", "BBGGNN", "NNBBGG"]
 COURSES = os.environ.get("KART_COURSES", "peregrine,ribstrand").split(",")
+# Races run at once. Each is a whole game with 700 m of world loaded: three
+# Ribstrand races and a build ran the machine out of memory (2026-12-02).
+JOBS = int(os.environ.get("KART_JOBS", "3"))
 POINTS = [10, 7, 5, 3, 2, 1]
 
 
@@ -55,7 +59,7 @@ def main():
     spec = json.load(open(sys.argv[2]))
     order, brains = spec["order"], spec["brains"]
     jobs = [(c, t, r) for c in COURSES for t in TIERS for r in range(3)]
-    with ThreadPoolExecutor(3) as ex:
+    with ThreadPoolExecutor(JOBS) as ex:
         races = list(ex.map(lambda j: race(rnd, j, order, brains), jobs))
     score = {b: dict(points=0, places=[], times=[]) for b in order}
     for rc in races:

@@ -1,22 +1,88 @@
-//! The race's own launch screens: a card
-//! for each course, a card for each kart, then the race's own options, in
-//! steps that Enter moves through and Esc backs out of. main.rs owns the
-//! steps (`Screen::Race`) and what each choice does; this reads what the
-//! cards show and draws them.
+//! The kart screens under PLAY: the events (a grand prix of cups, a single
+//! race, a time trial), then for each a card for each cup or course, a card
+//! for each driver, a card for each kart, then the event's own options, in
+//! steps that Enter moves through and Esc backs out of. Every kart race
+//! goes through the driver and the kart; Enter on a kart races, and Tab goes
+//! on to the options. main.rs owns the steps (`Screen::Kart`,
+//! `Screen::Race`) and what each choice does; this reads what the cards show
+//! and draws them.
 
-use crate::launch::{Launch, Opt};
-use crate::menu::{border, button, button_height, button_type, heading_type, italic, line_type, pal, soften, unit, Choice, Item, Menu};
+use crate::cards::{self, Frame};
+use crate::launch::{Chosen, Launch, Opt};
+use crate::menu::{italic, line_type, pal, soften, unit, Choice, Item, Menu};
 use crate::race::clock;
-use crate::race::records::Records;
-use crate::render::font::Face;
-use crate::render::hud::{with_a, Hud, Ink, Type};
+use crate::race::records::{Best, Records, Trophies};
+use crate::thumbs::Thumbs;
 use glam::Vec2;
+use lur_ui::font::Face;
+use lur_ui::hud::{with_a, Hud, Ink, Type};
+use std::collections::BTreeMap;
 
-/// The game every card here is for (`library/games/race.json`).
+/// The game a race is (`library/games/race.json`), and a time trial.
 pub const GAME: &str = "race";
+pub const TRIAL: &str = "time_trial";
 
-/// The steps, as the line across the top names them.
-const STEPS: [&str; 3] = ["COURSE", "KART", "RACE"];
+/// The way to every kart screen, over its heading.
+const TRAIL: [&str; 2] = ["PLAY", "KART"];
+
+/// The steps, in order (`Screen::Race`'s `step`). Every kart race goes
+/// through the driver and the kart; the options after them are optional.
+pub const STEP_FIRST: u8 = 0;
+pub const STEP_DRIVER: u8 = 1;
+pub const STEP_KART: u8 = 2;
+pub const STEP_OPTIONS: u8 = 3;
+
+/// Which kart event the race screens are setting up.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Event {
+    /// A run of courses for points and a trophy.
+    Cup,
+    /// One race on one course.
+    #[default]
+    Race,
+    /// One course alone against the clock and the ghost.
+    Trial,
+}
+
+impl Event {
+    /// The events, in the order their cards stand.
+    pub const ALL: [Event; 3] = [Event::Cup, Event::Race, Event::Trial];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Event::Cup => "GRAND PRIX",
+            Event::Race => "SINGLE RACE",
+            Event::Trial => "TIME TRIAL",
+        }
+    }
+
+    /// The steps the top right names: what the first card row picks, the
+    /// driver, the kart, and the event's own options (`STEP_*`).
+    pub fn steps(self) -> [&'static str; 4] {
+        match self {
+            Event::Cup => ["CUP", "DRIVER", "KART", "CLASS"],
+            Event::Race => ["COURSE", "DRIVER", "KART", "RACE"],
+            Event::Trial => ["COURSE", "DRIVER", "KART", "TRIAL"],
+        }
+    }
+
+    /// The game it is played as.
+    pub fn game(self) -> &'static str {
+        match self {
+            Event::Trial => TRIAL,
+            _ => GAME,
+        }
+    }
+
+    /// The option lines on its last step, by their ids in `launch::options`.
+    fn opts(self) -> &'static [&'static str] {
+        match self {
+            Event::Cup => &["difficulty"],
+            Event::Race => &["rivals", "laps", "difficulty", "hour", "sky", "season"],
+            Event::Trial => &["ghost", "hour", "sky", "season"],
+        }
+    }
+}
 
 /// What a course card shows, read from the world's files without loading it.
 pub struct Course {
@@ -30,6 +96,9 @@ pub struct Course {
     pub rivals: u32,
     /// Places the circuit passes over or under itself.
     pub crossings: usize,
+    /// Metres climbed in a lap, for a course with a track file (which gives
+    /// the road's height).
+    pub climb: Option<f32>,
 }
 
 /// Every world with a race, as cards. Read once: the files don't change
@@ -39,10 +108,10 @@ pub fn courses() -> &'static [Course] {
     C.get_or_init(|| crate::launch::worlds_for(GAME).iter().filter_map(|w| course(w)).collect())
 }
 
-/// Put the launch on a course: its world, raced.
-pub fn set_course(l: &mut Launch, world: &str) {
+/// Put the launch on a course: its world, played as `event`.
+pub fn set_course(l: &mut Launch, world: &str, event: Event) {
     l.set_world(world);
-    l.set_game(GAME);
+    l.set_game(event.game());
 }
 
 fn course(world: &str) -> Option<Course> {
@@ -57,13 +126,22 @@ fn course(world: &str) -> Option<Course> {
         let a = p.as_array()?;
         Some(Vec2::new(a.first()?.as_f64()? as f32, a.get(1)?.as_f64()? as f32))
     };
+    let mut climb = None;
     let line = match race.get("track").and_then(|t| t.as_str()) {
         // A track file's line is a point a metre round: every other one.
         Some(file) => {
             let t = read(file)?;
-            let pts: Vec<Vec2> = t.get("line")?.as_array()?.iter().step_by(2).filter_map(xz).collect();
+            let line = t.get("line")?.as_array()?;
+            let pts: Vec<Vec2> = line.iter().step_by(2).filter_map(xz).collect();
             if pts.len() < 3 {
                 return None;
+            }
+            // Each point is x, z and the road's height: the climb is every
+            // rise added up, ten metres at a time so a ripple in the road
+            // doesn't count.
+            let ys: Vec<f32> = line.iter().step_by(10).filter_map(|p| p.get(2)?.as_f64()).map(|y| y as f32).collect();
+            if ys.len() > 2 {
+                climb = Some((0..ys.len()).map(|i| (ys[(i + 1) % ys.len()] - ys[i]).max(0.0)).sum());
             }
             pts
         }
@@ -88,6 +166,7 @@ fn course(world: &str) -> Option<Course> {
         title: crate::menu::world_title(world),
         blurb: wj.get("blurb").and_then(|b| b.as_str()).unwrap_or("").to_string(),
         crossings: crossings(&line),
+        climb,
         line,
         length,
         laps: info.race_laps,
@@ -125,6 +204,110 @@ fn crossings(line: &[Vec2]) -> usize {
     count
 }
 
+// ---- cups ----
+
+/// One of a cup's courses: its name, and its card in `courses()` where it
+/// is built.
+pub struct Slot {
+    pub title: String,
+    pub course: Option<usize>,
+}
+
+/// What a cup card shows.
+pub struct CupCard {
+    pub name: String,
+    pub title: String,
+    pub slots: Vec<Slot>,
+}
+
+impl CupCard {
+    /// The courses built, in the order they are raced.
+    pub fn built(&self) -> Vec<&'static Course> {
+        self.slots.iter().filter_map(|s| s.course.map(|i| &courses()[i])).collect()
+    }
+}
+
+/// Every cup in `library/cups/`, in order; a cup with no course built yet is
+/// left out.
+pub fn cups() -> &'static [CupCard] {
+    static C: std::sync::OnceLock<Vec<CupCard>> = std::sync::OnceLock::new();
+    C.get_or_init(|| {
+        // The kart cups: the arena's are on the arena's cards (worldmenu.rs).
+        let files: Vec<crate::cup::CupDef> = crate::cup::load_all(&crate::library::data_root()).into_iter().filter(|f| f.way == crate::cup::Way::Race).collect();
+        files
+            .into_iter()
+            .map(|f| CupCard {
+                slots: f
+                    .courses
+                    .iter()
+                    .map(|w| {
+                        let course = courses().iter().position(|c| &c.world == w);
+                        let title = course.map_or_else(|| soften(&w.replace('_', " ").to_uppercase()), |i| soften(&courses()[i].title));
+                        Slot { title, course }
+                    })
+                    .collect(),
+                name: f.name,
+                title: f.title,
+            })
+            .filter(|c| c.slots.iter().any(|s| s.course.is_some()))
+            .collect()
+    })
+}
+
+/// The launch a cup starts from: its first course, raced, with the cup on
+/// it and as many rivals in every race as that course is written for. The
+/// kart and class are what was last picked on the first course.
+pub fn cup_chosen(l: &Launch, cup: &CupCard) -> Option<Chosen> {
+    let built = cup.built();
+    let first = built.first()?;
+    let mut l = l.clone();
+    set_course(&mut l, &first.world, Event::Cup);
+    let mut c = l.resolve();
+    let stops = built.iter().map(|c| crate::cup::Stop::at(&c.world, &c.title)).collect();
+    c.cup = Some(crate::race::Cup::of(&cup.name, &cup.title, stops));
+    c.rivals = Some(first.rivals);
+    c.laps = None;
+    Some(c)
+}
+
+/// The class picked for the cups: the difficulty line of the course the
+/// launch is on.
+pub fn class(l: &Launch) -> String {
+    opt(l, "difficulty").map_or_else(|| "Medium".to_string(), |(_, o)| l.value(&o))
+}
+
+// ---- time trials ----
+
+/// Every best trial lap, by world, then by kart: (lap, best whole trial).
+/// Read from `saves/ghosts/` when the trial's screens open.
+#[derive(Default)]
+pub struct TrialBests(BTreeMap<String, Vec<(String, f32, Option<f32>)>>);
+
+impl TrialBests {
+    pub fn load(save_dir: &std::path::Path) -> TrialBests {
+        let mut out = TrialBests::default();
+        for c in courses() {
+            for (kart, _) in crate::launch::KARTS {
+                if let Some(g) = crate::race::records::Ghost::load(save_dir, &c.world, kart) {
+                    out.0.entry(c.world.clone()).or_default().push((kart.to_string(), g.lap, g.total));
+                }
+            }
+        }
+        out
+    }
+
+    pub fn of(&self, world: &str) -> &[(String, f32, Option<f32>)] {
+        self.0.get(world).map_or(&[], |v| v.as_slice())
+    }
+
+    /// How many courses have a best lap set.
+    pub fn courses(&self) -> usize {
+        self.0.len()
+    }
+}
+
+// ---- karts ----
+
 /// What a kart card shows.
 pub struct Kart {
     pub title: &'static str,
@@ -139,7 +322,7 @@ const KART_ABOUT: [&str; 3] = [
     "Fastest on the straights and wins the shoves, but slow off the line and slower to turn in.",
     "Off the line and out of the bends first, with a lower top speed. Easily shoved.",
 ];
-const STAT_NAMES: [&str; 4] = ["TOP SPEED", "PICK-UP", "GRIP", "WEIGHT"];
+const STAT_NAMES: [&str; 4] = ["SPEED", "PICK-UP", "GRIP", "WEIGHT"];
 
 pub fn karts() -> &'static [Kart] {
     static K: std::sync::OnceLock<Vec<Kart>> = std::sync::OnceLock::new();
@@ -189,62 +372,209 @@ pub fn kart_at(l: &Launch) -> Option<usize> {
     Some(l.index(&o))
 }
 
-/// The race step's lines: the race, then the conditions, then GO.
-const RACE_OPTS: [&str; 6] = ["rivals", "laps", "difficulty", "hour", "sky", "season"];
+/// Which driver is picked now; None where the course isn't raced in karts.
+pub fn driver_at(l: &Launch) -> Option<usize> {
+    let (_, o) = opt(l, "driver")?;
+    Some(l.index(&o))
+}
 
-/// The course cards, then RACE and KART AND OPTIONS for the card picked
-/// (`pick`), then the arrows either side of the row. Only the cards are
-/// stepped through with the keys; the rest are for the mouse.
-pub fn course_items(pick: usize) -> Vec<Item> {
-    let mut out: Vec<Item> = courses().iter().enumerate().map(|(i, c)| Item::new(&c.title, Choice::RaceCourse(i as u8))).collect();
-    let p = pick as u8;
-    out.push(Item::button("RACE", Choice::RaceCourse(p)));
-    out.push(Item::button("KART AND OPTIONS", Choice::RaceOptions(p)));
-    out.push(Item::new("", Choice::RaceShift(false)));
-    out.push(Item::new("", Choice::RaceShift(true)));
+/// Put option `id` (the "driver" or "kart" line) on its `i`th value.
+pub fn set_pick(l: &mut Launch, id: &str, i: usize) {
+    let opts = crate::launch::options(&l.world, l.def());
+    if let Some(o) = opts.iter().find(|o| o.id == id) {
+        if let Some(v) = o.values.get(i) {
+            let v = v.clone();
+            l.set(o, &v);
+        }
+    }
+}
+
+// ---- drivers ----
+
+/// What each driver is good and bad at (`launch::DRIVER_PERKS`): green and
+/// red on its card.
+const PRO_INK: [f32; 4] = [0.5, 0.95, 0.55, 1.0];
+const CON_INK: [f32; 4] = [1.0, 0.5, 0.45, 1.0];
+
+/// The folder the kart screens' pictures are in, drawn by
+/// `tools/kart_cards.py` from a headless race.
+fn pictures_dir() -> std::path::PathBuf {
+    crate::library::data_root().join("library").join("kart_cards")
+}
+
+/// A driver's picture: the driver close up in the kart.
+pub fn driver_picture(build: &str) -> std::path::PathBuf {
+    pictures_dir().join(format!("driver_{build}.png"))
+}
+
+/// A kart's picture with this driver in it.
+pub fn kart_picture(kart: &str, build: &str) -> std::path::PathBuf {
+    pictures_dir().join(format!("kart_{kart}_{build}.png"))
+}
+
+/// Every picture the driver and kart cards can show, by the name the
+/// thumbnail sheet keeps it under (`picture_key`).
+#[cfg(test)]
+fn card_pictures() -> Vec<(String, std::path::PathBuf)> {
+    let mut out = Vec::new();
+    for (b, _) in crate::launch::DRIVERS {
+        out.push((picture_key("driver", b), driver_picture(b)));
+        out.extend(step_pictures(STEP_KART, b));
+    }
     out
 }
 
-pub fn kart_items() -> Vec<Item> {
-    karts().iter().enumerate().map(|(i, k)| Item::new(k.title, Choice::RaceKart(i as u8))).collect()
+/// The pictures a step's cards show: every driver's, or each kart with
+/// `driver` in it. Only these are asked of the thumbnail sheet, which has
+/// the worlds' pictures to hold too.
+pub fn step_pictures(step: u8, driver: &str) -> Vec<(String, std::path::PathBuf)> {
+    if step == STEP_DRIVER {
+        crate::launch::DRIVERS.iter().map(|(b, _)| (picture_key("driver", b), driver_picture(b))).collect()
+    } else {
+        crate::launch::KARTS.iter().map(|(k, _)| (picture_key(k, driver), kart_picture(k, driver))).collect()
+    }
 }
 
-pub fn race_items(l: &Launch) -> Vec<Item> {
+/// The thumbnail sheet's name for a picture: `what` is "driver" or a kart.
+pub fn picture_key(what: &str, build: &str) -> String {
+    format!("kart_card:{what}:{build}")
+}
+
+/// The driver picked, by build; the first where none is.
+pub fn driver_build(l: &Launch) -> &'static str {
+    let i = driver_at(l).unwrap_or(0);
+    crate::launch::DRIVERS.get(i).map_or(crate::launch::DRIVERS[0].0, |d| d.0)
+}
+
+// ---- the items each step's cards and lines are ----
+
+/// The three event cards.
+pub fn event_items() -> Vec<Item> {
+    Event::ALL.iter().enumerate().map(|(i, e)| Item::new(e.title(), Choice::KartEvent(i as u8))).collect()
+}
+
+/// A step of cards: the cards, then the buttons under them, then the
+/// arrows either side of the row. Only the cards are stepped through with
+/// the keys; the rest are for the mouse.
+fn card_items(mut cards: Vec<Item>, buttons: &[(&str, Choice)]) -> Vec<Item> {
+    cards.extend(buttons.iter().map(|(l, c)| Item::button(l, *c)));
+    cards.push(Item::new("", Choice::RaceShift(false)));
+    cards.push(Item::new("", Choice::RaceShift(true)));
+    cards
+}
+
+/// The first step's cards (the cups, or the courses), and the button that
+/// goes on from the one picked (`pick`).
+pub fn first_items(event: Event, pick: usize) -> Vec<Item> {
+    let p = pick as u8;
+    let (cards, on): (Vec<Item>, Choice) = match event {
+        Event::Cup => (cups().iter().enumerate().map(|(i, c)| Item::new(&c.title, Choice::CupPick(i as u8))).collect(), Choice::CupPick(p)),
+        _ => (
+            courses().iter().enumerate().map(|(i, c)| Item::new(&c.title, Choice::RaceCourse(i as u8))).collect(),
+            Choice::RaceCourse(p),
+        ),
+    };
+    card_items(cards, &[(FIRST_BUTTON, on)])
+}
+
+/// The button under the first step's cards.
+const FIRST_BUTTON: &str = "CHOOSE A DRIVER";
+const DRIVER_BUTTON: &str = "CHOOSE A KART";
+
+/// The buttons under the karts: race now, or on to the options.
+fn kart_buttons(event: Event) -> [&'static str; 2] {
+    match event {
+        Event::Cup => ["RACE THE CUP", "CLASS"],
+        Event::Race => ["RACE", "OPTIONS"],
+        Event::Trial => ["DRIVE", "OPTIONS"],
+    }
+}
+
+/// How many cards the first step has.
+pub fn first_count(event: Event) -> usize {
+    match event {
+        Event::Cup => cups().len(),
+        _ => courses().len(),
+    }
+}
+
+/// The drivers, and the button on to the kart for the one picked.
+pub fn driver_items(pick: usize) -> Vec<Item> {
+    let cards = crate::launch::DRIVERS.iter().enumerate().map(|(i, (_, t))| Item::new(t, Choice::RaceDriver(i as u8))).collect();
+    card_items(cards, &[(DRIVER_BUTTON, Choice::RaceDriver(pick as u8))])
+}
+
+/// The karts, and the buttons to race the one picked or go on to the
+/// options with it.
+pub fn kart_items(event: Event, pick: usize) -> Vec<Item> {
+    let cards = karts().iter().enumerate().map(|(i, k)| Item::new(k.title, Choice::RaceKart(i as u8))).collect();
+    let [go, more] = kart_buttons(event);
+    card_items(cards, &[(go, Choice::RaceKart(pick as u8)), (more, Choice::RaceMore)])
+}
+
+/// How many cards a step of cards has.
+pub fn card_count(event: Event, step: u8) -> usize {
+    match step {
+        STEP_DRIVER => crate::launch::DRIVERS.len(),
+        STEP_KART => karts().len(),
+        _ => first_count(event),
+    }
+}
+
+/// The last step's lines: the event's options, then GO.
+pub fn race_items(l: &Launch, event: Event) -> Vec<Item> {
     let all = crate::launch::options(&l.world, l.def());
-    let mut out: Vec<Item> = RACE_OPTS
+    let mut out: Vec<Item> = event
+        .opts()
         .iter()
         .filter_map(|id| all.iter().position(|o| o.id == *id))
         .map(|i| {
             let o = &all[i];
+            // A cup's difficulty is its class: one for the whole cup.
+            let (label, help) = if event == Event::Cup && o.id == "difficulty" {
+                ("CLASS".to_string(), "How hard the rivals drive, all through the cup. The trophy is kept for each class.")
+            } else {
+                (o.label.clone(), o.help)
+            };
             Item {
-                help: o.help,
+                help,
                 changed: l.changed(o),
-                sub: l.under(o),
-                ..Item::value(&o.label, Choice::LaunchOpt(i as u8), l.value(o))
+                sub: l.sub(o),
+                ..Item::value(&label, Choice::LaunchOpt(i as u8), l.value(o))
             }
         })
         .collect();
     out.push(Item {
-        help: "Onto the grid.",
+        help: match event {
+            Event::Cup => "Onto the grid for the first race.",
+            Event::Trial => "Onto the course.",
+            Event::Race => "Onto the grid.",
+        },
         ..Item::button("GO", Choice::Start)
     });
     out.push(Item::button("BACK", Choice::Back));
     out
 }
 
-/// The race on one line, under the options: "Peregrine, heavy kart, 3 laps,
-/// 5 rivals, hard, night, snow".
+/// The race on one line, under the options: "Peregrine, Racer in the heavy
+/// kart, 3 laps, 5 rivals, hard, night, snow".
 pub fn summary(l: &Launch) -> String {
     let v = |id: &str| opt(l, id).map(|(_, o)| l.value(&o));
     let info = crate::launch::info(&l.world);
     let mut parts = vec![soften(&crate::menu::world_title(&l.world))];
-    if let Some(k) = v("kart") {
-        parts.push(k.to_lowercase());
+    match (v("driver"), v("kart")) {
+        (Some(d), Some(k)) => parts.push(format!("{d} in the {}", k.to_lowercase())),
+        (None, Some(k)) => parts.push(k.to_lowercase()),
+        _ => {}
     }
-    let laps = v("laps").and_then(|s| s.parse::<u32>().ok()).unwrap_or(info.race_laps);
-    parts.push(format!("{laps} lap{}", if laps == 1 { "" } else { "s" }));
-    let rivals = v("rivals").and_then(|s| s.parse::<u32>().ok()).unwrap_or(info.race_rivals);
-    parts.push(format!("{rivals} rival{}", if rivals == 1 { "" } else { "s" }));
+    if l.def().rivals == Some(0) {
+        parts.push("against the clock".to_string());
+    } else {
+        let laps = v("laps").and_then(|s| s.parse::<u32>().ok()).unwrap_or(info.race_laps);
+        parts.push(format!("{laps} lap{}", if laps == 1 { "" } else { "s" }));
+        let rivals = v("rivals").and_then(|s| s.parse::<u32>().ok()).unwrap_or(info.race_rivals);
+        parts.push(format!("{rivals} rival{}", if rivals == 1 { "" } else { "s" }));
+    }
     // The lines left on their default say nothing, but for the difficulty,
     // which always has a level.
     for id in ["difficulty", "hour", "sky", "season"] {
@@ -255,109 +585,69 @@ pub fn summary(l: &Launch) -> String {
     parts.join(", ")
 }
 
-/// The steps, top right: this one lit and underlined, the others quiet. Each
-/// can be clicked to go to it, so their boxes go in `menu.tabs`.
-fn steps(hud: &mut Hud, menu: &mut Menu, step: usize, w: f32, h: f32) {
-    let u = unit(w, h);
+/// A cup on one line: "Chalk cup, 3 races, heavy kart, hard".
+pub fn cup_summary(l: &Launch, cup: &CupCard) -> String {
+    let mut l = l.clone();
+    if let Some(first) = cup.built().first() {
+        set_course(&mut l, &first.world, Event::Cup);
+    }
+    let n = cup.built().len();
+    let mut parts = vec![soften(&cup.title), format!("{n} race{}", if n == 1 { "" } else { "s" })];
+    match (opt(&l, "driver"), opt(&l, "kart")) {
+        (Some((_, d)), Some((_, k))) => parts.push(format!("{} in the {}", l.value(&d), l.value(&k).to_lowercase())),
+        (None, Some((_, k))) => parts.push(l.value(&k).to_lowercase()),
+        _ => {}
+    }
+    parts.push(class(&l).to_lowercase());
+    parts.join(", ")
+}
+
+// ---- drawing ----
+
+/// The circuit, north up, in `r` (x, y, w, h), its start marked.
+fn circuit_in(hud: &mut Hud, line: &[Vec2], r: [f32; 4], ink: [f32; 4], dot: f32, start: bool, u: f32) {
     let p = pal();
-    let st = Type::new(Face::Caps, 1.3 * u, 0.2);
-    let gap = 3.0 * u;
-    let widths: Vec<f32> = STEPS.iter().map(|s| Hud::measure(st, s)).collect();
-    let total = widths.iter().sum::<f32>() + gap * (STEPS.len() - 1) as f32;
-    let mut x = w - 7.0 * u - total;
-    let base = 8.0 * u + st.cap();
-    menu.tabs.clear();
-    for (i, (s, sw)) in STEPS.iter().zip(&widths).enumerate() {
-        let ink = if i == step { Ink::Grad(&p.lit) } else { Ink::Flat(with_a(p.ink, 0.7)) };
-        hud.set_lit(st, x, base, ink, 0.6, s);
-        if i == step {
-            hud.rect(x, base + 1.0 * u, *sw, (0.12 * u).max(1.0), with_a(p.apricot, 0.9));
-        }
-        menu.tabs.push([x - gap * 0.5, base - st.cap() - 1.0 * u, sw + gap, st.cap() + 2.6 * u]);
-        x += sw + gap;
+    let [x, y, w, h] = r;
+    let (lo, hi) = line.iter().fold((Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)), |(lo, hi), q| (lo.min(*q), hi.max(*q)));
+    let span = (hi - lo).max(Vec2::splat(1.0));
+    let k = (w / span.x).min(h / span.y) * 0.92;
+    let mid = (lo + hi) * 0.5;
+    let centre = Vec2::new(x + w * 0.5, y + h * 0.5);
+    let to = |q: Vec2| centre + (q - mid) * k;
+    // Fewer dots on a small drawing: one every metre or so of screen.
+    let every = ((line.len() as f32 * dot * 0.6) / (2.0 * (w + h))).floor().max(1.0) as usize;
+    for q in line.iter().step_by(every) {
+        let s = to(*q);
+        hud.rect((s.x - dot * 0.5).round(), (s.y - dot * 0.5).round(), dot, dot, ink);
+    }
+    if start {
+        let s = to(line[0]);
+        hud.star(s.x, s.y, 1.6 * u, p.apricot);
     }
 }
 
-/// The screen's shade, its heading, the steps along the top, and the foot.
-fn frame(hud: &mut Hud, menu: &mut Menu, heading: &str, step: usize, foot: &str, w: f32, h: f32) {
-    let u = unit(w, h);
-    let p = pal();
-    hud.rect(0.0, 0.0, w, h, with_a(p.plum, 0.55));
-    hud.grad_v(0.0, 0.0, w, 22.0 * u, with_a(p.plum, 0.5), with_a(p.plum, 0.0));
-    let ht = heading_type(u);
-    hud.set_lit(ht, 7.0 * u, 8.0 * u + ht.cap(), Ink::Grad(&p.lit), 0.8, heading);
-    steps(hud, menu, step, w, h);
-    if !foot.is_empty() {
-        let nt = italic(u, 1.7);
-        let text = soften(foot);
-        let fw = Hud::measure(nt, &text);
-        hud.set_lit(nt, ((w - fw) * 0.5).floor(), h - 3.6 * u, Ink::Flat(p.foot), 0.7, &text);
-    }
+/// The best times a course card lists along its foot.
+pub enum Times<'a> {
+    /// A race's: the best race over `laps` laps and the best lap.
+    Race(Option<&'a Best>, u32),
+    /// A trial's: the best lap in each kart.
+    Trial(&'a [(String, f32, Option<f32>)]),
 }
 
-/// A card's box: plum, its edge lit when it is the one picked.
-fn card_box(hud: &mut Hud, r: [f32; 4], lit: bool, u: f32) {
-    let p = pal();
-    let [x, y, cw, ch] = r;
-    hud.rect(x, y, cw, ch, with_a(p.plum, if lit { 0.88 } else { 0.66 }));
-    let line = (if lit { 0.2 } else { 0.1 } * u).max(1.0);
-    border(hud, r, line, if lit { with_a(p.apricot, 0.95) } else { with_a(p.ink, 0.28) });
-    if lit {
-        hud.grad_v(x, y, cw, 6.0 * u, with_a(p.rose, 0.22), with_a(p.rose, 0.0));
-    }
-}
-
-/// Where the cards stand: up to `fit` of them in a row across the middle,
-/// the picked one always among them. Returns the first shown and each shown
-/// card's rectangle.
-fn row(n: usize, at: usize, fit: usize, card_w: f32, card_h: f32, top: f32, w: f32, u: f32) -> (usize, Vec<[f32; 4]>) {
-    let shown = n.min(fit).max(1);
-    let first = at.saturating_sub(shown - 1).min(n.saturating_sub(shown)).min(at);
-    let gap = 3.0 * u;
-    let total = card_w * shown as f32 + gap * (shown - 1) as f32;
-    let x0 = ((w - total) * 0.5).floor();
-    (first, (0..shown).map(|k| [(x0 + k as f32 * (card_w + gap)).floor(), top, card_w, card_h]).collect())
-}
-
-/// Hit boxes for `n` cards, the shown ones in `rects` from `first`.
-fn hits(menu: &mut Menu, n: usize, first: usize, rects: &[[f32; 4]]) {
-    menu.hits = (0..n).map(|i| if i >= first && i < first + rects.len() { rects[i - first] } else { [0.0; 4] }).collect();
-    menu.minus.clear();
-    menu.plus.clear();
-    menu.drops.clear();
-    menu.track = [0.0; 4];
-    menu.thumb = [0.0; 4];
-}
-
-/// Lines of `text` wrapped to `width`, set down from `y`, at most `most`.
-#[allow(clippy::too_many_arguments)]
-fn para(hud: &mut Hud, t: Type, x: f32, y: f32, width: f32, pitch: f32, most: usize, ink: [f32; 4], text: &str) -> f32 {
-    let mut y = y;
-    let lines = Hud::wrap(t, text, width);
-    for (k, line) in lines.iter().take(most).enumerate() {
-        // Cut short: the last line shown says there was more.
-        let cut = k + 1 == most && lines.len() > most;
-        let shown = if cut { format!("{}...", line.trim_end_matches(|c: char| c == ',' || c == ':' || c == ' ')) } else { line.clone() };
-        hud.set_lit(t, x, y, Ink::Flat(ink), 0.6, &shown);
-        y += pitch;
-    }
-    y
+fn kart_word(k: &str) -> String {
+    crate::launch::KARTS.iter().find(|(n, _)| *n == k).map_or(k.to_string(), |(_, t)| t.to_lowercase())
 }
 
 /// One course's card in `r`: its name, the circuit drawn (or with `pic` the
 /// page image, the track from overhead), the facts, the player's best times
 /// on it, and what the course is.
-#[allow(clippy::too_many_arguments)]
-fn course_card(hud: &mut Hud, c: &Course, best: Option<&crate::race::records::Best>, laps: u32, pic: bool, r: [f32; 4], lit: bool, u: f32) {
+fn course_card(hud: &mut Hud, c: &Course, times: Times, pic: bool, r: [f32; 4], lit: bool, u: f32) {
     let p = pal();
-    card_box(hud, r, lit, u);
+    cards::card_box(hud, r, lit, u);
     let [x, y, cw, ch] = r;
     let pad = 2.4 * u;
     let (ix, iw) = (x + pad, cw - pad * 2.0);
-    let tt = line_type(u, lit);
-    let mut by = y + pad + tt.cap();
-    hud.set_lit(tt, ix, by, if lit { Ink::Grad(&p.lit) } else { Ink::Flat(p.ink_value) }, 0.8, &c.title);
-    by += 2.0 * u;
+    let mut by = cards::title(hud, r, &c.title, lit, u);
     // The track from overhead, a square as wide as the card or as the
     // room under the title and over the facts and bests allows.
     if pic {
@@ -365,175 +655,455 @@ fn course_card(hud: &mut Hud, c: &Course, best: Option<&crate::race::records::Be
         hud.page((ix + (iw - side) * 0.5).round(), by.round(), side.round(), side.round());
         by += side + 2.2 * u;
     } else {
-        by = circuit_drawn(hud, c, ch, ix, iw, by, lit, u);
+        let map_h = (ch * 0.32).min(iw * 0.7);
+        let ink = if lit { with_a(p.ink_value, 0.95) } else { with_a(p.ink, 0.7) };
+        circuit_in(hud, &c.line, [ix, by, iw, map_h], ink, (0.32 * u).max(2.0), true, u);
+        by += map_h + 2.2 * u;
     }
-    card_rest(hud, c, best, laps, r, by, u);
-}
-
-/// The circuit, north up, in a box as wide as the card and a little
-/// shorter, the start line marked; returns where the card goes on under it.
-#[allow(clippy::too_many_arguments)]
-fn circuit_drawn(hud: &mut Hud, c: &Course, ch: f32, ix: f32, iw: f32, by: f32, lit: bool, u: f32) -> f32 {
-    let p = pal();
-    let map_h = (ch * 0.32).min(iw * 0.7);
-    let (lo, hi) = c.line.iter().fold((Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)), |(lo, hi), q| (lo.min(*q), hi.max(*q)));
-    let span = (hi - lo).max(Vec2::splat(1.0));
-    let k = (iw / span.x).min(map_h / span.y) * 0.92;
-    let mid = (lo + hi) * 0.5;
-    let centre = Vec2::new(ix + iw * 0.5, by + map_h * 0.5);
-    let to = |q: Vec2| centre + (q - mid) * k;
-    let dot = (0.32 * u).max(2.0);
-    let ink = if lit { with_a(p.ink_value, 0.95) } else { with_a(p.ink, 0.7) };
-    for q in &c.line {
-        let s = to(*q);
-        hud.rect((s.x - dot * 0.5).round(), (s.y - dot * 0.5).round(), dot, dot, ink);
-    }
-    let start = to(c.line[0]);
-    hud.star(start.x, start.y, 1.6 * u, p.apricot);
-    by + map_h + 2.2 * u
-}
-
-/// What follows the circuit on a course card.
-fn card_rest(hud: &mut Hud, c: &Course, best: Option<&crate::race::records::Best>, laps: u32, r: [f32; 4], mut by: f32, u: f32) {
-    let p = pal();
-    let [_, y, cw, ch] = r;
-    let pad = 2.4 * u;
-    let (ix, iw) = (r[0] + pad, cw - pad * 2.0);
     // The facts.
     let ft = italic(u, 1.55);
-    let mut facts = format!("{:.0} m round, {} laps, {} rivals", c.length, c.laps, c.rivals);
+    let mut facts = format!("{:.0} m round", c.length);
+    if let Some(m) = c.climb.filter(|m| *m >= 1.0) {
+        facts.push_str(&format!(", {m:.0} m climb"));
+    }
+    facts.push_str(&format!(", {} laps, {} rivals", c.laps, c.rivals));
     if c.crossings > 0 {
         facts.push_str(&format!(", {} crossing{}", c.crossings, if c.crossings == 1 { "" } else { "s" }));
     }
-    by = para(hud, ft, ix, by, iw, 2.0 * u, 2, p.note, &facts) + 0.6 * u;
+    by = cards::para(hud, ft, ix, by, iw, 2.0 * u, 2, p.note, &facts) + 0.6 * u;
     // The bests, along the foot of the card.
-    let rt = Type::new(Face::Caps, 1.2 * u, 0.15);
-    let kart_word = |k: &str| crate::launch::KARTS.iter().find(|(n, _)| *n == k).map_or(k.to_string(), |(_, t)| t.to_lowercase());
     let mut lines: Vec<(String, String)> = Vec::new();
-    if let Some(b) = best {
-        if let Some(t) = b.race.get(&laps.to_string()) {
-            lines.push((format!("BEST {laps}-LAP RACE"), format!("{}  {}", clock(t.secs, 2), kart_word(&t.kart))));
+    match times {
+        Times::Race(best, laps) => {
+            if let Some(b) = best {
+                if let Some(t) = b.race.get(&laps.to_string()) {
+                    lines.push((format!("BEST {laps}-LAP RACE"), format!("{}  {}", clock(t.secs, 2), kart_word(&t.kart))));
+                }
+                if let Some(t) = &b.lap {
+                    lines.push(("BEST LAP".to_string(), format!("{}  {}", clock(t.secs, 2), kart_word(&t.kart))));
+                }
+            }
         }
-        if let Some(t) = &b.lap {
-            lines.push(("BEST LAP".to_string(), format!("{}  {}", clock(t.secs, 2), kart_word(&t.kart))));
+        Times::Trial(bests) => {
+            for (kart, lap, _) in bests {
+                lines.push((format!("LAP, {}", kart_word(kart).to_uppercase()), clock(*lap, 2)));
+            }
         }
     }
     let pitch = 2.4 * u;
     let foot = y + ch - pad - pitch * lines.len().max(1) as f32;
     // A hairline over them.
     hud.rect(ix, (foot - 1.0 * u).round(), iw, (0.08 * u).max(1.0), with_a(p.ink, 0.22));
+    let rt = Type::new(Face::Caps, 1.2 * u, 0.15);
     if lines.is_empty() {
         hud.set_lit(rt, ix, foot + 0.6 * u + rt.cap(), Ink::Flat(with_a(p.ink, 0.5)), 0.5, "NO TIMES YET");
     } else {
-        let vt = italic(u, 1.5);
         for (k, (l, v)) in lines.iter().enumerate() {
-            let base = foot + 0.6 * u + rt.cap() + k as f32 * pitch;
-            hud.set_lit(rt, ix, base, Ink::Flat(with_a(p.apricot, 0.9)), 0.6, l);
-            let vw = Hud::measure(vt, v);
-            hud.set_lit(vt, ix + iw - vw, base, Ink::Flat(p.ink_value), 0.6, v);
+            cards::fact(hud, ix, foot + 0.6 * u + rt.cap() + k as f32 * pitch, iw, l, v, u);
         }
     }
     // What the course is, in the room between the facts and the bests.
     let bt = italic(u, 1.4);
     let room = ((foot - 1.6 * u - by) / (1.85 * u)).floor().max(0.0) as usize;
-    para(hud, bt, ix, by + 0.8 * u, iw, 1.85 * u, room, with_a(p.foot, 0.85), &c.blurb);
+    cards::para(hud, bt, ix, by + 0.8 * u, iw, 1.85 * u, room, with_a(p.foot, 0.85), &c.blurb);
 }
 
-/// Step one: the courses, the picked one (`pick`) lit. Under the row, RACE
-/// starts it with what was last picked for it (`summary`, in the foot) and
-/// KART AND OPTIONS goes on to the other two steps.
-#[allow(clippy::too_many_arguments)]
-pub fn draw_courses(hud: &mut Hud, menu: &mut Menu, records: &Records, laps: Option<u32>, pick: usize, summary: &str, w: f32, h: f32) {
+/// A trophy's words and colour for a place in a cup's final table.
+fn trophy(place: usize) -> (&'static str, [f32; 4]) {
+    match place {
+        1 => ("GOLD", [1.0, 0.82, 0.2, 1.0]),
+        2 => ("SILVER", [0.78, 0.86, 0.95, 1.0]),
+        3 => ("BRONZE", [0.95, 0.6, 0.3, 1.0]),
+        _ => ("RACED", with_a(pal().ink, 0.7)),
+    }
+}
+
+/// One cup's card: its courses drawn small, two by two, then their names
+/// in order (one not built yet faint), then the trophy won at each class.
+fn cup_card(hud: &mut Hud, cup: &CupCard, trophies: &Trophies, r: [f32; 4], lit: bool, u: f32) {
+    let p = pal();
+    cards::card_box(hud, r, lit, u);
+    let [x, y, cw, ch] = r;
+    let pad = 2.4 * u;
+    let (ix, iw) = (x + pad, cw - pad * 2.0);
+    let by = cards::title(hud, r, &cup.title, lit, u);
+    // From the foot up: the trophies, a line for each class, then the
+    // courses by name; the circuits take the room left over them.
+    let pitch = 2.4 * u;
+    let classes = crate::launch::RACE_LEVELS;
+    let foot = y + ch - pad - pitch * classes.len() as f32;
+    let name_pitch = 2.0 * u;
+    let names_top = foot - 1.8 * u - name_pitch * cup.slots.len() as f32;
+    // The circuits in a row, as tall as the room allows.
+    let cols = cup.slots.len().clamp(1, 4);
+    let gap = 1.2 * u;
+    let cell = ((iw - gap * (cols - 1) as f32) / cols as f32).floor();
+    let room = names_top - 1.0 * u - by;
+    let cell_h = (cell * if cols > 2 { 1.0 } else { 0.62 }).min(room).floor();
+    for (k, s) in cup.slots.iter().enumerate().filter(|_| cell_h > 2.0 * u) {
+        let cx = ix + (k % cols) as f32 * (cell + gap);
+        let cy = by + (k / cols) as f32 * (cell_h + gap);
+        hud.rect(cx, cy, cell, cell_h, with_a(p.plum, 0.5));
+        match s.course {
+            Some(i) => {
+                let ink = if lit { with_a(p.ink_value, 0.95) } else { with_a(p.ink, 0.75) };
+                circuit_in(
+                    hud,
+                    &courses()[i].line,
+                    [cx + 0.6 * u, cy + 0.6 * u, cell - 1.2 * u, cell_h - 1.2 * u],
+                    ink,
+                    (0.22 * u).max(1.5),
+                    false,
+                    u,
+                );
+            }
+            None => {
+                let qt = italic(u, 3.0);
+                let qw = Hud::measure(qt, "?");
+                hud.set_lit(
+                    qt,
+                    (cx + (cell - qw) * 0.5).round(),
+                    (cy + cell_h * 0.5 + qt.cap() * 0.5).round(),
+                    Ink::Flat(with_a(p.ink, 0.3)),
+                    0.5,
+                    "?",
+                );
+            }
+        }
+        // Its number in the cup, top left.
+        let nt = Type::new(Face::Caps, 1.0 * u, 0.1);
+        hud.set_lit(nt, cx + 0.6 * u, cy + 0.6 * u + nt.cap(), Ink::Flat(with_a(p.apricot, 0.8)), 0.4, &(k + 1).to_string());
+    }
+    // The courses by name: a course not built yet is faint and says so.
+    let lt = italic(u, 1.45);
+    for (k, s) in cup.slots.iter().enumerate() {
+        let built = s.course.is_some();
+        let text = if built {
+            format!("{}  {}", k + 1, s.title)
+        } else {
+            format!("{}  {}, not built yet", k + 1, s.title)
+        };
+        hud.set_lit(
+            lt,
+            ix,
+            names_top + name_pitch * k as f32 + lt.cap(),
+            Ink::Flat(if built { p.note } else { with_a(p.ink, 0.4) }),
+            0.5,
+            &text,
+        );
+    }
+    // The trophies along the foot.
+    let rt = Type::new(Face::Caps, 1.2 * u, 0.15);
+    hud.rect(ix, (foot - 1.0 * u).round(), iw, (0.08 * u).max(1.0), with_a(p.ink, 0.22));
+    for (k, class) in classes.iter().enumerate() {
+        let base = foot + 0.6 * u + rt.cap() + k as f32 * pitch;
+        hud.set_lit(rt, ix, base, Ink::Flat(with_a(p.apricot, 0.9)), 0.6, &class.to_uppercase());
+        let (words, ink) = match trophies.best(&cup.name, class) {
+            Some(f) => {
+                let (w, ink) = trophy(f.place);
+                (format!("{w}, {} pts", f.points), ink)
+            }
+            None => ("not raced".to_string(), with_a(p.ink, 0.45)),
+        };
+        let vt = italic(u, 1.5);
+        let vw = Hud::measure(vt, &words);
+        hud.set_lit(vt, ix + iw - vw, base, Ink::Flat(ink), 0.6, &words);
+        // A gold one gets its star.
+        if words.starts_with("GOLD") {
+            hud.star(ix + iw - vw - 1.8 * u, base - rt.cap() * 0.4, 0.9 * u, ink);
+        }
+    }
+}
+
+/// The layout every first-step row of cards shares: cards above, two
+/// buttons centred on the bottom, arrows either side when there are more.
+fn first_row(hud: &mut Hud, menu: &mut Menu, n: usize, pick: usize, labels: &[&str], w: f32, h: f32, draw: impl FnMut(&mut Hud, usize, [f32; 4], bool)) {
     let u = unit(w, h);
-    let cs = courses();
-    let n = cs.len();
-    let foot = format!("{summary}. Enter to race, Tab for the kart and options");
-    frame(hud, menu, "CHOOSE A COURSE", 0, &foot, w, h);
+    card_row(hud, menu, n, pick, labels, 30.0 * u, 3, w, h, draw);
+}
+
+/// A row of cards `cw` wide (at most `most` of them across) as tall as
+/// fits over the buttons, the buttons, and the arrows for cards off the row.
+#[allow(clippy::too_many_arguments)]
+fn card_row(hud: &mut Hud, menu: &mut Menu, n: usize, pick: usize, labels: &[&str], cw: f32, most: usize, w: f32, h: f32, mut draw: impl FnMut(&mut Hud, usize, [f32; 4], bool)) {
+    let u = unit(w, h);
     let at = pick.min(n.saturating_sub(1));
     // The buttons sit on the bottom of the screen, as on the menus; the
     // cards take what is left above them.
-    let bt = button_type(u);
-    let bh = button_height(u);
+    let bh = crate::menu::button_height(u);
     let by = (h - 6.5 * u - bh).floor();
     let top = 13.0 * u;
-    let (cw, ch) = (30.0 * u, (by - 2.5 * u - top).min(58.0 * u));
-    let fit = ((w - 16.0 * u) / (cw + 3.0 * u)).floor().max(1.0) as usize;
-    let (first, rects) = row(n, at, fit.min(3), cw, ch, top, w, u);
+    let ch = (by - 2.5 * u - top).min(58.0 * u);
+    // All of them when they fit with a margin, else room for the arrows.
+    let whole = n as f32 * (cw + 3.0 * u) - 3.0 * u <= w - 8.0 * u;
+    let fit = if whole { n } else { cards::fit(cw, w, u) }.min(most).max(1);
+    let (first, rects) = cards::row(n, at, menu.row_first, fit, cw, ch, top, w, u);
+    menu.row_first = first;
     for (k, r) in rects.iter().enumerate() {
-        let c = &cs[first + k];
-        course_card(hud, c, records.best(&c.world), laps.unwrap_or(c.laps), false, *r, first + k == at, u);
+        draw(hud, first + k, *r, first + k == at);
     }
-    hits(menu, n, first, &rects);
-    // RACE and KART AND OPTIONS, centred under the row.
-    let labels = ["RACE", "KART AND OPTIONS"];
-    let widths: Vec<f32> = labels.iter().map(|l| (Hud::measure(bt, l) + 6.4 * u).max(16.0 * u)).collect();
-    let gap = 2.2 * u;
-    let mut bx = ((w - widths.iter().sum::<f32>() - gap) * 0.5).floor();
-    for (k, (l, bw)) in labels.iter().zip(&widths).enumerate() {
-        let r = [bx, by, *bw, bh];
-        button(hud, r, l, menu.at == n + k, u);
-        menu.hits.push(r);
-        bx += bw + gap;
-    }
-    more_marks(hud, menu, first, rects.len(), n, &rects, u);
+    cards::hits(menu, n, first, &rects);
+    cards::buttons(hud, menu, labels, n, by, w, u);
+    cards::more_marks(hud, menu, first, n, labels.len(), &rects, u);
 }
 
-/// Arrows either side of the row when there are cards off it, each with how
-/// many: clicking one moves the pick that way.
-fn more_marks(hud: &mut Hud, menu: &mut Menu, first: usize, shown: usize, n: usize, rects: &[[f32; 4]], u: f32) {
-    let p = pal();
-    let at = menu.at;
-    let (Some(a), Some(b)) = (rects.first(), rects.last()) else {
-        menu.hits.extend([[0.0; 4]; 2]);
-        return;
-    };
-    let mid = a[1] + a[3] * 0.5;
-    let gt = italic(u, 5.0);
-    let ct = Type::new(Face::Caps, 1.15 * u, 0.15);
-    let mark = |hud: &mut Hud, x: f32, glyph: &str, more: usize, lit: bool| -> [f32; 4] {
-        let ink = with_a(p.apricot, if lit { 1.0 } else { 0.8 });
-        let gw = Hud::measure(gt, glyph);
-        hud.set_lit(gt, (x - gw * 0.5).round(), (mid + gt.cap() * 0.5).round(), Ink::Flat(ink), 0.8, glyph);
-        let words = format!("{more} MORE");
-        let ww = Hud::measure(ct, &words);
-        hud.set_lit(ct, (x - ww * 0.5).round(), (mid + gt.cap() * 0.5 + 2.4 * u).round(), Ink::Flat(with_a(p.ink, if lit { 0.9 } else { 0.6 })), 0.5, &words);
-        [x - 3.5 * u, mid - 5.0 * u, 7.0 * u, 10.0 * u]
-    };
-    let left = if first > 0 { mark(hud, a[0] - 3.5 * u, "\u{2039}", first, at == n + 2) } else { [0.0; 4] };
-    let right = if first + shown < n { mark(hud, b[0] + b[2] + 3.5 * u, "\u{203a}", n - first - shown, at == n + 3) } else { [0.0; 4] };
-    menu.hits.push(left);
-    menu.hits.push(right);
-}
-
-/// Step two: the karts, each with bars for what it is good at.
-pub fn draw_karts(hud: &mut Hud, menu: &mut Menu, w: f32, h: f32) {
+/// The events: a card each, with what is in it and how far you have got.
+pub fn draw_events(hud: &mut Hud, menu: &mut Menu, trophies: &Trophies, records: &Records, trials: &TrialBests, w: f32, h: f32) {
     let u = unit(w, h);
     let p = pal();
-    let ks = karts();
-    frame(hud, menu, "CHOOSE A KART", 1, "Left and right to choose, Enter to drive it, Esc for the courses", w, h);
-    let at = menu.at.min(ks.len().saturating_sub(1));
-    let (cw, ch) = (26.0 * u, (h - 21.0 * u).min(54.0 * u));
-    let (first, rects) = row(ks.len(), at, 3, cw, ch, 14.5 * u, w, u);
-    let fill = bars(ks);
-    let colour = crate::vehicle::draw::kart_colour(0);
+    cards::frame(
+        hud,
+        menu,
+        &Frame {
+            trail: &["PLAY"],
+            heading: "KART",
+            steps: &[],
+            step: 0,
+            foot: "Left and right to choose, Enter to go on, Esc for the ways to play",
+        },
+        w,
+        h,
+    );
+    let n = Event::ALL.len();
+    let at = menu.at.min(n - 1);
+    let top = 15.0 * u;
+    let (cw, ch) = (28.0 * u, (h - top - 10.0 * u).min(50.0 * u));
+    let (first, rects) = cards::row(n, at, menu.row_first, 3, cw, ch, top, w, u);
+    menu.row_first = first;
+    let won = trophies.cups.values().flat_map(|c| c.values()).filter(|f| f.place <= 3).count();
     for (k, r) in rects.iter().enumerate() {
         let i = first + k;
         let lit = i == at;
-        let kart = &ks[i];
-        card_box(hud, *r, lit, u);
-        let [x, y, cw, _] = *r;
+        let e = Event::ALL[i];
+        cards::card_box(hud, *r, lit, u);
+        let [x, y, cw, ch] = *r;
         let pad = 2.4 * u;
         let (ix, iw) = (x + pad, cw - pad * 2.0);
-        // The player's colour along the top, the name under it.
-        hud.rect(ix, y + pad, iw, 0.8 * u, with_a(colour, if lit { 1.0 } else { 0.6 }));
+        let mut by = cards::title(hud, *r, e.title(), lit, u);
+        // A drawing of what is in it: the first cup's courses, or one
+        // course's circuit.
+        let art_h = (ch * 0.3).floor();
+        let ink = if lit { with_a(p.ink_value, 0.95) } else { with_a(p.ink, 0.7) };
+        match e {
+            Event::Cup => {
+                // The cup with the most courses built, so the card is full.
+                let lines: Vec<&Course> = cups().iter().max_by_key(|c| c.built().len()).map(|c| c.built()).unwrap_or_default();
+                let cell = ((iw - 1.2 * u) * 0.5).floor();
+                let cell_h = ((art_h - 1.2 * u) * 0.5).floor();
+                for (k, c) in lines.iter().take(4).enumerate() {
+                    let cx = ix + (k % 2) as f32 * (cell + 1.2 * u);
+                    let cy = by + (k / 2) as f32 * (cell_h + 1.2 * u);
+                    circuit_in(hud, &c.line, [cx, cy, cell, cell_h], ink, (0.22 * u).max(1.5), false, u);
+                }
+            }
+            Event::Race | Event::Trial => {
+                // The course of the middle card for a race, the next for a
+                // trial, so the two don't look the same.
+                let cs = courses();
+                if !cs.is_empty() {
+                    let c = &cs[if e == Event::Race { 0 } else { cs.len() / 2 }];
+                    circuit_in(hud, &c.line, [ix, by, iw, art_h], ink, (0.3 * u).max(2.0), true, u);
+                }
+            }
+        }
+        by += art_h + 2.4 * u;
+        let about = match e {
+            Event::Cup => "A run of courses against the same rivals, with points for every place and a table after each race. The top three stand on the podium at the end.",
+            Event::Race => "One course against as many rivals as you like, with the items and the weather of your choosing.",
+            Event::Trial => "The course to yourself: no rivals and no items, three laps against the clock. Your best lap comes back as a ghost to race.",
+        };
+        let bt = italic(u, 1.5);
+        let room = ((y + ch - pad - 4.4 * u - by) / (2.0 * u)).floor().max(0.0) as usize;
+        cards::para(hud, bt, ix, by + bt.size * 0.4, iw, 2.0 * u, room, with_a(p.foot, 0.9), about);
+        // How far you have got in it, along the foot.
+        let (label, value) = match e {
+            Event::Cup => (format!("{} CUPS", cups().len()), format!("{won} trophies won")),
+            Event::Race => (format!("{} COURSES", courses().len()), format!("{} raced", records.courses.len())),
+            Event::Trial => (format!("{} COURSES", courses().len()), format!("{} with a ghost", trials.courses())),
+        };
+        let foot = y + ch - pad - 1.0 * u;
+        hud.rect(ix, (foot - 2.6 * u).round(), iw, (0.08 * u).max(1.0), with_a(p.ink, 0.22));
+        cards::fact(hud, ix, foot, iw, &label, &value, u);
+    }
+    cards::hits(menu, n, first, &rects);
+}
+
+/// Step one: the cups, or the courses, the picked one (`pick`) lit, and
+/// under the row the button on to the driver. The foot says what was last
+/// picked for it (`summary`).
+#[allow(clippy::too_many_arguments)]
+pub fn draw_first(hud: &mut Hud, menu: &mut Menu, event: Event, records: &Records, trophies: &Trophies, trials: &TrialBests, laps: Option<u32>, pick: usize, summary: &str, w: f32, h: f32) {
+    let heading = match event {
+        Event::Cup => "CHOOSE A CUP",
+        _ => "CHOOSE A COURSE",
+    };
+    let foot = format!("{summary}. Enter for the driver and kart");
+    cards::frame(
+        hud,
+        menu,
+        &Frame {
+            trail: &TRAIL,
+            heading,
+            steps: &event.steps(),
+            step: 0,
+            foot: &foot,
+        },
+        w,
+        h,
+    );
+    let u = unit(w, h);
+    let labels = [FIRST_BUTTON];
+    match event {
+        Event::Cup => {
+            let cs = cups();
+            first_row(hud, menu, cs.len(), pick, &labels, w, h, |hud, i, r, lit| cup_card(hud, &cs[i], trophies, r, lit, u));
+        }
+        _ => {
+            let cs = courses();
+            first_row(hud, menu, cs.len(), pick, &labels, w, h, |hud, i, r, lit| {
+                let c = &cs[i];
+                let times = match event {
+                    Event::Trial => Times::Trial(trials.of(&c.world)),
+                    _ => Times::Race(records.best(&c.world), laps.unwrap_or(c.laps)),
+                };
+                course_card(hud, c, times, false, r, lit, u)
+            });
+        }
+    }
+}
+
+/// A card's picture from the thumbnail sheet, cut to the rect's shape from
+/// the middle of the 16:9 picture rather than stretched; the placeholder
+/// until it has come in, or where there is none.
+fn card_picture(hud: &mut Hud, thumbs: &Thumbs, key: &str, r: [f32; 4], lit: bool, u: f32) {
+    let [x, y, pw, ph] = r;
+    let p = pal();
+    let wide = 16.0 / 9.0;
+    let aspect = pw / ph.max(1.0);
+    let part = if aspect < wide {
+        let f = aspect / wide;
+        [0.5 - f * 0.5, 0.0, 0.5 + f * 0.5, 1.0]
+    } else {
+        let g = wide / aspect;
+        [0.0, 0.5 - g * 0.5, 1.0, 0.5 + g * 0.5]
+    };
+    match thumbs.cell(key) {
+        Some((cell, a)) => {
+            if a < 1.0 {
+                cards::no_picture(hud, x, y, pw, ph, key, u);
+            }
+            hud.thumb_part(cell, x, y, pw, ph, a, part);
+        }
+        None => cards::no_picture(hud, x, y, pw, ph, key, u),
+    }
+    // The pictures not picked sit a little back.
+    let shine = cards::glow([x, y, pw, ph], lit);
+    if shine < 0.99 {
+        hud.rect(x, y, pw, ph, with_a(p.plum, 0.25 * (1.0 - shine)));
+    }
+}
+
+/// Step two: the drivers, each close up in the kart on a tall card. What
+/// the picked one is goes in the foot.
+pub fn draw_drivers(hud: &mut Hud, menu: &mut Menu, event: Event, thumbs: &Thumbs, w: f32, h: f32) {
+    let u = unit(w, h);
+    let p = pal();
+    let ds = crate::launch::DRIVERS;
+    let at = menu.at.min(ds.len() - 1);
+    let foot = crate::launch::DRIVER_PERKS.get(at).map_or("", |d| d.says);
+    cards::frame(
+        hud,
+        menu,
+        &Frame {
+            trail: &[TRAIL[0], TRAIL[1], event.title()],
+            heading: "CHOOSE A DRIVER",
+            steps: &event.steps(),
+            step: STEP_DRIVER as usize,
+            foot,
+        },
+        w,
+        h,
+    );
+    card_row(hud, menu, ds.len(), at, &[DRIVER_BUTTON], 13.5 * u, ds.len(), w, h, |hud, i, r, lit| {
+        let (build, title) = ds[i];
+        cards::card_box(hud, r, lit, u);
+        let [x, y, cw, ch] = r;
+        let inset = (0.25 * u).max(1.0);
+        let ph = (ch - 11.0 * u).floor();
+        card_picture(hud, thumbs, &picture_key("driver", build), [x + inset, y + inset, cw - 2.0 * inset, ph], lit, u);
+        // The name under it, as large as fits the card.
+        let pad = 1.4 * u;
+        let iw = cw - pad * 2.0;
+        let name = title.to_uppercase();
+        let base = line_type(u, lit);
+        let fit = (iw / Hud::measure(base, &name).max(1.0)).min(1.0);
+        let tt = Type::new(base.face, base.size * fit, base.track);
+        let nw = Hud::measure(tt, &name);
+        let by = y + inset + ph + 2.2 * u + tt.cap();
+        hud.set_lit(tt, (x + (cw - nw) * 0.5).round(), by.round(), if lit { Ink::Grad(&p.lit) } else { Ink::Flat(p.ink_value) }, 0.8, &name);
+        // What it is good at and bad at, a line each under the name.
+        let Some(perk) = crate::launch::DRIVER_PERKS.get(i) else { return };
+        let mut ly = by + 2.6 * u;
+        for (sign, text, ink) in [("+ ", perk.pro, PRO_INK), ("- ", perk.con, CON_INK)] {
+            let line = format!("{sign}{text}");
+            let base = Type::new(Face::Caps, 1.15 * u, 0.15);
+            let fit = (iw / Hud::measure(base, &line).max(1.0)).min(1.0);
+            let st = Type::new(base.face, base.size * fit, base.track);
+            let lw = Hud::measure(st, &line);
+            hud.set_lit(st, (x + (cw - lw) * 0.5).round(), (ly + st.cap()).round(), Ink::Flat(with_a(ink, if lit { 1.0 } else { 0.8 })), 0.6, &line);
+            ly += 2.0 * u;
+        }
+    });
+}
+
+/// Step three: the karts, each with the driver picked in it and bars for
+/// what it is good at. What the picked one is goes in the foot.
+pub fn draw_karts(hud: &mut Hud, menu: &mut Menu, event: Event, l: &Launch, thumbs: &Thumbs, w: f32, h: f32) {
+    let u = unit(w, h);
+    let p = pal();
+    let ks = karts();
+    let at = menu.at.min(ks.len().saturating_sub(1));
+    let foot = ks.get(at).map_or("", |k| k.about);
+    cards::frame(
+        hud,
+        menu,
+        &Frame {
+            trail: &[TRAIL[0], TRAIL[1], event.title()],
+            heading: "CHOOSE A KART",
+            steps: &event.steps(),
+            step: STEP_KART as usize,
+            foot,
+        },
+        w,
+        h,
+    );
+    let fill = bars(ks);
+    let driver = driver_build(l);
+    card_row(hud, menu, ks.len(), at, &kart_buttons(event), 28.0 * u, 3, w, h, |hud, i, r, lit| {
+        let kart = &ks[i];
+        cards::card_box(hud, r, lit, u);
+        let [x, y, cw, ch] = r;
+        let inset = (0.25 * u).max(1.0);
+        let ph = (ch - 13.5 * u).clamp(6.0 * u, ((cw - 2.0 * inset) * 9.0 / 16.0).floor()).floor();
+        let name = crate::launch::KARTS.get(i).map_or("kart", |k| k.0);
+        card_picture(hud, thumbs, &picture_key(name, driver), [x + inset, y + inset, cw - 2.0 * inset, ph], lit, u);
+        let pad = 2.0 * u;
+        let (ix, iw) = (x + pad, cw - pad * 2.0);
         let tt = line_type(u, lit);
-        let mut by = y + pad + 2.6 * u + tt.cap();
+        let mut by = y + inset + ph + 1.8 * u + tt.cap();
         hud.set_lit(tt, ix, by, if lit { Ink::Grad(&p.lit) } else { Ink::Flat(p.ink_value) }, 0.8, &kart.title.to_uppercase());
-        by += 3.2 * u;
-        let st = Type::new(Face::Caps, 1.15 * u, 0.15);
-        let vt = italic(u, 1.35);
+        by += 1.8 * u;
+        // The four stats in two columns of two.
+        let st = Type::new(Face::Caps, 1.1 * u, 0.15);
+        let vt = italic(u, 1.3);
+        let gap = 2.0 * u;
+        let colw = ((iw - gap) * 0.5).floor();
+        let bh = (0.6 * u).max(3.0);
+        let row_h = st.cap() + 0.8 * u + bh + 1.4 * u;
         for s in 0..4 {
-            hud.set_lit(st, ix, by + st.cap(), Ink::Flat(with_a(p.ink, 0.8)), 0.5, STAT_NAMES[s]);
+            let cx = ix + (s % 2) as f32 * (colw + gap);
+            let cy = by + (s / 2) as f32 * row_h;
+            hud.set_lit(st, cx, cy + st.cap(), Ink::Flat(with_a(p.ink, 0.8)), 0.5, STAT_NAMES[s]);
             let v = match s {
                 0 => format!("{:.0} km/h", kart.stats[0]),
                 3 => format!("{:.0} kg", kart.stats[3]),
@@ -541,20 +1111,13 @@ pub fn draw_karts(hud: &mut Hud, menu: &mut Menu, w: f32, h: f32) {
             };
             if !v.is_empty() {
                 let vw = Hud::measure(vt, &v);
-                hud.set_lit(vt, ix + iw - vw, by + st.cap(), Ink::Flat(p.note), 0.5, &v);
+                hud.set_lit(vt, cx + colw - vw, cy + st.cap(), Ink::Flat(p.note), 0.5, &v);
             }
-            by += st.cap() + 1.0 * u;
-            let bh = (0.7 * u).max(3.0);
-            hud.rect(ix, by, iw, bh, with_a(p.ink, 0.14));
-            hud.grad_h(ix, by, iw * fill[i][s], bh, with_a(p.coral, 0.95), with_a(p.mauve, 0.95));
-            by += bh + 1.5 * u;
+            let bar_y = cy + st.cap() + 0.8 * u;
+            hud.rect(cx, bar_y, colw, bh, with_a(p.ink, 0.14));
+            hud.grad_h(cx, bar_y, colw * fill[i][s], bh, with_a(p.coral, 0.95), with_a(p.mauve, 0.95));
         }
-        by += 0.6 * u;
-        let at_ = italic(u, 1.45);
-        let room = ((r[1] + r[3] - pad - by) / (1.9 * u)).floor().max(0.0) as usize;
-        para(hud, at_, ix, by + at_.size * 0.6, iw, 1.9 * u, room, with_a(p.foot, 0.9), kart.about);
-    }
-    hits(menu, ks.len(), first, &rects);
+    });
 }
 
 /// A race world's picture of its track from overhead, if it has one
@@ -563,24 +1126,46 @@ pub fn track_picture(world: &str) -> Option<std::path::PathBuf> {
     Some(crate::worldload::world_dir(world).join("track.png")).filter(|p| p.is_file())
 }
 
-/// Step three: the race's options down the left, as the launch screen's
-/// list, and the course picked on a card to the right, with the track from
-/// overhead in it when `pic` (the page image holds `track_picture`).
-pub fn draw_race(hud: &mut Hud, menu: &mut Menu, l: &Launch, records: &Records, pic: bool, w: f32, h: f32) {
+/// Step four: the event's options down the left, as the launch screen's
+/// list, and to the right the course picked on a card (with the track from
+/// overhead in it when `pic`: the page image holds `track_picture`), or the
+/// cup's card.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_race(hud: &mut Hud, menu: &mut Menu, l: &Launch, event: Event, cup: Option<&CupCard>, records: &Records, trophies: &Trophies, trials: &TrialBests, pic: bool, w: f32, h: f32) {
     let u = unit(w, h);
-    let items = race_items(l);
+    let items = race_items(l, event);
     let help = items.get(menu.at).map(|i| i.help).filter(|h| !h.is_empty()).unwrap_or("Left and right to change, Enter to go");
-    let foot = format!("{help}\n{}", summary(l));
-    crate::menu::draw_menu(hud, menu, "RACE", &items, &foot, crate::menu::Place::Left, w, h);
+    let line = match (event, cup) {
+        (Event::Cup, Some(c)) => cup_summary(l, c),
+        _ => summary(l),
+    };
+    let foot = format!("{help}\n{line}");
+    let heading = match (event, cup) {
+        (Event::Cup, Some(c)) => c.title.as_str(),
+        (Event::Trial, _) => "TIME TRIAL",
+        _ => "RACE",
+    };
+    crate::menu::draw_menu(hud, menu, heading, &items, &foot, crate::menu::Place::Left, w, h);
     // The steps line, over the list's own heading row.
-    steps(hud, menu, 2, w, h);
-    if let Some(c) = courses().iter().find(|c| c.world == l.world) {
-        let (cw, ch) = (30.0 * u, (h - 30.0 * u).min(56.0 * u));
-        let laps = opt(l, "laps").and_then(|(_, o)| l.value(&o).parse().ok()).unwrap_or(c.laps);
-        if w > 58.0 * u + cw {
-            // With the track's picture the card runs down to the foot.
-            let ch = if pic { (h - 19.0 * u).max(ch) } else { ch };
-            course_card(hud, c, records.best(&c.world), laps, pic, [w - 7.0 * u - cw, 16.0 * u, cw, ch], false, u);
+    cards::steps(hud, menu, &event.steps(), STEP_OPTIONS as usize, w, h);
+    let (cw, ch) = (30.0 * u, (h - 30.0 * u).min(56.0 * u));
+    if w <= 58.0 * u + cw {
+        return;
+    }
+    match (event, cup) {
+        (Event::Cup, Some(c)) => cup_card(hud, c, trophies, [w - 7.0 * u - cw, 16.0 * u, cw, ch], false, u),
+        _ => {
+            if let Some(c) = courses().iter().find(|c| c.world == l.world) {
+                let laps = opt(l, "laps").and_then(|(_, o)| l.value(&o).parse().ok()).unwrap_or(c.laps);
+                // With the track's picture the card runs down to the foot.
+                let ch = if pic { (h - 19.0 * u).max(ch) } else { ch };
+                let times = if event == Event::Trial {
+                    Times::Trial(trials.of(&c.world))
+                } else {
+                    Times::Race(records.best(&c.world), laps)
+                };
+                course_card(hud, c, times, pic, [w - 7.0 * u - cw, 16.0 * u, cw, ch], false, u);
+            }
         }
     }
 }
@@ -588,6 +1173,18 @@ pub fn draw_race(hud: &mut Hud, menu: &mut Menu, l: &Launch, records: &Records, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every driver and kart card has its picture (tools/kart_cards.py),
+    /// and every driver is a bot build.
+    #[test]
+    fn kart_cards_have_pictures() {
+        let missing: Vec<_> = card_pictures().into_iter().filter(|(_, p)| !p.is_file()).map(|(_, p)| p).collect();
+        assert!(missing.is_empty(), "no picture {missing:?}: run tools/kart_cards.py");
+        assert_eq!(card_pictures().len(), crate::launch::DRIVERS.len() * (1 + crate::launch::KARTS.len()));
+        for (b, _) in crate::launch::DRIVERS {
+            assert!(crate::brain::avatar::BUILDS.contains(&b), "{b} is not a bot build");
+        }
+    }
 
     /// A figure-eight crosses itself once; a ring never.
     #[test]
@@ -625,5 +1222,50 @@ mod tests {
         let at = |n: &str| crate::launch::KARTS.iter().position(|(name, _)| *name == n).unwrap();
         assert!(b[at("kart_heavy")][3] > b[at("kart")][3] && b[at("kart")][3] > b[at("kart_quick")][3]);
         assert!(b[at("kart_quick")][1] > b[at("kart_heavy")][1]);
+    }
+
+    /// Every cup file reads, every course it names is a race world or
+    /// clearly one still to build, and every course built is in a cup.
+    #[test]
+    fn the_cups_cover_the_courses() {
+        let cs = cups();
+        assert!(cs.len() >= 2, "{} cups", cs.len());
+        for (i, c) in courses().iter().enumerate() {
+            assert!(cs.iter().any(|cup| cup.slots.iter().any(|s| s.course == Some(i))), "{} is in no cup", c.world);
+        }
+        // No course twice.
+        let all: Vec<&str> = cs.iter().flat_map(|c| c.slots.iter().map(|s| s.title.as_str())).collect();
+        let mut seen = all.clone();
+        seen.sort();
+        seen.dedup();
+        assert_eq!(seen.len(), all.len(), "a course is in two cups");
+    }
+
+    /// A cup starts on its first built course, raced, with its courses in
+    /// order and the first course's rivals.
+    #[test]
+    fn a_cup_starts_on_its_first_built_course() {
+        let cup = cups().iter().find(|c| c.slots.iter().any(|s| s.course.is_none())).unwrap_or(&cups()[0]);
+        let chosen = cup_chosen(&Launch::default(), cup).unwrap();
+        let built = cup.built();
+        assert_eq!(chosen.world, built[0].world);
+        assert_eq!(chosen.game, GAME);
+        let c = chosen.cup.unwrap();
+        assert_eq!(c.stops.iter().map(|s| s.world.clone()).collect::<Vec<_>>(), built.iter().map(|c| c.world.clone()).collect::<Vec<_>>());
+        assert_eq!(chosen.rivals, Some(built[0].rivals));
+    }
+
+    /// Every race world offers the time trial beside the race, with no
+    /// rival or difficulty lines.
+    #[test]
+    fn a_race_world_offers_the_trial() {
+        for c in courses() {
+            let mut l = Launch::default();
+            set_course(&mut l, &c.world, Event::Trial);
+            assert_eq!(l.def().name, TRIAL, "{}", c.world);
+            let ids: Vec<String> = crate::launch::options(&l.world, l.def()).into_iter().map(|o| o.id).collect();
+            assert!(!ids.iter().any(|i| i == "rivals" || i == "difficulty"), "{}: {ids:?}", c.world);
+            assert_eq!(l.resolve().mode, crate::launch::Mode::Race);
+        }
     }
 }

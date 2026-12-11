@@ -1,0 +1,55 @@
+{
+  "name": "karst",
+  "title": "Jadewater karst",
+  "explore_world": "jadewater",
+  "personality": "Grey towers standing in warm green water.",
+  "notes": "Jadewater's limestone and lagoon: a rolled lime road, pale limestone kerbs, limestone walls and decks, white lime sand verges.",
+  "look": "jadewater",
+  "world": {
+    "height_m": 128,
+    "sea_level_m": 12,
+    "rock": [["karst_limestone", 1.0]],
+    "strata": [
+      ["karst_streaked", 0],
+      ["karst_limestone", 9],
+      ["karst_streaked", 30],
+      ["karst_limestone", 34],
+      ["karst_streaked", 62],
+      ["karst_limestone", 67],
+      ["karst_pale", 102]
+    ],
+    "biomes": [
+      "jade_shallows",
+      "eelgrass_flats",
+      "lime_beach",
+      "karst_jungle",
+      "karst_pinnacle",
+      "bamboo_gorge",
+      "bamboo_forest",
+      "jungle_temple",
+      "glow_cenote",
+      "reef_flat",
+      "lagoon",
+      "motu"
+    ],
+    "default_biome": "karst_jungle",
+    "seabed_biome": "jade_shallows",
+    "seasons": ["spring", "summer"],
+    "weather": {"sun": 0.9, "heat": 0.8, "clouds": 0.9, "rain": 1.0, "fog": 0.55},
+    "start_weather": "sun",
+    "weathering": 0.25,
+    "moss": 1.5
+  },
+  "course": {
+    "story": "limestone towers in a shallow green sea, bamboo and jungle on the shore",
+    "road": "lime_hardpack",
+    "kerb": "karst_kerb",
+    "wall": "karst_limestone",
+    "deck": "karst_limestone",
+    "gate_post": "karst_pale",
+    "pad": "boost_pad"
+  },
+  "creatures": [],
+  "structures": [],
+  "events": []
+}

@@ -1,0 +1,42 @@
+{
+  "name": "tanning_pits",
+  "version": 1,
+  "introduced_by": "windbarrow",
+  "notes": "A tanner's yard 13 m by 9 m: four wattle-lined liquor pits 2.5 m by 2 m in a row, a fleshing beam on a slanted post, a pile of oak bark for the liquor, a drying frame with three hides on it and a hide pegged out on the ground. The pits are on the local -Z side. It carves the four pits 1.25 m deep.",
+  "size": [60, 28, 44],
+  "anchor": [30, 8, 22],
+  "foundation": 2,
+  "tags": ["windbarrow", "workings"],
+  "slots": {"lining": "stick_wood", "liquor": "swamp_muck", "timber": "oak_post", "bark": "hazel_bark", "hide": "rawhide"},
+  "ops": [
+    {
+      "op": "repeat",
+      "count": 4,
+      "step": [12, 0, 0],
+      "ops": [
+        {"op": "box", "from": [2, 3, 4], "to": [14, 8, 14], "mat": "carve"},
+        {"op": "walls", "from": [3, 3, 5], "to": [13, 9, 13], "thick": 1, "mat": "lining", "part": "wall"},
+        {"op": "box", "from": [4, 3, 6], "to": [12, 8, 12], "mat": "air"},
+        {"op": "box", "from": [4, 3, 6], "to": [12, 7, 12], "mat": "liquor", "part": "floor"}
+      ]
+    },
+    {"op": "segment", "points": [[8, 10, 30], [26, 18, 26]], "radius": 1.4, "mat": "timber", "part": "timber"},
+    {"op": "cylinder", "base": [8, 8, 30], "radius": 1.2, "height": 6, "mat": "timber", "part": "timber"},
+    {"op": "cylinder", "base": [26, 8, 26], "radius": 1.2, "height": 10, "mat": "timber", "part": "timber"},
+    {"op": "ellipsoid", "centre": [10, 8, 38], "radius": [5, 3.5, 3.5], "mat": "bark", "part": "wall"},
+    {"op": "cylinder", "base": [34, 8, 22], "radius": 1.1, "height": 15, "mat": "timber", "part": "timber"},
+    {"op": "cylinder", "base": [54, 8, 22], "radius": 1.1, "height": 15, "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [33, 22, 22], "to": [55, 23, 23], "mat": "timber", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [7, 0, 0],
+      "ops": [{"op": "box", "from": [36, 11, 22], "to": [41, 22, 23], "mat": "hide", "part": "cloth"}]
+    },
+    {"op": "box", "from": [40, 8, 32], "to": [52, 9, 40], "mat": "hide", "part": "cloth"},
+    {"op": "cylinder", "base": [40, 9, 32], "radius": 0.7, "height": 2, "mat": "timber", "part": "timber"},
+    {"op": "cylinder", "base": [51, 9, 32], "radius": 0.7, "height": 2, "mat": "timber", "part": "timber"},
+    {"op": "cylinder", "base": [40, 9, 39], "radius": 0.7, "height": 2, "mat": "timber", "part": "timber"},
+    {"op": "cylinder", "base": [51, 9, 39], "radius": 0.7, "height": 2, "mat": "timber", "part": "timber"}
+  ]
+}

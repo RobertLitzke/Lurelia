@@ -1,8 +1,8 @@
 {
   "name": "langur",
-  "version": 1,
+  "version": 2,
   "introduced_by": "base",
-  "notes": "Langur: pale silver-grey with a black face and hands, and a tail longer than it is, carried in a high loop.",
+  "notes": "Langur: pale silver-grey with a black face and hands, and a tail longer than it is, carried in a high loop. A troop lives in the crowns and comes down after its leader to forage on the ground for part of the day (canopy, ground 0.4).",
   "colors": {"coat": [182, 178, 166], "belly": [222, 218, 206], "face": [36, 28, 24], "dark": [36, 28, 24]},
   "behaviour": {
     "wary": 12,
@@ -21,7 +21,10 @@
         },
         {"cry": "chatter", "on": "flee", "size": 1.4}
       ]
-    }
+    },
+    "movement": "canopy",
+    "ground": 0.4,
+    "displays": []
   },
   "like": "monkey",
   "scale": 1.0,

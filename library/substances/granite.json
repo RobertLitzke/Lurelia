@@ -1,0 +1,10 @@
+{
+  "name": "granite",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Granite, gneiss and basalt: barely weathers, and holds back even a blast.",
+  "hardness": 6.0,
+  "weathering": 0.12,
+  "materials": ["lava_crust", "lava_glow", "kh_aa"],
+  "match": ["granite", "gneiss", "basalt", "monolith", "obsidian"]
+}

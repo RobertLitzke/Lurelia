@@ -1,0 +1,20 @@
+{
+  "name": "jk_tangleweald",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Tangleweald's wood: old stone pines, the elders, among larch, beard lichen on every limb, the monoliths standing through it.",
+  "like": "jk_larch",
+  "priority": 8,
+  "rules": {"region": "jk_tangleweald"},
+  "map_color": [60, 96, 52],
+  "plants": [
+    {"plant": "elder_stone_pine", "density": 0.004, "placement": {"verb": "clustered", "params": {"size": 30}}},
+    {"plant": "stone_pine", "density": 0.0094, "placement": {"verb": "clustered", "params": {"size": 20}}},
+    {"plant": "larch", "density": 0.008, "placement": {"verb": "clustered", "params": {"size": 30}}},
+    {"plant": "beard_lichen", "density": 0.6},
+    {"plant": "alpenrose", "density": 0.04, "placement": {"verb": "clustered", "params": {"size": 12}}},
+    {"plant": "fern", "density": 0.04, "placement": {"verb": "clustered", "params": {"size": 10}}},
+    {"plant": "rock_moss", "density": 0.2},
+    {"plant": "fir", "density": 0.0094, "placement": {"verb": "clustered", "params": {"size": 14}}}
+  ]
+}

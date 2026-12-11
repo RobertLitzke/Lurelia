@@ -1,0 +1,16 @@
+{
+  "name": "lime_hardpack",
+  "version": 1,
+  "introduced_by": "jadewater_caves",
+  "notes": "The Order's causeway and shore road: white lime sand and crushed limestone rolled hard, pale grey-cream with darker grit. Smooth, so a sloping road or deck draws as a slope.",
+  "smooth": true,
+  "surface": "hardpack",
+  "texture": {
+    "pattern": "noise",
+    "base": [156, 154, 140],
+    "alt": [138, 138, 128],
+    "scale": 5,
+    "contrast": 0.6,
+    "calm": {"base": [160, 158, 146], "alt": [142, 142, 132]}
+  }
+}

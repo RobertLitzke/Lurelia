@@ -1,0 +1,36 @@
+{
+  "name": "stone_fold",
+  "version": 1,
+  "introduced_by": "glassfall",
+  "notes": "A round drystone sheep fold 13.5 m across with a 2 m gate gap on its front (local -Z) between timber posts, a stone lambing shed 6 m by 3.5 m with a straw floor against its back wall, and a plank water trough.",
+  "size": [60, 20, 62],
+  "anchor": [28, 0, 0],
+  "foundation": 4,
+  "tags": ["settler", "fold"],
+  "slots": {
+    "wall": "fieldstone",
+    "timber": "timber_frame",
+    "roof": "thatch",
+    "floor": "packed_dirt",
+    "bedding": "straw_bound",
+    "water": "river_water"
+  },
+  "ops": [
+    {"op": "cylinder", "base": [28, 0, 30], "radius": 27, "height": 6, "mat": "wall", "part": "stone"},
+    {"op": "cylinder", "base": [28, 1, 30], "radius": 25, "height": 7, "mat": "air"},
+    {"op": "box", "from": [24, 0, 0], "to": [32, 7, 6], "mat": "air"},
+    {"op": "box", "from": [22, 0, 2], "to": [24, 8, 4], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [32, 0, 2], "to": [34, 8, 4], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [16, 0, 36], "to": [40, 1, 50], "mat": "floor", "part": "floor"},
+    {"op": "walls", "from": [16, 1, 36], "to": [40, 11, 50], "thick": 1, "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [26, 1, 36], "to": [30, 11, 37], "mat": "air"},
+    {"op": "gable", "from": [15, 11, 35], "to": [41, 11, 51], "axis": "x", "mat": "roof", "rise": 1, "part": "roof"},
+    {"op": "box", "from": [17, 1, 47], "to": [39, 4, 49], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [18, 2, 47], "to": [38, 4, 49], "mat": "air"},
+    {"op": "box", "from": [18, 1, 38], "to": [38, 2, 46], "mat": "bedding", "part": "cloth"},
+    {"op": "box", "from": [20, 1, 40], "to": [21, 5, 46], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [10, 0, 24], "to": [13, 3, 34], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [11, 1, 25], "to": [12, 3, 33], "mat": "air"},
+    {"op": "box", "from": [11, 1, 25], "to": [12, 2, 33], "mat": "water", "part": "floor"}
+  ]
+}

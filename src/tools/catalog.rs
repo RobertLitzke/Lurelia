@@ -15,13 +15,13 @@ use crate::creatures::terrain::voxel_ground;
 use crate::entities::Look;
 use crate::game::{Actions, Game, FOV_Y};
 use crate::player::MoveInput;
-use crate::render::hud::Hud;
 use crate::render::{Gpu, Renderer};
 use crate::world::fields::World;
 use crate::world::flora::Form;
 use crate::world::gen::NO_PLANT;
 use crate::{new_game, render, show_world, worldload};
 use glam::Vec3;
+use lur_ui::hud::Hud;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -781,7 +781,7 @@ pub fn run(args: &Args) {
 
     // ---- The page.
     // The game's copy has dropped the fields the map needs; build another.
-    match worldload::load(&world_name) {
+    match crate::launch::load(&world_name) {
         Ok(l) => {
             if let Err(err) = crate::world::atlas::write(&l.world, &dir.join("map.png"), 1024) {
                 eprintln!("map: {err}");

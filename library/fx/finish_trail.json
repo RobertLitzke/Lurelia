@@ -1,0 +1,19 @@
+{
+  "name": "finish_trail",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "Glitter falling off a kart that has finished and is driving its lap of honour (race/intro.rs), so a finished kart reads apart from the karts still racing.",
+  "shape": "puff",
+  "count": [2, 3],
+  "speed": [0.3, 1.2],
+  "cone_deg": 120,
+  "life": [0.5, 1.0],
+  "size": [0.025, 0.01],
+  "size_jitter": 0.5,
+  "gravity": 0.6,
+  "drag": 1.5,
+  "color": [255, 236, 160],
+  "alpha": 0.9,
+  "glow": 3.5,
+  "near_fade": 0.4
+}

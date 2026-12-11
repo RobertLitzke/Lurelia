@@ -1,0 +1,14 @@
+{
+  "name": "race_wrecked_by",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "The player's hull ran out: red over the view, a hard shake, and the kart comes out of its spin patched up to half.",
+  "color": [255, 60, 40],
+  "say": {"size": 2.6, "hold_s": 1.6, "priority": 5, "style": "race_alert"},
+  "tint": {"alpha": 0.55, "secs": 1.0},
+  "view": {"roll_deg": 2.4, "shake": 0.3, "secs": 0.9},
+  "rush": {"fringe": 1.0, "blur": 0.3, "secs": 0.6},
+  "hush": {"depth": 0.5, "attack": 0.02, "secs": 0.6},
+  "sound": {"chime": "fall", "gain": 0.8},
+  "rumble": 1.0
+}

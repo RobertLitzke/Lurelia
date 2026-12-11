@@ -1,0 +1,10 @@
+{
+  "name": "costas_hummingbird",
+  "version": 1,
+  "introduced_by": "redrock",
+  "notes": "hum: Costa's hummingbird, a male: a small, short-tailed desert hummingbird, green above and pale below, with a violet crown and a gorget that sweeps back into long flares down the sides of the neck, flashing purple in the sun. Works ocotillo and desert willow and dives in a long shallow U. Like the Anna's in everything else.",
+  "colors": {"back": [104, 126, 84], "belly": [206, 206, 196], "gorget": [120, 44, 170, -1.6], "tail": [70, 76, 60]},
+  "behaviour": {"winter": 0.6},
+  "like": "annas_hummingbird",
+  "scale": 0.88
+}

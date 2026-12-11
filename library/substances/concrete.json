@@ -1,0 +1,10 @@
+{
+  "name": "concrete",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Concrete, asphalt and the built panels of the arenas.",
+  "hardness": 4.0,
+  "weathering": 0.25,
+  "materials": ["roof_tar", "glassfall_road", "bloom_road"],
+  "match": ["concrete", "asphalt", "pavement", "tarmac", "road", "kerb", "panel"]
+}

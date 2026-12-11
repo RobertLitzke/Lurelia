@@ -1,0 +1,25 @@
+{
+  "name": "mill_weir",
+  "version": 1,
+  "introduced_by": "glassfall",
+  "notes": "A masonry weir 13 m long across a river, 3.2 m to the top of its sluice beam: a stone sill 1.5 m high and 2 m thick with a stepped downstream apron, taller abutments on both banks, and a 1 m sluice between two stone piers with a raised timber gate and a beam over it. Long axis local X; the apron falls to local +Z.",
+  "size": [52, 14, 21],
+  "anchor": [26, 0, 10],
+  "foundation": 4,
+  "tags": ["settler", "mill"],
+  "slots": {"wall": "fieldstone", "timber": "timber_frame", "iron": "rust_iron"},
+  "ops": [
+    {"op": "box", "from": [0, 0, 5], "to": [52, 6, 13], "mat": "wall", "part": "stone"},
+    {"op": "box", "from": [0, 0, 13], "to": [52, 4, 17], "mat": "wall", "part": "stone"},
+    {"op": "box", "from": [0, 0, 17], "to": [52, 2, 21], "mat": "wall", "part": "stone"},
+    {"op": "box", "from": [0, 0, 5], "to": [4, 9, 13], "mat": "wall", "part": "stone"},
+    {"op": "box", "from": [48, 0, 5], "to": [52, 9, 13], "mat": "wall", "part": "stone"},
+    {"op": "box", "from": [20, 0, 4], "to": [24, 12, 14], "mat": "wall", "part": "stone"},
+    {"op": "box", "from": [28, 0, 4], "to": [32, 12, 14], "mat": "wall", "part": "stone"},
+    {"op": "box", "from": [24, 0, 5], "to": [28, 4, 17], "mat": "air"},
+    {"op": "box", "from": [19, 11, 5], "to": [33, 12, 13], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [24, 4, 8], "to": [28, 11, 10], "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[26, 12, 9], [26, 10, 9]], "radius": 0.6, "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [25, 12, 8], "to": [27, 13, 10], "mat": "iron", "part": "metal"}
+  ]
+}

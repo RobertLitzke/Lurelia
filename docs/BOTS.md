@@ -1,8 +1,8 @@
 # Bots
 
 The arena opponents: how each layer works, how they are drawn, and how to
-watch and measure them without a window. The code is `src/brain/`; the match
-rules that host them are `src/shooter/` (`docs/SHOOTER.md`).
+watch and measure them without a window. The code is `crates/lur_play/src/brain/`; the match
+rules that host them are `crates/lur_modes/src/shooter/` (`docs/SHOOTER.md`).
 
 ## The claim
 
@@ -78,7 +78,11 @@ cannot drift apart. Imported maps get theirs from the importer.
 `reach` is `walk`, `jump`, `drop`, `lift` or `portal`. `Graph::route` (A\*)
 filters links against `Able`, what this body will do, so a bot never plans a
 move it would not make; a timid, hurt bot will not take an optional drop.
-Drops and portals are one way (a portal pair is two links). A link costs its
+Drops and portals are one way (a portal pair is two links), except a drop
+whose floor climbs back in steps of half a metre or less, which
+`Graph::build` walks back up (`climbable`): an importer calls a link a drop
+by the height between its ends, so stairs into a sunken floor came out one
+way. A link costs its
 length unless it states a `cost`; a lift costs its length plus 14 m so a bot
 does not ride one to save three steps, and a portal costs 3 m.
 
@@ -92,7 +96,9 @@ does not ride one to save three steps, and a portal costs 3 m.
   pass and `settle_pads` re-asks their floors.
 - Each node records whether its floor burns. Routing never enters a burning
   node from dry ground but may cross them from one, so a bot in a pool can
-  walk out. A graph where every node burns is treated as a bad reading.
+  walk out. A graph where every node burns is treated as a bad reading. A
+  walk link between dry nodes is refused where its line burns at two checks
+  in a row (0.4 m apart); one is a body's corner brushing a pool's edge.
 - Nodes closer than about 1.5 m make bots stick on them. Keep nodes sparse.
 
 `Graph::audit(from, able)` lists the nodes that burn, the ones a body at
@@ -543,7 +549,10 @@ them in sight (`Shooter::side_sees`), and the last place they were seen after
 that. `Brain::sightings` pools each bot's `Memory`, which is what a side on
 voice comms has and no more than any one of them saw.
 
-The plan is a list of needs dealt to the bots nearest first:
+The plan is a list of needs dealt to the bots nearest first, nearest by the
+length of the nav graph's route to the job (`Graph::walk_len`, straight line
+where there is none), so a bot across a wall from a dropped flag does not get
+sent for it:
 
 | Need | When | How many |
 |---|---|---|
@@ -591,7 +600,7 @@ defending), so the plan does not hand it out unless `CTF_ON=overwatch`.
 
 The tournament's changes are each behind a name (`team::trying`). One that is
 kept can be switched off with `CTF_OFF=name,...`; one that lost
-(`team::REJECTED`: overwatch, react, cutoff, lead, hide) can be switched on with
+(`team::REJECTED`: overwatch, react, cutoff, lead, hide, reload, stick) can be switched on with
 `CTF_ON`. "What the bench found" below has what each one is and what it scored.
 
 ## The CTF bench
@@ -647,6 +656,34 @@ arrives where it is not yet), `lead` (an escort in front dies first) and
 and a first post closer to the stand also lost and were taken out. Head to
 head, the final plan beat the one it started from 27-38-15 over
 80 matches.
+
+### Weapon handling (the realistic kit)
+
+Tuned on the weapon bench with four bots on a map, all carrying the gun
+under test, playing to 15 kills (`--duel 3 --duel-bots 4 --duel-kills 15
+--duel-seconds 3600 --duel-bench-only`, on porch and a local ice arena), each change
+played on and off from one build. Four were kept, each behind a name:
+
+- `feet`: a rocket (a splash of 2 m or more on a shell that flies flat) is
+  aimed at the floor under a man whose feet can be seen, so a near miss still
+  has him in the burst. The realistic RPG went from 0.90 to 1.17 kills a
+  minute on porch.
+- `charge`: a gun that reaches under 4 m runs straight in while closing,
+  without lapping, strafing or dodging. Knife 0.69 to 1.07 on a local ice arena.
+- `plant`: a scoped rifle, or a ray with 0.3 degrees of spread or less, is
+  shot from a stand beyond 10 m (the lap cut to 0.3, no dodges). The
+  anti-materiel rifle 1.37 to 1.66 on porch.
+- `highaim`: a ray worth 2x or more in the head with under 0.7 degrees of
+  spread is aimed just under the head. Pistol 1.15 to 1.24, bolt rifle
+  1.09 to 1.17 on a local ice arena.
+
+With the arena kit the four together were no worse: 1.53 off and 1.55 on
+across ten guns on porch, 1.10 and 1.13 on a local ice arena, the digger and the
+rocket launcher gaining most. `reload` (reload with nobody in sight and the
+magazine under half) and `stick` (a blade stops lapping inside its reach)
+came out level or worse and are off. Going for ammunition with every gun
+empty, instead of closing, was tried and taken out: on a map with no pads
+for the gun the bot roamed for the rest of the match.
 
 Of the 24 role changes (`brain::TWEAKS`), one is clearly better: `attack1`
 (within 15 m of the flag an attacker stops trading and runs for it, shooting

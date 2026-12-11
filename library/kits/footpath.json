@@ -2,11 +2,13 @@
   "name": "footpath",
   "version": 1,
   "introduced_by": "routing engine",
-  "notes": "A trodden path 1.4 m wide, graded only enough to read as a path. What a door, a well or a gate is joined to the street by.",
+  "notes": "A trodden path 1.4 m wide, graded only enough to read as a path, with fieldstone steps where it climbs steeply, cut into the slope rather than flying over a dip. What a door, a well or a gate is joined to the street by.",
   "ground": "grade",
   "width": 1.4,
   "mat": "path_dirt",
   "shoulder": "path_dirt",
   "margin": 1.5,
+  "deck": {"thick": 0.5, "mat": "fieldstone"},
+  "steps": 0.25,
   "tags": ["path"]
 }

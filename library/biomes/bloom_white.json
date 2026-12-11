@@ -1,0 +1,20 @@
+{
+  "name": "bloom_white",
+  "version": 1,
+  "introduced_by": "glassfall_crater",
+  "notes": "The heart of a bloom, where the skystone lies thickest: every blade rimed white whatever the season, open ground, the few birches bleached, the few pines wound pale, glass flowers through the turf. Ordinary green meadow all round it.",
+  "like": "bloom",
+  "priority": 11,
+  "rules": {"strange": [0.85, 1.0]},
+  "surface": "frost_grass",
+  "map_color": [226, 224, 236],
+  "plants": [
+    {
+      "plant": "pale_birch",
+      "density": 0.003,
+      "placement": {"verb": "clustered", "params": {"size": 25, "min": 0.4, "max": 0.7}}
+    },
+    {"plant": "spiral_pine", "density": 0.0015, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "glassbloom", "density": 0.03, "placement": {"verb": "scatter", "params": {}}}
+  ]
+}

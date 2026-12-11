@@ -6,6 +6,11 @@
   "was": ["dry_bed"],
   "id": 114,
   "smooth": true,
+  "scatter": [
+    {"sprite": "rushes", "share": 0.08, "shore": 0.6},
+    {"sprite": "horsetail", "share": 0.03, "shore": 1.0},
+    {"sprite": "pebbles", "share": 0.03}
+  ],
   "texture": {
     "pattern": "cracks",
     "base": [160, 150, 128],

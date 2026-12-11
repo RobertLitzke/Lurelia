@@ -1,0 +1,45 @@
+{
+  "name": "bb_salmon_weir",
+  "version": 1,
+  "introduced_by": "bonebight",
+  "notes": "A fish weir across the salmon run, 24 m wide: two wing fences of stakes with wattle rails closing in a V to a 4 m timber trap pen, with a plank gaff platform over the pen and a rack of dip-net poles. Drawn with its trap upstream (-Z); the pen mouth faces +Z. Does not level the ground.",
+  "size": [96, 16, 48],
+  "anchor": [48, 0, 22],
+  "level": false,
+  "tags": ["bonebight", "fishing"],
+  "slots": {"timber": "silver_deadwood", "rail": "silver_deadwood", "floor": "weathered_planks", "bone": "bone_block"},
+  "ops": [
+    {
+      "op": "repeat",
+      "count": 14,
+      "step": [3, 0, -2],
+      "ops": [{"op": "box", "from": [4, 0, 38], "to": [6, 9, 40], "mat": "timber", "part": "timber"}]
+    },
+    {
+      "op": "repeat",
+      "count": 14,
+      "step": [-3, 0, -2],
+      "ops": [{"op": "box", "from": [90, 0, 38], "to": [92, 9, 40], "mat": "timber", "part": "timber"}]
+    },
+    {"op": "segment", "points": [[5, 6, 39], [44, 6, 13]], "radius": 0.6, "mat": "rail", "part": "timber"},
+    {"op": "segment", "points": [[91, 6, 39], [52, 6, 13]], "radius": 0.6, "mat": "rail", "part": "timber"},
+    {"op": "segment", "points": [[5, 3, 39], [44, 3, 13]], "radius": 0.6, "mat": "rail", "part": "timber"},
+    {"op": "segment", "points": [[91, 3, 39], [52, 3, 13]], "radius": 0.6, "mat": "rail", "part": "timber"},
+    {"op": "walls", "from": [40, 0, 2], "to": [56, 9, 18], "thick": 1, "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [44, 0, 16], "to": [52, 10, 18], "mat": "air"},
+    {"op": "box", "from": [38, 9, 0], "to": [58, 10, 20], "mat": "floor", "part": "floor"},
+    {"op": "box", "from": [42, 9, 4], "to": [54, 10, 16], "mat": "air"},
+    {"op": "box", "from": [38, 10, 0], "to": [40, 16, 2], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [56, 10, 0], "to": [58, 16, 2], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [38, 10, 18], "to": [40, 16, 20], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [56, 10, 18], "to": [58, 16, 20], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [38, 14, 0], "to": [58, 15, 2], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [38, 14, 18], "to": [58, 15, 20], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [38, 14, 0], "to": [40, 15, 20], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [56, 14, 0], "to": [58, 15, 20], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [2, 0, 40], "to": [8, 5, 44], "mat": "bone", "part": "stone"},
+    {"op": "box", "from": [84, 0, 40], "to": [90, 5, 44], "mat": "bone", "part": "stone"},
+    {"op": "box", "from": [6, 5, 40], "to": [7, 6, 43], "mat": "rail", "part": "timber"},
+    {"op": "box", "from": [36, 9, 5], "to": [38, 10, 9], "mat": "floor", "part": "floor"}
+  ]
+}

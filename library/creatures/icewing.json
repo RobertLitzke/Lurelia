@@ -1,0 +1,10 @@
+{
+  "name": "icewing",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Icewing: a moth with clear blue wings like slivers of ice, flying by day over the glacier and lit faintly from within. Fae.",
+  "colors": {"mothbody": [70, 92, 132], "wing": [150, 210, 255, 1.0]},
+  "behaviour": {"active": "diurnal", "displays": [], "off_hours": 0.0},
+  "like": "glassmoth",
+  "realms": ["fae"]
+}

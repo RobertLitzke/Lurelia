@@ -5,6 +5,7 @@
   "notes": "Salmon cross-bedded dune sandstone: fins, arches, slickrock.",
   "id": 103,
   "smooth": true,
+  "scatter": [{"sprite": "lichen", "share": 0.03}],
   "texture": {
     "pattern": "ripples",
     "base": [210, 140, 100],

@@ -1,0 +1,42 @@
+{
+  "name": "cloudroad_hut",
+  "version": 1,
+  "introduced_by": "kitehold",
+  "notes": "A refuge hut for the cloud forest climb, 5 m by 4 m and 5 m high to the ridge of a steep shingle roof, mossy stone walls under timber, with a hearth and chimney at the back, a bunk, a table with a lamp and a woodstack by the door. The door (1 m by 2.25 m, open) faces local -Z; it carves nothing.",
+  "size": [24, 26, 26],
+  "anchor": [12, 0, 12],
+  "foundation": 2,
+  "decays": true,
+  "tags": ["kitehold", "hut", "shelter"],
+  "slots": {
+    "wall": "mossy_stone",
+    "floor": "weathered_planks",
+    "step": "fieldstone",
+    "timber": "timber_frame",
+    "plank": "weathered_planks",
+    "roof": "shingle_moss",
+    "cloth": "kite_cloth_indigo",
+    "lamp": "lamplit_glass",
+    "logs": "oak_post"
+  },
+  "ops": [
+    {"op": "box", "from": [2, 0, 4], "to": [22, 1, 20], "mat": "floor", "part": "floor"},
+    {"op": "walls", "from": [2, 1, 4], "to": [22, 11, 20], "thick": 2, "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [2, 7, 4], "to": [22, 11, 5], "mat": "plank", "part": "timber"},
+    {"op": "box", "from": [2, 7, 19], "to": [22, 11, 20], "mat": "plank", "part": "timber"},
+    {"op": "gable", "from": [1, 11, 3], "to": [23, 11, 21], "axis": "x", "rise": 1, "mat": "roof", "part": "roof"},
+    {"op": "gable", "from": [3, 11, 5], "to": [21, 11, 19], "axis": "x", "rise": 1, "mat": "air", "part": "roof"},
+    {"op": "box", "from": [10, 1, 4], "to": [14, 10, 6], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [9, 0, 3], "to": [15, 1, 6], "mat": "step", "part": "floor"},
+    {"op": "box", "from": [22, 4, 9], "to": [23, 8, 13], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [22, 4, 9], "to": [23, 8, 10], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [3, 1, 17], "to": [13, 5, 19], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [7, 5, 17], "to": [9, 24, 19], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [6, 1, 16], "to": [10, 2, 17], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [3, 1, 6], "to": [7, 3, 15], "mat": "plank", "part": "timber"},
+    {"op": "box", "from": [3, 3, 6], "to": [7, 4, 15], "mat": "cloth", "part": "cloth"},
+    {"op": "box", "from": [16, 1, 14], "to": [20, 4, 18], "mat": "plank", "part": "timber"},
+    {"op": "box", "from": [17, 4, 15], "to": [19, 5, 17], "mat": "lamp", "part": "glass"},
+    {"op": "box", "from": [12, 1, 0], "to": [20, 4, 3], "mat": "logs", "part": "timber"}
+  ]
+}

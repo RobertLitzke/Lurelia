@@ -1,0 +1,14 @@
+{
+  "name": "banner",
+  "version": 1,
+  "notes": "The arena's capture-the-flag cup: three flag maps, three against three, the same five bots each time. Everyone on the winning side places above everyone on the losing one, then by captures and kills.",
+  "title": "BANNER CUP",
+  "order": 11,
+  "way": "arena",
+  "bots": 5,
+  "rounds": [
+    {"world": "sluice", "game": "ctf", "skill": "average", "target": 3},
+    {"world": "starfall", "game": "ctf", "skill": "skilled", "target": 3},
+    {"world": "megalith", "game": "ctf", "skill": "adept", "target": 3}
+  ]
+}

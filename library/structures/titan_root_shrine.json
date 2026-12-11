@@ -1,0 +1,40 @@
+{
+  "name": "titan_root_shrine",
+  "version": 1,
+  "introduced_by": "kitehold",
+  "notes": "A shrine in the buttressed root of a redwood: a bark-clad swelling 4.5 m across and 5 m high hollowed into a room 3 m wide with a stone altar, a flame and two strips of cloth, three roots running down into the ground. The opening (1.5 m by 2.5 m) faces local -Z; it carves nothing.",
+  "size": [20, 22, 20],
+  "anchor": [10, 0, 5],
+  "foundation": 1,
+  "decays": true,
+  "tags": ["kitehold", "shrine", "grove"],
+  "slots": {
+    "bark": "redwood_bark",
+    "moss": "tree_moss",
+    "stone": "basalt",
+    "duff": "forest_floor",
+    "cloth": "kite_cloth_saffron",
+    "cloth2": "kite_cloth_red",
+    "flame": "candle_flame"
+  },
+  "ops": [
+    {"op": "ellipsoid", "centre": [10, 10, 10], "radius": [9, 10, 8.5], "mat": "bark", "part": "wall"},
+    {"op": "ellipsoid", "centre": [10, 8, 9], "radius": [6, 8, 5.2], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [7, 0, 0], "to": [13, 10, 10], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [6, 0, 0], "to": [7, 12, 10], "mat": "bark", "part": "wall"},
+    {"op": "box", "from": [13, 0, 0], "to": [14, 12, 10], "mat": "bark", "part": "wall"},
+    {"op": "box", "from": [7, 10, 0], "to": [13, 12, 10], "mat": "bark", "part": "wall"},
+    {"op": "box", "from": [7, 0, 0], "to": [13, 10, 2], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [8, 0, 2], "to": [12, 1, 9], "mat": "duff", "part": "floor"},
+    {"op": "box", "from": [8, 1, 6], "to": [12, 5, 9], "mat": "stone", "part": "wall"},
+    {"op": "box", "from": [9, 5, 7], "to": [11, 6, 8], "mat": "stone", "part": "wall"},
+    {"op": "box", "from": [9, 6, 7], "to": [11, 8, 8], "mat": "flame", "part": "light"},
+    {"op": "box", "from": [7, 3, 8], "to": [8, 9, 9], "mat": "cloth", "part": "cloth"},
+    {"op": "box", "from": [12, 3, 8], "to": [13, 9, 9], "mat": "cloth2", "part": "cloth"},
+    {"op": "ellipsoid", "centre": [10, 3, 3], "radius": [2.5, 1, 1.5], "mat": "moss", "part": "wall"},
+    {"op": "segment", "points": [[3, 12, 6], [2, 2, 3]], "radius": 1.4, "mat": "bark", "part": "wall"},
+    {"op": "segment", "points": [[17, 12, 6], [18, 2, 3]], "radius": 1.4, "mat": "bark", "part": "wall"},
+    {"op": "segment", "points": [[10, 12, 16], [10, 2, 18]], "radius": 1.4, "mat": "bark", "part": "wall"},
+    {"op": "ellipsoid", "centre": [10, 17, 10], "radius": [5, 3, 4], "mat": "moss", "part": "wall"}
+  ]
+}

@@ -31,7 +31,8 @@
   "weather": {
     "clouds": 1.2,
     "sun": 0.5,
-    "rain": 0.4
+    "rain": 0.4,
+    "thunder": 0.15
   },
   "start_weather": "clouds",
   "default_biome": "works_yard",
@@ -62,11 +63,11 @@
       "minigun",
       "scrap_gun",
       "rocket_launcher",
-      "sniper_rifle"
+      "harpoon_gun"
     ],
     "health": 100,
     "armour": 100,
-    "respawn_s": 5.0,
+    "respawn_s": 4.0,
     "give_all": true,
     "bots": [
       {
@@ -839,7 +840,7 @@
         "kind": "weapon",
         "at": [153.0, 184.0],
         "up": 4.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 25.0
       },
       {
@@ -904,7 +905,7 @@
         "kind": "ammo",
         "at": [160.0, 169.0],
         "up": 4.0,
-        "weapon": "sniper_rifle"
+        "weapon": "harpoon_gun"
       },
       {
         "kind": "ammo",
@@ -935,7 +936,9 @@
         "at": [204.0, 194.0],
         "up": 0.0,
         "weapon": "sidearm"
-      }
+      },
+      {"kind": "amp", "at": [192.0, 215.0], "up": 4.0},
+      {"kind": "haste", "at": [231.0, 199.0], "up": 4.0}
     ]
   }
 }

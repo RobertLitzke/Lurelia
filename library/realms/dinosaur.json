@@ -2,7 +2,7 @@
   "name": "dinosaur",
   "version": 1,
   "introduced_by": "base",
-  "notes": "The Mesozoic world: dinosaurs and pterosaurs among cycads, ginkgos, monkey-puzzles, tree ferns and giant horsetails.",
+  "notes": "The Mesozoic world: dinosaurs and pterosaurs among cycads, ginkgos, monkey-puzzles, tree ferns and giant horsetails. It turns no ground: grass grew alongside the later dinosaurs, and Saurischia keeps its meadows.",
   "habitats": {
     "marsh": {
       "plants": [{"plant": "giant_horsetail", "density": 0.02}],
@@ -23,6 +23,5 @@
       "creatures": [{"creature": "triceratops", "count": 2}]
     },
     "meadow": {"plants": [{"plant": "seed_fern", "density": 0.004}]}
-  },
-  "ground": {"meadow_grass": "fernwood_floor"}
+  }
 }

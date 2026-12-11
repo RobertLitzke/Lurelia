@@ -1,0 +1,72 @@
+{
+  "name": "tarred_daymark",
+  "version": 1,
+  "introduced_by": "kaldvik",
+  "notes": "A tarred sea mark on a headland: a four-legged timber pyramid 2.5 m across at the foot rising to 11 m with its topmark from a fieldstone cairn, braced at three heights, with two white topmark boards crossed at the top. Carves nothing.",
+  "size": [16, 46, 16],
+  "anchor": [8, 0, 8],
+  "foundation": 4,
+  "tags": ["kaldvik", "marker"],
+  "slots": {"stone": "fieldstone", "tar": "roof_tar", "white": "trim_white"},
+  "ops": [
+    {"op": "ellipsoid", "centre": [8, 3, 8], "radius": [6.5, 4, 6.5], "mat": "stone", "part": "stone"},
+    {"op": "segment", "points": [[3.0, 4, 3.0], [7.0, 38, 7.0]], "radius": 1.2, "mat": "tar", "part": "timber"},
+    {"op": "segment", "points": [[13.0, 4, 3.0], [9.0, 38, 7.0]], "radius": 1.2, "mat": "tar", "part": "timber"},
+    {"op": "segment", "points": [[3.0, 4, 13.0], [7.0, 38, 9.0]], "radius": 1.2, "mat": "tar", "part": "timber"},
+    {"op": "segment", "points": [[13.0, 4, 13.0], [9.0, 38, 9.0]], "radius": 1.2, "mat": "tar", "part": "timber"},
+    {"op": "segment", "points": [[3.8, 10.8, 3.8], [12.2, 10.8, 3.8]], "radius": 0.7, "mat": "tar", "part": "timber"},
+    {
+      "op": "segment",
+      "points": [[12.2, 10.8, 3.8], [12.2, 10.8, 12.2]],
+      "radius": 0.7,
+      "mat": "tar",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[12.2, 10.8, 12.2], [3.8, 10.8, 12.2]],
+      "radius": 0.7,
+      "mat": "tar",
+      "part": "timber"
+    },
+    {"op": "segment", "points": [[3.8, 10.8, 12.2], [3.8, 10.8, 3.8]], "radius": 0.7, "mat": "tar", "part": "timber"},
+    {"op": "segment", "points": [[3.8, 10.8, 3.8], [12.2, 10.8, 12.2]], "radius": 0.6, "mat": "tar", "part": "timber"},
+    {"op": "segment", "points": [[5.0, 21.0, 5.0], [11.0, 21.0, 5.0]], "radius": 0.7, "mat": "tar", "part": "timber"},
+    {
+      "op": "segment",
+      "points": [[11.0, 21.0, 5.0], [11.0, 21.0, 11.0]],
+      "radius": 0.7,
+      "mat": "tar",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[11.0, 21.0, 11.0], [5.0, 21.0, 11.0]],
+      "radius": 0.7,
+      "mat": "tar",
+      "part": "timber"
+    },
+    {"op": "segment", "points": [[5.0, 21.0, 11.0], [5.0, 21.0, 5.0]], "radius": 0.7, "mat": "tar", "part": "timber"},
+    {"op": "segment", "points": [[5.0, 21.0, 5.0], [11.0, 21.0, 11.0]], "radius": 0.6, "mat": "tar", "part": "timber"},
+    {"op": "segment", "points": [[6.0, 29.5, 6.0], [10.0, 29.5, 6.0]], "radius": 0.7, "mat": "tar", "part": "timber"},
+    {
+      "op": "segment",
+      "points": [[10.0, 29.5, 6.0], [10.0, 29.5, 10.0]],
+      "radius": 0.7,
+      "mat": "tar",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[10.0, 29.5, 10.0], [6.0, 29.5, 10.0]],
+      "radius": 0.7,
+      "mat": "tar",
+      "part": "timber"
+    },
+    {"op": "segment", "points": [[6.0, 29.5, 10.0], [6.0, 29.5, 6.0]], "radius": 0.7, "mat": "tar", "part": "timber"},
+    {"op": "segment", "points": [[6.0, 29.5, 6.0], [10.0, 29.5, 10.0]], "radius": 0.6, "mat": "tar", "part": "timber"},
+    {"op": "box", "from": [7, 30, 7], "to": [9, 41, 9], "mat": "tar", "part": "timber"},
+    {"op": "box", "from": [4, 40, 7], "to": [12, 42, 9], "mat": "white", "part": "wall"},
+    {"op": "box", "from": [7, 42, 4], "to": [9, 44, 12], "mat": "white", "part": "wall"}
+  ]
+}

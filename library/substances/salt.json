@@ -1,0 +1,9 @@
+{
+  "name": "salt",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Salt crust and brine.",
+  "hardness": 1.5,
+  "weathering": 0.8,
+  "match": ["salt", "brine"]
+}

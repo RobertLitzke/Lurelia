@@ -3,10 +3,10 @@
   "version": 1,
   "introduced_by": "bonebight",
   "notes": "The heart of the pale, round Station Calypso and the islet across from it: the kelp rock has turned to glass and the water over it is milk-white with a lilac cast.",
+  "like": "fw_pale",
   "habitat": "kelp_forest",
   "priority": 26,
   "rules": {"underwater": true, "strange": [0.95, 1.0]},
   "map_color": [226, 222, 236],
-  "water": {"shallow": [226, 222, 236], "deep": [176, 172, 206]},
-  "like": "fw_pale"
+  "water": {"shallow": [226, 222, 236], "deep": [176, 172, 206]}
 }

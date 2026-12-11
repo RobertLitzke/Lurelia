@@ -20,7 +20,8 @@
     {"creature": "crow", "count": 3},
     {"creature": "rabbit", "count": 2.2},
     {"creature": "bumblebee", "count": 4.4},
-    {"creature": "barn_owl", "count": 2}
+    {"creature": "barn_owl", "count": 2},
+    {"creature": "grey_partridge", "count": 8}
   ],
   "collectibles": [{"item": "flint_blade", "density": 0.0008, "placement": {"verb": "scatter", "params": {}}}]
 }

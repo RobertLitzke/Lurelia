@@ -3,7 +3,7 @@
   "version": 1,
   "introduced_by": "bonebight",
   "notes": "Rocky knolls in Frondwell's lagoon, crowned with kelp.",
+  "like": "fw_flat",
   "habitat": "kelp_forest",
-  "rules": {"underwater": true, "region": "frondwell_patch_reef"},
-  "like": "fw_flat"
+  "rules": {"underwater": true, "region": "frondwell_patch_reef"}
 }

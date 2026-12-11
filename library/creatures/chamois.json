@@ -1,0 +1,10 @@
+{
+  "name": "chamois",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Chamois: a small brown goat-antelope with a pale face and short hooked horns, quick on steep grass and scree.",
+  "colors": {"rabbit": [118, 82, 56], "rabbit_light": [222, 206, 180]},
+  "behaviour": {"wary": 20, "flightiness": 1.4},
+  "like": "serow",
+  "scale": 0.95
+}

@@ -1,0 +1,8 @@
+{
+  "name": "weapon_pad_harpoon_gun",
+  "version": 1,
+  "introduced_by": "arena",
+  "notes": "The platform under the harpoon gun pickup in the shooter: a half-height slab in the gun's own colour, stamped under the pad by the shooter's rules when the pad finds its floor, so the spot can be seen and read when the gun has been taken. Ammo pads for the same gun stand on the same colour. The marksman pads of the arena maps, which were the sniper rifle's, so it keeps that blue: pads baked into the imported maps are still that colour.",
+  "like": "pickup_pad_health",
+  "texture": {"alt": [57, 73, 188], "calm": {"alt": [57, 73, 188], "base": [70, 90, 230]}, "base": [70, 90, 230]}
+}

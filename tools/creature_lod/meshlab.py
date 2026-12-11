@@ -31,7 +31,7 @@ def load(name):
         else:
             out[k] = v
     # A child's own `ops` replace the parent's, as every other key does
-    # (src/inherit.rs); `extra_ops` are appended to whichever ops it has.
+    # (crates/lur_world/src/inherit.rs); `extra_ops` are appended to whichever ops it has.
     out["ops"] = list(d["ops"] if "ops" in d else p.get("ops", [])) + list(d.get("extra_ops", []))
     return out
 
@@ -329,7 +329,7 @@ TAUBIN = (3, 0.5, -0.53, 0.5)  # passes, lambda, mu, how far a vertex may move
 
 
 def mesh_sloped(g):
-    """Surface nets as src/mesh/decimate.rs `surface`: one quad per exposed
+    """Surface nets as crates/lur_world/src/mesh/decimate.rs `surface`: one quad per exposed
     voxel face, each corner at the mean of the face crossings around it
     (halved along an axis where the voxels are one thick), then Taubin
     smoothing. Returns vertex array, faces (quads of vertex ids), face colour,
@@ -465,7 +465,7 @@ def tri_min_angle(p0, p1, p2):
 
 
 def decimate(V, T, C, target, max_turn_deg=45.0):
-    """Garland-Heckbert edge collapse as src/mesh/decimate.rs: face planes
+    """Garland-Heckbert edge collapse as crates/lur_world/src/mesh/decimate.rs: face planes
     weighted by the square root of their area, colour boundaries held by
     planes along them, the merged point solved with a plane that keeps the
     volume and a slight pull to the middle of the edge, collapses that leave

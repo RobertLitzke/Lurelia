@@ -94,10 +94,10 @@
     },
     {
      "at": [
-      1460,
-      1500
+      1330,
+      1580
      ],
-     "radius": 330,
+     "radius": 280,
      "height": -30,
      "stretch": [
       120,
@@ -316,7 +316,7 @@
     ],
     [
      1546,
-     1500
+     1530
     ],
     [
      1546,
@@ -340,7 +340,7 @@
     ],
     [
      1546,
-     1500
+     1530
     ],
     [
      1546,
@@ -359,8 +359,12 @@
   {
    "year": -40000000,
    "event": "escarpment",
-   "cause": "the Steps coming on from Saurischia, front face: the lower of the two, swinging south out of the high country in the north-east and dying out toward the sea in the south-east",
+   "cause": "the Steps coming on from Saurischia, front face: the lower of the two, swinging south out of the high country in the north-east and dying out in the south-east above the salt marsh, where the high country runs on to the edge",
    "path": [
+    [
+     1480,
+     1385
+    ],
     [
      1430,
      1300
@@ -672,7 +676,10 @@
    "cause": "the Lessa, out of Cascade Mere in Saurischia, south down the foot of the Steps past Maplebridge and the farms to the estuary",
    "name": "lessa_river",
    "path": [
-    "lessa_source",
+    [
+     1106,
+     2
+    ],
     "lessa_1",
     "lessa_2",
     "lessa_3",
@@ -2457,8 +2464,8 @@
    "event": "subside",
    "cause": "the delta: the lower Lessa's mouth settling as the sea rose, a mile of reed marsh, pools and hummocks with the river split among it",
    "at": [
-    1180,
-    1470
+    1125,
+    1472
    ],
    "radius": 300,
    "level": [
@@ -2468,7 +2475,7 @@
    "grain": 40,
    "edge": 120,
    "ragged": 0.3,
-   "stretch": 1.6,
+   "stretch": 1.42,
    "bearing": 95,
    "islands": 0.55,
    "island_size": 18,
@@ -4720,11 +4727,11 @@
     ],
     [
      1440,
-     1400
+     1430
     ],
     [
      1550,
-     1420
+     1470
     ],
     [
      1550,
@@ -5632,6 +5639,20 @@
    "radius": 4.4,
    "lining": "lumen_moss",
    "poi": "the glowing gallery"
+  },
+  {
+   "year": 1106,
+   "event": "place",
+   "cause": "the keepers' hide beside the largest skylight, where they watch the dusk exodus",
+   "structure": "exodus_hide",
+   "at": [
+    562,
+    200
+   ],
+   "face": [
+    581,
+    203
+   ]
   },
   {
    "year": 1190,
@@ -6569,6 +6590,28 @@
    "poi": "the Hollow Titans"
   },
   {
+   "year": 1230,
+   "event": "place",
+   "cause": "the horse herders' felt tents by the north pan, where the herds come to drink",
+   "structure": "herders_ger",
+   "at": [
+    360,
+    880
+   ],
+   "bearing": 20
+  },
+  {
+   "year": 1230,
+   "event": "place",
+   "cause": "a second herders' felt tent in the camp",
+   "structure": "herders_ger",
+   "at": [
+    378,
+    894
+   ],
+   "bearing": 340
+  },
+  {
    "year": 1250,
    "event": "town",
    "cause": "KITEHOLD: the wind town on the Kite, low houses of stone and timber round a flagged plaza, wind towers over the roofs, mills on the rim",
@@ -6840,6 +6883,40 @@
     1.5,
     2.6
    ]
+  },
+  {
+   "year": 1272,
+   "event": "place",
+   "cause": "a terrace on the rim where the kites are flown, with the town's big reel",
+   "structure": "kite_terrace",
+   "at": [
+    640,
+    952
+   ],
+   "bearing": 0,
+   "poi": "the kite terrace"
+  },
+  {
+   "year": 1273,
+   "event": "place",
+   "cause": "a wall on the rim hung with the kites that were flown for the dead",
+   "structure": "kite_memorial_wall",
+   "at": [
+    690,
+    1000
+   ],
+   "bearing": 90
+  },
+  {
+   "year": 1280,
+   "event": "place",
+   "cause": "the kite makers' dye yard at the foot of the Kite, by the road west",
+   "structure": "dye_vat_yard",
+   "at": [
+    520,
+    1150
+   ],
+   "bearing": 0
   },
   {
    "year": 1300,
@@ -7413,6 +7490,17 @@
    "radius": 45
   },
   {
+   "year": 1380,
+   "event": "place",
+   "cause": "a shrine in the root of one of the Hollow Titans, off the road",
+   "structure": "titan_root_shrine",
+   "at": [
+    1362,
+    612
+   ],
+   "bearing": 270
+  },
+  {
    "year": 1370,
    "event": "area",
    "cause": "what the country calls it",
@@ -7429,7 +7517,11 @@
     ],
     [
      1536,
-     1300
+     1470
+    ],
+    [
+     1480,
+     1420
     ],
     [
      1400,
@@ -7529,6 +7621,17 @@
     ]
    ],
    "kit": "dry_stone_wall"
+  },
+  {
+   "year": 1395,
+   "event": "place",
+   "cause": "a stile over the field wall where people climb to look down at the river",
+   "structure": "gorge_stile",
+   "at": [
+    1025,
+    500
+   ],
+   "bearing": 90
   },
   {
    "year": 1400,
@@ -8466,6 +8569,28 @@
    }
   },
   {
+   "year": 1455,
+   "event": "place",
+   "cause": "the flax yard of the farms: retting pool, stooks and scutching shed",
+   "structure": "flax_retting_yard",
+   "at": [
+    850,
+    780
+   ],
+   "bearing": 0
+  },
+  {
+   "year": 1490,
+   "event": "place",
+   "cause": "a refuge hut off the cloud forest road, for the climb in the mist",
+   "structure": "cloudroad_hut",
+   "at": [
+    1352,
+    910
+   ],
+   "bearing": 90
+  },
+  {
    "year": 1500,
    "event": "place",
    "cause": "the weather observatory on the moor, kept by Kitehold for the wind",
@@ -8567,6 +8692,17 @@
     0.34
    ],
    "below": 0.2
+  },
+  {
+   "year": 1510,
+   "event": "place",
+   "cause": "a funnel trap on the moor where herders drive vicuna into a pen",
+   "structure": "chaku_funnel",
+   "at": [
+    1535,
+    800
+   ],
+   "bearing": 270
   },
   {
    "year": 1520,

@@ -1,9 +1,10 @@
-//! The EDIT page drawn as a form down the right of the screen (src/form.rs),
+//! The EDIT page drawn as a form down the right of the screen (lur_ui/src/form.rs),
 //! the entry's head pinned at the top and its buttons at the foot.
 
-use crate::form::{self, Form, Row, Side};
+use crate::form::{self, Form, Side};
 use crate::menu::Menu;
-use crate::render::hud::Hud;
+use crate::menu::Row;
+use lur_ui::hud::Hud;
 
 /// Draw the panel. `rows` is `Editor::rows()`; `title` and `foot` the lines
 /// over and under it.

@@ -5,12 +5,12 @@ use crate::cli::Args;
 use crate::game::{Actions, Game};
 use crate::menu::{self, Menu, Place, Prefs, Slides};
 use crate::player::MoveInput;
-use crate::render::hud::Hud;
 use crate::render::Renderer;
 use crate::tools::bench::Bench;
 use crate::{game, new_game, render::Gpu, ride, screenshot, show_world};
 use crate::{render, worldload};
 use glam::Vec3;
+use lur_ui::hud::Hud;
 use std::time::{Duration, Instant};
 
 /// Ride for a few seconds before a headless screenshot, printing what happens.
@@ -62,6 +62,11 @@ pub fn ride_demo(game: &mut Game, renderer: &mut Renderer, kind: &str, args: &Ar
     // Vertical jolt while on the ground: RMS of the change in vertical speed
     // per tick, m/s per tick (how bumpy the ride is).
     let (mut ys, mut jolts) = (Vec::new(), Vec::new());
+    // RIDE_REALTIME=1: hold each tick to its real 1/60 s, streaming in the
+    // spare time, so what is loaded and drawn at the end is what a player
+    // at that point would have (a free-running ride outruns the streamer).
+    let realtime = std::env::var_os("RIDE_REALTIME").is_some();
+    let ride_t0 = Instant::now();
     for i in 0..ticks {
         // Z gets the rope out, Z again throws it.
         let mut inp = MoveInput {
@@ -88,8 +93,30 @@ pub fn ride_demo(game: &mut Game, renderer: &mut Renderer, kind: &str, args: &Ar
                 game.stream(&mut renderer.terrain, Duration::from_millis(20));
                 std::thread::sleep(Duration::from_millis(1));
             }
+            if let Some(c) = game.ride.car().filter(|c| !c.ground_loaded(&game.store)) {
+                let p = c.pos();
+                let v = c.b.vel;
+                eprintln!("KART_WAIT: ground never loaded at {p:?}, vel {v:?}");
+            }
         }
         game.tick(game::STEP, &inp, &mut actions);
+        // KART_ORBIT=S: the camera that circles the car after a race's
+        // finish, S seconds round, for a look at the kart from any side.
+        if i == ticks - 1 {
+            if let Some(t) = std::env::var("KART_ORBIT").ok().and_then(|v| v.parse::<f32>().ok()) {
+                game.ride.orbit = Some((t, t));
+            }
+            // KART_LOOK=DEG,DIST,UP[,AIM]: a fixed camera on the car, aimed
+            // AIM metres over it (default 0.25, its middle; a kart driver's
+            // head is about 1.0), from DEG round from its front (positive to
+            // its left), DIST out and UP over the point aimed at.
+            let look: Vec<f32> = std::env::var("KART_LOOK").unwrap_or_default().split(',').filter_map(|v| v.trim().parse().ok()).collect();
+            match look[..] {
+                [deg, dist, up] => game.ride.showcase = Some([deg, dist, up, 0.25]),
+                [deg, dist, up, aim] => game.ride.showcase = Some([deg, dist, up, aim]),
+                _ => {}
+            }
+        }
         if kind == "race" {
             if let Some(rc) = game.activity.as_mut().and_then(|a| a.race_mut()) {
                 if i == 0 {
@@ -99,9 +126,13 @@ pub fn ride_demo(game: &mut Game, renderer: &mut Renderer, kind: &str, args: &Ar
                     println!("race {}", rc.status());
                 }
                 // Everyone home: each kart's finish, for a lineup of brains
-                // (race/brain.rs), and the run is over.
-                if rc.all_home() {
+                // (race/brain.rs), and the run is over; with RACE_LINGER
+                // set it runs on to --ride-secs, for a shot of the finish.
+                if rc.all_home() && std::env::var_os("RACE_LINGER").is_none() {
                     for line in rc.result_lines() {
+                        println!("{line}");
+                    }
+                    for line in rc.stats_lines() {
                         println!("{line}");
                     }
                     break;
@@ -109,10 +140,26 @@ pub fn ride_demo(game: &mut Game, renderer: &mut Renderer, kind: &str, args: &Ar
             }
         }
         game.stream(&mut renderer.terrain, Duration::from_millis(3));
+        if realtime {
+            let due = ride_t0 + Duration::from_secs_f32((i + 1) as f32 * game::STEP);
+            while Instant::now() < due {
+                game.stream(&mut renderer.terrain, Duration::from_millis(2));
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
         ys.push(game.player.pos.y);
         if ys.len() >= 3 && game.player.body.on_ground && i > 30 {
             let n = ys.len();
-            jolts.push((ys[n - 1] - 2.0 * ys[n - 2] + ys[n - 3]) / game::STEP);
+            let j = (ys[n - 1] - 2.0 * ys[n - 2] + ys[n - 3]) / game::STEP;
+            jolts.push(j);
+            // RIDE_JOLTS=M: every jolt over M m/s per tick, with where it was,
+            // to find the bumps in a road.
+            if let Some(m) = std::env::var("RIDE_JOLTS").ok().and_then(|v| v.parse::<f32>().ok()) {
+                if j.abs() > m {
+                    let p = game.player.pos;
+                    println!("jolt {j:+.3} at {:6.1} {:5.2} {:6.1}", p.x, p.y, p.z);
+                }
+            }
         }
         if i % 60 == 0 {
             let p = &game.player;
@@ -207,7 +254,13 @@ pub fn run_headless(args: Args) {
     let mut hud = Hud::default();
     let mut input = MoveInput::default();
     let mut actions = Actions::default();
-    let mut bench = if args.bench { Some(Bench::new(game.player.pos + Vec3::Y * 2.0, args.bench_route)) } else { None };
+    let mut bench = if args.bench {
+        let mut b = Bench::new(game.player.pos + Vec3::Y * 2.0, args.bench_route);
+        b.prepare(&game);
+        Some(b)
+    } else {
+        None
+    };
 
     // Load until the streamer has nothing left to do for this view. The benchmark
     // loads its starting view the same way, then flies with streaming live.
@@ -224,7 +277,7 @@ pub fn run_headless(args: Args) {
             if first_walkable.is_none() && game.spawned {
                 first_walkable = Some(t_load.elapsed().as_secs_f32());
             }
-            if game.streamer.idle() && t_load.elapsed().as_millis() > 100 {
+            if game.streamer.idle() && !game.rings_reading() && t_load.elapsed().as_millis() > 100 {
                 break;
             }
             if t_load.elapsed().as_secs_f32() > args.wait {
@@ -246,12 +299,12 @@ pub fn run_headless(args: Args) {
         // lens with nothing but wall behind it, and the body under it
         // cannot settle, duck or fall during the frames that follow.
         let yaw = game.player.yaw;
-        let rows = crate::combat::sheet::rows(game.library(), args.kit.as_deref(), &args.sheet_guns);
-        let eye = crate::combat::sheet::place(&game.store, game.eye(1.0), yaw, &rows);
+        let rows = crate::tools::gun_sheet::rows(game.library(), args.kit.as_deref(), &args.sheet_guns);
+        let eye = crate::tools::gun_sheet::place(&game.store, game.eye(1.0), yaw, &rows);
         game.set_camera(eye, yaw, 0.0, true);
         let eye = game.eye(1.0);
         let base = game.weapon_models;
-        let sheet = crate::combat::sheet::spawn(&mut game.ents, &rows, base, eye, yaw);
+        let sheet = crate::tools::gun_sheet::spawn(&mut game.ents, &rows, base, eye, yaw);
         sheet.lines().iter().for_each(|l| println!("{l}"));
         gun_sheet = Some(sheet);
     }
@@ -263,9 +316,17 @@ pub fn run_headless(args: Args) {
         let guns: Vec<usize> = args
             .sheet_guns
             .iter()
-            .filter_map(|n| game.library().and_then(|l| l.weapons.iter().find(|w| w.name == *n)).and_then(|w| crate::combat::viewmodel::shape_of(&w.view)))
+            .filter_map(|n| {
+                game.library()
+                    .and_then(|l| l.weapons.iter().find(|w| w.name == *n))
+                    .and_then(|w| crate::combat::viewmodel::shape_of(&w.view))
+            })
             .collect();
-        let sheet = if args.zombie_sheet { crate::brain::sheet::spawn_zombies(&av, eye, yaw) } else { crate::brain::sheet::spawn(&av, eye, yaw, &guns) };
+        let sheet = if args.zombie_sheet {
+            crate::tools::bot_sheet::spawn_zombies(&av, eye, yaw)
+        } else {
+            crate::tools::bot_sheet::spawn(&av, eye, yaw, &guns)
+        };
         sheet.lines().iter().for_each(|l| println!("{l}"));
         let mut out = Vec::new();
         sheet.instances(&av, game.weapon_models, &game.models, &mut out);
@@ -479,10 +540,20 @@ pub fn run_headless(args: Args) {
         game.clock_running = std::env::var_os("VG_CLOCK_RUN").is_some();
     }
     if let Some(w) = args.weather.as_deref() {
+        // `rain:0.3` holds the sky that far through the change from sun.
+        let (w, part) = match w.split_once(':') {
+            Some((k, t)) => (k, t.parse::<f32>().ok()),
+            None => (w, None),
+        };
         match crate::world::weather::Kind::parse(w) {
             // A headless shot has no time to crossfade, so the kind is
             // arrived at rather than set and drifted into.
-            Some(k) => game.weather = crate::world::weather::Weather::new(k, Default::default(), 0, false),
+            Some(k) => {
+                game.weather = match part {
+                    Some(t) => crate::world::weather::Weather::partway(crate::world::weather::Kind::Sun, k, t),
+                    None => crate::world::weather::Weather::new(k, Default::default(), 0, false),
+                }
+            }
             None => {
                 eprintln!("--weather: no such weather as {w}");
                 std::process::exit(1);
@@ -558,8 +629,8 @@ pub fn run_headless(args: Args) {
         edits_done += 1;
     }
 
-    let frames = if bench.is_some() {
-        60 * 30
+    let frames = if let Some(b) = &bench {
+        (b.duration * 60.0) as u32
     } else if let Some(t) = args.tour {
         (t * 60.0) as u32
     } else {
@@ -569,6 +640,16 @@ pub fn run_headless(args: Args) {
         game.ents.met = Some(Default::default());
     }
     let mut tour_t = 0.0f32;
+    // The overhead map (game/map.rs) in the shot; VG_MAP_VIEW=x,z,zoom
+    // puts its view's middle at atlas metres x, z, that far in.
+    if args.world_map {
+        game.map_toggle();
+        let v: Vec<f32> = std::env::var("VG_MAP_VIEW").ok().map_or(Vec::new(), |v| v.split(',').filter_map(|x| x.trim().parse().ok()).collect());
+        if v.len() == 3 {
+            game.world_map.centre = Some(glam::Vec2::new(v[0], v[1]));
+            game.world_map.zoom = v[2];
+        }
+    }
     // The animal debug view (game/eco.rs): the map in the shot, a pinned
     // animal, and a JSON line of every animal now and then.
     if let Some(l) = args.eco_map.as_deref() {
@@ -614,6 +695,10 @@ pub fn run_headless(args: Args) {
     let mut home: Option<(Vec3, f32, f32)> = None;
     let mut frame_times = Vec::new();
     let mut last = FrameTiming::default();
+    // Sums over every frame of what was sent to draw (VOXEL_DRAW_KINDS=1).
+    let mut kind_sum = [[0u64; crate::stream::KINDS]; render::BANDS.len()];
+    let mut sprite_sum = [[0u64; 5]; render::BANDS.len()];
+    let (mut quads_sum, mut sprites_sum) = (0u64, 0u64);
     let mut parts = [0.0f32; 4];
     let mut parts_max = [0.0f32; 4];
     for frame in 0..frames {
@@ -798,7 +883,24 @@ pub fn run_headless(args: Args) {
         if let Some(img) = game.take_map_image() {
             renderer.upload_map(&img);
         }
-        let stats = {
+        let stats = if game.seats() > 1 {
+            // --seats: each seat's view in its part of the frame, with its
+            // own HUD when there is one.
+            let mut first = None;
+            for (i, r) in game.seat_views(w, h).into_iter().enumerate() {
+                game.swap_seat(i);
+                let mut seat_hud = lur_ui::hud::Hud::default();
+                if args.hud {
+                    game.build_hud(&mut seat_hud, r[2] as f32, r[3] as f32);
+                }
+                let aspect = r[2] as f32 / r[3].max(1) as f32;
+                game.prepare_frame(aspect);
+                let params = game.frame_params(aspect);
+                first.get_or_insert(renderer.render_view(i, r, &game.streamer, &params, &seat_hud, &view));
+                game.swap_seat(i);
+            }
+            first.unwrap_or_default()
+        } else {
             let aspect = w as f32 / h as f32;
             game.prepare_frame(aspect);
             let params = game.frame_params(aspect);
@@ -846,6 +948,16 @@ pub fn run_headless(args: Args) {
             }
             b.max_queue = b.max_queue.max(st.queued + st.busy);
         }
+        for b in 0..render::BANDS.len() {
+            for k in 0..crate::stream::KINDS {
+                kind_sum[b][k] += stats.kind_quads[b][k];
+            }
+            for k in 0..5 {
+                sprite_sum[b][k] += stats.band_sprites[b][k];
+            }
+        }
+        quads_sum += stats.quads;
+        sprites_sum += stats.sprites;
         last = FrameTiming { stats };
     }
     // VG_SAVE_HERDS=1: write the world's herds (creatures/roster.rs) to the
@@ -856,6 +968,14 @@ pub fn run_headless(args: Args) {
             Ok(n) => eprintln!("herds: {n} written"),
             Err(e) => eprintln!("herds: could not write: {e}"),
         }
+    }
+    // VG_SAVE=1: save the whole game (edits, progress, herds) to the save
+    // folder at the end, as quitting would, to test saves. Use it with
+    // --save naming a test folder, never the player's own.
+    if std::env::var_os("VG_SAVE").is_some() {
+        game.persist = true;
+        game.save();
+        eprintln!("saved to the save folder");
     }
 
     if args.screenshot_mode {
@@ -879,10 +999,10 @@ pub fn run_headless(args: Args) {
     let p = game.player.pos;
     let memory = {
         let (data, uniform) = game.store.census();
-        let w = game.generator().world.as_ref();
-        let fields = w.map_or(0, |w| w.f.bytes());
-        let trees = w.map_or(0, |w| w.tree_bytes());
-        serde_json::json!({ "voxel_chunks_full": data, "voxel_chunks_uniform": uniform, "voxel_mb": data as f64 * 32768.0 / 1048576.0, "fields_mb": fields as f64 / 1048576.0, "trees_mb": trees as f64 / 1048576.0 })
+        let worlds = game.generator().worlds();
+        let fields: usize = worlds.iter().map(|(w, _)| w.f.bytes()).sum();
+        let trees: usize = worlds.iter().map(|(w, _)| w.tree_bytes()).sum();
+        serde_json::json!({ "voxel_chunks_full": data, "voxel_chunks_uniform": uniform, "voxel_mb": (data * 32768 * std::mem::size_of::<crate::world::material::Mat>()) as f64 / 1048576.0, "fields_mb": fields as f64 / 1048576.0, "trees_mb": trees as f64 / 1048576.0 })
     };
     let mut report = serde_json::json!({
         "gpu": gpu.describe(),
@@ -923,26 +1043,72 @@ pub fn run_headless(args: Args) {
         "split_avg_ms": { "tick": parts[0] / frames.max(1) as f32, "stream": parts[1] / frames.max(1) as f32, "render_submit": parts[2] / frames.max(1) as f32, "gpu_wait": parts[3] / frames.max(1) as f32 },
         "split_max_ms": { "tick": parts_max[0], "stream": parts_max[1], "render_submit": parts_max[2], "gpu_wait": parts_max[3] },
     });
+    report["quads_per_lod"] = serde_json::json!(st.quads_lod);
     report["memory"] = memory;
     {
         use std::sync::atomic::Ordering::Relaxed;
         let per = |n: &std::sync::atomic::AtomicU64| if st.gen_jobs > 0 { n.load(Relaxed) as f64 / 1e6 / st.gen_jobs as f64 } else { 0.0 };
         let (g, w, m) = (&crate::world::gen::GEN_NANOS, &crate::stream::WORK_NANOS, &crate::mesh::MESH_NANOS);
         report["gen_stage_ms"] = serde_json::json!({
-            "samples": per(&g[0]), "tree_lookup": per(&g[1]), "fill": per(&g[2]), "tree_drawing": per(&g[3]),
-            "tubes": per(&w[0]), "mesh": per(&w[1]), "scatter": per(&w[2]), "copy": per(&w[3]),
+            "samples": per(&g[0]), "tree_lookup": per(&g[1]), "fill": per(&g[2]), "fill_towers": per(&g[4]), "tree_drawing": per(&g[3]),
+            "tubes": per(&w[0]), "mesh": per(&w[1]), "scatter": per(&w[2]), "copy": per(&w[3]), "threads": per(&w[4]),
             "mesh_parts": {
-                "lean": per(&m[0]), "corners": per(&m[1]), "faces": per(&m[2]), "leaf_blocks": per(&m[3]), "regroup": per(&m[4]),
+                "lean": per(&m[0]), "corners": per(&m[1]), "faces": per(&m[2]), "leaf_blocks": per(&m[3]), "regroup": per(&m[4]), "prep": per(&m[5]),
             },
         });
     }
     // Outside json!: one more key there passes its recursion limit.
     report["drawlist_ms"] = serde_json::json!(last.stats.drawlist_ms);
     report["sprites_drawn"] = last.stats.sprites.into();
+    {
+        // Averages a frame over the run, which on a bench route moves.
+        let f = frame_times.len().max(1) as f64;
+        report["quads_drawn_avg"] = (quads_sum as f64 / f).round().into();
+        report["sprites_drawn_avg"] = (sprites_sum as f64 / f).round().into();
+        if render::draw_kinds() {
+            let mut bands = serde_json::Map::new();
+            for (b, &end) in render::BANDS.iter().enumerate() {
+                let name = if end.is_finite() { format!("to_{end:.0}m") } else { "beyond".to_string() };
+                let q = kind_sum[b].map(|n| (n as f64 / f).round());
+                let s = sprite_sum[b].map(|n| (n as f64 / f).round());
+                bands.insert(
+                    name,
+                    serde_json::json!({
+                        "quads": { "crown": q[crate::stream::KIND_CROWN], "stem": q[crate::stream::KIND_STEM], "ground": q[crate::stream::KIND_GROUND] },
+                        "sprites": { "fill": s[0], "grass": s[1], "leaves_and_rest": s[2], "stalks": s[3], "far_cover": s[4] },
+                    }),
+                );
+            }
+            report["drawn_by_band"] = bands.into();
+            report["stem_materials_uploaded"] = serde_json::json!(render::kind_materials(crate::stream::KIND_STEM, 12));
+            report["ground_materials_uploaded"] = serde_json::json!(render::kind_materials(crate::stream::KIND_GROUND, 12));
+        }
+        report["exp"] = crate::render::exp::summary().into();
+        let times = renderer.gpu_run_times();
+        if !times.is_empty() {
+            let mut m = serde_json::Map::new();
+            for (n, ms) in &times {
+                m.insert(n.to_string(), ((ms * 1000.0).round() / 1000.0).into());
+            }
+            m.insert("total".into(), ((times.iter().map(|t| t.1).sum::<f64>() * 1000.0).round() / 1000.0).into());
+            report["gpu_ms_avg"] = m.into();
+        }
+        let px = (w as f64) * (h as f64);
+        let mut c = serde_json::Map::new();
+        for (n, v) in renderer.gpu_run_counts() {
+            c.insert(
+                n.to_string(),
+                serde_json::json!({ "vertex_runs": v[0].round(), "triangles_in": v[1].round(), "triangles_drawn": v[2].round(), "pixel_runs": v[3].round(), "pixel_runs_per_screen_pixel": (v[3] / px * 100.0).round() / 100.0 }),
+            );
+        }
+        if !c.is_empty() {
+            report["gpu_counts_avg"] = c.into();
+        }
+    }
     report["entities_drawn"] = last.stats.entities.into();
     report["entity_quads"] = last.stats.entity_quads.into();
     // How the match went, when one was being played: the one way to see
-    // from outside whether the bots actually fought (src/shooter).
+    // from outside whether the bots actually fought (shooter/).
     if let Some(sh) = game.activity.as_ref().and_then(|a| a.shooter()) {
         report["shooter"] = serde_json::json!({
             "nav_nodes": sh.nav().len(),
@@ -955,12 +1121,12 @@ pub fn run_headless(args: Args) {
         });
     }
     // Where every platform ended up, how far it travelled and how often it
-    // was called: whether a lift worked (src/platforms.rs).
+    // was called: whether a lift worked (platforms.rs).
     if !game.parts.platforms.is_empty() {
         report["platforms"] = game.parts.platforms.report();
     }
     // And every teleporter and jump pad, with how often it was used: one
-    // nobody can reach looks exactly like one that works (src/portals.rs).
+    // nobody can reach looks exactly like one that works (portals.rs).
     if !game.parts.portals.is_empty() {
         report["portals"] = game.parts.portals.report();
     }
@@ -1093,7 +1259,7 @@ fn menu_shot(gpu: &Gpu, target: &wgpu::Texture, view: &wgpu::TextureView, format
     let world = worldload::selected();
     // The loading and launch screens show the world on the line; the rest
     // show every world's pictures (src/main.rs `show_pictures`).
-    let one = matches!(which, "loading" | "launch" | "launch-open");
+    let one = matches!(which, "loading" | "launch" | "launch-open" | "world-page" | "arena-page");
     let pics = if one { menu::picture_paths(Some(&world)) } else { menu::picture_paths(None) };
     println!("{} pictures", pics.len());
     let mut slides = Slides::new(pics, 1);
@@ -1141,45 +1307,142 @@ fn menu_shot(gpu: &Gpu, target: &wgpu::Texture, view: &wgpu::TextureView, format
         // board: what `--show-menu` is for everywhere else in this match.
         "scoreboard" => {
             use crate::brain::Score;
-            let board: Vec<(String, Score)> = [("DROSSEL", 15, 9), ("YOU", 12, 11), ("KILN", 7, 14), ("TUYERE", 4, 16)]
-                .iter()
-                .map(|(n, k, d)| {
-                    (
-                        n.to_string(),
-                        Score {
-                            kills: *k,
-                            deaths: *d,
-                            ..Default::default()
-                        },
-                    )
-                })
-                .collect();
+            // With enough of a match behind each row for the awards.
+            let board: Vec<(String, Score)> = [
+                ("DROSSEL", 15, 9, 1840.0, 140, 61, 6, 2),
+                ("YOU", 12, 11, 1610.0, 90, 52, 4, 5),
+                ("KILN", 7, 14, 980.0, 120, 38, 3, 1),
+                ("TUYERE", 4, 16, 620.0, 70, 22, 2, 0),
+            ]
+            .iter()
+            .map(|(n, k, d, dealt, shots, hits, run, heads)| {
+                (
+                    n.to_string(),
+                    Score {
+                        kills: *k,
+                        deaths: *d,
+                        dealt: *dealt,
+                        shots: *shots,
+                        hits: *hits,
+                        best_run: *run,
+                        heads: *heads,
+                        ..Default::default()
+                    },
+                )
+            })
+            .collect();
             let mut round = crate::shooter::round::Round::new(15);
             round.after_kill(1, 0, &board);
             round.draw(&mut hud, &Default::default(), wf, hf, menu::scale(hf));
         }
-        // The race's screens (racemenu.rs), on the world on the line.
-        "race-courses" | "race-karts" | "race" => {
+        // A made-up arena cup after its second round, and finished.
+        "cup-table" | "cup-final" => {
+            use crate::cup::{Cup, Stop};
+            let stops = ["porch", "transmission", "slagdeck"].map(|w| Stop::at(w, &crate::menu::world_title(w))).to_vec();
+            let mut c = Cup::of("foundry", "FOUNDRY CUP", stops);
+            let names = |v: [&str; 4]| v.map(String::from).to_vec();
+            c.score_names(&names(["KILN", "YOU", "DROSSEL", "TUYERE"]));
+            let before = c.points.clone();
+            c = c.next();
+            c.score_names(&names(["YOU", "DROSSEL", "KILN", "TUYERE"]));
+            let s = menu::scale(hf);
+            if which == "cup-final" {
+                c = c.next();
+                c.score_names(&names(["YOU", "KILN", "TUYERE", "DROSSEL"]));
+                crate::shooter::series::draw_final(&mut hud, &c, true, wf, hf, s);
+            } else {
+                crate::shooter::series::draw_standings(&mut hud, &c, &before, wf, hf, s);
+            }
+        }
+        // PLAY's cards, the explore grid and a world's page.
+        "play" => crate::playmenu::draw(&mut hud, &mut m, wf, hf),
+        // `explore-bare`: the grid as it first opens, before any picture has
+        // come in.
+        "explore" | "explore-bare" | "world-page" | "arena" | "arena-page" => {
+            let arena = which.starts_with("arena");
+            let way = if arena { crate::playmenu::Way::Arena } else { crate::playmenu::Way::Explore };
+            let mut thumbs = crate::thumbs::Thumbs::default();
+            if which != "explore-bare" {
+                thumbs.want(&crate::worldmenu::worlds(way));
+                thumbs.wait(&renderer);
+            }
             let mut l = crate::launch::Launch::default();
-            crate::racemenu::set_course(&mut l, &world);
+            l.set_world(&world);
+            l.set_game(&crate::worldmenu::game_for(way, &world, ""));
+            if which == "explore" || which == "explore-bare" || which == "arena" {
+                m.at = crate::worldmenu::card_of(way, &world);
+                let n = crate::worldmenu::items(way).len();
+                crate::worldmenu::reveal(&mut m, n, &crate::worldmenu::grid(wf, hf));
+                let trophies = crate::cup::Trophies::load(&args.save_dir);
+                crate::worldmenu::draw_grid(&mut hud, &mut m, way, &thumbs, &trophies, wf, hf)
+            } else {
+                m.at = crate::worldmenu::page_items(&l).iter().position(|i| i.choice == menu::Choice::Start).unwrap_or(0);
+                crate::worldmenu::draw_page(&mut hud, &mut m, &l, way, &thumbs, wf, hf)
+            }
+        }
+        "kart" => {
             let recs = crate::race::records::Records::load(&args.save_dir);
-            m.at = crate::racemenu::courses().iter().position(|c| c.world == l.world).unwrap_or(0);
+            let trophies = crate::race::records::Trophies::load(&args.save_dir);
+            let trials = crate::racemenu::TrialBests::load(&args.save_dir);
+            crate::racemenu::draw_events(&mut hud, &mut m, &trophies, &recs, &trials, wf, hf)
+        }
+        // The race's screens (racemenu.rs), on the world on the line: a
+        // single race's, a trial's ("trial-courses", "trial") and a cup's
+        // ("cups", "cup-class", on the first cup).
+        "race-courses" | "race-drivers" | "race-karts" | "race" | "trial-courses" | "trial" | "cups" | "cup-class" => {
+            use crate::racemenu::Event;
+            let event = match which {
+                "trial-courses" | "trial" => Event::Trial,
+                "cups" | "cup-class" => Event::Cup,
+                _ => Event::Race,
+            };
+            let cup = crate::racemenu::cups().first();
+            let mut l = crate::launch::Launch::default();
+            let course = match (event, cup) {
+                (Event::Cup, Some(c)) => c.built().first().map(|c| c.world.clone()).unwrap_or(world.clone()),
+                _ => world.clone(),
+            };
+            crate::racemenu::set_course(&mut l, &course, event);
+            let recs = crate::race::records::Records::load(&args.save_dir);
+            let trophies = crate::race::records::Trophies::load(&args.save_dir);
+            let trials = crate::racemenu::TrialBests::load(&args.save_dir);
+            m.at = match event {
+                Event::Cup => 0,
+                _ => crate::racemenu::courses().iter().position(|c| c.world == l.world).unwrap_or(0),
+            };
             match which {
-                "race-courses" => {
+                "race-courses" | "trial-courses" | "cups" => {
                     let pick = m.at;
-                    crate::racemenu::draw_courses(&mut hud, &mut m, &recs, None, pick, &crate::racemenu::summary(&l), wf, hf)
+                    let summary = match (event, cup) {
+                        (Event::Cup, Some(c)) => crate::racemenu::cup_summary(&l, c),
+                        _ => crate::racemenu::summary(&l),
+                    };
+                    crate::racemenu::draw_first(&mut hud, &mut m, event, &recs, &trophies, &trials, None, pick, &summary, wf, hf)
                 }
-                "race-karts" => {
+                "race-drivers" | "race-karts" => {
+                    let mut thumbs = crate::thumbs::Thumbs::default();
+                    thumbs.want_files(&crate::racemenu::step_pictures(
+                        if which == "race-drivers" { crate::racemenu::STEP_DRIVER } else { crate::racemenu::STEP_KART },
+                        crate::racemenu::driver_build(&l),
+                    ));
+                    thumbs.wait(&renderer);
                     m.at = 1;
-                    crate::racemenu::draw_karts(&mut hud, &mut m, wf, hf)
+                    if which == "race-drivers" {
+                        crate::racemenu::draw_drivers(&mut hud, &mut m, event, &thumbs, wf, hf)
+                    } else {
+                        crate::racemenu::draw_karts(&mut hud, &mut m, event, &l, &thumbs, wf, hf)
+                    }
                 }
                 _ => {
-                    m.at = crate::racemenu::race_items(&l).iter().position(|i| i.choice == menu::Choice::Start).unwrap_or(0);
-                    let img = crate::racemenu::track_picture(&world).and_then(|p| menu::load_picture_at(&p, crate::render::hud::IMAGE_PX, crate::render::hud::IMAGE_PX));
+                    m.at = crate::racemenu::race_items(&l, event).iter().position(|i| i.choice == menu::Choice::Start).unwrap_or(0);
+                    let img = (event != Event::Cup)
+                        .then(|| crate::racemenu::track_picture(&world))
+                        .flatten()
+                        .and_then(|p| menu::load_picture_at(&p, lur_ui::hud::IMAGE_PX, lur_ui::hud::IMAGE_PX));
                     if let Some(img) = &img {
                         renderer.upload_map(img);
                     }
-                    crate::racemenu::draw_race(&mut hud, &mut m, &l, &recs, img.is_some(), wf, hf)
+                    crate::racemenu::draw_race(&mut hud, &mut m, &l, event, cup, &recs, &trophies, &trials, img.is_some(), wf, hf)
                 }
             }
         }

@@ -1,0 +1,18 @@
+{
+  "name": "edelweiss",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Edelweiss: woolly white stars on dry stony turf and ledges, never many together. A crust plant inlaid flush in level ground: a patch of the top voxel, no height. Its density is patches a square metre.",
+  "form": "crust",
+  "height": [0.0, 0.0],
+  "trunk_radius": [0.0, 0.0],
+  "crown_radius": [0.2, 0.35],
+  "bark": "edelweiss",
+  "leaf": "edelweiss",
+  "max_slope": 0.7,
+  "affords": ["nectar"],
+  "site": {"soil": [0.6, 1.0], "wet": [0.0, 0.45], "sun": [0.45, 1.0], "exposure": [0.45, 1.0]},
+  "crust": "patch",
+  "hosts": ["ground"],
+  "shaded": false
+}

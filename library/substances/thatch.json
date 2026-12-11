@@ -1,0 +1,9 @@
+{
+  "name": "thatch",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Thatch, straw and reed bundles.",
+  "hardness": 0.7,
+  "weathering": 1.4,
+  "match": ["thatch", "straw", "reed"]
+}

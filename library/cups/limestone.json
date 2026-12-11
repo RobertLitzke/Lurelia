@@ -1,0 +1,13 @@
+{
+  "name": "limestone",
+  "version": 1,
+  "title": "LIMESTONE CUP",
+  "notes": "The third cup: stacked roads, slick ground and two-lap courses.",
+  "order": 3,
+  "courses": [
+    "thornpan_delta",
+    "saltmirror_array",
+    "bonebight_bay",
+    "kaldvik_fjord"
+  ]
+}

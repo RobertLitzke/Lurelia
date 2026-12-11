@@ -18,7 +18,7 @@
   ],
   "creek_out": [
    0,
-   994
+   1002
   ],
   "landing": [
    722,
@@ -111,11 +111,11 @@
     },
     {
      "at": [
-      1660,
-      -60
+      1600,
+      -40
      ],
      "radius": 200,
-     "height": 36,
+     "height": 140,
      "stretch": [
       20,
       1.4
@@ -2140,6 +2140,27 @@
    "poi": "the ermida"
   },
   {
+   "year": 1869,
+   "event": "seat",
+   "cause": "a flat place on the dry bank above Mirror Creek's smaller arm, by the clay beds",
+   "name": "tile_kiln_site",
+   "near": [
+    205,
+    1010
+   ],
+   "within": 40,
+   "rule": "flat"
+  },
+  {
+   "year": 1870,
+   "event": "place",
+   "cause": "the tile kiln: the Azorean families' kiln by the clay banks, with its drying shed, where the glazed azulejos are fired",
+   "structure": "va_tile_kiln",
+   "at": "tile_kiln_site",
+   "bearing": 90,
+   "poi": "the tile kiln"
+  },
+  {
    "year": 1820,
    "event": "seat",
    "cause": "a flat gravel bank beside the salmon run",
@@ -2175,6 +2196,18 @@
    "bearing": 0
   },
   {
+   "year": 1818,
+   "event": "place",
+   "cause": "a stake weir across the salmon run above the smokehouse, with its trap pen and gaff platform",
+   "structure": "bb_salmon_weir",
+   "at": [
+    1301,
+    100
+   ],
+   "bearing": 15,
+   "poi": "the salmon weir"
+  },
+  {
    "year": 1792,
    "event": "place",
    "cause": "drying racks for fish and nets on the bank above the bight",
@@ -2184,6 +2217,53 @@
     716
    ],
    "bearing": 90
+  },
+  {
+   "year": 1792,
+   "event": "place",
+   "cause": "a timber gantry over the first bone yard at the head of the quay, lifting the cut blocks down to the boats",
+   "structure": "bb_bone_gantry",
+   "at": [
+    700,
+    662
+   ],
+   "bearing": 90,
+   "poi": "the bone gantry"
+  },
+  {
+   "year": 1793,
+   "event": "place",
+   "cause": "the tide staff on the quay, read by the bone-cutters before they load the boats",
+   "structure": "bb_tide_staff",
+   "at": [
+    726,
+    668
+   ],
+   "bearing": 90
+  },
+  {
+   "year": 1793,
+   "event": "place",
+   "cause": "a well in the first camp, its curb a titan vertebra the storms left in the dunes",
+   "structure": "bb_vertebra_well",
+   "at": [
+    458,
+    640
+   ],
+   "bearing": 180,
+   "poi": "the vertebra well"
+  },
+  {
+   "year": 1794,
+   "event": "place",
+   "cause": "the cutters' hall, where blocks are weighed and sold, at the north end of the lane beside the pilgrim road",
+   "structure": "bb_cutters_hall",
+   "at": [
+    470,
+    500
+   ],
+   "bearing": 0,
+   "poi": "the cutters' hall"
   },
   {
    "year": 1810,
@@ -2204,6 +2284,41 @@
    "poi": "the marrow works"
   },
   {
+   "year": 1808,
+   "event": "seat",
+   "cause": "a flat place on the dune edge clear of the town, where bone offcuts can be burned",
+   "name": "kiln_site",
+   "near": [
+    660,
+    585
+   ],
+   "within": 40,
+   "rule": "flat"
+  },
+  {
+   "year": 1809,
+   "event": "place",
+   "cause": "the bone kiln: offcuts of titan bone burned to ash and lime for the town's mortar",
+   "structure": "bb_bone_kiln",
+   "at": "kiln_site",
+   "bearing": 270,
+   "poi": "the bone kiln"
+  },
+  {
+   "year": 1812,
+   "event": "place",
+   "cause": "the crystal hut, where marrow crystal from the works is tried by ear before it is sold",
+   "structure": "bb_crystal_hut",
+   "at": {
+    "from": "marrow_site",
+    "by": [
+     22,
+     -14
+    ]
+   },
+   "bearing": 200
+  },
+  {
    "year": 1906,
    "event": "place",
    "cause": "the teahouse on the pond's north shore, east of the garden",
@@ -2213,6 +2328,20 @@
     "by": [
      72,
      12
+    ]
+   },
+   "bearing": 180
+  },
+  {
+   "year": 1906,
+   "event": "place",
+   "cause": "the water basin in its little pavilion, where visitors wash before the hall",
+   "structure": "tm_water_basin",
+   "at": {
+    "from": "temple",
+    "by": [
+     -16,
+     10
     ]
    },
    "bearing": 180
@@ -2237,6 +2366,18 @@
    "at": "bluff_site",
    "bearing": 135,
    "poi": "the lookout"
+  },
+  {
+   "year": 1340,
+   "event": "place",
+   "cause": "a pilgrim's niche beside the sunken road, where travellers leave a candle before the last stretch down to the bay",
+   "structure": "bb_pilgrim_niche",
+   "at": [
+    494,
+    200
+   ],
+   "bearing": 270,
+   "poi": "the pilgrim niche"
   },
   {
    "year": 1880,

@@ -4,6 +4,7 @@
   "introduced_by": "lowmouth",
   "notes": "Old oyster shell, grey-white and broken: the chenier's beaches and the shell road.",
   "smooth": true,
+  "scatter": [{"sprite": "shells", "share": 0.3}],
   "texture": {
     "pattern": "gravel",
     "base": [196, 190, 178],

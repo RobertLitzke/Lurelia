@@ -1,0 +1,21 @@
+{
+  "name": "deepway_lantern",
+  "version": 1,
+  "introduced_by": "hemlow_lanes",
+  "notes": "A drover's lantern on the Deepway: an oak post 5 m tall with an arm 2 m out toward the lane (local -Z) and an iron lantern of lamplit glass hanging from its end on a short chain, lit day and night because the lane is dark under the oaks. The anchor is the post's foot.",
+  "size": [3, 21, 10],
+  "anchor": [1, 0, 8],
+  "foundation": 2,
+  "level": false,
+  "decays": false,
+  "tags": ["hemlow", "lantern", "road"],
+  "ops": [
+    {"op": "box", "from": [0, 0, 7], "to": [2, 20, 9], "mat": "timber_frame", "part": "post"},
+    {"op": "box", "from": [0, 19, 1], "to": [2, 20, 7], "mat": "timber_frame", "part": "post"},
+    {"op": "box", "from": [0, 18, 6], "to": [2, 19, 7], "mat": "timber_frame", "part": "post"},
+    {"op": "box", "from": [1, 16, 2], "to": [2, 19, 3], "mat": "rust_iron", "part": "metal"},
+    {"op": "box", "from": [0, 15, 1], "to": [3, 16, 4], "mat": "rust_iron", "part": "metal"},
+    {"op": "box", "from": [0, 12, 1], "to": [3, 15, 4], "mat": "lamplit_glass", "part": "glass"},
+    {"op": "box", "from": [0, 11, 1], "to": [3, 12, 4], "mat": "rust_iron", "part": "metal"}
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "name": "red_house",
-  "version": 2,
+  "version": 3,
   "introduced_by": "kaldvik",
   "notes": "A two-storey Falu-red house, 9.5 m by 8 m with its porch, 3 m storeys, under a slate roof with a front cross-gable, a small porch hood over the centred door and a chimney at each end. Faces local -Z; door under the hood, back door opposite, carves nothing.",
   "size": [38, 42, 32],
@@ -34,6 +34,9 @@
     {"op": "box", "from": [1, 24, 30], "to": [37, 25, 31], "mat": "trim", "part": "timber"},
     {"op": "gable", "from": [13, 25, 4], "to": [25, 25, 12], "axis": "z", "mat": "roof", "rise": 1, "part": "roof"},
     {"op": "gable", "from": [14, 25, 4], "to": [24, 25, 6], "axis": "z", "mat": "wall", "rise": 1, "part": "wall"},
+    {"op": "gable", "from": [2, 25, 5], "to": [36, 25, 31], "axis": "x", "mat": "air", "rise": 1},
+    {"op": "box", "from": [2, 25, 6], "to": [36, 26, 30], "mat": "floor", "part": "floor"},
+    {"op": "gable", "from": [14, 25, 6], "to": [24, 25, 12], "axis": "z", "mat": "air", "rise": 1},
     {"op": "box", "from": [17, 26, 4], "to": [21, 30, 6], "mat": "glass", "part": "glass"},
     {"op": "box", "from": [16, 25, 4], "to": [22, 26, 6], "mat": "trim", "part": "timber"},
     {"op": "box", "from": [19, 26, 4], "to": [20, 30, 6], "mat": "trim", "part": "timber"},

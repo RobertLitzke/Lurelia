@@ -2,9 +2,9 @@
   "name": "kart_block_yellow",
   "version": 1,
   "introduced_by": "kart_race",
-  "notes": "A block dropped by the yellow kart in a race (src/vehicle/draw.rs KART_BLOCKS), in its body colour. It glows a little, so the colour reads at night.",
+  "notes": "A block dropped by the yellow kart in a race (crates/lur_play/src/vehicle/draw.rs KART_BLOCKS), in its body colour. It glows a little, so the colour reads at night.",
   "crisp": true,
   "glow": 0.2,
   "surface": "rock",
-  "texture": {"pattern": "noise", "base": [242, 196, 36], "alt": [212, 172, 31], "scale": 4, "contrast": 0.25}
+  "texture": {"pattern": "noise", "base": [226, 180, 66], "alt": [197, 157, 57], "scale": 4, "contrast": 0.25}
 }

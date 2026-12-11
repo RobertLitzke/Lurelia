@@ -9,5 +9,6 @@
   "rock": 0.1,
   "disturbed": 0.0,
   "open": 0.1,
-  "forage": ["browse", "fruit", "nectar"]
+  "forage": ["browse", "fruit", "nectar"],
+  "ruin": {"crumble": 0.5, "moss": 0.6, "overgrowth": 0.8}
 }

@@ -1,0 +1,16 @@
+{
+  "name": "kart_arcs",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "A kart over half wrecked crackles: short blue-white arcs off its body now and then, more often once it is nearly gone (race/fight.rs `sputter`). Cold and quick so they never read as the drift's sparks or smoke.",
+  "shape": "streak",
+  "count": [2, 4],
+  "speed": [1.5, 3.5],
+  "cone_deg": 85,
+  "life": [0.05, 0.12],
+  "size": [0.009, 0.005],
+  "gravity": 0.0,
+  "drag": 2.0,
+  "color": [170, 215, 255],
+  "glow": 4.0
+}

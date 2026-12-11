@@ -1,0 +1,233 @@
+{
+  "name": "jokulgil_headframe",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "A braced timber A-frame headframe 14 m tall over a 4 x 4 m fieldstone shaft collar, with an iron sheave wheel at the top and a winding house of plank walls and turf roof (eight metres by six) joined on its +X side, with an open door and a window on the front, 14.9 x 11.8 m overall, 14 m to its top. Faces local -Z, where iron cart rails run 6 m out from the collar; carves nothing.",
+  "size": [64, 60, 48],
+  "anchor": [16, 0, 32],
+  "foundation": 4,
+  "level": true,
+  "decays": true,
+  "tags": ["kaldvik", "mine", "headframe"],
+  "slots": {
+    "floor": "weathered_planks",
+    "wall": "weathered_planks",
+    "timber": "timber_frame",
+    "roof": "turf_roof",
+    "stone": "fieldstone",
+    "iron": "rust_iron",
+    "rope": "timber_frame",
+    "door": "door_wood",
+    "glass": "window_warm",
+    "coal": "charcoal"
+  },
+  "ops": [
+    {"op": "box", "from": [8, 0, 24], "to": [24, 1, 40], "mat": "coal", "part": "floor"},
+    {"op": "walls", "from": [8, 0, 24], "to": [24, 4, 40], "mat": "stone", "part": "stone", "thick": 2},
+    {"op": "box", "from": [12, 0, 24], "to": [20, 4, 26], "mat": "air", "part": "stone"},
+    {"op": "box", "from": [12, 0, 24], "to": [20, 1, 26], "mat": "floor", "part": "floor"},
+    {"op": "segment", "points": [[3, 0, 23], [16, 54, 23]], "radius": 1.6, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[29, 0, 23], [16, 54, 23]], "radius": 1.6, "mat": "timber", "part": "timber"},
+    {
+      "op": "segment",
+      "points": [[5.88889, 12, 23], [26.1111, 12, 23]],
+      "radius": 1.1,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[9.25926, 26, 23], [22.7407, 26, 23]],
+      "radius": 1.1,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[12.6296, 40, 23], [19.3704, 40, 23]],
+      "radius": 1.1,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[5.88889, 12, 23], [22.7407, 26, 23]],
+      "radius": 0.9,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[26.1111, 12, 23], [9.25926, 26, 23]],
+      "radius": 0.9,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[9.25926, 26, 23], [19.3704, 40, 23]],
+      "radius": 0.9,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[22.7407, 26, 23], [12.6296, 40, 23]],
+      "radius": 0.9,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {"op": "segment", "points": [[3, 0, 41], [16, 54, 41]], "radius": 1.6, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[29, 0, 41], [16, 54, 41]], "radius": 1.6, "mat": "timber", "part": "timber"},
+    {
+      "op": "segment",
+      "points": [[5.88889, 12, 41], [26.1111, 12, 41]],
+      "radius": 1.1,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[9.25926, 26, 41], [22.7407, 26, 41]],
+      "radius": 1.1,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[12.6296, 40, 41], [19.3704, 40, 41]],
+      "radius": 1.1,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[5.88889, 12, 41], [22.7407, 26, 41]],
+      "radius": 0.9,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[26.1111, 12, 41], [9.25926, 26, 41]],
+      "radius": 0.9,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[9.25926, 26, 41], [19.3704, 40, 41]],
+      "radius": 0.9,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[22.7407, 26, 41], [12.6296, 40, 41]],
+      "radius": 0.9,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {"op": "box", "from": [2, 0, 22], "to": [5, 2, 43], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [28, 0, 22], "to": [31, 2, 43], "mat": "timber", "part": "timber"},
+    {
+      "op": "segment",
+      "points": [[5.88889, 12, 23], [5.88889, 12, 41]],
+      "radius": 1.0,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[26.1111, 12, 23], [26.1111, 12, 41]],
+      "radius": 1.0,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[9.25926, 26, 23], [9.25926, 26, 41]],
+      "radius": 1.0,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[22.7407, 26, 23], [22.7407, 26, 41]],
+      "radius": 1.0,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[12.6296, 40, 23], [12.6296, 40, 41]],
+      "radius": 1.0,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[19.3704, 40, 23], [19.3704, 40, 41]],
+      "radius": 1.0,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {"op": "segment", "points": [[6, 0, 23], [26, 12, 41]], "radius": 0.9, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[26, 0, 23], [6, 12, 41]], "radius": 0.9, "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [13, 52, 22], "to": [19, 56, 43], "mat": "timber", "part": "timber"},
+    {"op": "disc", "centre": [16, 48, 32], "radius": 6.5, "thick": 3, "axis": "z", "mat": "iron", "part": "metal"},
+    {"op": "disc", "centre": [16, 48, 32], "radius": 4.5, "thick": 5, "axis": "z", "mat": "air", "part": "metal"},
+    {"op": "segment", "points": [[16, 48, 30], [16, 48, 35]], "radius": 1.2, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[16, 48, 32], [20.6, 48.0, 32]], "radius": 0.6, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[16, 48, 32], [19.2527, 51.2527, 32]], "radius": 0.6, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[16, 48, 32], [16.0, 52.6, 32]], "radius": 0.6, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[16, 48, 32], [12.7473, 51.2527, 32]], "radius": 0.6, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[16, 48, 32], [11.4, 48.0, 32]], "radius": 0.6, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[16, 48, 32], [12.7473, 44.7473, 32]], "radius": 0.6, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[16, 48, 32], [16.0, 43.4, 32]], "radius": 0.6, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[16, 48, 32], [19.2527, 44.7473, 32]], "radius": 0.6, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[16, 48, 21], [16, 48, 43]], "radius": 0.9, "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [28, 0, 22], "to": [60, 1, 46], "mat": "floor", "part": "floor"},
+    {"op": "walls", "from": [28, 1, 22], "to": [60, 13, 46], "mat": "wall", "part": "wall", "thick": 1},
+    {"op": "gable", "from": [27, 13, 21], "to": [61, 13, 47], "axis": "x", "mat": "roof", "rise": 1, "part": "roof"},
+    {"op": "gable", "from": [28, 13, 22], "to": [29, 13, 46], "axis": "x", "mat": "wall", "rise": 1, "part": "wall"},
+    {"op": "gable", "from": [59, 13, 22], "to": [60, 13, 46], "axis": "x", "mat": "wall", "rise": 1, "part": "wall"},
+    {"op": "box", "from": [28, 1, 22], "to": [29, 13, 23], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [28, 1, 45], "to": [29, 13, 46], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [59, 1, 22], "to": [60, 13, 23], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [59, 1, 45], "to": [60, 13, 46], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [28, 12, 22], "to": [60, 13, 23], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [28, 12, 45], "to": [60, 13, 46], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [36, 1, 22], "to": [41, 11, 23], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [35, 1, 22], "to": [36, 11, 23], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [41, 1, 22], "to": [42, 11, 23], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [35, 11, 22], "to": [42, 12, 23], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [36, 1, 23], "to": [41, 11, 24], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [41, 1, 24], "to": [42, 11, 29], "mat": "door", "part": "timber"},
+    {"op": "box", "from": [46, 5, 22], "to": [52, 9, 23], "mat": "glass", "part": "glass"},
+    {"op": "box", "from": [28, 17, 31], "to": [29, 21, 34], "mat": "air", "part": "wall"},
+    {"op": "segment", "points": [[22, 48, 32], [30, 19, 32]], "radius": 0.6, "mat": "rope", "part": "timber"},
+    {"op": "box", "from": [44, 1, 30], "to": [58, 3, 40], "mat": "timber", "part": "timber"},
+    {
+      "op": "log",
+      "base": [50, 6, 28],
+      "radius": 3,
+      "length": 14,
+      "axis": "z",
+      "yaw": 0,
+      "mat": "iron",
+      "part": "metal"
+    },
+    {"op": "segment", "points": [[30, 19, 32], [50, 8, 32]], "radius": 0.6, "mat": "rope", "part": "timber"},
+    {"op": "box", "from": [44, 3, 29], "to": [45, 6, 31], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [44, 3, 41], "to": [45, 6, 43], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [11, 0, 1], "to": [21, 1, 2], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [11, 0, 5], "to": [21, 1, 6], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [11, 0, 9], "to": [21, 1, 10], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [11, 0, 13], "to": [21, 1, 14], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [11, 0, 17], "to": [21, 1, 18], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [11, 0, 21], "to": [21, 1, 22], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [12, 1, 0], "to": [13, 2, 24], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [19, 1, 0], "to": [20, 2, 24], "mat": "iron", "part": "metal"}
+  ]
+}

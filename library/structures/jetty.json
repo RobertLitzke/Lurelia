@@ -1,27 +1,82 @@
 {
   "name": "jetty",
-  "version": 1,
+  "version": 2,
   "introduced_by": "glassfall",
-  "notes": "Plank landing stage on posts, built out from the shore (front, local -Z) over the water.",
-  "size": [12, 8, 64],
+  "notes": "A plank jetty 2 m wide and 16 m long on pairs of piles every 2.5 m, braced and stringered, with mooring posts, cleats and a ladder at the far end; front (local -Z) is the shore end. Deck at 1.5 m over the base, piles carry down to the bed.",
+  "size": [12, 10, 66],
   "anchor": [6, 0, 0],
   "foundation": 28,
   "level": false,
   "base": "sea",
   "tags": ["settler", "landing"],
-  "slots": {"deck": "weathered_planks", "post": "timber_frame"},
+  "slots": {"deck": "weathered_planks", "deck2": "pier_planks", "post": "timber_frame"},
   "ops": [
-    {"op": "box", "from": [0, 6, 0], "to": [12, 7, 64], "mat": "deck", "part": "floor"},
+    {
+      "op": "repeat",
+      "count": 16,
+      "step": [0, 0, 4],
+      "ops": [
+        {"op": "box", "from": [2, 6, 0], "to": [10, 7, 2], "mat": "deck", "part": "floor"},
+        {"op": "box", "from": [2, 6, 2], "to": [10, 7, 4], "mat": "deck2", "part": "floor"}
+      ]
+    },
+    {"op": "box", "from": [2, 6, 18], "to": [10, 7, 19], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [2, 6, 37], "to": [10, 7, 38], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [2, 6, 50], "to": [10, 7, 51], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [2, 6, 44], "to": [6, 7, 46], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [2, 5, 0], "to": [4, 6, 64], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [5, 5, 0], "to": [7, 6, 64], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [8, 5, 0], "to": [10, 6, 64], "mat": "post", "part": "timber"},
     {
       "op": "repeat",
       "count": 6,
-      "step": [0, 0, 12],
+      "step": [0, 0, 10],
       "ops": [
-        {"op": "box", "from": [0, 0, 2], "to": [2, 7, 4], "mat": "post", "part": "timber"},
-        {"op": "box", "from": [10, 0, 2], "to": [12, 7, 4], "mat": "post", "part": "timber"}
+        {"op": "cylinder", "base": [3, 0, 4], "radius": 1.1, "height": 6, "mat": "post", "part": "timber"},
+        {"op": "cylinder", "base": [9, 0, 4], "radius": 1.1, "height": 6, "mat": "post", "part": "timber"},
+        {"op": "box", "from": [2, 4, 3], "to": [10, 5, 5], "mat": "post", "part": "timber"},
+        {"op": "segment", "points": [[3, 1, 4], [9, 4, 4]], "radius": 0.5, "mat": "post", "part": "timber"},
+        {"op": "segment", "points": [[9, 1, 4], [3, 4, 4]], "radius": 0.5, "mat": "post", "part": "timber"}
       ]
     },
-    {"op": "box", "from": [0, 7, 60], "to": [2, 9, 62], "mat": "post", "part": "timber"},
-    {"op": "box", "from": [10, 7, 60], "to": [12, 9, 62], "mat": "post", "part": "timber"}
+    {"op": "cylinder", "base": [3, 0, 62], "radius": 1.1, "height": 10, "mat": "post", "part": "timber"},
+    {"op": "cylinder", "base": [9, 0, 62], "radius": 1.1, "height": 10, "mat": "post", "part": "timber"},
+    {"op": "box", "from": [2, 4, 61], "to": [10, 5, 63], "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[3, 1, 62], [9, 4, 62]], "radius": 0.5, "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[9, 1, 62], [3, 4, 62]], "radius": 0.5, "mat": "post", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 5,
+      "step": [0, 0, 10],
+      "ops": [
+        {"op": "segment", "points": [[1.5, 1, 4], [1.5, 5, 14]], "radius": 0.5, "mat": "post", "part": "timber"},
+        {"op": "segment", "points": [[10.5, 5, 4], [10.5, 1, 14]], "radius": 0.5, "mat": "post", "part": "timber"}
+      ]
+    },
+    {"op": "segment", "points": [[1.5, 1, 54], [1.5, 5, 62]], "radius": 0.5, "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[10.5, 5, 54], [10.5, 1, 62]], "radius": 0.5, "mat": "post", "part": "timber"},
+    {"op": "cylinder", "base": [3, 6, 14], "radius": 1.1, "height": 3, "mat": "post", "part": "timber"},
+    {"op": "cylinder", "base": [9, 6, 14], "radius": 1.1, "height": 3, "mat": "post", "part": "timber"},
+    {"op": "cylinder", "base": [3, 6, 34], "radius": 1.1, "height": 3, "mat": "post", "part": "timber"},
+    {"op": "cylinder", "base": [9, 6, 34], "radius": 1.1, "height": 3, "mat": "post", "part": "timber"},
+    {"op": "cylinder", "base": [3, 6, 54], "radius": 1.1, "height": 3, "mat": "post", "part": "timber"},
+    {"op": "cylinder", "base": [9, 6, 54], "radius": 1.1, "height": 3, "mat": "post", "part": "timber"},
+    {"op": "box", "from": [2, 7, 8], "to": [3, 8, 11], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [2, 7, 9], "to": [3, 9, 10], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [9, 7, 23], "to": [10, 8, 26], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [9, 7, 24], "to": [10, 9, 25], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [2, 7, 28], "to": [3, 8, 31], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [2, 7, 29], "to": [3, 9, 30], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [9, 7, 43], "to": [10, 8, 46], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [9, 7, 44], "to": [10, 9, 45], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [2, 7, 48], "to": [3, 8, 51], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [2, 7, 49], "to": [3, 9, 50], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [4, 1, 64], "to": [5, 9, 65], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [4, 7, 63], "to": [5, 9, 64], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [7, 1, 64], "to": [8, 9, 65], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [7, 7, 63], "to": [8, 9, 64], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [5, 2, 64], "to": [7, 3, 65], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [5, 4, 64], "to": [7, 5, 65], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [5, 6, 64], "to": [7, 7, 65], "mat": "post", "part": "timber"}
   ]
 }

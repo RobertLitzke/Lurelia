@@ -1,0 +1,10 @@
+{
+  "name": "heliconia_bract",
+  "version": 2,
+  "introduced_by": "jabiru",
+  "notes": "Heliconia lobster-claw bracts: glossy red edged yellow. Solid voxels with no leaf cards, so the zig-zag stays crisp; passable. v2: paddles.",
+  "like": "blossom_leaves",
+  "passable": true,
+  "sprites": "none",
+  "texture": {"base": [210, 38, 34], "alt": [240, 176, 40], "calm": {"base": [210, 38, 34], "alt": [240, 176, 40]}}
+}

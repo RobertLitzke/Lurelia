@@ -1,7 +1,7 @@
 {
   "name": "kitehold_rock",
   "title": "KITEHOLD ROCK",
-  "blurb": "A blustery spring day on the grass plain: a long straight into the wind, a spiral round the black rock to the kite town on its top, and a kite glide off its edge back down to the plain.",
+  "blurb": "A blustery spring day on the grass plain: a long straight across the wind, a straight climb into the gusts up the black rock's tail to the kite town on its top, and a kite glide off its edge back down to the plain.",
   "size_m": 768.0,
   "height_m": 96,
   "sea_level_m": 4,
@@ -40,11 +40,11 @@
     "kh_ribbon_orange",
     "kh_ribbon_red",
     "kh_dogtown",
-    "kh_kipuka",
+    "kh_copse",
     "kh_cliff",
     "kh_town",
-    "kh_sunflower",
-    "kh_flax"
+    "kh_sunflower_gold",
+    "kh_flax_gold"
   ],
   "default_biome": "kh_plain",
   "seabed_biome": "kh_plain",
@@ -57,7 +57,8 @@
     "sun": 1.2,
     "clouds": 1.0,
     "rain": 0.5,
-    "storm": 0.15
+    "storm": 0.15,
+    "thunder": 0.2
   },
   "start_weather": "sun",
   "weathering": 0.3,

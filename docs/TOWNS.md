@@ -2,7 +2,7 @@
 
 Towns and cities grown from a few inputs: where, how big, which roads come
 in from the country, and what kind of place each part is. The generator is
-`src/world/town/` and knows nothing of voxels or the library; the `town`
+`crates/lur_world/src/world/town/` and knows nothing of voxels or the library; the `town`
 chronicle event (`world/chronicle/events/town.rs`) turns its plan into a
 world. Buildings are drawn from their footprints by the same code as an
 imported city (`world/city.rs`), so a town costs only its polygons.
@@ -241,6 +241,21 @@ metres between the houses of the closed blocks and at least this between
 library houses; `gradient` (default true),
 plots thinning toward the edge except along the roads in; `irregular`
 (default true), corner buildings filling odd corners.
+
+`streets` lays fixed high streets before anything else grows, for a road the
+town didn't make, such as a race road through it:
+
+```json
+"streets": [{"line": [[300, 536], [300, 420], [300, 312]], "width": 26}]
+```
+
+`line` is the street's centreline and `width` its whole width, the road and
+everything that must stay clear on both sides (a race road's kerbs and
+run-off). Plots front onto its edges, nothing is built or laid inside it, and
+the town's own streets branch off it. The town doesn't pave it: the caller
+does. With `streets` and no `gates`, no roads come in from the country. A
+world that uses `streets` needs an exe built after 2026-12-04: older ones
+ignore the key and grow the town as if it weren't there.
 
 ## Replacing an older settlement
 

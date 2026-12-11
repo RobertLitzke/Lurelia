@@ -1,0 +1,11 @@
+{
+  "name": "bbay_spruce",
+  "version": 1,
+  "introduced_by": "bonebight_bay",
+  "notes": "Ribshore's Sitka spruce on the hills behind the dunes, given by region rather than by distance from the coast, for Bonebight Bay's small world where nothing is far from the sea.",
+  "like": "rib_spruce",
+  "priority": 6,
+  "rules": {"region": "bbay_spruce"},
+  "fringe": 8,
+  "map_color": [42, 66, 54]
+}

@@ -3,8 +3,8 @@
 How creatures move their bodies: legs that walk, heads that look, birds that flap, glide, soar,
 land and take off, and creatures that stand, graze, sit and lie down in an unscripted loop. The
 system aims for variety and speed of authoring over fidelity; small gaps at joints and feet
-that float a little on slopes are accepted. The code is in `src/anim/`, driven from the movers
-in `src/creatures/`. [CREATURES.md](CREATURES.md) covers how creatures are defined and spawned.
+that float a little on slopes are accepted. The code is in `crates/lur_play/src/anim/`, driven from the movers
+in `crates/lur_play/src/creatures/`. [CREATURES.md](CREATURES.md) covers how creatures are defined and spawned.
 
 ## Approach
 
@@ -13,7 +13,7 @@ There is no skinning, no keyframed clips and no animation file. Every part is a 
 entity shader can already draw at any orientation.
 
 ```
-mover (src/creatures/)  ->  Life or Flight  ->  motors  ->  forward kinematics  ->  one instance per part
+mover (crates/lur_play/src/creatures/)  ->  Life or Flight  ->  motors  ->  forward kinematics  ->  one instance per part
  where to go, how fast,      activity, gait,      bone angles   bone world transforms     entity pass
  threats                      look target
 ```
@@ -26,7 +26,7 @@ animates without new code.
 
 ### Bones and parts
 
-A library creature may carry a `rig` block (`RigDef` in `src/anim/mod.rs`). Bones form a tree;
+A library creature may carry a `rig` block (`RigDef` in `crates/lur_play/src/anim/mod.rs`). Bones form a tree;
 each has a name, a role, a parent and a joint position in the model's voxel coordinates. The
 creature's `ops` still build the whole body, and each voxel goes to a bone in one of two ways:
 
@@ -74,7 +74,7 @@ Voxels nothing assigns belong to the root (the first bone).
 - The root's joint defaults to the body's centre; every other bone needs one. Parents must be
   listed before their children.
 
-The slicer (`src/anim/slice.rs`) runs at load: it runs the ops a second time with each op's
+The slicer (`crates/lur_play/src/anim/slice.rs`) runs at load: it runs the ops a second time with each op's
 material replaced by its bone, applies the claims and overlaps, splits the grid into one
 grid per bone and meshes each, so each part is its own `Model` with its pivot at the joint.
 The unsliced whole model is kept too. A creature with a `grid` bigger than 32^3 (the
@@ -98,13 +98,13 @@ showing two rounded ends. The parent's rotation rides in the part's instance (`g
 shadow pass. Parts that touch without being parent and child (legs side by side) keep their own
 rotations, so they can still part a little. A part that lies flat against others at rest and swings away from them (a pterosaur's wing panel, the triceratops frill over its shoulders) has no surface where they touch, so it opens holes; give its bone `"loose": true` and it and its children are baked as a closed surface of their own, with no seam to the parent. Bone boundaries are held through the decimation like
 colour boundaries, so a joint's ring stays at the joint. `overlap` only matters in voxel mode. The sloped parts that used to do this job (`"slope": true`,
-`src/anim/slope.rs`) are gone.
+`anim/slope.rs`) are gone.
 
 ### Soft bodies
 
 A walrus or a seal drawn as rigid parts looks like a potato. Bones with `flesh` above 0 are soft,
 and the entity vertex shader moves every vertex of them by one field over the whole body
-(`src/anim/flesh.rs`, `flesh_field` in `common.wgsl`, the same in `shadow.wgsl`):
+(`crates/lur_play/src/anim/flesh.rs`, `flesh_field` in `common.wgsl`, the same in `shadow.wgsl`):
 
 - Sag: the top settles toward the ground and the low flanks bulge out, by up to `SQUASH` (a
   third) of the body's height. How far is the pose's `sag`, which `Life::compose` sets from the
@@ -157,7 +157,7 @@ A `Pose` is a root offset and a (pitch, yaw, roll) triple per bone in its parent
 per-bone `tuck`, which pulls a joint toward the root's joint: a tortoise drawing its head and
 legs into the shell.
 
-For a walking creature, `Life::compose` (`src/anim/life.rs`) builds the pose in this order:
+For a walking creature, `Life::compose` (`crates/lur_play/src/anim/life.rs`) builds the pose in this order:
 
 1. Posture: the plan's key pose at the current posture level (0 stand, 1 sit, 2 lie),
    blended between levels. Angles scale with the creature's own hip height, so the same "lie"
@@ -169,12 +169,17 @@ For a walking creature, `Life::compose` (`src/anim/life.rs`) builds the pose in 
    when alert.
 5. Tail, ear flicks and breathing.
 6. Ground tilt: body pitch from the ground height under the front and hind hips, clamped to
-   0.35 rad.
+   0.35 rad. A cliff climber (library `climbs`, `Life::climbs`) leans up to 0.8 rad, and its
+   upper legs are turned back by three quarters of the tilt so they hang under its weight:
+   on a face the hind legs reach down to the ledge below and the forelegs stand on the one
+   above, rather than all four sticking out square to its back and into the rock. On steep
+   ground its stride shortens by up to 45% at a quicker cadence and its legs swing through
+   40% less, the short careful steps of an ibex on a ledge (`Life::steep`).
 7. `fold_wings` for a bird on the ground, and `retract` for a creature hiding in its shell.
 
 ### Motors
 
-Motors (`src/anim/motors.rs`) are plain functions that write bone angles into a pose, keyed by
+Motors (`crates/lur_play/src/anim/motors.rs`) are plain functions that write bone angles into a pose, keyed by
 role.
 
 - Gait. Each upper leg swings as a sine of the stride phase plus its gait offset; a lower leg
@@ -206,7 +211,7 @@ individual's `habits` (from `vary`, see CREATURES.md) scale the weights, so one 
 more and another lies down more.
 
 The default table comes from the plan and the movement verb's `Routine` (graze, hop, skulk or
-still; `VERBS` in `src/creatures/locomotion.rs` names one per verb). A rig's `activities`
+still; `VERBS` in `crates/lur_play/src/creatures/locomotion.rs` names one per verb). A rig's `activities`
 block overrides rows by name; the marmot uses it to sit up.
 
 ```json
@@ -239,7 +244,7 @@ block overrides rows by name; the marmot uses it to sit up.
 ### Birds
 
 Flight paths stay in the movers (`flock.rs`, `circle.rs`, `flit.rs`, `fowl.rs`,
-`woodpecker.rs`, `runner.rs`, `hummer.rs`); `src/anim/flight.rs` only reads the bird's velocity, whether it is perched,
+`woodpecker.rs`, `runner.rs`, `hummer.rs`); `crates/lur_play/src/anim/flight.rs` only reads the bird's velocity, whether it is perched,
 whether it is landing and whether it is clinging. `creatures::birds::animate` gives every
 rigged `Flyer`, `Gull`, `Flit`, `Paddler`, `Clinger`, `Runner` and `Hummer` a flight `Anim` and steps it each tick
 from the position change.
@@ -259,11 +264,26 @@ from the position change.
 - Climbing faster than 2 m/s always beats (except when soaring). The threshold is high because
   a flock's own jostling would otherwise keep starlings beating nearly all the time.
 - Banking: roll from turn rate times speed, clamped to 0.9 rad. Pitch follows the climb.
+- A bird drawn in its perched stance (an owl or a hawk sitting up) sets `"fly_tip"` on the rig
+  (radians, next to `plan`): spread, the body tips forward that far so it flies level, and the
+  head turns back up by the same so the bill still points ahead. Folding the wings eases it back
+  to the drawn stance. Check it on the glide and beat cells of `--anim-sheet NAME:moves`.
+- A long neck drawn upright on its own `neck` bones (heron, flamingo, spoonbill) sets
+  `"fly_neck"` too: spread, the neck leans forward that far, split over its neck bones, and the
+  head turns back by the same, so the bird flies with its neck stretched out ahead (heron 1.0,
+  flamingo 1.3). A bird whose neck is drawn into the head bone (goose, swan) can't use it until
+  the neck gets a bone of its own.
 - Take-off: a 0.8 s burst of faster beats. Landing (a flock in `Land` mode within 5 m of its
   goal, or the last part of a sparrow's hop): the body pitches up, the wings come forward and
   the legs reach forward.
 - Perched: wings folded back along the body, quick head turns and the odd peck. The rig's
   `floor` (height of the lowest voxel) puts a perched bird on its feet.
+- Perched with `Flight::shuts_up` (butterflies with a `settle` block, set in `birds.rs`): the
+  wings roll straight up over the back to `flight::SHUT_UP` (a little past upright, so the
+  two meet) instead of folding back, showing their undersides. Every `settle.opens` a minute
+  on average they open slowly to nearly flat over 1.4 s, hold 1.6 s and close over 1.2 s
+  (`open_at`); `opens` 0 keeps them shut (the owl butterfly's eyespot). The anim sheet shows
+  this as `perched` and `perched, wings half open`.
 - Clinging (woodpeckers): the body pitched upright and bursts of quick drumming pecks.
 - Walking or paddling (geese ashore or afloat): wings folded, legs striding with the pace and
   the body rolling onto each foot in turn.
@@ -316,7 +336,7 @@ quetzalcoatlus (`graze`) runs a few steps' worth of alarm and flies 25 to 50 m. 
 
 A serpent is the one plan with no motors. Its rig is a single chain of bones,
 the head at the root and the tail tip at the far end (`--validate` insists on
-it), and `src/anim/spine.rs` poses the whole body along a path: one world
+it), and `crates/lur_play/src/anim/spine.rs` poses the whole body along a path: one world
 point per bone, head first.
 
 ```
@@ -349,7 +369,7 @@ mover (creatures/snake.rs)  ->  Spine (a path)  ->  pose_along  ->  one instance
 
 ### Long necks and tails
 
-`src/anim/trail.rs` bends a sauropod's neck and tail out of line with its body. A tail of
+`crates/lur_play/src/anim/trail.rs` bends a sauropod's neck and tail out of line with its body. A tail of
 three bones or more (two for a sprawler: the crocodile, the alligator, the lizard) is a rope
 dragged behind the hips with the snake's `Spine::lead`: its root follows the body, every point
 behind is pulled up to its own distance from the one ahead, and `spine::pose_limb` lays the
@@ -459,14 +479,14 @@ the property holds by construction; `skeleton_stays_inside_the_animal` asserts i
 rigged creature in the library.
 
 A skeleton under `bones::MIN_BONE_VOXELS` reads as litter rather than as an animal, so the
-loader drops it (`worldload::creatures`) and that species leaves nothing, however tall it is.
+loader drops it (`worldmodels::creatures`) and that species leaves nothing, however tall it is.
 A thin creature can clear the height rule and still fail this one, which is why a condor
 leaves no bones. An entry that asked for `"bones": "full"` and fails gets a `--validate`
 complaint naming the voxel count.
 
 ### Limp bodies
 
-`anim/limp.rs` is an animal with nothing holding it up: the dead, the carried, and an animal
+`anim/limp.rs` is an animal with nothing holding it up (the falling itself is the shared `lur_body::limp`, which knows nothing of voxels; this file turns a rig into its bones and its parts' turns back into a `Pose`): the dead, the carried, and an animal
 asleep on its side. It replaced a ragdoll that turned joint angles about a body pinned at its
 feet. That one had no floor, only a rule for how far down to put the body afterwards, so a
 skeleton came to rest rolled part way over with its legs swung back under it and the lowest
@@ -637,16 +657,14 @@ it. See `docs/BOTS.md`.
 One thing a bot wears is not in its library entry: the lamps that carry its health, a bar across
 the top of the chest and another between the shoulder blades. Health is state rather than shape,
 so `avatar.rs` draws them as their own instances and the `bot` entry holds only the dark bands
-they sit in (rows 74 to 78). A bot is drawn as one of three children of `bot` (`bot_courier`,
-`bot_hardsuit`, `bot_walker`, picked from its seed); `avatar.rs` finds each build's chest surface
+they sit in (rows 74 to 78). A bot is drawn as one of the children of `bot` (`bot_courier`,
+`bot_hardsuit`, `bot_racer`, `bot_armour`, picked from its seed); `avatar.rs` finds each build's chest surface
 on its voxels, so the bars follow a deeper or flatter chest without anyone moving an offset. The
 builds are on the humanoid's 40x96x40 grid at 18.5 mm, so `avatar.rs` slices each part into a
 32^3 window and bakes each rig (the whole body for a corpse, and the uniform and the rest for a
 living bot) into smooth meshes with `models::bake_with`, as the loader does for a library
 creature. `build` skips the bake for callers that only want the rig; `build_drawn` is for the
-renderer. The walker's legs are reverse-kneed by shape alone: thigh forward to a knee in front
-of the hip, shin back to a raised ankle, a long foot bone; the biped stride and crouch bend
-them the same way as anyone's.
+renderer.
 
 The zombie builds (`zombie_office`, `zombie_hiker`, `zombie_labourer`) come after the bots in
 `Avatar::bodies` (`avatar.bots` says where), each whole, in a palette block of its own and with no

@@ -4,6 +4,7 @@
   "introduced_by": "windbarrow",
   "notes": "Grey-brown salt mud: the bed of Saltmere and the flats that come out of it in summer.",
   "smooth": true,
+  "scatter": [{"sprite": "shells", "share": 0.03}, {"sprite": "wrack", "share": 0.03, "shore": 1.0}],
   "texture": {
     "pattern": "noise",
     "base": [120, 112, 98],

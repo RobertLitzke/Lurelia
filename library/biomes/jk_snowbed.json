@@ -1,0 +1,19 @@
+{
+  "name": "jk_snowbed",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Snowbeds: wet hollows the snow leaves last, carpeted with dwarf willow and snowbells.",
+  "habitat": "wet_meadow",
+  "priority": 5,
+  "rules": {"elev": [200, 700], "moist": [0.62, 1.0]},
+  "surface": "alpine_turf",
+  "subsurface": "dirt",
+  "soil": 0.4,
+  "map_color": [110, 140, 110],
+  "plants": [
+    {"plant": "soldanella", "density": 0.12, "placement": {"verb": "clustered", "params": {"size": 6}}},
+    {"plant": "dwarf_willow", "density": 0.2, "placement": {"verb": "clustered", "params": {"size": 10}}},
+    {"plant": "rock_moss", "density": 0.05}
+  ],
+  "creatures": [{"creature": "alpine_salamander", "count": 3}, {"creature": "ptarmigan", "count": 3}]
+}

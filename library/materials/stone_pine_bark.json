@@ -1,0 +1,23 @@
+{
+  "name": "stone_pine_bark",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Stone pine bark: grey and scaly, silvered on old trunks.",
+  "smooth": false,
+  "texture": {
+    "pattern": "grain",
+    "base": [116, 110, 104],
+    "alt": [84, 80, 76],
+    "scale": 4,
+    "contrast": 1.0,
+    "calm": {"base": [128, 122, 116], "alt": [96, 92, 88]}
+  },
+  "top": {
+    "pattern": "rings",
+    "base": [170, 140, 104],
+    "alt": [136, 110, 84],
+    "scale": 4,
+    "contrast": 1.0,
+    "calm": {"base": [178, 148, 112], "alt": [144, 118, 92]}
+  }
+}

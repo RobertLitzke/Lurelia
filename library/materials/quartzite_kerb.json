@@ -5,5 +5,6 @@
   "notes": "A racing kerb of the grey quartzite, dressed smooth: on a banked or sloping road the rock itself is drawn as voxel steps, and this as the slope the karts drive on.",
   "like": "quartzite",
   "smooth": true,
+  "crisp": true,
   "surface": "rock"
 }

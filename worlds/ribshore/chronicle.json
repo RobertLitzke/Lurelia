@@ -185,7 +185,8 @@
    "depth": 1.6,
    "bed": "river_gravel",
    "bank": "wet_sand",
-   "meander": 10
+   "meander": 10,
+   "from_edge": true
   },
   {
    "year": -1900000,
@@ -794,6 +795,36 @@
    "age": 120
   },
   {
+   "year": 1925,
+   "event": "place",
+   "cause": "a brush sand fence the lighthouse crew staked to hold the dune against the cabin path",
+   "structure": "dune_brush_fence",
+   "at": {
+    "from": "titan_hips",
+    "by": [
+     70,
+     -30
+    ]
+   },
+   "bearing": 20,
+   "age": 40
+  },
+  {
+   "year": 1925,
+   "event": "place",
+   "cause": "a brush sand fence the lighthouse crew staked to hold the dune against the cabin path",
+   "structure": "dune_brush_fence",
+   "at": {
+    "from": "titan_hips",
+    "by": [
+     120,
+     -45
+    ]
+   },
+   "bearing": 15,
+   "age": 40
+  },
+  {
    "year": -250,
    "event": "place",
    "cause": "BONEYARD: bones and teeth that fell off the head and rolled into the shallows",
@@ -985,6 +1016,21 @@
     ]
    },
    "bearing": 200
+  },
+  {
+   "year": 1890,
+   "event": "place",
+   "cause": "the woodcutter's saw shelter, where the spruce was cut to boards",
+   "structure": "spruce_saw_trestle",
+   "at": {
+    "from": "cabin",
+    "by": [
+     10,
+     26
+    ]
+   },
+   "bearing": 270,
+   "age": 90
   },
   {
    "year": -300,
@@ -1230,6 +1276,58 @@
    "age": 180
   },
   {
+   "year": 1841,
+   "event": "place",
+   "cause": "STATION: the bunkhouse where the crew slept between seasons",
+   "structure": "whalers_bunkhouse",
+   "at": {
+    "from": "creek_mouth",
+    "by": [
+     80,
+     -70
+    ]
+   },
+   "bearing": 270,
+   "age": 180
+  },
+  {
+   "year": 1841,
+   "event": "place",
+   "cause": "STATION: the capstan the boats and blubber were hauled up the beach with",
+   "structure": "whalers_capstan",
+   "at": [
+    766,
+    1395
+   ],
+   "bearing": 270,
+   "age": 180
+  },
+  {
+   "year": 1842,
+   "event": "place",
+   "cause": "STATION: oil casks stacked on skids, filled and never shipped",
+   "structure": "oil_cask_stack",
+   "at": [
+    800,
+    1425
+   ],
+   "bearing": 0,
+   "age": 180
+  },
+  {
+   "year": 1841,
+   "event": "place",
+   "cause": "STATION: the whalers' lookout mast on the dune above the try-works",
+   "structure": "masthead_lookout",
+   "at": [
+    792,
+    1448
+   ],
+   "bearing": 270,
+   "age": 60,
+   "poi": "the lookout mast"
+  },
+  {
    "year": 1894,
    "event": "seat",
    "cause": "the seaward tip of the headland, where the light shows furthest out to sea",
@@ -1268,6 +1366,52 @@
   },
   {
    "year": 1894,
+   "event": "place",
+   "cause": "LIGHT: the oil house, kept apart from the keeper's house",
+   "structure": "keepers_oil_house",
+   "at": {
+    "from": "lighthead",
+    "by": [
+     30,
+     -4
+    ]
+   },
+   "bearing": 180,
+   "age": 70
+  },
+  {
+   "year": 1897,
+   "event": "place",
+   "cause": "LIGHT: the fog-signal house, with its horn turned out to sea",
+   "structure": "fog_horn_house",
+   "at": {
+    "from": "lighthead",
+    "by": [
+     -18,
+     10
+    ]
+   },
+   "bearing": 270,
+   "age": 45,
+   "poi": "the fog horn"
+  },
+  {
+   "year": 1895,
+   "event": "place",
+   "cause": "LIGHT: the keeper's walled garden, sheltered from the wind off the sea",
+   "structure": "keepers_garden_wall",
+   "at": {
+    "from": "lighthead",
+    "by": [
+     38,
+     22
+    ]
+   },
+   "bearing": 180,
+   "age": 70
+  },
+  {
+   "year": 1894,
    "event": "area",
    "cause": "LIGHT: the headland",
    "name": "Gannet Head",
@@ -1290,6 +1434,19 @@
    "bearing": 200,
    "age": 120,
    "poi": "the wreck"
+  },
+  {
+   "year": 1905,
+   "event": "place",
+   "cause": "LIFESAVING: the crew's boathouse, built after the barque was lost",
+   "structure": "surfboat_house",
+   "at": [
+    862,
+    335
+   ],
+   "bearing": 270,
+   "age": 115,
+   "poi": "the lifesaving boathouse"
   },
   {
    "year": 0,

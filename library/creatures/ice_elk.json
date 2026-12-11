@@ -1,0 +1,18 @@
+{
+  "name": "ice_elk",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Ice elk: an elk with a ghostly glacier-blue coat that glows faintly, a bright rime mane, and antlers of cyan-white ice that glow at dusk; it grows them each autumn and sheds them in the thaw. Winters among the rime gardens.",
+  "colors": {
+    "coat": [132, 192, 238, 0.4],
+    "belly": [176, 226, 255, 0.5],
+    "mane": [150, 216, 255, 0.7],
+    "rump": [190, 236, 255, 0.5],
+    "leg": [60, 120, 200, 0.3],
+    "antler": [170, 245, 255, 1.6]
+  },
+  "forms": {"female": "ice_elk_female", "juvenile": "ice_elk_juvenile"},
+  "behaviour": {"wary": 16, "flightiness": 0.9},
+  "like": "elk",
+  "realms": ["fae"]
+}

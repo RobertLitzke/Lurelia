@@ -1,0 +1,34 @@
+{
+  "name": "whalers_capstan",
+  "version": 1,
+  "introduced_by": "ribshore",
+  "notes": "A whalers' capstan 6 m across: a 2 m timber drum on a plank deck with an iron cap, four 2.75 m bars shod with iron, and a hawser running off toward the front (local -Z). It sits on the ground and carves nothing.",
+  "size": [24, 13, 24],
+  "anchor": [12, 0, 12],
+  "level": true,
+  "tags": ["ribshore", "whaling"],
+  "slots": {
+    "deck": "weathered_planks",
+    "timber": "timber_frame",
+    "iron": "rust_iron",
+    "bar": "weathered_planks",
+    "rope": "ship_rigging"
+  },
+  "ops": [
+    {"op": "cylinder", "base": [12, 0, 12], "radius": 9, "height": 1, "mat": "deck", "part": "floor"},
+    {"op": "cylinder", "base": [12, 1, 12], "radius": 3, "height": 8, "mat": "timber", "part": "timber"},
+    {"op": "cylinder", "base": [12, 9, 12], "radius": 4, "height": 1, "mat": "iron", "part": "metal"},
+    {"op": "cylinder", "base": [12, 1, 12], "radius": 4, "height": 1, "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [10, 10, 10], "to": [14, 12, 14], "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[12, 7, 12], [23, 7, 12]], "radius": 1, "mat": "bar", "part": "timber"},
+    {"op": "segment", "points": [[12, 7, 12], [1, 7, 12]], "radius": 1, "mat": "bar", "part": "timber"},
+    {"op": "segment", "points": [[12, 7, 12], [12, 7, 1]], "radius": 1, "mat": "bar", "part": "timber"},
+    {"op": "segment", "points": [[12, 7, 12], [12, 7, 23]], "radius": 1, "mat": "bar", "part": "timber"},
+    {"op": "box", "from": [22, 6, 11], "to": [24, 9, 13], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [0, 6, 11], "to": [2, 9, 13], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [11, 6, 0], "to": [13, 9, 2], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [11, 6, 22], "to": [13, 9, 24], "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[12, 3, 8], [10, 1, 5], [5, 0, 2]], "radius": 1, "mat": "rope", "part": "cloth"},
+    {"op": "cylinder", "base": [12, 1, 12], "radius": 2, "height": 1, "mat": "iron", "part": "metal"}
+  ]
+}

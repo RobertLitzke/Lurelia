@@ -3,6 +3,7 @@
   "version": 1,
   "introduced_by": "bonebight",
   "notes": "The last of the Kitehold Plain, sloping down off the ash and loess into the dunes: the same gold bunchgrass, thinning toward the sand.",
+  "like": "kh_plain",
   "priority": 3,
   "rules": {"region": "plain"},
   "map_color": [196, 170, 96],
@@ -18,6 +19,5 @@
     {"creature": "jackrabbit", "count": 4},
     {"creature": "meadowhawk", "count": 4},
     {"creature": "wolf", "count": 6}
-  ],
-  "like": "kh_plain"
+  ]
 }

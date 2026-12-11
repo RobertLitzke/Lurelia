@@ -1,0 +1,77 @@
+{
+  "name": "monks_cell_range",
+  "version": 1,
+  "introduced_by": "jadewater",
+  "notes": "A range of six monks' cells, 24 m long and 5 m deep under one tiled gable roof 8 m to the ridge, with a raised veranda along the front: each cell has a paper-screen door, a straw mat, a low desk and a lamp niche lit by the film. Front (veranda) on local -Z; carves nothing.",
+  "size": [100, 34, 36],
+  "anchor": [50, 0, 18],
+  "foundation": 3,
+  "decays": true,
+  "tags": ["order", "temple", "building"],
+  "slots": {
+    "base": "temple_stone",
+    "floor": "temple_floor",
+    "wall": "temple_cedar",
+    "post": "temple_wood",
+    "mat": "straw_bound",
+    "screen": "shoji_paper",
+    "glow": "lantern_film",
+    "roof": "temple_roof"
+  },
+  "ops": [
+    {"op": "box", "from": [2, 0, 2], "to": [98, 2, 32], "mat": "base", "part": "stone"},
+    {"op": "box", "from": [3, 2, 3], "to": [97, 3, 31], "mat": "floor", "part": "floor"},
+    {"op": "box", "from": [40, 0, 0], "to": [60, 1, 2], "mat": "base", "part": "stone"},
+    {
+      "op": "repeat",
+      "count": 7,
+      "step": [15, 0, 0],
+      "ops": [
+        {"op": "box", "from": [4, 3, 10], "to": [5, 14, 30], "mat": "wall", "part": "wall"},
+        {"op": "box", "from": [4, 3, 3], "to": [6, 15, 5], "mat": "post", "part": "timber"}
+      ]
+    },
+    {"op": "box", "from": [4, 3, 28], "to": [95, 14, 30], "mat": "wall", "part": "wall"},
+    {
+      "op": "repeat",
+      "count": 6,
+      "step": [15, 0, 0],
+      "ops": [
+        {"op": "box", "from": [5, 3, 12], "to": [19, 4, 27], "mat": "mat", "part": "timber"},
+        {"op": "box", "from": [5, 3, 10], "to": [19, 14, 11], "mat": "screen", "part": "cloth"},
+        {"op": "box", "from": [10, 3, 10], "to": [14, 12, 11], "mat": "air", "part": "cloth"},
+        {"op": "box", "from": [10, 8, 28], "to": [14, 12, 30], "mat": "screen", "part": "cloth"},
+        {"op": "box", "from": [7, 4, 24], "to": [11, 6, 26], "mat": "post", "part": "timber"},
+        {"op": "box", "from": [16, 6, 27], "to": [18, 7, 28], "mat": "glow", "part": "stone"}
+      ]
+    },
+    {"op": "box", "from": [3, 14, 3], "to": [97, 15, 31], "mat": "post", "part": "timber"},
+    {"op": "gable", "from": [2, 15, 2], "to": [98, 15, 34], "axis": "x", "rise": 1, "mat": "roof", "part": "roof"},
+    {"op": "box", "from": [4, 15, 3], "to": [5, 18, 31], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [4, 18, 6], "to": [5, 19, 30], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [4, 19, 7], "to": [5, 20, 29], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [4, 20, 8], "to": [5, 21, 28], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [4, 21, 9], "to": [5, 22, 27], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [4, 22, 10], "to": [5, 23, 26], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [4, 23, 11], "to": [5, 24, 25], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [4, 24, 12], "to": [5, 25, 24], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [4, 25, 13], "to": [5, 26, 23], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [4, 26, 14], "to": [5, 27, 22], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [4, 27, 15], "to": [5, 28, 21], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [4, 28, 16], "to": [5, 29, 20], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [4, 29, 17], "to": [5, 30, 19], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [94, 15, 3], "to": [95, 18, 31], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [94, 18, 6], "to": [95, 19, 30], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [94, 19, 7], "to": [95, 20, 29], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [94, 20, 8], "to": [95, 21, 28], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [94, 21, 9], "to": [95, 22, 27], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [94, 22, 10], "to": [95, 23, 26], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [94, 23, 11], "to": [95, 24, 25], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [94, 24, 12], "to": [95, 25, 24], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [94, 25, 13], "to": [95, 26, 23], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [94, 26, 14], "to": [95, 27, 22], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [94, 27, 15], "to": [95, 28, 21], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [94, 28, 16], "to": [95, 29, 20], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [94, 29, 17], "to": [95, 30, 19], "mat": "wall", "part": "wall"}
+  ]
+}

@@ -2,9 +2,9 @@
   "name": "kart_block_purple",
   "version": 1,
   "introduced_by": "kart_race",
-  "notes": "A block dropped by the purple kart in a race (src/vehicle/draw.rs KART_BLOCKS), in its body colour. It glows a little, so the colour reads at night.",
+  "notes": "A block dropped by the purple kart in a race (crates/lur_play/src/vehicle/draw.rs KART_BLOCKS), in its body colour. It glows a little, so the colour reads at night.",
   "crisp": true,
   "glow": 0.2,
   "surface": "rock",
-  "texture": {"pattern": "noise", "base": [136, 64, 200], "alt": [119, 56, 176], "scale": 4, "contrast": 0.25}
+  "texture": {"pattern": "noise", "base": [122, 88, 170], "alt": [106, 77, 148], "scale": 4, "contrast": 0.25}
 }

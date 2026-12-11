@@ -1,0 +1,18 @@
+{
+  "name": "sarsen_stone",
+  "version": 1,
+  "introduced_by": "peregrine",
+  "notes": "A grey wether: a sarsen boulder lying where the ice left it, about 3.5 m long, 2 m wide and 1.4 m high, rounded and lumpy grey sandstone spotted with lichen, its foot a hand's depth in the turf. Natural; any facing.",
+  "size": [16, 7, 10],
+  "anchor": [8, 1, 5],
+  "level": false,
+  "decays": false,
+  "tags": ["natural"],
+  "slots": {"rock": "lichened_stone"},
+  "ops": [
+    {"op": "ellipsoid", "centre": [8, 2.5, 5], "radius": [7, 3, 4], "mat": "rock", "part": "stone"},
+    {"op": "ellipsoid", "centre": [5, 2, 4.5], "radius": [4.5, 2.5, 3.5], "mat": "rock", "part": "stone"},
+    {"op": "ellipsoid", "centre": [11, 2.2, 5.6], "radius": [4.5, 2.5, 3.4], "mat": "rock", "part": "stone"},
+    {"op": "ellipsoid", "centre": [8.4, 4.2, 4.6], "radius": [4, 1.9, 2.8], "mat": "rock", "part": "stone"}
+  ]
+}

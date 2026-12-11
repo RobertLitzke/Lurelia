@@ -1,0 +1,23 @@
+{
+  "name": "montserrat_face",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Montserrat conglomerate on sheer faces, left blocky: smoothed, a cliff turns into a grid of snowy facets in winter.",
+  "smooth": false,
+  "texture": {
+    "pattern": "speckle",
+    "base": [118, 122, 132],
+    "alt": [82, 86, 98],
+    "scale": 3,
+    "contrast": 1.0,
+    "calm": {"base": [122, 126, 136], "alt": [86, 90, 102]}
+  },
+  "top": {
+    "pattern": "blotch",
+    "base": [118, 124, 114],
+    "alt": [140, 134, 134],
+    "scale": 5,
+    "contrast": 0.8,
+    "calm": {"base": [122, 128, 118], "alt": [142, 136, 136]}
+  }
+}

@@ -2,7 +2,7 @@
   "name": "zoo_lawn",
   "version": 1,
   "introduced_by": "zoo",
-  "notes": "The zoo's lawn: short lawn grass, so lying animals show, a few lone hawthorns for perching and climbing birds, and lupine for the bees and hummingbirds. No creatures of its own; the zoo puts them out (src/creatures/zoo.rs).",
+  "notes": "The zoo's lawn: short lawn grass, so lying animals show, a few lone hawthorns for perching and climbing birds, and lupine for the bees and hummingbirds. No creatures of its own; the zoo puts them out (crates/lur_play/src/creatures/zoo.rs).",
   "habitat": "settlement",
   "priority": 1,
   "rules": {},

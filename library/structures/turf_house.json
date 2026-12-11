@@ -1,6 +1,6 @@
 {
   "name": "turf_house",
-  "version": 2,
+  "version": 3,
   "introduced_by": "kaldvik",
   "notes": "An Icelandic turf farmhouse, 11.5 x 7 m with a 0.75 m sod wall on a stone footing and a grass roof, two white timber gables on the front (the left with the door). The door opens on a passage hollowed through the wall into a room with a hearth and sleeping platform. Front is local -Z.",
   "size": [46, 27, 31],
@@ -43,6 +43,8 @@
     },
     {"op": "gable", "from": [1, 10, 4], "to": [2, 10, 30], "axis": "x", "mat": "turf", "rise": 1, "part": "wall"},
     {"op": "gable", "from": [44, 10, 4], "to": [45, 10, 30], "axis": "x", "mat": "turf", "rise": 1, "part": "wall"},
+    {"op": "gable", "from": [2, 10, 5], "to": [44, 10, 29], "axis": "x", "mat": "air", "rise": 1},
+    {"op": "box", "from": [2, 10, 6], "to": [44, 11, 28], "mat": "timber", "part": "floor"},
     {"op": "box", "from": [8, 0, 3], "to": [20, 14, 7], "mat": "siding", "part": "wall"},
     {"op": "gable", "from": [7, 14, 3], "to": [21, 14, 7], "axis": "z", "mat": "tar", "rise": 1, "part": "roof"},
     {"op": "gable", "from": [8, 14, 3], "to": [20, 14, 4], "axis": "z", "mat": "siding", "rise": 1, "part": "wall"},

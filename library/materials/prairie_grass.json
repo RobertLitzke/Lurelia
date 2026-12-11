@@ -5,6 +5,7 @@
   "id": 24,
   "smooth": true,
   "sprites": "prairie",
+  "scatter": [{"sprite": "thistle", "share": 0.01}],
   "texture": {
     "pattern": "noise",
     "base": [120, 102, 56],

@@ -1,0 +1,43 @@
+{
+  "name": "maya_sacbe_segment",
+  "version": 1,
+  "introduced_by": "jabiru",
+  "notes": "A 49 m length of raised white causeway, 4 m wide, with a stepped ramp at each end, kerb blocks along both edges and a round plaster crossing platform in the middle carrying a carved marker post, 4 m above the ground at its top. The road runs along local X and the marker faces local -Z. It carves nothing.",
+  "size": [196, 18, 24],
+  "anchor": [98, 0, 12],
+  "foundation": 4,
+  "decays": true,
+  "weathering": 0.03,
+  "massive": true,
+  "tags": ["maya", "ruin", "causeway"],
+  "slots": {"stone": "maya_limestone", "core": "maya_rubble", "stucco": "maya_stucco_red", "carved": "carved_limestone"},
+  "ops": [
+    {"op": "box", "from": [10, 0, 4], "to": [186, 4, 20], "mat": "core", "part": "stone"},
+    {"op": "box", "from": [10, 4, 5], "to": [186, 5, 19], "mat": "stone", "part": "floor"},
+    {"op": "box", "from": [0, 0, 4], "to": [2, 1, 20], "mat": "stone", "part": "floor"},
+    {"op": "box", "from": [194, 0, 4], "to": [196, 1, 20], "mat": "stone", "part": "floor"},
+    {"op": "box", "from": [2, 0, 4], "to": [4, 2, 20], "mat": "stone", "part": "floor"},
+    {"op": "box", "from": [192, 0, 4], "to": [194, 2, 20], "mat": "stone", "part": "floor"},
+    {"op": "box", "from": [4, 0, 4], "to": [6, 3, 20], "mat": "stone", "part": "floor"},
+    {"op": "box", "from": [190, 0, 4], "to": [192, 3, 20], "mat": "stone", "part": "floor"},
+    {"op": "box", "from": [6, 0, 4], "to": [8, 4, 20], "mat": "stone", "part": "floor"},
+    {"op": "box", "from": [188, 0, 4], "to": [190, 4, 20], "mat": "stone", "part": "floor"},
+    {"op": "box", "from": [8, 0, 4], "to": [10, 5, 20], "mat": "stone", "part": "floor"},
+    {"op": "box", "from": [186, 0, 4], "to": [188, 5, 20], "mat": "stone", "part": "floor"},
+    {
+      "op": "repeat",
+      "count": 21,
+      "step": [8, 0, 0],
+      "ops": [
+        {"op": "box", "from": [14, 5, 4], "to": [20, 7, 6], "mat": "stone", "part": "stone"},
+        {"op": "box", "from": [14, 5, 18], "to": [20, 7, 20], "mat": "stone", "part": "stone"},
+        {"op": "box", "from": [15, 7, 4], "to": [19, 8, 6], "mat": "stucco", "part": "stone"},
+        {"op": "box", "from": [15, 7, 18], "to": [19, 8, 20], "mat": "stucco", "part": "stone"}
+      ]
+    },
+    {"op": "cylinder", "base": [98, 5, 12], "radius": 7, "height": 2, "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [98, 7, 12], "radius": 4, "height": 1, "mat": "stucco", "part": "stone"},
+    {"op": "cylinder", "base": [98, 8, 12], "radius": 2, "height": 6, "mat": "carved", "part": "stone"},
+    {"op": "ellipsoid", "centre": [98, 14.5, 12], "radius": [2, 1.5, 2], "mat": "stucco", "part": "stone"}
+  ]
+}

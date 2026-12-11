@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "patternProperties": {
+    "^_": {}
+  },
+  "properties": {
+    "hardness": {
+      "default": 1.0,
+      "description": "How hard it is to dig or break, against packed soil at 1. A blow of\na given force takes a ball of it whose radius goes as the cube root\nof force over hardness, never more than the blow's own (a shovel is\nforce 1, a blast 4).",
+      "format": "float",
+      "type": "number"
+    },
+    "introduced_by": {
+      "default": "",
+      "type": "string"
+    },
+    "match": {
+      "default": [],
+      "description": "Fragments of a material's name that make it this substance, for a\nmaterial no substance names outright. The longest fragment that\nmatches across all substances wins, so `sandstone` beats `stone`.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "materials": {
+      "default": [],
+      "description": "Materials that are this substance, by name. Beats any `match`.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "name": {
+      "type": "string"
+    },
+    "notes": {
+      "description": "One sentence on what the entry is, for people and the catalogue.",
+      "type": "string"
+    },
+    "unbreakable": {
+      "default": false,
+      "description": "Nothing digs, blasts or bores it: arena stands, the bedrock of a\nmap that must keep its shape.",
+      "type": "boolean"
+    },
+    "version": {
+      "default": 1,
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "weathering": {
+      "default": 1.0,
+      "description": "How fast it weathers in a ruin, against timber at 1: how far a wall\nof it crumbles down from the top for the same age and climate.",
+      "format": "float",
+      "type": "number"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "title": "SubstanceDef",
+  "type": "object"
+}

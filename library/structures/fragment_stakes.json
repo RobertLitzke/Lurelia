@@ -1,0 +1,48 @@
+{
+  "name": "fragment_stakes",
+  "version": 1,
+  "introduced_by": "glassfall",
+  "notes": "A ring of eight iron-collared timber stakes 3.5 m tall 7.5 m across, joined by a rope, round a low fieldstone cairn with a black skystone shard leaning out of it; a plank warning board stands at the front (local -Z).",
+  "size": [40, 16, 40],
+  "anchor": [20, 0, 20],
+  "foundation": 2,
+  "tags": ["settler", "marker"],
+  "slots": {
+    "timber": "timber_frame",
+    "iron": "rust_iron",
+    "rope": "straw_bound",
+    "stone": "fieldstone",
+    "ore": "skyglass",
+    "board": "weathered_planks"
+  },
+  "ops": [
+    {"op": "box", "from": [34, 0, 19], "to": [36, 14, 21], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [34, 9, 19], "to": [36, 10, 21], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [30, 0, 30], "to": [32, 14, 32], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [30, 9, 30], "to": [32, 10, 32], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [19, 0, 34], "to": [21, 14, 36], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [19, 9, 34], "to": [21, 10, 36], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [8, 0, 30], "to": [10, 14, 32], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [8, 9, 30], "to": [10, 10, 32], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [4, 0, 19], "to": [6, 14, 21], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [4, 9, 19], "to": [6, 10, 21], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [8, 0, 8], "to": [10, 14, 10], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [8, 9, 8], "to": [10, 10, 10], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [19, 0, 4], "to": [21, 14, 6], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [19, 9, 4], "to": [21, 10, 6], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [30, 0, 8], "to": [32, 14, 10], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [30, 9, 8], "to": [32, 10, 10], "mat": "iron", "part": "metal"},
+    {
+      "op": "segment",
+      "points": [[35, 8, 20], [31, 8, 31], [20, 8, 35], [9, 8, 31], [5, 8, 20], [9, 8, 9], [20, 8, 5], [31, 8, 9], [35, 8, 20]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "cloth"
+    },
+    {"op": "cylinder", "base": [20, 0, 20], "radius": 2.8, "height": 2, "mat": "stone", "part": "stone"},
+    {"op": "segment", "points": [[20, 1, 20], [21.5, 8, 19]], "radius": 1.4, "mat": "ore", "part": "stone"},
+    {"op": "box", "from": [16, 0, 4], "to": [17, 8, 6], "mat": "board", "part": "timber"},
+    {"op": "box", "from": [23, 0, 4], "to": [24, 8, 6], "mat": "board", "part": "timber"},
+    {"op": "box", "from": [16, 5, 4], "to": [24, 8, 5], "mat": "board", "part": "wall"}
+  ]
+}

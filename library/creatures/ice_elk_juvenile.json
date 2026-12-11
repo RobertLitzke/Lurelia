@@ -1,0 +1,14 @@
+{
+  "name": "ice_elk_juvenile",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The ice elk's calf (ice_elk `forms`): glacier-blue with glowing white spots. Only its model is used.",
+  "colors": {
+    "coat": [110, 176, 232, 0.35],
+    "spot": [220, 248, 255, 0.9],
+    "belly": [190, 232, 255, 0.5],
+    "leg": [70, 130, 205, 0.3]
+  },
+  "like": "elk_juvenile",
+  "realms": ["fae"]
+}

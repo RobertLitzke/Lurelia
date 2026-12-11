@@ -1,0 +1,204 @@
+{
+  "name": "blackhouse",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "A Hebridean blackhouse, 14 x 6.5 m outside, with double dry-stone walls 1.5 m thick with rounded corners and wall heads at 2.25 m, 4.9 m high at the ridge, a thatch roof on the inner wall face with a turf ledge on the wall head, roped down with hanging stones. Door in the -Z long side (1 m x 2 m), two small deep-set windows, no chimney (a smoke hole over the hearth in the living end); partition to the byre end. Faces local -Z; carves nothing.",
+  "size": [64, 22, 36],
+  "anchor": [32, 0, 18],
+  "foundation": 4,
+  "level": true,
+  "decays": true,
+  "tags": ["kaldvik", "house"],
+  "slots": {
+    "floor": "shell_sand",
+    "wall": "fieldstone",
+    "turf": "turf_roof",
+    "roof": "blackhouse_thatch",
+    "timber": "weathered_planks",
+    "door": "door_wood",
+    "glass": "window_dark",
+    "rope": "straw_bound",
+    "coal": "charcoal",
+    "peat": "peat"
+  },
+  "ops": [
+    {"op": "box", "from": [7, 0, 5], "to": [57, 9, 31], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [5, 0, 6], "to": [59, 9, 30], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [4, 0, 8], "to": [60, 9, 28], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [7, 9, 5], "to": [57, 10, 31], "mat": "turf", "part": "roof"},
+    {"op": "box", "from": [5, 9, 6], "to": [59, 10, 30], "mat": "turf", "part": "roof"},
+    {"op": "box", "from": [4, 9, 8], "to": [60, 10, 28], "mat": "turf", "part": "roof"},
+    {"op": "box", "from": [12, 0, 11], "to": [52, 10, 25], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [11, 0, 12], "to": [53, 10, 24], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [10, 0, 13], "to": [54, 10, 23], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [10, 0, 11], "to": [54, 1, 25], "mat": "floor", "part": "floor"},
+    {"op": "gable", "from": [9, 10, 10], "to": [55, 10, 26], "axis": "x", "mat": "roof", "rise": 1, "part": "roof"},
+    {"op": "gable", "from": [9, 10, 10], "to": [11, 10, 26], "axis": "x", "mat": "roof", "rise": 1, "part": "roof"},
+    {"op": "gable", "from": [53, 10, 10], "to": [55, 10, 26], "axis": "x", "mat": "roof", "rise": 1, "part": "roof"},
+    {
+      "op": "segment",
+      "points": [[14.5, 10.5, 10.5], [14.5, 19.0, 18.5], [14.5, 10.5, 25.5]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[14.5, 9.5, 11], [14.5, 9.5, 4.5], [14.5, 5, 4.5]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[14.5, 9.5, 25], [14.5, 9.5, 31.5], [14.5, 5, 31.5]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {"op": "box", "from": [13, 3, 3], "to": [16, 5, 5], "mat": "wall", "part": "stone"},
+    {"op": "box", "from": [13, 3, 31], "to": [16, 5, 33], "mat": "wall", "part": "stone"},
+    {
+      "op": "segment",
+      "points": [[21.5, 10.5, 10.5], [21.5, 19.0, 18.5], [21.5, 10.5, 25.5]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[21.5, 9.5, 11], [21.5, 9.5, 4.5], [21.5, 5, 4.5]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[21.5, 9.5, 25], [21.5, 9.5, 31.5], [21.5, 5, 31.5]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {"op": "box", "from": [20, 3, 3], "to": [23, 5, 5], "mat": "wall", "part": "stone"},
+    {"op": "box", "from": [20, 3, 31], "to": [23, 5, 33], "mat": "wall", "part": "stone"},
+    {
+      "op": "segment",
+      "points": [[28.5, 10.5, 10.5], [28.5, 19.0, 18.5], [28.5, 10.5, 25.5]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[28.5, 9.5, 11], [28.5, 9.5, 4.5], [28.5, 5, 4.5]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[28.5, 9.5, 25], [28.5, 9.5, 31.5], [28.5, 5, 31.5]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {"op": "box", "from": [27, 3, 3], "to": [30, 5, 5], "mat": "wall", "part": "stone"},
+    {"op": "box", "from": [27, 3, 31], "to": [30, 5, 33], "mat": "wall", "part": "stone"},
+    {
+      "op": "segment",
+      "points": [[35.5, 10.5, 10.5], [35.5, 19.0, 18.5], [35.5, 10.5, 25.5]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[35.5, 9.5, 11], [35.5, 9.5, 4.5], [35.5, 5, 4.5]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[35.5, 9.5, 25], [35.5, 9.5, 31.5], [35.5, 5, 31.5]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {"op": "box", "from": [34, 3, 3], "to": [37, 5, 5], "mat": "wall", "part": "stone"},
+    {"op": "box", "from": [34, 3, 31], "to": [37, 5, 33], "mat": "wall", "part": "stone"},
+    {
+      "op": "segment",
+      "points": [[42.5, 10.5, 10.5], [42.5, 19.0, 18.5], [42.5, 10.5, 25.5]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[42.5, 9.5, 11], [42.5, 9.5, 4.5], [42.5, 5, 4.5]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[42.5, 9.5, 25], [42.5, 9.5, 31.5], [42.5, 5, 31.5]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {"op": "box", "from": [41, 3, 3], "to": [44, 5, 5], "mat": "wall", "part": "stone"},
+    {"op": "box", "from": [41, 3, 31], "to": [44, 5, 33], "mat": "wall", "part": "stone"},
+    {
+      "op": "segment",
+      "points": [[49.5, 10.5, 10.5], [49.5, 19.0, 18.5], [49.5, 10.5, 25.5]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[49.5, 9.5, 11], [49.5, 9.5, 4.5], [49.5, 5, 4.5]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[49.5, 9.5, 25], [49.5, 9.5, 31.5], [49.5, 5, 31.5]],
+      "radius": 0.5,
+      "mat": "rope",
+      "part": "timber"
+    },
+    {"op": "box", "from": [48, 3, 3], "to": [51, 5, 5], "mat": "wall", "part": "stone"},
+    {"op": "box", "from": [48, 3, 31], "to": [51, 5, 33], "mat": "wall", "part": "stone"},
+    {"op": "box", "from": [30, 1, 5], "to": [34, 9, 11], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [29, 1, 5], "to": [30, 10, 6], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [34, 1, 5], "to": [35, 10, 6], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [29, 9, 5], "to": [35, 10, 6], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [33, 1, 6], "to": [34, 9, 10], "mat": "door", "part": "timber"},
+    {"op": "box", "from": [14, 3, 5], "to": [18, 7, 8], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [15, 4, 8], "to": [17, 6, 11], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [15, 4, 10], "to": [17, 6, 11], "mat": "glass", "part": "glass"},
+    {"op": "box", "from": [21, 3, 28], "to": [25, 7, 31], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [22, 4, 25], "to": [24, 6, 28], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [22, 4, 25], "to": [24, 6, 26], "mat": "glass", "part": "glass"},
+    {"op": "box", "from": [21, 10, 17], "to": [24, 21, 19], "mat": "air", "part": "roof"},
+    {"op": "box", "from": [19, 0, 15], "to": [25, 1, 21], "mat": "wall", "part": "floor"},
+    {"op": "box", "from": [20, 0, 16], "to": [24, 1, 20], "mat": "coal", "part": "floor"},
+    {"op": "box", "from": [17, 1, 17], "to": [19, 2, 19], "mat": "wall", "part": "stone"},
+    {"op": "box", "from": [25, 1, 17], "to": [27, 2, 19], "mat": "wall", "part": "stone"},
+    {"op": "box", "from": [21, 1, 13], "to": [23, 2, 15], "mat": "wall", "part": "stone"},
+    {"op": "box", "from": [21, 1, 21], "to": [23, 2, 23], "mat": "wall", "part": "stone"},
+    {"op": "box", "from": [11, 1, 22], "to": [19, 3, 25], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [11, 3, 22], "to": [19, 4, 25], "mat": "rope", "part": "timber"},
+    {"op": "box", "from": [24, 1, 23], "to": [30, 5, 25], "mat": "peat", "part": "timber"},
+    {"op": "box", "from": [19, 1, 11], "to": [27, 2, 13], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [38, 1, 11], "to": [40, 9, 25], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [38, 1, 16], "to": [40, 8, 20], "mat": "air", "part": "timber"},
+    {"op": "box", "from": [38, 8, 16], "to": [40, 9, 20], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [42, 1, 12], "to": [47, 4, 15], "mat": "peat", "part": "timber"},
+    {"op": "box", "from": [42, 1, 21], "to": [46, 3, 24], "mat": "rope", "part": "timber"}
+  ]
+}

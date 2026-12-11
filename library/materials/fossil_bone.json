@@ -1,0 +1,15 @@
+{
+  "name": "fossil_bone",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Mineralised bone weathering out of the shale: dense, brown-ochre, banded where minerals replaced the marrow.",
+  "smooth": false,
+  "texture": {
+    "pattern": "blotch",
+    "base": [150, 118, 84],
+    "alt": [118, 90, 64],
+    "scale": 4,
+    "contrast": 0.8,
+    "calm": {"base": [150, 122, 90], "alt": [124, 98, 72]}
+  }
+}

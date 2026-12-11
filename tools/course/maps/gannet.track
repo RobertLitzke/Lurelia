@@ -4,14 +4,14 @@
 # The bay is to the west. The lap runs north up Front Street along the
 # quay, out along the whaling pier and back, out along the cannery pier and
 # back, east up Church Hill, and then straight down the hill into the
-# ropewalk: one long fall carried into 170 m of shed. The cooper's yard at
+# ropewalk: one long fall carried into the 170 m ropewalk tunnel under Gannet Head. The cooper's yard at
 # its far end turns it back west to Front Street. No walls: a gravel run-off
 # either side that a kart can run wide onto and come back from. Only the
 # pier decks, over the water, have a rail. The corners are flat: the hill is
 # the only place the road leaves the level.
 track gannet_harbor size 512 style harbor
 title GANNET HARBOR
-blurb A street circuit in an empty whaling town in the autumn fog: granite setts between the houses, out and back along two plank piers over the bay, up Church Hill, and one long fall straight down it into the dark of the ropewalk.
+blurb A street circuit in an empty whaling town on a winter night in a thunderstorm: granite setts between the houses, out and back along two plank piers over the bay, up Church Hill, and one long fall straight down it into the dark of the ropewalk.
 race laps 3 rivals 5 vehicle kart
 road 14.5 bank 1.2
 materials verge road_gravel
@@ -24,6 +24,10 @@ lights 25
 plateau -2 6 -20,-20 140,-20 140,532 -20,532
 # Church Hill, rising inland to the east.
 hill 400 170 150 24
+# Gannet Head, the knoll at the foot of the hill that the ropewalk was cut
+# through, with the harbour light on top where it is seen from the bay.
+hill 331 352 46 22
+hill 331 420 46 22
 
 # Front Street, north along the quay.
 point 175 410 at 8   # start / finish
@@ -108,26 +112,16 @@ bank 290 340 2.5
 # The climb up Church Hill and the fall down it are on the hill itself.
 ramp 660 955 30
 
-# The ropewalk: plank shed over the road, lit from the roof, its ends
-# framed in granite; a pad in the dark middle of it.
+# The ropewalk: cut through Gannet Head in a straight line for laying rope,
+# lined in old planks, lit from the roof, its ends framed in granite; a pad
+# in the dark middle of it.
 tunnel 958 1112 5.5 mat weathered_planks portal granite
+structure gannet_light 331 386 250
 pad 1030 centre 8
-
-# Smashables: crates on the inside of the pier heads and the quay
-# corners, barrels in the cooper's yard.
-smash 92 left 4.2 crates
-smash 203 right 3.8 crates
-smash 316 left 4.2 crates
-smash 405 left 4.2 crates
-smash 523 right 3.8 crates
-smash 1131 right 4.2 crates
 
 items 30
 items 590
 items 1190
-
-# A whale's jawbones raised as an arch over Front Street, as whaling towns did.
-arch 30 22 11 2 mat titan_bone
 
 # Width: 14.5 m through the town; wide on Front Street for the start and
 # for passing, and in the cooper's yard; the pier lanes and the ropewalk
@@ -142,3 +136,8 @@ width 488 558 20
 width 285 345 20
 width 958 1112 12
 width 1112 1200 18
+
+# The storm's swell breaking over the two pier heads, from the bay to the
+# west: spray off the seaward rail, then the wave across the deck.
+wave 172 205 7 90 5
+wave 490 523 8 90 5

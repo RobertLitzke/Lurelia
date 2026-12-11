@@ -4,6 +4,7 @@
   "introduced_by": "kestrel",
   "notes": "Red and white racing kerb along the edges of a circuit (event circuit's kerb).",
   "smooth": true,
+  "crisp": true,
   "surface": "hardpack",
   "texture": {
     "pattern": "columns",

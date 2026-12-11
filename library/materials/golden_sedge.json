@@ -1,0 +1,16 @@
+{
+  "name": "golden_sedge",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Golden sedge (sprites): tussocks of fine sedge gone gold and tawny.",
+  "smooth": false,
+  "sprites": "steppe grass",
+  "texture": {
+    "pattern": "noise",
+    "base": [150, 140, 70],
+    "alt": [188, 160, 84],
+    "scale": 5,
+    "contrast": 1.0,
+    "calm": {"base": [156, 146, 76], "alt": [188, 160, 84]}
+  }
+}

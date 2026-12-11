@@ -1,0 +1,10 @@
+{
+  "name": "jk_meadow",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The alpine meadows caught among the mountains: short cool turf thick with gentian, alpenrose and edelweiss, marmots and Apollo butterflies.",
+  "like": "jk_alpine_meadow",
+  "priority": 9,
+  "rules": {"region": "jk_meadow"},
+  "map_color": [130, 166, 90]
+}

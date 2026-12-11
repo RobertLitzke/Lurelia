@@ -6,6 +6,7 @@
   "smooth": true,
   "tint": "meadow",
   "sprites": "grass",
+  "scatter": [{"sprite": "rushes", "share": 0.08}, {"sprite": "horsetail", "share": 0.03}],
   "texture": {
     "pattern": "noise",
     "base": [116, 126, 66],

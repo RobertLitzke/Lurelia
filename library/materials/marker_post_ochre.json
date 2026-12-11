@@ -1,0 +1,16 @@
+{
+  "name": "marker_post_ochre",
+  "version": 1,
+  "introduced_by": "kart_courses",
+  "notes": "The red ochre band round the top of Peregrine's white marker posts. Passable, as the posts are.",
+  "smooth": false,
+  "passable": true,
+  "texture": {
+    "pattern": "noise",
+    "base": [168, 72, 50],
+    "alt": [150, 62, 42],
+    "scale": 6,
+    "contrast": 0.5,
+    "calm": {"base": [172, 78, 56], "alt": [154, 68, 48]}
+  }
+}

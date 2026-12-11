@@ -7,6 +7,7 @@
   "sea_level_m": 34,
   "seed": 4423,
   "plants": "v2",
+  "fill": 0.15,
   "neighbours": {
     "west": {
       "world": "ribshore",
@@ -68,13 +69,15 @@
     "clouds": 1.1,
     "fog": 1.0,
     "rain": 0.9,
-    "storm": 0.1
+    "storm": 0.1,
+    "thunder": 0.2
   },
   "start_weather": "sun",
   "start_hour": 15.5,
   "sun": {
     "latitude": 46
   },
+  "ruin_climate": true,
   "moss": 0.8,
   "weathering": 1.0,
   "default_biome": "rib_spruce",

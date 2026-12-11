@@ -21,8 +21,8 @@ pub mod scene;
 pub mod scrapbook;
 pub mod tasks;
 
-use crate::render::hud::Hud;
 use lens::{Lens, Orient};
+use lur_ui::hud::Hud;
 use scene::Shot;
 use scrapbook::{Entry, Scrapbook};
 use serde::{Deserialize, Serialize};
@@ -570,7 +570,7 @@ impl Camera {
         let size = (h * 0.88).min(w * 0.9).floor();
         let (x0, y0) = (((w - size) * 0.5).floor(), ((h - size) * 0.5 - 6.0 * s).floor());
         hud.page(x0, y0, size, size);
-        let k = size / crate::render::hud::IMAGE_PX as f32;
+        let k = size / lur_ui::hud::IMAGE_PX as f32;
         // Captions in whole font pixels, cut short to their room on the page.
         for l in &self.page_labels {
             let ls = (s * l.scale).round().max(1.0);

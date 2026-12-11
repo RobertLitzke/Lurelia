@@ -1,0 +1,128 @@
+{
+  "name": "oil_cask_stack",
+  "version": 1,
+  "introduced_by": "ribshore",
+  "notes": "A pyramid of nine whale-oil casks, each 1.25 m across and 2 m long and hooped in iron, in rows of four, three and two on timber skids; the stack is 6.5 x 3 x 4 m and the casks lie along local Z. It sits on the ground.",
+  "size": [27, 16, 12],
+  "anchor": [13, 0, 6],
+  "level": true,
+  "tags": ["ribshore", "whaling"],
+  "slots": {"wall": "weathered_planks", "iron": "rust_iron", "timber": "timber_frame"},
+  "ops": [
+    {"op": "box", "from": [0, 0, 2], "to": [26, 1, 4], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [0, 0, 8], "to": [26, 1, 10], "mat": "timber", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 4,
+      "step": [5, 0, 0],
+      "ops": [
+        {
+          "op": "log",
+          "base": [3, 3, 2],
+          "radius": 2,
+          "length": 8,
+          "axis": "z",
+          "yaw": 0,
+          "mat": "wall",
+          "part": "wall"
+        },
+        {
+          "op": "log",
+          "base": [3, 3, 3],
+          "radius": 2,
+          "length": 1,
+          "axis": "z",
+          "yaw": 0,
+          "mat": "iron",
+          "part": "metal"
+        },
+        {
+          "op": "log",
+          "base": [3, 3, 8],
+          "radius": 2,
+          "length": 1,
+          "axis": "z",
+          "yaw": 0,
+          "mat": "iron",
+          "part": "metal"
+        }
+      ]
+    },
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [5, 0, 0],
+      "ops": [
+        {
+          "op": "log",
+          "base": [5.5, 7, 2],
+          "radius": 2,
+          "length": 8,
+          "axis": "z",
+          "yaw": 0,
+          "mat": "wall",
+          "part": "wall"
+        },
+        {
+          "op": "log",
+          "base": [5.5, 7, 3],
+          "radius": 2,
+          "length": 1,
+          "axis": "z",
+          "yaw": 0,
+          "mat": "iron",
+          "part": "metal"
+        },
+        {
+          "op": "log",
+          "base": [5.5, 7, 8],
+          "radius": 2,
+          "length": 1,
+          "axis": "z",
+          "yaw": 0,
+          "mat": "iron",
+          "part": "metal"
+        }
+      ]
+    },
+    {
+      "op": "repeat",
+      "count": 2,
+      "step": [5, 0, 0],
+      "ops": [
+        {
+          "op": "log",
+          "base": [8, 11, 2],
+          "radius": 2,
+          "length": 8,
+          "axis": "z",
+          "yaw": 0,
+          "mat": "wall",
+          "part": "wall"
+        },
+        {
+          "op": "log",
+          "base": [8, 11, 3],
+          "radius": 2,
+          "length": 1,
+          "axis": "z",
+          "yaw": 0,
+          "mat": "iron",
+          "part": "metal"
+        },
+        {
+          "op": "log",
+          "base": [8, 11, 8],
+          "radius": 2,
+          "length": 1,
+          "axis": "z",
+          "yaw": 0,
+          "mat": "iron",
+          "part": "metal"
+        }
+      ]
+    },
+    {"op": "box", "from": [0, 0, 1], "to": [2, 3, 11], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [24, 0, 1], "to": [26, 3, 11], "mat": "timber", "part": "timber"}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "name": "montserrat_conglomerate",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Puddingstone of the western ridge: rounded grey cobbles cemented in cool blue-grey rock, weathered into knobs and flutes, lichen on the tops.",
+  "like": "montserrat_face",
+  "smooth": true,
+  "scatter": [{"sprite": "lichen", "share": 0.04}]
+}

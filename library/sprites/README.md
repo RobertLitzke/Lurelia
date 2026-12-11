@@ -33,6 +33,23 @@ Each PNG here replaces the built-in drawing of the same name. Delete a PNG to go
 | `leaves_maple_a.png`, `leaves_maple_b.png` | billboard | maple leaves (`maple_leaves`, `maple_red`) and the gold maple's `gold_leaves` | yes |
 | `leaves_narrow_a.png`, `leaves_narrow_b.png` | billboard | willow, desert willow, bamboo, reed and silver leaves | yes |
 | `leaves_heart_a.png`, `leaves_heart_b.png` | billboard | ivy, cottonwood, hyacinth and vine leaves, and a quarter of the plain-leaf groves | yes |
+| `leaf_litter.png` | flat | forest floor, fernwood floor, jungle floor, swamp muck | no |
+| `needle_litter.png` | flat | pine duff, grim moss | no |
+| `pebbles.png` | flat | river gravel and cobbles, desert fans and washes, red sand, pine duff, alpine turf | no |
+| `cobbles.png` | flat | river cobbles and gravel, scree, rubble | no |
+| `twigs.png` | flat | forest floors, swamp muck, shore sand | no |
+| `moss.png` | flat | bog and grim moss, moss grass, peat, mossy stone, forest floors | no |
+| `lichen.png` | flat | the tops of open rock: granite, basalt, sandstones, scree | no |
+| `mushrooms.png` | standing | forest floors, grim moss, moss grass | no |
+| `clover.png` | flat | lawn, meadow and downland grass | no |
+| `rushes.png` | standing | marsh grass, bog moss, peat, mud at the water's edge | no |
+| `straw.png` | standing | red sand, desert fans, savanna and feather grass | no |
+| `thistle.png` | standing | meadow, downland, prairie and feather grass | no |
+| `shells.png` | flat | beach sands near the water, shell sand, oyster beds, salt mud | no |
+| `wrack.png` | flat | beach sands along the strand line, salt mud | no |
+| `succulents.png` | standing | red sand | no |
+| `horsetail.png` | standing | marsh grass, bog moss, mud at the water's edge | no |
+| `glow_moss.png` | flat | glowmoss and lumen moss, self-lit | no |
 
 ## Format
 
@@ -44,7 +61,7 @@ Each PNG here replaces the built-in drawing of the same name. Delete a PNG to go
 
 - The plant grows up from the bottom edge of the image; its roots touch it. Nothing should hang below the root.
 - Grass tufts root across most of the width (the built-in ones over the middle 70%, crowded toward the centre, the outer blades shorter and leaning out), so a tuft reads as a mound and neighbours close the gaps between them. The shader runs over the whole card whether a pixel is blade or empty, so filling the card costs nothing extra.
-- Close to the camera a meadow grows up to three more tufts per column than it shows from afar (`FADE_NEAR` in `src/mesh/sprites.rs`); they shrink away between 27 and 42 m. Grass bases (not herbs or big plants) shade toward the understory colour that `understory()` in `src/shaders/scene.wgsl` paints on grass ground within 55 m.
+- Close to the camera a meadow grows up to three more tufts per column than it shows from afar (`FADE_NEAR` in `crates/lur_world/src/mesh/sprites.rs`); they shrink away between 27 and 42 m. Grass bases (not herbs or big plants) shade toward the understory colour that `understory()` in `crates/lur_voxel_render/src/shaders/scene.wgsl` paints on grass ground within 55 m.
 - `tuft_patch.png` stands in for all the tufts of a 2 m patch of grass from 26 m out (tufts shrink away between 32 and 46 m, patches between 95 and 115 m). It is shown about four times as wide as tall, so draw it squeezed sideways: a strip of blades along the bottom with an uneven top edge, shorter toward both ends so the card has no square corners. It is only ever a few pixels tall, so coverage and outline matter, not single blades. `VOXEL_GRASS_PATCHES=0` turns them off for comparisons.
 - `tuft_long.png` is long grass, 1.1 to 1.6 m tall and shown 0.75 as wide as tall, so the drawing is squeezed sideways; draw it at 256 or 512. The built-in one has long blades arching over and a few seed stalks with drooping plumes.
 - In the game a card is 0.3 to 0.65 m wide and 0.25 to 0.68 m tall, so the image is shown at roughly its own aspect, sometimes squashed to about 0.9:1. Two cards stand crossed at right angles, so the plant is seen from every side.
@@ -53,21 +70,31 @@ Each PNG here replaces the built-in drawing of the same name. Delete a PNG to go
 
 ## Billboards (leaves and needles)
 
-- Each leaf shape has two cards: `_a` is the filler, clusters of leaves on short twigs round the middle, and `_b` the rim, a forking twig that leaves the card at the bottom edge. Plain `leaves` (oak, alder, hazel and most other broadleaf plants) take one shape per grove of about 16 m, picked by `grove` in `src/mesh/sprites.rs`, so neighbouring woods differ; a species leaf material gets its own shape from its `sprites` entry (`{"rule": "leaves", "shape": "broad"}`, `LEAF_SHAPES`).
+- Each leaf shape has two cards: `_a` is the filler, clusters of leaves on short twigs round the middle, and `_b` the rim, a forking twig that leaves the card at the bottom edge. Plain `leaves` (oak, alder, hazel and most other broadleaf plants) take one shape per grove of about 16 m, picked by `grove` in `crates/lur_world/src/mesh/sprites.rs`, so neighbouring woods differ; a species leaf material gets its own shape from its `sprites` entry (`{"rule": "leaves", "shape": "broad"}`, `LEAF_SHAPES`).
 - Centred. A billboard always faces the camera and is rolled to a random angle, so there is no up or down. Keep the shape inside the inscribed circle; corners get seen at every angle.
 - In the game a billboard is 0.45 to 0.8 m across, centred just outside a leafy block's face, so roughly half of it is hidden inside the crown. The outer half is what feathers the canopy's silhouette. Ragged, leafy outlines matter more than the middle.
 - Wind shakes the whole billboard a little and rolls it slightly.
 
 ## Herbs (ferns and fireweed)
 
-A plant with growth form `herb` puts one voxel of its leaf material on the ground and nothing else; the mesher draws no faces for it, and the sprite pass grows the whole plant from it (`Rule::Herb` in `src/mesh/sprites.rs`; physics still treats it as a 0.25 m block).
+A plant with growth form `herb` puts one voxel of its leaf material on the ground and nothing else; the mesher draws no faces for it, and the sprite pass grows the whole plant from it (`Rule::Herb` in `crates/lur_world/src/mesh/sprites.rs`; physics still treats it as a 0.25 m block).
 
 - `frond.png`: one frond seen from above, root at the bottom centre, tip at the top edge, like `needles.png`. A fern is 8 to 12 fronds round the root, each 0.8 to 1.25 m long and 0.32 of that wide. The shader stands each one up at 63 to 84 degrees and curls it over toward the tip (`kind == 3u` in foliage.wgsl). Painted in grey and tinted by the fern block's colour; keep it a little under 77% grey or a fern in sun goes lime.
 - `fireweed.png`: a clump of stems on two crossed cards, root at the bottom centre, shown 0.6 as wide as tall (1 to 1.6 m tall), so the drawing is stretched sideways by 1/0.6. Real colours. Two or three clumps per plant.
 - `heather.png`: a low clump, shown 1.4 as wide as tall (0.35 to 0.65 m), four to six clumps run together into a mat. Real colours.
 - `glassbloom.png`: a fan of faceted glass blades, shown 0.9 as wide as tall (0.9 to 1.4 m), two or three clumps. Real colours.
 - `huckleberry.png` and `thimbleberry.png`: forest-floor bushes of arching leafy stems, shown 1.25 and 1.2 as wide as tall (0.75 to 1.25 m), three to five clumps run together. Real colours, kept near the canopy greens. You walk through them.
-- Each clump's width, height and count are in `library_rule` in `src/mesh/sprites.rs`. Herb cards fade out at leaf distance (70 to 92 m), not grass distance.
+- Each clump's width, height and count are in `library_rule` in `crates/lur_world/src/mesh/sprites.rs`. Herb cards fade out at leaf distance (70 to 92 m), not grass distance.
+
+## Litter (leaves, stones, shells, low plants)
+
+A ground material lists what lies on it in `scatter` (`library/README.md`); the table above says which grounds carry each. Litter is drawn at 256 in its own colours (never tinted), so one set suits every world. The sizes, counts and which kinds may lie under water are in `LITTER_KINDS` in `crates/lur_world/src/mesh/sprites.rs`.
+
+- Flat litter is seen from straight above and lies on the ground's slope, turned every way, 0.3 to 1 m across (pebbles and shells the smallest, leaf litter and wrack the largest). Keep everything inside the inscribed circle; the corners get seen at every angle. Leave space between pieces: the ground showing through is what makes it read as things lying on the ground rather than a decal.
+- Paint a firm dark rim round stones, shells and leaves, a pixel or two at 256. It stands for the gap where the piece meets the ground; the shader adds no shadow of its own, and a soft drop shadow is lost to the half-alpha cut.
+- Don't paint a light direction across a flat piece: it is turned every way, so a highlight on one side ends up facing away from the sun as often as toward it. Shade stones and cushions as domes, light in the middle.
+- Standing litter (mushrooms, rushes, straw, thistle, succulents, horsetail) is a crossed pair of cards rooted at the bottom edge, like the herbs, drawn squeezed sideways by its aspect: mushrooms 1.4 as wide as tall, rushes 0.75, straw 1.3, thistle 0.7, succulents 1.6, horsetail 0.6. Rushes, straw, thistle and horsetail bend in the wind; mushrooms and succulents don't.
+- `glow_moss.png` is lit by the shader as well as by the sun, like the glow-worm threads, so the moss itself is painted dark and the specks bright.
 
 ## Tinting
 
@@ -97,4 +124,4 @@ cargo test --release export_sprites -- --ignored
 
 ## Adding a new sprite
 
-A new image needs a few lines of code: a layer in `src/mesh/sprites.rs` (`layer`), a file name in `src/render/sprite_tex.rs` (`NAMES`, same order), and a rule saying which blocks grow it (`rule` and `library_rule` in `sprites.rs`).
+A new image needs a few lines of code: a layer in `crates/lur_world/src/mesh/sprites.rs` (`layer`), a file name in `crates/lur_voxel_render/src/render/sprite_tex.rs` (`NAMES`, same order), and a rule saying which blocks grow it (`rule` and `library_rule` in `sprites.rs`). New litter needs an entry in `LITTER_KINDS` instead of a rule, and a drawing in `crates/lur_voxel_render/src/render/sprite_litter.rs`; then any ground can name it in `scatter`.

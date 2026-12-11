@@ -389,6 +389,7 @@ fn play(f: &Field, base: &ShooterDef, store: &mut Store, order: &[usize], second
             slopes: false,
             screenshot_request: &mut shot,
             edits: &mut Vec::new(),
+            guests: &mut [],
         };
         crate::modes::Activity::frame(&mut sh, &mut cx, &input, &mut actions, step);
         crate::modes::Activity::step(&mut sh, cx, &input);
@@ -583,7 +584,17 @@ fn play(f: &Field, base: &ShooterDef, store: &mut Store, order: &[usize], second
             if !keys {
                 s.idle_s += step;
                 if std::env::var("LEAGUE_IDLE").is_ok() {
-                    eprintln!("idle {} seen{} ground{} spd {:.1} at {:.1},{:.1},{:.1} {}", b.brain.doing(), seen as u8, b.body.body.on_ground as u8, speed, b.pos().x, b.pos().y, b.pos().z, b.brain.note());
+                    eprintln!(
+                        "idle {} seen{} ground{} spd {:.1} at {:.1},{:.1},{:.1} {}",
+                        b.brain.doing(),
+                        seen as u8,
+                        b.body.body.on_ground as u8,
+                        speed,
+                        b.pos().x,
+                        b.pos().y,
+                        b.pos().z,
+                        b.brain.note()
+                    );
                 }
             }
             let dodging = speed > DODGING_MS;
@@ -980,7 +991,10 @@ stock while alive: health {:.0}, armour {:.0}, guns carried {:.1}",
         );
     }
     println!("\n-- while hurt (under {:.0}%) --\n", HURT * 100.0);
-    println!("{:<11}{:>8}{:>8}{:>7}{:>8}{:>7}{:>8}   {}", "entrant", "hurt s", "seen%", "packs", "none%", "died%", "pack m", "roam/hunt/fight/close/break");
+    println!(
+        "{:<11}{:>8}{:>8}{:>7}{:>8}{:>7}{:>8}   {}",
+        "entrant", "hurt s", "seen%", "packs", "none%", "died%", "pack m", "roam/hunt/fight/close/break"
+    );
     for (e, t) in &rows {
         let all: f32 = t.hurt_acts.iter().sum();
         let a = t.hurt_acts.map(|x| Tally::share(x, all) * 100.0);

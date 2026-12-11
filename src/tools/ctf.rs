@@ -128,6 +128,7 @@ fn play(f: &tourney::Field, coaches: [Coach; 2], tweaks: [u32; 2], skill: &str, 
             slopes: false,
             screenshot_request: &mut shot,
             edits: &mut Vec::new(),
+            guests: &mut [],
         };
         crate::modes::Activity::frame(&mut sh, &mut cx, &input, &mut actions, step);
         crate::modes::Activity::step(&mut sh, cx, &input);

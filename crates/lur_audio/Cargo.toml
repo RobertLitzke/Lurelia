@@ -1,0 +1,10 @@
+[package]
+name = "lur_audio"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "The sound device, the block player that drives a game's own synth, and the parts synths are made from."
+
+[dependencies]
+lur_base = { workspace = true }
+cpal = { workspace = true }

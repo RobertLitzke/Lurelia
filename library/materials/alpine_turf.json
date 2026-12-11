@@ -1,0 +1,19 @@
+{
+  "name": "alpine_turf",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Alpine turf: short, dense, cool green grass of the high meadows, with a grey-blue cast.",
+  "smooth": true,
+  "tint": "meadow",
+  "sprites": "grass",
+  "scatter": [{"sprite": "pebbles", "share": 0.04}, {"sprite": "moss", "share": 0.03}],
+  "texture": {
+    "pattern": "noise",
+    "base": [94, 114, 78],
+    "alt": [106, 126, 88],
+    "scale": 6,
+    "contrast": 0.8,
+    "calm": {"base": [100, 120, 84], "alt": [112, 132, 94]}
+  },
+  "grass": {"sparse": 0.15, "dense": 0.6, "short": 0.35}
+}

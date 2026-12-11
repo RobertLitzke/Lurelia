@@ -1,0 +1,45 @@
+{
+  "name": "bb_gantry_bracket",
+  "version": 1,
+  "introduced_by": "bonebight_bay",
+  "notes": "A bracket of the cutters' gantry at Bonebight Bay: two timber beams 1.5 m either side of local X, running from inside the rib out under the deck (4 to 32 m from the anchor), each carried by a strut from an iron shoe bolted into the bone 10.5 m below; cross-ties at 12, 22 and 31 m. The anchor is the rib's centreline at the beams' top, placed under the deck; the box is kept tight round the beams, because a structure's box takes the place of a deck it overlaps. Its base is \"rim\" so the engine's gravity pass (flora.rs reseat_features) leaves it hanging under the deck instead of dropping it onto the ground; the track sets its height.",
+  "size": [132, 48, 16],
+  "anchor": [0, 48, 8],
+  "foundation": 0,
+  "level": false,
+  "decays": false,
+  "base": "rim",
+  "tags": ["bonebight", "trestle"],
+  "slots": {"timber": "timber_frame", "iron": "rust_iron"},
+  "ops": [
+    {"op": "segment", "points": [[16.0, 46, 2.0], [128.0, 46, 2.0]], "radius": 2.0, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[32.0, 6, 2.0], [112.0, 45, 2.0]], "radius": 1.6, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[32.0, 6, 2.0], [68.0, 45, 2.0]], "radius": 1.2, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[26.0, 4, 2.0], [38.0, 8, 2.0]], "radius": 2.2, "mat": "iron", "part": "iron"},
+    {
+      "op": "segment",
+      "points": [[16.0, 46, 14.0], [128.0, 46, 14.0]],
+      "radius": 2.0,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[32.0, 6, 14.0], [112.0, 45, 14.0]],
+      "radius": 1.6,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {"op": "segment", "points": [[32.0, 6, 14.0], [68.0, 45, 14.0]], "radius": 1.2, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[26.0, 4, 14.0], [38.0, 8, 14.0]], "radius": 2.2, "mat": "iron", "part": "iron"},
+    {"op": "segment", "points": [[48.0, 46, 2.0], [48.0, 46, 14.0]], "radius": 1.2, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[88.0, 46, 2.0], [88.0, 46, 14.0]], "radius": 1.2, "mat": "timber", "part": "timber"},
+    {
+      "op": "segment",
+      "points": [[124.0, 46, 2.0], [124.0, 46, 14.0]],
+      "radius": 1.2,
+      "mat": "timber",
+      "part": "timber"
+    }
+  ]
+}

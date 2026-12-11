@@ -1,0 +1,31 @@
+{
+  "name": "heliconia",
+  "version": 2,
+  "introduced_by": "jabiru",
+  "notes": "Heliconia (lobster-claw): clumps of upright stalks carrying long paddle leaves on petioles, the older ones split, and stiff zig-zag columns of red-and-yellow bracts standing at the stalk tips; shade and wet ground. Drawn with `paddles`; builds from before that key draw the canes and tufts.",
+  "form": "canes",
+  "height": [1.8, 3.0],
+  "trunk_radius": [0.03, 0.05],
+  "crown_radius": [0.7, 1.1],
+  "bark": "heliconia_stem",
+  "leaf": "heliconia_leaves",
+  "canopy": "tufts",
+  "max_slope": 0.8,
+  "flower": "heliconia_bract",
+  "flower_tips": true,
+  "stems": [4, 7],
+  "cane_lean": 0.15,
+  "cane_bend": 0.03,
+  "cane_spurs": 0.0,
+  "cane_leaves": 0.45,
+  "paddles": {
+    "leaves": [2, 4],
+    "length": [1.2, 1.9],
+    "width": 0.34,
+    "petiole": 0.3,
+    "torn": 0.35,
+    "bracts": "upright",
+    "bract_count": [5, 8]
+  },
+  "site": {"wet": [0.4, 1.0], "shade": [0.4, 1.0]}
+}

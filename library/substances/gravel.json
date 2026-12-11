@@ -1,0 +1,10 @@
+{
+  "name": "gravel",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Gravel, scree and rubble: loose stones that come away in a heap.",
+  "hardness": 1.3,
+  "weathering": 0.5,
+  "materials": ["river_cobbles", "bight_grit"],
+  "match": ["gravel", "scree", "rubble", "ballast", "cinder", "pebble", "tailings"]
+}

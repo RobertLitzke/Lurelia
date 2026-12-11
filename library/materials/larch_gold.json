@@ -1,0 +1,16 @@
+{
+  "name": "larch_gold",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Larch needles in autumn: gold to amber before they drop.",
+  "smooth": false,
+  "sprites": "needles",
+  "texture": {
+    "pattern": "blotch",
+    "base": [206, 160, 52],
+    "alt": [226, 186, 72],
+    "scale": 4,
+    "contrast": 1.0,
+    "calm": {"base": [212, 170, 66], "alt": [230, 192, 86]}
+  }
+}

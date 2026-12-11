@@ -1,0 +1,39 @@
+{
+  "name": "tm_water_basin",
+  "version": 1,
+  "introduced_by": "bonebight",
+  "notes": "A hand-washing basin for the temple: a 3 m square granite basin on a pedestal with a bamboo spout and ladle, under a 5.5 m square open pavilion with a hipped slate roof, on a raked-gravel apron. Open on all sides; faces -Z.",
+  "size": [22, 22, 22],
+  "anchor": [11, 0, 11],
+  "foundation": 1,
+  "tags": ["temple", "water"],
+  "slots": {
+    "gravel": "raked_gravel",
+    "stone": "granite",
+    "timber": "temple_cedar",
+    "roof": "tile_slate",
+    "water": "window_dark",
+    "bamboo": "temple_cedar"
+  },
+  "ops": [
+    {"op": "box", "from": [0, 0, 0], "to": [22, 1, 22], "mat": "gravel", "part": "floor"},
+    {"op": "box", "from": [9, 1, 1], "to": [13, 2, 6], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [8, 1, 8], "to": [14, 6, 14], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [5, 6, 5], "to": [17, 9, 17], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [6, 7, 6], "to": [16, 9, 16], "mat": "air"},
+    {"op": "box", "from": [6, 7, 6], "to": [16, 8, 16], "mat": "water", "part": "floor"},
+    {"op": "segment", "points": [[11, 12, 2], [11, 10, 9]], "radius": 0.7, "mat": "bamboo", "part": "timber"},
+    {"op": "box", "from": [10, 1, 2], "to": [12, 13, 4], "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[7, 9, 17], [14, 10, 17]], "radius": 0.4, "mat": "bamboo", "part": "timber"},
+    {"op": "box", "from": [1, 1, 1], "to": [3, 15, 3], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [1, 1, 19], "to": [3, 15, 21], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [19, 1, 1], "to": [21, 15, 3], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [19, 1, 19], "to": [21, 15, 21], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [0, 15, 0], "to": [22, 16, 22], "mat": "roof", "part": "roof"},
+    {"op": "box", "from": [1, 16, 1], "to": [21, 17, 21], "mat": "roof", "part": "roof"},
+    {"op": "box", "from": [3, 17, 3], "to": [19, 18, 19], "mat": "roof", "part": "roof"},
+    {"op": "box", "from": [5, 18, 5], "to": [17, 19, 17], "mat": "roof", "part": "roof"},
+    {"op": "box", "from": [7, 19, 7], "to": [15, 20, 15], "mat": "roof", "part": "roof"},
+    {"op": "box", "from": [9, 20, 9], "to": [13, 21, 13], "mat": "roof", "part": "roof"}
+  ]
+}

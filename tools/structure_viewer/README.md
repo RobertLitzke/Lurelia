@@ -4,7 +4,7 @@ A browser page that renders a `library/structures/*.json` file. Drop a file on
 it to load it; drop another to replace it. Left-drag spins, wheel zooms,
 right-drag pans.
 
-The voxelizer is a port of `src/world/shape.rs`, so what you see is what the
+The voxelizer is a port of `crates/lur_world/src/world/shape.rs`, so what you see is what the
 engine compiles before placement (no rotation, decay, levelling or foundation).
 Colours are each material's `texture.base`, from `palette.js`. Rerun
 `python tools/structure_viewer/build_palette.py` after adding materials.

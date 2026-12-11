@@ -1,0 +1,11 @@
+{
+  "name": "basalt",
+  "version": 1,
+  "title": "BASALT CUP",
+  "notes": "The fourth cup, the ribbon courses. Saurischia Falls (folder cinderhorn_falls) opens it and Glassfall Crater closes it; Jokulgil is planned between them.",
+  "order": 4,
+  "courses": [
+    "cinderhorn_falls",
+    "glassfall_crater"
+  ]
+}

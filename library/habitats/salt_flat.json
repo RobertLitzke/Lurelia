@@ -8,5 +8,6 @@
   "shade": 0.0,
   "rock": 0.0,
   "disturbed": 0.0,
-  "open": 1.0
+  "open": 1.0,
+  "ruin": {"crumble": 0.5, "moss": 0.0, "overgrowth": 0.0}
 }

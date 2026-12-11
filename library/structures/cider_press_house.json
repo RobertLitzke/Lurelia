@@ -1,0 +1,91 @@
+{
+  "name": "cider_press_house",
+  "version": 1,
+  "introduced_by": "gannet",
+  "notes": "A weatherboard cider press house, 6 m by 9 m under a shingled gable, with a 4 m double door on the front (local -Z) standing open; inside a stone press bed, a timber screw press with a stack of pomace cheeses, apple bins and casks. Outside a granite edge-runner on a circular trough with a horse sweep, and a heap of apples. It carves nothing.",
+  "size": [56, 32, 56],
+  "anchor": [18, 0, 4],
+  "foundation": 3,
+  "decays": true,
+  "tags": ["gannet", "farm", "orchard"],
+  "slots": {
+    "wall": "weathered_planks",
+    "roof": "shingle_dark",
+    "trim": "trim_white",
+    "floor": "weathered_planks",
+    "door": "door_red",
+    "glass": "window_glass",
+    "stone": "granite",
+    "timber": "timber_frame",
+    "screw": "oak_post",
+    "hair": "straw_bound",
+    "board": "maple_planks",
+    "bin": "oak_post",
+    "apples": "apples",
+    "cask": "oak_post"
+  },
+  "ops": [
+    {"op": "box", "from": [6, 0, 14], "to": [30, 1, 50], "mat": "floor", "part": "floor"},
+    {"op": "walls", "from": [6, 1, 14], "to": [30, 12, 50], "thick": 1, "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [10, 1, 14], "to": [26, 11, 15], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [9, 1, 13], "to": [10, 11, 14], "mat": "trim", "part": "wall"},
+    {"op": "box", "from": [26, 1, 13], "to": [27, 11, 14], "mat": "trim", "part": "wall"},
+    {"op": "box", "from": [9, 11, 13], "to": [27, 12, 15], "mat": "trim", "part": "wall"},
+    {"op": "box", "from": [10, 1, 6], "to": [11, 11, 14], "mat": "door", "part": "door"},
+    {"op": "box", "from": [25, 1, 6], "to": [26, 11, 14], "mat": "door", "part": "door"},
+    {"op": "gable", "from": [5, 12, 13], "to": [31, 12, 51], "axis": "z", "rise": 1, "mat": "roof", "part": "roof"},
+    {"op": "gable", "from": [6, 12, 14], "to": [30, 12, 15], "axis": "z", "rise": 1, "mat": "wall", "part": "wall"},
+    {"op": "gable", "from": [6, 12, 49], "to": [30, 12, 50], "axis": "z", "rise": 1, "mat": "wall", "part": "wall"},
+    {
+      "op": "repeat",
+      "count": 2,
+      "step": [0, 0, 12],
+      "ops": [
+        {"op": "box", "from": [6, 5, 22], "to": [7, 9, 26], "mat": "air", "part": "wall"},
+        {"op": "box", "from": [6, 5, 22], "to": [7, 9, 26], "mat": "glass", "part": "glass"},
+        {"op": "box", "from": [29, 5, 22], "to": [30, 9, 26], "mat": "air", "part": "wall"},
+        {"op": "box", "from": [29, 5, 22], "to": [30, 9, 26], "mat": "glass", "part": "glass"}
+      ]
+    },
+    {"op": "box", "from": [12, 1, 30], "to": [24, 3, 42], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [12, 3, 32], "to": [14, 14, 34], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [22, 3, 32], "to": [24, 14, 34], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [11, 14, 31], "to": [25, 16, 35], "mat": "timber", "part": "timber"},
+    {"op": "cylinder", "base": [18.5, 3, 33.5], "radius": 1.5, "height": 14, "mat": "screw", "part": "timber"},
+    {"op": "box", "from": [9, 11, 33], "to": [28, 12, 34], "mat": "screw", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 4,
+      "step": [0, 2, 0],
+      "ops": [
+        {"op": "box", "from": [14, 3, 34], "to": [22, 4, 40], "mat": "hair", "part": "wall"},
+        {"op": "box", "from": [14, 4, 34], "to": [22, 5, 40], "mat": "board", "part": "wall"}
+      ]
+    },
+    {"op": "box", "from": [8, 1, 44], "to": [16, 5, 49], "mat": "bin", "part": "timber"},
+    {"op": "box", "from": [9, 3, 45], "to": [15, 5, 48], "mat": "apples", "part": "wall"},
+    {"op": "box", "from": [20, 1, 44], "to": [28, 5, 49], "mat": "bin", "part": "timber"},
+    {"op": "box", "from": [21, 3, 45], "to": [27, 5, 48], "mat": "apples", "part": "wall"},
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [0, 0, 5],
+      "ops": [{"op": "cylinder", "base": [9, 1, 18], "radius": 2, "height": 4, "mat": "cask", "part": "timber"}]
+    },
+    {"op": "ellipsoid", "centre": [34, 2, 8], "radius": [5, 3, 4], "mat": "apples", "part": "wall"},
+    {"op": "cylinder", "base": [42.5, 0, 26.5], "radius": 9, "height": 3, "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [42.5, 1, 26.5], "radius": 7.5, "height": 3, "mat": "air", "part": "stone"},
+    {"op": "cylinder", "base": [42.5, 1, 26.5], "radius": 1.2, "height": 13, "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [42, 6, 26], "to": [54, 7, 27], "mat": "screw", "part": "timber"},
+    {
+      "op": "disc",
+      "centre": [47.5, 6.5, 26.5],
+      "radius": 5,
+      "thick": 2.5,
+      "axis": "x",
+      "yaw": 0,
+      "mat": "stone",
+      "part": "stone"
+    }
+  ]
+}

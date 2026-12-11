@@ -46,7 +46,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 const PALETTE = window.PALETTE || {};
 const CARVE = 255;
 
-// ---- Shape compiler: a port of src/world/shape.rs `run` ----------------
+// ---- Shape compiler: a port of crates/lur_world/src/world/shape.rs `run` ----------------
 // Ids: 0 air, 255 carve, 1.. materials in order of first use.
 function compile(def) {
   const size = def.size.map(v => v | 0);

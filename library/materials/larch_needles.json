@@ -1,0 +1,17 @@
+{
+  "name": "larch_needles",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Larch needles in summer: soft bright green tufts, paler than any spruce.",
+  "smooth": false,
+  "tint": "needles",
+  "sprites": "needles",
+  "texture": {
+    "pattern": "blotch",
+    "base": [96, 138, 64],
+    "alt": [120, 160, 80],
+    "scale": 4,
+    "contrast": 1.0,
+    "calm": {"base": [104, 142, 72], "alt": [126, 162, 86]}
+  }
+}

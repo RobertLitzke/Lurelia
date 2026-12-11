@@ -1,6 +1,6 @@
 {
   "name": "white_house",
-  "version": 2,
+  "version": 3,
   "introduced_by": "kaldvik",
   "notes": "A white clapboard merchant's house, 7 m by 6.5 m, gable end to the street, 2.75 m storeys on a stone plinth, with a two-storey porch and railed balcony on the left, a lower bay window on the right and a kitchen wing on the +X side. Faces local -Z; ground door at the left of the porch, balcony door above it; carves nothing.",
   "size": [40, 44, 36],
@@ -26,6 +26,8 @@
     {"op": "gable", "from": [5, 22, 7], "to": [35, 22, 35], "axis": "z", "mat": "roof", "rise": 1, "part": "roof"},
     {"op": "gable", "from": [6, 22, 8], "to": [34, 22, 9], "axis": "z", "mat": "wall", "rise": 1, "part": "wall"},
     {"op": "gable", "from": [6, 22, 33], "to": [34, 22, 34], "axis": "z", "mat": "wall", "rise": 1, "part": "wall"},
+    {"op": "gable", "from": [6, 22, 9], "to": [34, 22, 33], "axis": "z", "mat": "air", "rise": 1},
+    {"op": "box", "from": [7, 22, 9], "to": [33, 23, 33], "mat": "floor", "part": "floor"},
     {"op": "box", "from": [6, 3, 8], "to": [7, 22, 9], "mat": "trim", "part": "timber"},
     {"op": "box", "from": [6, 3, 33], "to": [7, 22, 34], "mat": "trim", "part": "timber"},
     {"op": "box", "from": [33, 3, 8], "to": [34, 22, 9], "mat": "trim", "part": "timber"},

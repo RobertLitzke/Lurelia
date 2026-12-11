@@ -54,7 +54,7 @@ the file:
 - GROUND: the grey grid platform, or the world's own ground where the page was
   opened. That second setting is the biome view.
 - REGENERATE: another roll. For an animal that is another size, coat, speed
-  and set of habits (`src/variety.rs`); for a plant it is another whole tree,
+  and set of habits (`crates/lur_world/src/variety.rs`); for a plant it is another whole tree,
   since a plant's shape is drawn from its seed.
 
 Then the entry's own headings -- BODY, COLOURS, BEHAVIOUR, GROUP and VARIETY
@@ -128,7 +128,7 @@ shift every slot after it, and the model's voxels name the slots. And a LIVE
 subject whose movement verb changes is spawned again, because its mover gave
 it components a new verb would not.
 
-`src/editor/form.rs` builds the panel's rows and `src/form.rs` draws them,
+`src/editor/form.rs` builds the panel's rows and `crates/lur_ui/src/form.rs` draws them,
 the same form the LOOK page is drawn with (on the left). A row carries the
 `menu::Item` the rest of the page works in, so clicking, stepping and the
 dropdown anchors work as they do on any menu; the form adds which kind of field it is, how deep it sits, and whether the value
@@ -150,7 +150,7 @@ shows the inherited value and, when stepped, writes an override into the
 child.
 
 `src/editor/subject.rs` builds one creature's models, species row and palette
-block, mirroring the per-creature part of `worldload::creatures`. The
+block, mirroring the per-creature part of `worldmodels::creatures`. The
 subject is **appended** after everything the world loaded: models, species and
 its palette block all go on the end, so no index the world already handed out
 moves, and dropping the subject is a truncate. The two are kept apart on

@@ -1,0 +1,192 @@
+{
+  "name": "lamp_bent_45",
+  "version": 1,
+  "introduced_by": "thornpan_delta",
+  "notes": "A timber trestle bent of the wagon road round the Lamp (Thornpan Delta): two posts 12 m apart, battered out toward the foot, a cap beam and X-braced tiers every 5.5 m, 48 m tall so its foot is always buried. It lies across the road at 45.0 degrees from local X toward local Z (four of these and quarter turns cover every 22.5 degrees). Hung from its top: the anchor is the middle of the cap beam's top, placed at the underside of the deck.",
+  "size": [50, 192, 50],
+  "anchor": [25, 192, 25],
+  "foundation": 0,
+  "level": false,
+  "decays": false,
+  "tags": ["thornpan", "trestle"],
+  "slots": {"timber": "timber_frame"},
+  "ops": [
+    {"op": "segment", "points": [[8.03, 191, 8.03], [5.2, 0, 5.2]], "radius": 1.4, "mat": "timber", "part": "timber"},
+    {
+      "op": "segment",
+      "points": [[41.97, 191, 41.97], [44.8, 0, 44.8]],
+      "radius": 1.4,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[5.77, 190, 5.77], [44.23, 190, 44.23]],
+      "radius": 1.1,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[7.7, 169, 7.7], [42.3, 169, 42.3]],
+      "radius": 0.9,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[8.03, 191, 8.03], [42.3, 169, 42.3]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[41.97, 191, 41.97], [7.7, 169, 7.7]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[7.38, 147, 7.38], [42.62, 147, 42.62]],
+      "radius": 0.9,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[7.7, 169, 7.7], [42.62, 147, 42.62]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[42.3, 169, 42.3], [7.38, 147, 7.38]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[7.05, 125, 7.05], [42.95, 125, 42.95]],
+      "radius": 0.9,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[7.38, 147, 7.38], [42.95, 125, 42.95]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[42.62, 147, 42.62], [7.05, 125, 7.05]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[6.73, 103, 6.73], [43.27, 103, 43.27]],
+      "radius": 0.9,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[7.05, 125, 7.05], [43.27, 103, 43.27]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[42.95, 125, 42.95], [6.73, 103, 6.73]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {"op": "segment", "points": [[6.4, 81, 6.4], [43.6, 81, 43.6]], "radius": 0.9, "mat": "timber", "part": "timber"},
+    {
+      "op": "segment",
+      "points": [[6.73, 103, 6.73], [43.6, 81, 43.6]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[43.27, 103, 43.27], [6.4, 81, 6.4]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[6.07, 59, 6.07], [43.93, 59, 43.93]],
+      "radius": 0.9,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[6.4, 81, 6.4], [43.93, 59, 43.93]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[43.6, 81, 43.6], [6.07, 59, 6.07]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[5.75, 37, 5.75], [44.25, 37, 44.25]],
+      "radius": 0.9,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[6.07, 59, 6.07], [44.25, 37, 44.25]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[43.93, 59, 43.93], [5.75, 37, 5.75]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[5.42, 15, 5.42], [44.58, 15, 44.58]],
+      "radius": 0.9,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[5.75, 37, 5.75], [44.58, 15, 44.58]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[44.25, 37, 44.25], [5.42, 15, 5.42]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    }
+  ]
+}

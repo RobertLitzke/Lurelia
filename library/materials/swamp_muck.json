@@ -4,6 +4,11 @@
   "introduced_by": "lowmouth",
   "notes": "Black-brown swamp mud under the cypress: wet, with a litter of rusty needles.",
   "smooth": true,
+  "scatter": [
+    {"sprite": "leaf_litter", "share": 0.12},
+    {"sprite": "twigs", "share": 0.05},
+    {"sprite": "rushes", "share": 0.03, "shore": 0.6}
+  ],
   "texture": {
     "pattern": "blotch",
     "base": [62, 54, 42],

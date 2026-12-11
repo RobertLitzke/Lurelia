@@ -1,0 +1,28 @@
+{
+  "name": "jk_crag",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Steep faces on the mountains: lichen-speckled conglomerate with dwarf pines and stone pines clinging to the ledges, snow lying only in the cracks.",
+  "habitat": "alpine_fell",
+  "priority": 7,
+  "rules": {"elev": [140, 900], "slope": [0.85, 50]},
+  "surface": "lichened_stone",
+  "subsurface": "scree",
+  "rock": "montserrat_face",
+  "soil": 0.4,
+  "map_color": [132, 130, 112],
+  "plants": [
+    {"plant": "mountain_pine", "density": 0.005, "placement": {"verb": "lone", "params": {"spacing": 9}}},
+    {"plant": "stone_pine", "density": 0.0015, "placement": {"verb": "lone", "params": {"spacing": 16}}},
+    {"plant": "rock_lichen", "density": 0.12},
+    {"plant": "saxifrage", "density": 0.1}
+  ],
+  "creatures": [
+    {"creature": "ibex", "count": 4},
+    {"creature": "ptarmigan", "count": 3},
+    {"creature": "alpine_chough", "count": 14},
+    {"creature": "wallcreeper", "count": 2},
+    {"creature": "bearded_vulture", "count": 1},
+    {"creature": "snowfinch", "count": 6}
+  ]
+}

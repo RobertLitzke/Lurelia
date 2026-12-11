@@ -1,0 +1,24 @@
+{
+  "name": "monolith_gneiss",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The treefolk's monolith stone: a weathered mid-grey gneiss in faint darker bands, split from the valley cliffs, dulled and freckled with lichen by centuries in the open.",
+  "smooth": false,
+  "texture": {
+    "pattern": "strata",
+    "base": [82, 82, 80],
+    "alt": [62, 62, 62],
+    "scale": 3,
+    "contrast": 0.8,
+    "calm": {"base": [90, 90, 86], "alt": [70, 70, 70]}
+  },
+  "top": {
+    "pattern": "blotch",
+    "base": [88, 94, 76],
+    "alt": [112, 112, 90],
+    "scale": 5,
+    "contrast": 0.8,
+    "calm": {"base": [96, 102, 84], "alt": [120, 120, 98]}
+  },
+  "facet": true
+}

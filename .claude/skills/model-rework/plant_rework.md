@@ -5,7 +5,7 @@ the plants (`{PLANTS}`), a world each grows in (`{WORLD}`) and what to look at
 (`{FOCUS}`), and hand over the text below the line. Give one agent the plants
 of one form or one biome, two to four of them, so it compares like with like.
 
-A plant is a set of numbers over a form that Rust draws (`src/world/flora.rs`).
+A plant is a set of numbers over a form that Rust draws (`crates/lur_world/src/world/flora.rs`).
 This brief changes the numbers only. If a plant needs a shape no form or knob
 can give, the agent says so, and that becomes a `feature_rework.md` job.
 

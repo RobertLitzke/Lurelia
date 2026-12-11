@@ -1,0 +1,49 @@
+{
+  "name": "dewpond_clay_yard",
+  "version": 1,
+  "introduced_by": "windbarrow",
+  "notes": "A yard 14 m by 11 m beside the dew pond where its clay lining is kept and mended: a heap of puddling clay, a straw heap, a 6 m hollowed oak trough of water on legs for the stock, a 3.5 m rack holding three stone-headed rammers and a 10 m wattle windscreen along the front (local -Z). It carves nothing.",
+  "size": [64, 20, 56],
+  "anchor": [32, 0, 28],
+  "foundation": 3,
+  "tags": ["windbarrow", "workings"],
+  "slots": {
+    "clay": "river_mud",
+    "water": "river_water",
+    "stone": "chalk_block",
+    "timber": "oak_post",
+    "straw": "straw_bound",
+    "hurdle": "stick_wood",
+    "hide": "rawhide"
+  },
+  "ops": [
+    {"op": "ellipsoid", "centre": [14, 0, 40], "radius": [9, 7, 6], "mat": "clay", "part": "wall"},
+    {"op": "ellipsoid", "centre": [36, 0, 44], "radius": [8, 6, 5], "mat": "straw", "part": "wall"},
+    {"op": "box", "from": [8, 6, 36], "to": [20, 7, 44], "mat": "hide", "part": "cloth"},
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [10, 0, 0],
+      "ops": [{"op": "box", "from": [8, 0, 11], "to": [10, 4, 15], "mat": "timber", "part": "timber"}]
+    },
+    {"op": "box", "from": [6, 4, 10], "to": [30, 8, 16], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [7, 5, 11], "to": [29, 8, 15], "mat": "air"},
+    {"op": "box", "from": [7, 5, 11], "to": [29, 7, 15], "mat": "water", "part": "floor"},
+    {"op": "cylinder", "base": [40, 0, 12], "radius": 1.2, "height": 14, "mat": "timber", "part": "timber"},
+    {"op": "cylinder", "base": [54, 0, 12], "radius": 1.2, "height": 14, "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [39, 14, 12], "to": [55, 15, 13], "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[43, 14, 13], [45, 1, 20]], "radius": 1.0, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[47, 14, 13], [49, 1, 21]], "radius": 1.0, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[51, 14, 13], [53, 1, 20]], "radius": 1.0, "mat": "timber", "part": "timber"},
+    {"op": "ellipsoid", "centre": [45, 1, 20], "radius": [2, 1.6, 2], "mat": "stone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [49, 1, 21], "radius": [2, 1.6, 2], "mat": "stone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [53, 1, 20], "radius": [2, 1.6, 2], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [4, 0, 2], "to": [44, 10, 3], "mat": "hurdle", "part": "wall"},
+    {
+      "op": "repeat",
+      "count": 5,
+      "step": [10, 0, 0],
+      "ops": [{"op": "cylinder", "base": [4, 0, 2], "radius": 1.1, "height": 14, "mat": "timber", "part": "timber"}]
+    }
+  ]
+}

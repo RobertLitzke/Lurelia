@@ -17,7 +17,9 @@
     {"creature": "gull", "count": 6},
     {"creature": "sanderling", "count": 14},
     {"creature": "snowy_plover", "count": 10},
-    {"creature": "lobster", "count": 3.3}
+    {"creature": "lobster", "count": 3.3},
+    {"creature": "western_sandpiper", "count": 30},
+    {"creature": "ruddy_turnstone", "count": 6}
   ],
   "collectibles": []
 }

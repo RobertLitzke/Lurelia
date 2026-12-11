@@ -1,0 +1,18 @@
+{
+  "name": "open_rotation",
+  "version": 1,
+  "notes": "Every arena in turn, deathmatch and capture the flag by turns, round and round with no table. The same five bots throughout.",
+  "title": "OPEN ROTATION",
+  "order": 12,
+  "way": "arena",
+  "bots": 5,
+  "rotation": true,
+  "rounds": [
+    {"world": "porch", "game": "deathmatch", "target": 15},
+    {"world": "sluice", "game": "ctf", "target": 3},
+    {"world": "transmission", "game": "deathmatch", "target": 15},
+    {"world": "starfall", "game": "ctf", "target": 3},
+    {"world": "slagdeck", "game": "deathmatch", "target": 15},
+    {"world": "megalith", "game": "ctf", "target": 3}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "glassfall_road",
+  "version": 1,
+  "introduced_by": "glassfall_crater",
+  "notes": "The race road on Glassfall: the cone's black basalt crushed and rolled hard, a little skystone grit in it that catches the light. Smooth, so a sloping road draws as a slope.",
+  "smooth": true,
+  "surface": "hardpack",
+  "texture": {
+    "pattern": "noise",
+    "base": [44, 43, 48],
+    "alt": [28, 27, 33],
+    "scale": 5,
+    "contrast": 0.6,
+    "calm": {"base": [50, 49, 54], "alt": [34, 33, 39]}
+  }
+}

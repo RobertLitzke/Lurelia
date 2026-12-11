@@ -1,0 +1,25 @@
+[package]
+name = "lur_play"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Lurelia's creatures, player, rides, vehicles, bots and combat."
+
+[features]
+# Helpers for other crates' tests. Only dev-dependencies turn it on.
+testing = []
+
+[dependencies]
+lur_base = { workspace = true }
+lur_body = { workspace = true }
+lur_scene = { workspace = true }
+lur_world = { workspace = true }
+glam = { workspace = true }
+hecs = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+schemars = { workspace = true }
+
+[dev-dependencies]
+lur_world = { workspace = true, features = ["testing"] }

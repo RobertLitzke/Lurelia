@@ -34,7 +34,8 @@
     {"creature": "roadrunner", "count": 1},
     {"creature": "annas_hummingbird", "count": 2},
     {"creature": "gambels_quail", "count": 12},
-    {"creature": "kangaroo_rat", "count": 2.2}
+    {"creature": "kangaroo_rat", "count": 2.2},
+    {"creature": "costas_hummingbird", "count": 2}
   ],
   "sound": {"ground": "stone"}
 }

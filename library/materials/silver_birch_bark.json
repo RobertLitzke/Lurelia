@@ -1,0 +1,15 @@
+{
+  "name": "silver_birch_bark",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Silver birch bark: chalk white, peeling in papery strips, with black diamonds and fissures toward the foot.",
+  "smooth": false,
+  "texture": {
+    "pattern": "blotch",
+    "base": [214, 212, 204],
+    "alt": [54, 52, 52],
+    "scale": 3,
+    "contrast": 0.9,
+    "calm": {"base": [206, 204, 196], "alt": [70, 68, 66]}
+  }
+}

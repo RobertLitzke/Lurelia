@@ -1,0 +1,17 @@
+{
+  "name": "stone_pine_needles",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Stone pine (arolla) needles: long, dense, dark blue-green tufts.",
+  "smooth": false,
+  "tint": "needles",
+  "sprites": "needles",
+  "texture": {
+    "pattern": "blotch",
+    "base": [30, 62, 56],
+    "alt": [46, 82, 72],
+    "scale": 4,
+    "contrast": 1.0,
+    "calm": {"base": [36, 72, 66], "alt": [52, 90, 80]}
+  }
+}

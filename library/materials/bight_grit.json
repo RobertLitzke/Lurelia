@@ -1,0 +1,17 @@
+{
+  "name": "bight_grit",
+  "version": 1,
+  "introduced_by": "bonebight_bay",
+  "notes": "Bonebight's racing road: offcuts and dust from the bone yards and crushed mussel shell from the bight, rolled hard over the sand: a warm grey-brown, darker than the dunes beside it, flecked with pale bone chips. Grips like hardpack.",
+  "smooth": true,
+  "crisp": true,
+  "surface": "hardpack",
+  "texture": {
+    "pattern": "speckle",
+    "base": [112, 100, 88],
+    "alt": [150, 140, 122],
+    "scale": 7,
+    "contrast": 0.85,
+    "calm": {"base": [116, 104, 92], "alt": [146, 136, 120]}
+  }
+}

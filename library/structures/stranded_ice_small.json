@@ -1,0 +1,64 @@
+{
+  "name": "stranded_ice_small",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "A chunk of white-blue glacier ice with crevasse-blue veins and core, 1.5 m across and 1.5 m tall, faceted with a melt-rounded undercut base and a scooped top, stranded on a black-sand delta. Natural; any facing, set partly sunk in sand, carves nothing.",
+  "size": [8, 7, 8],
+  "anchor": [4, 0, 4],
+  "level": false,
+  "decays": false,
+  "tags": ["natural"],
+  "slots": {"ice": "glacier_ice", "core": "crevasse_blue"},
+  "ops": [
+    {
+      "op": "ellipsoid",
+      "centre": [4.0, 2.60129, 4.0],
+      "radius": [2.62695, 2.41634, 3.03512],
+      "mat": "ice",
+      "part": "stone"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [3.82357, 2.54247, 3.89208],
+      "radius": [2.57334, 2.73712, 2.70547],
+      "mat": "ice",
+      "part": "stone"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [3.96657, 2.62598, 4.09589],
+      "radius": [2.9068, 2.00104, 2.77665],
+      "mat": "ice",
+      "part": "stone"
+    },
+    {"op": "ellipsoid", "centre": [4.0, 0.84, 4.0], "radius": [2.2, 1.4, 2.0], "mat": "ice", "part": "stone"},
+    {
+      "op": "ellipsoid",
+      "centre": [4.51034, 2.8, 3.88501],
+      "radius": [1.36934, 1.33717, 0.890801],
+      "mat": "core",
+      "part": "stone"
+    },
+    {
+      "op": "disc",
+      "centre": [3.29528, 2.36629, 3.58711],
+      "radius": 1.82046,
+      "thick": 1,
+      "axis": "z",
+      "yaw": 1.65912,
+      "mat": "core",
+      "part": "stone"
+    },
+    {
+      "op": "disc",
+      "centre": [4.14554, 2.37345, 3.57383],
+      "radius": 2.00002,
+      "thick": 1,
+      "axis": "x",
+      "yaw": 1.02456,
+      "mat": "core",
+      "part": "stone"
+    },
+    {"op": "ellipsoid", "centre": [5.2, 6.3, 3.2], "radius": [1.4, 0.84, 1.2], "mat": "air", "part": "stone"}
+  ]
+}

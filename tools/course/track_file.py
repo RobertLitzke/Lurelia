@@ -34,6 +34,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 
+import ribbons  # noqa: E402
 import shapes  # noqa: E402
 
 # Where the road stands more than this over the land it is a deck on pillars
@@ -68,6 +69,15 @@ SMASH = {
     "logs": (3.0, 1.5, 0.75, "weathered_planks", 0.9),
     "crates": (1.5, 1.5, 1.5, "weathered_planks", 0.9),
 }
+# Marker posts along the run-off's outer edge (`posts`): for each kind, its
+# section (metres square), height, material and the top band's depth. They
+# are stamped in passable materials (library `"passable": true`), so a kart
+# drives through one and never snags.
+POSTS = {
+    "post": {"side": 0.5, "height": 1.25, "mat": "marker_post_white", "cap": 0.25},
+    "pole": {"side": 0.25, "height": 1.5, "mat": "marker_post_white", "cap": 0.25},
+    "cairn": {"side": 1.0, "height": 1.0, "mat": "marker_cairn_red", "cap": 0.0},
+}
 KINDS = ("gun", "rocket", "goo", "block", "disc", "boost", "shield", "overdrive", "repair")
 SIDES = {"left": -1.0, "centre": 0.0, "center": 0.0, "right": 1.0}
 
@@ -77,11 +87,16 @@ class LayoutError(Exception):
 
 
 def style(name):
-    p = HERE / "styles" / f"{name}.json"
-    if not p.exists():
-        have = ", ".join(sorted(q.stem for q in (HERE / "styles").glob("*.json")))
-        raise LayoutError(f"style {name}: no tools/course/styles/{name}.json (there are {have})")
-    return json.loads(p.read_text(encoding="utf-8"))
+    """The style card `library/styles/<name>.json` as a course reads it: the
+    card's `course` section (road, kerb, wall, deck, gate_post, pad, story...),
+    with the card's `world` (the starter world.json) and `look` beside it."""
+    cards = ROOT / "library" / "styles"
+    p = cards / f"{name}.json"
+    card = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    if "course" not in card:
+        have = ", ".join(sorted(q.stem for q in cards.glob("*.json") if "course" in json.loads(q.read_text(encoding="utf-8"))))
+        raise LayoutError(f"style {name}: no style card library/styles/{name}.json with a course section (there are {have})")
+    return {**card["course"], "world": card.get("world", {}), "look": card.get("look")}
 
 
 # ---- reading the layout -----------------------------------------------------------------
@@ -126,12 +141,12 @@ def parse(path):
                 c["walls"] = opt(w, "walls", float, c["walls"])
                 c["bank"] = opt(w, "bank", float, c["bank"])
             elif k == "materials":
-                for key in ("road", "kerb", "wall", "deck", "verge", "post", "pad", "portal", "light"):
+                for key in ("road", "kerb", "wall", "deck", "verge", "post", "pad", "portal", "light", "ribbon"):
                     v = opt(w, key, str)
                     if v:
                         c["mats"][key] = v
                 if len(w) > 1:
-                    raise LayoutError(f"`materials` takes road, kerb, wall, deck, verge, post, pad, portal and light, not {w[1]}")
+                    raise LayoutError(f"`materials` takes road, kerb, wall, deck, verge, post, pad, portal, light and ribbon, not {w[1]}")
             elif k == "land":
                 c["land"] = float(w[1])
                 if len(w) > 2:
@@ -181,7 +196,15 @@ def parse(path):
                     deg = float(w[4])
                     if not 0 < deg <= 45:
                         raise LayoutError("`bank FROM TO deg A`: A from 0 to 45 (a voxel slope steeper than 1 in 1 is a step)")
-                    c.setdefault("bank_deg", []).append((float(w[1]), float(w[2]), deg))
+                    # `ease IN [OUT]`: how far the road rises and tips to it
+                    # on the way in and out, metres (default LIFT_EASE each).
+                    ease_in = ease_out = LIFT_EASE
+                    if len(w) > 6 and w[5] == "ease":
+                        ease_in = float(w[6])
+                        ease_out = float(w[7]) if len(w) > 7 else ease_in
+                        if not (10 <= ease_in <= 200 and 10 <= ease_out <= 200):
+                            raise LayoutError("`bank FROM TO deg A ease IN [OUT]`: eases from 10 to 200 m")
+                    c.setdefault("bank_deg", []).append((float(w[1]), float(w[2]), deg, ease_in, ease_out))
                 else:
                     c["banks"].append((float(w[1]), float(w[2]), float(w[3])))
             elif k == "items":
@@ -224,6 +247,24 @@ def parse(path):
             elif k == "herd":
                 c["zones"].append({"from": float(w[1]), "to": float(w[2]), "kind": "herd", "species": w[3],
                                    "value": float(w[4]), "laps": [float(v) for v in w[5:]]})
+            elif k == "loop":
+                width = opt(w, "width", float, 9.0)
+                jog = opt(w, "jog", float, width + 2.0)
+                left = "left" in w
+                c.setdefault("ribbons", []).append({"kind": "loop", "s": float(w[1]), "r": float(w[2]) if len(w) > 2 and w[2] != "left" else 10.0,
+                                                    "width": width, "jog": -jog if left else jog, "line": n})
+            elif k == "corkscrew":
+                width = opt(w, "width", float, 9.0)
+                left = "left" in w
+                c.setdefault("ribbons", []).append({"kind": "corkscrew", "s": float(w[1]), "len": float(w[2]), "r": float(w[3]) if len(w) > 3 and w[3] != "left" else 6.0,
+                                                    "width": width, "side": -1.0 if left else 1.0, "line": n})
+            elif k == "skylight":
+                left = "left" in w
+                c.setdefault("ribbons", []).append({"kind": "skylight", "s": float(w[1]), "gap": float(w[2]), "depth": opt(w, "depth", float, 18.0),
+                                                    "width": opt(w, "width", float, 9.0), "side": -1.0 if left else 1.0, "line": n})
+            elif k == "roll":
+                c.setdefault("ribbons", []).append({"kind": "roll", "from": float(w[1]), "to": float(w[2]), "deg": float(w[3]),
+                                                    "ease": opt(w, "ease", float, 15.0), "width": opt(w, "width", float, 9.0), "line": n})
             elif k == "glide":
                 c["zones"].append({"from": float(w[1]), "to": float(w[2]), "kind": "glide", "value": float(w[3]) if len(w) > 3 else 0.3})
             elif k == "thermal":
@@ -231,6 +272,21 @@ def parse(path):
                                    "at": [float(w[1]), float(w[2]), float(w[3])] + ([float(w[5])] if len(w) > 5 else [])})
             elif k == "gravity":
                 c["zones"].append({"from": float(w[1]), "to": float(w[2]), "kind": "gravity", "value": float(w[3])})
+            elif k == "event":
+                if len(w) < 4:
+                    raise LayoutError("`event S SIDE FX [...]` needs a place, a side and an effect")
+                z = {"from": float(w[1]), "to": float(w[1]), "kind": "event", "side": float(w[2]), "fx": w[3],
+                     "level": opt(w, "up", float, 0.5), "value": opt(w, "amount", float, 1.0), "gust": opt(w, "radius", float, 2.0)}
+                for key in ("every", "rest", "reach"):
+                    v = opt(w, key, float)
+                    if v is not None:
+                        z[key] = v
+                c["zones"].append(z)
+            elif k == "wave":
+                c["zones"].append({"from": float(w[1]), "to": float(w[2]), "kind": "wave", "every": float(w[3]),
+                                   "bearing": float(w[4]), "value": float(w[5]) if len(w) > 5 else 6.0})
+            elif k == "tide":
+                c["zones"].append({"from": 0.0, "to": 0.0, "kind": "tide", "laps": [float(v) for v in w[1:]]})
             elif k == "smash":
                 mat = opt(w, "mat", str)
                 slow = opt(w, "slow", float)
@@ -240,6 +296,19 @@ def parse(path):
                     raise LayoutError(f"no smashable called {w[4]} ({', '.join(SMASH)})")
                 c["smash"].append({"s": float(w[1]), "off": float(w[3]) * SIDES[w[2]], "kind": w[4],
                                    "len": float(w[5]) if len(w) > 5 else None, "mat": mat, "slow": slow, "line": n})
+            elif k == "posts":
+                kind = opt(w, "kind", str, "post")
+                if kind not in POSTS:
+                    raise LayoutError(f"no post kind called {kind} ({', '.join(POSTS)})")
+                spec = POSTS[kind]
+                p = {"from": float(w[1]), "to": float(w[2]), "every": float(w[3]), "kind": kind,
+                     "mat": opt(w, "mat", str, spec["mat"]), "cap": opt(w, "cap", str),
+                     "height": opt(w, "height", float, spec["height"]), "out": opt(w, "out", float, 0.5), "line": n}
+                sides = [x for x in w[4:] if x in ("left", "right", "both")]
+                p["sides"] = {"left": [-1.0], "right": [1.0]}.get(sides[0] if sides else "both", [-1.0, 1.0])
+                if p["every"] < 2.0:
+                    raise LayoutError("`posts FROM TO EVERY [left|right|both] [kind K] [mat M] [cap M] [height H] [out D]`: EVERY is at least 2 m")
+                c.setdefault("posts", []).append(p)
             elif k == "checkpoint":
                 c["checkpoints"].append(float(w[1]))
             elif k in ("add", "carve"):
@@ -605,6 +674,19 @@ def resolve(c):
         bore[on] = th
     wall[tunnel] = 0.0
     runoff[tunnel] = 0.0
+    # Flown: under a skylight or a roll the line is not laid at all.
+    flown = np.zeros(n, dtype=bool)
+    for a, b in ribbons.flown(c, L):
+        flown |= in_run(s, a, b)
+    tunnel &= ~flown
+    # Rolled: under a roll, whose land is the layout's own (a bowl's wall),
+    # shaped to lie a little below the tipped ribbon.
+    rolled = np.zeros(n, dtype=bool)
+    for spec in c.get("ribbons", []):
+        if spec["kind"] == "roll":
+            rolled |= in_run(s, spec["from"] % L, spec["to"] % L)
+    wall[flown] = 0.0
+    runoff[flown] = 0.0
 
     # Banking, as the circuit event works it out: the outside of each turn
     # lifted by how hard it turns, eased out over 10 m round a flat stretch.
@@ -622,15 +704,16 @@ def resolve(c):
     bank = -np.clip(t13 * 4.0, -0.18, 0.18) * bank_k * np.where(nobank, 0.0, unflat)
     # Fixed-angle banks: the outside of the turn lifted to a set slope,
     # eased in and out over LIFT_EASE outside the stretch.
-    for (_, _, deg), a, b in ranges(L, c.get("bank_deg", [])):
+    for (_, _, deg, e_in, e_out), a, b in ranges(L, c.get("bank_deg", [])):
         on = in_run(s, a, b)
         span = (b - a) % L
         # Tipped in step with the road's rise to it (below), so the inner
         # edge stays level all the way in and out; and one way throughout,
         # the bend's, however the run up to it wanders.
-        into = np.minimum((s - (a - LIFT_EASE)) % L, (b + LIFT_EASE - s) % L)
-        near = in_run(s, (a - LIFT_EASE) % L, (b + LIFT_EASE) % L)
-        roll_in = 0.5 - 0.5 * np.cos(np.pi * np.clip(into / LIFT_EASE, 0.0, 1.0))
+        # How far into the rise from either end, as a share of that end's ease.
+        frac = np.minimum(((s - (a - e_in)) % L) / e_in, ((b + e_out - s) % L) / e_out)
+        near = in_run(s, (a - e_in) % L, (b + e_out) % L)
+        roll_in = 0.5 - 0.5 * np.cos(np.pi * np.clip(frac, 0.0, 1.0))
         way = -np.sign(t13[on].sum())
         own = bank * (1.0 - roll_in)
         bank = np.where(near, own + way * math.tan(math.radians(deg)) * roll_in, bank)
@@ -645,7 +728,7 @@ def resolve(c):
 
     # Decks: the road more than DECK_ABOVE over the land, in runs of three or
     # more, each reaching two samples past its ends.
-    high = (y - ground > DECK_ABOVE) & ~ramp & ~tunnel
+    high = (y - ground > DECK_ABOVE) & ~ramp & ~tunnel & ~flown
     deck = np.zeros(n, dtype=bool)
     i = 0
     while i < n:
@@ -674,7 +757,7 @@ def resolve(c):
 
     return {"n": n, "L": L, "s": s, "x": x, "z": z, "y": y, "bank": bank, "width": width, "wall": wall,
             "runoff": runoff, "deck": deck, "covered": covered, "ground": ground, "at": at, "checks": checks,
-            "tunnel": tunnel, "bore": bore, "fit": fit}
+            "tunnel": tunnel, "bore": bore, "fit": fit, "flown": flown, "rolled": rolled}
 
 
 def along(r, S, off):
@@ -734,8 +817,10 @@ def report(c, r):
         lips |= in_run(s, A % L, B % L)
     for a_, b_, _ in c.get("landing_runs", []):
         lips |= in_run(s, a_, b_)
-    for A, B, _ in c.get("bank_deg", []):
-        lips |= in_run(s, (A - LIFT_EASE) % L, (B + LIFT_EASE) % L)
+    for A, B, _, e_in, e_out in c.get("bank_deg", []):
+        lips |= in_run(s, (A - e_in) % L, (B + e_out) % L)
+    # Nobody drives the line where a ribbon flies.
+    lips |= r["flown"]
     near_lip = sum(np.roll(lips, j) for j in range(-10, 1)).astype(bool)
     worst = int(np.argmax(np.where(near_lip, 0.0, np.abs(g))))
     lines.append(f"climb {y.max() - y.min():.1f} m, lowest {y.min():.1f}, highest {y.max():.1f}; "
@@ -758,6 +843,8 @@ def report(c, r):
             continue
         d = np.hypot(*(P[j] - P[i]).T)
         for jj in j[d < clear]:
+            if r["flown"][i] or r["flown"][jj]:
+                continue
             gap = abs(y[i] - y[jj])
             low = i if y[i] < y[jj] else jj
             need = r["bore"][low] + 1.5 if r["tunnel"][low] else CROSS_CLEAR
@@ -790,7 +877,7 @@ def report(c, r):
         if op != "carve":
             continue
         (x0, y0, z0), (x1, y1, z1) = shapes.bounds(words)
-        hit = (x >= x0) & (x <= x1) & (z >= z0) & (z <= z1) & (y0 < y - 0.13) & (y1 > y)
+        hit = (x >= x0) & (x <= x1) & (z >= z0) & (z <= z1) & (y0 < y - 0.13) & (y1 > y) & ~r["flown"]
         if hit.any():
             i = int(np.argmax(hit))
             problems.append(f"line {line_no}: the carve's floor ({y0:g}) is under the road ({y[i]:.2f}) {s[i]:.0f} m round: "
@@ -963,16 +1050,32 @@ def report(c, r):
         if z_["kind"] == "thermal":
             lines.append(f"thermal at {z_['at'][0]:g},{z_['at'][1]:g}, {z_['at'][2]:g} m across, lift {z_['value']:g}")
             continue
+        if z_["kind"] == "event":
+            when = f"every {z_['every']:g} s" if z_.get("every") else f"near, resting {z_.get('rest', 10):g} s"
+            lines.append(f"event {z_['from'] % L:.0f} m, {z_['side']:+g} m: {z_['fx']} ({when})")
+            continue
+        if z_["kind"] == "tide":
+            lines.append("tide by lap: " + ", ".join(f"{v:g}" for v in z_["laps"]) + " of the way to low water")
+            continue
+        if z_["kind"] == "wave":
+            lines.append(f"waves {z_['from'] % L:.0f} to {z_['to'] % L:.0f} m every {z_['every']:g} s toward {z_['bearing']:g} deg, {z_['value']:g} m/s2")
+            continue
         lines.append(f"{z_['kind']} {z_['from'] % L:.0f} to {z_['to'] % L:.0f} m: {z_.get('species', '')} {z_['value']:g}"
                      + (f" toward {z_['bearing']:g} deg" if z_["kind"] == "wind" else "") + (f", gusts of {z_['gust']:g} s" if z_.get("gust") else ""))
     if c["smash"]:
         lines.append("smashables: " + ", ".join(f"{p['kind']} at {p['s'] % L:.0f} {p['off']:+g}" for p in c["smash"]))
+    if c.get("posts"):
+        _, placed, skipped = post_shapes(c, r)
+        lines.append(f"marker posts: {placed} from {len(c['posts'])} lines, {skipped} left out (by decks, walls, tunnels, ribbons or other road)")
     for a_ in c.get("arches", []):
         made = arch_shape(c, r, a_)
         clear = made[1] if made else 0.0
         lines.append(f"arch at {a_['s'] % L:.0f} m: {clear:.1f} m clear over the kerbs")
         if clear < 5.0:
             problems.append(f"line {a_['line']}: the arch at {a_['s'] % L:.0f} m is only {clear:.1f} m over the kerbs: make it higher or wider")
+    _, rib_lines, rib_problems = ribbons.build(c, r)
+    lines += rib_lines
+    problems += rib_problems
     lines.append("checkpoints at " + ", ".join(f"{cp:.0f}" for cp in r["checks"]))
     lines.append(f"shapes {len(c['shapes'])}, structures {len(c['structures'])}")
     lines.append(f"laps {c['laps']}, rivals {c['rivals']}, vehicle {c['vehicle']}; a race is about {L * c['laps'] / 25:.0f} s")
@@ -992,7 +1095,7 @@ def fitted_ground(c, r):
     cc = np.arange(N) + 0.5
     X, Z = np.meshgrid(cc, cc)
     land = land_at(c, X, Z)
-    pull = ~r["deck"] & ~r["covered"] & ~r["tunnel"]
+    pull = ~r["deck"] & ~r["covered"] & ~r["tunnel"] & ~r["flown"]
     inner = r["width"] / 2 + 1.0 + np.where(r["wall"] > 0, WALL_THICK, 0.0) + r["runoff"]
     # Shoulder: where the land is lower than the road it is filled up level
     # with it for this far past the run-off before it eases away, so a road
@@ -1021,12 +1124,17 @@ def fitted_ground(c, r):
     # As the engine lays the road: a cell nearest a deck, a tunnel or a
     # covered point is left to it, unless a stretch of road more than 3 m
     # above or below is in reach, which pulls it.
-    d_all, i_all = nearest(np.ones(r["n"], dtype=bool))
+    d_all, i_all = nearest(~r["flown"])
     d_pull, i_pull = nearest(pull)
     have = i_all >= 0
     own = have & pull[np.maximum(i_all, 0)]
     other = have & ~own & (i_pull >= 0) & (np.abs(r["y"][np.maximum(i_pull, 0)] - r["y"][np.maximum(i_all, 0)]) > 3.0)
     use = own | other
+    # A cell nearer a roll than any laid road is the roll's: the road either
+    # side would otherwise fill the bowl under it up to its own height.
+    if r["rolled"].any():
+        d_roll, _ = nearest(r["rolled"])
+        use &= ~(d_roll < d_all)
     k = np.maximum(i_pull, 0)
     fit = np.maximum(r["fit"][k], 1e-3)
     lower = land < r["y"][k]
@@ -1129,6 +1237,73 @@ def smash_boxes(c, r, p):
     return {"boxes": boxes, "mat": p["mat"] or mat or c["mats"]["wall"], "slow": p["slow"] or slow}
 
 
+def post_shapes(c, r):
+    """The marker posts of the `posts` lines as shapes for track.json, one
+    for each post and material (the lamps' way: a whole lap of posts is
+    not one box the size of the course), and how many were left out. A post
+    stands `out` m past the run-off's outer edge, its foot a voxel into the
+    ground there, which the engine lays level with the road's edge. None
+    stands by a deck, a tunnel, a covered or flown stretch, a wall, or
+    nearer any stretch of road than its run-off's edge."""
+    L, n = r["L"], r["n"]
+    outer = r["width"] / 2 + 1.0 + np.where(r["wall"] > 0, WALL_THICK, 0.0) + r["runoff"]
+    bare = ~(r["deck"] | r["covered"] | r["tunnel"] | r["flown"] | (r["wall"] > 0))
+    # Clear of a flown stretch (a loop, a roll) by 30 m either side.
+    near_flown = np.zeros(n, bool)
+    for i in np.flatnonzero(r["flown"]):
+        near_flown[(np.arange(-30, 31) + i) % n] = True
+    out, placed, skipped = [], 0, 0
+    for p in c.get("posts", []):
+        spec = POSTS[p["kind"]]
+        a, b = p["from"] % L, p["to"] % L
+        span = (b - a) % L or L
+        k = 0
+        while k * p["every"] <= span + 1e-6:
+            S = a + k * p["every"]
+            k += 1
+            i = int(round((S % L) / L * n)) % n
+            ring = (np.arange(-3, 4) + i) % n
+            if not bare[ring].all() or near_flown[i]:
+                skipped += len(p["sides"])
+                continue
+            for side in p["sides"]:
+                off = side * (outer[i] + p["out"])
+                (px, pz), _ = along(r, S, off)
+                d = np.hypot(r["x"] - px, r["z"] - pz)
+                if (d < outer + 0.25).any():
+                    skipped += 1
+                    continue
+                half_road = float(r["width"][i]) / 2
+                base = float(r["y"][i] - r["bank"][i] * np.clip(off, -half_road, half_road))
+                foot = int(math.floor(base * VOX))
+                y0 = foot - 1
+                y1 = foot + int(round(p["height"] * VOX))
+                cols = []
+                if p["kind"] == "cairn":
+                    # Three courses of slabs, each narrower.
+                    hv = lambda f: foot + int(round(f * p["height"] * VOX))  # noqa: E731
+                    sd = spec["side"]
+                    cols = [(sd, y0, hv(0.4), p["mat"]), (sd * 0.75, hv(0.4), hv(0.75), p["mat"]), (sd * 0.5, hv(0.75), y1, p["mat"])]
+                else:
+                    cap = int(round(spec["cap"] * VOX)) if p["cap"] else 0
+                    cols.append((spec["side"], y0, y1 - cap, p["mat"]))
+                    if cap:
+                        cols.append((spec["side"], y1 - cap, y1, p["cap"]))
+                placed += 1
+                by_mat = {}
+                for sd, c0, c1, m in cols:
+                    w_ = max(1, int(round(sd * VOX)))
+                    vx0 = int(math.floor(px * VOX - w_ / 2 + 0.5))
+                    vz0 = int(math.floor(pz * VOX - w_ / 2 + 0.5))
+                    by_mat.setdefault(m, []).append((vx0, c0, vz0, vx0 + w_, c1, vz0 + w_))
+                for m, bxs in by_mat.items():
+                    lo = [min(bb[0] for bb in bxs), min(bb[1] for bb in bxs), min(bb[2] for bb in bxs)]
+                    rel = [[bb[0] - lo[0], bb[1] - lo[1], bb[2] - lo[2], bb[3] - lo[0], bb[4] - lo[1], bb[5] - lo[2]] for bb in bxs]
+                    size = [max(bb[3] for bb in rel), max(bb[4] for bb in rel), max(bb[5] for bb in rel)]
+                    out.append({"mat": m, "at": lo, "size": size, "boxes": rel, "line": p["line"]})
+    return out, placed, skipped
+
+
 def arch_shape(c, r, a):
     """An arch over the road at lap distance a["s"]: two legs standing just
     outside the run-off and a span over the road, a["thick"] m deep along
@@ -1190,7 +1365,7 @@ def pad_sides(r, S, side):
 def track_json(c, r):
     L, n = r["L"], r["n"]
     rows = [[r2(r["x"][i]), r2(r["z"][i]), r2(r["y"][i]), r2(r["bank"][i], 4), r2(r["width"][i]), r2(r["wall"][i]),
-             r2(r["runoff"][i], 1), int(r["deck"][i]) | (2 * int(r["covered"][i])) | (4 * int(r["tunnel"][i]))] for i in range(n)]
+             r2(r["runoff"][i], 1), int(r["deck"][i]) | (2 * int(r["covered"][i])) | (4 * int(r["tunnel"][i])) | (8 * int(r["flown"][i]))] for i in range(n)]
     out = {
         "_generated_by": "tools/course/track_file.py",
         "notes": "The track as the engine stamps it (tools/course/FORMAT.md). Generated: edit the .track file, not this.",
@@ -1211,8 +1386,8 @@ def track_json(c, r):
     for A, B, ds in c["floods"]:
         zones.append(water_zone(c, r, A, B, ds))
     # The rise to a fixed-angle bank is steep on purpose too.
-    for (A, B, _), a_, b_ in ranges(r["L"], c.get("bank_deg", [])):
-        zones.append({"from": (a_ - LIFT_EASE) % r["L"], "to": (b_ + LIFT_EASE) % r["L"], "kind": "landing"})
+    for (A, B, _, e_in, e_out), a_, b_ in ranges(r["L"], c.get("bank_deg", [])):
+        zones.append({"from": (a_ - e_in) % r["L"], "to": (b_ + e_out) % r["L"], "kind": "landing"})
     # A landing hill is steep on purpose: the engine's grade check leaves it be.
     for a_, b_, _ in c.get("landing_runs", []):
         zones.append({"from": a_, "to": b_, "kind": "landing"})
@@ -1222,6 +1397,8 @@ def track_json(c, r):
         out["zones"] = zones
     if c["smash"]:
         out["smash"] = [smash_boxes(c, r, p) for p in c["smash"]]
+    if c.get("ribbons"):
+        out["ribbons"] = ribbons.build(c, r)[0]
     if c["surface"]:
         out["surfaces"] = [[r2(a % L, 1), r2(b % L, 1), m] for a, b, m in c["surface"]]
     verges = [[r2(a % L, 1), r2(b % L, 1), m] for a, b, m, _ in c["verge"] if m]
@@ -1250,6 +1427,7 @@ def track_json(c, r):
         made = arch_shape(c, r, a_)
         if made:
             shp.append(made[0])
+    shp += post_shapes(c, r)[0]
     if shp:
         out["shapes"] = shp
     sts = []
@@ -1276,10 +1454,10 @@ def track_json(c, r):
 def dump(obj):
     """JSON with the line's rows one to a line, so the file is readable and
     diffs well."""
-    text = json.dumps({k: v for k, v in obj.items() if k not in ("line", "shapes", "zones", "smash")}, indent=1)[:-2]
+    text = json.dumps({k: v for k, v in obj.items() if k not in ("line", "shapes", "zones", "smash", "ribbons")}, indent=1)[:-2]
     rows = ",\n".join("  " + json.dumps(row, separators=(",", ":")) for row in obj["line"])
     text += ',\n "line": [\n' + rows + "\n ]"
-    for key in ("shapes", "zones", "smash"):
+    for key in ("shapes", "zones", "smash", "ribbons"):
         if key in obj:
             sh = ",\n".join("  " + json.dumps(s_, separators=(",", ":")) for s_ in obj[key])
             text += f',\n "{key}": [\n' + sh + "\n ]"

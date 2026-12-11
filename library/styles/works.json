@@ -1,0 +1,10 @@
+{
+  "name": "works",
+  "title": "Works",
+  "personality": "Panels, girders and slag: a mining deck still at work.",
+  "notes": "The industrial palette the arena tools draw in (works_panel, deck_floor, bridge_steel, concrete, slag_pool, ...), left as it is. An arena in this style keeps the textures its map names, on the works_yard biome under Slagdeck's look; those defaults are the importer's own.",
+  "arena": {"notes": "the textures the map names", "plain": true},
+  "creatures": [],
+  "structures": [],
+  "events": []
+}

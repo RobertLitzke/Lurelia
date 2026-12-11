@@ -1,0 +1,16 @@
+{
+  "name": "beard_lichen",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Old man's beard: pale grey-green lichen hanging in strands from larch and stone pine. Passable.",
+  "smooth": false,
+  "passable": true,
+  "texture": {
+    "pattern": "grain",
+    "base": [168, 182, 150],
+    "alt": [138, 154, 124],
+    "scale": 9,
+    "contrast": 0.8,
+    "calm": {"base": [172, 186, 156], "alt": [144, 160, 130]}
+  }
+}

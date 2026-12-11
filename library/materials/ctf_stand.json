@@ -1,0 +1,7 @@
+{
+  "name": "ctf_stand",
+  "version": 1,
+  "introduced_by": "sluice",
+  "notes": "The painted floor a flag stands on, the hazard stripe in a substance nothing breaks (unbreakable), so nobody digs the flag out from under its base.",
+  "like": "hazard_stripe"
+}

@@ -9,9 +9,9 @@
   "ammo_start": 0,
   "fire": {
     "kind": "hitscan",
-    "rpm": 75.0,
-    "damage": 38.0,
-    "range": 2.7,
+    "rpm": 90.0,
+    "damage": 40.5,
+    "range": 3.1,
     "falloff": 1.0,
     "head_mult": 1.5,
     "kick": 1.4,
@@ -21,8 +21,8 @@
   "alt": {
     "kind": "hitscan",
     "rpm": 40.0,
-    "damage": 42.0,
-    "range": 2.8,
+    "damage": 34.0,
+    "range": 3.1,
     "falloff": 1.0,
     "head_mult": 1.5,
     "charge_s": 0.8,

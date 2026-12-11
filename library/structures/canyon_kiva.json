@@ -1,0 +1,78 @@
+{
+  "name": "canyon_kiva",
+  "version": 1,
+  "introduced_by": "redrock",
+  "notes": "A canyon people's kiva sunk 2 m into the ground, 7 m wide and 10 m long with its stair: a round stone-lined room with a 1 m bench ring, five pilasters, a hearth and a standing deflector slab, entered by a stone-sided stair down from the south. The roof has fallen but four beams remain. Entry is at -Z; carves the pit and the stair.",
+  "size": [40, 14, 52],
+  "anchor": [20, 8, 34],
+  "foundation": 0,
+  "decays": false,
+  "tags": ["ruin", "canyon_people"],
+  "slots": {"stone": "red_stone", "floor": "packed_dirt", "ash": "grey_ash", "beam": "dead_wood"},
+  "ops": [
+    {"op": "cylinder", "base": [20, 0, 34], "radius": 11.5, "height": 8, "mat": "carve"},
+    {
+      "op": "repeat",
+      "count": 8,
+      "step": [0, -1, 1],
+      "ops": [{"op": "box", "from": [17, 7, 8], "to": [23, 16, 9], "mat": "carve"}]
+    },
+    {"op": "box", "from": [17, 0, 16], "to": [23, 16, 24], "mat": "carve"},
+    {"op": "box", "from": [16, 0, 8], "to": [17, 9, 18], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [23, 0, 8], "to": [24, 9, 18], "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [20, 0, 34], "radius": 13, "height": 10, "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [20, 1, 34], "radius": 10.5, "height": 12, "mat": "air"},
+    {"op": "cylinder", "base": [20, 0, 34], "radius": 10.5, "height": 1, "mat": "floor", "part": "floor"},
+    {"op": "cylinder", "base": [20, 1, 34], "radius": 10.5, "height": 3, "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [20, 1, 34], "radius": 8, "height": 4, "mat": "air"},
+    {"op": "box", "from": [17, 1, 18], "to": [23, 12, 26], "mat": "air"},
+    {"op": "cylinder", "base": [20, 1, 34], "radius": 3, "height": 1, "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [20, 1, 34], "radius": 2.2, "height": 1, "mat": "ash", "part": "floor"},
+    {"op": "box", "from": [17, 1, 27], "to": [23, 8, 28], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [27, 4, 38], "to": [29, 9, 40], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [19, 4, 42], "to": [21, 9, 44], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [11, 4, 38], "to": [13, 9, 40], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [11, 4, 28], "to": [13, 9, 30], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [27, 4, 28], "to": [29, 9, 30], "mat": "stone", "part": "stone"},
+    {
+      "op": "log",
+      "base": [7, 10.5, 26],
+      "radius": 1.2,
+      "length": 26,
+      "axis": "x",
+      "yaw": 0,
+      "mat": "beam",
+      "part": "timber"
+    },
+    {
+      "op": "log",
+      "base": [7, 10.5, 31],
+      "radius": 1.2,
+      "length": 26,
+      "axis": "x",
+      "yaw": 0,
+      "mat": "beam",
+      "part": "timber"
+    },
+    {
+      "op": "log",
+      "base": [7, 10.5, 37],
+      "radius": 1.2,
+      "length": 26,
+      "axis": "x",
+      "yaw": 0,
+      "mat": "beam",
+      "part": "timber"
+    },
+    {
+      "op": "log",
+      "base": [7, 10.5, 42],
+      "radius": 1.2,
+      "length": 26,
+      "axis": "x",
+      "yaw": 0,
+      "mat": "beam",
+      "part": "timber"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "name": "bb_pilgrim_niche",
+  "version": 1,
+  "introduced_by": "bonebight",
+  "notes": "A wayside shrine on the pilgrim road: a 3.5 m bone-block stele on a plinth with a 1.5 m niche holding a raw crystal and a candle, under a small shingle hood. Faces -Z; open niche, no interior.",
+  "size": [18, 22, 14],
+  "anchor": [9, 0, 6],
+  "foundation": 1,
+  "decays": false,
+  "tags": ["bonebight", "shrine"],
+  "slots": {
+    "bone": "bone_block",
+    "roof": "cedar_shingle_silver",
+    "floor": "weathered_planks",
+    "crystal": "marrow_crystal",
+    "flame": "pg_gold"
+  },
+  "ops": [
+    {"op": "box", "from": [2, 0, 2], "to": [16, 2, 12], "mat": "bone", "part": "stone"},
+    {"op": "box", "from": [4, 2, 3], "to": [14, 14, 11], "mat": "bone", "part": "stone"},
+    {"op": "box", "from": [6, 5, 2], "to": [12, 11, 8], "mat": "air"},
+    {"op": "box", "from": [5, 4, 2], "to": [13, 5, 6], "mat": "floor", "part": "floor"},
+    {"op": "box", "from": [7, 5, 6], "to": [11, 8, 8], "mat": "crystal", "part": "floor"},
+    {"op": "box", "from": [5, 12, 2], "to": [13, 13, 5], "mat": "bone", "part": "stone"},
+    {"op": "gable", "from": [2, 13, 1], "to": [16, 13, 13], "axis": "x", "rise": 1, "mat": "roof", "part": "roof"},
+    {"op": "box", "from": [8, 1, 0], "to": [10, 2, 2], "mat": "bone", "part": "stone"},
+    {"op": "box", "from": [6, 2, 0], "to": [12, 3, 2], "mat": "bone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [8, 5.5, 6], "radius": [1.5, 1.5, 1.2], "mat": "flame", "part": "floor"}
+  ]
+}

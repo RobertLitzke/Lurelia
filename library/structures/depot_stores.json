@@ -1,0 +1,38 @@
+{
+  "name": "depot_stores",
+  "version": 1,
+  "introduced_by": "kaldvik",
+  "notes": "An expedition depot's stores: a stack of packing cases under a canvas tarpaulin, a loaded sledge 4 m long beside it and a 4 m marker pole with a red flag. Carves nothing.",
+  "size": [28, 18, 24],
+  "anchor": [14, 0, 12],
+  "foundation": 2,
+  "tags": ["kaldvik", "house"],
+  "slots": {
+    "crate": "weathered_planks",
+    "stencil": "falu_red",
+    "tarp": "canvas",
+    "runner": "oak_post",
+    "slat": "weathered_planks",
+    "flag": "ribbon_red"
+  },
+  "ops": [
+    {"op": "box", "from": [4, 0, 6], "to": [16, 3, 12], "mat": "crate", "part": "timber"},
+    {"op": "box", "from": [6, 3, 7], "to": [14, 6, 11], "mat": "crate", "part": "timber"},
+    {"op": "box", "from": [8, 6, 8], "to": [12, 9, 10], "mat": "crate", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [4, 0, 0],
+      "ops": [{"op": "box", "from": [4, 1, 6], "to": [5, 2, 7], "mat": "stencil", "part": "wall"}]
+    },
+    {"op": "ellipsoid", "centre": [10, 3.5, 9], "radius": [7.6, 6.6, 5.4], "mat": "tarp", "part": "cloth"},
+    {"op": "box", "from": [19, 1, 6], "to": [21, 2, 22], "mat": "runner", "part": "timber"},
+    {"op": "box", "from": [24, 1, 6], "to": [26, 2, 22], "mat": "runner", "part": "timber"},
+    {"op": "box", "from": [19, 2, 6], "to": [26, 3, 22], "mat": "slat", "part": "timber"},
+    {"op": "ellipsoid", "centre": [22.5, 3, 6.5], "radius": [3, 2, 1.5], "mat": "runner", "part": "timber"},
+    {"op": "box", "from": [20, 3, 10], "to": [25, 6, 15], "mat": "tarp", "part": "cloth"},
+    {"op": "box", "from": [20, 3, 16], "to": [24, 5, 20], "mat": "crate", "part": "timber"},
+    {"op": "box", "from": [2, 0, 2], "to": [4, 17, 4], "mat": "runner", "part": "timber"},
+    {"op": "box", "from": [4, 13, 2], "to": [11, 16, 3], "mat": "flag", "part": "cloth"}
+  ]
+}

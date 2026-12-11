@@ -1,0 +1,48 @@
+{
+  "name": "femur_gate",
+  "version": 1,
+  "introduced_by": "saurischia",
+  "notes": "A farm gate of two upright femurs 1.25 m thick under an arch of ribs 9 m to its crown, with a gap of 4.75 m between them and a post-and-rail fence running 5 m off each side. The gap is open and runs along local Z; it carves nothing.",
+  "size": [76, 40, 16],
+  "anchor": [38, 0, 8],
+  "level": true,
+  "decays": true,
+  "tags": ["saurischia", "farm", "gate", "bones"],
+  "slots": {"bone": "old_bone", "stain": "titan_bone", "timber": "oak_post", "stone": "fieldstone"},
+  "ops": [
+    {"op": "box", "from": [20, 0, 2], "to": [32, 2, 14], "mat": "stone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [26, 2, 8], "radius": [4.2, 3, 3.8], "mat": "bone", "part": "bone"},
+    {"op": "cylinder", "base": [26, 2, 8], "radius": 2.5, "height": 22, "mat": "bone", "part": "bone"},
+    {"op": "cylinder", "base": [26, 2, 8], "radius": 2.7, "height": 5, "mat": "stain", "part": "bone"},
+    {"op": "ellipsoid", "centre": [26, 25, 8], "radius": [3.6, 3.2, 3.2], "mat": "bone", "part": "bone"},
+    {"op": "box", "from": [44, 0, 2], "to": [56, 2, 14], "mat": "stone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [50, 2, 8], "radius": [4.2, 3, 3.8], "mat": "bone", "part": "bone"},
+    {"op": "cylinder", "base": [50, 2, 8], "radius": 2.5, "height": 22, "mat": "bone", "part": "bone"},
+    {"op": "cylinder", "base": [50, 2, 8], "radius": 2.7, "height": 5, "mat": "stain", "part": "bone"},
+    {"op": "ellipsoid", "centre": [50, 25, 8], "radius": [3.6, 3.2, 3.2], "mat": "bone", "part": "bone"},
+    {"op": "ellipsoid", "centre": [22.5, 24, 8], "radius": [2, 1.8, 2], "mat": "bone", "part": "bone"},
+    {
+      "op": "segment",
+      "points": [[27, 27, 8], [31, 32, 8], [38, 35, 8], [45, 32, 8], [49, 27, 8]],
+      "radius": 1.8,
+      "mat": "bone",
+      "part": "bone"
+    },
+    {
+      "op": "segment",
+      "points": [[29, 28, 8], [38, 31, 8], [47, 28, 8]],
+      "radius": 1.2,
+      "mat": "stain",
+      "part": "bone"
+    },
+    {"op": "box", "from": [1, 0, 7], "to": [3, 13, 9], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [9, 0, 7], "to": [11, 13, 9], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [17, 0, 7], "to": [19, 13, 9], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [0, 4, 7], "to": [18, 5, 9], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [0, 9, 7], "to": [18, 10, 9], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [59, 0, 7], "to": [61, 13, 9], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [67, 0, 7], "to": [69, 13, 9], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [58, 4, 7], "to": [75, 5, 9], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [58, 9, 7], "to": [75, 10, 9], "mat": "timber", "part": "timber"}
+  ]
+}

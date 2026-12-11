@@ -1,0 +1,14 @@
+{
+  "name": "sacbe",
+  "version": 1,
+  "introduced_by": "jabiru",
+  "notes": "A sacbe, the Maya white road: a causeway surface 4.5 m wide of pale packed lime with a kerb of squared limestone along both edges. Lay it on an `earthwork` (mat maya_rubble, `relative`, top 0.8-1.5) so it stands raised over the forest floor and the flood.",
+  "ground": "follow",
+  "width": 4.5,
+  "mat": "chalk_rubble",
+  "posts": [
+    {"side": "left", "out": -0.3, "every": 1.2, "size": [1.1, 0.5, 0.5], "mat": "maya_limestone"},
+    {"side": "right", "out": -0.3, "every": 1.2, "phase": 0.6, "size": [1.1, 0.5, 0.5], "mat": "maya_limestone"}
+  ],
+  "tags": ["path"]
+}

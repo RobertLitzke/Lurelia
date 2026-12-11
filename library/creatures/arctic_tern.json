@@ -1,0 +1,15 @@
+{
+  "name": "arctic_tern",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Arctic tern on the gull's model, smaller: pale grey and white with a black cap and a blood-red bill, over the sandur channels.",
+  "colors": {
+    "white": [238, 238, 240],
+    "beak": [200, 40, 34],
+    "dark": [24, 22, 24],
+    "grey": [184, 190, 198],
+    "eye": [16, 12, 10]
+  },
+  "like": "gull",
+  "scale": 0.6
+}

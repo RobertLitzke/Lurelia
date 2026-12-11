@@ -1,0 +1,38 @@
+{
+  "name": "maya_raised_fields",
+  "version": 1,
+  "introduced_by": "jabiru",
+  "notes": "A block of seven raised planting beds, each 2 m wide and 13 m long, between ditches a metre across dug into the wetland edge, with a stone-floored watch platform on four posts under a thatch roof at the east end, 5.5 m to the ridge. It carves the ditches.",
+  "size": [100, 24, 64],
+  "anchor": [50, 4, 32],
+  "decays": true,
+  "weathering": 1,
+  "tags": ["maya", "ruin", "fields"],
+  "slots": {"soil": "forest_floor", "stone": "maya_limestone", "timber": "temple_wood", "thatch": "thatch"},
+  "ops": [
+    {"op": "box", "from": [2, 1, 2], "to": [92, 4, 6], "mat": "carve", "part": "floor"},
+    {"op": "box", "from": [2, 1, 58], "to": [92, 4, 62], "mat": "carve", "part": "floor"},
+    {"op": "box", "from": [14, 1, 4], "to": [18, 8, 60], "mat": "carve", "part": "floor"},
+    {"op": "box", "from": [26, 1, 4], "to": [30, 8, 60], "mat": "carve", "part": "floor"},
+    {"op": "box", "from": [38, 1, 4], "to": [42, 8, 60], "mat": "carve", "part": "floor"},
+    {"op": "box", "from": [50, 1, 4], "to": [54, 8, 60], "mat": "carve", "part": "floor"},
+    {"op": "box", "from": [62, 1, 4], "to": [66, 8, 60], "mat": "carve", "part": "floor"},
+    {"op": "box", "from": [74, 1, 4], "to": [78, 8, 60], "mat": "carve", "part": "floor"},
+    {"op": "box", "from": [86, 1, 4], "to": [90, 8, 60], "mat": "carve", "part": "floor"},
+    {
+      "op": "repeat",
+      "count": 7,
+      "step": [12, 0, 0],
+      "ops": [
+        {"op": "box", "from": [6, 4, 6], "to": [14, 6, 58], "mat": "soil", "part": "floor"},
+        {"op": "box", "from": [7, 6, 7], "to": [13, 7, 57], "mat": "soil", "part": "floor"}
+      ]
+    },
+    {"op": "box", "from": [88, 4, 20], "to": [98, 6, 30], "mat": "stone", "part": "floor"},
+    {"op": "box", "from": [88, 6, 20], "to": [89, 16, 21], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [97, 6, 20], "to": [98, 16, 21], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [88, 6, 29], "to": [89, 16, 30], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [97, 6, 29], "to": [98, 16, 30], "mat": "timber", "part": "timber"},
+    {"op": "gable", "from": [87, 16, 19], "to": [99, 16, 31], "axis": "x", "rise": 1, "mat": "thatch", "part": "roof"}
+  ]
+}

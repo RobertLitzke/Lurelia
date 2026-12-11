@@ -1,0 +1,13 @@
+{
+  "name": "stone_steps",
+  "version": 1,
+  "introduced_by": "routing engine",
+  "notes": "The `stairs` event's default: a 1.6 m flight of fieldstone steps, half-metre risers, gravel shoulders. Sits on gentle ground and is cut into steep ground, with a level landing at each switchback.",
+  "ground": "grade",
+  "width": 1.6,
+  "mat": "fieldstone",
+  "shoulder": "river_gravel",
+  "margin": 1.5,
+  "steps": 0.5,
+  "tags": ["path", "stair"]
+}

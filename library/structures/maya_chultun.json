@@ -1,0 +1,24 @@
+{
+  "name": "maya_chultun",
+  "version": 1,
+  "introduced_by": "jabiru",
+  "notes": "A bottle-shaped plastered cistern cut 4 m into the limestone, a 1.5 m round mouth through a 3 m coping collar on an 8 m wide paved catchment apron, with its capstone slab pushed aside. It carves a chamber 5 m across under the ground.",
+  "size": [40, 28, 40],
+  "anchor": [20, 18, 20],
+  "decays": true,
+  "weathering": 0.03,
+  "massive": true,
+  "tags": ["maya", "ruin", "cistern"],
+  "slots": {"stone": "maya_limestone", "core": "maya_rubble", "stucco": "maya_stucco_red"},
+  "ops": [
+    {"op": "cylinder", "base": [20, 18, 20], "radius": 16, "height": 1, "mat": "stone", "part": "floor"},
+    {"op": "ellipsoid", "centre": [20, 8, 20], "radius": [12, 9, 12], "mat": "stucco", "part": "stone"},
+    {"op": "cylinder", "base": [20, 19, 20], "radius": 6, "height": 3, "mat": "stucco", "part": "stone"},
+    {"op": "ellipsoid", "centre": [20, 8, 20], "radius": [10, 7, 10], "mat": "carve", "part": "floor"},
+    {"op": "cylinder", "base": [20, 14, 20], "radius": 3, "height": 12, "mat": "carve", "part": "floor"},
+    {"op": "box", "from": [28, 19, 16], "to": [34, 21, 24], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [27, 19, 20], "to": [28, 20, 24], "mat": "core", "part": "stone"},
+    {"op": "cylinder", "base": [8, 19, 28], "radius": 3, "height": 1, "mat": "core", "part": "stone"},
+    {"op": "box", "from": [6, 19, 10], "to": [10, 20, 14], "mat": "core", "part": "stone"}
+  ]
+}

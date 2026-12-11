@@ -9,9 +9,9 @@ open-world sniper game, so the split below keeps the rules out of the weapons.
 
 | Layer | What it knows | Where |
 |---|---|---|
-| Weapons | one gun: its fire modes, damage, ammo, how it looks and sounds | `library/weapons/*.json`, `src/combat/weapon.rs` |
-| Combat | firing a shot and what it hits: rays, flying shells, splash, push, damage to the player and to creatures | `src/combat.rs`, `src/combat/shot.rs` |
-| Rules | health, armour, respawn, score, the loadout a world hands out, the HUD | `src/shooter/` (a `modes::Activity`), `"shooter"` in `world.json` |
+| Weapons | one gun: its fire modes, damage, ammo, how it looks and sounds | `library/weapons/*.json`, `crates/lur_play/src/combat/weapon.rs` |
+| Combat | firing a shot and what it hits: rays, flying shells, splash, push, damage to the player and to creatures | `crates/lur_play/src/combat.rs`, `crates/lur_play/src/combat/shot.rs` |
+| Rules | health, armour, respawn, score, the loadout a world hands out, the HUD | `crates/lur_modes/src/shooter/` (a `modes::Activity`), `"shooter"` in `world.json` |
 
 Combat never reads the rules, and the rules never reach inside a weapon. A
 sniper game writes a different `Rules` (one life, no respawn, long sight
@@ -35,7 +35,7 @@ modes, `fire` (left button) and `alt` (right), each one of:
 - `beam` — a ray held on a target rather than fired: `damage` is per second,
   the line is resolved afresh every step the trigger is down, and the store
   runs down at `rpm` rounds a minute while it is live. Both of the pulse
-  gun's buttons, and the bore.
+  gun's buttons.
 
 Ammo is per weapon, `ammo_max` and `per_shot`; `ammo_max: 0` is a weapon with
 nothing in it to run out of, which is the Digger. Guns that name the same
@@ -54,16 +54,20 @@ engine behind a number in a file:
 | `charge_s`, `charge_mult` | the shot is held back while the button is down and is worth up to `charge_mult` when it goes, which is when the button comes up; a full charge stays loaded until then | goo gun's alt |
 | `stick_s` | how long a shell waits where it landed before it goes off; it goes sooner if somebody comes within reach. With a `goo_r` it is the glob's fuse | goo gun |
 | `goo_r` | the shell lands as this many metres of real sludge voxels, which cling, slump, stack and set each other off | goo gun |
-| `head_mult` | a ray through the top 18% of a body is worth this much more | sniper rifle, sidearm |
+| `head_mult` | a ray, or a shell with no burst, through the top 18% of a body is worth this much more | sniper rifle, sidearm, harpoon gun |
 | `zoom` | the right button narrows the view to this share of it and fires nothing | sniper rifle |
-| `bore_r` | the ray cuts a tunnel this many metres wide through the world as it goes, and does not stop on a wall | the bore |
+| `bore_r` | the ray cuts a tunnel this many metres wide through the world as it goes, and does not stop on a wall | none now (the bore's beam, before it became a slug) |
 | `burst`, `burst_gap_s` | fires `burst` rounds at `rpm`, then waits `burst_gap_s`; a burst that has started finishes even if the button comes up | sidearm's alt |
 | `splash.curve` | how the burst's damage falls from centre to rim: (1 - x) to this power, 1 a straight line; above 1 the centre and the reach are the same and the damage dies away sooner between (1.22 is about 10% less in all) | rocket launcher |
-| `splash.crater` | the burst takes a ball of this radius in metres out of the world where it goes off; 0.33 is about four voxels of floor, and under 0.25 is the one solid voxel nearest the burst | rocket launcher, minigun's alt |
+| `splash.crater` | the burst takes a ball of this radius in metres out of the world where it goes off; 0.33 is about four voxels of floor, and under 0.25 is the one solid voxel nearest the burst. Up to concrete and plain stone the ball is whole; granite and iron, harder than a blast's force of 4 (world/substance.rs `BLAST`), lose less, as the cube root of force over hardness, and an `unbreakable` material none | rocket launcher, minigun's alt |
 | `burst_spread_deg` | degrees added to the spread for each round already fired in a burst | sidearm's alt |
 | `ring` | the pellets go out evenly round the rim of the `spread_deg` cone, all at one speed, instead of scattered inside it | minigun's alt |
 | `pierce_m` | metres of solid the round goes through, hollowing the way; on a charging mode, scaled by the charge | sniper rifle's alt |
 | `guide` | radians a second a shell turns toward its owner's crosshair | rocket launcher's alt |
+| `billow` | a beam drawn as billows of burning fuel thrown along the line (particles `flame_core`, `flame_stream`, `flame_smoke`) instead of a rope of light, this many times as thick, and voiced as a roar | flamethrower |
+| `lodge_s` | a shell that strikes the world goes in nose first and stays this many seconds, doing nothing, then is gone. It cuts nothing going in, and only its owner's newest one stays | harpoon gun |
+| `wake_m`, `wake_push` | a shell that passes within `wake_m` metres of a body and misses shoves it up to `wake_push` m/s away from its line, less the further off, once a body: a 0-damage `Hit` with a push | harpoon gun |
+| `recall` | the mode fires nothing (`per_shot` 0). It calls back its owner's lodged bolt if their eye can see its tail, even mid-reload: `tear_w` voxels across come out of the face it was in, one voxel deep, and the bolt flies home at the mode's `speed` through anything, hitting every body within `pad_m` of its line once for the mode's `damage`. A bolt caught on its way home is a round back in the pouch. Bots press it when somebody not on their side stands on the line home, and with nobody about to fetch a bolt they can see (`duel::recall_worth`) | harpoon gun's alt |
 | `ammo_type` | the store the gun's rounds come out of, shared with every gun naming the same type | sidearm, minigun |
 
 A gun with a `zoom` may have an `alt` only if the alt charges: holding the
@@ -72,20 +76,36 @@ button scopes and winds the shot up, letting go fires it.
 ## The arsenal
 
 Ten guns, on the digits 1 to 9 and 0, each one a different question about
-range and timing:
+range and timing, and the warhead past them:
 
 | Slot | Gun | Left | Right |
 |---|---|---|---|
 | 1 | Digger | a three-metre blast that takes none of its own (head to the floor and ride the shove onto the gantry), and a spade that bites the wall while the handle is squeezed | a weaker squeeze that throws them much further |
 | 2 | sidearm | a P90-style bullpup, 40 rounds along the top, half again for a head shot; takes the minigun's bullets | bursts of six that open out as the muzzle climbs |
 | 3 | goo gun | lobbed globs that land as real sludge: they cling, stack and go off in a chain | hold to grow one glob, up to three times the burst |
-| 4 | bore | a cutting beam sixty metres that takes a metre of wall with it | the same thing wide and short: a doorway through a partition |
+| 4 | bore | slugs at 200 a minute, each through 0.6 m of wall and whoever is behind it; no magazine | half-metre blocks of the map's rock, lobbed, that stay where they land |
 | 5 | arc gun | a beam held on a target, damage by the second | the same stream focused: half again the reach, steadier |
 | 6 | skipjack | razor discs that bounce four times, out of a bright plastic toy | one that bursts where it lands |
 | 7 | minigun | a wall of bullets after a spin-up | all six barrels at once: a ring of burning flechettes at the scrap gun's pace, each biting a voxel out of what it hits |
 | 8 | scrap gun | nine shards you can watch fly | one shell lobbed whole |
 | 9 | rocket launcher | a rocket that bursts on what it meets and takes a few voxels out of it | a guided rocket that follows the crosshair with a lag, a fifth weaker |
-| 0 | sniper rifle | one shot, no falloff, twice the damage in the head | the sight, and a held charge worth half again that goes through 1.25 m of wall; the left button fires it, and letting the sight down drops it |
+| 0 | harpoon gun | a bolt at 320 m/s with a flat drop, 65 and twice that in the head, one in the tube and 1.3 s to load; it stays in the wall five seconds, and one that goes close past somebody shoves them | calls the bolt back if you can see it: it tears a disc three voxels across out of the wall and hits everybody it passes on the way home for half |
+| wheel | warhead | one slow rocket that clears a room and craters the floor ("Power-ups and the warhead") | the same, flown after the crosshair |
+
+## Fire on the ground
+
+A fire mode or a burst may carry a `burn`: `{"secs", "dps", "radius",
+"self_damage"}` (`library::BurnDef`, `Combat::light`). A held beam lights
+the floor where it ends, or the floor under it within 2.5 m when it is held
+on a wall; a burst lights the floor under it. A stream held still feeds the
+patch already there rather than lighting another, so one stream is one
+fire, and at most 48 burn at once. Anybody whose feet are inside a patch
+burns by the second, the one who lit it at `self_damage` (half unless
+stated), and creatures too. It dies down over its last second. It is drawn
+as tongues of flame in the overlay and lit like a small burst
+(`Combat::flashes`). The flamethrower's stream leaves a patch that burns four
+seconds after it is fed, and its lobbed fuel a wide one that burns for seven.
+Bots do not yet walk round it.
 
 ## Weapon kits
 
@@ -104,7 +124,8 @@ fixes the digit it sits on:
 | 7 | heavy | minigun | machine gun |
 | 8 | spread | scrap gun | shotgun |
 | 9 | explosive | rocket launcher | shoulder rocket |
-| 0 | marksman | sniper rifle | bolt-action sniper rifle |
+| 0 | marksman | harpoon gun | bolt-action sniper rifle |
+| wheel | super | warhead | none: the pad comes off the map |
 
 A kit (`library/weapon_kits/*.json`) lists the guns that may fill each role.
 When a match starts, `weapon_kit::apply` swaps every gun the rules issue and
@@ -136,7 +157,7 @@ swings rather than recoiling, in the player's view and in a bot's arms alike.
 ## A game's own mechanics
 
 A kit picks which guns a match has; a game file can also change how they
-and the ground behave, for its own matches only (`src/tune.rs`). There are
+and the ground behave, for its own matches only (`crates/lur_play/src/tune.rs`). There are
 three layers: the engine's rules (the walk, the physics) are the same
 everywhere, the library's entries are what every game gets by default, and
 a game's overrides sit on top.
@@ -169,6 +190,9 @@ round").
 ## The bench
 
 `lurelia --world duelbox --duel 8 --duel-seconds 45` (src/tools/duel.rs).
+`--kit realistic` benches that kit's guns instead, every gun a role offers
+(the shovel and the knife both), with the map's pads swapped as a match
+swaps them.
 
 The bench is how the numbers in the weapon files are tuned. A live match on
 Slagdeck cannot settle one: two bots on a map with a pit and three
@@ -189,6 +213,16 @@ other, both ways round so the spawn is not what wins, and scores net kills.
 A round of eight takes about a minute, and the same arguments give the same
 table every time -- there is no wall clock in the loop.
 
+`--duel-bots K` puts K bots in each bench bout, all with the gun, and
+`--duel-kills N` ends a bout at the first to N kills with `--duel-seconds`
+as the cap; `--duel-bench-only` skips the table and prints a summary line
+(mean kills a minute, their spread across the guns, the slowest against the
+fastest, mean accuracy). Two bots on a full-size map rarely meet, nobody
+dies, nobody respawns with rounds, and the bench measures who ran dry; four
+bots to 15 kills is a match's pace. A beam counts a hit for every step it is
+held on somebody, so its accuracy is not a share and the summary leaves it
+out.
+
 It runs on any world with a `shooter` block, and should be run on two. On a
 map with pads it drops the weapon pads and any ammunition for a gun nobody in
 the match carries, so the only thing on the floor is health, armour and
@@ -206,12 +240,12 @@ and the wrong one for a balance pass. `shots/guns/duel_slagdeck.txt` and
 `duel_duelbox.txt` are both tables as they stand.
 
 What the box cannot see at all: `WANT_FAR` pins the fight at about sixteen
-metres, so neither the sniper rifle's four hundred nor the scrap gun's cone at
+metres, so neither a marksman's gun at four hundred nor the scrap gun's cone at
 touching distance is ever the question.
 
 ## What they look like
 
-Every weapon is a voxel model drawn at its real size (`src/combat/real/`),
+Every weapon is a voxel model drawn at its real size (`crates/lur_play/src/combat/real/`),
 drawn as an ordinary entity rather than a HUD overlay, so it takes the light
 of the room it is in. Each model fills its 32 grid along its length, marks its
 grip, muzzle, butt and where the left hand goes, and is scaled so muzzle to
@@ -230,6 +264,18 @@ gun's lit jar, the bore's yellow core drill and plasma bit. The palette has
 sixteen slots for that paint (64..80, `real::c`), four of them lit. The
 minigun's six barrels are a model of their own (`arena_c::minigun_barrels`,
 `viewmodel::BARRELS`) that spins about its axis in the player's hands.
+
+In first person the gun is held by a pair of arms (`hold::arms`): gloved
+hands on the grip and the fore mark, or both on the grip for a pistol and
+one for a knife, with a forearm and an upper arm each solved back to a
+shoulder fixed under the eye (`hold::elbow`, two bones, the elbow bent down
+and out). Long guns are held further out than an arm reaches, so the
+shoulder slides along the line toward the hand until it does; it is below
+the frame and nobody sees it move. A reload rolls the gun in toward the
+middle with its magazine well to the free hand, which goes to the magazine,
+away below the frame for a fresh one and back (`Hold::reload`, the gun's
+`reload_frac`). The minigun is carried lower and further right than the
+other long guns, at the hip, so its drum does not fill the corner.
 
 `--gun-sheet` lays a kit's guns out side by side at one scale (`--kit`, the
 arena's by default; `--sheet-guns` keeps a few), turned through half a
@@ -261,6 +307,9 @@ sits, and both are deliberate:
 takes every voxel within `bore_r` of the *line*, not of the step, or the
 tunnel comes out as a string of beads. The ray itself does not stop on the
 wall it is eating: it reaches its full `range` and hits whoever is behind it.
+No gun uses `bore_r` now: the bore's left button is a slug with a
+`pierce_m`, hollowing 0.6 m the way the anti-materiel rifle does, and the
+code stays for a mode that wants a whole tunnel.
 
 ### The spade
 
@@ -324,14 +373,14 @@ vanishing.
 "shooter": {
   "weapons": ["minigun", "rocket_launcher", "scrap_gun"],
   "health": 100, "armour": 0,
-  "respawn_s": 5.0,
+  "respawn_s": 4.0,
   "spawns": [[x, z, bearing], ...],
   "fall_damage": false,
   "give_all": true
 }
 ```
 
-`respawn_s` is how long the dead wait: 5 s by default and in every world the
+`respawn_s` is how long the dead wait: 4 s by default and in every world the
 game lists (duelbox, a bench instrument, keeps 2 s). `give_all` hands out every weapon full at spawn. Without it a respawn hands
 back the lowest gun that takes ammunition and everything that takes none --
 the sidearm and the Digger -- and the rest are on the floor as pads.
@@ -385,9 +434,14 @@ The rest is one rule applied in a few places:
   "captures": 3,
   "time_s": 600,
   "return_s": 25,
-  "need_home": true
+  "need_home": true,
+  "carrier_pace": 1.0
 }
 ```
+
+`carrier_pace` is the share of their pace a fighter keeps while carrying a
+flag (1, the default, for all of it; it is clamped to at least 0.1). It
+goes on top of haste and the ground's pace, for the player and the bots.
 
 `shooter/flag.rs` owns the flags the way `pickup.rs` owns the pads, and
 decides every move a flag makes:
@@ -435,12 +489,19 @@ writes the bench room. `worlds/sluice/make_map.py` writes Sluice, which is
 mirrored about its middle by construction (every box is laid twice): two pump
 yards across a drained spillway, joined by a gantry three metres up along the
 north wall, the spillway floor two metres down with three gate pillars in it,
-and a roofed culvert with a dog-leg along the south wall. Neither world issues
-the bore or the Digger, which cut routes the nav graph does not know.
+and a roofed culvert with a dog-leg along the south wall. Its outer walls,
+the wall across each yard and the stands are `ctf_wall` and `ctf_stand`,
+whose substance is `unbreakable` (`library/substances/`), so Sluice issues the
+bore: it opens the channel, the culvert and the gantry, never a way round a
+yard or out of the map. Ctfbox issues neither the bore nor the Digger. In any
+CTF match the shooter drops a cut that would take a stand's floor or the air
+over it (`Flags::keep_stands`, 1.5 m round and 2.5 m up), which covers the
+maps whose stands are only a flag on the floor (Megalith, Starfall). A round
+that pierces walls stops at an unbreakable one.
 
 ## How a body moves in an arena
 
-The arena's movement is `src/player.rs`, behind one flag. `Player::arena` is
+The arena's movement is `crates/lur_play/src/player.rs`, behind one flag. `Player::arena` is
 set off the world's modes for the player and by the shooter for a bot, which
 walks and never rides, and it turns on four things at once:
 
@@ -496,6 +557,22 @@ longer for a bigger hit and red on a head shot; a red and white X on the
 killing blow; and KILLED NAME, with medals under it for kills less than three
 seconds apart and other feats (`shooter/feats.rs`). The words are the juice
 layer's (docs/JUICE.md), plain with juice off, and ordinary zombies get none.
+The feats, most telling first: two or more with one blast (TWO WITH ONE),
+FIRST BLOOD, the streak, CARRIER DOWN on a fighter holding a flag, PUSHED IN
+when the slag or the void finished what the player's blow started, OUT OF THE
+AIR on a bot caught off the ground, FROM ABOVE when the player had been in
+the air most of a second, LONG SHOT from 40 m or more, REVENGE, RIVAL, RUN
+ENDED, CLOSE CALL, and every fifth kill without dying. Two fit under the
+name. A bot's run is news to everyone: every fifth kill it makes without
+dying puts NAME IS ON A RUN up as a callout.
+
+While the player is dead the camera stays where they fell (`shooter/show.rs`).
+It sinks most of a metre, turns to whoever killed them over half a second,
+and narrows the view on a killer more than 12 m off, as far as half the
+usual width. The HUD says who it was, the gun they are holding and the
+health they kept, low on the screen so the killer stays clear. A death to
+the player's own blast, or to the floor with nobody to blame, keeps looking
+the way it was facing.
 Being hurt shows as red arcs round the crosshair toward what did it.
 A death in the slag within half a second of another fighter's hit is that
 fighter's kill (`Fighter::blame`).
@@ -514,6 +591,80 @@ is not there until the world has streamed in (the same wait as the nav graph
 and the pads), and it is dropped the moment the player walks off under their
 own steam. In a deathmatch the saved position is not read at all; exploring
 still comes back to where you were.
+
+## The opening shot
+
+A match opens with one shot under three seconds long (`shooter/show.rs`,
+`INTRO_S`). The world holds still (`Activity::pauses_world`) and nobody can
+move or fire. The camera starts at the farthest spawn point or pad between
+9 and 45 m that can see the player's eyes, raised 2.4 m, and runs along
+that line into the eyes. For the last 40% of the shot it turns to the way the
+player will face. The line needs open air 0.7 m all round it, so it goes
+through no wall and threads no window. Where nothing qualifies, it is a crane shot from behind and above,
+shortened until it is clear. The map's name is a banner over it, with the
+game and what wins it under that ("DEATHMATCH, FIRST TO 15"), and a cup's
+round before them. FIGHT comes up as it ends. The shot waits for the spawn
+to stream in, for up to 2 s, and then the match starts without it. The
+streaming a fresh map needs goes on behind it. Playing the map again goes
+without the shot.
+
+A headless match skips it so its frames line up with older builds';
+`VG_INTRO=1` turns it on there, and `VG_NO_INTRO=1` turns it off anywhere.
+
+## Awards
+
+The final board has up to five awards under it, worked out from the board
+alone (`round::awards`). MOST DAMAGE goes to whoever dealt the most, and BEST
+AIM to the most hits per round fired, from 20 rounds up. LONGEST RUN needs
+three kills or more between deaths (`Score::best_run`), and HEAD HUNTER two
+kills or more with a head shot (`Score::heads`). Capture the flag adds FLAG
+RUNNER (captures) and DEFENDER (returns). A team match names its MOST
+VALUABLE player first, by kills plus three a capture, two a return and one a
+grab. A tie goes to whoever is higher on the board. With juice
+announcements on they come in one by one after the board's last row.
+
+## Cups and rotations
+
+An arena cup is a `library/cups/` file with `"way": "arena"`, beside the kart
+cups and read by the same code (`crates/lur_modes/src/cup.rs`):
+
+```json
+{
+  "name": "foundry", "title": "FOUNDRY CUP", "order": 10, "way": "arena",
+  "bots": 3,
+  "rounds": [
+    {"world": "porch", "game": "deathmatch", "skill": "easy", "target": 10},
+    {"world": "transmission", "game": "deathmatch", "skill": "average", "target": 12}
+  ]
+}
+```
+
+Each round names its map and may name its game, how well the bots play
+(`skill`), what wins it (`target`: kills, or captures in capture the flag),
+a clock (`minutes`) and its own `bots`. The cup's `bots` stands for every
+round that doesn't say, held to what each map holds. A cup always plays the
+launch roster (`Chosen::roster`), never a map's own bots, so DROSSEL, KILN
+and the rest are the same bots on every map. `Chosen::at_cup_stop` sets a
+run up for its round. The cups are cards at the front of the ARENA grid,
+and Enter on one starts its first round.
+
+When a round is over the cup scores it by name (`Cup::score_names`), 10, 8,
+6, 5, 4, 3, 2 and 1 points by place on the final board. In a team match the
+board puts the winning side first, so everyone who won places above
+everyone who lost. The board shows the cup's table beside it, with what
+the round gave each and who the player is chasing (`Cup::rival`). Enter goes
+on to the next round's map (`Activity::take_next_cup`, which main.rs loads),
+not this one again. After the last round Enter brings up the final table and
+the trophy, kept in `trophies.json` under the cup's name and class `Cup`.
+Enter again goes back to the arena's cards. `shooter/series.rs` does all of
+this for a match.
+
+A rotation is the same file with `"rotation": true`: no points, no table,
+and Enter on a board goes to the next map, round and round.
+
+`--cup NAME --world FIRST_MAP` plays a cup's first round from the command
+line. `--show-menu cup-table` and `cup-final` draw a made-up cup's table and
+final table.
 
 ## The arena mends
 
@@ -541,19 +692,20 @@ exactly as exploring left it.
 - `ModeId::Shooter`, which a world allows in `"modes"`. The activity starts
   itself on spawn when the world has a `"shooter"` block, rather than from a
   key, since in an arena the gun is never put away.
-- Tracers, shells and bursts are drawn as `render::overlay` lines, which are
+- Tracers, shells and bursts are drawn as `lur_scene::overlay` lines, which are
   ribbons a fixed width in metres: everything they draw has to start clear of
   the camera or it fills the screen.
 - `Activity::instances` lets an activity draw models. The gun in hand goes
   through it rather than onto the HUD, so it is lit by the room it is in.
-- `render/lamps.rs` and the `lamp` chronicle event. An arena has a roof, and
+- `lur_scene/src/lamps.rs` and the `lamp` chronicle event. An arena has a roof, and
   every other light in the engine comes from the sky.
 
 ## What is on the floor
 
-`src/shooter/pickup.rs`. Four kinds -- health, armour, ammo, a weapon -- and
-they are Rust rather than library files, because each one is a thing the rules
-do to a `Fighter` and there are only four. What is data is where they stand,
+`crates/lur_modes/src/shooter/pickup.rs`. Six kinds -- health, armour, ammo, a weapon, and the
+two power-ups, `amp` and `haste` -- and they are Rust rather than library
+files, because each one is a thing the rules do to a `Fighter` and there are
+only six. What is data is where they stand,
 how much they give and how long they take to come back, which lives in the
 world's `shooter.pickups`.
 
@@ -602,7 +754,7 @@ something floating there to be taken rather than a solid in the way:
 - **Ammunition** is the rounds themselves, one look per kind
   (`viewmodel::AMMOS`): a can of bullets, two rockets, a hopper of scrap, a
   jar of sludge, the bore's lit core, a pulse cell, a stack of razor discs,
-  three sniper rounds. The look follows the gun's `ammo_type` where it has
+  three sniper rounds, a rack of harpoon bolts. The look follows the gun's `ammo_type` where it has
   one, else its `view`, so guns that share a store share a look.
 - **A gun** is the gun.
 
@@ -652,9 +804,63 @@ than at coordinates of their own, which gets three things for free -- the
 floor is known to be standable, nothing is inside a pillar, and a bot can
 always route to the thing it wants, because the thing it wants *is* a node.
 
+### Power-ups and the warhead
+
+Two timed boosts, lost on dying, each with a clock the pad's `amount` sets in
+seconds:
+
+- **Damage amp** (`"kind": "amp"`, 30 s, back in 90): every blow its owner
+  lands is doubled, their own rockets on themselves included
+  (`brain::AMP_MULT`, applied where the hits are settled).
+- **Haste** (`"kind": "haste"`, 20 s, back in 60): 35% faster on foot and
+  30% faster guns (`HASTE_PACE`, `HASTE_FIRE`). The pace rides on
+  `Player::ground_pace` beside a game's `terrain_pace`; the guns' clocks are
+  run that much faster, so they cycle, reload and spin up sooner.
+
+There is no invisibility, on purpose. A pad is left standing for a fighter
+with three quarters of its time still to run. Its mark is a violet spiked
+star or three cyan arrowheads, turning over the lit blob, with a taller
+column than any other pad. A bot under one wears the mark over its head,
+blinking in its last three seconds; the player's HUD shows the name, the
+seconds left and a bar over the health, also blinking at the end. Taking one
+plays a swell and a climbing chord, three seconds left plays three pips, and
+running out a falling note.
+
+The **warhead** is the arena's super weapon, on a role of its own (`super`,
+slot 11, past the digits: the wheel reaches it). One round, no more, drawn
+the moment it is picked up: a slow rocket with a 400-point burst eleven
+metres across that takes a 1.4 m crater out of the floor and hurts whoever
+fired it as much as anyone. The right button flies it after the crosshair.
+The realistic kit has no super weapon, so its pad comes off the map there.
+
+Imported maps put them where their originals had power-ups, by the importer's
+own table (it lives outside the repository, with the importer). On the
+hand-built maps:
+
+| Map | Amp | Haste | Warhead |
+|---|---|---|---|
+| Slagdeck | south walkway over the hall, facing the gantry armour | blind end of the east gallery | none: it hands every gun out at spawn |
+| Porch | East Mid Deck, across the chasm | West Lower Corridor | north end of the High East Skyway |
+| Transmission | east end of the coolant trench under the hub | west half of the south figure-8 maze | south end of the east conduit trench |
+| Megalith | North Overlook Butte, on the mirror axis | none | none: one round decides too much in CTF |
+
+Starfall's crater is already full and its void makes the warhead's push a
+kill, and Sluice is small and hands everything out, so neither has any.
+Slagdeck's are in `make_arena.py`'s pad table; the other three are `item amp`,
+`item haste` and `gun warhead` lines in their `.arena` files, and were also
+written straight into each `world.json` rather than rebuilding the maps.
+
+### What a pad sounds like
+
+Taking one is heard at the ear (`sound/watch.rs`), a bot taking one where it
+stands (`Grab`), and a pad coming back where it stands (`PadBack`): a small
+rising shimmer for rounds, guns, health and armour, and a deeper swell for a
+power-up, loud enough to time from the next room.
+
 ## Slagdeck's floor
 
-The weapon pads are placed by the range each gun is for: the sniper rifle at
+The weapon pads are placed by the range each gun is for: the marksman's (the
+harpoon gun in the arena kit, which replaced the sniper rifle) at
 the blind end of the west gallery, the bore on the east walkway over the
 hall, the arc gun in the west shop and the skipjack in the east, and the
 goo gun down the sump ramp. The four health pads are one pack on the open
@@ -692,7 +898,7 @@ floor just above the surface pushes off hard enough to land on it
 The game `zombies` (`library/games/zombies.json`, `launch::Mode::Zombies`)
 plays the shooter's rules on an explore world.
 Every explore world offers it; it needs the world's
-survey, which only explore worlds carry. It is `src/shooter/zombies.rs`,
+survey, which only explore worlds carry. It is `crates/lur_modes/src/shooter/zombies.rs`,
 with two brains, `brain/zombie.rs` and `brain/companion.rs`.
 
 - **The legs.** When the round starts, `zombies::plan` takes a refuge
@@ -816,7 +1022,7 @@ with two brains, `brain/zombie.rs` and `brain/companion.rs`.
   from the start.
 
 - **Its own mechanics.** The game file overrides the guns and the going
-  for this game alone (`src/tune.rs`): `weapon_tune` halves the rounds
+  for this game alone (`crates/lur_play/src/tune.rs`): `weapon_tune` halves the rounds
   every gun carries and starts with, makes reloads 15% slower and kick 30%
   harder, and spreads your aim on the move (0.35 degrees per m/s, at most
   3, and 2.5 more in the air), merged onto each weapon's own file; `terrain_pace` keeps 0.7 of

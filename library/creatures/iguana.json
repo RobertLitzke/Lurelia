@@ -1,0 +1,35 @@
+{
+  "name": "iguana",
+  "version": 1,
+  "introduced_by": "jabiru",
+  "notes": "Green iguana: a big lizard, a metre and a half with its tail, bright green going to grey-green with age, dark bands down the tail, a fringe of spines along the back and a dewlap under the chin. Basks alone in a crown over a river or lagoon (lounge, a canopy mover), and startled lets go: out along a limb over the water and down into it with a smack, under for half a minute or so, then a swim to the bank and back up a trunk once the coast is clear. Built on the lizard, scaled up, with a crest and dewlap.",
+  "colors": {"rabbit": [104, 146, 72], "rabbit_light": [156, 184, 112], "dark": [52, 72, 40], "spine": [176, 172, 120]},
+  "behaviour": {
+    "movement": "lounge",
+    "walk_speed": 0.5,
+    "flee_speed": 2.2,
+    "wary": 7,
+    "flightiness": 1.0,
+    "active": "diurnal",
+    "off_hours": 0.05,
+    "heat": 1.0,
+    "group": {"size": [1, 1], "spacing": 4, "range": 20},
+    "displays": [],
+    "flees_from": ["player", "jaguar"]
+  },
+  "like": "lizard",
+  "scale": 3.4,
+  "extra_ops": [
+    {
+      "op": "segment",
+      "points": [[16, 7.6, 15], [16, 8.6, 20], [16, 8.4, 30], [16, 7.0, 38]],
+      "radius": 0.6,
+      "mat": "spine"
+    },
+    {"op": "ellipsoid", "centre": [16, 3.0, 13.0], "radius": [0.7, 1.6, 2.4], "mat": "rabbit_light", "part": "head"},
+    {"op": "recolour", "at": [10, 0, 41], "until": [22, 8, 43], "from": "rabbit", "to": "dark"},
+    {"op": "recolour", "at": [10, 0, 46], "until": [22, 8, 48], "from": "rabbit", "to": "dark"},
+    {"op": "recolour", "at": [10, 0, 51], "until": [22, 8, 53], "from": "rabbit", "to": "dark"},
+    {"op": "recolour", "at": [10, 0, 56], "until": [22, 8, 58], "from": "rabbit", "to": "dark"}
+  ]
+}

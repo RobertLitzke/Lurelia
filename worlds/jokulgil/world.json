@@ -1,0 +1,102 @@
+{
+  "name": "jokulgil",
+  "title": "Jokulgil",
+  "blurb": "East of Kitehold's páramo: pink-grey spires, a blue glacier rolling down in a broken snout over the mining town of Jokulgil, the treefolk's monolith town Tangleweald hidden in the forest, and machair running down to a black-sand delta and the sea.",
+  "size_m": 1536,
+  "height_m": 480,
+  "sea_level_m": 34,
+  "seed": 2612,
+  "plants": "v2",
+  "fill": 0.15,
+  "neighbours": {
+    "west": {
+      "world": "kitehold",
+      "offset": 0
+    }
+  },
+  "tide": {
+    "range": 2.0
+  },
+  "surf": {
+    "height": 0.3
+  },
+  "sun": {
+    "latitude": 58
+  },
+  "rock": [
+    [
+      "montserrat_conglomerate",
+      1.0
+    ]
+  ],
+  "spawn": [
+    1262,
+    570
+  ],
+  "spawn_bearing": 250,
+  "seasons": [
+    "spring",
+    "autumn",
+    "winter"
+  ],
+  "start_season": "autumn",
+  "weather": {
+    "sun": 1.2,
+    "clouds": 1.0,
+    "rain": 0.5,
+    "fog": 0.5,
+    "snow": 0.2
+  },
+  "start_weather": "sun",
+  "start_hour": 11.0,
+  "moss": 0.6,
+  "default_biome": "jk_larch",
+  "seabed_biome": "seabed",
+  "biomes": [
+    "jk_larch",
+    "jk_treeline",
+    "jk_alpine_meadow",
+    "jk_snowbed",
+    "jk_fell",
+    "jk_paramo",
+    "jk_spires",
+    "jk_spire_snow",
+    "jk_rime_ice",
+    "jk_glacier",
+    "jk_rime_garden",
+    "jk_snowfield",
+    "jk_jokulgil",
+    "jk_meltwater",
+    "jk_sandur",
+    "jk_erratics",
+    "jk_tangleweald",
+    "jk_frost_grove",
+    "jk_meadow",
+    "jk_mammoth_meadow",
+    "jk_fossil_ridge",
+    "jk_warm_pools",
+    "jk_birchwood",
+    "jk_hazel_gully",
+    "jk_machair",
+    "jk_heath",
+    "jk_dunes",
+    "jk_shore",
+    "jk_driftcairn",
+    "jk_vesper",
+    "jk_summit_snow",
+    "jk_moraine_field",
+    "seabed",
+    "jk_evergreen",
+    "jk_mountain_spruce",
+    "jk_blaeberry_fell",
+    "jk_crag",
+    "jk_spruce_vale"
+  ],
+  "realms": {
+    "real": 0.7,
+    "fae": 0.3
+  },
+  "frost_coats": 0.5,
+  "lure_bearing": 230,
+  "diamond_dust": 0.5
+}

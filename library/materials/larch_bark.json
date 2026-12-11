@@ -1,0 +1,23 @@
+{
+  "name": "larch_bark",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Larch bark: deep red-brown plates split by dark furrows.",
+  "smooth": false,
+  "texture": {
+    "pattern": "grain",
+    "base": [112, 70, 54],
+    "alt": [72, 46, 38],
+    "scale": 4,
+    "contrast": 1.0,
+    "calm": {"base": [124, 82, 64], "alt": [86, 58, 48]}
+  },
+  "top": {
+    "pattern": "rings",
+    "base": [168, 120, 84],
+    "alt": [130, 90, 64],
+    "scale": 4,
+    "contrast": 1.0,
+    "calm": {"base": [176, 130, 94], "alt": [140, 100, 72]}
+  }
+}

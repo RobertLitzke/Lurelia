@@ -7,6 +7,7 @@
   "sea_level_m": 34,
   "seed": 4417,
   "plants": "v2",
+  "fill": 0.15,
   "neighbours": {
     "north": {
       "world": "saurischia",
@@ -51,7 +52,8 @@
     "rain": 0.7,
     "fog": 0.6,
     "storm": 0.15,
-    "snow": 0.05
+    "snow": 0.05,
+    "thunder": 0.2
   },
   "start_weather": "sun",
   "start_hour": 16.0,

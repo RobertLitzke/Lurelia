@@ -1,0 +1,3333 @@
+{
+ "events": [
+  {
+   "year": -1000000,
+   "event": "heightmap",
+   "file": "ground.bin",
+   "cause": "the land the track is laid over, fitted to the road by tools/course/track_file.py"
+  },
+  {
+   "year": -999999,
+   "event": "terrain",
+   "mode": "add",
+   "base": 0,
+   "hills": 0.8,
+   "ridges": 0,
+   "rough": 0.6,
+   "vary": 0.4,
+   "warp": 30,
+   "cause": "limestone country never weathers quite level"
+  },
+  {
+   "year": -600000,
+   "event": "region",
+   "name": "gorges",
+   "along": {
+    "from": 150,
+    "to": 425,
+    "left": [
+     9,
+     120
+    ]
+   },
+   "cause": "the bamboo holloway: a joint in the limestone the rain opened, full of golden bamboo"
+  },
+  {
+   "year": -600000,
+   "event": "region",
+   "name": "gorges",
+   "along": {
+    "from": 150,
+    "to": 425,
+    "right": [
+     9,
+     120
+    ]
+   },
+   "cause": "the bamboo holloway: a joint in the limestone the rain opened, full of golden bamboo"
+  },
+  {
+   "year": -600000,
+   "event": "region",
+   "name": "reef_flat",
+   "along": {
+    "from": 620,
+    "to": 712,
+    "left": [
+     15,
+     80
+    ]
+   },
+   "cause": "the reef flat each side of the tide flat, coral heads in water a stride deep"
+  },
+  {
+   "year": -600000,
+   "event": "region",
+   "name": "reef_flat",
+   "along": {
+    "from": 620,
+    "to": 712,
+    "right": [
+     15,
+     80
+    ]
+   },
+   "cause": "the reef flat each side of the tide flat, coral heads in water a stride deep"
+  },
+  {
+   "year": -600000,
+   "event": "region",
+   "name": "motu",
+   "at": [
+    525.8,
+    329.9
+   ],
+   "radius": 16,
+   "cause": "Tern Islet: a hump of lime sand and coral rubble with palms on it"
+  },
+  {
+   "year": -600000,
+   "event": "region",
+   "name": "motu",
+   "at": [
+    594.0,
+    378.0
+   ],
+   "radius": 22,
+   "cause": "the causeway islet, where the Order landed their stone"
+  },
+  {
+   "year": -500000,
+   "event": "cenote",
+   "name": "the_lantern_eye",
+   "at": [
+    320.3,
+    252.0
+   ],
+   "radius": 15,
+   "hill": 1.5,
+   "hill_radius": 27,
+   "below_rim": 7,
+   "depth": 22,
+   "bell": 5,
+   "bed": "white_sand",
+   "poi": "The Lantern Eye",
+   "cause": "a cave roof under the shore hills that fell in; the sea came up into it from below. A narrow sill of rock is all that parts it from its smaller twin, and the shore road crosses the sill"
+  },
+  {
+   "year": -490000,
+   "event": "region",
+   "name": "cenotes",
+   "at": [
+    320.3,
+    252.0
+   ],
+   "radius": 18,
+   "cause": "the rim of the cenote, where the film has spread over the ground and glows"
+  },
+  {
+   "year": -400000,
+   "event": "passage",
+   "path": [
+    [
+     336.5,
+     252.0
+    ],
+    [
+     335.3,
+     258.2
+    ],
+    [
+     331.8,
+     263.5
+    ],
+    [
+     326.5,
+     267.0
+    ],
+    [
+     320.3,
+     268.2
+    ],
+    [
+     314.1,
+     267.0
+    ],
+    [
+     308.8,
+     263.5
+    ],
+    [
+     305.3,
+     258.2
+    ],
+    [
+     304.1,
+     252.0
+    ],
+    [
+     305.3,
+     245.8
+    ],
+    [
+     308.8,
+     240.5
+    ],
+    [
+     314.1,
+     237.0
+    ],
+    [
+     320.3,
+     235.8
+    ],
+    [
+     326.5,
+     237.0
+    ],
+    [
+     331.8,
+     240.5
+    ],
+    [
+     335.3,
+     245.8
+    ],
+    [
+     336.5,
+     252.0
+    ]
+   ],
+   "height": 17.1,
+   "radius": 2.4,
+   "lining": "lantern_film",
+   "cause": "the overhang round the cenote, undercut at the waterline and lit by the film"
+  },
+  {
+   "year": -400000,
+   "event": "lamp",
+   "at": [
+    320.3,
+    252.0
+   ],
+   "level": 16.4,
+   "points": [
+    [
+     13.5,
+     0.0,
+     0
+    ],
+    [
+     0.0,
+     13.5,
+     0
+    ],
+    [
+     -13.5,
+     0.0,
+     0
+    ],
+    [
+     -0.0,
+     -13.5,
+     0
+    ],
+    [
+     0,
+     0,
+     -3
+    ]
+   ],
+   "colour": [
+    90,
+    225,
+    205
+   ],
+   "strength": 1.5,
+   "reach": 14,
+   "cause": "the film's light on the cenote's water"
+  },
+  {
+   "year": -500000,
+   "event": "cenote",
+   "name": "the_little_eye",
+   "at": [
+    320.3,
+    207.0
+   ],
+   "radius": 10,
+   "hill": 1.5,
+   "hill_radius": 22,
+   "below_rim": 7,
+   "depth": 16,
+   "bell": 5,
+   "bed": "white_sand",
+   "poi": "The Little Eye",
+   "cause": "the smaller twin of the Lantern Eye, across the sill from it"
+  },
+  {
+   "year": -490000,
+   "event": "region",
+   "name": "cenotes",
+   "at": [
+    320.3,
+    207.0
+   ],
+   "radius": 13,
+   "cause": "the rim of the cenote, where the film has spread over the ground and glows"
+  },
+  {
+   "year": -400000,
+   "event": "passage",
+   "path": [
+    [
+     331.5,
+     207.0
+    ],
+    [
+     330.6,
+     211.3
+    ],
+    [
+     328.2,
+     214.9
+    ],
+    [
+     324.6,
+     217.3
+    ],
+    [
+     320.3,
+     218.2
+    ],
+    [
+     316.0,
+     217.3
+    ],
+    [
+     312.4,
+     214.9
+    ],
+    [
+     310.0,
+     211.3
+    ],
+    [
+     309.1,
+     207.0
+    ],
+    [
+     310.0,
+     202.7
+    ],
+    [
+     312.4,
+     199.1
+    ],
+    [
+     316.0,
+     196.7
+    ],
+    [
+     320.3,
+     195.8
+    ],
+    [
+     324.6,
+     196.7
+    ],
+    [
+     328.2,
+     199.1
+    ],
+    [
+     330.6,
+     202.7
+    ],
+    [
+     331.5,
+     207.0
+    ]
+   ],
+   "height": 17.5,
+   "radius": 2.4,
+   "lining": "lantern_film",
+   "cause": "the overhang round the cenote, undercut at the waterline and lit by the film"
+  },
+  {
+   "year": -400000,
+   "event": "lamp",
+   "at": [
+    320.3,
+    207.0
+   ],
+   "level": 16.8,
+   "points": [
+    [
+     8.5,
+     0.0,
+     0
+    ],
+    [
+     0.0,
+     8.5,
+     0
+    ],
+    [
+     -8.5,
+     0.0,
+     0
+    ],
+    [
+     -0.0,
+     -8.5,
+     0
+    ],
+    [
+     0,
+     0,
+     -3
+    ]
+   ],
+   "colour": [
+    90,
+    225,
+    205
+   ],
+   "strength": 1.5,
+   "reach": 14,
+   "cause": "the film's light on the cenote's water"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    572.2,
+    464.8
+   ],
+   "radius": 20,
+   "top": 70,
+   "bulge": 0.15,
+   "flute": 0.07,
+   "taper": 0.3,
+   "crown": "dome",
+   "apron": "white_sand",
+   "ledges": 14,
+   "poi": "Lin",
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "Lin, the first of the causeway towers: the Order widened a water passage through it to carry the causeway"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    510.3,
+    504.9
+   ],
+   "radius": 18,
+   "top": 60,
+   "bulge": 0.15,
+   "flute": 0.07,
+   "taper": 0.3,
+   "crown": "knobs",
+   "apron": "white_sand",
+   "ledges": 14,
+   "poi": "Shu",
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "Shu, the second causeway tower, holed through by the causeway the same way"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    466,
+    583
+   ],
+   "radius": 22,
+   "top": 56,
+   "bulge": 0.2,
+   "flute": 0.05,
+   "taper": 0.06,
+   "crown": "flat",
+   "apron": "white_sand",
+   "ledges": 6,
+   "biome": "jungle_temple",
+   "poi": "the Lantern Rock",
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 0,
+   "cause": "the Lantern Rock: the last tower of the causeway, its top levelled by the Order for their temple"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    418,
+    574
+   ],
+   "radius": 13,
+   "top": 44,
+   "bulge": 0.2,
+   "flute": 0.05,
+   "taper": 0.1,
+   "crown": "flat",
+   "stretch": [
+    90,
+    1.9
+   ],
+   "ledges": 4,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "the Lantern Rock's western fin, which the Order cut their gate through"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    187.5,
+    448.4
+   ],
+   "radius": 10,
+   "height": 38,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    153.3,
+    373.1
+   ],
+   "radius": 9,
+   "height": 46,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    148.8,
+    314.0
+   ],
+   "radius": 12,
+   "height": 52,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    183.6,
+    224.2
+   ],
+   "radius": 9,
+   "height": 40,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    219.8,
+    388.0
+   ],
+   "radius": 10,
+   "height": 44,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    214.0,
+    343.6
+   ],
+   "radius": 8,
+   "height": 34,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    220.1,
+    285.3
+   ],
+   "radius": 11,
+   "height": 50,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    244.5,
+    263.5
+   ],
+   "radius": 9,
+   "height": 36,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    187.4,
+    563.9
+   ],
+   "radius": 11,
+   "height": 50,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    197.0,
+    528.1
+   ],
+   "radius": 14,
+   "height": 62,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    203.3,
+    478.4
+   ],
+   "radius": 10,
+   "height": 44,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    260.8,
+    199.0
+   ],
+   "radius": 9,
+   "height": 36,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    366.2,
+    192.9
+   ],
+   "radius": 11,
+   "height": 48,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    383.7,
+    273.2
+   ],
+   "radius": 9,
+   "height": 30,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    434.1,
+    233.5
+   ],
+   "radius": 10,
+   "height": 40,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    492.4,
+    699.9
+   ],
+   "radius": 10,
+   "height": 44,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    412.9,
+    692.4
+   ],
+   "radius": 12,
+   "height": 54,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    337.7,
+    678.9
+   ],
+   "radius": 9,
+   "height": 38,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    267.0,
+    664.3
+   ],
+   "radius": 13,
+   "height": 60,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    585.5,
+    640.6
+   ],
+   "radius": 9,
+   "height": 40,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower of the shore, cut from the plateau along its joints by the rain"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    241.7,
+    205.8
+   ],
+   "radius": 6,
+   "height": 26,
+   "crown": "point",
+   "taper": 0.45,
+   "bulge": 0.15,
+   "flute": 0.06,
+   "lean": 2.5,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a needle of the limestone, the last of a tower the rain has nearly finished"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    284.8,
+    254.9
+   ],
+   "radius": 7,
+   "height": 30,
+   "crown": "point",
+   "taper": 0.45,
+   "bulge": 0.15,
+   "flute": 0.06,
+   "lean": 2.5,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a needle of the limestone, the last of a tower the rain has nearly finished"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    296.7,
+    201.9
+   ],
+   "radius": 6,
+   "height": 24,
+   "crown": "point",
+   "taper": 0.45,
+   "bulge": 0.15,
+   "flute": 0.06,
+   "lean": 2.5,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a needle of the limestone, the last of a tower the rain has nearly finished"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    396.3,
+    215.9
+   ],
+   "radius": 6,
+   "height": 22,
+   "crown": "point",
+   "taper": 0.45,
+   "bulge": 0.15,
+   "flute": 0.06,
+   "lean": 2.5,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a needle of the limestone, the last of a tower the rain has nearly finished"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    400.8,
+    281.0
+   ],
+   "radius": 6,
+   "height": 20,
+   "crown": "point",
+   "taper": 0.45,
+   "bulge": 0.15,
+   "flute": 0.06,
+   "lean": 2.5,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a needle of the limestone, the last of a tower the rain has nearly finished"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    160.0,
+    549.7
+   ],
+   "radius": 22,
+   "height": 80,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a bigger block of the plateau behind the shore towers"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    153.7,
+    468.0
+   ],
+   "radius": 20,
+   "height": 70,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a bigger block of the plateau behind the shore towers"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    105.0,
+    355.6
+   ],
+   "radius": 20,
+   "height": 75,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a bigger block of the plateau behind the shore towers"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    262.3,
+    297.6
+   ],
+   "radius": 18,
+   "height": 66,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a bigger block of the plateau behind the shore towers"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    308.3,
+    158.0
+   ],
+   "radius": 18,
+   "height": 70,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a bigger block of the plateau behind the shore towers"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    444.2,
+    738.0
+   ],
+   "radius": 20,
+   "height": 72,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a bigger block of the plateau behind the shore towers"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    284.2,
+    717.2
+   ],
+   "radius": 22,
+   "height": 84,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a bigger block of the plateau behind the shore towers"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    293.6,
+    563.2
+   ],
+   "radius": 10,
+   "top": 52,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "crown": "any",
+   "apron": "white_sand",
+   "ledges": 14,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower standing in the lagoon on a floor of white lime sand"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    318.2,
+    491.4
+   ],
+   "radius": 12,
+   "top": 64,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "crown": "any",
+   "apron": "white_sand",
+   "ledges": 14,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower standing in the lagoon on a floor of white lime sand"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    494.2,
+    257.4
+   ],
+   "radius": 9,
+   "top": 50,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "crown": "any",
+   "apron": "white_sand",
+   "ledges": 14,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower standing in the lagoon on a floor of white lime sand"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    470.2,
+    342.0
+   ],
+   "radius": 8,
+   "top": 44,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "crown": "any",
+   "apron": "white_sand",
+   "ledges": 14,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower standing in the lagoon on a floor of white lime sand"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    539.4,
+    308.9
+   ],
+   "radius": 6,
+   "top": 30,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "crown": "any",
+   "apron": "white_sand",
+   "ledges": 14,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower standing in the lagoon on a floor of white lime sand"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    571.2,
+    394.2
+   ],
+   "radius": 8,
+   "top": 40,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "crown": "any",
+   "apron": "white_sand",
+   "ledges": 14,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower standing in the lagoon on a floor of white lime sand"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    624.9,
+    448.5
+   ],
+   "radius": 9,
+   "top": 54,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "crown": "any",
+   "apron": "white_sand",
+   "ledges": 14,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower standing in the lagoon on a floor of white lime sand"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    523.3,
+    462.2
+   ],
+   "radius": 10,
+   "top": 60,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "crown": "any",
+   "apron": "white_sand",
+   "ledges": 14,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower standing in the lagoon on a floor of white lime sand"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    489.1,
+    547.5
+   ],
+   "radius": 9,
+   "top": 50,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "crown": "any",
+   "apron": "white_sand",
+   "ledges": 14,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower standing in the lagoon on a floor of white lime sand"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    425.3,
+    508.6
+   ],
+   "radius": 8,
+   "top": 56,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "crown": "any",
+   "apron": "white_sand",
+   "ledges": 14,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower standing in the lagoon on a floor of white lime sand"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    360,
+    350
+   ],
+   "radius": 12,
+   "top": 62,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "apron": "white_sand",
+   "ledges": 14,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower standing in the lagoon on a floor of white lime sand"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    418,
+    428
+   ],
+   "radius": 14,
+   "top": 72,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "apron": "white_sand",
+   "ledges": 14,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower standing in the lagoon on a floor of white lime sand"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    330,
+    480
+   ],
+   "radius": 11,
+   "top": 55,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "apron": "white_sand",
+   "ledges": 14,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower standing in the lagoon on a floor of white lime sand"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    392,
+    520
+   ],
+   "radius": 9,
+   "top": 46,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "apron": "white_sand",
+   "ledges": 14,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower standing in the lagoon on a floor of white lime sand"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    470,
+    382
+   ],
+   "radius": 10,
+   "top": 52,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "apron": "white_sand",
+   "ledges": 14,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower standing in the lagoon on a floor of white lime sand"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    300,
+    400
+   ],
+   "radius": 8,
+   "top": 40,
+   "bulge": 0.22,
+   "flute": 0.08,
+   "apron": "white_sand",
+   "ledges": 14,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "a tower standing in the lagoon on a floor of white lime sand"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    60,
+    60
+   ],
+   "radius": 30,
+   "top": 112,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    300,
+    40
+   ],
+   "radius": 26,
+   "top": 100,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    520,
+    60
+   ],
+   "radius": 24,
+   "top": 96,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    700,
+    110
+   ],
+   "radius": 28,
+   "top": 106,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    722,
+    300
+   ],
+   "radius": 22,
+   "top": 92,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    722,
+    520
+   ],
+   "radius": 26,
+   "top": 100,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    660,
+    700
+   ],
+   "radius": 24,
+   "top": 94,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    400,
+    735
+   ],
+   "radius": 26,
+   "top": 96,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    140,
+    728
+   ],
+   "radius": 28,
+   "top": 104,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    40,
+    400
+   ],
+   "radius": 25,
+   "top": 100,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    40,
+    600
+   ],
+   "radius": 22,
+   "top": 90,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    620,
+    250
+   ],
+   "radius": 14,
+   "top": 70,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    606,
+    612
+   ],
+   "radius": 13,
+   "top": 64,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    646,
+    566
+   ],
+   "radius": 12,
+   "top": 58,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    618,
+    716
+   ],
+   "radius": 16,
+   "top": 76,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    706,
+    640
+   ],
+   "radius": 20,
+   "top": 88,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    690,
+    430
+   ],
+   "radius": 16,
+   "top": 72,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    650,
+    490
+   ],
+   "radius": 11,
+   "top": 56,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    590,
+    560
+   ],
+   "radius": 9,
+   "top": 48,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "ledge_vine": "karst_vine",
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -800000,
+   "event": "tower",
+   "at": [
+    660,
+    360
+   ],
+   "radius": 12,
+   "top": 62,
+   "bulge": 0.22,
+   "flute": 0.1,
+   "ledges": 16,
+   "ledge_plants": [
+    "karst_pine",
+    "cliff_banyan",
+    "small_fig",
+    "fern"
+   ],
+   "crown_plants": [
+    "karst_pine",
+    "banyan",
+    "small_fig"
+   ],
+   "crown_count": 4,
+   "cause": "one of the big towers round the bay"
+  },
+  {
+   "year": -300000,
+   "event": "passage",
+   "path": [
+    [
+     554.9,
+     454.8
+    ],
+    [
+     589.5,
+     474.8
+    ]
+   ],
+   "height": 34,
+   "radius": 2.2,
+   "lining": "lantern_film",
+   "shafts": 1,
+   "cause": "a water passage through the tower from when the sea stood higher, its ceiling thick with the film"
+  },
+  {
+   "year": -300000,
+   "event": "passage",
+   "path": [
+    [
+     579.0,
+     446.0
+    ],
+    [
+     565.4,
+     483.6
+    ]
+   ],
+   "height": 47,
+   "radius": 2.2,
+   "lining": "lantern_film",
+   "shafts": 1,
+   "cause": "a water passage through the tower from when the sea stood higher, its ceiling thick with the film"
+  },
+  {
+   "year": -300000,
+   "event": "passage",
+   "path": [
+    [
+     529.1,
+     498.1
+    ],
+    [
+     491.5,
+     511.7
+    ]
+   ],
+   "height": 33,
+   "radius": 2.2,
+   "lining": "lantern_film",
+   "shafts": 1,
+   "cause": "a water passage through the tower from when the sea stood higher, its ceiling thick with the film"
+  },
+  {
+   "year": -300000,
+   "event": "passage",
+   "path": [
+    [
+     447.2,
+     576.2
+    ],
+    [
+     484.8,
+     589.8
+    ]
+   ],
+   "height": 38,
+   "radius": 2.2,
+   "lining": "lantern_film",
+   "shafts": 1,
+   "cause": "a water passage through the tower from when the sea stood higher, its ceiling thick with the film"
+  },
+  {
+   "year": -300,
+   "event": "lamp",
+   "at": [
+    572.2,
+    464.8
+   ],
+   "level": 19.8,
+   "points": [
+    [
+     15.7,
+     -16.7,
+     5.0
+    ],
+    [
+     12.0,
+     -12.0,
+     5.0
+    ],
+    [
+     7.9,
+     -7.6,
+     5.0
+    ],
+    [
+     3.7,
+     -3.4,
+     5.0
+    ],
+    [
+     -0.7,
+     0.7,
+     5.0
+    ],
+    [
+     -5.3,
+     4.6,
+     5.0
+    ],
+    [
+     -9.9,
+     8.4,
+     5.0
+    ],
+    [
+     -14.7,
+     12.0,
+     5.0
+    ]
+   ],
+   "colour": [
+    90,
+    225,
+    205
+   ],
+   "strength": 1.6,
+   "reach": 13,
+   "cause": "the film on the bore's roof"
+  },
+  {
+   "year": -300,
+   "event": "lamp",
+   "at": [
+    510.3,
+    504.9
+   ],
+   "level": 23.8,
+   "points": [
+    [
+     18.4,
+     -10.0,
+     5.0
+    ],
+    [
+     13.2,
+     -7.1,
+     5.0
+    ],
+    [
+     7.9,
+     -4.2,
+     5.0
+    ],
+    [
+     2.6,
+     -1.4,
+     5.0
+    ],
+    [
+     -2.7,
+     1.3,
+     5.0
+    ],
+    [
+     -8.0,
+     4.1,
+     5.0
+    ],
+    [
+     -13.4,
+     6.8,
+     5.0
+    ],
+    [
+     -18.8,
+     9.4,
+     5.0
+    ]
+   ],
+   "colour": [
+    90,
+    225,
+    205
+   ],
+   "strength": 1.6,
+   "reach": 13,
+   "cause": "the film on the bore's roof"
+  },
+  {
+   "year": -300,
+   "event": "lamp",
+   "at": [
+    417.2,
+    572.1
+   ],
+   "level": 28,
+   "points": [
+    [
+     3.8,
+     -14.5,
+     5.0
+    ],
+    [
+     1.7,
+     -8.9,
+     5.0
+    ],
+    [
+     0.4,
+     -3.0,
+     5.0
+    ],
+    [
+     -0.2,
+     2.9,
+     5.0
+    ],
+    [
+     0.0,
+     8.9,
+     5.0
+    ],
+    [
+     1.0,
+     14.9,
+     5.0
+    ]
+   ],
+   "colour": [
+    90,
+    225,
+    205
+   ],
+   "strength": 1.6,
+   "reach": 13,
+   "cause": "the film on the bore's roof"
+  },
+  {
+   "year": -300,
+   "event": "lamp",
+   "at": [
+    592.5,
+    456.9
+   ],
+   "level": 12.4,
+   "points": [
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "colour": [
+    90,
+    225,
+    205
+   ],
+   "strength": 1.2,
+   "reach": 11,
+   "after_dark": true,
+   "cause": "the bore's light falling on the shallows under the causeway"
+  },
+  {
+   "year": -300,
+   "event": "lamp",
+   "at": [
+    578.5,
+    445.5
+   ],
+   "level": 12.4,
+   "points": [
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "colour": [
+    90,
+    225,
+    205
+   ],
+   "strength": 1.2,
+   "reach": 11,
+   "after_dark": true,
+   "cause": "the bore's light falling on the shallows under the causeway"
+  },
+  {
+   "year": -300,
+   "event": "lamp",
+   "at": [
+    561.1,
+    485.3
+   ],
+   "level": 12.4,
+   "points": [
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "colour": [
+    90,
+    225,
+    205
+   ],
+   "strength": 1.2,
+   "reach": 11,
+   "after_dark": true,
+   "cause": "the bore's light falling on the shallows under the causeway"
+  },
+  {
+   "year": -300,
+   "event": "lamp",
+   "at": [
+    550.6,
+    470.6
+   ],
+   "level": 12.4,
+   "points": [
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "colour": [
+    90,
+    225,
+    205
+   ],
+   "strength": 1.2,
+   "reach": 11,
+   "after_dark": true,
+   "cause": "the bore's light falling on the shallows under the causeway"
+  },
+  {
+   "year": -300,
+   "event": "lamp",
+   "at": [
+    530.5,
+    504.2
+   ],
+   "level": 12.4,
+   "points": [
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "colour": [
+    90,
+    225,
+    205
+   ],
+   "strength": 1.2,
+   "reach": 11,
+   "after_dark": true,
+   "cause": "the bore's light falling on the shallows under the causeway"
+  },
+  {
+   "year": -300,
+   "event": "lamp",
+   "at": [
+    521.7,
+    488.5
+   ],
+   "level": 12.4,
+   "points": [
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "colour": [
+    90,
+    225,
+    205
+   ],
+   "strength": 1.2,
+   "reach": 11,
+   "after_dark": true,
+   "cause": "the bore's light falling on the shallows under the causeway"
+  },
+  {
+   "year": -300,
+   "event": "lamp",
+   "at": [
+    497.2,
+    521.5
+   ],
+   "level": 12.4,
+   "points": [
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "colour": [
+    90,
+    225,
+    205
+   ],
+   "strength": 1.2,
+   "reach": 11,
+   "after_dark": true,
+   "cause": "the bore's light falling on the shallows under the causeway"
+  },
+  {
+   "year": -300,
+   "event": "lamp",
+   "at": [
+    489.4,
+    505.3
+   ],
+   "level": 12.4,
+   "points": [
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "colour": [
+    90,
+    225,
+    205
+   ],
+   "strength": 1.2,
+   "reach": 11,
+   "after_dark": true,
+   "cause": "the bore's light falling on the shallows under the causeway"
+  },
+  {
+   "year": -300,
+   "event": "lamp",
+   "at": [
+    430.7,
+    558.3
+   ],
+   "level": 12.4,
+   "points": [
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "colour": [
+    90,
+    225,
+    205
+   ],
+   "strength": 1.2,
+   "reach": 11,
+   "after_dark": true,
+   "cause": "the bore's light falling on the shallows under the causeway"
+  },
+  {
+   "year": -300,
+   "event": "lamp",
+   "at": [
+    414.8,
+    549.8
+   ],
+   "level": 12.4,
+   "points": [
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "colour": [
+    90,
+    225,
+    205
+   ],
+   "strength": 1.2,
+   "reach": 11,
+   "after_dark": true,
+   "cause": "the bore's light falling on the shallows under the causeway"
+  },
+  {
+   "year": -400,
+   "event": "place",
+   "structure": "temple_hall",
+   "at": [
+    474,
+    589
+   ],
+   "bearing": 270,
+   "height": 56,
+   "age": 120,
+   "cause": "the hall of the Order on the top of the Lantern Rock, at the end of the causeway",
+   "poi": "the Lantern Hall"
+  },
+  {
+   "year": -400,
+   "event": "place",
+   "structure": "pagoda",
+   "at": [
+    456,
+    573
+   ],
+   "bearing": 180,
+   "height": 56,
+   "age": 120,
+   "cause": "the pagoda by the hall, seen from the whole bay"
+  },
+  {
+   "year": -400,
+   "event": "place",
+   "structure": "bell_house",
+   "at": [
+    456,
+    601
+   ],
+   "bearing": 90,
+   "height": 56,
+   "age": 120,
+   "cause": "the bell the Order rang for boats on the lagoon"
+  },
+  {
+   "year": -390,
+   "event": "place",
+   "structure": "stone_lantern",
+   "at": [
+    430.2,
+    580.5
+   ],
+   "age": 150,
+   "cause": "the stone lanterns of the terrace under the gate; the film has grown into their fire boxes"
+  },
+  {
+   "year": -390,
+   "event": "place",
+   "structure": "stone_lantern",
+   "at": [
+    404.4,
+    583.6
+   ],
+   "age": 150,
+   "cause": "the stone lanterns of the terrace under the gate; the film has grown into their fire boxes"
+  },
+  {
+   "year": -390,
+   "event": "place",
+   "structure": "stone_lantern",
+   "at": [
+    431.4,
+    586.0
+   ],
+   "age": 150,
+   "cause": "the stone lanterns of the terrace under the gate; the film has grown into their fire boxes"
+  },
+  {
+   "year": -390,
+   "event": "place",
+   "structure": "stone_lantern",
+   "at": [
+    406.5,
+    593.7
+   ],
+   "age": 150,
+   "cause": "the stone lanterns of the terrace under the gate; the film has grown into their fire boxes"
+  },
+  {
+   "year": -390,
+   "event": "place",
+   "structure": "stone_lantern",
+   "at": [
+    433.4,
+    590.6
+   ],
+   "age": 150,
+   "cause": "the stone lanterns of the terrace under the gate; the film has grown into their fire boxes"
+  },
+  {
+   "year": -390,
+   "event": "place",
+   "structure": "stone_lantern",
+   "at": [
+    410.9,
+    603.7
+   ],
+   "age": 150,
+   "cause": "the stone lanterns of the terrace under the gate; the film has grown into their fire boxes"
+  },
+  {
+   "year": -390,
+   "event": "place",
+   "structure": "stone_lantern",
+   "at": [
+    436.4,
+    594.7
+   ],
+   "age": 150,
+   "cause": "the stone lanterns of the terrace under the gate; the film has grown into their fire boxes"
+  },
+  {
+   "year": -390,
+   "event": "place",
+   "structure": "stone_lantern",
+   "at": [
+    417.4,
+    612.5
+   ],
+   "age": 150,
+   "cause": "the stone lanterns of the terrace under the gate; the film has grown into their fire boxes"
+  },
+  {
+   "year": -390,
+   "event": "place",
+   "structure": "stone_lantern",
+   "at": [
+    439.9,
+    597.7
+   ],
+   "age": 150,
+   "cause": "the stone lanterns of the terrace under the gate; the film has grown into their fire boxes"
+  },
+  {
+   "year": -390,
+   "event": "place",
+   "structure": "stone_lantern",
+   "at": [
+    426.1,
+    619.7
+   ],
+   "age": 150,
+   "cause": "the stone lanterns of the terrace under the gate; the film has grown into their fire boxes"
+  },
+  {
+   "year": -390,
+   "event": "place",
+   "structure": "stone_lantern",
+   "at": [
+    615.5,
+    395.2
+   ],
+   "age": 150,
+   "cause": "lanterns where the causeway leaves the islet"
+  },
+  {
+   "year": -380,
+   "event": "place",
+   "structure": "jizo_statue",
+   "at": [
+    402.4,
+    583.8
+   ],
+   "age": 150,
+   "cause": "a row of the little stone figures along the terrace edge, red bibs faded to pink"
+  },
+  {
+   "year": -380,
+   "event": "place",
+   "structure": "jizo_statue",
+   "at": [
+    403.3,
+    589.1
+   ],
+   "age": 150,
+   "cause": "a row of the little stone figures along the terrace edge, red bibs faded to pink"
+  },
+  {
+   "year": -380,
+   "event": "place",
+   "structure": "jizo_statue",
+   "at": [
+    404.6,
+    594.3
+   ],
+   "age": 150,
+   "cause": "a row of the little stone figures along the terrace edge, red bibs faded to pink"
+  },
+  {
+   "year": -380,
+   "event": "place",
+   "structure": "jizo_statue",
+   "at": [
+    406.6,
+    599.7
+   ],
+   "age": 150,
+   "cause": "a row of the little stone figures along the terrace edge, red bibs faded to pink"
+  },
+  {
+   "year": -380,
+   "event": "place",
+   "structure": "jizo_statue",
+   "at": [
+    409.2,
+    604.8
+   ],
+   "age": 150,
+   "cause": "a row of the little stone figures along the terrace edge, red bibs faded to pink"
+  },
+  {
+   "year": -380,
+   "event": "place",
+   "structure": "jizo_statue",
+   "at": [
+    412.3,
+    609.4
+   ],
+   "age": 150,
+   "cause": "a row of the little stone figures along the terrace edge, red bibs faded to pink"
+  },
+  {
+   "year": -380,
+   "event": "place",
+   "structure": "jizo_statue",
+   "at": [
+    416.0,
+    613.8
+   ],
+   "age": 150,
+   "cause": "a row of the little stone figures along the terrace edge, red bibs faded to pink"
+  },
+  {
+   "year": -380,
+   "event": "place",
+   "structure": "jizo_statue",
+   "at": [
+    420.2,
+    617.8
+   ],
+   "age": 150,
+   "cause": "a row of the little stone figures along the terrace edge, red bibs faded to pink"
+  },
+  {
+   "year": -380,
+   "event": "place",
+   "structure": "jizo_statue",
+   "at": [
+    425.1,
+    621.4
+   ],
+   "age": 150,
+   "cause": "a row of the little stone figures along the terrace edge, red bibs faded to pink"
+  },
+  {
+   "year": -380,
+   "event": "place",
+   "structure": "jizo_statue",
+   "at": [
+    430.2,
+    624.1
+   ],
+   "age": 150,
+   "cause": "a row of the little stone figures along the terrace edge, red bibs faded to pink"
+  },
+  {
+   "year": -390,
+   "event": "place",
+   "structure": "torii",
+   "at": [
+    434.5,
+    589
+   ],
+   "bearing": 90,
+   "age": 120,
+   "cause": "the small gate at the foot of the steps up to the hall"
+  },
+  {
+   "year": -380,
+   "event": "flags",
+   "lines": [
+    {
+     "from": [
+      428.9,
+      582.2
+     ],
+     "from_up": 8.5,
+     "to": [
+      406.2,
+      585.9
+     ],
+     "to_up": 8.5
+    },
+    {
+     "from": [
+      430.9,
+      588.9
+     ],
+     "from_up": 8.5,
+     "to": [
+      409.8,
+      598.3
+     ],
+     "to_up": 8.5
+    },
+    {
+     "from": [
+      434.5,
+      594.8
+     ],
+     "from_up": 8.5,
+     "to": [
+      416.7,
+      609.4
+     ],
+     "to_up": 8.5
+    },
+    {
+     "from": [
+      439.2,
+      598.9
+     ],
+     "from_up": 8.5,
+     "to": [
+      426.9,
+      618.4
+     ],
+     "to_up": 8.5
+    },
+    {
+     "from": [
+      441,
+      589
+     ],
+     "from_up": 6,
+     "to": [
+      452,
+      590
+     ],
+     "to_up": 26
+    }
+   ],
+   "cause": "prayer flags strung across the terrace from the lantern posts and up the steps to the hall"
+  },
+  {
+   "year": -380,
+   "event": "flags",
+   "link": [
+    "stone_lantern"
+   ],
+   "near": [
+    424.4,
+    600.5
+   ],
+   "radius": 40,
+   "within": 16,
+   "per": 2,
+   "below": 0.3,
+   "cause": "prayer flags strung lantern to lantern along the terrace, renewed by nobody for a hundred and twenty years"
+  },
+  {
+   "year": -380,
+   "event": "flags",
+   "link": [
+    "stone_lantern"
+   ],
+   "near": [
+    603.6,
+    399.7
+   ],
+   "radius": 20,
+   "within": 16,
+   "per": 2,
+   "below": 0.3,
+   "cause": "prayer flags on the lanterns at the causeway foot"
+  },
+  {
+   "year": 0,
+   "event": "area",
+   "name": "The Shore Road",
+   "kind": "stretch",
+   "along": {
+    "from": 1500,
+    "to": 150,
+    "left": [
+     -30,
+     30
+    ]
+   },
+   "cause": "the name the Order gave this stretch of the pilgrim way"
+  },
+  {
+   "year": 0,
+   "event": "area",
+   "name": "The Bamboo Holloway",
+   "kind": "stretch",
+   "along": {
+    "from": 150,
+    "to": 420,
+    "left": [
+     -30,
+     30
+    ]
+   },
+   "cause": "the name the Order gave this stretch of the pilgrim way"
+  },
+  {
+   "year": 0,
+   "event": "area",
+   "name": "The Lantern Eye",
+   "kind": "stretch",
+   "along": {
+    "from": 420,
+    "to": 540,
+    "left": [
+     -30,
+     30
+    ]
+   },
+   "cause": "the name the Order gave this stretch of the pilgrim way"
+  },
+  {
+   "year": 0,
+   "event": "area",
+   "name": "Tern Flat",
+   "kind": "stretch",
+   "along": {
+    "from": 610,
+    "to": 760,
+    "left": [
+     -30,
+     30
+    ]
+   },
+   "cause": "the name the Order gave this stretch of the pilgrim way"
+  },
+  {
+   "year": 0,
+   "event": "area",
+   "name": "The Pilgrims' Causeway",
+   "kind": "stretch",
+   "along": {
+    "from": 760,
+    "to": 1080,
+    "left": [
+     -30,
+     30
+    ]
+   },
+   "cause": "the name the Order gave this stretch of the pilgrim way"
+  },
+  {
+   "year": 0,
+   "event": "area",
+   "name": "The Lantern Rock",
+   "kind": "stretch",
+   "along": {
+    "from": 1080,
+    "to": 1300,
+    "left": [
+     -30,
+     30
+    ]
+   },
+   "cause": "the name the Order gave this stretch of the pilgrim way"
+  }
+ ]
+}

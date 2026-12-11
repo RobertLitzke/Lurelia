@@ -1,0 +1,45 @@
+{
+  "name": "glassfall",
+  "title": "Glassfall",
+  "explore_world": "glassfall",
+  "personality": "Something fell here, and the glass it left is still growing.",
+  "notes": "Glassfall: a road of crushed black basalt with skystone grit, black and violet kerbs, basalt walls, skystone glass under the ribbons, black sand verges.",
+  "look": "glassfall",
+  "world": {
+    "height_m": 128,
+    "sea_level_m": 10,
+    "rock": [["basalt", 0.55], ["tuff", 0.3], ["stone_dark", 0.15]],
+    "biomes": [
+      "mixed_forest",
+      "conifer_slopes",
+      "prairie",
+      "bloom",
+      "scree_summit",
+      "floodplain",
+      "village_green",
+      "beach",
+      "black_sand_beach",
+      "basalt_coast",
+      "seabed"
+    ],
+    "default_biome": "mixed_forest",
+    "seabed_biome": "seabed",
+    "seasons": ["spring", "summer", "autumn", "winter"],
+    "weather": {"sun": 1.0, "clouds": 1.1, "rain": 0.8, "fog": 0.45, "snow": 0.15, "heat": 0.15},
+    "start_weather": "sun",
+    "ruin_climate": true,
+    "moss": 1.5
+  },
+  "course": {
+    "story": "an island over an old volcano, where something fell out of the sky and the glass it left grows",
+    "road": "glassfall_road",
+    "kerb": "skystone_kerb",
+    "wall": "basalt",
+    "deck": "skyglass",
+    "gate_post": "basalt",
+    "pad": "boost_pad"
+  },
+  "creatures": [],
+  "structures": [],
+  "events": []
+}

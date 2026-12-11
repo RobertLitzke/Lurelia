@@ -1,0 +1,85 @@
+{
+  "name": "sulphur_works",
+  "version": 1,
+  "introduced_by": "kaldvik",
+  "notes": "A sulphur works on the fumarole field: a fieldstone shed 7 x 4.5 m with a tar roof and a 3 m open front on local -Z, three iron pans on stone hearths, a bench and sacks, three timber-framed crust beds in front and an open timber hood on posts to one side. Carves nothing.",
+  "size": [40, 26, 50],
+  "anchor": [22, 0, 14],
+  "foundation": 3,
+  "tags": ["kaldvik", "house"],
+  "slots": {
+    "floor": "fieldstone",
+    "stone": "fieldstone",
+    "timber": "weathered_planks",
+    "roof": "roof_tar",
+    "glass": "window_warm",
+    "iron": "rust_iron",
+    "crust": "sinter_stain",
+    "sulphur": "ochre_board",
+    "cloth": "canvas"
+  },
+  "ops": [
+    {"op": "box", "from": [8, 0, 12], "to": [36, 1, 30], "mat": "floor", "part": "floor"},
+    {"op": "walls", "from": [8, 1, 12], "to": [36, 13, 30], "mat": "stone", "part": "stone", "thick": 2},
+    {"op": "box", "from": [16, 1, 12], "to": [28, 11, 14], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [15, 1, 12], "to": [16, 12, 14], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [28, 1, 12], "to": [29, 12, 14], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [15, 11, 12], "to": [29, 12, 14], "mat": "timber", "part": "timber"},
+    {
+      "op": "gable",
+      "from": [8, 13, 12],
+      "to": [10, 13, 30],
+      "axis": "x",
+      "rise": 1,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "gable",
+      "from": [34, 13, 12],
+      "to": [36, 13, 30],
+      "axis": "x",
+      "rise": 1,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {"op": "gable", "from": [7, 13, 10], "to": [37, 13, 32], "axis": "x", "rise": 1, "mat": "roof", "part": "roof"},
+    {"op": "box", "from": [8, 5, 20], "to": [10, 9, 24], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [8, 5, 20], "to": [9, 9, 24], "mat": "glass", "part": "glass"},
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [8, 0, 0],
+      "ops": [
+        {"op": "box", "from": [11, 1, 22], "to": [17, 5, 28], "mat": "stone", "part": "stone"},
+        {"op": "box", "from": [11, 5, 22], "to": [17, 8, 28], "mat": "iron", "part": "metal"},
+        {"op": "box", "from": [12, 6, 23], "to": [16, 8, 27], "mat": "air", "part": "metal"},
+        {"op": "box", "from": [12, 6, 23], "to": [16, 7, 27], "mat": "crust", "part": "wall"}
+      ]
+    },
+    {"op": "box", "from": [12, 1, 15], "to": [18, 4, 19], "mat": "cloth", "part": "cloth"},
+    {"op": "box", "from": [24, 1, 15], "to": [32, 4, 17], "mat": "timber", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [10, 0, 0],
+      "ops": [
+        {"op": "walls", "from": [10, 0, 0], "to": [18, 3, 7], "mat": "timber", "part": "timber"},
+        {"op": "box", "from": [11, 0, 1], "to": [17, 2, 6], "mat": "sulphur", "part": "wall"}
+      ]
+    },
+    {
+      "op": "repeat",
+      "count": 2,
+      "step": [0, 0, 10],
+      "ops": [{"op": "box", "from": [2, 0, 14], "to": [4, 10, 16], "mat": "timber", "part": "timber"}]
+    },
+    {
+      "op": "repeat",
+      "count": 2,
+      "step": [8, 0, 0],
+      "ops": [{"op": "box", "from": [2, 0, 14], "to": [4, 10, 16], "mat": "timber", "part": "timber"}]
+    },
+    {"op": "gable", "from": [0, 10, 12], "to": [14, 10, 26], "axis": "x", "rise": 1, "mat": "roof", "part": "roof"}
+  ]
+}

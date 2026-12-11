@@ -2,14 +2,16 @@
 //! validation and gazetteer.
 
 use crate::cli::Args;
-use crate::{mesh, world, worldload};
+use crate::{mesh, world, worldload, worldmodels};
 use std::time::Instant;
 
-/// report where the time goes.
+/// Generate and mesh the columns round the spawn on one thread, and report
+/// where the time goes. With GEN_HASH=1 it also hashes the voxels and the
+/// meshes, to check that a change to the code leaves the land as it was.
 pub fn profile_gen(args: &Args) {
     use std::sync::atomic::Ordering;
     use world::gen::{ColKey, GenScratch, GEN_NANOS, VPM};
-    let gen = match worldload::load(&worldload::selected()) {
+    let gen = match crate::launch::load(&worldload::selected()) {
         Ok(l) => world::gen::Generator::with_world(l.world),
         Err(_) => world::gen::Generator::new(world::spec::WorldSpec::load_or_create(&args.save_dir.join("random").join("world.json")).expect("world.json")),
     };
@@ -18,17 +20,38 @@ pub fn profile_gen(args: &Args) {
     let mut scratch = GenScratch::default();
     let mut m = mesh::Mesh::default();
     let (mut chunks, mut quads, mut mesh_ns) = (0u64, 0u64, 0u64);
+    // The most materials one chunk's palette held, and how many fell past
+    // its 255th and were drawn as another.
+    let (mut widest, mut over) = (0usize, 0u64);
+    let hashing = std::env::var_os("GEN_HASH").is_some();
+    let (mut voxel_hash, mut mesh_hash) = (crate::util::FxHasher::default(), crate::util::FxHasher::default());
     let t = Instant::now();
     let mut n = 0;
     for dz in -8..8 {
         for dx in -9..10 {
             let key = ColKey { lod: 0, x: cx + dx, z: cz + dz };
             gen.gen_column_with(key, None, &mut scratch, |_, v, _| {
+                use std::hash::Hasher;
                 let tm = Instant::now();
                 mesh::mesh_chunk_h(v, !args.blocky, None, true, &mut m);
                 mesh_ns += tm.elapsed().as_nanos() as u64;
                 chunks += 1;
                 quads += m.quads.len() as u64;
+                widest = widest.max(m.palette.ids.len().saturating_sub(1));
+                over += m.palette.over as u64;
+                if hashing {
+                    // A byte a voxel while ids fit one, so the hash matches
+                    // builds from before ids were two bytes.
+                    let mut bytes = Vec::with_capacity(v.len());
+                    for &id in v.iter() {
+                        bytes.push(id as u8);
+                        if id > 255 {
+                            bytes.push((id >> 8) as u8);
+                        }
+                    }
+                    voxel_hash.write(&bytes);
+                    mesh_hash.write(bytemuck::cast_slice(&m.quads_by_id()));
+                }
             });
             n += 1;
         }
@@ -48,9 +71,71 @@ pub fn profile_gen(args: &Args) {
         ms(3),
         mesh_ns as f64 / 1e6
     );
+    println!("  palettes: at most {widest} materials in a chunk, {over} past the 255th");
+    if hashing {
+        use std::hash::Hasher;
+        println!("GEN_HASH voxels {:016x} meshes {:016x}", voxel_hash.finish(), mesh_hash.finish());
+    }
 }
 
 /// Top-down map for tuning the generator: height-shaded colours, plus a summary.
+/// `--map` for an atlas: every tile built against the atlas's table, the
+/// whole atlas drawn at `VG_MAP_M` metres a pixel (default 4), and each seam
+/// and four-way corner measured.
+pub fn atlas_map(name: &str, path: &std::path::Path) -> i32 {
+    let layout = match world::tiles::layout(name) {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("atlas {name}: {e}");
+            return 1;
+        }
+    };
+    for t in &layout.tiles {
+        println!("tile {:<12} at ({:>5.0}, {:>5.0}), {:.0} m", t.world, t.at.x, t.at.y, t.size);
+    }
+    let (lib, errors) = match world::tiles::library(&layout) {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("{e}");
+            return 1;
+        }
+    };
+    for e in &errors {
+        eprintln!("library: {e}");
+    }
+    println!(
+        "atlas {}: {} tiles, {:.0} x {:.0} m, {} biomes, {} texture layers",
+        layout.name,
+        layout.tiles.len(),
+        layout.extent.x,
+        layout.extent.y,
+        lib.biomes.len(),
+        world::matlib::layer_count()
+    );
+    let worlds = match world::tiles::build_all(&layout, &lib) {
+        Ok(w) => w,
+        Err(e) => {
+            eprintln!("atlas {name}: {e}");
+            return 1;
+        }
+    };
+    for line in world::tiles::seam_report(&layout, &worlds) {
+        println!("{line}");
+    }
+    let m_px = std::env::var("VG_MAP_M").ok().and_then(|v| v.parse().ok()).unwrap_or(4.0f32);
+    let (w, h, img) = world::tiles::map_image(&layout, &worlds, m_px);
+    match lur_base::util::save_png(path, w as u32, h as u32, &img) {
+        Ok(()) => {
+            println!("map written to {} ({w} x {h})", path.display());
+            0
+        }
+        Err(e) => {
+            eprintln!("{}: {e}", path.display());
+            1
+        }
+    }
+}
+
 pub fn write_map(args: &Args, path: &std::path::Path) {
     let spec = world::spec::WorldSpec::load_or_create(&args.save_dir.join("random").join("world.json")).expect("world.json");
     let gen = world::gen::Generator::new(spec.clone());
@@ -123,14 +208,14 @@ pub fn check_world(args: &Args) -> i32 {
     let name = worldload::selected();
     let (edges, seam_problems) = worldload::edges_for(&name);
     // Every entry is checked, and then the world is built as the game
-    // builds it, with only its own biomes.
+    // builds it, with only its own biomes and its neighbours'.
     let (mut lib, errors) = worldload::whole_library_for(&name);
     let mut problems: Vec<String> = errors;
     problems.extend(seam_problems);
-    problems.extend(lib.validate());
+    problems.extend(crate::libcheck::validate(&lib));
     let summary = lib.summary();
     let dir = worldload::world_dir(&name);
-    if let Some(mine) = worldload::biomes_of(&dir) {
+    if let Some(mine) = worldload::held_biomes(&dir) {
         lib.keep_biomes(&mine);
     }
     problems.extend(crate::brain::avatar::build(Some(&lib), &mut crate::models::palette()).problems);
@@ -142,7 +227,7 @@ pub fn check_world(args: &Args) -> i32 {
             }
             problems.extend(w.warnings.iter().map(|x| format!("world {name}: {x}")));
             problems.extend(w.def.gravity.problem().map(|x| format!("world {name}: {x}")));
-            if worldload::explorable(&name) {
+            if crate::launch::explorable(&name) {
                 problems.extend(world::survey::Survey::check(&w, &dir).map(|x| format!("world {name}: {x}")));
             }
             if let Some(sh) = w.def.shooter.as_ref() {
@@ -158,16 +243,25 @@ pub fn check_world(args: &Args) -> i32 {
                     }
                 }
             }
-            let (_, species, _, colours, colour_problems) = worldload::creatures(&w);
+            let (_, species, _, colours, colour_problems) = worldmodels::creatures(&w);
             problems.extend(colour_problems.iter().map(|x| format!("world {name}: {x}")));
-            // What a new world feature can still spend: voxel ids (a byte,
-            // 17..=254, grain copies included). Creature colours have no
+            // What a new world feature can still spend: voxel ids
+            // (`matlib::LIB_IDS`, grain copies included). Creature colours have no
             // budget (each model has a palette block of its own), so they
             // are only counted.
-            let ids = (17u8..255).filter(|&m| world::matlib::key(m).is_some() || world::matlib::faces(m).is_some()).count();
+            let ids = world::matlib::LIB_IDS.map(|m| m as world::material::Mat).filter(|&m| world::matlib::key(m).is_some() || world::matlib::faces(m).is_some()).count();
             let short = world::matlib::grainless();
-            println!("world {name}: budgets: {ids} of 238 material ids{}; {} creature and collectible colours", if short > 0 { format!(" ({short} woods drawn without grain: no ids left for it)") } else { String::new() }, colours.len());
-            let used = worldload::used_entries(&w);
+            println!(
+                "world {name}: budgets: {ids} of {} material ids{}; {} creature and collectible colours",
+                world::matlib::LIB_IDS.len(),
+                if short > 0 {
+                    format!(" ({short} woods drawn without grain: no ids left for it)")
+                } else {
+                    String::new()
+                },
+                colours.len()
+            );
+            let used = worldmodels::used_entries(&w);
             println!(
                 "world {name}: built in {:.0} ms; {} of {} creature species used",
                 w.build_ms,

@@ -5,6 +5,7 @@
   "notes": "Rounded grey-brown pebbles on a river bed, seen through the water.",
   "id": 252,
   "smooth": true,
+  "scatter": [{"sprite": "pebbles", "share": 0.35}, {"sprite": "cobbles", "share": 0.12}],
   "texture": {
     "pattern": "speckle",
     "base": [128, 118, 100],

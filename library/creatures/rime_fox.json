@@ -1,0 +1,9 @@
+{
+  "name": "rime_fox",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Rime fox: an arctic fox whose coat has grown frost, blue-grey and white with rime in the brush; hunts the glacier's edges. Fae.",
+  "colors": {"fox": [188, 206, 226], "white": [226, 238, 252], "dark": [70, 92, 126]},
+  "like": "arctic_fox",
+  "realms": ["fae"]
+}

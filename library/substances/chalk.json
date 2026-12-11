@@ -1,0 +1,9 @@
+{
+  "name": "chalk",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Chalk: soft white limestone that a pick cuts like cheese.",
+  "hardness": 1.5,
+  "weathering": 0.6,
+  "match": ["chalk"]
+}

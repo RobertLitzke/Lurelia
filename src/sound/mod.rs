@@ -18,50 +18,20 @@
 pub mod bake;
 pub mod bed;
 pub mod call;
-pub mod dsp;
 pub mod fx;
 pub mod voice;
 pub mod watch;
 
-pub use call::Cry;
-pub use fx::{Chime, Kind, Noise, Pick};
+pub use crate::noises::{emit, listen, take_noises, Chime, Cry, Ground, Kind, Noise, Pick};
 
-use dsp::{Glide, OnePole, Room, Wander};
 use fx::{Fx, Shot};
+use lur_audio::dsp::{Glide, OnePole, Room, Wander};
+pub use lur_audio::{dsp, BLOCK};
+use lur_audio::{limit, place, Device, Player, Synth};
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use std::time::Instant;
 use voice::{Brook, Falls, Mix, Motor, Now, Rain, Rustle, Rustling, Surf, Under, Wind};
-
-/// What the ground under the listener is, for what a raindrop sounds like
-/// landing on it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum Ground {
-    /// Earth, sand, snow, mud: a dull pat.
-    #[default]
-    Soft,
-    Grass,
-    /// Leaves overhead or underfoot.
-    Leaves,
-    /// Rock, paving, a roof: bright and short.
-    Stone,
-    /// Standing in it: drops plink.
-    Water,
-}
-
-impl Ground {
-    pub fn name(self) -> &'static str {
-        match self {
-            Ground::Soft => "soft",
-            Ground::Grass => "grass",
-            Ground::Leaves => "leaves",
-            Ground::Stone => "stone",
-            Ground::Water => "water",
-        }
-    }
-}
 
 /// Something heard from a direction: running water, a waterfall, the sea.
 /// `dir` is where it is in the world (x, z), unit length, or zero when it is
@@ -213,13 +183,6 @@ impl Default for Cue {
 /// The engine against the effects: about -22 dBFS at full throttle.
 const MOTOR_LEVEL: f32 = 0.18;
 
-/// One-shots waiting for the callback, at most.
-const SHOTS_KEPT: usize = 128;
-
-/// Samples a block: everything that is not a sample (glides, filter
-/// coefficients, event rates) is worked out once a block.
-pub const BLOCK: usize = 64;
-
 /// How loud the ambience is at full strength, before the levels: a voice at
 /// gain 1 comes out about -30 dBFS, so the bed sits near the edge of
 /// hearing at the default volume. Measured by `tests::every_voice_is_about_as_loud`.
@@ -290,38 +253,6 @@ pub fn audible() -> Vec<Audible> {
     let mut v: Vec<Audible> = AUDIBLE.lock().map(|q| q.iter().filter(|a| a.until > now).copied().collect()).unwrap_or_default();
     v.sort_by(|a, b| b.db.total_cmp(&a.db));
     v
-}
-
-/// Sounds posted and not yet taken (`emit`, `take_noises`). Nobody listens
-/// in a headless match or a tournament, so posting is a no-op until a
-/// `Sound` exists; and a game that never takes them keeps only the latest.
-static NOISES: Mutex<Vec<Noise>> = Mutex::new(Vec::new());
-static LISTENING: AtomicBool = AtomicBool::new(false);
-const NOISES_KEPT: usize = 256;
-
-/// Post a sound: anything in the game may, from anywhere, and it costs a
-/// lock and a push. It is placed against the listener and played the next
-/// time the window hands sound over.
-pub fn emit(n: Noise) {
-    if !LISTENING.load(Ordering::Relaxed) {
-        return;
-    }
-    if let Ok(mut q) = NOISES.lock() {
-        if q.len() >= NOISES_KEPT {
-            q.remove(0);
-        }
-        q.push(n);
-    }
-}
-
-/// Start taking posted sounds without a device (`--sound-bake`).
-pub fn listen() {
-    LISTENING.store(true, Ordering::Relaxed);
-}
-
-/// Take every sound posted since the last call.
-pub fn take_noises() -> Vec<Noise> {
-    NOISES.lock().map(|mut q| std::mem::take(&mut *q)).unwrap_or_default()
 }
 
 /// The glides, one per number the engine reads, and how fast each moves.
@@ -443,26 +374,12 @@ impl Glides {
     }
 }
 
-/// Where an emitter sits in the stereo field for a listener facing `f`:
-/// (pan centre, width), as `voice::Now` carries it. Turning to face a river
-/// brings it to the middle; one all round stays all round.
-fn place(dir: [f32; 2], spread: f32, f: [f32; 2]) -> (f32, f32) {
-    let len = (dir[0] * dir[0] + dir[1] * dir[1]).sqrt();
-    let flen = (f[0] * f[0] + f[1] * f[1]).sqrt().max(1e-4);
-    if len < 0.05 {
-        return (0.0, 1.0);
-    }
-    // Right of the facing, in x and z: forward x up.
-    let right = [-f[1] / flen, f[0] / flen];
-    let side = (dir[0] * right[0] + dir[1] * right[1]) / len;
-    let spread = (spread + (1.0 - len.min(1.0))).clamp(0.0, 1.0);
-    (side * (1.0 - spread), spread)
-}
+/// The mixer and the block it is handing out. It knows nothing about a
+/// device; `bake.rs` drives it into a file.
+pub type Engine = Player<Mixer>;
 
-/// The mixer: every voice, the room and the way out. It knows nothing about
-/// a device; `Sound` drives it from the callback and `bake.rs` drives it
-/// into a file.
-pub struct Engine {
+/// Every voice, the room and the way out. `Sound` runs it on the device.
+pub struct Mixer {
     sr: f32,
     cue: Cue,
     g: Glides,
@@ -479,18 +396,20 @@ pub struct Engine {
     motor: Motor,
     room: Room,
     fx: Fx,
+    /// The menus' own sounds, on the effects level but never ducked: they
+    /// are heard over a menu, which is where everything else goes quiet.
+    menu: Fx,
     calls: call::Calls,
     muffle: [[OnePole; 2]; 2],
-    l: [f32; BLOCK],
-    r: [f32; BLOCK],
-    /// Samples of the current block not yet handed out.
-    at: usize,
 }
 
-impl Engine {
-    pub fn new(sr: f32) -> Engine {
+impl Synth for Mixer {
+    type Cue = Cue;
+    type Shot = Shot;
+
+    fn new(sr: f32) -> Mixer {
         let br = sr / BLOCK as f32;
-        Engine {
+        Mixer {
             sr,
             cue: Cue::default(),
             g: Glides::new(br),
@@ -507,28 +426,26 @@ impl Engine {
             motor: Motor::new(900),
             room: Room::new(sr),
             fx: Fx::new(),
+            menu: Fx::new(),
             calls: call::Calls::new(),
             muffle: Default::default(),
-            l: [0.0; BLOCK],
-            r: [0.0; BLOCK],
-            at: BLOCK,
         }
     }
 
-    pub fn set(&mut self, c: Cue) {
+    fn set(&mut self, c: Cue) {
         self.cue = c;
     }
 
     /// Start a one-shot (or keep a held one up).
-    pub fn start(&mut self, s: Shot) {
+    fn start(&mut self, s: Shot) {
         match s.kind {
             Kind::Call { cry, size, seed, .. } => self.calls.start(&s, cry, size, seed, self.sr),
+            _ if s.key == fx::MENU_KEY => self.menu.start(s, self.sr),
             _ => self.fx.start(s, self.sr),
         }
     }
 
-    /// One block of the mix into `self.l` and `self.r`.
-    fn block(&mut self) {
+    fn block(&mut self, left: &mut [f32; BLOCK], right: &mut [f32; BLOCK]) {
         self.g.aim(&self.cue);
         let g = &mut self.g;
         let facing = [g.facing[0].step(), g.facing[1].step()];
@@ -570,13 +487,9 @@ impl Engine {
         let amb = g.ambience.step();
         let eff = g.effects.step();
         let wild = g.wildlife.step();
-        self.l = [0.0; BLOCK];
-        self.r = [0.0; BLOCK];
-        let mut m = Mix {
-            l: &mut self.l,
-            r: &mut self.r,
-            sr: self.sr,
-        };
+        *left = [0.0; BLOCK];
+        *right = [0.0; BLOCK];
+        let mut m = Mix { l: left, r: right, sr: self.sr };
         self.wind.run(&n, &mut m);
         self.leaves.run(&n, &mut m);
         self.grass.run(&n, &mut m);
@@ -597,6 +510,9 @@ impl Engine {
         }
         let (mut fl, mut fr, mut fs) = ([0.0f32; BLOCK], [0.0f32; BLOCK], [0.0f32; BLOCK]);
         self.fx.run(&mut fl, &mut fr, &mut fs, self.sr);
+        let (mut ul, mut ur, mut us) = ([0.0f32; BLOCK], [0.0f32; BLOCK], [0.0f32; BLOCK]);
+        self.menu.run(&mut ul, &mut ur, &mut us, self.sr);
+        let ui = EFFECTS_LEVEL * self.cue.levels.gain(Bus::Effects);
         let (mut cl, mut cr, mut cs) = ([0.0f32; BLOCK], [0.0f32; BLOCK], [0.0f32; BLOCK]);
         self.calls.run(&mut cl, &mut cr, &mut cs, self.sr);
         // The car's engine rides the effects bus, under the guns.
@@ -615,252 +531,97 @@ impl Engine {
         let shot_room = 0.25 + 0.75 * room;
         let call_room = 0.35 + 0.65 * room;
         for i in 0..BLOCK {
-            let into = (self.l[i] + self.r[i]) * 0.5 * room * amb + fs[i] * shot_room * eff + cs[i] * call_room * wild;
+            let into = (left[i] + right[i]) * 0.5 * room * amb + fs[i] * shot_room * eff + cs[i] * call_room * wild;
             let (wl, wr) = self.room.run(into);
-            let mut l = self.l[i] * amb + fl[i] * eff + cl[i] * wild + wl * 0.7;
-            let mut r = self.r[i] * amb + fr[i] * eff + cr[i] * wild + wr * 0.7;
+            let mut l = left[i] * amb + fl[i] * eff + cl[i] * wild + wl * 0.7;
+            let mut r = right[i] * amb + fr[i] * eff + cr[i] * wild + wr * 0.7;
             l = self.muffle[0][0].lp(l);
             l = self.muffle[0][1].lp(l);
             r = self.muffle[1][0].lp(r);
             r = self.muffle[1][1].lp(r);
-            self.l[i] = limit(l);
-            self.r[i] = limit(r);
-        }
-    }
-
-    /// Fill interleaved output with `channels` a frame: left and right in
-    /// the first two, nothing in any others, both mixed for a mono device.
-    pub fn fill(&mut self, out: &mut [f32], channels: usize) {
-        let ch = channels.max(1);
-        for frame in out.chunks_mut(ch) {
-            if self.at >= BLOCK {
-                self.block();
-                self.at = 0;
-            }
-            let (l, r) = (self.l[self.at], self.r[self.at]);
-            self.at += 1;
-            if ch == 1 {
-                frame[0] = (l + r) * 0.5;
-            } else {
-                frame[0] = l;
-                frame[1] = r;
-                for s in frame.iter_mut().skip(2) {
-                    *s = 0.0;
-                }
-            }
+            left[i] = limit(l + ul[i] * ui);
+            right[i] = limit(r + ur[i] * ui);
         }
     }
 }
 
-/// A soft ceiling: untouched below half scale, eased toward full scale above
-/// it, so a pile-up never clips into the speakers.
-#[inline]
-fn limit(x: f32) -> f32 {
-    let a = x.abs();
-    if a <= 0.5 {
-        x
-    } else {
-        x.signum() * (0.5 + 0.5 * ((a - 0.5) * 2.0).tanh())
-    }
-}
-
-/// The name of Windows' default output device.
-fn default_name() -> Option<String> {
-    use cpal::traits::{DeviceTrait, HostTrait};
-    cpal::default_host().default_output_device()?.name().ok()
-}
-
-/// Set `moved` whenever the default output device changes. A stream stays on
-/// the device it was opened on, and Sunshine can make its own device the
-/// default after the game has started, which would leave the stream silent.
-/// Asking can be slow, so it is done off the frame loop, until `Sound` is gone.
-fn watch_default(moved: &Arc<AtomicBool>) {
-    let moved = Arc::downgrade(moved);
-    let mut last = default_name();
-    std::thread::spawn(move || loop {
-        std::thread::sleep(std::time::Duration::from_secs(1));
-        let Some(moved) = moved.upgrade() else { return };
-        let now = default_name();
-        if now.is_some() && now != last {
-            last = now;
-            moved.store(true, Ordering::Relaxed);
-        }
-    });
-}
-
-/// The sound device: a cpal output stream running the engine on the
-/// device's own thread, and the slot the game writes the moment into.
+/// The game's sound: the mixer running on the output device, and what it is
+/// told each frame.
 pub struct Sound {
-    stream: Option<cpal::Stream>,
-    slot: Arc<Mutex<Cue>>,
-    /// One-shots placed and waiting for the callback to start them.
-    shots: Arc<Mutex<Vec<Shot>>>,
+    device: Device<Mixer>,
     rng: dsp::Rng,
-    broken: Arc<AtomicBool>,
-    /// Windows' default output device is another one now (`watch_default`).
-    moved: Arc<AtomicBool>,
-    retry: Option<Instant>,
     levels: Levels,
-    pub device: String,
-    pub rate: u32,
 }
 
 impl Sound {
-    /// Open the default output device, or leave the game silent (with a line
-    /// on stderr) when there is none: a missing sound card is not a reason
-    /// not to play.
+    /// Open the default output device, or leave the game silent when there
+    /// is none (`lur_audio::Device`).
     pub fn new(levels: Levels) -> Sound {
-        let mut s = Sound {
-            stream: None,
-            slot: Arc::new(Mutex::new(Cue { levels, ..Cue::default() })),
-            shots: Arc::new(Mutex::new(Vec::with_capacity(SHOTS_KEPT))),
+        let device = Device::new(Cue { levels, ..Cue::default() }, levels.on);
+        listen();
+        Sound {
+            device,
             rng: dsp::Rng::new(7),
-            broken: Arc::new(AtomicBool::new(false)),
-            moved: Arc::new(AtomicBool::new(false)),
-            retry: None,
             levels,
-            device: String::new(),
-            rate: 0,
-        };
-        watch_default(&s.moved);
-        if levels.on {
-            s.open();
         }
-        LISTENING.store(true, Ordering::Relaxed);
-        s
     }
 
     /// Place the sounds posted this frame against the listener and queue
     /// them for the callback. Each round's pitch wanders a few per cent, so
     /// a held trigger is not one sample on a loop.
     pub fn play(&mut self, noises: &[Noise], eye: glam::Vec3, facing: [f32; 2]) {
-        if noises.is_empty() || self.stream.is_none() {
+        if noises.is_empty() || !self.playing() {
             return;
         }
-        if let Ok(mut q) = self.shots.lock() {
-            for n in noises {
+        let shots: Vec<Shot> = noises
+            .iter()
+            .filter_map(|n| {
                 let pitch = 1.0 + (self.rng.unit() - 0.5) * 0.06;
-                if let Some(s) = fx::place(n, eye, facing, pitch) {
-                    note_audible(n, &s, eye, &self.levels);
-                    if q.len() < SHOTS_KEPT {
-                        q.push(s);
-                    }
-                }
-            }
-        }
+                let s = fx::place(n, eye, facing, pitch)?;
+                note_audible(n, &s, eye, &self.levels);
+                Some(s)
+            })
+            .collect();
+        self.device.play(shots);
     }
 
-    fn open(&mut self) {
-        match self.start() {
-            Ok(()) => self.broken.store(false, Ordering::Relaxed),
-            Err(e) => {
-                eprintln!("sound: {e}");
-                self.stream = None;
-                self.retry = Some(Instant::now());
-            }
-        }
-    }
-
-    fn start(&mut self) -> Result<(), String> {
-        use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-        let host = cpal::default_host();
-        let dev = host.default_output_device().ok_or("no output device")?;
-        let cfg = dev.default_output_config().map_err(|e| e.to_string())?;
-        self.device = dev.name().unwrap_or_default();
-        self.rate = cfg.sample_rate().0;
-        let channels = cfg.channels() as usize;
-        let config: cpal::StreamConfig = cfg.config();
-        let stream = match cfg.sample_format() {
-            cpal::SampleFormat::F32 => self.build::<f32>(&dev, &config, channels),
-            cpal::SampleFormat::I16 => self.build::<i16>(&dev, &config, channels),
-            cpal::SampleFormat::U16 => self.build::<u16>(&dev, &config, channels),
-            f => return Err(format!("the device wants {f:?} samples, which this does not write")),
-        }?;
-        stream.play().map_err(|e| e.to_string())?;
-        self.stream = Some(stream);
-        Ok(())
-    }
-
-    fn build<T: cpal::SizedSample + cpal::FromSample<f32>>(&self, dev: &cpal::Device, config: &cpal::StreamConfig, channels: usize) -> Result<cpal::Stream, String> {
-        use cpal::traits::DeviceTrait;
-        let mut engine = Engine::new(config.sample_rate.0 as f32);
-        let slot = self.slot.clone();
-        let shots = self.shots.clone();
-        let broken = self.broken.clone();
-        // The engine writes f32; a device that wants something else gets it
-        // converted from a scratch buffer sized once, here.
-        let mut scratch = vec![0.0f32; 1 << 15];
-        dev.build_output_stream(
-            config,
-            move |out: &mut [T], _: &cpal::OutputCallbackInfo| {
-                if let Ok(c) = slot.try_lock() {
-                    engine.set(*c);
-                }
-                if let Ok(mut q) = shots.try_lock() {
-                    for s in q.drain(..) {
-                        engine.start(s);
-                    }
-                }
-                for chunk in out.chunks_mut(scratch.len()) {
-                    let buf = &mut scratch[..chunk.len()];
-                    engine.fill(buf, channels);
-                    for (o, s) in chunk.iter_mut().zip(buf.iter()) {
-                        *o = T::from_sample(*s);
-                    }
-                }
-            },
-            move |e| {
-                eprintln!("sound: {e}");
-                broken.store(true, Ordering::Relaxed);
-            },
-            None,
-        )
-        .map_err(|e| e.to_string())
-    }
-
-    /// Hand over this frame's moment. Also where a device that went away
-    /// (headphones pulled out) is opened again, at most every two seconds.
-    pub fn update(&mut self, heard: Heard, facing: [f32; 2], duck: f32) {
-        if let Ok(mut c) = self.slot.lock() {
-            *c = Cue {
-                heard,
-                facing,
-                levels: self.levels,
-                duck,
-            };
-        }
-        if !self.levels.on {
+    /// A menu's own sound: a move, a choice, going back. It is heard at
+    /// the effects level whatever the menu has turned down.
+    pub fn menu(&mut self, c: Chime, gain: f32) {
+        if !self.playing() {
             return;
         }
-        if self.broken.load(Ordering::Relaxed) && self.stream.is_some() {
-            self.stream = None;
-            self.retry = Some(Instant::now());
+        let pitch = 1.0 + (self.rng.unit() - 0.5) * 0.04;
+        if let Some(mut s) = fx::place(&Noise::ear(Kind::Chime(c), gain), glam::Vec3::ZERO, [0.0, -1.0], pitch) {
+            s.key = fx::MENU_KEY;
+            self.device.play(vec![s]);
         }
-        if self.moved.swap(false, Ordering::Relaxed) && self.stream.is_some() {
-            self.stream = None;
-            self.open();
-        }
-        if self.stream.is_none() && self.retry.is_some_and(|t| t.elapsed().as_secs_f32() > 2.0) {
-            self.open();
-        }
+    }
+
+    /// Hand over this frame's moment.
+    pub fn update(&mut self, heard: Heard, facing: [f32; 2], duck: f32) {
+        self.device.update(Cue {
+            heard,
+            facing,
+            levels: self.levels,
+            duck,
+        });
     }
 
     /// The settings changed. Off lets go of the device; on takes it back.
     pub fn set_levels(&mut self, l: Levels) {
         self.levels = l;
-        if !l.on {
-            self.stream = None;
-            self.retry = None;
-        } else if self.stream.is_none() {
-            self.open();
-        }
-        if let Ok(mut c) = self.slot.lock() {
-            c.levels = l;
-        }
+        self.device.set_on(l.on);
+        self.device.set_cue(|c| c.levels = l);
     }
 
     pub fn playing(&self) -> bool {
-        self.stream.is_some()
+        self.device.playing()
+    }
+
+    /// The device's name and its sample rate.
+    pub fn device(&self) -> (&str, u32) {
+        (&self.device.name, self.device.rate)
     }
 }
 
@@ -1074,7 +835,7 @@ mod tests {
     /// never clipping, and a sidearm round about where EFFECTS_LEVEL says.
     #[test]
     fn a_round_at_the_ear() {
-        use fx::{Kind as K, Pick, Report as R};
+        use crate::noises::{Kind as K, Pick, Report as R};
         let kinds = [
             K::Shot(R::Pistol),
             K::Shot(R::Minigun),
@@ -1125,7 +886,7 @@ mod tests {
             // Let the effects level arrive before the sound does.
             let mut warm = vec![0.0; 4800 * 2];
             e.fill(&mut warm, 2);
-            let n = fx::Noise::ear(k, 1.0);
+            let n = crate::noises::Noise::ear(k, 1.0);
             let s = fx::place(&n, glam::Vec3::ZERO, [0.0, -1.0], 1.0).unwrap();
             e.start(s);
             let mut out = vec![0.0; (sr * 3.0) as usize * 2];
@@ -1206,7 +967,7 @@ mod tests {
     #[test]
     #[ignore]
     fn bake_the_guns() {
-        use fx::{Kind as K, Report as R};
+        use crate::noises::{Kind as K, Report as R};
         let Ok(dir) = std::env::var("LURELIA_FX_WAVS") else { return };
         let dir = std::path::PathBuf::from(dir);
         let guns = [
@@ -1229,7 +990,7 @@ mod tests {
             // Twice, half a second apart, the way a gun is heard.
             for (i, chunk) in out.chunks_mut(960).enumerate() {
                 if i == 0 || i == 50 {
-                    e.start(fx::place(&fx::Noise::ear(k, fx::loudness_of(k)), glam::Vec3::ZERO, [0.0, -1.0], 1.0).unwrap());
+                    e.start(fx::place(&crate::noises::Noise::ear(k, crate::noises::loudness_of(k)), glam::Vec3::ZERO, [0.0, -1.0], 1.0).unwrap());
                 }
                 e.fill(chunk, 2);
             }
@@ -1251,7 +1012,15 @@ mod tests {
                 if t < 2.0 && t >= due {
                     due += gap;
                     let pitch = 1.0 + (rng.unit() - 0.5) * 0.06;
-                    e.start(fx::place(&fx::Noise::ear(K::Shot(R::Minigun), fx::loudness_of(K::Shot(R::Minigun))), glam::Vec3::ZERO, [0.0, -1.0], pitch).unwrap());
+                    e.start(
+                        fx::place(
+                            &crate::noises::Noise::ear(K::Shot(R::Minigun), crate::noises::loudness_of(K::Shot(R::Minigun))),
+                            glam::Vec3::ZERO,
+                            [0.0, -1.0],
+                            pitch,
+                        )
+                        .unwrap(),
+                    );
                 }
                 e.fill(chunk, 2);
             }
@@ -1270,7 +1039,7 @@ mod tests {
             let mut out = vec![0.0; (sr * 4.0) as usize * 2];
             let muzzle = glam::Vec3::new(0.0, 0.0, -30.0);
             let ear = glam::Vec3::ZERO;
-            let put = |e: &mut Engine, n: fx::Noise| {
+            let put = |e: &mut Engine, n: crate::noises::Noise| {
                 if let Some(s) = fx::place(&n, ear, [0.0, -1.0], 1.0) {
                     e.start(s);
                 }
@@ -1285,8 +1054,11 @@ mod tests {
                         continue;
                     }
                 };
-                put(&mut e, fx::Noise::at(K::Shot(r), muzzle, fx::loudness_of(K::Shot(r))));
-                put(&mut e, fx::Noise::at(K::Whizz { from: muzzle, crack: r == R::Sniper }, to, if r == R::Sniper { 1.2 } else { 0.8 }));
+                put(&mut e, crate::noises::Noise::at(K::Shot(r), muzzle, crate::noises::loudness_of(K::Shot(r))));
+                put(
+                    &mut e,
+                    crate::noises::Noise::at(K::Whizz { from: muzzle, crack: r == R::Sniper }, to, if r == R::Sniper { 1.2 } else { 0.8 }),
+                );
                 e.fill(chunk, 2);
             }
             bake::write_wav(&dir.join("whizz.wav"), 48_000, &out).unwrap();
@@ -1304,7 +1076,7 @@ mod tests {
             let feet = glam::Vec3::new(0.0, -1.6, 0.0);
             for (i, chunk) in out.chunks_mut(960).enumerate() {
                 if i % 50 == 0 && i / 200 < grounds.len() {
-                    let n = fx::Noise::at(K::Step(grounds[i / 200]), feet, 0.3 * 0.9);
+                    let n = crate::noises::Noise::at(K::Step(grounds[i / 200]), feet, 0.3 * 0.9);
                     e.start(fx::place(&n, glam::Vec3::ZERO, [0.0, -1.0], 1.0).unwrap());
                 }
                 e.fill(chunk, 2);
@@ -1320,9 +1092,9 @@ mod tests {
             e.fill(&mut warm, 2);
             let mut out = vec![0.0; (sr * 2.0) as usize * 2];
             let s = fx::place(
-                &fx::Noise {
+                &crate::noises::Noise {
                     key: 1,
-                    ..fx::Noise::ear(K::Beam(R::Bore), 0.45)
+                    ..crate::noises::Noise::ear(K::Beam(R::Bore), 0.45)
                 },
                 glam::Vec3::ZERO,
                 [0.0, -1.0],
@@ -1351,7 +1123,7 @@ mod tests {
             e.fill(&mut warm, 2);
             let mut out = vec![0.0; (sr * 3.5) as usize * 2];
             let ear = glam::Vec3::ZERO;
-            let put = |e: &mut Engine, n: fx::Noise| {
+            let put = |e: &mut Engine, n: crate::noises::Noise| {
                 if let Some(s) = fx::place(&n, ear, [0.0, -1.0], 1.0) {
                     e.start(s);
                 }
@@ -1360,12 +1132,12 @@ mod tests {
                 let t = i as f32 * 0.01;
                 let at = from + vel * t;
                 if i == 0 {
-                    put(&mut e, fx::Noise::at(K::Shot(R::Rocket), from, fx::loudness_of(K::Shot(R::Rocket))));
+                    put(&mut e, crate::noises::Noise::at(K::Shot(R::Rocket), from, crate::noises::loudness_of(K::Shot(R::Rocket))));
                 }
                 if i < 160 {
-                    put(&mut e, fx::Noise::rush(at, vel, ear, 0));
+                    put(&mut e, crate::noises::Noise::rush(at, vel, ear, 0));
                 } else if i == 160 {
-                    put(&mut e, fx::Noise::at(K::Burst(5.0), at, fx::loudness_of(K::Burst(5.0))));
+                    put(&mut e, crate::noises::Noise::at(K::Burst(5.0), at, crate::noises::loudness_of(K::Burst(5.0))));
                 }
                 e.fill(chunk, 2);
             }
@@ -1379,7 +1151,7 @@ mod tests {
     #[test]
     fn a_round_going_past_whizzes() {
         let ear = glam::Vec3::ZERO;
-        let round = |from: glam::Vec3, to: glam::Vec3| fx::Noise::at(fx::Kind::Whizz { from, crack: false }, to, 0.8);
+        let round = |from: glam::Vec3, to: glam::Vec3| crate::noises::Noise::at(crate::noises::Kind::Whizz { from, crack: false }, to, 0.8);
         let by = fx::place(&round(glam::Vec3::new(1.0, 0.0, -40.0), glam::Vec3::new(1.0, 0.0, 20.0)), ear, [0.0, -1.0], 1.0).expect("no whizz");
         assert!(by.pan > 0.3, "{by:?}");
         let mine = round(glam::Vec3::new(0.3, -0.2, -0.3), glam::Vec3::new(0.0, 0.0, -50.0));
@@ -1393,9 +1165,9 @@ mod tests {
     /// Far off, a shot is quieter, later and duller.
     #[test]
     fn distance_is_quieter_later_and_duller() {
-        let n = fx::Noise::at(fx::Kind::Shot(fx::Report::Pistol), glam::Vec3::new(0.0, 0.0, -100.0), 1.0);
+        let n = crate::noises::Noise::at(crate::noises::Kind::Shot(crate::noises::Report::Pistol), glam::Vec3::new(0.0, 0.0, -100.0), 1.0);
         let near = fx::place(
-            &fx::Noise {
+            &crate::noises::Noise {
                 at: Some(glam::Vec3::new(0.0, 0.0, -2.0)),
                 ..n
             },
@@ -1407,10 +1179,10 @@ mod tests {
         let far = fx::place(&n, glam::Vec3::ZERO, [0.0, -1.0], 1.0).unwrap();
         assert!(far.gain < near.gain * 0.1 && far.delay > 0.25 && far.cut < near.cut * 0.7, "{near:?} {far:?}");
         // Something a long way off and quiet is not worth a voice.
-        assert!(fx::place(&fx::Noise { gain: 0.05, ..n }, glam::Vec3::ZERO, [0.0, -1.0], 1.0).is_none());
+        assert!(fx::place(&crate::noises::Noise { gain: 0.05, ..n }, glam::Vec3::ZERO, [0.0, -1.0], 1.0).is_none());
         // To the right is to the right.
         let right = fx::place(
-            &fx::Noise {
+            &crate::noises::Noise {
                 at: Some(glam::Vec3::new(20.0, 0.0, 0.0)),
                 ..n
             },

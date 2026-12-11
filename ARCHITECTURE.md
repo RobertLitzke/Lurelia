@@ -5,21 +5,108 @@ game does in detail; this file covers where to change it.
 
 ## Layers
 
-Each layer uses the ones below it and never the ones above.
+Each layer may use only the layers listed for it, never the app or one it
+doesn't list. Every layer but the app is a crate in `crates/`, so Cargo stops
+two of them from using each other. It can't stop one from adding a crate it
+shouldn't use, so `src/layers.rs` lists what each may use, and `cargo test`
+fails when a file uses anything else. A new crate or a new file in `src/`
+needs adding to `LAYERS` there. `EXCEPTIONS` is empty, and should stay so.
 
-| Layer | What | Where |
+A game without voxels can use the first seven (base to shell). `protos/` has two
+small games built on them alone: a city builder (`blocks`) and some musket-age
+drill (`line`). They show whether those crates have what another game needs.
+From the bottom:
+
+| Layer | Crate | May use | What |
+|---|---|---|---|
+| base | `lur_base` | nothing | small helpers with no game knowledge: Fx hash, blur, compass bearing, noise, the sun's path, frame pacing and tracing |
+| body | `lur_body` | base | bodies with nothing holding them up: rigid parts joined at shared joints, falling, sliding and settling on any ground (`limp`). Bones come in as points in metres, so voxel rigs (lur_play's `anim::limp`) and mesh skeletons (the `line` prototype's soldiers) share it |
+| audio | `lur_audio` | base | the output device, the filters and noises that sounds are made from, and `Synth`: a game writes its whole mix as one, and `Device` runs it on the sound thread |
+| scene | `lur_scene` | base | plain data that says what to draw, with no GPU code: cameras with and without perspective and the rays for picking, sun and air, lamps, overlay lines, particles, the fonts' measurements, ordinary meshes and their copies |
+| UI | `lur_ui` | base, scene | on-screen type: distance-field text (Cinzel and Cormorant Garamond Italic, and Racing Sans One, Russo One and Creepster for juice; all OFL), compiled in (rebake the atlas with `library/fonts/bake_atlas.py`); the list of things a screen draws; menus and the form the LOOK and EDIT pages share, both with each app's own choices; Lurelia's readouts (`readouts.rs`). The app gives it a logo (`font::set_logo`) |
+| render | `lur_render` | base, scene, UI | the GPU device, shadow maps, the drawing steps, occlusion culling, ordinary meshes, the HUD's drawing, and `SceneRenderer`, which is all of them together for a game that needs nothing special |
+| shell | `lur_app` | base, scene, UI, render | what a small game runs in: a window, input, a fixed-step clock, buttons, runs without a window, and a frame-rate meter. Lurelia has its own (`main.rs`) |
+| world | `lur_world` | base, scene | the shared library and the world builder; voxels, meshing and streaming; the clock, weather and seasons; content definitions the layers above share (`defs/`); what can be heard, as data, and the queue it is posted to (`noises/`); what is drawn, as data (`world/drawn.rs`, `look.rs`, `grade.rs`, `plates.rs`, `polish.rs`) |
+| voxel render | `lur_voxel_render` | base, scene, UI, render, world | Lurelia's renderer, on the shared one's parts: terrain, creatures, plants, particles, water, daylight, textures, post effects |
+| play | `lur_play` | base, scene, world | creatures and how they move and act (`entities.rs` and friends; see `docs/CREATURES.md`); the player, walking, bike, glider, climbing, rope, kayak and four wheels; physics and models; the camera rig every mode hands the renderer; guns, shots, shells, bursts and damage, with no rules about why (`docs/SHOOTER.md`); bots' brains; the models and species of a built world (`worldmodels.rs`); the lifts and portals, stepped through `WorldParts`, which the tournament drives too |
+| modes | `lur_modes` | base, scene, UI, world, play | what a mode is (`modes.rs`); the games a world can be played as: the shooter, with its zombie round, and the race; juice (`docs/JUICE.md`) |
+| app | `src/` | everything | the session (one world, its player, creatures and saves, a fixed 60 Hz step) and whichever mode is being played (`active.rs`); the window and screens (title, launch, settings, loading, playing, pause menu, help, race setup); the games in `library/games/` (`games.rs`); what a run was launched with, key table, CLI and dev tools; the camera (film, tasks, scrapbook) and screenshot mode; the LOOK page (F7) and the EDIT page (F8), which show a creature or plant in a studio with its library entry beside it, written back to `library/` (`docs/LOOK.md`, `docs/EDITOR.md`); Lurelia's sounds (voices, effects and calls, all synthesised) and what the ear gets from the world; the checks on the library (`libcheck.rs`) |
+
+Short paths in this file and the docs (`world/gen.rs`, `shooter/round.rs`) are
+from the `src/` folder of whichever crate has them. Inside a crate,
+`crate::world` and the like mean the same as they do in the app: each crate's
+`lib.rs` brings in the lower crates' modules under their short names.
+
+World, play and modes have no GPU code and don't depend on `wgpu`. They make
+the plain data above, and the renderer draws it without knowing which animal,
+car or mode it came from.
+
+`crates/lur_world/src/world/survey/{mod,build,graph}.rs` are part of the key
+that says a world's `survey.bin` is up to date. Any change to them but a
+comment, even to an import, means every shipped survey has to be made again.
+
+A built world is kept in `cache/worlds/NAME.bin` (`world/cache.rs`, git-ignored)
+and read back instead of built when its key matches: lur_world's and lur_base's
+source less comments (hashed by `crates/lur_world/build.rs`), the world's own
+.json and .bin inputs and those of every neighbour it reaches, and the library
+folders a build reads. A hit costs about a second, most of it loading the
+library, where a build of a 1536 m world costs 4 to 15 s; a world that names
+neighbours no longer builds them when it is cached. A field added to `World`
+must be added to `cached_fields!` there, or the build fails. `VG_NO_CACHE=1`
+builds without it; worlds wider than 2048 m are not cached. Trees are written
+last, after an offset in the header, so a world can be read without them
+(`cache::read_opts`) and its trees alone (`cache::read_trees`). `--validate`,
+`--gazetteer`, `--seam` and `--survey` always build afresh.
+
+An atlas (`worlds/uberworld/atlas.json`, `world/tiles.rs`) lays linked worlds
+out side by side from their `neighbours` links and builds each as a tile against
+one shared library, cached as `NAME@ATLAS.bin`. `Generator::atlas` holds a
+generator per tile and hands each lookup to the tile holding the point, in that
+tile's coordinates; the streamer caps an atlas's quadtree at level 6 so every
+column lies in one tile. The atlas origin is the north-west corner of the
+whole layout, so any tile, the start tile included, can lie away from it.
+`Generator.world` is the start tile. Game code that needs the world where the
+player is uses `Game::here()` (the tile and its corner) or
+`Generator::worlds()`, not `Generator.world`, and anything read from a tile's
+`World` is in that tile's own metres until its corner is added. An atlas save
+keeps each tile's edits and herds in `saves/<atlas>/<tile>/`, and the player's
+place from the corner of the tile they stood on. `worlds/uberworld` holds all
+seven linked worlds. The overhead map (`src/game/map.rs`) is a mosaic of each
+tile's `world/atlas.rs` picture, cached beside its build as `NAME@ATLAS.map.bin`.
+
+In an atlas only the start tile keeps its whole trees in its `World`. The
+others hold far copies (`world/far.rs`, cached as `NAME@ATLAS.far.bin`), which
+draw exactly what the whole trees do at 1 m voxels and coarser, and every tile
+draws those levels from them. `Game::follow_rings` reads a tile's whole trees
+back from its cache in the background as the player nears it and lets them go
+when they leave (notes/UBERWORLD_PLAN.md, "Tiles in memory"). Creatures read
+every tile through `creatures/lands.rs`, and each tile keeps its own herd
+roster (`Entities::rosters`).
+
+A helper that other crates' tests use is behind
+`#[cfg(any(test, feature = "testing"))]`. Only dev-dependencies turn that
+feature on.
+
+### Drawing
+
+A frame is drawn by `Feature`s, each of which draws what it has in fixed,
+ordered `Step`s (`lur_render/src/pass.rs`): solid things, marks on them, the
+sky, see-through things, and overlays. Shadow maps are drawn first. Lurelia
+draws everything as one feature, `Land` in `render/mod.rs`, because its order
+matters within a step too. The shaders' bind groups are the same for every
+feature:
+
+| Group | Main pass | Shadow pass |
 |---|---|---|
-| App | window, screens (title, launch, settings, loading, playing, pause menu, help), what a run was launched with, the games a world can be played as, key table, CLI, dev tools | `main.rs`, `menu.rs`, `launch.rs`, `games.rs`, `input.rs`, `pad.rs`, `cli.rs`, `tools/` |
-| Sound | the device, the mixer and its four buses, the ambient voices, the one-shot effects and the animal calls, all synthesised; what the ear gets from the world, worked out by `bed.rs` and `watch.rs`, the two files with game knowledge | `sound/`; see GUIDE.md, "Sound" |
-| Editing | the LOOK page (F7) and the EDIT page (F8): a creature or plant in a studio with its library entry beside it, written back to `library/`; both drawn as one form, with one kind of knob | `form.rs`, `lookpage.rs`, `editor/`; see `docs/LOOK.md`, `docs/EDITOR.md` |
-| On-screen type | distance-field text (Cinzel and Cormorant Garamond Italic, and Racing Sans One, Russo One and Creepster for juice; all OFL) and the Lurelia logo, compiled in; rebake the atlas with `library/fonts/bake_atlas.py` | `render/font.rs`, `render/hud.rs`, `library/fonts/`, `library/logo/` |
-| Modes | walking, bike, glider, climbing, rope, kayak, four wheels (`vehicle/`); the camera rig every mode hands the renderer; the camera (film, tasks, scrapbook); screenshot mode, the shooter's rules and a race (`race/`, set up by `racemenu.rs`) as activities | `modes.rs`, `ride.rs`, `ride/`, `vehicle/`, `race/`, `racemenu.rs`, `rig.rs`, `camera/`, `screenshot.rs`, `shooter/`, `player.rs` |
-| Combat | guns, shots, shells, bursts and damage, with no rules about why | `combat.rs`, `combat/`, `library/weapons/`; see `docs/SHOOTER.md` |
-| Game | the session: one world, its player, creatures and saves, a fixed 60 Hz step; the lifts and portals step through `WorldParts`, which the tournament drives too | `game.rs`, `world_parts.rs` |
-| Creatures | living things and how they move and act | `entities.rs` and friends; see `docs/CREATURES.md` |
-| Content | the shared library and the world builder | `library/`, `inherit.rs`, `variety.rs`, `worldload.rs`, `world/chronicle/`, `world/fields.rs`, `world/flora.rs`, `world/canopy.rs`, `world/city.rs`, `world/route/`, `world/town/`, `world/seam.rs` |
-| Engine | voxels, meshing, streaming, physics, rendering | `world/store.rs`, `world/gen.rs`, `world/stamp.rs`, `world/material.rs`, `world/matlib.rs`, `mesh.rs`, `mesh/`, `stream.rs`, `physics.rs`, `models.rs`, `render/`, `shaders/` |
-| Shared | small helpers with no game knowledge | `util.rs` (Fx hash, blur, compass bearing), `world/clock.rs`, `world/weather.rs`, `world/season.rs`, `world/noise.rs` |
+| 0 | the frame's numbers (`Frame`), then any of the game's own | the same |
+| 1 | the shadow maps | the map's matrix |
+| 2 | the game's data: voxels, materials, Lurelia's maps | the same |
+| 3 | one feature's own data | the same |
+
+Lurelia's `Globals` starts with the engine's `Frame`, so both sets of shaders
+can read one buffer. `FRAME_FIELDS` in `common.wgsl` is filled in from
+`lur_render/src/frame.rs`. Meshes are lit by whatever shader text the game
+gives as their `Lighting`.
 
 ## Engine seams
 
@@ -64,9 +151,12 @@ Each layer uses the ones below it and never the ones above.
   built to meet them (`world/seam.rs`). `worldload::edges_for` builds each
   neighbour first, with its own library, and takes a strip off its edge;
   `build_world_with` then blends the land into the strip after the
-  chronicle, leans the coast and river distances toward the neighbour's
-  after `Fields::derive`, and drops trees that would stand in the
-  neighbour's crowns. The neighbour is built before the world's own
+  chronicle (all edges at once, the neighbour's small shapes mirrored),
+  lays each river crossing onto the neighbour's channel once the water
+  settles, leans the coast and river distances toward the neighbour's
+  after `Fields::derive`, hands its biomes over mirrored, drops trees that
+  would stand in the neighbour's crowns, and keeps the neighbour's rock for
+  the cliffs near the edge (`World::seam_rock`). The neighbour is built before the world's own
   library is installed, since building one installs its material table.
   The older world never changes.
 
@@ -98,16 +188,20 @@ Each layer uses the ones below it and never the ones above.
 - **Materials.** `world/matlib.rs` holds one table: faces, smoothing,
   rounding, passable, and behaviour flags (`flag::GLINTS`, `WATER`,
   `FOLIAGE`, the tint flags). Library JSON sets them; the shaders read the low
-  byte. Saves store material names, not ids.
+  byte. Ids are u16 (`material::Mat`, 4096 of them, library ones from 17).
+  Saves store material names, not ids.
 - **Packed quads.** `mesh/quad.rs` defines the 16-byte quad; the shaders get
-  the same field positions through the generated prelude.
+  the same field positions through the generated prelude. Its material fields
+  are bytes that index the chunk's palette (`mesh::Palette`), uploaded just
+  before the chunk's quads; the vertex shaders turn them back into ids
+  (`chunk_mat` in common.wgsl).
 - **Shaders.** `render/shaders.rs` assembles every WGSL module and prepends
   constants generated from Rust (shadow size, fade distances, wind, quad
   layout, material flags). `cargo test` parses and validates every module.
 - **Renderer.** `Renderer::new` needs only the device and screen;
   `set_world`, `set_mist`, `set_models` (with the palette), `set_look` and
   `set_grade` give it a world, so switching worlds keeps the device resources.
-- **The grade.** `render/grade.rs` holds a style's three gradient strips and
+- **The grade.** `world/grade.rs` holds a style's three gradient strips and
   its nineteen knobs. The strips go to the GPU as one 256x3 texture (row 0 by
   distance for the haze, the low sky and the shadowed light; row 1 the
   luminance tint; row 2 the gradient map) and the knobs as one small uniform,
@@ -222,7 +316,7 @@ Each layer uses the ones below it and never the ones above.
   put back on the player's return (`creatures/tracked.rs`, held by
   `Entities::tracked`).
 
-- **Lamps.** `render/lamps.rs`: point lights a world places (`lamp` event) or
+- **Lamps.** `lur_scene/src/lamps.rs`: point lights a world places (`lamp` event) or
   its glowing materials throw (`casts`, `world/glow.rs`),
   the only light anything with a roof over it gets. `Game::prepare_frame`
   picks the nearest to the camera; `lamp_light` in `common.wgsl` adds them in
@@ -236,7 +330,7 @@ Each layer uses the ones below it and never the ones above.
   within a few metres along the sun lies lower than the point itself, which
   is how a mesa's face or a canyon wall (carved under the plateau the field
   remembers) keeps its sun. VOXEL_SUNK_SHADOW=0 for comparisons.
-- **Overlay.** `render/overlay.rs`: lines a mode pushes each frame
+- **Overlay.** `lur_scene/src/overlay.rs`: lines a mode pushes each frame
   (`Game::overlay`, or `Activity::overlay`), drawn as ribbons in the world,
   depth-tested or on top.
 
@@ -290,14 +384,31 @@ Each layer uses the ones below it and never the ones above.
   world.json's `race` block names it
   (`worlds/peregrine`, `worlds/vermilion`). The older `circuit` event lays a road over the land
   without that guarantee. `race/` is the activity; it reaches the
-  player's car through `Activity::race_mut`, which `Game` hands the ride to
+  player's car through `ActiveMode::race_mut`, which `Game` hands the ride to
   after each fixed step, since `ActivityCtx` carries no ride.
 - **An activity** (a race, another kind of shooter): implement
   `modes::Activity` (tick, camera, HUD, overlay lines, which actions it
-  takes), add a `ModeId`, and start it from `Game::tick`. Screenshot mode is
-  the small example and `shooter/` the full one, which also shows how
+  takes), add a `ModeId` and an `ActiveMode` variant (`src/active.rs`), and
+  start it from `Game::tick`. Anything the app needs from that mode alone is a
+  method on `ActiveMode`, not on `Activity`. Screenshot mode is the small example and `shooter/` the full one, which also shows how
   `Game::park_activity` keeps an activity aside while another borrows the
   slot.
+- **More than one person at the screen** (`--seats N`, 1 to 4): seat 0 is
+  `Game.player`, `ride` and `juice`; each other seat is a `modes::Seat` in
+  `Game.guests` with its own body, ride, input, juice and message.
+  `Game::swap_seat(i)` swaps a guest into those fields, so the camera, the
+  frame, the HUD and the juice run unchanged for that seat, and a second call
+  swaps it back. Every `Activity` hook that draws or tells a person something
+  (`camera`, `hud`, `instances`, `held_instances`, `moments`, `note`, `zoom`,
+  `feel`) takes the seat, and `ActivityCtx::guests` hands the activity the
+  guests' seats. The renderer keeps one `ViewSlot` per seat and
+  `render_view(i, rect, ..)` draws each into its part of the window
+  (`Game::seat_views`: halves for two, quarters for three or four), each with
+  its own HUD. In a race seats 0..N are karts 0..N and the rivals follow;
+  in the arena each guest plays one of the match's bots (`shooter/seats.rs`)
+  and the activity moves its body (`Activity::drives_guests`). Guests have
+  no controls yet: a race's autopilot or the bot's brain drives them, and
+  the world streams, and sound is heard, round seat 0 only.
 - **An announcement or effect:** a recipe in `library/juice/` and a line in
   a director (`docs/JUICE.md`, "Adding to it").
 - **A weapon:** JSON in `library/weapons/`; its shape in the hand is a
@@ -322,7 +433,14 @@ Each layer uses the ones below it and never the ones above.
   the map's rules, the game's and the launch screen's choices are put
   together (`GameDef::shooter_rules`, `race_rules`); `Game` starts the
   activity from the result without knowing which game it is. A new kind of
-  game is a `launch::Mode` variant, an `Activity`, and its arm in `games.rs`.
+  game is a `launch::Mode` variant, an `Activity`, an `ActiveMode` variant, and
+  its arm in `games.rs`.
+- **Content that more than one layer reads** (a race's items, a vehicle's
+  groups): its definition goes in `defs/` in `lur_world`, and the code that
+  acts on it stays in its own layer.
+- **Something new to draw:** plain data in `lur_scene` if any game could use
+  it, or in `world/drawn.rs` if only voxel games could, filled in by play or a
+  mode and drawn in `render/`.
 - **A dev tool or CLI flag:** `cli.rs` for the flag, `tools/` for the code.
 
 `docs/API.md` is the working guide to these seams: the signatures, the units
@@ -335,7 +453,10 @@ cargo test --release
 ```
 
 runs the unit tests, validates every shader, checks the library (unknown keys
-included) and builds every world up to 2 km.
+included) and builds every world up to 2 km. It covers the game and the
+crates. Add `--workspace` for the prototypes too, or `-p lur_play` (say) for
+one crate on its own. A crate's tests find the library and worlds through
+`data_root()`, since Cargo runs them from the crate's own folder.
 
 Two switches run a slower path, to prove the faster one draws the same world:
 

@@ -1,8 +1,8 @@
 {
   "name": "starling",
-  "version": 2,
+  "version": 3,
   "introduced_by": "glassfall",
-  "notes": "Starlings: big flocks that wheel over open ground, settle in a meadow or a tree, and burst up together when you come near. Also the body every perching bird in the library starts from (crow, eagle, sparrow are `like` it).",
+  "notes": "Starlings: big flocks that wheel over open ground, settle in a meadow or a tree, and burst up together when you come near. Also the body every perching bird in the library starts from (crow, eagle, sparrow are `like` it). v3: Wings redrawn as one flat swept slab (straight leading edge, chord tapering to a pointed tip); rig fly_tip 0.3 so it flies level.",
   "voxel": 0.0075,
   "grid": [90, 44, 62],
   "half_w": 0.12,
@@ -39,12 +39,14 @@
     {"op": "ellipsoid", "centre": [45, 26.6, 15.6], "radius": [5.04, 5.04, 5.8], "mat": "head", "part": "head"},
     {"op": "segment", "points": [[45, 26.0, 11], [45, 25.6, 5]], "radius": 2.2, "mat": "beak", "part": "head"},
     {"op": "segment", "points": [[45, 25.8, 9], [45, 25.4, 4]], "radius": 1.4, "mat": "beak", "part": "head"},
-    {"op": "ellipsoid", "centre": [36.5, 26.5, 27], "radius": [7.5, 1.9, 7.2], "mat": "wing", "part": "wing_l"},
-    {"op": "ellipsoid", "centre": [26, 26.5, 27], "radius": [8, 1.7, 5], "mat": "wing", "part": "wing_l"},
-    {"op": "ellipsoid", "centre": [14, 26.5, 27], "radius": [10, 1.6, 3.9], "mat": "wing", "part": "wing_l_tip"},
-    {"op": "ellipsoid", "centre": [53.5, 26.5, 27], "radius": [7.5, 1.9, 7.2], "mat": "wing", "part": "wing_r"},
-    {"op": "ellipsoid", "centre": [64, 26.5, 27], "radius": [8, 1.7, 5], "mat": "wing", "part": "wing_r"},
-    {"op": "ellipsoid", "centre": [76, 26.5, 27], "radius": [10, 1.6, 3.9], "mat": "wing", "part": "wing_r_tip"},
+    {"op": "ellipsoid", "centre": [38, 26.5, 28.5], "radius": [8, 1.8, 6.5], "mat": "wing", "part": "wing_l"},
+    {"op": "ellipsoid", "centre": [30, 26.5, 27.6], "radius": [8, 1.7, 5.6], "mat": "wing", "part": "wing_l"},
+    {"op": "ellipsoid", "centre": [19, 26.5, 26.4], "radius": [7, 1.6, 4.4], "mat": "wing", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [10, 26.5, 24.8], "radius": [7, 1.4, 2.8], "mat": "wing", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [52, 26.5, 28.5], "radius": [8, 1.8, 6.5], "mat": "wing", "part": "wing_r"},
+    {"op": "ellipsoid", "centre": [60, 26.5, 27.6], "radius": [8, 1.7, 5.6], "mat": "wing", "part": "wing_r"},
+    {"op": "ellipsoid", "centre": [71, 26.5, 26.4], "radius": [7, 1.6, 4.4], "mat": "wing", "part": "wing_r_tip"},
+    {"op": "ellipsoid", "centre": [80, 26.5, 24.8], "radius": [7, 1.4, 2.8], "mat": "wing", "part": "wing_r_tip"},
     {"op": "ellipsoid", "centre": [46.5, 23.4, 49], "radius": [4.2, 1.7, 8], "mat": "tail", "part": "tail"},
     {"op": "segment", "points": [[43.6, 17, 32], [43.6, 11.8, 31.3]], "radius": 1.3, "mat": "legs", "part": "leg_l"},
     {"op": "ellipsoid", "centre": [43.6, 11.6, 29.5], "radius": [1.9, 0.9, 3.2], "mat": "legs", "part": "leg_l"},
@@ -63,6 +65,7 @@
       {"name": "tail", "role": "tail", "parent": "body", "joint": [46.4, 23.8, 42.2]},
       {"name": "leg_l", "role": "leg", "parent": "body", "joint": [43.6, 16.8, 32.4], "side": "l", "pair": 0},
       {"name": "leg_r", "role": "leg", "parent": "body", "joint": [49.2, 16.8, 32.4], "side": "r", "pair": 0}
-    ]
+    ],
+    "fly_tip": 0.3
   }
 }

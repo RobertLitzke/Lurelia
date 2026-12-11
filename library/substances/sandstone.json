@@ -1,0 +1,23 @@
+{
+  "name": "sandstone",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Soft sedimentary rock: sandstone, mudstone, shale, tuff. Wears fast into hoodoos.",
+  "hardness": 2.5,
+  "weathering": 0.6,
+  "materials": ["montserrat_face"],
+  "match": [
+    "sandstone",
+    "mudstone",
+    "conglomerate",
+    "slickrock",
+    "hoodoo",
+    "tuff",
+    "kayenta",
+    "navajo",
+    "wingate",
+    "chinle",
+    "shale",
+    "scoria"
+  ]
+}

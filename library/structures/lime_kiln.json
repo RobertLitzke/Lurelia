@@ -1,0 +1,45 @@
+{
+  "name": "lime_kiln",
+  "version": 1,
+  "introduced_by": "hemlow",
+  "notes": "A stone pot kiln for burning lime, a 5 m round drum 5.5 m high built against a bank 11 m wide, with a 2 m by 2.5 m draw arch on local -Z leading into the 3.5 m round pot (open to the sky, a charcoal bed on its floor), a stair up the east flank to the charging platform on the bank, and heaps of burnt lime and fuel on the apron.",
+  "size": [48, 30, 46],
+  "anchor": [22, 0, 26],
+  "foundation": 6,
+  "massive": true,
+  "tags": ["hemlow", "workshop"],
+  "slots": {
+    "wall": "cotswold_stone",
+    "stone": "lichened_stone",
+    "floor": "moss_flagstone",
+    "ember": "charcoal",
+    "lime": "oolite_cream"
+  },
+  "ops": [
+    {"op": "box", "from": [4, 0, 0], "to": [40, 1, 16], "mat": "floor", "part": "floor"},
+    {"op": "box", "from": [8, 0, 36], "to": [48, 22, 46], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [4, 0, 14], "to": [14, 10, 30], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [30, 0, 14], "to": [40, 10, 30], "mat": "wall", "part": "wall"},
+    {"op": "cylinder", "base": [22, 0, 26], "radius": 10.5, "height": 22, "mat": "wall", "part": "wall"},
+    {"op": "cylinder", "base": [22, 22, 26], "radius": 11, "height": 2, "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [22, 1, 26], "radius": 7, "height": 24, "mat": "air"},
+    {"op": "cylinder", "base": [22, 0, 26], "radius": 7, "height": 1, "mat": "ember", "part": "floor"},
+    {"op": "box", "from": [18, 1, 12], "to": [26, 11, 27], "mat": "air"},
+    {"op": "box", "from": [20, 11, 12], "to": [24, 12, 27], "mat": "air"},
+    {"op": "box", "from": [16, 0, 12], "to": [18, 13, 14], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [26, 0, 12], "to": [28, 13, 14], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [16, 12, 12], "to": [28, 14, 14], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [18, 11, 12], "to": [20, 12, 14], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [24, 11, 12], "to": [26, 12, 14], "mat": "stone", "part": "stone"},
+    {
+      "op": "repeat",
+      "count": 22,
+      "step": [0, 1, 1],
+      "ops": [{"op": "box", "from": [41, -22, 14], "to": [45, 1, 16], "mat": "wall", "part": "wall"}]
+    },
+    {"op": "box", "from": [41, 0, 36], "to": [48, 22, 46], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [6, 1, 3], "to": [13, 4, 9], "mat": "lime", "part": "stone"},
+    {"op": "box", "from": [8, 4, 4], "to": [12, 6, 8], "mat": "lime", "part": "stone"},
+    {"op": "ellipsoid", "centre": [34, 1, 6], "radius": [4, 2, 3], "mat": "ember", "part": "stone"}
+  ]
+}

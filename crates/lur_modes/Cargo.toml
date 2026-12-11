@@ -1,0 +1,21 @@
+[package]
+name = "lur_modes"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Lurelia's games: the race, the shooter and zombie round, and the juice layer."
+
+[dependencies]
+lur_base = { workspace = true }
+lur_play = { workspace = true }
+lur_scene = { workspace = true }
+lur_ui = { workspace = true }
+lur_world = { workspace = true }
+glam = { workspace = true }
+hecs = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+lur_play = { workspace = true, features = ["testing"] }
+lur_world = { workspace = true, features = ["testing"] }

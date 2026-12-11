@@ -1,0 +1,22 @@
+{
+  "name": "jk_heath",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Heath on the poorer ground west of the machair: heather and restio reed with pincushions and gorse standing out of it.",
+  "habitat": "heath_moor",
+  "priority": 9,
+  "rules": {"region": "jk_heath"},
+  "surface": "heather",
+  "subsurface": "peat",
+  "rock": "montserrat_conglomerate",
+  "soil": 0.3,
+  "map_color": [130, 100, 110],
+  "plants": [
+    {"plant": "heather", "density": 0.08, "placement": {"verb": "clustered", "params": {"size": 14}}},
+    {"plant": "restio", "density": 0.04, "placement": {"verb": "clustered", "params": {"size": 12}}},
+    {"plant": "pincushion", "density": 0.004, "placement": {"verb": "clustered", "params": {"size": 16}}},
+    {"plant": "gorse", "density": 0.004, "placement": {"verb": "clustered", "params": {"size": 14}}},
+    {"plant": "golden_sedge", "density": 0.02, "placement": {"verb": "clustered", "params": {"size": 10}}}
+  ],
+  "creatures": [{"creature": "skylark", "count": 4}, {"creature": "rabbit", "count": 4}, {"creature": "fox", "count": 0.8}]
+}

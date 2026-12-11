@@ -97,7 +97,7 @@ def check(path):
     slots = d.get("slots", {})
     mats = {f[:-5] for f in os.listdir(os.path.join(LIB, "materials")) if f.endswith(".json")}
     # The engine's own materials (planks, brick, stone...) have no library file.
-    src = open(os.path.join(ROOT, "src", "world", "matlib.rs"), encoding="utf-8").read()
+    src = open(os.path.join(ROOT, "crates", "lur_world", "src", "world", "matlib.rs"), encoding="utf-8").read()
     block = src[src.find("BUILTIN"):]
     mats |= set(re.findall(r'\("([a-z_]+)",', block[: block.find("];")]))
 

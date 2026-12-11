@@ -1,0 +1,57 @@
+{
+  "name": "hydrophone_hut",
+  "version": 1,
+  "introduced_by": "gannet",
+  "notes": "A concrete cable hut, 5 m by 4 m with a flat roof, a vent, an aerial mast (5.4 m to its top) and a 1.25 m door on the front (local -Z) standing open, a reel and a bench of equipment inside; a raised concrete duct carries a black cable 10 m from the door down to the sea, between pairs of white marker posts. It carves nothing.",
+  "size": [28, 24, 60],
+  "anchor": [14, 0, 38],
+  "foundation": 3,
+  "decays": true,
+  "tags": ["gannet", "station", "instrument"],
+  "slots": {
+    "floor": "concrete",
+    "wall": "concrete",
+    "roof": "concrete",
+    "door": "door_green",
+    "rack": "panel_grey",
+    "desk": "weathered_planks",
+    "iron": "rust_iron",
+    "cable": "coat_black",
+    "duct": "concrete",
+    "post": "trim_white",
+    "cap": "falu_red"
+  },
+  "ops": [
+    {"op": "box", "from": [4, 0, 40], "to": [24, 1, 56], "mat": "floor", "part": "floor"},
+    {"op": "walls", "from": [4, 1, 40], "to": [24, 11, 56], "thick": 2, "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [3, 11, 39], "to": [25, 13, 57], "mat": "roof", "part": "roof"},
+    {"op": "box", "from": [10, 1, 40], "to": [15, 10, 42], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [15, 1, 36], "to": [16, 10, 40], "mat": "door", "part": "door"},
+    {"op": "box", "from": [4, 1, 40], "to": [10, 2, 56], "mat": "floor", "part": "floor"},
+    {"op": "box", "from": [8, 1, 52], "to": [11, 9, 55], "mat": "rack", "part": "metal"},
+    {"op": "box", "from": [14, 1, 50], "to": [22, 4, 54], "mat": "desk", "part": "timber"},
+    {"op": "cylinder", "base": [8, 1, 46], "radius": 3, "height": 2, "mat": "iron", "part": "metal"},
+    {"op": "cylinder", "base": [8, 3, 46], "radius": 2, "height": 1, "mat": "cable", "part": "metal"},
+    {"op": "cylinder", "base": [20, 13, 52], "radius": 1, "height": 4, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[6, 13, 44], [6, 21, 44]], "radius": 0.7, "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [11, 0, 2], "to": [17, 2, 40], "mat": "duct", "part": "stone"},
+    {
+      "op": "segment",
+      "points": [[14, 2.5, 40], [14, 2.5, 10], [14, 1, 2]],
+      "radius": 1.0,
+      "mat": "cable",
+      "part": "metal"
+    },
+    {
+      "op": "repeat",
+      "count": 4,
+      "step": [0, 0, 9],
+      "ops": [
+        {"op": "box", "from": [9, 0, 6], "to": [11, 6, 8], "mat": "post", "part": "timber"},
+        {"op": "box", "from": [9, 6, 6], "to": [11, 7, 8], "mat": "cap", "part": "timber"},
+        {"op": "box", "from": [19, 0, 6], "to": [21, 6, 8], "mat": "post", "part": "timber"},
+        {"op": "box", "from": [19, 6, 6], "to": [21, 7, 8], "mat": "cap", "part": "timber"}
+      ]
+    }
+  ]
+}

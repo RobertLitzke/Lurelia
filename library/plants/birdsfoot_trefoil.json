@@ -1,0 +1,18 @@
+{
+  "name": "birdsfoot_trefoil",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Bird's-foot trefoil: low yellow mats on the machair and the dune backs. A crust plant inlaid flush in the ground: a patch of the top voxel, no height. Its density is patches a square metre.",
+  "form": "crust",
+  "height": [0.0, 0.0],
+  "trunk_radius": [0.0, 0.0],
+  "crown_radius": [0.2, 0.45],
+  "bark": "birdsfoot_trefoil",
+  "leaf": "birdsfoot_trefoil",
+  "max_slope": 0.9,
+  "site": {"sun": [0.5, 1.0], "wet": [0.0, 0.5]},
+  "affords": ["nectar"],
+  "crust": "patch",
+  "hosts": ["ground"],
+  "shaded": false
+}

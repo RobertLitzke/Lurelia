@@ -1,0 +1,12 @@
+{
+  "name": "arena_fight",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "The opening shot is over and the match is on.",
+  "color": [255, 150, 90],
+  "say": {"lane": "banner", "size": 4.0, "hold_s": 0.7, "priority": 7, "style": "arena_hot"},
+  "tint": {"alpha": 0.18, "secs": 0.45},
+  "view": {"fov": 0.04, "secs": 0.5},
+  "sound": {"chime": "boost", "gain": 0.5},
+  "rumble": 0.3
+}

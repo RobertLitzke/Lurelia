@@ -1,0 +1,15 @@
+{
+  "name": "laterite_road",
+  "version": 1,
+  "introduced_by": "cinderhorn_falls",
+  "notes": "The carters' road round Saurischia Falls: red-brown laterite, the jungle's own iron-rich earth, dug from under the fern floor and rolled hard, with darker grit through it. Smooth, so a sloping or banked road draws as a slope; grips like rock under a kart (surface hardpack).",
+  "like": "canyon_hardpack",
+  "texture": {
+    "pattern": "speckle",
+    "base": [94, 60, 50],
+    "alt": [82, 52, 44],
+    "scale": 8,
+    "contrast": 0.7,
+    "calm": {"base": [100, 65, 54], "alt": [88, 57, 48]}
+  }
+}

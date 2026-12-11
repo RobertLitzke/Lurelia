@@ -5,6 +5,7 @@
   "notes": "Feathergrass: the steppe's cover, a tall bunchgrass with a silver-gold summer awn, tawny over bare chalk between the tussocks.",
   "smooth": true,
   "sprites": "grass",
+  "scatter": [{"sprite": "thistle", "share": 0.008}, {"sprite": "straw", "share": 0.02}],
   "texture": {
     "pattern": "noise",
     "base": [126, 116, 86],

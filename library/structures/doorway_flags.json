@@ -1,0 +1,35 @@
+{
+  "name": "doorway_flags",
+  "version": 1,
+  "introduced_by": "glassfall",
+  "notes": "A 3 m wide line of pale paving flags 14 m long running through the stone doorway, broken at its sill, with a pair of standing stones at each end. Long axis local Z; set it on the doorway at the same bearing.",
+  "size": [12, 10, 56],
+  "anchor": [6, 0, 28],
+  "foundation": 1,
+  "tags": ["marker"],
+  "slots": {"flag": "moss_flagstone", "stone": "fieldstone"},
+  "ops": [
+    {
+      "op": "repeat",
+      "count": 5,
+      "step": [0, 0, 5],
+      "ops": [
+        {"op": "box", "from": [1, 0, 0], "to": [6, 1, 4], "mat": "flag", "part": "stone"},
+        {"op": "box", "from": [7, 0, 0], "to": [11, 1, 4], "mat": "flag", "part": "stone"}
+      ]
+    },
+    {
+      "op": "repeat",
+      "count": 5,
+      "step": [0, 0, 5],
+      "ops": [
+        {"op": "box", "from": [1, 0, 32], "to": [6, 1, 36], "mat": "flag", "part": "stone"},
+        {"op": "box", "from": [7, 0, 32], "to": [11, 1, 36], "mat": "flag", "part": "stone"}
+      ]
+    },
+    {"op": "box", "from": [0, 0, 0], "to": [2, 9, 2], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [10, 0, 0], "to": [12, 7, 2], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [0, 0, 54], "to": [2, 7, 56], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [10, 0, 54], "to": [12, 9, 56], "mat": "stone", "part": "stone"}
+  ]
+}

@@ -1,8 +1,8 @@
 {
   "name": "rib_spruce",
-  "version": 1,
+  "version": 2,
   "introduced_by": "ribshore",
-  "notes": "The strip of Sitka spruce behind the dunes: dark, wet, mossy, fern underneath.",
+  "notes": "The strip of Sitka spruce behind the dunes: dark, wet, mossy, fern underneath. Since v2 thimbleberry in the understory, standing in for the gorse that fill no longer brings in under the trees.",
   "habitat": "conifer_forest",
   "priority": 3,
   "rules": {"elev": [3, 200], "coast": [420, 5000]},
@@ -15,6 +15,7 @@
     {"plant": "shore_pine", "density": 0.004, "placement": {"verb": "edge", "params": {"width": 24, "inner": 0.002}}},
     {"plant": "salal", "density": 0.06, "placement": {"verb": "clustered", "params": {"size": 16}}},
     {"plant": "huckleberry", "density": 0.02, "placement": {"verb": "clustered", "params": {"size": 14}}},
+    {"plant": "thimbleberry", "density": 0.02, "placement": {"verb": "clustered", "params": {"size": 14}}},
     {"plant": "fern", "density": 0.05, "placement": {"verb": "clustered", "params": {"size": 12}}},
     {"plant": "sapling_fir", "density": 0.006, "placement": {"verb": "clustered", "params": {"size": 16}}},
     {"plant": "snag", "density": 0.0008, "placement": {"verb": "lone", "params": {"spacing": 30}}},

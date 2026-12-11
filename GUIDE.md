@@ -21,7 +21,35 @@ Needs Rust (installed with rustup). Then:
 cargo run --release
 ```
 
-The first build takes about a minute; later builds take 5 to 20 seconds.
+The first build takes about two and a half minutes, and later ones a bit over
+a minute. For trying out edits, build with the `quick` profile instead:
+
+```bash
+cargo run --profile quick
+```
+
+After an edit it builds in 10 to 30 seconds. The game runs about 5% slower,
+makes worlds about 16% slower, and leaves line numbers out of crash traces, so
+use `--release` to play, time things or find a crash. Each profile keeps its
+own files under `target/` (about 2 GB for `quick`).
+
+For a long session of play or a long bot tournament, the `play` profile is
+2-5% faster than `--release`, but every build after an edit takes 70 to 115
+seconds:
+
+```bash
+cargo run --profile play
+```
+
+Everything but the app is a crate in `crates/`. `protos/` has two small games
+made with the ones any game could use (ARCHITECTURE.md, "Layers"):
+
+```bash
+cargo run --profile quick -p proto_blocks
+cargo run --profile quick -p proto_line
+```
+
+`protos/README.md` has their controls and options, and how to time them.
 
 To play on a TV through Sunshine and Moonlight, see docs/STREAMING.md.
 
@@ -57,7 +85,11 @@ list the screen says what the highlighted world is: its world.json `blurb`
 (or the first sentence of its story.md) and a line of facts counted from its
 files (size, biomes, species, seasons). A world's `title` is the name it is
 shown by where the folder name is not it, and `"listed": false` keeps a bench
-or a test off the list while `--world` still opens it. Behind the menu it cycles through the
+or a test off the list while `--world` still opens it. An atlas, a folder with
+an `atlas.json` such as `worlds/uberworld` (seven worlds joined at their edges,
+notes/UBERWORLD_PLAN.md), is first of the places to explore and is what a fresh
+launch screen opens on; it offers EXPLORE only, its seasons are every season
+its tiles have, and the rest of its options are its start tile's. Behind the menu it cycles through the
 pictures in `screenshots/` and `photos/` (yours) and each world's `pictures/`
 folder (bundled, any file name), cropped to 16:9 and cross-faded. The title
 screen shows every world's; once a world is on the line, PLAY shows only
@@ -148,6 +180,7 @@ sound device) at 0.16.0 for the same reason: 0.17 and later depend on
 | H or F1 / F3 | Help / stats overlay. Its last line names what the crosshair is on: a creature or find, else the material, its id, distance and voxel, and `IN <name>` when that voxel belongs to a library structure |
 | \ | Juice (announcements, effects and feedback) on or off for the game you are playing; SETTINGS, JUICE has a level for each kind (docs/JUICE.md) |
 | F6 | Debug minimap: the ground 320 m round you in the map colours, north up |
+| ; | Map: the whole world, or every tile of an atlas, north up, with the names of tiles, areas and places and where you are. The wheel zooms about the mouse, a left drag pans, a right click shows all of it again |
 | ` (backquote) | Animal debug view on or off. P, I, O, `.` and `,` below work only while it is on; off closes the map, lets the pinned animal go and lets the animals run again |
 | P | Ecology map: the whole world with every animal as a dot coloured by what it is doing (calm, alert, fleeing, hunting, display), the spawn and drop rings round you, and a legend |
 | I | Pin the animal under the crosshair: a panel with its mood, alarm, the pressure on it by sense, its herd and its last 20 decisions with their reasons, and lines in the world for its heading and probes, its kin, its flee radius and your scent cone. I again lets it go |
@@ -185,14 +218,17 @@ hard or hits something.
 Saves go to `saves/<world>/`: `edits.bin` (every voxel you changed) and
 `progress.json` (position, finds, film and tasks, the chosen style and whether
 slopes are on). `--fresh` starts without edits or progress, and `--save DIR`
-uses another folder. The random island (`--world random`) keeps its
+uses another folder. An atlas (`--world uberworld`) keeps each tile's edits and herds
+in `saves/uberworld/<tile>/` and one `progress.json`. A headless run never touches saves;
+to test them, `VG_SAVE=1` saves at the end of the run and `VG_LOAD=1` reads the folder at
+the start, always with `--save` naming a test folder. The random island (`--world random`) keeps its
 parameters in `saves/random/world.json`, written with a new seed the first
 time it is played; delete it to roll another island, or edit it to shape one.
 
 ## Riding, gliding and climbing
 
-`src/ride.rs` holds the bike and the parts all the modes share; gliding is in
-`src/ride/glide.rs` and climbing and the rope in `src/ride/climb.rs`. Every
+`crates/lur_play/src/ride.rs` holds the bike and the parts all the modes share; gliding is in
+`crates/lur_play/src/ride/glide.rs` and climbing and the rope in `crates/lur_play/src/ride/climb.rs`. Every
 mode widens the view with speed, leans the camera into turns and blurs the
 edges of the screen. Every mode starts in first person; V swaps to a chase
 camera with a rider model, which follows a point that trails the rider a
@@ -293,7 +329,7 @@ anything faster knocks you out of the air.
 
 ## Scoring a glide
 
-`src/ride/soar.rs` scores flying close to things. A run opens when the wings open and banks on touchdown. Twelve
+`crates/lur_play/src/ride/soar.rs` scores flying close to things. A run opens when the wings open and banks on touchdown. Twelve
 rays round the flyer find the nearest surface each step; distance flown earns
 in proportion to how close that is (full value inside 1 m, nothing past 12 m),
 so cruising the open sky on boosts earns nothing however long it lasts. A
@@ -334,7 +370,7 @@ out to rappel; A and D swing you sideways; Space lets go with a hop; Z again
 throws at the next anchor or lets go; C lets go and opens the wings. Leaves
 hold no rope, and digging out the anchor drops you.
 
-The kayak (K, `src/ride/kayak.rs`) floats on any water deep enough, the
+The kayak (K, `crates/lur_play/src/ride/kayak.rs`) floats on any water deep enough, the
 sea, a river or a lake. K at the water's edge puts you in it on the nearest
 water within 3 m that floats it; K again steps you out onto the nearest ground
 no deeper than your knees, or over the side into deep water. Like the bike it
@@ -400,7 +436,7 @@ The surface matters: the wet beach is firm and fast, dune sand bogs a slow
 car and planes a fast one, grass and mud have less grip. A material says
 which it is with `"surface"` in its JSON (`hardpack`, `rock`, `sand_wet`,
 `sand_soft`, `grass`, `mud`, `snow`), else it is guessed from the name
-(`src/world/surface.rs`). Water slows the car; past the hubs the engine
+(`crates/lur_world/src/world/surface.rs`). Water slows the car; past the hubs the engine
 stalls, and deeper than that it floats.
 
 The tune is the JSON in `library/vehicles/`: mass, springs, grip, power,
@@ -419,12 +455,14 @@ change without a window:
     lurelia --world ribshore --headless --ride drive --ride-secs 8 --chase --screenshot out.png
 
 prints the position and speed every half second and how rough the ride was.
+`RIDE_JOLTS=0.5` also prints every jolt over 0.5 m/s per tick with where it
+was, to find the bumps in a road (`--ride race` drives a course's lap).
 For numbers to tune against, `TUNE=beach_buggy cargo test --release
 vehicle_report -- --ignored --nocapture` reads the vehicle's file and prints
 its pace, how far one voxel-high bump pitches and rolls it, how it copes
 with rough ground, and whether a handbrake drift holds or spins. It reads
 the file at run time, so edit and run again without building.
-`vehicle_laps` (same form) puts the bot from `src/vehicle/bot.rs` at the wheel
+`vehicle_laps` (same form) puts the bot from `crates/lur_play/src/vehicle/bot.rs` at the wheel
 for three laps of a test circuit, part of it bumpy, and prints the lap times,
 how closely it held the line, how far it fell short of the speed the bot
 asked for, and any time off the road, spins, flips and resets. The bot's
@@ -439,7 +477,7 @@ up to 15%, kept only if it passes a bump, rough-ground and drift check);
 even rounds do the same for the bots' styles. `SEED=` and `ROUNDS=` vary it.
 It prints each round's points and what changed, then the final tunes as JSON
 lines to paste into a vehicle file and the final bot styles.
-The physics is in `src/vehicle/`.
+The physics is in `crates/lur_play/src/vehicle/`.
 
 ## Kart racing
 
@@ -461,11 +499,11 @@ yellow, and you in red, under a chequered gantry with the grid boxes painted
 on the road. W drives, S brakes, A and D steer. Space hops; held with the
 steering over at speed it drifts, and every 0.8 s of drift charges a tier
 of boost, up to two, that fires when you let go. Let off the throttle and
-the kart slows a fifth quicker than drag alone would (`coast` in
+the kart slows about half again as quick as drag alone would (`coast` in
 `kart.json`). Past the kerb it is dragged down toward 60% of its top speed
-(`verge` in `src/race/laps.rs`). Karts that touch push each other apart by
+(`verge` in `crates/lur_modes/src/race/laps.rs`). Karts that touch push each other apart by
 mass, rub off a little speed side by side, and turn without spinning
-(`src/vehicle/touch.rs`).
+(`crates/lur_play/src/vehicle/touch.rs`).
 
 The HUD has your place top right, with the lap (FINAL LAP on the last), the
 race clock, and your last and best laps under it, then the running order
@@ -473,7 +511,9 @@ with each kart's gap to the one ahead, timed at checkpoints about every
 100 m round the course (ticks on the minimap), so a gap changes as the
 checkpoints are passed rather than with every twitch of speed. The circuit
 is drawn small in the bottom right corner with every kart on it in its
-colour. Your speed and the
+colour, the boost pads in orange and each row of pickups as a cyan bar
+across the road; where the course runs under itself the lower road breaks
+off either side of the upper one. Your speed and the
 drift's charge are bottom centre, each lap's time shows as you cross the
 line, and WRONG WAY flashes after a second going backwards. The F3 stats
 stay in the top left, but the wheel readout and the tuning panel are off in
@@ -484,32 +524,87 @@ left the road. A kart on its side rights itself where it is, and a bot that
 is stuck backs out. The countdown beeps, each lap ends with a chime, and the
 time to a third and two thirds of the lap shows against your best. Hold the
 throttle from when "1" shows for a rocket start at GO (4 m/s); hold it from
-before "2" and the engine bogs for half a second. A second within 10 m behind
+before "2" and the engine bogs for half a second. A meter under the controls
+shows the window over the last three seconds, red, amber and green, with a
+marker for now, and says how your start went. A second within 16 m behind
 another kart and 2 m of its line puts you in its slipstream, worth up to 6%
-over top speed (`src/race/feel.rs`). When you finish, the
-results come in as the others do; Enter races again.
+over top speed. It pushes in full up to 8 m back and eases off to a quarter
+at 16 m. Behind a kart that is itself in a slipstream or on a rail, the
+slipstream reaches 3 m either side and pushes a quarter harder, so a line
+of karts pulls together. Pull out of a slipstream and the push lingers,
+fading over 0.75 s, so you can finish the pass instead of stalling
+alongside (`crates/lur_modes/src/race/feel.rs`).
+
+Before the first start of a race the camera walks the grid: it slides along
+the side from the front row back, past each rival with its name and kart on
+the screen, and settles behind you as the lamps begin. Space skips it. A
+restart, a time trial and a headless run go straight to the countdown
+(`KART_WALK=on` forces the walk, `off` stops it;
+`crates/lur_modes/src/race/intro.rs`). When you finish, a gold burst goes up,
+your own driver's brain takes the wheel for a lap of honour at a cruise, and
+the camera swings round the kart, from behind to its front and on round
+slowly, while the results come in as the others do (`orbit_camera` in
+`crates/lur_play/src/ride.rs`); Enter races again. Finished rivals cruise on
+too, drawn faint, touching nobody and shedding glitter, so none is mistaken
+for a kart still racing. Crossing the line within 0.3 s of a rival is a photo
+finish (docs/JUICE.md).
+
+Every kart has a driver: one of the five bot builds (racer, screen, armour,
+courier, hardsuit), yours as you choose it and the rivals' drawn at random
+from the others, its uniform in the kart's colour. It sits leaning back with its hands on the wheel, which they
+follow round, its feet on the pedals and its head turned a little into the
+bend. The pose is worked out from the seat, wheel and pedal points on the
+kart and each build's own bones, so every build sits the same seat
+(`crates/lur_play/src/vehicle/seat.rs`). In first person the driver isn't
+drawn, and the kart is a cut-down body with no cowl or steering column and
+a low nose, so the road shows over it.
+
+Each driver is good at one thing and bad at another, on top of the kart's
+handling (`crates/lur_modes/src/race/drivers.rs`, `Perk`); the driver cards
+show both, and the foot and the PLAY screen's DRIVER line say them in full.
+
+| Driver | Good at | Bad at |
+|---|---|---|
+| Racer | Drift boosts charge faster and kick harder | Hits do more damage |
+| Screen | Carries two items, the second moving up when the first is used; grabs boxes from further away, and a box taken with both slots empty fills both | No ram dash: either button mends |
+| Armour | Hits do less damage and never spin it (it staggers, losing half a spin's speed; a wreck still wrecks it); its ram dash shoves harder and hurts more | Mends (dash, wrench, rail, regen) at half the rate |
+| Courier | Slipstream from further back, caught sooner, pushing harder and faster, with a longer slingshot | Its dash is slow to come back |
+| Hardsuit | Goo, wells, ripples, blocks, shoves and spins barely move it, its spins are short, and grass, sand, mud and water off the road drag at it less than half as much | Drift boosts charge slowly and kick weakly |
+
+Rivals have their driver's perk and drive to it: racers drift more of the
+bends and hardsuits fewer, couriers sit in every slipstream they can,
+armours reach further for rams and ram even while chasing, and screens go
+out of their way for item boxes until both slots are full. The HUD shows a
+screen's second item beside the first. The numbers are in `Perk::of`, not
+the library, so older builds still read the library.
 
 KART RACE on the title screen opens a card for each course
 (`src/racemenu.rs`): the circuit drawn, its length, laps, rivals and
-crossings, your best race and best lap on it with the kart you set them in
+crossings, how much it climbs in a lap, your best race and best lap on it with the kart you set them in
 (`records.json` in the save folder; a race the autopilot drives sets none),
 and what the course is. Arrows either side of the row say how many more
-courses are off it. Enter (or RACE) starts the picked course with the kart and
-options last used on it, which the line at the foot spells out. Tab (or KART
-AND OPTIONS) goes on to a card for each kart, with bars for top speed,
-pick-up, grip and weight against the other two, and then to the race's own
-list, with the course's card beside it and GO picked. Esc steps back, and the
-step names along the top can be clicked. The pause menu in a race has RESTART
+courses are off it. Every race, a cup included, then goes through the driver
+and the kart. Enter (or CHOOSE A DRIVER) goes on to a tall card for each
+driver, close up in the kart; Enter again to a card for each kart, with the
+driver you picked in it and bars for speed, pick-up, grip and weight against
+the other two. Enter on a kart (or RACE) races. Tab (or OPTIONS) goes on to
+the race's own list instead, with the course's card beside it and GO picked.
+What the driver or kart picked is goes along the foot. Esc steps back, and
+the step names along the top can be clicked, back to any step or on to the
+next. The card pictures are drawn by `tools/kart_cards.py` into
+`library/kart_cards/`; run it again after changing a driver's or a kart's
+model. The pause menu in a race has RESTART
 RACE and CHANGE COURSE. The PLAY screen still offers the
 same choices as lines of its list: the course (every world that offers
-RACE), your KART (the plain kart; a heavy one, fastest on the straights and
+RACE), your DRIVER, your KART (the plain kart; a heavy one, fastest on the straights and
 the winner of any shove; a quick one, first off the line), how many RIVALS (1
-to 7, so eight on the grid), LAPS, DIFFICULTY (how hard the rivals drive;
+to 7, so eight on the grid), LAPS, DIFFICULTY (how hard the rivals drive: Easy, Medium, the default, or
+Hard, each a rival brain, `Brain::level` in `crates/lur_modes/src/race/brain.rs`;
 nothing slows the leaders to wait for you), CONDITIONS (the weather, held for
 the race: rain and then snow make the road slippery for everyone), and the
 TIME of day. RIVALS, LAPS, CONDITIONS and TIME start on Default, the course's
 own, with what that comes to written under it. At night, and by day in rain, snow, fog or a storm, every kart has headlights and tail lights, its lamps
-glowing on the model; the tail lights brighten while it brakes, by day too (`src/vehicle/lights.rs`). A
+glowing on the model; the tail lights brighten while it brakes, by day too (`crates/lur_play/src/vehicle/lights.rs`). A
 course with `lights` has lamps on posts along the road. Rivals drive all three karts,
 each driver fitted to its kart's grip (`Style::for_kart`). `KART_ARMS=off`
 races with no item boxes, for timing.
@@ -518,7 +613,8 @@ The gantry over the line carries four countdown lamps: red at 3, 2 and 1,
 all green at GO. CUP on the launch screen makes it three races on three
 courses, starting on the one picked, with 10, 8, 6, 5, 4, 3, 2 and 1 points
 for the places and the table beside each race's results; Enter there goes
-on to the next course (`src/race/cup.rs`).
+on to the next course (`crates/lur_modes/src/cup.rs`, which the arena's cups
+share: docs/SHOOTER.md, "Cups and rotations").
 
 The racing line polishes in. The road is cut into metre tiles, and every
 kart whose wheels pass over a tile makes it 0.5% faster for whoever comes
@@ -527,10 +623,10 @@ quicker for the seventh, and three laps of it 10.5% by the end. A kart's
 top speed and drive are scaled by the polish under its wheels (POLISH on
 the HUD under your speed), and polished tiles darken in four steps as they
 wear in, at 1, 3, 5 and 8 passes, so you can see the line. Nothing about it
-is random (`src/race/polish.rs`), and rivals out of sight, carried round
+is random (`crates/lur_modes/src/race/polish.rs`), and rivals out of sight, carried round
 where the world isn't loaded, polish the line as much as those you can see.
 The darkening is never written into the world: it is a map of the world the
-terrain shader reads (`src/render/polish.rs`), so a race full of polish
+terrain shader reads (`crates/lur_world/src/world/polish.rs`), so a race full of polish
 costs no voxel edits and no remeshing. A new race clears it, and wipes what
 the last one did to the world (goo, blocks) the way an arena is mended
 between matches (`wants_world_clean`).
@@ -539,29 +635,75 @@ Rows of pickups stand across the road on the straights, each one you can
 see before you reach it: the shooter's ammunition for a weapon, the blue
 breastplate for a shield, a green cross for a wrench, an orange diamond for a
 boost, three yellow ones stacked for overdrive. Steer for the one you want.
-Which stands where is random, rolled again each time a taken one comes back
-(2.4 s later). The odds go by the race place of the next kart to reach it:
-rockets, boosts and overdrive are likelier for karts further back, but any
-item can come up for anyone. With nothing carried you
+What stands where is dealt from a pool, a shuffled deck holding every item
+a set number of times, so every item turns up each time round the deck and
+no row holds the same item twice. A box is filled as it comes back (2.4 s
+after it is taken) from the next few cards, weighted by the race place of
+the kart that will reach it next: rockets, boosts and overdrive are likelier
+for karts further back, but any item can come up for anyone. A box no kart
+can see for a second is put back in the deck and filled again for whoever is
+coming, so a good item left out of sight goes to the karts behind rather
+than waiting for the leader (`crates/lur_modes/src/race/arms.rs`). With nothing carried you
 take it into the slot bottom left; carrying something, you drive through and
-leave it for the next kart. A wrench mends 5% of your damage at once. The
+leave it for the next kart, though a wrench is taken by any dented kart and
+gives back 35 hull at once; it is rare for the leader. The
 left mouse button uses what you carry. The weapons are the shooter's, retuned for karts: a machine gun
 along the nose that bends onto a kart near its line, a guided rocket that
 follows where you look or locks onto a kart near where it is aimed, goo and a
 block (in your kart's colour) dropped behind, and a disc up the road that bounces off the edge of the track
-wall or no wall. A heavy hit (a rocket, a disc, goo) spins a kart out for a
-second; machine-gun rounds slow it and a burst spins it; a block slows it.
-Hits also do damage, which stays for the race: a damaged kart's top speed
-and drive are down by the damage, up to 15% at the most, and a rocket does
-about 2% (the bar under the slot). Goo goes off in a green puff when a kart
-touches it. The rest: a boost, a shield (a blue bubble round the kart,
-flickering as it runs out) that turns every hit for ten seconds and lets you
+wall or no wall. A heavy hit (a rocket or goo) spins a kart out for a
+second, a disc never does (unless it wrecks the kart); machine-gun rounds slow it and a burst spins it; a block slows it.
+Blocks drop in a row of three across the kart, each half a block's slowdown,
+and they catch the kart right behind while still falling; the rest of a row
+goes 0.05 s after one of it is hit.
+Hits take hull: every kart starts with 100 (HULL and four segments under
+the slot), a rocket takes 25, a disc 15, a row of blocks 24, a landed ram
+dash 8 and a round of the gun about one. A hit on a kart further round the
+race than you does a tenth more. Each hit you land shows its number over
+the kart, ticks, and knocks chips off it. The hull lost costs top speed and
+drive on a curve: under 4% while more than half is left, rising to 15%
+with it all gone. A kart under half crackles with blue-white arcs and is
+drawn dented, more at each quarter; one in its last quarter drops bits
+(CRIPPLED, HULL CRITICAL). A kart whose hull runs out is WRECKED: a
+1.6 s spin at a third of its speed, then patched up to 50. Karts behind the
+leader mend slowly, up to 2 hull a second 8 s or more back, none in the
+lead, so damage piles up on the leader. Goo goes off in a green puff when a kart
+touches it. The rest: a boost (a big kick and 1.8 seconds faster), a shield (a blue bubble round the kart,
+flickering as it runs out) that turns every hit for eleven seconds and lets you
 run into animals without slowing, and
-overdrive, six seconds faster with nothing able to spin you, and any kart
-you touch spun out. With nothing carried, Shift is a short
-boost that takes eight seconds to come back. `KART_ARMS=all` gives every
+overdrive, four and a half seconds a little faster with nothing able to spin you, and any kart
+you touch spun out; a kart in it turns to polished chrome. Three more move karts without hurting them
+(`crates/lur_modes/src/race/traps.rs`): a gravity well (a purple blob),
+lobbed 20 to 40 m up the road or dropped behind, which lands, and half a
+second later pulls every kart but the one that threw it within 18 m toward
+its middle for four seconds, dragging them off their line, into walls or onto goo; a ripple (a
+little wave of blocks), a crest of raised road running up your lane at
+65 m/s over hills and round corners that throws a kart it catches 2 to 3 m
+into the air and ends its drift (a shield or overdrive turns it); and a
+rail (RAIL on the HUD, a little train), the racing line lit in your colour for seven
+seconds, 90 m ahead of you and 60 m behind, which raises the top speed of
+anyone riding it by 22%, mends 6 hull a second and lets them
+smash blocks unharmed, so karts close behind can ride your wake. With
+nothing carried, Shift is a short boost that takes eight seconds to come
+back, and the item button is a ram dash: a kick sideways the way you are steering,
+or a short lunge forward with no steering, every five seconds. A kart you
+meet in the moment after is shoved the same way, into a wall or a hazard,
+and loses 8 hull; it also sidesteps a disc or a rocket. With your hull
+dented, the right button instead mends 8 hull, on the same five seconds.
+Rivals dash too, mend once they have lost 30, put their shield up sooner
+and drive out of their way for a wrench once they have lost 25; never into a
+kart in overdrive: Easy ones about once a race, Medium and Hard ones into a
+kart alongside (Hard only one within 7 m of the road's edge) and forward
+for speed on a straight with nobody near. A rival more than 3 s behind
+the leader stops fighting the karts round it and chases (`Brain::chase`):
+it fires and throws only forward, drops goo, blocks and wells only with
+nobody within 40 m behind, rams nobody sideways, and looks half as far
+again up the road for a slipstream to tuck into and a kart to pass.
+`KART_ARMS=all` gives every
 kart every weapon, refilled, with 1 to 5 picking yours, for trying them out
-(`src/race/arms.rs`). S held as you use an item fires it behind (the gun and
+(`crates/lur_modes/src/race/arms.rs`), and `KART_ARMS=well` (or any item's
+name) gives every kart that one; `KART_WEAR=1` to `3` draws every kart
+battered to that stage. S held as you use an item fires it behind (the gun and
 rocket out of the back, the disc back down the road), and Alt held looks
 behind, and fires behind too. The right mouse button uses the item as the
 left does, except that goo and a block are thrown ahead rather than dropped
@@ -576,7 +718,7 @@ seconds, a kart turns its nose to the slope it will land on, whatever keys are
 held, and sticks to it when it lands (`Vehicle::nose_for`, `stick_to`). Karts are drawn 1.3 times the size of their
 physics, and are that much bigger to hit; they handle as before.
 
-Running into someone costs little (`src/vehicle/touch.rs`). A spun-out kart
+Running into someone costs little (`crates/lur_play/src/vehicle/touch.rs`). A spun-out kart
 slides, since its tyres hardly grip. Drive into it, or into any kart going
 much slower than you, and it is pushed off to one side while you keep most
 of your speed. It gets little speed from it, so ramming a kart
@@ -591,13 +733,16 @@ stays level. A kart going
 over 7 m/s sends any animal it hits tumbling through the air, unharmed, and
 loses up to a tenth of its speed, once however many it hits together. Karts
 behind pass under the animal while it is up. Rivals hit animals too
-(`Game::shove_animals`, `src/creatures/tossed.rs`).
+(`Game::shove_animals`, `crates/lur_play/src/creatures/tossed.rs`).
 
 The rivals are a third a little faster (2% more top speed and drive), a
 third a little slower (3% less), dealt afresh each race, the rest as their
-kart is. They drift the tighter bends, ride a slipstream before passing,
-fire back at a kart close behind and throw goo or a block ahead onto a
-kart's line (`src/race/brain.rs`, bred in bot tournaments, `tools/kart_brains/`).
+kart is. They drive a racing line (wide into a bend, tight at its apex,
+wide out of it; `Track::with_line` in `crates/lur_play/src/vehicle/bot.rs`),
+pass a kart braking into a bend on the inside of it, drift the tighter
+bends, ride a slipstream before passing, fire back at a kart close behind
+and throw goo or a block ahead onto a kart's line
+(`crates/lur_modes/src/race/brain.rs`, bred in bot tournaments, `tools/kart_brains/`).
 
 On a controller a race uses the layout most kart racers share: A or RT drives, B or LT brakes, the left stick steers,
 RB hops and, held into a turn, drifts; LB or X uses the item (LB, with
@@ -631,7 +776,7 @@ The pieces underneath, for a race built some other way:
 - world.json `race` names the circuit, the track file (`track`), the laps,
   how many rivals and the vehicle. The world's `vehicles` should list that vehicle first, since
   the wheel model is sized from it.
-- `src/race/` runs it. The rivals drive with `vehicle::bot` (`Style::for_kart`
+- `crates/lur_modes/src/race/` runs it. The rivals drive with `vehicle::bot` (`Style::for_kart`
   for karts, `Style::racer` otherwise), see crests and descents through the
   circuit's heights, pass a slower car ahead, and bump off each other and
   you. A rival out where the world isn't loaded is carried round the
@@ -641,9 +786,37 @@ To watch a whole race without a window, with a bot driving your kart:
 
     lurelia --world peregrine --headless --ride race --ride-secs 200 --chase --screenshot out.png
 
-It prints the standings every second. To tune the kart against the bots on
+It prints the standings every second, and stops once every kart is home;
+`RACE_LINGER=1` runs it on to `--ride-secs`, for a shot of the finish. To tune the kart against the bots on
 the test circuit, made smooth: `BUMPS=0 TUNE=kart cargo test --release
 vehicle_tournament -- --ignored --nocapture`.
+
+`--seats 2` (up to 4) puts more people at the screen, each with a view of
+their own: two split the window top and bottom, three or four take quarters.
+In a race each extra seat is a kart of its own, P2 and on, and in a match a
+fighter on your side. There are no controls for them yet, so the race's
+autopilot or a bot's brain drives them; it is a way to see the split views
+working, headless or in the window.
+
+Each kart class has its own look (`vehicle/draw.rs`, `design_of`): the kart is
+the classic (tube bumper, cream side pods, roll hoop and wing), the heavy kart
+the heavy (blocky bumpers, gunmetal panels, engine stacks) and the quick kart
+the sleek (a long low nose, a smoked windscreen and neon trim, in a neon of
+its own colour, `KART_NEON`), all in the racer's colour. All three are on a
+grid of 7.5 cm voxels (`kart_grid`), since a 32-voxel grid of 6 cm clips
+anything over 1 m ahead of the body origin. The vehicle
+files all keep `"model": "kart"`, since older builds draw anything else as a
+sand rail. To look at one, `--kart kart_heavy` picks the player's and
+`KART_LOOK=DEG,DIST,UP` holds the camera DEG round from its front (positive to
+its left), DIST metres out and UP metres up, aimed at it:
+
+    KART_LOOK=40,3.6,1.7 RACE_LINGER=1 lurelia --world peregrine --headless --ride race --ride-secs 1 --chase --kart kart_heavy --no-hud --screenshot out.png
+
+`KART_ORBIT=S` instead puts the finish camera S seconds round it, and
+`RACE_BUILD=N` seats every driver in bot build N (`avatar::BUILDS`; 3 is the
+armour). `KART_DRIVERS=racer,armour,...` picks each seat's driver, the
+player's first, as `KART_SEATS` does the karts; each kart's `STATS` line
+names its driver.
 
 ## Under water
 
@@ -786,7 +959,8 @@ numbers. A click takes the photo; a right click or Esc lowers the viewfinder.
 
 A roll holds 12 photos. Every three finds (gems, shards, any collectible)
 earn a spare roll, and R loads one once the roll in the camera is finished.
-A new game starts with a full roll and one spare.
+A new game starts with a full roll and one spare. Finds lie about only in an explore game on a world
+that allows the camera; a race or a match has none.
 
 Each photo is measured when the shutter fires (`camera/scene.rs`): every
 creature and tree near the frame, where it sits in the frame, how tall it is
@@ -964,7 +1138,7 @@ the rest of the style alone.
 The fields are the look file's own: `zenith`, `horizon`, `ground`, `ambient`,
 `sun_tint`, `sun_gain`, `fog_distance`, the three strips `ramp`, `tint` and
 `map`, and `knobs`, which names any grade knob by the name it has in
-`render/grade.rs` (`ramp_reach`, `ramp_curve`, `ramp_bands`, `ramp_value`,
+`world/grade.rs` (`ramp_reach`, `ramp_curve`, `ramp_bands`, `ramp_value`,
 `haze_ramp`, `haze_density`, `haze_height`, `sky_ramp`, `sky_reach`,
 `shade_ramp`, `sun_side`, `sun_glow`, `crown_shade`, `exposure`, `tone`,
 `map_amount`, `saturation`, `contrast`, `vignette`, `time_tint`). A strip
@@ -1013,7 +1187,7 @@ default) and soften its shadows (`shadow_soft`): Kaldvik's sun stands 12
 degrees up at noon, but it lights the snow and throws shadows as if it were
 20, and its sky, disk and colours stay those of the true low sun.
 
-The northern lights (`render/aurora.rs`, `aurora` in `scene.wgsl`) show in a
+The northern lights (`world/aurora.rs`, `aurora` in `scene.wgsl`) show in a
 world with world.json `aurora` above 0. Curtains are vertical sheets folded
 by slow noise, solved exactly where each sky ray meets them (no marching):
 green low with a sharp lower edge and a violet hem, red and magenta at the
@@ -1022,7 +1196,7 @@ fifth of nights quiet and a few strong enough to arc overhead, building to a
 substorm around midnight. They tint the sky's fill a faint green and show in
 the water. `VG_AURORA=0..1` holds tonight's share for screenshots.
 
-`src/render/daylight.rs` moves the light away from the style's own look by
+`crates/lur_voxel_render/src/render/daylight.rs` moves the light away from the style's own look by
 sun elevation: blue-hour skies and a dim cool fill with the sun down, a deep
 orange sun and a warm band on the horizon at sunset, and a whiter sun, deeper
 blue and more fill at midday. Golden hour has a saturated gold sun, warm haze
@@ -1160,7 +1334,7 @@ across, so a world a kilometre and a half wide lies under one of them and the
 shadow reads as a flat dimming. The shadow field runs finer, as a lower broken
 deck would, and breaks the land into patches you can watch travel.
 
-**The land's own skyline.** `src/render/horizon.rs` bakes, for every cell of a
+**The land's own skyline.** `crates/lur_voxel_render/src/render/horizon.rs` bakes, for every cell of a
 256-square grid over the world, the elevation of the skyline in each of 16
 compass directions. A point is in shadow when the sun stands lower than the
 skyline in the sun's own direction: one texture read, at any distance, at any
@@ -1182,7 +1356,7 @@ them off one at a time for comparisons.
 ## Tides
 
 A world with `"tide": {"range": 2.5}` in world.json has a sea that goes out
-and comes back on the game clock (`src/world/tide.rs`). `sea_level_m` is
+and comes back on the game clock (`crates/lur_world/src/world/tide.rs`). `sea_level_m` is
 high water: the beaches, shore plants, jetties and buildings were all placed
 against it, so the tide only goes out from there and never floods dry land.
 Low water is `range` metres below. One tide, high water to high water, takes
@@ -1232,7 +1406,7 @@ ground is built in, so it never lies flush with a flat beach and flickers.
 ## Surf
 
 A world with `"surf": {"height": 1.2}` in world.json has waves breaking on
-its shores (`src/world/surf.rs`). `height` is the breaker height on a fair
+its shores (`crates/lur_world/src/world/surf.rs`). `height` is the breaker height on a fair
 day in metres; the wind scales it, and some waves come bigger than others in
 sets. `length_m` (16) is the distance between crests and `period_s` (7) the
 seconds between waves. Leaving it out is a sea that only laps, which suits a
@@ -1282,12 +1456,13 @@ and swell.
 
 ## Weather
 
-One kind of day at a time, for the whole world (`src/world/weather.rs`). Seven
-kinds: **sun**, **heat**, **clouds**, **rain**, **snow**, **fog** and the dry
-**storm**, which only a world that names it in its climate ever sees. Sun is
+One kind of day at a time, for the whole world (`crates/lur_world/src/world/weather.rs`). Eight
+kinds: **sun**, **heat**, **clouds**, **rain**, **snow**, **fog**, the dry
+**storm** and the **thunder**storm, the last two only in a world that names
+them in its climate. Sun is
 the fair afternoon everything else in the engine was tuned under, so its row
 of numbers is all ones and zeroes and a sunny world draws exactly as the
-styles were tuned; the other five are stated as how far they lean away from it.
+styles were tuned; the others are stated as how far they lean away from it.
 
 A kind is nothing but a row of numbers (`Sky`): how much cover to add to the
 cloud deck, how flat the light is, multipliers on the haze and the wind, mist
@@ -1336,6 +1511,17 @@ past rather than carrying it along with you, and it is held off anything
 within about two metres, since streaks over your own hands give the whole
 thing away. It is weather you look through rather than geometry: one pass over
 the pixels, and it reaches as far as the view does.
+
+**Rainbows** (`rainbow` in `common.wgsl`) hang in the rain while a shower
+is coming or going: rain partway, so the sun still reaches it, and the sun up
+but under 40 degrees, so the bow stands over the land. The primary bow sits
+40.5 to 42.5 degrees from the point opposite the sun, red outside, with a
+fainter secondary at 50 to 53.5 (red inside) and the sky a little lighter
+under the arch. It is drawn over the sky and the clouds, and over land in
+front of the camera by how much rain lies between (`apply_fog_m`), so its
+feet stand in front of a near ridge. Nothing in a steady downpour, on a dry
+day or at night. A headless shot holds the sky partway through a change with
+`--weather rain:0.3` (that far from sun to rain).
 
 **Animals.** Each species has a taste for the weather (`Taste` in
 `weather.rs`): the share of it still abroad in a downpour, in falling snow, in
@@ -1391,7 +1577,7 @@ light.
 
 **Dry storms** (`storm`) close the sky in dark and cool and bring the wind
 up, but nothing falls: lightning comes out of the deck instead
-(`src/world/lightning.rs`). A strike lands somewhere between a few hundred
+(`crates/lur_world/src/world/lightning.rs`). A strike lands somewhere between a few hundred
 metres and the horizon, every few seconds in the thick of it, and is one to
 four return strokes over half a second. It touches no voxel. The channel is
 drawn into the sky colour (`bolt_light` in `common.wgsl`), a jagged line from
@@ -1400,9 +1586,18 @@ sky shows it as well: a wet pan, a puddle, the sea. The flash lifts the sky
 and its fill light a cold blue-white for as long as the stroke lasts, so the
 whole land blinks with it. There is no thunder. A storm never turns to rain
 and only follows sun, heat or cloud; a world with no climate of its own never
-sees one. `VG_BOLT=x,z[,flash]` holds a strike there for a headless shot.
+sees one.
 
-**Looking at it.** **M** steps through the seven kinds and pins the weather
+**Thunderstorms** (`thunder`) are rain at its heaviest under a darker deck, a
+gusting wind, and the same lightning. Each strike posts a `Thunder` sound from
+where it came down; the sound code delays it by the distance and takes its top
+off, so a close strike cracks and booms at once and a far one is a late, low
+roll. One follows rain, cloud or heat and rains itself out; winter makes it
+rare. Most wet and warm worlds name it (Lowmouth, Jadewater, Saurischia,
+Gannet, the bayou and the delta courses among them), and Gannet Harbor's race
+opens in one. `VG_BOLT=x,z[,flash]` holds a strike there for a headless shot.
+
+**Looking at it.** **M** steps through the eight kinds and pins the weather
 where it is put, the way N steps the hour; the stats panel (G) shows the clock
 and the kind. `--weather KIND` holds one kind for a headless shot. The launch
 screen has a WEATHER switch; off keeps fair weather for the whole run.
@@ -1413,7 +1608,7 @@ slipping, no cold and no visibility rule in the shooter.
 
 ## What the weather leaves
 
-The weather is what is falling now; `src/world/damp.rs` is what it has left
+The weather is what is falling now; `crates/lur_world/src/world/damp.rs` is what it has left
 on the ground, so it runs on the history rather than the moment. Like lying
 snow it is one state for the whole world, a few numbers stepped on the game
 clock, and where on the land each shows is the shaders' business.
@@ -1429,11 +1624,14 @@ clock, and where on the land each shows is the shaders' business.
   underside of an overhang stays drier. Creatures and other things out in
   the open darken too (`entity_colour`), less underneath, but not under the
   sea or under the land.
-- **Puddles.** Once the ground is near soaked, standing water fills and then
-  drains slower than the wet dries, so puddles outlast the shower by an
-  afternoon. They lie only on level bare ground -- paths, earth, rock, never
-  grass or leaves -- a little thicker in hollows, grow outward from a noise
-  as they fill, and have a soaked dark rim. A puddle is mostly the sky it
+- **Puddles.** Once the ground is near soaked, standing water fills, and it
+  drains within about two game hours of the rain stopping, a little sooner in
+  sun and wind, while the ground stays dark for longer. They lie only on level
+  bare ground -- paths, earth, rock, never grass or leaves -- and only on the
+  land itself, so a roof or the top of a field wall, level in every step,
+  stays wet but holds none. They are a little thicker in hollows, grow outward
+  from a noise as they fill and shrink back as they drain, and have a soaked
+  dark rim. A puddle is mostly the sky it
   reflects, clouds included, over the dark bed under it, and rain roughens
   it.
 - **Frost.** It forms on a clear, still night in a cold season (every winter
@@ -1491,7 +1689,7 @@ banks the camera for a headless shot.
 
 ## Seasons
 
-The part of the year the whole world is in (`src/world/season.rs`), turning
+The part of the year the whole world is in (`crates/lur_world/src/world/season.rs`), turning
 over about once a day. Four seasons -- **spring**, **summer**, **autumn**
 and **winter** -- of which a world has one or more: a world names the ones it
 gets and the year goes round only those. Summer is what the looks were tuned
@@ -1649,6 +1847,15 @@ still draw about a third more quads than square ones, and meshing a chunk with
 slopes and rounding takes about 1.8 times as long as plain voxels
 (`cargo test --release mesh_bench -- --ignored --nocapture`).
 
+Sloped ground tops whose corners lie in one plane merge into one quad, as
+flat faces do, when their shading is even and they carry no blended or
+crisp border (`plane_merge_at` in `mesh.rs`). The merged quad draws the
+same surface, and the shader grows it a few thousandths of a voxel along
+its own slope to seal the seams where smaller quads meet its edge. It
+drew 21-41% fewer quads on the bench routes and took 1.0-1.25 ms off the
+GPU frame gliding (docs/PERFORMANCE.md). `VOXEL_PLANE_MERGE=0` turns it
+off.
+
 Leaves are drawn coarser than they are stored. Near the camera the mesher
 groups leaf voxels into 0.5 m cells, takes a cell with at least five leaf
 voxels of its eight as leaves, and rounds that grid into the crown's surface
@@ -1684,10 +1891,11 @@ spells between them. They are only drawn: physics never sees them, nothing is
 stored, and digging a block remeshes what grew on it.
 
 The mesher writes them as records after a chunk's six face groups
-(`src/mesh/sprites.rs`); `src/render/foliage.rs` draws them after the terrain
-with alpha to coverage, and `src/shaders/foliage.wgsl` places them and adds
-the wind. Tufts shrink away between 32 and 46 m, leaves and branches between
-70 and 92 m, and nothing grows below sea level. Sprites cast no shadows.
+(`crates/lur_world/src/mesh/sprites.rs`); `crates/lur_voxel_render/src/render/foliage.rs` draws them after the terrain
+with alpha to coverage, and `crates/lur_voxel_render/src/shaders/foliage.wgsl` places them and adds
+the wind. Each grass tuft ends at its own distance between about 19 and 46 m
+(fill tufts 16-42 m), so a meadow thins over twenty metres instead of along a
+line; leaves and branches shrink away between 70 and 92 m, and nothing grows below sea level. Sprites cast no shadows.
 `VOXEL_FOLIAGE=0` in the environment turns them off for comparisons.
 
 A card grows out of the ground as it fades in. `GROW_CURVE` (0.4) shapes that:
@@ -1700,8 +1908,8 @@ ramp.
 
 Past about 40 m the tufts are gone and the ground would be bare colour, which
 is most of what made the distance look empty. The far cover fills it: one wide
-card of grass per cell, grown in between 26 and 40 m as the tufts shrink away,
-and then never shrunk again. Unlike every other sprite it is scattered at
+card of grass per cell, grown in between 14 and 30 m, whole before the tufts
+start to thin, and then never shrunk again. Unlike every other sprite it is scattered at
 **every** level of detail, not only the full-detail ring, so it carries the
 ground's cover out to the edge of the world.
 
@@ -1729,12 +1937,43 @@ see what it is doing.
 Prairie grass (Glassfall's prairie, Redrock's high meadow) flowers a little
 more than other meadows and in four colours: white, blue, yellow and scarlet
 paintbrush. One colour leads in each patch of about 25 m, and here and there a
-field of nearly one colour grows denser (`flower` in `src/mesh/sprites.rs`).
+field of nearly one colour grows denser (`flower` in `crates/lur_world/src/mesh/sprites.rs`).
 Forest shrubs (huckleberry, thimbleberry) are sprite-only herbs like the ferns,
 so you walk through them.
 
+### Litter
+
+A ground can carry litter on top of what its own rule grows: fallen leaves
+and twigs on a forest floor, needles and a cone under pines, pebbles and
+cobbles on river gravel, shells and wrack along a beach's strand line,
+rushes and horsetail at the water's edge, lichen on open rock, a straw tuft
+or a thistle in dry grass. Each material lists its own in `scatter`
+(`library/sprites/README.md` has the sprites and which grounds carry them).
+In each 1 m square one column, picked by hash, may hold a spot of each kind,
+as often as its `share` says, and a slow noise of its own tens of metres
+across makes it thick in some stretches and absent in others, so a wood has
+a carpet of leaves in one place and bare duff a little further on.
+
+Flat litter (kind `LITTER` in `crates/lur_world/src/mesh/sprites.rs`) lies on the
+ground's slope a few centimetres up, read from the drawn ground either side
+of it, and is left out where the ground bends under it (a ridge, a step, a
+hollow) or is steeper than 45 degrees, so it never floats or sinks. Standing
+litter (mushrooms, rushes, a thistle) is a crossed pair of cards like a tuft;
+some bend in the wind. All of it shrinks away like grass, at 19 to 46 m,
+isn't seasoned once it has fallen, and only grows above the water beside it
+unless it is a stone, a shell or a plant of the water's edge.
+`VOXEL_LITTER=0` turns it off for comparisons.
+
+Each piece carries the ground it lies on as its tint, and its ambient light
+takes that ground's hue at the sky's brightness and a third more. The engine
+has no bounce light, so shade is lit by the blue sky alone: warm sand reads
+as sand in it, but grey stones and twigs went navy, and dark pebbles under a
+desert bush went black. The ground's hue stands in for the light the ground
+round it would throw back up. The stones are drawn mid to pale for the same
+reason: a stone a few pixels across at 20 m is mostly its rim.
+
 A canopy is lit in broad clumps of sun and shade, from a noise field in the
-world about 2.5 m across (`canopy_dapple` in `src/shaders/scene.wgsl`). Leaf
+world about 2.5 m across (`canopy_dapple` in `crates/lur_voxel_render/src/shaders/scene.wgsl`). Leaf
 cards and the voxels behind them take the same field at the same strength, so a
 crown keeps its clumps as its cards shrink away and does not change character
 at 92 m. It costs one noise lookup per card vertex and per leaf fragment, and
@@ -1751,7 +1990,7 @@ patch of `morph_blob_m` metres; set that to a crown or two across for
 tree-by-tree colour.
 
 The images are PNGs in `library/sprites/`, which override the drawings in
-`src/render/sprite_tex.rs`; that folder's README is the spec for revising them.
+`crates/lur_voxel_render/src/render/sprite_tex.rs`; that folder's README is the spec for revising them.
 
 Wood lying along X or Z (tree limbs lower than 45 degrees, fallen logs) uses a
 grain copy of its material, made at startup on an id the library leaves free
@@ -1771,20 +2010,36 @@ autumn leaves come down from trees wearing their autumn colour, in spring
 petals from trees in blossom, and in summer a few seeds drift on the breeze.
 Leaves, petals and grit land and lie a while before they go.
 
+Further out the wind shows on the land (`spindrift` and `devils` in
+`ambient.rs`), looked for 30 to 150 m from the camera. Once the wind is up (a
+fair day's or more), snow streams off the lee lip of a snowy ridge: a spot
+whose ground falls more than 0.85 m in the 6 m downwind of it and doesn't rise
+much upwind starts a plume that blows in gusts for 5 to 12 s, up to six at
+once (`spindrift`). It is faint on a fair day, best against a shaded slope,
+and thicker in a gale. On a dry, fair day with little wind, now and then a
+dust devil starts on open, flat, loose ground (sand, or bare earth that isn't
+duff, a road or gravel) 50 m or more away, wanders downwind for 14 to 30 s
+lifting a column of the ground's own colour (`dust_devil`,
+`dust_devil_skirt`), and dies if it runs onto grass, rock or water. At most
+two at once, more often in the heat, none in rain or after dark. Snow and dust
+are judged by `Surface::of`, the material's driving surface or a guess from
+its name. `VG_FX_TRACE=1` prints where plumes and devils start and why tries
+failed, since in a still shot both are easy to miss.
+
 Each effect is a library entry under `library/fx/` (shape, count, speed,
 spread, life, size, gravity, drag, wind, colour or the material's colour), so
 changing how dust looks is editing a JSON file. Code only says where and when:
-`src/fx/hooks.rs` turns the player's steps into bursts by comparing the body
-before and after a step, `src/fx/ambient.rs` looks down columns near the
+`crates/lur_play/src/fx/hooks.rs` turns the player's steps into bursts by comparing the body
+before and after a step, `crates/lur_play/src/fx/ambient.rs` looks down columns near the
 camera for a crown to drop from, and `Combat` records cues (`combat::Cue`)
 that `Game::combat_fx` turns into particles. Animals do the same: a fish
 leaping, a seal diving in, a whale's blow and breach push a `fx::Cue` onto
-`Entities::cues`, which `Game` throws after each step. The pool (`src/fx/mod.rs`) is on
+`Entities::cues`, which `Game` throws after each step. The pool (`crates/lur_play/src/fx/mod.rs`) is on
 the CPU, up to 8192 at once, stepped with the world and with its own random
 stream, so it changes nothing a match, a bench or a seeded run measures.
 
-`src/render/particles.rs` packs the pool into one storage buffer a frame and
-draws it twice from `src/shaders/particles.wgsl`: chips and leaves are solid,
+`crates/lur_voxel_render/src/render/particles.rs` packs the pool into one storage buffer a frame and
+draws it twice from `crates/lur_voxel_render/src/shaders/particles.wgsl`: chips and leaves are solid,
 write depth and go in with the sign boards; puffs and streaks blend after the
 water, sorted far to near, lit once per particle rather than per pixel. A
 material's colour comes from the smallest mip of its texture, the way grass
@@ -1901,7 +2156,7 @@ because a beam's damage lands every step.
 
 Calls are made by `src/sound/call.rs` and play on the wildlife bus. Which
 animal calls when is the species' `behaviour.voice` in the library, read by
-`src/creatures/voice.rs` (docs/CREATURES.md, "Voices"). A call is a `Cry` (40 kinds: song, caw,
+`crates/lur_play/src/creatures/voice.rs` (docs/CREATURES.md, "Voices"). A call is a `Cry` (40 kinds: song, caw,
 hoot, howl, bugle, moo, neigh, trumpet, roar, bark, bleat, grunt, honk,
 quack, screech, gull, pipe, chatter, drum, rattle, croak, trill, hiss,
 bellow, buzz, growl, whoop, bray, blow, moan, groan, splash, thump, a horn clash, wing flaps
@@ -1970,17 +2225,17 @@ Leaf voxels turn and flip their 1 m texture tile per voxel (one of eight ways
 round, `fs_terrain` in scene.wgsl), so far crowns show no rows once their
 leaf cards have faded.
 
-A crown is built from four shapes (`src/world/canopy.rs`), not from spheres
+A crown is built from four shapes (`crates/lur_world/src/world/canopy.rs`), not from spheres
 alone: a ball, a filled dome (domed over, flatter underneath), a flat plate,
 and a sleeve of leaves along a limb. Each measures itself as one normalised
-distance, 0 at its middle and 1 at its surface, so `src/world/gen.rs`
+distance, 0 at its middle and 1 at its surface, so `crates/lur_world/src/world/gen.rs`
 rasterises all four in one loop and gives each the same ragged edge, the same
 sparse gaps near the skin, and the same broad lumps: its radius swelling and
 shrinking by a fifth in a few directions fixed per clump, from two dot products
 on a direction the distance already gave, so a crown keeps lobes and notches at
 any distance without a noise lookup on every voxel inside it.
 
-The `branching` growth form (`src/world/flora.rs`) builds every broadleaf tree.
+The `branching` growth form (`crates/lur_world/src/world/flora.rs`) builds every broadleaf tree.
 The trunk sheds its first limbs at staggered heights over the top quarter of
 its clear length, never all from one node, and at each one the wood is shared
 by area conservation (a child keeps the parent's cross-section to the power
@@ -2079,7 +2334,7 @@ What keeps it there:
 - Leaf crowns are meshed as 0.5 m blocks near and 1 m blocks further out
   (see "Slopes"). The Hemlow wood draws 2.0M quads instead of 5.0M and the Lowmouth forest
   view 3.4M instead of 4.7M (128 m detail radius).
-- Chunks hidden behind nearer ones are not drawn (`render/occlusion.rs`).
+- Chunks hidden behind nearer ones are not drawn (`lur_render/src/occlusion.rs`).
   Each frame ends by turning the depth buffer into a pyramid of farthest
   depths; the next frame tests each visible chunk's box against it, from the
   camera that drew it, and zeroes the hidden chunks' terrain and sprite draws
@@ -2101,7 +2356,11 @@ What keeps it there:
 Underground, chunks entirely below the surface band are never stored (one
 "solid" marker each). The world fields keep buried layers only for the top
 3 m (`fields::BURIED_LIMIT`), and digging stops 3 m below the generated
-ground ("BEDROCK"). Headless stats report `memory` (full and uniform voxel
+ground ("BEDROCK"). How much a dig takes depends on what it hits
+(`library/substances/`, world/substance.rs): soil comes away as far as the
+blade reaches, granite a ball half as wide, and a material that is
+`unbreakable` not at all ("TOO HARD TO DIG"). Blasts, bores and the arena's
+drill read the same numbers at their own force. Headless stats report `memory` (full and uniform voxel
 chunks, field megabytes).
 
 `VOXEL_GPU_PROFILE=1` times each part of the frame on the GPU (shadows,
@@ -2113,7 +2372,10 @@ time percentiles; run it on an otherwise idle machine. Under vsync the
 world moves by a step evened out to the display's refresh rather than by the
 loop's bunched intervals (`pacing.rs`, see docs/PERFORMANCE.md).
 `--bench-route field` walks a loop at eye height instead, round the spawn or
-`--ground`; on Hemlow that is a field of grazing animals. Hitches in play show
+`--ground`; on Hemlow that is a field of grazing animals. On an atlas,
+`--bench-route corners` glides 30 m up round every corner where four tiles meet
+and along the seam between them, and `--bench-route atlas` flies at 80 m/s over
+the middle of every tile and back to the spawn. Hitches in play show
 on the stats panel (F3) as `HITCH`, with the part of the frame that took the
 time, and `VOXEL_TRACE=1` prints each one (docs/PERFORMANCE.md, "Finding
 hitches in play").
@@ -2167,7 +2429,7 @@ moss, wet ground and the cover of rain; crouch. Spook one in a herd and the
 rest go with it.
 
 **Prints.** Walkers report a footfall each stride (`walk.rs`, within 90 m of
-the player) and the player one every 0.75 m on foot; `src/creatures/sign.rs`
+the player) and the player one every 0.75 m on foot; `crates/lur_world/src/creatures/sign.rs`
 keeps them as marks, up to 4096, oldest going first. What the ground takes
 is read from the material's name (`Tread`): snow, mud and sand always take a
 print, bare earth once the rain has softened it, grass and low plants are
@@ -2216,7 +2478,7 @@ still and `swims` goes over the head.
 ## Snakes
 
 Snakes move by none of the above. A snake has no legs to swing and no
-collision box; what it has is a path (`src/anim/spine.rs`). The mover leads
+collision box; what it has is a path (`crates/lur_play/src/anim/spine.rs`). The mover leads
 the head, every bone behind it keeps its own distance from the one ahead, so
 the body follows where the head has been, and the path is let down onto
 whatever it crosses: a rattlesnake going over a boulder lies over it rather
@@ -2224,7 +2486,7 @@ than through it. A wave runs down the joints as it goes, standing still on
 the ground while the body slides through it, which is what lateral undulation
 actually is.
 
-There are three habits, one mover (`src/creatures/snake.rs`):
+There are three habits, one mover (`crates/lur_play/src/creatures/snake.rs`):
 
 - On the ground (`slither`): crawling, lying coiled, or stretched out in the
   sun. A rattlesnake `warns` instead of leaving: it winds up tight, lifts
@@ -2268,16 +2530,16 @@ two:
   shell cling where it lands and wait, `head_mult` pays for a hit in the top
   of a body, and `zoom` turns the right button into a sight instead of a second
   mode.
-- `src/combat/` fires it and works out what it hit: rays against the world and
+- `crates/lur_play/src/combat/` fires it and works out what it hit: rays against the world and
   the creatures, shells in flight, bursts that damage and push everything they
   can see -- the shooter included, which is the rocket jump. It knows nothing
   about why anyone is shooting.
-- `src/shooter/` is one set of rules: health, armour, dying, respawning,
+- `crates/lur_modes/src/shooter/` is one set of rules: health, armour, dying, respawning,
   score, and the HUD. A sniper game would be a second set of rules over the
   same two layers below.
 
 The gun is drawn in the world, not on the HUD: a voxel model held in the
-camera's frame (`src/combat/viewmodel.rs`), so it takes the light of the room
+camera's frame (`crates/lur_play/src/combat/viewmodel.rs`), so it takes the light of the room
 it is in. It bobs with the walk, swings after a turn and settles back, drops
 to the hip at a sprint, kicks back when it fires, and shows a muzzle flash;
 the minigun's barrels are a model of their own and spin up with it. A weapon
@@ -2292,7 +2554,7 @@ in front of it, at the rate a shovel works out in the world, so anybody down
 a borer hole can cut their own way out.
 
 A body in a deathmatch moves faster and lighter than one out in the world,
-and `src/player.rs` has all of it. The running pace with nothing held is the
+and `crates/lur_play/src/player.rs` has all of it. The running pace with nothing held is the
 8.3 m/s that is a sprint out in the world, and Shift is 15% over that out of a meter
 that empties in 1.6 s and refills in 4.5 -- the bike's bargain, so the boost
 is a decision rather than a key to hold. The meter is the lowest bar in the
@@ -2338,7 +2600,7 @@ picks the weapon kit a match is played with (docs/SHOOTER.md "Weapon kits").
 
 A bot is a body that presses the keys. `Player::update` takes a `MoveInput`
 and knows nothing about where it came from, so a bot is a `Player` whose
-input is filled in by code (`src/brain/`), and it walks, falls, collides and
+input is filled in by code (`crates/lur_play/src/brain/`), and it walks, falls, collides and
 jumps through exactly the code you do. It cannot take a corner you could not
 take or shoot through a wall, because neither is reachable from the input
 struct. That is what forces every difficulty knob to be a knob on perception
@@ -2371,7 +2633,7 @@ its weapon when it means to use it and drops it at a sprint, and goes down as a
 ragdoll where it was killed. How much of it is left is the lamp in its chest,
 amber to red: health cannot be a tint on a body that has colours of its own,
 because a tint can only darken. `docs/ANIMATION.md` has the rig and the driver
-(`src/anim/figure.rs`).
+(`crates/lur_play/src/anim/figure.rs`).
 
 They also need somewhere to walk: a `nav` block of nodes and links, where each
 link says whether it is a walk, a jump or a drop, and the search filters by
@@ -2409,7 +2671,7 @@ keeps its momentum and the keys only add to it.
 `toward` is what gravity pulls toward. Only `"plane"` exists, which is straight
 down everywhere. A point (an asteroid you walk all the way round) or a surface
 (a ringworld) would be further values; `Gravity::down` in
-`src/world/gravity.rs` is where falling things would read them, but collision
+`crates/lur_world/src/world/gravity.rs` is where falling things would read them, but collision
 and the camera also assume down is -y and would need the same change. Any
 other value is refused when the world loads.
 
@@ -2442,7 +2704,7 @@ position, a reach and a strength. It casts no shadow of its own and is not
 touched by the sky map, so it is the only thing that lights an interior.
 `Game::prepare_frame` sends the nearest 1024 to the camera with a grid of 8 m
 squares listing which lamps reach each, so a pixel loops over only the few near
-it (`src/render/lamps.rs`, `lamp_light` in `common.wgsl`), with a half-Lambert
+it (`crates/lur_scene/src/lamps.rs`, `lamp_light` in `common.wgsl`), with a half-Lambert
 falloff so a wall under a lamp is dim rather than black.
 
 A lamp is light and nothing else. The fitting it hangs from is voxels in
@@ -2451,7 +2713,7 @@ is what makes the lamp itself look lit.
 
 Most night light needs no `lamp` event. A material with `casts` (candles,
 lanterns, lit windows, glass-ears; library/README.md) lights its surroundings
-after dark wherever a placed structure holds it: `src/world/glow.rs` finds
+after dark wherever a placed structure holds it: `crates/lur_world/src/world/glow.rs` finds
 those voxels when the world is built and leaves one light for each cluster,
 skipping any within 3 m of a `lamp` event's and any building that has stood
 empty 30 years. Lights lit only after dark fade in between 210 and 150 m.
@@ -2499,7 +2761,7 @@ edge-on: on a leaf one voxel thick every cell is a rim cell, so the whole top
 row would go dark and every door would wear a cap. A plate taller than it is thick gets
 a frame round its face instead, which is what a door has anyway.
 
-A world states them in `world.json` (`src/platforms.rs`):
+A world states them in `world.json` (`crates/lur_play/src/platforms.rs`):
 
 ```json
 "platforms": [{
@@ -2577,7 +2839,7 @@ moved and a lift that worked perfectly look the same in a screenshot.
 A portal is a standing cylinder that does something to a body whose feet are
 inside it: a teleporter that puts you somewhere else facing a new way, or a
 pad that throws you. Both are the same shape of thing, so they are one list
-(`src/portals.rs`):
+(`crates/lur_play/src/portals.rs`):
 
 ```json
 "portals": [
@@ -2609,7 +2871,8 @@ exactly like one that works.
 
 ## Worlds and the library
 
-The game loads a world from `worlds/<name>/` (default `glassfall`; `--world
+The game loads a world from `worlds/<name>/` (default `glassfall` for a run
+with no `--world`, `uberworld` on a fresh launch screen; `--world
 NAME` or L in the game picks another, `--world random` a noise-generated
 island). It also looks in `local/worlds/<name>/`, which git ignores, for
 worlds you keep to yourself; a name in both plays the one in `worlds/`. The
@@ -2627,7 +2890,7 @@ docs/CREATURES.md, "The zoo".
 A world is a short story (`story.md`), a chronicle of dated events
 derived from it (`chronicle.json`) and a settings file (`world.json`). At
 startup the events run oldest first as processes over 1 m world-wide maps
-(`src/world/chronicle/`, one file per event kind in `events/`): landmass,
+(`crates/lur_world/src/world/chronicle/`, one file per event kind in `events/`): landmass,
 volcano, ash fall, impact, river and avulsion, deposits, settlements, single
 structures, abandonment, fire, regions, paths, spires (sea stacks, hoodoos and
 the like, one or a field of them), canyons, mesas (buttes, spires, fins),
@@ -2640,12 +2903,12 @@ it; a biome with `"fringe": 0` keeps a hard edge and is never mixed into its
 neighbours (a ploughed field, a burn scar, a paved square, a salt pan), and
 shores and river banks never feather. `VOXEL_FRINGE=0` turns it off for
 comparisons. Then plants and natural features are placed by the biomes' placement rules
-(`src/world/flora.rs`), and the chunk generator reads the result: terrain,
+(`crates/lur_world/src/world/flora.rs`), and the chunk generator reads the result: terrain,
 buried layers, structures (rotated, decayed by age with a gravity pass so no
 piece hangs in the air, mossed, buried by later silt) and trees.
 
 Before the plants go in, the world measures what each 4 m patch of ground
-offers a plant (`src/world/site.rs`): how wet it is, its soil, warmth,
+offers a plant (`crates/lur_world/src/world/site.rs`): how wet it is, its soil, warmth,
 exposure, cold, rock, disturbance and shade. A world with `"plants": "v2"` in
 its world.json puts each plant on the ground its `site` block says it suits,
 tallest first, each layer shading the next, with border zones, stand
@@ -2676,20 +2939,20 @@ peaks, a height table every 64 m and biome shares (with `VG_PROBE=x,z,step`
 set it adds a close-up height grid round that point); `--map` draws biomes,
 rivers, streets, buried items and the spawn from above, with the roofs of town
 buildings and structures and the decks of walkways in their own shapes and
-colours (`src/world/atlas.rs`). A built structure under 3 pixels across, or a
+colours (`crates/lur_world/src/world/atlas.rs`). A built structure under 3 pixels across, or a
 natural one under 12 m, stays a dot, and a biome that colours its water tints
 the sea. `VG_MAP_PX` sets the image's width (1024); the world's size in metres
 is full resolution.
 
-Voxels are a byte, so only 238 library materials fit in one world. The
-library as a whole may hold more: each world gets its own ids at load
+Voxels are u16, so a world, or an atlas, has room for 4077 library
+materials. Each world gets its own ids at load
 (`Library::assign_ids`). The materials a world reaches (`worldload::reach`:
 any name in its world.json and chronicle.json, then in the plants, structures
 and its own biomes those name; a biome is read with its `like` parents merged
 in, so a list a child replaces reaches nothing, and another world's biome
 never counts) keep the id their file asks for, materials without an
-`id` take free ones, room is kept for the grain copies of the world's woods,
-and whatever is left goes to the rest. Saves name materials, not ids, so this
+`id` take free ones, the grain copies of the world's woods take what is
+left, and unreached materials get none. Saves name materials, not ids, so this
 is safe; the renderer re-uploads its material map when a world installs new
 ids.
 
@@ -2782,7 +3045,7 @@ village with a town.
 
 ### Names and signs
 
-A world can name its ground and write on it (`src/world/places.rs`).
+A world can name its ground and write on it (`crates/lur_world/src/world/places.rs`).
 
 An `area` event names a stretch of land, either a ragged circle (`at` and
 `radius`) or an outline (`poly`). Walk far enough into one and its name fades
@@ -2805,7 +3068,7 @@ structure that holds it up: `timber_sign` and `painted_board` on posts,
 `carved_stone` cut into a waist-high stone, `street_blade` on a galvanised
 pole, `highway_board` on two steel legs, `iron_plate` bolted to a post. The
 board and its letters are drawn as plates in world space
-(`src/render/plates.rs`), not as voxels, so a 20 cm street blade reads as
+(`crates/lur_world/src/world/plates.rs`), not as voxels, so a 20 cm street blade reads as
 clearly as the type in the menus; only the post is voxels. Lettering is set in
 the game's own face, shrinks to fit the board, and `--validate` says so when a
 sign's words come out too small to read.
@@ -2866,6 +3129,18 @@ the crest is 4.5 m down, the drop-off 11 m and the wall's foot 23 m, a metre off
 the world. The surveyor's launch lies on the reef and a trading ship below the wall. The kelp
 forests have rockfish, kelp perch, sea otters, and cormorants and puffins that dive after fish.
 
+Glassfall gained ten small works that fill in the settlers' story. At the
+workings on the crater rim stand the diggers' timber derrick over its shaft
+(`crater_derrick`) and, in North Glade, an open sorting shed
+(`sorting_trestle`) and a ring of rope-and-stake markers round the buried
+fragment (`fragment_stakes`). The surveyor left a whitewashed pillar
+(`trig_pillar`) near his camp. In and around the village are the ruined
+furnace house (`skystone_furnace`), a weir across the dry old river bed
+(`mill_weir`), a sheep fold (`stone_fold`) and the graves (`settler_graves`)
+near the chapel. A hand crane (`landing_crane`) stands inland of the landing
+stage, and a line of worn flags runs through the lone doorway on the Burnt
+Slope (`doorway_flags`).
+
 ### Redrock
 
 `--world redrock`. A red-rock high desert (Utah, northern Arizona, a little of
@@ -2916,6 +3191,17 @@ mustangs and sandhill cranes graze the high meadows. Geese, mallards and a
 swan are on the reservoir, acorn woodpeckers and flickers in the pines,
 dragonflies and meadowhawks in the canyon. The story is in
 `worlds/redrock/story.md`; its chronicle is edited as JSON.
+
+Ten structures were added to Redrock. At Harlow there is a decayed stone jail
+(`harlow_jail`), a tram trestle running east from the adit
+(`adit_tram_trestle`), a powder magazine out on the flats (`powder_magazine`)
+and a claim cairn on the mesa slope (`claim_cairn`). The Pruitts' trailer
+(`pruitt_trailer`) and the bike riders' ramada (`riders_ramada`) sit near the
+station and the course. Down at the lake, a staff gauge (`lake_staff_gauge`)
+stands in the shallows at the ferry landing and a ruined roadside zoo
+(`menagerie_cages`) overlooks the water on the headland beside it. A sheep dip
+(`sheep_dip_vat`) stands near the Gathering, and a kiva (`canyon_kiva`) is
+sunk into the Sorrel Canyon floor near the granaries.
 
 ### Jadewater
 
@@ -2973,6 +3259,17 @@ JSON.
 Two reefs sit at the end of `chronicle.json`: the atoll off the spawn beach in the south-west (144 m across, four motu, one pass) and the Deep Eye, a `cenote` in a karst hill in the
 bamboo country at (560, 190) with its water at 41.8 m and 29 m of it, coral on its floor.
 
+Ten buildings and workings were added to Jadewater's story. Around the temple
+stand the gate hall `avenue_gatehouse` at the avenue's foot, the
+`monks_cell_range` east of the hall, and the `lacquer_works` and
+`celadon_climbing_kiln` to the south-east and south-west, with a
+`scripture_stele` and a tiled `avenue_rest_shelter` beside the torii avenue.
+In the jungle country a `cenote_shaduf` hangs over the rim of a cenote at
+(395,456) and a `bamboo_cutters_hut` stands in the bamboo east of the Wall.
+Out on the water there is a stilted `choir_watch_hut` by the Choir at
+(800,830) and a stone `tidal_fish_weir` in the shallows off the temple shore
+at (320,775).
+
 ### Hemlow
 
 `--world hemlow`. A Cotswold wool village on a midsummer evening, 1 km
@@ -3011,6 +3308,17 @@ the stones.
 
 The story is in `worlds/hemlow/story.md`; its library entries are
 edited as JSON.
+
+Hemlow gains ten small workings and markers. At Abbey Quarry there is a lime
+kiln (`lime_kiln`) and a treadwheel crane on the lip (`treadwheel_crane`),
+with the abbey's spring house up the brook (`conduit_house`) and a monks'
+sluice below the fishponds (`fishpond_hatch`). The lych gate (`lych_gate`)
+stands in Hemlow churchyard just east of the church. A shepherd's hut
+(`shepherds_hut`) stands by the Chepworth Down dew pond, and a holed stone
+(`holed_stone`) stands on the Pucklands. Hob's Door has a milk stone before it
+(`milk_stone`), a stack of dried peat (`peat_stack`) sits on the Wisp Moss
+shore, and the loggers' steam donkey (`donkey_engine`) stands by the Loftwood
+camp.
 
 ### Lowmouth
 
@@ -3073,6 +3381,17 @@ The world sets `water` `still` (no shore foam, a dim reflection, murky), and
 its materials leave out `id`. The story is in `worlds/lowmouth/story.md`;
 its chronicle is edited as JSON, and `make_spurs.py` rebuilds the stilt
 houses' walks to the boardwalks in place.
+
+Ten structures were added to Lowmouth. Along the levee road are a whitewashed
+saint's niche (`wayside_saint_niche`), a mule barn behind the sugar house
+(`mule_barn`) and a hog trap in the bottomland (`hog_catch_pen`). A moonshine
+still (`bootleg_still`) hides on posts in the back swamp, and
+cormorant-whitened dead cypress (`cormorant_snags`) stand in the ghost forest.
+The state's dig camp (`mound_dig_camp`) is at the Bird Mound. On the chenier
+is an oyster shucking shed with a shell heap (`oyster_shucking_shed`), and at
+the new mouth a shrimp drying floor (`shrimp_drying_floor`) and a pile beacon
+(`pass_beacon`). The roofless packet landing where the Belle Marrow tied up
+(`packet_landing_ruin`) stands out in the drowned parish's bay.
 
 ### Windbarrow
 
@@ -3137,6 +3456,18 @@ stand at its mouths.
 
 The story is in `worlds/windbarrow/story.md`; its chronicle is edited as
 JSON.
+
+Ten working places now fill out the country. Durn has a threshing floor on its
+dry side (`threshing_floor`) and tanning pits downwind by the river
+(`tanning_pits`). The Tepe has an ochre grinding floor
+(`ochre_grinding_stones`), and the sledge and rollers left on the slope where
+the thirteenth pillar stopped (`drag_sledge_rollers`). On the barrow ridge
+stands a bier stage for laying out the dead (`bier_platform`). Out on the
+Flint Down is a flint mine shaft near the pits (`flint_shaft_mouth`), with an
+ivory cache on the Bone Downs (`ivory_cache`), and the salt-boilers' works
+(`brine_boiling_hearth`) sits on Saltmere's north shore. A herders' lookout
+(`herd_watch_stand`) crowns the White Horse hill, and a clay-and-straw yard
+(`dewpond_clay_yard`) waits beside the dew pond.
 
 ### Thornpan
 
@@ -3206,12 +3537,23 @@ the x and z axes (a `"y"` disc comes out as a one-voxel slab standing on edge),
 and `log` is horizontal only, so a vertical trunk is a `cylinder` (a `yaw`
 turns a log or a disc to any bearing in the ground plane). Anything
 thin at an angle (a leaning mast, rigging, a brace, a spoke) is a `segment`:
-the mesher draws it as a smooth tube along its line (`src/mesh/lean.rs`). A
+the mesher draws it as a smooth tube along its line (`crates/lur_world/src/mesh/lean.rs`). A
 flute cut into a hollow trunk goes through to the hollow and opens a window in
 the back of the tree.
 
 The story is in `worlds/thornpan/story.md`; its chronicle is edited as
 JSON.
+
+Ten new structures fill out the story. The old people's marks are the painted
+shelter (`painted_shelter`) on Lamp Kopje below the Ringstone and the prow
+stones (`prow_stones`) on the bench by the east kopje. The Bee Tree
+(`bee_baobab`) stands south of the Spread, and the Dry Bank has a thorn kraal
+(`thorn_kraal`) for Longwater's cattle. The camps gain a hull-plank net store
+at Barnacle Camp (`hull_net_store`) and a mokoro cradle at Sedge's landing
+(`mokoro_cradle`). A flood watch perch (`flood_watch_perch`) stands on the
+trough rim near the overlook. Salt heaps (`salt_heaps`) lie by the saltmere,
+three skull-topped posts (`salt_road_post`) mark the salt road across the pan,
+and an elephant rubbing post (`rubbing_post`) stands in the flood meadow.
 
 ### Ribshore
 
@@ -3270,6 +3612,17 @@ its own). Anomalies: a harpoon twenty metres long stuck in a vertebra near
 the hips, there before the whalers came, and a blowhole that spouts on a
 rhythm whatever the sea is doing. Its chronicle is edited as JSON.
 
+Ribshore now has ten built places beyond the original station and lighthouse.
+The 1841 whalers' station near Try-works Creek gains a bunkhouse
+(`whalers_bunkhouse`), a capstan (`whalers_capstan`), a stack of oil casks
+(`oil_cask_stack`) and a lookout mast on the dune (`masthead_lookout`). On
+Gannet Head, an oil house (`keepers_oil_house`), a fog-horn house
+(`fog_horn_house`) and the keeper's walled garden (`keepers_garden_wall`) sit
+near the keeper's house. A lifesaving boathouse (`surfboat_house`) stands on
+the sand ridge east of the baleen whale's bones, a saw shelter
+(`spruce_saw_trestle`) beside the woodcutter's cabin, and two brush sand
+fences (`dune_brush_fence`) on the dunes north-east of the titan's hips.
+
 ### Gannet Harbor
 
 The coast north of Ribshore, 1.5 km across, built to meet Ribshore's north
@@ -3315,6 +3668,18 @@ New entries: fourteen `gh_` biomes, the `fieldstone_wall` kit, the `whaler` in t
 waterfront buildings, the rope walk, a covered bridge, the station ruins, and the gannet,
 salmon, lobster, banana slug, razorbill, apple, lowbush blueberry and cordgrass
 (the catalogue lists them all under Gannet).
+
+Ten structures were added to Gannet Harbor and its outskirts. On the
+waterfront are a granite mariners' memorial (`mariners_memorial`), a seamen's
+bethel with a ship's-prow pulpit (`seamens_bethel`), a winch house at the head
+of the marine railway (`railway_winch_house`), and an unlaunched whaler on the
+stocks south of the breakwater (`ship_on_stocks`). A signal station
+(`signal_station`) sits on the meadow south of the town. In the Uplands there
+is a stray-sheep pound (`stray_pound`) and a cider press house
+(`cider_press_house`), and a shell lime kiln (`shell_lime_kiln`) stands near
+Shad Landing. On Hake Island the marine station gains a tide gauge pier at its
+landing (`tide_gauge_house`) and a hydrophone cable hut on the south-east
+shore (`hydrophone_hut`).
 
 ### Saurischia
 
@@ -3374,6 +3739,17 @@ stegosaurus, ankylosaurus, gallimimus, quetzalcoatlus. New plants:
 dawn redwood, titan and young monkey-puzzles, plane tree; araucaria moved
 to the `branching` form. Anomalies: why the animals lived on here, and the
 size of the Sleeper.
+
+Ten small structures now fill in the country's working life. A gilt long-neck
+shrine (`spray_meadow_shrine`) stands in Spray Meadow above the city.
+Ferncross has a night-watch tower (`ferncross_watchtower`) at its west edge.
+Bathing pools (`spring_pool_terraces`) step up at the Hot Springs, and a
+lava-warmed bake pit (`ember_bake_pit`) sits on Cinderhorn's flank. The
+Parkland has a long-neck trough (`sauropod_trough`), and the Nestings have a
+screened hide (`nesting_hide`). Bone-wardens' work shows at the Sleeper's
+Glade (`sleeper_watch_hut`) and in the Ash (`excavators_awning`). A femur farm
+gate (`femur_gate`) stands by the upper farms, and a reed-cutters' boardwalk
+and shelter (`swamp_walk_shelter`) is in the Dawn Swamp.
 
 ### Kitehold
 
@@ -3473,6 +3849,17 @@ and the old lava; city kit `kitehold`. Anomalies: the ember drakes, which
 glow and keep to the lava, fewer the further from Cinderhorn; and the lit
 lanterns on the cloud-forest road that nobody admits to lighting.
 
+Kitehold now has ten more places. On the rim of the Kite are a kite terrace
+with its big reel (`kite_terrace`) and a memorial wall hung with the kites
+flown for the dead (`kite_memorial_wall`), and a dye yard (`dye_vat_yard`)
+stands at the foot of the rock by the west road. Out on the Plain, two
+herders' felt tents (`herders_ger`) stand beside the north pan. A vicuna
+funnel trap (`chaku_funnel`) lies on the moor, and a refuge hut
+(`cloudroad_hut`) and a redwood-root shrine (`titan_root_shrine`) are in the
+cloud forest and the Hollow Titans. A keepers' hide (`exodus_hide`) overlooks
+the big skylight, a stile (`gorge_stile`) crosses the holloway wall, and a
+flax yard (`flax_retting_yard`) sits among the farms.
+
 ### Bonebight
 
 The coast east of Ribshore and south of Kitehold, 1.5 km across, built to
@@ -3549,6 +3936,17 @@ and `open_under`; atoll `regions`; kite `up`; the `fish` display. Anomalies: the
 ferry, the drift-bells that lift with the tide, and the pale spreading from
 the black glass under Calypso.
 
+Bonebight gains ten small works. In the town, the cutters' hall
+(`bb_cutters_hall`) stands at the north end of the lane under a bone-rib arch,
+with a vertebra well (`bb_vertebra_well`) in the first camp. A timber bone
+gantry (`bb_bone_gantry`) and a tide staff (`bb_tide_staff`) stand at the head
+of the quay. East of the ribs a beehive bone kiln (`bb_bone_kiln`) burns
+offcuts, and a round crystal hut (`bb_crystal_hut`) sits near the marrow
+works. A salmon weir (`bb_salmon_weir`) crosses the east channel above the
+smokehouse, a pilgrim niche (`bb_pilgrim_niche`) stands beside the old road on
+the Plain, and Vila Azul's tile kiln and drying shed (`va_tile_kiln`) sit on
+Mirror Creek. The temple has a water basin (`tm_water_basin`) near its hall.
+
 ### Saltmirror
 
 A salt pan 1.5 km across, flat to the horizon, with the Saltmirror Array on
@@ -3584,6 +3982,47 @@ reflections and the mirage" under the weather.
 
 The dishes use the `dish` shape op (a paraboloid shell at any tilt), added
 for this world. Its chronicle is edited as JSON.
+
+The array's working life now has more to find. At the hub there are an
+assembly gantry on its runway (`assembly_gantry`), a cable yard
+(`cable_drum_yard`), a lightning mast (`lightning_mast`) and the open-day
+stand where visitors watched the dishes turn (`visitors_stand`). Out on the
+pan are a coring rig on the crust (`crust_drill_rig`) and a receiver cabin
+standing apart from the dishes (`receiver_cabin`). In the camp are a diesel
+stand by the motor pool (`camp_fuel_stand`) and a scale solar-system walk
+(`solar_walk`), and on the range a memorial to Ilse Varga beside her dome
+(`varga_marker`) and a fire lookout above the fire road
+(`fire_lookout_tower`).
+
+### Jabiru
+
+A stub world of Maya ruins in rainforest and wetland, kept so new library
+entries can be validated and photographed. Its story is not written yet.
+
+Jabiru gained ten structures around its stub ruins. A 49 m raised causeway,
+`maya_sacbe_segment`, runs between the temple and the mound, and a funerary
+platform, `maya_royal_tomb`, with a stair tunnel into a vaulted crypt stands
+north of the temple. The palace has a vaulted `maya_corbel_house` and a
+`maya_sweat_bath` beside it, and a plastered `maya_chultun` cistern stands to
+the north-east. A round `maya_observatory` is to the west,
+`maya_raised_fields` lie at the south shore, a flooded `maya_quarry` is in the
+south-west, and `maya_monster_gate` and `maya_copal_censer` stand east of the
+ballcourt and stela.
+
+### Kaldvik
+
+A northern fjord in early winter at about 64 degrees north: a basalt
+plateau cut by a glacial trough, with a hamlet on the gravel flat at its head.
+
+Kaldvik gains ten places. The hamlet has a stabbur (`stabbur`) and a Yule
+sheaf pole (`yule_sheaf_pole`), and Nesvaer a herring gutting stage
+(`herring_gutting_stage`). Ytternes has the keeper's house with its oil store
+(`ytternes_keeper_house`) and a tarred daymark on the point
+(`tarred_daymark`), and the pool path leads to a bathers' hut at Laugin
+(`laugin_hut`). A sulphur works (`sulphur_works`) stands by the fumarole field
+and a turf dairy (`saeter_dairy`) at the saeter. The woodcutter has a log
+slide at Skogen (`log_chute`), and the Nordstjerne's depot in Hengdal now has
+its stores under a tarpaulin (`depot_stores`).
 
 ### Slagdeck
 
@@ -3665,6 +4104,10 @@ cargo run --release -- --headless --screenshot shot.png --stats stats.json
   that suits it (water for fowl, a trunk for a woodpecker, flowers for a bee),
   to watch behaviour that needs the player close: a tortoise hiding in its
   shell, a heron taking off, geese flushing. It prints where each landed.
+  `VG_SPAWN_AT=x,z` rings them round that spot instead (with
+  `VG_SPAWN_DIST=0`, on it), to watch them from out of their flee distance:
+  ibex on the Fall in Jokulgil with `VG_SPAWN=ibex,ibex VG_SPAWN_AT=504,345
+  VG_SPAWN_DIST=2` and `--pos 518,264,341 --look 90,-6 --frames 1500`.
   Headless `--stats` counts them in `creature_pathing` (`hiding_steps`,
   `flights`, `flying_steps`, `dives`, `drinking_steps`). `--hour H` sets the
   clock, which drinking follows.
@@ -3689,29 +4132,29 @@ cargo run --release -- --headless --screenshot shot.png --stats stats.json
   heatmap under the animals, and `fit` and `border` show how well the plants
   suit their ground and which crossed a biome border; in the game `[` and `]`
   step through the layers while the map is open.
-- The world survey (`src/world/survey/`): every world
+- The world survey (`crates/lur_world/src/world/survey/`): every world
   that can be explored ships a `survey.bin` of 4 m grids (passability, water,
   forage, cover, roofs, openness, rise, built-up, underfoot, lamplight, roads).
   Its key hashes the built world and the survey code, so a stale file is
   never used: loading rewrites it, `--validate` reports it, and `--survey`
   measures afresh, writes it and prints each channel.
-- The live grid (`src/world/live.rs`, laid by `src/game/live.rs`): threat, noise,
+- The live grid (`crates/lur_world/src/world/live.rs`, laid by `src/game/live.rs`): threat, noise,
   scent down the wind, carrion, grazers, predators and trampled ground on 8 m
   cells, ticked every 5 s and never saved. Its channels are ecology map layers
   too (`--eco-map threat`), and `--eco-dump` lines carry each one's total and
   highest cell.
-- The survey's graph (`src/world/survey/graph.rs`, in survey.bin): zones,
+- The survey's graph (`crates/lur_world/src/world/survey/graph.rs`, in survey.bin): zones,
   anchors (focal, vantage, pinch, entry, refuge, nook, drink, feed) each with
   one measured record, and links per body class. `--survey` prints counts and
   an audit; the map layers `links_person`, `links_large` and `links_vehicle`
   draw them. On the map the wheel zooms, a left drag pans, a right click shows
   the whole world again, and hovering shows what is under the cursor;
   headless, `VG_ECO_VIEW=x,z,zoom` and `VG_ECO_CURSOR=sx,sy` set the view and
-  the hover. Herds read the graph (`src/creatures/roam.rs`, docs/CREATURES.md
+  the hover. Herds read the graph (`crates/lur_play/src/creatures/roam.rs`, docs/CREATURES.md
   "Where a herd goes"); the map draws each herd's way and goal, and
   `--eco-dump` lines carry every trip. Prey herds and predators (packs and
   lone hunters) are kept as records across the whole map
-  (`src/creatures/roster.rs`, docs/CREATURES.md "Herd records" and "Packs"):
+  (`crates/lur_play/src/creatures/roster.rs`, docs/CREATURES.md "Herd records" and "Packs"):
   the map draws the ones not drawn as hollow squares, red for predators, and
   dump lines carry the roster with each record's kind and each hunt's quarry.
   `VG_ROAM_LOG=1` prints every herd's and pack's decisions to stderr.
@@ -3752,14 +4195,17 @@ cargo run --release -- --headless --screenshot shot.png --stats stats.json
   shooter match, so a headless match measures the bots against each other.
 - `tools/timing.sh` wraps a headless run and prints a one-line summary.
 - `cargo test --release` runs the unit tests (noise, generator, mesher,
-  physics, allocator, riding, gliding, climbing and the rope).
+  physics, allocator, riding, gliding, climbing and the rope) of the game and
+  its crates. Add `--workspace` for the prototypes' too, or `-p` and a crate's
+  name for that crate alone.
 
 Environment switches that the sections above do not mention, all for
 comparisons and debugging:
 
 - `VOXEL_GRASS_FILL=0` drops the near grass fill, `VOXEL_SPRITE_RANGES=0`
   draws every sprite at every distance, `VOXEL_TUBES=0` turns off stem
-  bevelling, and `VOXEL_UNDERSTORY=0` the grass understory in `scene.wgsl`.
+  bevelling (full detail only: past 128 m stems are plain voxel faces anyway,
+  `TUBE_MAX_LOD` in mesh.rs), and `VOXEL_UNDERSTORY=0` the grass understory in `scene.wgsl`.
 - `VOXEL_TIMING=1` prints how long the horizon map took to bake.
 - `VOXEL_TEX_SHEET=out.png` writes the material texture sheet as it is
   built.
@@ -3781,6 +4227,84 @@ comparisons and debugging:
 - `SPRITES_OUT=dir` and `TEXOPTS_OUT=dir` point the two ignored export tests
   (`cargo test -- --ignored export_sprites` and `export_texture_options`) at
   a folder.
+
+### Jokulgil
+
+The country east of Kitehold's páramo, 1.5 km across, built to meet Kitehold's
+east edge (`"neighbours": {"west": {"world": "kitehold"}}`); folder
+`worlds/jokulgil` (it was `rimeholt` while its library was built). The páramo
+comes in over the west edge as a levelled shelf (an `earthwork`) and meets a
+low snowy ridge only 10-30 m above it (its `fell` scours to `snowy_crag`
+and lays `jk_snow`, so the tops stay white; two small groups of conglomerate
+`tower`s are its only pinnacles, since scattered along it they read as lumps), whose east face (`escarpment` "the Fall") drops steeply to
+alpine meadows; south of the glacier three staggered NNE fault steps
+(`escarpment` paths ending inside the map, which fade there) come down to the
+machair. Out of a cirque under the ridge the Gil comes east down a `trough`:
+the `glacier` event lays the ice in it, 790 m long, filling the valley wall
+to wall, crevassed, with a dirty-ice moraine band, and rolling over in a
+rounded, serac-broken snout (`snout`, `face`, `lobe`) to a short toe cliff
+above the town; lateral moraines (`earthwork` ridges) line both margins,
+with snowbound ground and rime gardens on the shaded north side and a
+rockbound `jk_moraine_field` on the south, unchanged through the year. Its region's biome
+(`jk_glacier`) has `rock: gil_ice`, banded turquoise, so the face and the
+column are ice, and Jokulgil's mine is a cave `network` of the `ice_gallery`
+kit bored inside the tongue at the town's level (a network `height` is metres
+above the sea, 46.7 here, not the ground's absolute height), entered through the
+`ice_adit` portal; its `shoulder` lines walls and roof in ice, and the nodes keep
+north of the snout lake's gorge so no gallery breaks out into the open. A meltwater `lake` lies
+under the face; the stream runs milky blue (`jk_meltwater` and `jk_sandur`
+carry their own `water`) down a ravine, under a `rope_bridge_64` placed
+without a height, so `place` seats its deck on both rims and joins the trails, to a black-sand sandur (a low `deposit` fan
+kept clear of the map edge, which the renderer stretches) with braided
+channels and stranded ice. A `region` paints the valley walls beside the
+snout into the ice's biome, so the face is ice from wall to wall. All three settlements are `town` events with their own city kits
+(`jokulgil`, `driftcairn`, `tangleweald`): Jokulgil a dense maze-core town of
+Kaldvik's painted houses (about 110 buildings), Tangleweald the treefolk's
+monoliths round the Sap-Amber Archive with herders' log houses, deep in
+redwood and fir (`jk_evergreen`), Driftcairn
+blackhouses on the machair. North: a stony erratic belt NNE to the corner,
+the Frost-Edge Grove, the Tangleweald Gathering (the Carried Stones) and a
+fossil ridge of black shale with steam vents and warm fern pools toward
+Saurischia. South: birch and rowan woods, a wide machair on shell sand behind
+dunes, heath, and `carved_steps` (a graded kit with `steps`) up to Vesper
+Dome, a stone and verdigris-copper observatory, with mammoths below it (an
+`ice_age` realm patch). The mountains are split by slope and moisture so they
+never read as one grey-and-white sheet: `jk_mountain_spruce` (dark fir and
+spruce on the wetter slopes), `jk_blaeberry_fell` (heather and blaeberry, red
+in autumn, on the dry shoulders), `jk_crag` (lichened stone and clinging pines
+on faces steeper than 0.85, its rock the blocky `montserrat_face`, since a
+smoothed cliff holds winter snow in a grid), and `jk_spruce_vale`, the wooded
+vale north of Vesper Dome. Snow lies above about 234 m on gentle ground
+(`jk_summit_snow`, rock `snowy_crag`); `look.json` grades it cold and blue. The world has spring,
+autumn and winter only, starting in autumn; winter puts snow on Jokulgil's roofs.
+
+- Fantasy: `frost_coats` puts rime in every animal's coat all year; the
+  `ice_elk` is ghostly glacier-blue, faintly glowing, with bright ice antlers; one pack of `rime_wolf` (the same blue, glowing) lives on the glacier and hunts them, and grey wolves run in the woods; `rime_fox`, `rime_hare` and `icewing`
+  are frost-blue recolours; the rime gardens are `rime_fern`, `rime_fan` and
+  `rime_spire`; the elder stone pines' `elder_needles` shed `lantern_seed`
+  lights after dark, which drift toward `lure_bearing` (the ice).
+- Animals: arctic fox, bear, elk, ibex, chamois, ptarmigan, chough,
+  wallcreeper, bearded vulture, marmot, stoat; fox, rabbit and badger on the
+  machair; arctic tern (a gull recolour), eider and oystercatcher on the
+  coast; mammoth under Vesper Dome.
+- Plants: larch, stone pine, elder stone pine, mountain pine, dwarf willow,
+  alpenrose, edelweiss, trumpet gentian, soldanella, moss campion, saxifrage,
+  beard lichen; `silver_birch`, rowan, hazel, bracken, `primrose`, foxglove;
+  machair `red_clover`, `birdsfoot_trefoil`, `harebell`, `machair_orchid`,
+  `golden_sedge`, wild thyme; Saltmirror's restio and pincushion on the heath;
+  Saurischia's seed ferns, cycads and horsetails at the warm pools.
+- Treefolk town (monoliths): `standing_hall`, `elders_hall`, `threshold_gate`,
+  `rooting_niches`, `giant_steps`, `seed_vault`, `rooting_terrace`,
+  `sap_amber_archive`, `frost_grove_stone`(`_tall`).
+- Jokulgil is built from Kaldvik's houses plus `jokulgil_headframe` and
+  `ice_adit`; Driftcairn from `blackhouse` and `blackhouse_byre`; Vesper Dome
+  from `vesper_dome`, `vesper_dome_small` and `vesper_hall`. Also
+  `fog_catcher` at the páramo edge, `stranded_ice_*` on the sandur,
+  `fossil_frond_slab`(`_small`) on the ridge, and from the earlier library
+  pass `pleached_hall`, `raccard`, `alpine_log_house`, `wedge_barn`,
+  `refuge_hut`, `carried_stone`(`_small`), `glacier_table`, the bridges
+  `grown_arch_bridge`, `lying_elder_bridge` and `lace_arch_bridge`, and the
+  kits `root_span`, `bisse` and `bisse_trestle`.
 
 ### The catalogue
 
@@ -3812,12 +4336,12 @@ with each entry's library file, ready to paste.
 
 ## How it works
 
-- World (`src/world`): the chronicle, fields, biomes and flora described
+- World (`crates/lur_world/src/world`): the chronicle, fields, biomes and flora described
   above, the `WorldSpec` file and noise for the random island, the chunk
   generator and the full-detail voxel store. Every generator function is pure,
   so any column can be generated on any thread, at any level of detail, in any
   order.
-- Streaming (`src/stream.rs`): a quadtree picks a level of detail for each
+- Streaming (`crates/lur_world/src/stream.rs`): a quadtree picks a level of detail for each
   column of chunks. Full detail reaches the view distance (`--view`, VIEW
   DISTANCE in SETTINGS, default 128 m) but never past 128 m
   (`stream::FULL_DETAIL_M`, `--full-detail` to compare). The first coarse
@@ -3827,7 +4351,7 @@ with each entry's library file, ready to paste.
   `--threads`) generate and mesh columns nearest-first, below normal
   priority. A column that is no longer wanted keeps drawing until its
   replacement has loaded, so there are no holes and no overlap.
-- Meshing (`src/mesh.rs`, `src/mesh/`): greedy meshing with ambient occlusion
+- Meshing (`crates/lur_world/src/mesh.rs`, `crates/lur_world/src/mesh/`): greedy meshing with ambient occlusion
   into 16-byte quads, grouped by face direction. With slopes on, each ground
   corner moves to the mean height of the ground surfaces in the 4x4 columns
   around it (within four levels), and side faces move their edges to match;
@@ -3839,7 +4363,7 @@ with each entry's library file, ready to paste.
   thousandth of a metre to seal them. Tree corners are placed by surface nets
   on a blurred tree density. Leaning quads are regrouped by the axis they face
   most and sorted by lean, so culling can keep only the ones that might show.
-- Rendering (`src/render`, `src/shaders`): one large storage buffer of quads
+- Rendering (`crates/lur_voxel_render/src/render`, `crates/lur_voxel_render/src/shaders`): one large storage buffer of quads
   (up to 1 GiB, or what the device allows) that the vertex shader expands,
   with a shared index buffer and no vertex buffer. Each frame the CPU culls
   chunks against the view, drops face directions that point away from the

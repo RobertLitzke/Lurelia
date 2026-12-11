@@ -1,0 +1,21 @@
+{
+  "name": "carried_stone",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "A glacial erratic 4 m long, 3 m wide and 3 m high: rounded and lumpy warm pink stone, unlike the valley's grey, with a lichen patch on top. Natural; any facing, set in a meadow.",
+  "size": [19, 14, 14],
+  "anchor": [9, 0, 7],
+  "level": false,
+  "decays": false,
+  "tags": ["natural"],
+  "ops": [
+    {"op": "ellipsoid", "centre": [9, 5, 7], "radius": [8, 5.5, 5.5], "mat": "pink_limestone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [6, 4, 8], "radius": [5, 4, 4], "mat": "pink_limestone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [12, 4.5, 5.5], "radius": [5.5, 4.5, 4.5], "mat": "pink_limestone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [8, 8, 6.5], "radius": [4.5, 3.5, 3.5], "mat": "pink_limestone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [13, 3, 8.5], "radius": [3, 3, 2.5], "mat": "pink_limestone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [4, 3, 5], "radius": [3, 3, 3], "mat": "pink_limestone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [8, 9.6, 6.5], "radius": [3, 1.3, 2.5], "mat": "rock_lichen", "part": "stone"},
+    {"op": "ellipsoid", "centre": [12, 8.4, 5.5], "radius": [1.8, 0.9, 1.5], "mat": "rock_lichen", "part": "stone"}
+  ]
+}

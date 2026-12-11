@@ -8,6 +8,7 @@
   "surf": {"height": 1.2},
   "seed": 4410,
   "plants": "v2",
+  "fill": 0.15,
   "underwater": {
     "visibility": 20,
     "light": 0.35
@@ -40,15 +41,17 @@
     "fog": 1.4,
     "clouds": 1.4,
     "sun": 0.5,
-    "rain": 1.1
+    "rain": 1.1,
+    "thunder": 0.2
   },
   "start_weather": "fog",
   "start_hour": 10.5,
   "sun": {
     "latitude": 46
   },
-  "moss": 0.6,
-  "weathering": 1.0,
+  "moss": 1.0,
+  "ruin_climate": true,
+  "weathering": 1.4,
   "default_biome": "rib_spruce",
   "seabed_biome": "rib_shelf",
   "biomes": [

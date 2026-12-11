@@ -1,0 +1,45 @@
+{
+  "name": "maya_monster_gate",
+  "version": 1,
+  "introduced_by": "jabiru",
+  "notes": "A freestanding masonry facade 12 m wide and 2 m thick, 9 m to the top of its crest, carved on local -Z as the face of an earth monster: a 2 x 3 m doorway for a mouth with fangs and teeth along its lintel, plaster eyes, a nose and brow ridges, and ear spools at the sides. It carves nothing.",
+  "size": [48, 36, 24],
+  "anchor": [24, 0, 12],
+  "foundation": 2,
+  "decays": true,
+  "weathering": 0.03,
+  "massive": true,
+  "tags": ["maya", "ruin", "gate"],
+  "slots": {"stone": "maya_limestone", "stucco": "maya_stucco_red", "carved": "carved_limestone"},
+  "ops": [
+    {"op": "box", "from": [0, 0, 4], "to": [48, 2, 20], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [2, 2, 6], "to": [46, 30, 18], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [4, 6, 5], "to": [44, 28, 6], "mat": "stucco", "part": "stone"},
+    {"op": "box", "from": [20, 2, 6], "to": [28, 14, 18], "mat": "air", "part": "floor"},
+    {"op": "box", "from": [12, 12, 4], "to": [36, 14, 7], "mat": "carved", "part": "stone"},
+    {
+      "op": "repeat",
+      "count": 2,
+      "step": [4, 0, 0],
+      "ops": [
+        {"op": "box", "from": [12, 10, 5], "to": [14, 12, 7], "mat": "carved", "part": "stone"},
+        {"op": "box", "from": [30, 10, 5], "to": [32, 12, 7], "mat": "carved", "part": "stone"}
+      ]
+    },
+    {"op": "box", "from": [20, 11, 5], "to": [22, 14, 8], "mat": "carved", "part": "stone"},
+    {"op": "box", "from": [26, 11, 5], "to": [28, 14, 8], "mat": "carved", "part": "stone"},
+    {"op": "ellipsoid", "centre": [13, 22, 6], "radius": [5, 4, 2], "mat": "stucco", "part": "stone"},
+    {"op": "ellipsoid", "centre": [35, 22, 6], "radius": [5, 4, 2], "mat": "stucco", "part": "stone"},
+    {"op": "ellipsoid", "centre": [13, 22, 4.5], "radius": [2, 2, 1.5], "mat": "carved", "part": "stone"},
+    {"op": "ellipsoid", "centre": [35, 22, 4.5], "radius": [2, 2, 1.5], "mat": "carved", "part": "stone"},
+    {"op": "box", "from": [6, 26, 4], "to": [22, 28, 7], "mat": "carved", "part": "stone"},
+    {"op": "box", "from": [26, 26, 4], "to": [42, 28, 7], "mat": "carved", "part": "stone"},
+    {"op": "box", "from": [22, 16, 3], "to": [26, 26, 6], "mat": "stucco", "part": "stone"},
+    {"op": "box", "from": [21, 16, 4], "to": [27, 18, 7], "mat": "carved", "part": "stone"},
+    {"op": "box", "from": [14, 28, 5], "to": [34, 30, 7], "mat": "carved", "part": "stone"},
+    {"op": "disc", "centre": [1, 18, 12], "radius": 4, "thick": 2, "axis": "x", "mat": "carved", "part": "stone"},
+    {"op": "disc", "centre": [47, 18, 12], "radius": 4, "thick": 2, "axis": "x", "mat": "carved", "part": "stone"},
+    {"op": "box", "from": [12, 30, 8], "to": [36, 34, 16], "mat": "stone", "part": "roof"},
+    {"op": "box", "from": [16, 34, 10], "to": [32, 36, 14], "mat": "stucco", "part": "roof"}
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "name": "threshing_floor",
+  "version": 1,
+  "introduced_by": "windbarrow",
+  "notes": "A threshing floor 15 m by 15 m: a round floor of rammed chalk with a low rubble kerb, a central oak post 3.5 m tall for tethering the oxen that tread the sheaves, two flails leaning on it, a 10 m wattle windscreen on the west side, a straw rick on four staddle stones and two heaps of chaff. Open all round. It carves nothing.",
+  "size": [72, 20, 72],
+  "anchor": [32, 0, 32],
+  "foundation": 2,
+  "tags": ["windbarrow", "farm"],
+  "slots": {
+    "floor": "chalk_white",
+    "rim": "chalk_rubble",
+    "timber": "oak_post",
+    "rope": "rawhide",
+    "hurdle": "stick_wood",
+    "stone": "fieldstone",
+    "straw": "straw_bound"
+  },
+  "ops": [
+    {"op": "cylinder", "base": [32, 0, 32], "radius": 24, "height": 1, "mat": "floor", "part": "floor"},
+    {"op": "cylinder", "base": [32, 1, 32], "radius": 24, "height": 1, "mat": "rim", "part": "wall"},
+    {"op": "cylinder", "base": [32, 1, 32], "radius": 22, "height": 1, "mat": "air"},
+    {"op": "cylinder", "base": [32, 1, 32], "radius": 1.3, "height": 14, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[32, 13, 32], [44, 3, 32]], "radius": 0.7, "mat": "rope", "part": "cloth"},
+    {"op": "box", "from": [6, 1, 12], "to": [7, 9, 52], "mat": "hurdle", "part": "wall"},
+    {
+      "op": "repeat",
+      "count": 5,
+      "step": [0, 0, 10],
+      "ops": [{"op": "cylinder", "base": [6, 1, 12], "radius": 1.0, "height": 12, "mat": "timber", "part": "timber"}]
+    },
+    {"op": "ellipsoid", "centre": [54, 2, 12], "radius": [4, 3, 3], "mat": "straw", "part": "wall"},
+    {"op": "ellipsoid", "centre": [12, 2, 56], "radius": [4, 3, 3], "mat": "straw", "part": "wall"},
+    {"op": "segment", "points": [[34, 10, 33], [40, 1, 38]], "radius": 0.6, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[30, 10, 33], [26, 1, 39]], "radius": 0.6, "mat": "timber", "part": "timber"},
+    {"op": "cylinder", "base": [55, 1, 55], "radius": 1.4, "height": 3, "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [55, 1, 65], "radius": 1.4, "height": 3, "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [65, 1, 55], "radius": 1.4, "height": 3, "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [65, 1, 65], "radius": 1.4, "height": 3, "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [53, 4, 53], "to": [67, 5, 67], "mat": "timber", "part": "timber"},
+    {"op": "ellipsoid", "centre": [60, 8, 60], "radius": [7, 5, 7], "mat": "straw", "part": "wall"}
+  ]
+}

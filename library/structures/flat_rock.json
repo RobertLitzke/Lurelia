@@ -1,13 +1,21 @@
 {
   "name": "flat_rock",
-  "version": 1,
+  "version": 2,
   "introduced_by": "glassfall",
-  "notes": "A low slab of rock.",
+  "notes": "A low slab of rock 5 m by 3.4 m and 0.9 m high with a nearly flat top and rounded edges, low enough to sit on, lichen patches and one crack across the top. Front is -Z; carves nothing.",
   "size": [22, 6, 16],
   "anchor": [11, 0, 8],
   "level": false,
   "decays": false,
   "tags": ["natural"],
-  "slots": {"rock": "lichened_stone"},
-  "ops": [{"op": "ellipsoid", "centre": [11, 2.5, 8], "radius": [10, 3, 7], "mat": "rock"}]
+  "slots": {"rock": "lichened_stone", "lichen": "rock_lichen"},
+  "ops": [
+    {"op": "ellipsoid", "centre": [11, 0.5, 8], "radius": [10, 3, 6.5], "mat": "rock", "part": "rock"},
+    {"op": "ellipsoid", "centre": [14, 0.5, 10], "radius": [6.5, 3, 5], "mat": "rock", "part": "rock"},
+    {"op": "ellipsoid", "centre": [6.5, 0.5, 5.5], "radius": [5, 2.5, 4], "mat": "rock", "part": "rock"},
+    {"op": "box", "from": [0, 3, 0], "to": [22, 6, 16], "mat": "air", "part": "rock"},
+    {"op": "box", "from": [9, 2, 2], "to": [10, 3, 11], "mat": "air", "part": "rock"},
+    {"op": "ellipsoid", "centre": [14, 2.5, 10], "radius": [3, 0.6, 2], "mat": "lichen", "part": "lichen"},
+    {"op": "ellipsoid", "centre": [6, 2.5, 6], "radius": [2.5, 0.6, 1.6], "mat": "lichen", "part": "lichen"}
+  ]
 }

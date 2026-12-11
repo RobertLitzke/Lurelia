@@ -21,7 +21,7 @@ Run and read, don't skim:
 ```bash
 $BIN --world W --validate          # must say "no problems"; also lists every waterfall
 $BIN --world W --gazetteer > gaz.txt
-$BIN --world W --seam seam.png     # only for a world with neighbours
+$BIN --world W --seam seam.png     # only for a world with neighbours; targets in the world-seams skill
 ```
 
 In the gazetteer look for:
@@ -29,7 +29,7 @@ In the gazetteer look for:
 - `road gap to bridge` and routes with `0 segments` (a road that found nothing).
 - town lines: `refused ... steep/shallow` counts far above the built count mean
   the town's ground is wrong for it.
-- `budgets: N of 238 material ids`: within 5 of the limit is a finding.
+- `budgets: N of 4077 material ids`: within 5 of the limit is a finding.
 - every structure in the structure list whose `h` (ground under it) is below
   sea level but whose `base` isn't `sea` or `bed`: a building in the water.
 - `place` events dated after the `town` or `village` that surrounds them: the
@@ -91,7 +91,10 @@ only reads and reports.
 - Fix what is data: biome counts and plants, materials, structure slots,
   chronicle order and positions, models (through `model-rework` for big
   jobs). Never change a library entry another world uses without making a
-  `_v2` or asking.
+  `_v2` or asking. When a shared biome reads wrong in this world, make this
+  world's biome a child of it (`like`, with `add`/`drop` for what differs)
+  before proposing a world-only biome; look under its habitat in
+  `library/CATALOGUE.md` first.
 - What needs engine work, or what the owner's directions rule out, goes in
   the backlog (one row per world, kept current) instead.
 - Re-shoot every place you changed and look again.

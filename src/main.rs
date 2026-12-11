@@ -1,56 +1,43 @@
 //! Voxel adventure engine. Run with no arguments for the game window; see `--help`
 //! for the headless screenshot and benchmark modes.
 
-mod anim;
-mod brain;
+mod active;
 mod camera;
+mod cards;
 mod cli;
-mod combat;
-mod creatures;
 mod editor;
-mod entities;
-mod form;
-mod fx;
 mod game;
 mod games;
-mod inherit;
 mod input;
-mod items;
-mod juice;
 mod launch;
-mod library;
+#[cfg(test)]
+mod layers;
+mod libcheck;
 mod lookpage;
 mod menu;
-mod mesh;
-mod models;
-mod modes;
 mod pad;
-mod pacing;
-mod physics;
-mod platforms;
-mod player;
-mod portals;
-mod race;
+mod playmenu;
 mod racemenu;
-mod render;
-mod ride;
-mod rig;
 mod screenshot;
-mod shooter;
 mod sound;
-mod stream;
+mod thumbs;
 mod tools;
-mod trace;
-mod tune;
-mod util;
-mod variety;
-mod vehicle;
-mod weapon_kit;
-mod world;
-mod world_parts;
-mod worldload;
+mod worldmenu;
+
+// Short names for the shared crates' modules, so `crate::util` still works.
+use lur_base::{pacing, sunpath, trace, util};
+use lur_modes::{cup, juice, modes, race, shooter};
+use lur_play::{anim, brain, combat, creatures, entities, fx, models, physics, platforms, player, portals, ride, rig, vehicle, weapon_kit, world_parts, worldmodels};
+use lur_ui::{form, widgets};
+use lur_voxel_render::render;
+use lur_world::{inherit, library, mesh, noises, stream, variety, world, worldload};
 
 use cli::{parse_args, Args};
+
+/// The system heap, with a private heap for each low-priority thread so a
+/// starved chunk worker never holds a lock the frame loop needs (lur_base/alloc.rs).
+#[global_allocator]
+static ALLOC: lur_base::alloc::Split = lur_base::alloc::Split;
 use game::{Actions, Game};
 use glam::Vec3;
 use input::Action;
@@ -76,6 +63,7 @@ fn main() {
     // (a build, a browser) cannot hold its core for a scheduler quantum and
     // show as a hitch. The sound device's thread is time-critical, above it.
     util::set_thread_priority(util::Priority::AboveNormal);
+    lur_ui::font::set_logo(include_bytes!("../library/logo/lurelia-black-outline.png"));
     let args = parse_args();
     if let Some(w) = &args.world {
         worldload::select(w);
@@ -93,7 +81,10 @@ fn main() {
         std::process::exit(tools::inspect::seam(path));
     }
     if let Some(path) = &args.map {
-        if let Ok(l) = worldload::load(&worldload::selected()) {
+        if world::tiles::is_atlas(&worldload::selected()) {
+            std::process::exit(tools::inspect::atlas_map(&worldload::selected(), path));
+        }
+        if let Ok(l) = crate::launch::load(&worldload::selected()) {
             // VG_MAP_PX sets the image width; the fields are 1 m a cell, so the
             // world's size in metres is full resolution.
             let px = std::env::var("VG_MAP_PX").ok().and_then(|v| v.parse().ok()).unwrap_or(1024);
@@ -119,6 +110,9 @@ fn main() {
     if args.tourney.is_some() {
         tools::tourney::run(&args);
         return;
+    }
+    if args.schematic {
+        std::process::exit(tools::schematic::run(&args));
     }
     if args.profile_gen {
         profile_gen(&args);
@@ -150,6 +144,14 @@ pub(crate) fn new_game(args: &Args) -> Result<Game, String> {
     // The launch screen's choices, or the world's own defaults when a world
     // is opened from the command line.
     let mut chosen = args.launch.clone().unwrap_or_else(|| launch::Chosen::for_world(&worldload::selected()));
+    if let Some(name) = &args.cup {
+        let defs = cup::load_all(&crate::library::data_root());
+        match defs.iter().find(|c| c.name == *name && c.way == cup::Way::Arena).and_then(launch::Chosen::arena_cup) {
+            Some(c) if c.world == worldload::selected() => chosen = c,
+            Some(c) => eprintln!("--cup {name}: its first map is {}; pass --world {}", c.world, c.world),
+            None => eprintln!("--cup {name}: no arena cup of that name with its first map built"),
+        }
+    }
     if let Some(g) = args.mode.as_deref().and_then(games::get) {
         chosen.set_game(g);
     }
@@ -161,6 +163,12 @@ pub(crate) fn new_game(args: &Args) -> Result<Game, String> {
     }
     if args.laps.is_some() {
         chosen.laps = args.laps;
+    }
+    if args.kart.is_some() {
+        chosen.kart = args.kart.clone();
+    }
+    if args.driver.is_some() {
+        chosen.driver = args.driver.clone();
     }
     // A season asked for on the command line is part of the launch, not
     // something done to the world afterwards: the first columns are then
@@ -185,7 +193,11 @@ pub(crate) fn new_game(args: &Args) -> Result<Game, String> {
             _ => juice::Settings::default(),
         },
     };
-    let mut game = Game::new(args.save_dir.clone(), args.view, args.threads, args.fresh || args.headless, chosen, settings)?;
+    // A headless run starts fresh, unless VG_LOAD=1 asks it to read the
+    // --save folder (to test saves, with VG_SAVE: tools/headless.rs).
+    let fresh = args.fresh || (args.headless && std::env::var_os("VG_LOAD").is_none());
+    let mut game = Game::new(args.save_dir.clone(), args.view, args.threads, fresh, chosen, settings)?;
+    game.set_seats(args.seats);
     // The material blocks for this world's materials, painted here on the
     // loading thread rather than in the first frame (render/textures.rs).
     render::textures::prebuild(settings.style == render::Style::Saturated);
@@ -220,6 +232,9 @@ struct Running {
     /// The world being played; None on the title screen and while loading.
     game: Option<Game>,
     hud: Hud,
+    /// Each seat's HUD when the window is split (`--seats`); `hud` then
+    /// holds only what goes over the whole window.
+    seat_huds: Vec<Hud>,
     input: MoveInput,
     actions: Actions,
     /// The mouse buttons as they are held, left and right. `Actions` is a
@@ -300,9 +315,22 @@ struct Running {
     /// The course card picked on the race's first step. Kept apart from the
     /// highlight, which the mouse can move onto the buttons under the row.
     race_pick: usize,
-    /// The player's best times, for the race's course cards: read when
-    /// those screens open.
+    /// Which kart event the race's screens are setting up, and the cup card
+    /// last picked.
+    kart_event: racemenu::Event,
+    cup_pick: usize,
+    /// The player's best times, trophies and best trial laps, for the kart
+    /// cards: read when those screens open.
     race_records: race::records::Records,
+    trophies: race::records::Trophies,
+    trial_bests: racemenu::TrialBests,
+    /// The world cards' pictures on the HUD's thumbnail sheet.
+    thumbs: thumbs::Thumbs,
+    /// The screen changed since it was last drawn (its fade in, cards.rs).
+    screen_fresh: bool,
+    /// The line picked when the screen was last drawn, for the tick a move
+    /// makes.
+    heard_at: usize,
     /// Which world's pictures are behind the menus, if only one world's are
     /// (the launch screen shows the world on the line; the title screen
     /// shows them all).
@@ -346,6 +374,24 @@ enum Screen {
     Settings {
         back: Back,
     },
+    /// PLAY: a card for each way to play (playmenu.rs).
+    Modes {
+        back: Back,
+    },
+    /// The kart events: grand prix, single race, time trial (racemenu.rs).
+    Kart {
+        back: Back,
+    },
+    /// A grid of world cards for a way to play (worldmenu.rs), by its place
+    /// in `playmenu::Way::ALL`; and the page of the world picked on it.
+    Worlds {
+        back: Back,
+        way: u8,
+    },
+    WorldPage {
+        back: Back,
+        way: u8,
+    },
     /// SETTINGS, its JUICE page.
     Juice {
         back: Back,
@@ -386,7 +432,17 @@ impl Screen {
     fn over_world(&self) -> bool {
         match self {
             Screen::Playing | Screen::Paused => true,
-            Screen::Launch { back, .. } | Screen::Race { back, .. } | Screen::Settings { back } | Screen::Juice { back } | Screen::Look { back, .. } | Screen::Edit { back, .. } | Screen::Help { back } => *back != Back::Title,
+            Screen::Launch { back, .. }
+            | Screen::Race { back, .. }
+            | Screen::Modes { back }
+            | Screen::Kart { back }
+            | Screen::Worlds { back, .. }
+            | Screen::WorldPage { back, .. }
+            | Screen::Settings { back }
+            | Screen::Juice { back }
+            | Screen::Look { back, .. }
+            | Screen::Edit { back, .. }
+            | Screen::Help { back } => *back != Back::Title,
             Screen::Title | Screen::Loading => false,
         }
     }
@@ -444,6 +500,11 @@ fn merge(k: &MoveInput, p: &MoveInput) -> MoveInput {
         brake: p.brake,
         pad: p.pad,
     }
+}
+
+/// A way to play by its place in `playmenu::Way::ALL`.
+fn way_of(i: u8) -> playmenu::Way {
+    playmenu::Way::ALL.get(i as usize).copied().unwrap_or(playmenu::Way::Explore)
 }
 
 /// The key that steps along a row of cards: Some(true) for the next card
@@ -522,6 +583,7 @@ impl Running {
         self.grab(s == Screen::Playing);
         if s != self.screen {
             self.menu = Menu::default();
+            self.screen_fresh = true;
         }
         self.screen = s;
     }
@@ -580,6 +642,9 @@ impl Running {
     /// Start loading a world as the launch screen says: the current one is
     /// saved and let go first.
     fn start_load(&mut self, args: &Args, chosen: launch::Chosen, from_args: bool) {
+        if !from_args {
+            self.sound.menu(sound::Chime::Up, 0.5);
+        }
         let name = chosen.world.clone();
         let name = name.as_str();
         if let Some(mut g) = self.game.take() {
@@ -664,7 +729,9 @@ impl Running {
             let l = self.loading.take().unwrap();
             let game = l.game.unwrap();
             if args.bench {
-                self.bench = Some(Bench::new(game.player.pos + Vec3::Y * 2.0, args.bench_route));
+                let mut b = Bench::new(game.player.pos + Vec3::Y * 2.0, args.bench_route);
+                b.prepare(&game);
+                self.bench = Some(b);
             }
             self.game = Some(game);
             self.last = Instant::now();
@@ -707,9 +774,14 @@ impl Running {
         match &self.screen {
             Screen::Title => menu::title_items(&self.prefs),
             Screen::Paused => menu::pause_items(self.in_race()),
-            Screen::Race { step: 0, .. } => racemenu::course_items(self.race_pick),
-            Screen::Race { step: 1, .. } => racemenu::kart_items(),
-            Screen::Race { .. } => racemenu::race_items(&self.prefs.last),
+            Screen::Modes { .. } => playmenu::items(),
+            Screen::Kart { .. } => racemenu::event_items(),
+            Screen::Worlds { way, .. } => worldmenu::items(way_of(*way)),
+            Screen::WorldPage { .. } => worldmenu::page_items(&self.prefs.last),
+            Screen::Race { step: racemenu::STEP_FIRST, .. } => racemenu::first_items(self.kart_event, self.race_pick),
+            Screen::Race { step: racemenu::STEP_DRIVER, .. } => racemenu::driver_items(self.race_pick),
+            Screen::Race { step: racemenu::STEP_KART, .. } => racemenu::kart_items(self.kart_event, self.race_pick),
+            Screen::Race { .. } => racemenu::race_items(&self.prefs.last, self.kart_event),
             Screen::Launch { open: Some(which), .. } => menu::drop_items(&self.prefs.last, *which),
             Screen::Launch { .. } => {
                 let here = self.game.as_ref().map(|_| worldload::selected());
@@ -749,29 +821,109 @@ impl Running {
     fn race_step(&mut self, back: Back, step: u8) {
         self.set_screen(Screen::Race { back, step });
         let l = &self.prefs.last;
-        self.menu.at = match step {
-            0 => racemenu::courses().iter().position(|c| c.world == l.world).unwrap_or(0),
-            1 => racemenu::kart_at(l).unwrap_or(0),
+        self.menu.at = match (step, self.kart_event) {
+            (racemenu::STEP_FIRST, racemenu::Event::Cup) => self.cup_pick.min(racemenu::cups().len().saturating_sub(1)),
+            (racemenu::STEP_FIRST, _) => racemenu::courses().iter().position(|c| c.world == l.world).unwrap_or(0),
+            (racemenu::STEP_DRIVER, _) => racemenu::driver_at(l).unwrap_or(0),
+            (racemenu::STEP_KART, _) => racemenu::kart_at(l).unwrap_or(0),
             // GO, so Enter races what the lines already say.
-            _ => racemenu::race_items(l).iter().position(|i| i.choice == Choice::Start).unwrap_or(0),
+            _ => racemenu::race_items(l, self.kart_event).iter().position(|i| i.choice == Choice::Start).unwrap_or(0),
         };
-        if step == 0 {
+        // On a step of cards, the card the buttons under it act on.
+        if step < racemenu::STEP_OPTIONS {
             self.race_pick = self.menu.at;
         }
     }
 
-    /// Onto the race's step `step`, from a click on its name; the kart step
-    /// is passed over where the course isn't raced in karts.
+    /// Onto the race's step `step`, from a click on its name. The steps
+    /// ahead can't be skipped to, so every kart race goes through the
+    /// driver and the kart; the two are passed over where the course isn't
+    /// raced in karts.
     fn race_tab(&mut self, back: Back, step: u8) {
-        let step = if step == 1 && racemenu::kart_at(&self.prefs.last).is_none() { 2 } else { step };
+        let Screen::Race { step: now, .. } = self.screen else { return };
+        if step > now + 1 {
+            return;
+        }
+        if step > now {
+            // On, as the step's own button goes on from what it picked.
+            let c = match now {
+                racemenu::STEP_FIRST if self.kart_event == racemenu::Event::Cup => Choice::CupPick(self.race_pick as u8),
+                racemenu::STEP_FIRST => Choice::RaceCourse(self.race_pick as u8),
+                racemenu::STEP_DRIVER => Choice::RaceDriver(self.race_pick as u8),
+                _ => Choice::RaceMore,
+            };
+            return self.race_choice(back, c);
+        }
+        let karts = racemenu::kart_at(&self.prefs.last).is_some();
+        let step = if !karts && (step == racemenu::STEP_DRIVER || step == racemenu::STEP_KART) { racemenu::STEP_FIRST } else { step };
         self.race_step(back, step);
+    }
+
+    /// The step after the first: the driver, or the options where the
+    /// course isn't raced in karts.
+    fn after_first(&self) -> u8 {
+        if racemenu::kart_at(&self.prefs.last).is_some() {
+            racemenu::STEP_DRIVER
+        } else {
+            racemenu::STEP_OPTIONS
+        }
+    }
+
+    /// The kart screens' choices that move between their steps.
+    fn race_choice(&mut self, back: Back, c: Choice) {
+        match c {
+            Choice::CupPick(i) => {
+                let Some(first) = racemenu::cups().get(i as usize).and_then(|c| c.built().first().copied()) else {
+                    return;
+                };
+                self.cup_pick = i as usize;
+                racemenu::set_course(&mut self.prefs.last, &first.world, racemenu::Event::Cup);
+                let to = self.after_first();
+                self.race_step(back, to);
+            }
+            Choice::RaceCourse(i) => {
+                if let Some(c) = racemenu::courses().get(i as usize) {
+                    racemenu::set_course(&mut self.prefs.last, &c.world, self.kart_event);
+                    let to = self.after_first();
+                    self.race_step(back, to);
+                }
+            }
+            Choice::RaceDriver(i) => {
+                racemenu::set_pick(&mut self.prefs.last, "driver", i as usize);
+                self.race_step(back, racemenu::STEP_KART);
+            }
+            Choice::RaceMore => {
+                // The kart under the highlight goes with you to the options.
+                if let Screen::Race { step: racemenu::STEP_KART, .. } = self.screen {
+                    racemenu::set_pick(&mut self.prefs.last, "kart", self.race_pick);
+                }
+                self.race_step(back, racemenu::STEP_OPTIONS);
+            }
+            _ => {}
+        }
+    }
+
+    /// Onto the kart events, the one last chosen picked.
+    fn open_kart(&mut self, back: Back) {
+        self.set_screen(Screen::Kart { back });
+        self.menu.at = racemenu::Event::ALL.iter().position(|e| *e == self.kart_event).unwrap_or(0);
     }
 
     fn back_from(&self) -> Back {
         match &self.screen {
             Screen::Title => Back::Title,
             Screen::Playing => Back::Playing,
-            Screen::Launch { back, .. } | Screen::Race { back, .. } | Screen::Settings { back } | Screen::Juice { back } | Screen::Look { back, .. } | Screen::Edit { back, .. } | Screen::Help { back } => *back,
+            Screen::Launch { back, .. }
+            | Screen::Race { back, .. }
+            | Screen::Modes { back }
+            | Screen::Kart { back }
+            | Screen::Worlds { back, .. }
+            | Screen::WorldPage { back, .. }
+            | Screen::Settings { back }
+            | Screen::Juice { back }
+            | Screen::Look { back, .. }
+            | Screen::Edit { back, .. }
+            | Screen::Help { back } => *back,
             _ => Back::Paused,
         }
     }
@@ -787,6 +939,9 @@ impl Running {
     }
 
     fn go_back(&mut self) {
+        if !matches!(self.screen, Screen::Paused | Screen::Playing | Screen::Title) {
+            self.sound.menu(sound::Chime::Down, 0.3);
+        }
         // Closing the EDIT page drops the entry as it stands, so edits that
         // were never written are gone. Say so once and wait for a second
         // press: the page used to shut on the first Esc and take an
@@ -822,11 +977,42 @@ impl Running {
                 return;
             }
             // The race's steps back out one at a time, each onto what was
-            // picked on it.
-            Screen::Race { back, step } if *step > 0 => {
+            // picked on it, and the first onto the events.
+            Screen::Race { back, step } if *step > racemenu::STEP_FIRST => {
                 let (back, step) = (*back, *step);
-                let to = if step == 2 && racemenu::kart_at(&self.prefs.last).is_some() { 1 } else { 0 };
+                let to = if racemenu::kart_at(&self.prefs.last).is_some() { step - 1 } else { racemenu::STEP_FIRST };
                 self.race_step(back, to);
+                return;
+            }
+            Screen::Race { back, .. } => {
+                let back = *back;
+                self.open_kart(back);
+                return;
+            }
+            // A world's page closes onto its card, the grid onto PLAY.
+            Screen::WorldPage { back, way } => {
+                let (back, way) = (*back, *way);
+                let at = worldmenu::card_of(way_of(way), &self.prefs.last.world);
+                self.set_screen(Screen::Worlds { back, way });
+                self.menu.at = at;
+                self.grid_reveal();
+                return;
+            }
+            Screen::Worlds { back, way } => {
+                let (back, way) = (*back, *way);
+                self.set_screen(Screen::Modes { back });
+                self.menu.at = way as usize;
+                return;
+            }
+            // The events and the full launch screen close onto PLAY, from
+            // the title.
+            Screen::Kart { back } | Screen::Launch { back, open: None } if *back == Back::Title => {
+                let (back, at) = match self.screen {
+                    Screen::Kart { back } => (back, playmenu::Way::ALL.iter().position(|w| *w == playmenu::Way::Kart).unwrap_or(0)),
+                    _ => (Back::Title, playmenu::Way::ALL.len()),
+                };
+                self.set_screen(Screen::Modes { back });
+                self.menu.at = at;
                 return;
             }
             // The picker closes onto the line it was opened from; a group of
@@ -1009,10 +1195,16 @@ impl Running {
     /// `dir` is -1 or +1 to step a value, and 0 to open or do the line.
     fn choose(&mut self, args: &Args, c: Choice, dir: i32) {
         let back = self.back_from();
+        // Stepping a value ticks; choosing a line clicks.
+        if dir == 0 {
+            self.sound.menu(sound::Chime::Snick, 0.55);
+        } else {
+            self.sound.menu(sound::Chime::Tick, 0.3);
+        }
         match c {
             Choice::Continue => {
-                if !worldload::available().contains(&self.prefs.last.world) {
-                    self.prefs.last.world = worldload::DEFAULT_WORLD.to_string();
+                if !crate::launch::available().contains(&self.prefs.last.world) {
+                    self.prefs.last.world = crate::launch::default_world();
                 }
                 let chosen = self.prefs.last.resolve();
                 self.start_load(args, chosen, false);
@@ -1022,6 +1214,19 @@ impl Running {
                 self.prefs.last.settle();
                 self.set_screen(Screen::Launch { back, open: None })
             }
+            Choice::Play => self.set_screen(Screen::Modes { back }),
+            Choice::PlayMode(i) => match playmenu::Way::ALL.get(i as usize) {
+                Some(playmenu::Way::Kart) => self.choose(args, Choice::RaceSetup, 0),
+                // The worlds to explore, to cross with zombies and to fight
+                // in, as cards.
+                Some(way @ (playmenu::Way::Explore | playmenu::Way::Zombies | playmenu::Way::Arena)) => {
+                    let at = worldmenu::card_of(*way, &self.prefs.last.world);
+                    self.set_screen(Screen::Worlds { back, way: i });
+                    self.menu.at = at;
+                    self.grid_reveal();
+                }
+                None => {}
+            },
             // A click or Enter opens the list; the arrow keys still step the
             // value without it, which is quicker once you know the worlds.
             Choice::LaunchWorld | Choice::LaunchMode => {
@@ -1045,39 +1250,53 @@ impl Running {
                 }
             }
             Choice::LaunchReset => self.prefs.last.reset(),
+            Choice::PageGame => worldmenu::step_game(&mut self.prefs.last, dir),
+            Choice::ArenaCup(i) => {
+                let Some(def) = worldmenu::cups(playmenu::Way::Arena).get(i as usize) else { return };
+                if let Some(chosen) = crate::launch::Chosen::arena_cup(def) {
+                    self.start_load(args, chosen, false);
+                }
+            }
+            Choice::WorldCard(i) => {
+                let Screen::Worlds { back, way } = self.screen else { return };
+                let w = way_of(way);
+                let Some(world) = worldmenu::worlds(w).get(i as usize).cloned() else { return };
+                let game = worldmenu::game_for(w, &world, &self.prefs.last.game);
+                self.prefs.last.set_world(&world);
+                self.prefs.last.set_game(&game);
+                self.set_screen(Screen::WorldPage { back, way });
+                // GO, so Enter plays it as the lines already say.
+                self.menu.at = worldmenu::page_items(&self.prefs.last).iter().position(|i| i.choice == Choice::Start).unwrap_or(0);
+            }
             Choice::RaceSetup => {
                 self.race_records = race::records::Records::load(&args.save_dir);
-                if !racemenu::courses().iter().any(|c| c.world == self.prefs.last.world) {
-                    if let Some(c) = racemenu::courses().first() {
-                        self.prefs.last.set_world(&c.world);
-                    }
+                self.trophies = race::records::Trophies::load(&args.save_dir);
+                self.trial_bests = racemenu::TrialBests::load(&args.save_dir);
+                self.open_kart(back);
+            }
+            Choice::KartEvent(i) => {
+                let Some(&e) = racemenu::Event::ALL.get(i as usize) else { return };
+                self.kart_event = e;
+                if e != racemenu::Event::Cup {
+                    let world = match racemenu::courses().iter().find(|c| c.world == self.prefs.last.world).or_else(|| racemenu::courses().first()) {
+                        Some(c) => c.world.clone(),
+                        None => return,
+                    };
+                    racemenu::set_course(&mut self.prefs.last, &world, e);
                 }
-                self.prefs.last.set_game(racemenu::GAME);
                 self.race_step(back, 0);
             }
-            Choice::RaceCourse(i) => {
-                if let Some(c) = racemenu::courses().get(i as usize) {
-                    racemenu::set_course(&mut self.prefs.last, &c.world);
-                    self.choose(args, Choice::Start, 0);
-                }
-            }
-            Choice::RaceOptions(i) => {
-                if let Some(c) = racemenu::courses().get(i as usize) {
-                    racemenu::set_course(&mut self.prefs.last, &c.world);
-                    self.race_tab(back, 1);
-                }
-            }
+            Choice::CupPick(_) | Choice::RaceCourse(_) | Choice::RaceDriver(_) | Choice::RaceMore => self.race_choice(back, c),
             Choice::RaceShift(right) => {
-                let n = racemenu::courses().len();
+                let Screen::Race { step, .. } = self.screen else { return };
+                let n = racemenu::card_count(self.kart_event, step);
                 self.race_pick = if right { (self.race_pick + 1).min(n.saturating_sub(1)) } else { self.race_pick.saturating_sub(1) };
                 self.menu.at = self.race_pick;
             }
+            // The last pick before the race: the kart, and away.
             Choice::RaceKart(i) => {
-                let opts = launch::options(&self.prefs.last.world, self.prefs.last.def());
-                if let (Some(o), Some((_, title))) = (opts.iter().find(|o| o.id == "kart"), launch::KARTS.get(i as usize)) {
-                    self.prefs.last.set(o, title);
-                }
-                self.race_step(back, 2);
+                racemenu::set_pick(&mut self.prefs.last, "kart", i as usize);
+                self.choose(args, Choice::Start, 0);
             }
             Choice::RaceRestart => {
                 self.restart_race();
@@ -1101,6 +1320,12 @@ impl Running {
                 let opts = launch::options(&self.prefs.last.world, self.prefs.last.def());
                 if let Some(o) = opts.get(i as usize) {
                     self.prefs.last.step(o, dir);
+                }
+            }
+            // A cup goes from its first course, whatever the lines say.
+            Choice::Start if self.kart_event == racemenu::Event::Cup && matches!(self.screen, Screen::Race { .. }) => {
+                if let Some(chosen) = racemenu::cups().get(self.cup_pick).and_then(|c| racemenu::cup_chosen(&self.prefs.last, c)) {
+                    self.start_load(args, chosen, false);
                 }
             }
             Choice::Start => {
@@ -1149,6 +1374,15 @@ impl Running {
                 let style = self.style_now();
                 let (look, grade) = self.renderer.look_and_grade_mut(style);
                 lookpage::step_knob(look, grade, i, if dir == 0 { 1 } else { dir });
+            }
+            Choice::Exp(i) => {
+                let remesh = render::exp::DEFS.get(i as usize).is_some_and(|d| d.remesh);
+                if lookpage::step_exp(i, if dir == 0 { 1 } else { dir }) && remesh {
+                    if let Some(g) = self.game.as_mut() {
+                        let p = g.player.pos;
+                        g.streamer.regen_all(p);
+                    }
+                }
             }
             Choice::Stop(code) => {
                 let style = self.style_now();
@@ -1245,8 +1479,8 @@ impl Running {
                         });
                     }
                 } else {
-                    if !worldload::available().contains(&self.prefs.last.world) {
-                        self.prefs.last.world = worldload::DEFAULT_WORLD.to_string();
+                    if !crate::launch::available().contains(&self.prefs.last.world) {
+                        self.prefs.last.world = crate::launch::default_world();
                     }
                     // Always as a world to walk, whatever was last played:
                     // the page opened in the middle of a deathmatch, with
@@ -1420,6 +1654,30 @@ impl Running {
         }
     }
 
+    /// Turn the world grid to the page with the picked card.
+    fn grid_reveal(&mut self) {
+        let g = worldmenu::grid(self.config.width as f32, self.config.height as f32);
+        let n = self.items().len();
+        worldmenu::reveal(&mut self.menu, n, &g);
+    }
+
+    /// What the menu's scroll counts: the world grid scrolls by rows, every
+    /// other list by lines.
+    fn scroll_len(&self) -> usize {
+        let n = self.items().len();
+        match self.screen {
+            Screen::Worlds { .. } => worldmenu::row_count(n, &worldmenu::grid(self.config.width as f32, self.config.height as f32)),
+            _ => n,
+        }
+    }
+
+    /// Is the mouse on the scrollbar's track (a little wider than drawn)?
+    fn on_track(&self) -> bool {
+        let (x, y) = self.cursor;
+        let t = self.menu.track;
+        t[3] > 0.0 && x >= t[0] - 4.0 && x < t[0] + t[2] + 4.0 && y >= t[1] && y < t[1] + t[3]
+    }
+
     /// Keep the EDIT page's highlight inside its scrolling body.
     fn edit_reveal(&mut self) {
         let at = self.menu.at;
@@ -1480,22 +1738,37 @@ impl Running {
         let items = self.items();
         let n = items.len();
         let at = self.menu.at.min(n.saturating_sub(1));
-        // The course cards: the arrows move the pick along the row (not onto
-        // the buttons under it), and Tab goes on to the kart and options.
-        if matches!(self.screen, Screen::Race { step: 0, .. }) {
-            let cards = racemenu::courses().len();
-            if let Some(right) = row_step(code) {
-                self.menu.at = self.race_pick.min(cards.saturating_sub(1));
-                self.menu.nav(cards, right);
-                self.race_pick = self.menu.at;
-                return;
-            }
-            if code == KeyCode::Tab {
-                return self.choose(args, Choice::RaceOptions(self.race_pick as u8), 0);
+        // The kart screens' rows of cards (courses or cups, drivers, karts):
+        // the arrows move the pick along the row (not onto the buttons under
+        // it). Tab goes on, from the karts to the options.
+        if let Screen::Race { step, back } = self.screen {
+            if step < racemenu::STEP_OPTIONS {
+                let cards = racemenu::card_count(self.kart_event, step);
+                if let Some(right) = row_step(code) {
+                    self.menu.at = self.race_pick.min(cards.saturating_sub(1));
+                    self.menu.nav(cards, right);
+                    self.race_pick = self.menu.at;
+                    if step == racemenu::STEP_FIRST && self.kart_event == racemenu::Event::Cup {
+                        self.cup_pick = self.race_pick;
+                    }
+                    return;
+                }
+                if code == KeyCode::Tab {
+                    return self.race_tab(back, step + 1);
+                }
             }
         }
-        // The kart cards stand in a row: left and right move along it.
-        if matches!(self.screen, Screen::Race { step: 1, .. }) {
+        // The world grid: left and right along a row, up and down a column,
+        // a page at a time.
+        if let Screen::Worlds { .. } = self.screen {
+            let g = worldmenu::grid(self.config.width as f32, self.config.height as f32);
+            if worldmenu::step(&mut self.menu, n, &g, code) {
+                return;
+            }
+        }
+        // The ways to play and the kart events stand in a row: every
+        // direction moves along it (PLAY's on to the button after it).
+        if matches!(self.screen, Screen::Modes { .. } | Screen::Kart { .. }) {
             if let Some(right) = row_step(code) {
                 return self.menu.nav(n, right);
             }
@@ -1528,10 +1801,12 @@ impl Running {
                         it.choice,
                         Choice::Set(_)
                             | Choice::Knob(_)
+                            | Choice::Exp(_)
                             | Choice::Stop(_)
                             | Choice::Pick(_)
                             | Choice::LaunchWorld
                             | Choice::LaunchMode
+                            | Choice::PageGame
                             | Choice::LaunchOpt(_)
                             | Choice::EditKnob(_)
                             | Choice::EditKind
@@ -1583,10 +1858,12 @@ impl Running {
                 it.choice,
                 Choice::Set(_)
                     | Choice::Knob(_)
+                    | Choice::Exp(_)
                     | Choice::Stop(_)
                     | Choice::Pick(_)
                     | Choice::LaunchWorld
                     | Choice::LaunchMode
+                    | Choice::PageGame
                     | Choice::LaunchOpt(_)
                     | Choice::EditKnob(_)
                     | Choice::EditKind
@@ -1607,7 +1884,7 @@ impl Running {
                 -1
             } else if arrow > 0 {
                 1
-            } else if matches!(it.choice, Choice::Set(_) | Choice::Knob(_) | Choice::Pick(_) | Choice::LaunchOpt(_) | Choice::EditKnob(_)) {
+            } else if matches!(it.choice, Choice::Set(_) | Choice::Knob(_) | Choice::Exp(_) | Choice::Pick(_) | Choice::LaunchOpt(_) | Choice::EditKnob(_)) {
                 1
             } else {
                 0
@@ -1814,9 +2091,10 @@ impl Running {
             return;
         }
         // A dev key: start a display (creatures/display) on the creature
-        // under the crosshair, the next of its kinds each press.
+        // under the crosshair, the next of its kinds each press. Only with
+        // the animal debug view on (backquote), so play never sets one off.
         if down && code == KeyCode::F10 && matches!(self.screen, Screen::Playing) {
-            if let Some(g) = self.game.as_mut() {
+            if let Some(g) = self.game.as_mut().filter(|g| g.eco.on) {
                 g.force_display();
             }
             return;
@@ -1847,10 +2125,15 @@ impl Running {
         // The vehicle tuning panel, open with the stats while driving.
         if down {
             if let Some(g) = self.game.as_mut().filter(|g| g.settings.show_stats) {
-                if g.ride.tune_key(code) {
+                if input::tune_key(code).is_some_and(|k| g.ride.tune_key(k)) {
                     return;
                 }
             }
+        }
+        // Backspace in a time trial: straight back to the line.
+        if down && code == KeyCode::Backspace && self.game.as_mut().and_then(|g| g.activity.as_mut()).and_then(|a| a.race_mut()).is_some_and(|r| r.trial()) {
+            self.restart_race();
+            return;
         }
         // Enter is not a binding: it is "go on" wherever something is
         // waiting, which today means playing another match (shooter/round.rs).
@@ -1938,6 +2221,7 @@ impl Running {
             }
             Action::Stats => g.settings.show_stats = !g.settings.show_stats,
             Action::Minimap => g.settings.minimap = !g.settings.minimap,
+            Action::WorldMap => g.map_toggle(),
             Action::Juice => g.toggle_juice(),
             Action::Look => self.set_screen(Screen::Look {
                 page: 0,
@@ -2087,17 +2371,45 @@ impl Running {
         let t = self.now();
         let items = self.items();
         let over_world = self.screen.over_world();
+        let fresh = std::mem::take(&mut self.screen_fresh);
+        cards::begin(t, fresh);
+        // A move to another line ticks, by key or under the mouse.
+        if !fresh && self.menu.at != self.heard_at && !matches!(self.screen, Screen::Playing | Screen::Loading) {
+            self.sound.menu(sound::Chime::Tick, 0.25);
+        }
+        self.heard_at = self.menu.at;
+        // The screens under PLAY move (cards.rs): the card screens fade in
+        // and lift the picked card, the list screens among them only fade
+        // in, and every other screen lets a calm shade left from one of
+        // them fade out.
+        let cardy = matches!(self.screen, Screen::Modes { .. } | Screen::Kart { .. } | Screen::Worlds { .. } | Screen::Race { step: 0..=2, .. });
+        let listy = matches!(self.screen, Screen::WorldPage { .. } | Screen::Race { .. } | Screen::Launch { .. });
         if !over_world && self.screen != Screen::Loading {
             // The launch screen shows the world on the line, the way the
             // loading screen does; everywhere else shows them all.
             let world = match self.screen {
-                Screen::Launch { .. } | Screen::Race { .. } => Some(self.prefs.last.world.clone()),
+                Screen::Launch { .. } | Screen::Race { .. } | Screen::WorldPage { .. } => Some(self.prefs.last.world.clone()),
                 _ => None,
             };
             self.show_pictures(world.as_deref(), t);
             self.slides.update(&self.renderer, t);
             self.slides.draw(&mut self.hud, w, h, t);
         }
+        match self.screen {
+            Screen::Playing => cards::calm_off(),
+            Screen::Loading => {}
+            _ if !cardy => cards::shade_out(&mut self.hud, w, h),
+            _ => {}
+        }
+        let start = self.hud.items.len();
+        self.draw_menus(&items, over_world, t, w, h);
+        if cardy || listy {
+            cards::finish(&mut self.hud, &self.menu, start, cardy, menu::unit(w, h));
+        }
+    }
+
+    /// `draw_screen`'s part for each screen.
+    fn draw_menus(&mut self, items: &[menu::Item], over_world: bool, t: f32, w: f32, h: f32) {
         let s = menu::scale(h);
         let place = if over_world { Place::Centre } else { Place::Left };
         match &self.screen {
@@ -2128,28 +2440,89 @@ impl Running {
                     g.build_tune(&mut self.hud, w, h, true);
                 }
             }
+            Screen::Modes { .. } => playmenu::draw(&mut self.hud, &mut self.menu, w, h),
+            Screen::Worlds { way, .. } => {
+                let way = way_of(*way);
+                self.thumbs.want(&worldmenu::worlds(way));
+                self.thumbs.update(&self.renderer);
+                worldmenu::draw_grid(&mut self.hud, &mut self.menu, way, &self.thumbs, &self.trophies, w, h)
+            }
+            Screen::WorldPage { way, .. } => {
+                let way = way_of(*way);
+                self.thumbs.want(&worldmenu::worlds(way));
+                self.thumbs.update(&self.renderer);
+                worldmenu::draw_page(&mut self.hud, &mut self.menu, &self.prefs.last, way, &self.thumbs, w, h)
+            }
+            Screen::Kart { .. } => racemenu::draw_events(&mut self.hud, &mut self.menu, &self.trophies, &self.race_records, &self.trial_bests, w, h),
             Screen::Race { step, .. } => match *step {
                 0 => {
                     // The card under the mouse is the one picked; the
                     // buttons and arrows past the cards leave the pick be.
-                    let cards = racemenu::courses().len();
+                    let event = self.kart_event;
+                    let cards = racemenu::first_count(event);
                     if self.menu.at < cards {
                         self.race_pick = self.menu.at;
+                        if event == racemenu::Event::Cup {
+                            self.cup_pick = self.race_pick;
+                        }
                     }
-                    // What RACE starts: the picked course with what was last
-                    // chosen for it.
+                    // What the first button starts: the picked cup or course
+                    // with what was last chosen for it.
                     let mut l = self.prefs.last.clone();
-                    if let Some(c) = racemenu::courses().get(self.race_pick) {
-                        racemenu::set_course(&mut l, &c.world);
-                    }
+                    let summary = match event {
+                        racemenu::Event::Cup => racemenu::cups().get(self.race_pick).map(|c| racemenu::cup_summary(&l, c)).unwrap_or_default(),
+                        _ => {
+                            if let Some(c) = racemenu::courses().get(self.race_pick) {
+                                racemenu::set_course(&mut l, &c.world, event);
+                            }
+                            racemenu::summary(&l)
+                        }
+                    };
                     let laps = launch::options(&l.world, l.def()).iter().find(|o| o.id == "laps").and_then(|o| l.value(o).parse().ok());
-                    let summary = racemenu::summary(&l);
-                    racemenu::draw_courses(&mut self.hud, &mut self.menu, &self.race_records, laps, self.race_pick, &summary, w, h)
+                    racemenu::draw_first(
+                        &mut self.hud,
+                        &mut self.menu,
+                        event,
+                        &self.race_records,
+                        &self.trophies,
+                        &self.trial_bests,
+                        laps,
+                        self.race_pick,
+                        &summary,
+                        w,
+                        h,
+                    )
                 }
-                1 => racemenu::draw_karts(&mut self.hud, &mut self.menu, w, h),
+                racemenu::STEP_DRIVER | racemenu::STEP_KART => {
+                    // The card under the mouse is the one the buttons act on.
+                    if self.menu.at < racemenu::card_count(self.kart_event, *step) {
+                        self.race_pick = self.menu.at;
+                    }
+                    self.thumbs.want_files(&racemenu::step_pictures(*step, racemenu::driver_build(&self.prefs.last)));
+                    self.thumbs.update(&self.renderer);
+                    if *step == racemenu::STEP_DRIVER {
+                        racemenu::draw_drivers(&mut self.hud, &mut self.menu, self.kart_event, &self.thumbs, w, h)
+                    } else {
+                        racemenu::draw_karts(&mut self.hud, &mut self.menu, self.kart_event, &self.prefs.last, &self.thumbs, w, h)
+                    }
+                }
                 _ => {
-                    let pic = self.track_picture();
-                    racemenu::draw_race(&mut self.hud, &mut self.menu, &self.prefs.last, &self.race_records, pic, w, h)
+                    let event = self.kart_event;
+                    let pic = event != racemenu::Event::Cup && self.track_picture();
+                    let cup = racemenu::cups().get(self.cup_pick);
+                    racemenu::draw_race(
+                        &mut self.hud,
+                        &mut self.menu,
+                        &self.prefs.last,
+                        event,
+                        cup,
+                        &self.race_records,
+                        &self.trophies,
+                        &self.trial_bests,
+                        pic,
+                        w,
+                        h,
+                    )
                 }
             },
             Screen::Launch { open, .. } => {
@@ -2272,11 +2645,12 @@ impl Running {
         // The ecology map frees the mouse while it is open, and the view takes
         // it back when it closes.
         if self.screen == Screen::Playing {
-            let free = self.game.as_ref().is_some_and(|g| g.eco.map);
+            let free = self.game.as_ref().is_some_and(|g| g.eco.map || g.world_map.open);
             if free != self.map_free {
                 self.map_free = free;
                 if let (true, Some(g)) = (free, self.game.as_mut()) {
                     g.eco.cursor = Some(self.cursor);
+                    g.world_map.cursor = Some(self.cursor);
                 }
                 self.grab(!free);
             } else if free && self.grabbed {
@@ -2301,8 +2675,10 @@ impl Running {
         let (w, h) = (self.config.width, self.config.height);
         let in_world = self.game.is_some() && self.screen.over_world();
         self.hud.clear();
-        // A cup's next course, asked for on the results (race/cup.rs).
+        // A cup's next course, asked for on the results (race/cup.rs), or
+        // the cups again after its podium.
         let mut next_cup = None;
+        let mut leave_cup = None;
         if in_world {
             let g = self.game.as_mut().unwrap();
             if let Some(b) = &mut self.bench {
@@ -2345,8 +2721,12 @@ impl Running {
                 let tr = trace::start();
                 g.tick(dt, &input, &mut self.actions);
                 trace::end("tick", tr);
-                if let Some(cup) = g.activity.as_mut().and_then(|a| a.race_mut()).and_then(|r| r.take_next()) {
+                if let Some(cup) = g.activity.as_mut().and_then(|a| a.take_next_cup()) {
                     next_cup = Some((g.launch.clone(), cup));
+                }
+                // Enter on a finished cup's final table: back to the cups.
+                if g.activity.as_mut().is_some_and(|a| a.take_leave_cup()) {
+                    leave_cup = Some(g.launch.mode);
                 }
                 // A setting the tick changed (V in a car) is in the prefs
                 // before a menu can copy the prefs over the game's.
@@ -2362,7 +2742,18 @@ impl Running {
             let tr = trace::start();
             upload_models(&mut self.renderer, g);
             trace::end("models", tr);
-            if self.screen == Screen::Playing {
+            if g.seats() > 1 {
+                // A HUD for each seat, sized to its view; the whole
+                // window's is left for the menus.
+                let views = g.seat_views(w, h);
+                self.seat_huds.resize_with(views.len(), Hud::default);
+                for (i, r) in views.iter().enumerate() {
+                    g.swap_seat(i);
+                    g.build_hud(&mut self.seat_huds[i], r[2] as f32, r[3] as f32);
+                    g.swap_seat(i);
+                }
+                self.hud.clear();
+            } else if self.screen == Screen::Playing {
                 let tr = trace::start();
                 g.build_hud(&mut self.hud, w as f32, h as f32);
                 trace::end("hud", tr);
@@ -2373,11 +2764,23 @@ impl Running {
                 self.track_pic = None;
             }
         }
-        if let Some((mut chosen, cup)) = next_cup {
-            chosen.world = cup.courses[cup.at].clone();
-            chosen.cup = Some(cup);
+        if let Some((chosen, cup)) = next_cup {
+            let chosen = chosen.at_cup_stop(cup);
             self.start_load(args, chosen, false);
             return;
+        }
+        if leave_cup.is_some_and(|m| m != crate::launch::Mode::Race) {
+            // An arena cup goes back to the arena's cards, where it began.
+            self.trophies = race::records::Trophies::load(&args.save_dir);
+            let i = playmenu::Way::ALL.iter().position(|w| *w == playmenu::Way::Arena).unwrap_or(0) as u8;
+            self.set_screen(Screen::Worlds { back: Back::Paused, way: i });
+            self.menu.at = 0;
+            self.grid_reveal();
+        } else if leave_cup.is_some() {
+            self.race_records = race::records::Records::load(&args.save_dir);
+            self.trophies = race::records::Trophies::load(&args.save_dir);
+            self.kart_event = racemenu::Event::Cup;
+            self.race_step(Back::Paused, 0);
         }
         if matches!(self.screen, Screen::Edit { .. }) {
             self.edit_tick(dt);
@@ -2411,6 +2814,23 @@ impl Running {
         });
         let tr = trace::start();
         match (&mut self.game, in_world) {
+            (Some(g), true) if g.seats() > 1 => {
+                // Split: each seat's view drawn into its part of the window
+                // with its own HUD, then the menus over them all.
+                let mut first = None;
+                for (i, r) in g.seat_views(w, h).into_iter().enumerate() {
+                    g.swap_seat(i);
+                    let aspect = r[2] as f32 / r[3].max(1) as f32;
+                    g.prepare_frame(aspect);
+                    let params = g.frame_params(aspect);
+                    let stats = self.renderer.render_view(i, r, &g.streamer, &params, &self.seat_huds[i], &view);
+                    first.get_or_insert(stats);
+                    g.swap_seat(i);
+                }
+                self.renderer.render_ui_over(&self.hud, &view);
+                g.last_render = first.unwrap_or_default();
+                self.writing.append(&mut g.files);
+            }
             (Some(g), true) => {
                 let aspect = w as f32 / h.max(1) as f32;
                 g.prepare_frame(aspect);
@@ -2520,7 +2940,10 @@ impl Running {
             let mut y = h * 0.18;
             let ink = [0.92, 0.95, 1.0, 0.95];
             let head = if self.sound.playing() {
-                format!("SOUND {} AT {} HZ", self.sound.device.to_uppercase(), self.sound.rate)
+                {
+                    let (name, rate) = self.sound.device();
+                    format!("SOUND {} AT {rate} HZ", name.to_uppercase())
+                }
             } else {
                 "SOUND OFF".to_string()
             };
@@ -2544,15 +2967,17 @@ pub(crate) fn upload_models(renderer: &mut Renderer, game: &mut Game) {
         return;
     }
     game.models_dirty = false;
-    renderer.set_models(&game.models, &game.palette);
+    renderer.set_models(game.models.iter().map(|m| m.meshes()), &game.palette);
 }
 
 /// Hand the renderer everything it needs from the loaded world: heightmap,
 /// size, sea level, mist, models and their palette.
 pub(crate) fn show_world(renderer: &mut Renderer, game: &Game) {
     let gen = game.generator();
-    let heights = gen.height_grid(render::HEIGHTS_N as usize);
-    let shore = gen.world.as_ref().map_or_else(Vec::new, |w| world::surf::shore_texels(&w.f, render::HEIGHTS_N as usize));
+    // The maps keep one world's texel size over an atlas (`map_side`).
+    let side = |base: u32| render::map_side(base, gen.spec.size_m) as usize;
+    let heights = gen.height_grid(side(render::HEIGHTS_N));
+    let shore = gen.shore_grid(side(render::HEIGHTS_N));
     renderer.set_world(&heights, &shore, gen.spec.size_m, gen.spec.sea_level_m);
     if let Some(w) = gen.world.as_ref().filter(|w| w.f.tide.on()) {
         renderer.set_tide(w.f.tide.range);
@@ -2562,31 +2987,63 @@ pub(crate) fn show_world(renderer: &mut Renderer, game: &Game) {
             renderer.set_surf(s.uniform(), w.f.shore.uniform());
         }
     }
-    renderer.set_mist(&gen.mist_grid(256), 256, gen.water_grid(256));
-    let lush = gen.world.as_ref().and_then(|w| w.site.as_ref().filter(|_| world::site::lush_on()).map(|s| s.lush_grid(w.f.size, render::SITE_N as usize)));
-    renderer.set_site(lush.as_deref(), render::SITE_N as usize);
+    let mist_n = side(render::MIST_N);
+    renderer.set_mist(&gen.mist_grid(mist_n), mist_n, gen.water_grid(mist_n));
+    let lush = gen.lush_grid(side(render::SITE_N)).filter(|_| world::site::lush_on());
+    renderer.set_site(lush.as_deref(), side(render::SITE_N));
     renderer.set_underwater(gen.world.as_ref().map(|w| w.def.underwater).unwrap_or_default());
-    if let Some(w) = gen.world.as_ref() {
-        let (water, sheets, spots) = world::rivers::buffers(&w.f);
-        renderer.set_rivers(&water, &sheets, &spots);
-    } else {
-        renderer.set_rivers(&[], &[], &[]);
-    }
-    renderer.set_models(&game.models, &game.palette);
+    let (water, sheets, spots) = gen.river_buffers();
+    renderer.set_rivers(&water, &sheets, &spots);
+    renderer.set_models(game.models.iter().map(|m| m.meshes()), &game.palette);
     let (looks, errors) = library::load_looks(&library::data_root());
     for e in errors {
         eprintln!("looks: {e}");
     }
     let world_look = gen.world.as_ref().and_then(|w| w.look.clone());
-    for d in looks {
-        let Some(style) = render::Style::parse(&d.name) else {
-            eprintln!("looks: {} is not a style", d.name);
-            continue;
-        };
-        let (look, grade) = lookpage::of_style(&d, world_look.as_ref(), style);
-        renderer.set_grade(style, grade);
-        renderer.set_look(style, look);
+    let looks: Vec<(render::Style, library::LookDef)> = looks
+        .into_iter()
+        .filter_map(|d| match render::Style::parse(&d.name) {
+            Some(style) => Some((style, d)),
+            None => {
+                eprintln!("looks: {} is not a style", d.name);
+                None
+            }
+        })
+        .collect();
+    for (style, d) in &looks {
+        let (look, grade) = lookpage::of_style(d, world_look.as_ref(), *style);
+        renderer.set_grade(*style, grade);
+        renderer.set_look(*style, look);
     }
+    // An atlas: each tile's own light and water, blended across the seams
+    // as the camera moves (`Renderer::set_tiles`).
+    if gen.tiles.is_empty() {
+        return;
+    }
+    let tiles = gen
+        .worlds()
+        .into_iter()
+        .map(|(w, at)| {
+            let looks = render::Style::ALL
+                .iter()
+                .map(|&style| match looks.iter().find(|(s, _)| *s == style) {
+                    Some((_, d)) => lookpage::of_style(d, w.look.as_ref(), style),
+                    None => (renderer.look_of(style), renderer.grade_of(style).clone()),
+                })
+                .collect();
+            let (surf, swell) = w.def.surf.map_or(([0.0; 4], [0.0; 4]), |s| (s.uniform(), w.f.shore.uniform()));
+            render::TileEnv {
+                at,
+                size: w.f.size,
+                looks,
+                under: w.def.underwater,
+                tide: if w.f.tide.on() { w.f.tide.range } else { 0.0 },
+                surf,
+                swell,
+            }
+        })
+        .collect();
+    renderer.set_tiles(tiles);
 }
 
 impl ApplicationHandler for App {
@@ -2665,6 +3122,7 @@ impl ApplicationHandler for App {
             renderer,
             game: None,
             hud: Hud::default(),
+            seat_huds: Vec::new(),
             input: MoveInput::default(),
             writing: Vec::new(),
             actions: Actions::default(),
@@ -2703,8 +3161,15 @@ impl ApplicationHandler for App {
             cam_last: (0.0, 0.0),
             launch_at: 0,
             race_records: race::records::Records::default(),
+            trophies: race::records::Trophies::default(),
+            trial_bests: racemenu::TrialBests::default(),
+            thumbs: thumbs::Thumbs::default(),
+            screen_fresh: true,
+            heard_at: 0,
             launch_top: 0,
             race_pick: 0,
+            kart_event: racemenu::Event::default(),
+            cup_pick: 0,
             slides_world: None,
             track_pic: None,
             hidden: false,
@@ -2777,7 +3242,7 @@ impl ApplicationHandler for App {
                         // Held arrows keep moving through a menu, and keep
                         // winding a value up or down.
                         r.key(args, code, true);
-                    } else if r.screen == Screen::Playing && crate::vehicle::tune::is_key(code) && code != KeyCode::KeyP {
+                    } else if r.screen == Screen::Playing && input::tune_key(code).is_some() && code != KeyCode::KeyP {
                         r.key(args, code, true);
                     }
                 }
@@ -2786,7 +3251,11 @@ impl ApplicationHandler for App {
                 r.cursor = (position.x as f32, position.y as f32);
                 if r.screen == Screen::Playing && r.map_free {
                     if let Some(g) = r.game.as_mut() {
-                        g.eco_mouse_move(r.cursor.0, r.cursor.1);
+                        if g.world_map.open {
+                            g.map_mouse_move(r.cursor.0, r.cursor.1);
+                        } else {
+                            g.eco_mouse_move(r.cursor.0, r.cursor.1);
+                        }
                     }
                 }
                 if let Some((i, x0, base)) = &r.tune_drag {
@@ -2808,7 +3277,7 @@ impl ApplicationHandler for App {
                         }
                     }
                 } else if r.scrolling {
-                    let n = r.items().len();
+                    let n = r.scroll_len();
                     r.menu.drag_to(n, r.cursor.1);
                 } else if let Some(which) = r.drag {
                     r.pick_drag(which);
@@ -2826,7 +3295,7 @@ impl ApplicationHandler for App {
                 let map_took = r.screen == Screen::Playing
                     && r.map_free
                     && matches!(button, MouseButton::Left | MouseButton::Right)
-                    && r.game.as_mut().is_some_and(|g| g.eco_mouse_button(button == MouseButton::Left, down));
+                    && r.game.as_mut().is_some_and(|g| g.map_mouse_button(button == MouseButton::Left, down) || g.eco_mouse_button(button == MouseButton::Left, down));
                 match r.screen {
                     Screen::Playing if map_took => {}
                     Screen::Playing => match button {
@@ -2856,9 +3325,11 @@ impl ApplicationHandler for App {
                             // slide the view across it.
                             r.cam_drag = Some(button == MouseButton::Left);
                             r.cam_last = r.cursor;
-                        } else if r.menu.on_thumb(r.cursor.0, r.cursor.1) {
+                        } else if r.menu.on_thumb(r.cursor.0, r.cursor.1) || (matches!(r.screen, Screen::Worlds { .. }) && r.on_track()) {
+                            // The world grid's track jumps the thumb to the
+                            // press as well, as the thumb is small there.
                             r.scrolling = true;
-                            let n = r.items().len();
+                            let n = r.scroll_len();
                             r.menu.drag_to(n, r.cursor.1);
                         } else if matches!(button, MouseButton::Left | MouseButton::Right) {
                             // In the picker, a press inside the square or the
@@ -2886,7 +3357,11 @@ impl ApplicationHandler for App {
                     }
                 } else if d != 0.0 && r.screen == Screen::Playing && r.map_free {
                     if let Some(g) = r.game.as_mut() {
-                        g.eco_wheel(d);
+                        if g.world_map.open {
+                            g.map_wheel(d);
+                        } else {
+                            g.eco_wheel(d);
+                        }
                     }
                 } else if d != 0.0 && r.screen == Screen::Playing {
                     r.actions.brush_delta = if d > 0.0 { 1 } else { -1 };
@@ -2898,6 +3373,12 @@ impl ApplicationHandler for App {
                     if let Some(st) = r.studio.as_mut() {
                         st.cam.dolly(if d > 0.0 { 1.0 } else { -1.0 });
                     }
+                } else if d != 0.0 && matches!(r.screen, Screen::Worlds { .. }) {
+                    // The world grid rolls a row a notch; the pick stays
+                    // where it was until the mouse or a key moves it.
+                    let g = worldmenu::grid(r.config.width as f32, r.config.height as f32);
+                    let n = r.items().len();
+                    worldmenu::scroll(&mut r.menu, n, &g, if d > 0.0 { -1 } else { 1 });
                 } else if d != 0.0 && r.menu.shown > 0 {
                     // An open list rolls under the wheel without the choice
                     // moving with it, which is what a list does everywhere

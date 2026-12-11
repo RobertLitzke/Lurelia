@@ -1,15 +1,17 @@
 {
   "name": "kingfisher",
-  "version": 2,
+  "version": 3,
   "introduced_by": "hemlow",
-  "notes": "Kingfisher: a flash of electric blue with an orange breast, flitting between the willows and reeds along a river or round a cenote rim. v2: jewel_kingfisher merged in.",
+  "notes": "Kingfisher: a flash of electric blue with an orange breast, flitting between the willows and reeds along a river or round a cenote rim. v2: jewel_kingfisher merged in. v3: own model: big head, long dagger bill, short neck, stubby tail, short wings, white throat and neck spot, orange cheek stripe.",
   "colors": {
     "body": [40, 130, 190],
     "head": [40, 110, 170],
     "wing": [40, 130, 190],
     "tail": [40, 110, 170],
     "breast": [222, 120, 52],
-    "head_cap": [60, 170, 210]
+    "head_cap": [60, 170, 210],
+    "white": [240, 236, 228],
+    "legs": [225, 90, 50]
   },
   "behaviour": {
     "displays": [{"kind": "plunge", "food": "herring"}],
@@ -21,6 +23,52 @@
       ]
     }
   },
+  "ops": [
+    {"op": "ellipsoid", "centre": [45, 24, 32], "radius": [6.5, 6.5, 10], "mat": "body"},
+    {"op": "ellipsoid", "centre": [45, 25, 38], "radius": [5.2, 5, 6], "mat": "body"},
+    {"op": "segment", "points": [[45, 26.5, 26], [45, 26.5, 21]], "radius": 4.6, "mat": "head", "part": "head"},
+    {"op": "ellipsoid", "centre": [45, 27.5, 20], "radius": [6.4, 6.2, 6.8], "mat": "head", "part": "head"},
+    {"op": "segment", "points": [[45, 26.8, 14], [45, 26.4, 8]], "radius": 2.3, "mat": "beak", "part": "head"},
+    {"op": "segment", "points": [[45, 26.4, 8], [45, 26.1, 1]], "radius": 1.3, "mat": "beak", "part": "head"},
+    {"op": "ellipsoid", "centre": [45.5, 24.5, 46], "radius": [3.6, 1.6, 4.5], "mat": "tail", "part": "tail"},
+    {"op": "recolour_below", "y": 22, "from": "body", "to": "breast"},
+    {"op": "recolour", "at": [38, 30, 12], "until": [52, 36, 28], "from": "head", "to": "head_cap"},
+    {"op": "recolour", "at": [43, 28, 26], "until": [48, 32, 44], "from": "body", "to": "head_cap"},
+    {"op": "recolour", "at": [41, 21, 12], "until": [50, 26, 22], "from": "head", "to": "white"},
+    {"op": "recolour", "at": [38, 26, 16], "until": [41, 29, 23], "from": "head", "to": "breast"},
+    {"op": "recolour", "at": [49, 26, 16], "until": [52, 29, 23], "from": "head", "to": "breast"},
+    {"op": "recolour", "at": [39, 26, 23], "until": [42, 30, 27], "from": "head", "to": "white"},
+    {"op": "recolour", "at": [48, 26, 23], "until": [51, 30, 27], "from": "head", "to": "white"},
+    {"op": "recolour", "at": [38, 29, 13], "until": [40, 31, 15], "from": "head", "to": "beak"},
+    {"op": "recolour", "at": [50, 29, 13], "until": [52, 31, 15], "from": "head", "to": "beak"},
+    {"op": "ellipsoid", "centre": [38.5, 27.5, 31], "radius": [4.5, 1.6, 6.5], "mat": "wing", "part": "wing_l"},
+    {"op": "ellipsoid", "centre": [33, 27.5, 31], "radius": [4.5, 1.5, 6.0], "mat": "wing", "part": "wing_l"},
+    {"op": "ellipsoid", "centre": [27, 27.5, 31], "radius": [5.5, 1.4, 5.0], "mat": "wing", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [22, 27.5, 31], "radius": [4.0, 1.2, 3.5], "mat": "wing", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [51.5, 27.5, 31], "radius": [4.5, 1.6, 6.5], "mat": "wing", "part": "wing_r"},
+    {"op": "ellipsoid", "centre": [57, 27.5, 31], "radius": [4.5, 1.5, 6.0], "mat": "wing", "part": "wing_r"},
+    {"op": "ellipsoid", "centre": [63, 27.5, 31], "radius": [5.5, 1.4, 5.0], "mat": "wing", "part": "wing_r_tip"},
+    {"op": "ellipsoid", "centre": [68, 27.5, 31], "radius": [4.0, 1.2, 3.5], "mat": "wing", "part": "wing_r_tip"},
+    {"op": "segment", "points": [[43.6, 19, 34], [43.6, 15.5, 33.6]], "radius": 0.9, "mat": "legs", "part": "leg_l"},
+    {"op": "ellipsoid", "centre": [43.6, 14.8, 32.2], "radius": [1.2, 0.7, 2.2], "mat": "legs", "part": "leg_l"},
+    {"op": "segment", "points": [[46.4, 19, 34], [46.4, 15.5, 33.6]], "radius": 0.9, "mat": "legs", "part": "leg_r"},
+    {"op": "ellipsoid", "centre": [46.4, 14.8, 32.2], "radius": [1.2, 0.7, 2.2], "mat": "legs", "part": "leg_r"}
+  ],
   "like": "sparrow",
-  "scale": 0.85
+  "scale": 0.85,
+  "rig": {
+    "plan": "bird",
+    "fly_tip": 0.3,
+    "bones": [
+      {"name": "body", "role": "root"},
+      {"name": "head", "role": "head", "parent": "body", "joint": [45.0, 26.0, 25.0]},
+      {"name": "wing_l", "role": "wing", "parent": "body", "joint": [41.5, 27.5, 30.5], "side": "l"},
+      {"name": "wing_l_tip", "role": "wing", "parent": "wing_l", "joint": [32.0, 27.5, 30.5], "side": "l"},
+      {"name": "wing_r", "role": "wing", "parent": "body", "joint": [48.5, 27.5, 30.5], "side": "r"},
+      {"name": "wing_r_tip", "role": "wing", "parent": "wing_r", "joint": [58.0, 27.5, 30.5], "side": "r"},
+      {"name": "tail", "role": "tail", "parent": "body", "joint": [45.5, 24.5, 42.0]},
+      {"name": "leg_l", "role": "leg", "parent": "body", "joint": [43.6, 19, 34], "side": "l", "pair": 0},
+      {"name": "leg_r", "role": "leg", "parent": "body", "joint": [46.4, 19, 34], "side": "r", "pair": 0}
+    ]
+  }
 }

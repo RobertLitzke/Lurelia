@@ -14,7 +14,8 @@
 //! sits, and whether the value is the entry's own.
 
 use super::{get, knobs, pages, shown_name, Editor, Kind, Val};
-use crate::form::{Field, Row};
+use crate::form::Field;
+use crate::menu::Row;
 use crate::menu::{Choice, Item};
 
 /// sRGB 0..1 to the linear the HUD paints in, for a colour row's swatch.

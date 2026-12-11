@@ -72,21 +72,9 @@
     {"op": "box", "from": [37, 9, 37], "to": [49, 10, 38], "mat": "air"},
     {"op": "box", "from": [23, 9, 38], "to": [35, 10, 39], "mat": "air"},
     {"op": "box", "from": [37, 9, 38], "to": [49, 10, 39], "mat": "air"},
-    {
-      "op": "ellipsoid",
-      "centre": [33.227, 18.773, 13.96],
-      "radius": [2.24, 1.067, 1.813],
-      "mat": "brow",
-      "part": "head"
-    },
-    {
-      "op": "ellipsoid",
-      "centre": [38.773, 18.773, 13.96],
-      "radius": [2.24, 1.067, 1.813],
-      "mat": "brow",
-      "part": "head"
-    },
-    {"op": "box", "from": [33, 17, 14], "to": [34, 18, 15], "mat": "eye", "part": "head"},
-    {"op": "box", "from": [38, 17, 14], "to": [39, 18, 15], "mat": "eye", "part": "head"}
+    {"op": "ellipsoid", "centre": [33.4, 19.6, 13.4], "radius": [1.5, 0.9, 2.0], "mat": "brow", "part": "head"},
+    {"op": "ellipsoid", "centre": [38.6, 19.6, 13.4], "radius": [1.5, 0.9, 2.0], "mat": "brow", "part": "head"},
+    {"op": "ellipsoid", "centre": [33.5, 18.3, 12.9], "radius": [1.0, 1.1, 1.1], "mat": "eye", "part": "head"},
+    {"op": "ellipsoid", "centre": [38.5, 18.3, 12.9], "radius": [1.0, 1.1, 1.1], "mat": "eye", "part": "head"}
   ]
 }

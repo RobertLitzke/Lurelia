@@ -27,9 +27,9 @@ pub enum When {
 impl When {
     pub fn holds(self, hour: f32) -> bool {
         match self {
-            When::Morning => (crate::world::clock::dawn()..crate::render::daylight::path().solar(9.0)).contains(&hour),
+            When::Morning => (crate::world::clock::dawn()..crate::world::clock::path().solar(9.0)).contains(&hour),
             When::Midday => (11.0..14.0).contains(&hour),
-            When::GoldenHour => (crate::render::daylight::path().solar(17.0)..=crate::world::clock::dusk()).contains(&hour),
+            When::GoldenHour => (crate::world::clock::path().solar(17.0)..=crate::world::clock::dusk()).contains(&hour),
         }
     }
 

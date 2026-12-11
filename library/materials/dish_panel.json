@@ -3,7 +3,7 @@
   "version": 1,
   "introduced_by": "saltmirror",
   "notes": "The dish's reflecting surface: aluminium panels in rings, each a slightly different grey, the seams between them darker, dust lying in the bottom of the bowl.",
-  "smooth": false,
+  "smooth": true,
   "texture": {
     "pattern": "coursed",
     "base": [164, 170, 178],

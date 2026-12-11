@@ -1,8 +1,8 @@
 {
   "name": "black_oystercatcher",
-  "version": 2,
+  "version": 3,
   "introduced_by": "ribshore",
-  "notes": "wade: Black oystercatcher: a stocky all-black shorebird with a long red bill and pale pink legs. Works the wet rocks and the sand at the tide's edge in pairs, probing for limpets, and flies off low along the shore piping when you come too close.",
+  "notes": "wade: Black oystercatcher: a stocky all-black shorebird with a long red bill and pale pink legs. Works the wet rocks and the sand at the tide's edge in pairs, probing for limpets, and flies off low along the shore piping when you come too close. v3: wings redrawn as one long pointed slab 2.6 voxels thick, leading edge straight through the joint and the trailing edge tapering to the tip; fly_tip 0.3 so it flies level.",
   "voxel": 0.013,
   "grid": [52, 32, 42],
   "half_w": 0.1,
@@ -47,10 +47,10 @@
     {"op": "segment", "points": [[26.5, 16.4, 6], [26.5, 15.6, 2.5]], "radius": 1.0, "mat": "bill", "part": "head"},
     {"op": "ellipsoid", "centre": [23.9, 18.4, 12], "radius": [1.3, 1.3, 1.3], "mat": "eye", "part": "head"},
     {"op": "ellipsoid", "centre": [29.1, 18.4, 12], "radius": [1.3, 1.3, 1.3], "mat": "eye", "part": "head"},
-    {"op": "ellipsoid", "centre": [19, 13, 22], "radius": [5.5, 1.3, 6.5], "mat": "black", "part": "wing_l"},
-    {"op": "ellipsoid", "centre": [11, 13, 22.5], "radius": [7.5, 1.1, 4.8], "mat": "black", "part": "wing_l_tip"},
-    {"op": "ellipsoid", "centre": [34, 13, 22], "radius": [5.5, 1.3, 6.5], "mat": "black", "part": "wing_r"},
-    {"op": "ellipsoid", "centre": [42, 13, 22.5], "radius": [7.5, 1.1, 4.8], "mat": "black", "part": "wing_r_tip"}
+    {"op": "ellipsoid", "centre": [20, 13, 22], "radius": [5.5, 1.3, 6.5], "mat": "black", "part": "wing_l"},
+    {"op": "ellipsoid", "centre": [10, 13, 21.5], "radius": [10, 1.25, 5.9], "mat": "black", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [33, 13, 22], "radius": [5.5, 1.3, 6.5], "mat": "black", "part": "wing_r"},
+    {"op": "ellipsoid", "centre": [43, 13, 21.5], "radius": [10, 1.25, 5.9], "mat": "black", "part": "wing_r_tip"}
   ],
   "rig": {
     "plan": "bird",
@@ -59,12 +59,27 @@
       {"name": "neck", "role": "neck", "parent": "body", "joint": [26.5, 13, 16.5]},
       {"name": "head", "role": "head", "parent": "neck", "joint": [26.5, 16.5, 15]},
       {"name": "wing_l", "role": "wing", "parent": "body", "joint": [23, 13, 22], "side": "l"},
-      {"name": "wing_l_tip", "role": "wing", "parent": "wing_l", "joint": [16.5, 13, 22], "side": "l"},
+      {
+        "name": "wing_l_tip",
+        "role": "wing",
+        "parent": "wing_l",
+        "joint": [16.5, 13, 22],
+        "side": "l",
+        "claims": [[[0, 10, 12], [16, 16, 32]]]
+      },
       {"name": "wing_r", "role": "wing", "parent": "body", "joint": [30, 13, 22], "side": "r"},
-      {"name": "wing_r_tip", "role": "wing", "parent": "wing_r", "joint": [36.5, 13, 22], "side": "r"},
+      {
+        "name": "wing_r_tip",
+        "role": "wing",
+        "parent": "wing_r",
+        "joint": [36.5, 13, 22],
+        "side": "r",
+        "claims": [[[37, 10, 12], [53, 16, 32]]]
+      },
       {"name": "tail", "role": "tail", "parent": "body", "joint": [26.5, 12.2, 26.5]},
       {"name": "leg_l", "role": "leg", "parent": "body", "joint": [24.3, 8, 22], "side": "l", "pair": 0},
       {"name": "leg_r", "role": "leg", "parent": "body", "joint": [28.7, 8, 22], "side": "r", "pair": 0}
-    ]
+    ],
+    "fly_tip": 0.3
   }
 }

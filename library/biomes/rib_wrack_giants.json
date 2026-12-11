@@ -3,6 +3,7 @@
   "version": 1,
   "introduced_by": "bonebight",
   "notes": "Ribshore's wrack line with the giant driftwood of the northern coast heaped in it: whole storm-thrown cedar and spruce trunks two and three metres thick, root plates and log walls among the ordinary drift. For the open coasts, not the kart circuits.",
+  "like": "rib_wrack",
   "habitat": "beach",
   "features": [
     {
@@ -35,6 +36,5 @@
     {"structure": "bb_drift_giant", "density": 6e-05},
     {"structure": "bb_drift_giant_b", "density": 5e-05},
     {"structure": "bb_drift_wall", "density": 3e-05}
-  ],
-  "like": "rib_wrack"
+  ]
 }

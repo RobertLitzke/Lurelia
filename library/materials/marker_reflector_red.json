@@ -1,0 +1,18 @@
+{
+  "name": "marker_reflector_red",
+  "version": 1,
+  "introduced_by": "kart_courses",
+  "notes": "The red reflector at the top of Saltmirror's marker poles, lit faintly after dark so the line of poles reads at speed. Passable, as the poles are.",
+  "smooth": false,
+  "passable": true,
+  "glow": 1.1,
+  "texture": {
+    "pattern": "flat",
+    "base": [214, 44, 36],
+    "alt": [232, 70, 56],
+    "scale": 4,
+    "contrast": 0.2,
+    "calm": {"base": [220, 50, 42], "alt": [236, 76, 62]}
+  },
+  "night_glow": true
+}

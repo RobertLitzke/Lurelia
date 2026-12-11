@@ -1,0 +1,36 @@
+{
+  "name": "jk_erratics",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The erratic field: a stony belt of moraine running north-north-east from Jokulgil into the north-east corner, cobbles and gravel through thin turf, boulders of every size the glacier carried and dropped, the biggest standing alone like houses.",
+  "habitat": "alpine_fell",
+  "priority": 10,
+  "rules": {"region": "jk_erratics"},
+  "surface": "field_rubble",
+  "subsurface": "scree",
+  "soil": 0.15,
+  "map_color": [140, 140, 120],
+  "plants": [
+    {
+      "plant": "heather",
+      "density": 0.02,
+      "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.3, "max": 1}}
+    },
+    {"plant": "moss_campion", "density": 0.02, "placement": {"verb": "clustered", "params": {"size": 6}}},
+    {"plant": "dwarf_willow", "density": 0.015, "placement": {"verb": "clustered", "params": {"size": 6}}},
+    {"plant": "rock_lichen", "density": 0.25},
+    {"plant": "rock_moss", "density": 0.1}
+  ],
+  "features": [
+    {"structure": "carried_stone", "density": 8e-05, "placement": {"verb": "lone", "params": {"spacing": 110}}},
+    {"structure": "carried_stone_small", "density": 0.0012, "placement": {"verb": "scatter", "params": {}}},
+    {"structure": "boulder", "density": 0.004, "placement": {"verb": "clustered", "params": {"size": 30}}},
+    {"structure": "basalt_boulder", "density": 0.0008},
+    {"structure": "glacier_table", "density": 0.00015}
+  ],
+  "creatures": [
+    {"creature": "mountain_hare", "count": 3},
+    {"creature": "ptarmigan", "count": 4},
+    {"creature": "ice_elk", "count": 2}
+  ]
+}

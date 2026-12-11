@@ -1,0 +1,31 @@
+{
+  "name": "wold_avenue",
+  "version": 1,
+  "introduced_by": "hemlow_lanes",
+  "notes": "The Wellingtonia avenue along the vale road to Hem Mill: redwoods planted in two rows in the 1860s by the mill's owner, now forty-odd metres of fluted red trunk each, with mown grass between them and a giant or two at the ends.",
+  "habitat": "conifer_forest",
+  "priority": 11,
+  "rules": {"region": "wellingtonias"},
+  "surface": "lawn_grass",
+  "subsurface": "dirt",
+  "soil": 0.55,
+  "map_color": [70, 96, 60],
+  "plants": [
+    {"plant": "giant_redwood", "density": 0.0006, "placement": {"verb": "lone", "params": {"spacing": 60}}},
+    {"plant": "redwood", "density": 0.02, "placement": {"verb": "lone", "params": {"spacing": 10}}},
+    {
+      "plant": "fern",
+      "density": 0.05,
+      "placement": {"verb": "clustered", "params": {"size": 8, "min": 0.4, "max": 1.0}}
+    },
+    {
+      "plant": "primrose",
+      "density": 0.04,
+      "placement": {"verb": "clustered", "params": {"size": 8, "min": 0.4, "max": 1.0}}
+    }
+  ],
+  "features": [],
+  "creatures": [{"creature": "red_squirrel", "count": 4}, {"creature": "tawny_owl", "count": 1}],
+  "collectibles": [],
+  "mist": 0.15
+}

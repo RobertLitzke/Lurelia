@@ -1,0 +1,7 @@
+{
+  "name": "Uberworld",
+  "notes": "Worlds joined at their edges (notes/UBERWORLD_PLAN.md). All seven linked worlds: Hemlow and Saurischia, Gannet, Kitehold and Jokulgil, Ribshore and Bonebight. Any tile can be added on any side: saves, collectibles and the eco map measure from the tile they are on.",
+  "root": "ribshore",
+  "start": {"world": "gannet"},
+  "leave_out": []
+}

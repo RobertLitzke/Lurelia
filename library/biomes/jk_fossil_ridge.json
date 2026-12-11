@@ -1,0 +1,25 @@
+{
+  "name": "jk_fossil_ridge",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The fossil ridge: wind-scoured black shale with colossal mineralised bones and fern prints weathering out of it, and steam through the snow.",
+  "habitat": "bare_rock",
+  "priority": 9,
+  "rules": {"region": "jk_fossil"},
+  "surface": "black_shale",
+  "subsurface": "black_shale",
+  "rock": "black_shale",
+  "soil": 0.05,
+  "map_color": [50, 50, 56],
+  "plants": [
+    {"plant": "rock_lichen", "density": 0.1},
+    {"plant": "moss_campion", "density": 0.006, "placement": {"verb": "clustered", "params": {"size": 6}}}
+  ],
+  "features": [
+    {"structure": "fossil_frond_slab", "density": 0.0006, "placement": {"verb": "scatter", "params": {}}},
+    {"structure": "fossil_frond_slab_small", "density": 0.0012, "placement": {"verb": "scatter", "params": {}}},
+    {"structure": "bone_shard", "density": 0.0006}
+  ],
+  "creatures": [{"creature": "raven", "count": 2}, {"creature": "alpine_chough", "count": 4}],
+  "sound": {"wind": 1.3}
+}

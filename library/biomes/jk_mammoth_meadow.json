@@ -1,0 +1,17 @@
+{
+  "name": "jk_mammoth_meadow",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The southern alpine meadow under Vesper Dome, where a few mammoths graze.",
+  "like": "jk_alpine_meadow",
+  "priority": 9,
+  "rules": {"region": "jk_mammoth"},
+  "map_color": [126, 160, 96],
+  "creatures": [
+    {"creature": "mammoth", "count": 4},
+    {"creature": "marmot", "count": 5},
+    {"creature": "apollo", "count": 6},
+    {"creature": "snowfinch", "count": 6},
+    {"creature": "mountain_hare", "count": 2}
+  ]
+}

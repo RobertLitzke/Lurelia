@@ -1,0 +1,39 @@
+{
+  "name": "sloth",
+  "version": 1,
+  "introduced_by": "jabiru",
+  "notes": "Brown-throated three-toed sloth: a shaggy grey-brown body tinged green by the algae in its coat, a small round pale face with a dark mask through the eyes, long arms ending in hooked claws, and a stub of a tail. Lives alone in a crown and moves through the trees at a creep (canopy, walk 0.12 m/s): it climbs at its own pace, steps across only the narrowest gaps, and rests six times as long as a monkey, mostly curled up asleep. Built on the monkey, bulked out with fur and the tail cut back.",
+  "colors": {
+    "coat": [128, 120, 94],
+    "belly": [150, 140, 112],
+    "face": [206, 194, 166],
+    "dark": [46, 38, 30],
+    "mask": [58, 46, 36]
+  },
+  "behaviour": {
+    "movement": "canopy",
+    "walk_speed": 0.12,
+    "flee_speed": 0.25,
+    "wary": 4,
+    "flightiness": 0.2,
+    "juvenile_flightiness": 0.2,
+    "active": "any",
+    "off_hours": 0.6,
+    "sleeps_on_side": false,
+    "group": {"size": [1, 1], "spacing": 4, "range": 30},
+    "displays": [],
+    "voice": {"size": 1.0, "calls": [{"cry": "pipe", "on": "idle", "hours": "day", "every_s": [600, 1800], "chance": 0.3}]}
+  },
+  "like": "monkey",
+  "scale": 1.0,
+  "extra_ops": [
+    {"op": "segment", "points": [[16, 12, 20], [16, 13, 24]], "radius": 1.6, "mat": "air"},
+    {"op": "segment", "points": [[16, 13, 24], [16, 18.5, 28]], "radius": 1.6, "mat": "air"},
+    {"op": "ellipsoid", "centre": [16, 11, 21], "radius": [2.0, 2.0, 1.8], "mat": "coat", "part": "tail"},
+    {"op": "ellipsoid", "centre": [16, 10.8, 15.5], "radius": [4.3, 4.6, 7.2], "mat": "coat"},
+    {"op": "recolour", "at": [13, 15, 3], "until": [19, 17, 6], "from": "face", "to": "mask"},
+    {"op": "ellipsoid", "centre": [13.8, 0.8, 9.6], "radius": [1.0, 0.7, 1.6], "mat": "dark", "part": "leg_fl"},
+    {"op": "ellipsoid", "centre": [18.2, 0.8, 9.6], "radius": [1.0, 0.7, 1.6], "mat": "dark", "part": "leg_fr"}
+  ],
+  "vary": {"size": 0.08, "shade": 0.08, "hue": 0.08}
+}

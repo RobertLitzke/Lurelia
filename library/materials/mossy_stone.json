@@ -4,6 +4,7 @@
   "introduced_by": "glassfall",
   "id": 32,
   "smooth": false,
+  "scatter": [{"sprite": "moss", "share": 0.1}, {"sprite": "lichen", "share": 0.05}],
   "texture": {
     "pattern": "coursed",
     "base": [104, 116, 86],

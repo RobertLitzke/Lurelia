@@ -1,0 +1,15 @@
+{
+  "name": "fossil_print",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "A slab face printed with fossil tree-fern fronds: rust and pale grey leaf outlines in black shale.",
+  "smooth": false,
+  "texture": {
+    "pattern": "cracks",
+    "base": [58, 56, 58],
+    "alt": [150, 120, 92],
+    "scale": 3,
+    "contrast": 1.0,
+    "calm": {"base": [64, 62, 64], "alt": [150, 124, 98]}
+  }
+}

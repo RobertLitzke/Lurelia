@@ -1,0 +1,16 @@
+{
+  "name": "crevasse_blue",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The deep blue of old glacier ice at the floor of a crevasse and on the walls of the ice caves.",
+  "smooth": true,
+  "glints": true,
+  "texture": {
+    "pattern": "blotch",
+    "base": [96, 156, 206],
+    "alt": [70, 128, 188],
+    "scale": 5,
+    "contrast": 0.7,
+    "calm": {"base": [110, 166, 210], "alt": [84, 140, 194]}
+  }
+}

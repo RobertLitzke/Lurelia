@@ -1,0 +1,16 @@
+{
+  "name": "black_shale",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Black shale of the fossil ridge: thin flaking beds, near black, splitting along the bedding into slates that hold bones and fern prints.",
+  "smooth": true,
+  "scatter": [{"sprite": "lichen", "share": 0.03}],
+  "texture": {
+    "pattern": "strata",
+    "base": [70, 74, 72],
+    "alt": [52, 56, 56],
+    "scale": 2,
+    "contrast": 0.8,
+    "calm": {"base": [76, 80, 78], "alt": [58, 62, 62]}
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "jk_rime_garden",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The rime gardens on the glacier's windward margins: crystal ferns, fans and spires of hoarfrost on old snow, where the ice elk winter.",
+  "habitat": "alpine_fell",
+  "priority": 10,
+  "rules": {"region": "jk_rime"},
+  "surface": "jk_snow",
+  "subsurface": "jk_snow",
+  "soil": 0.0,
+  "map_color": [196, 222, 240],
+  "plants": [{"plant": "dwarf_willow", "density": 0.01, "placement": {"verb": "clustered", "params": {"size": 6}}}],
+  "features": [
+    {"structure": "rime_fern", "density": 0.0016, "placement": {"verb": "clustered", "params": {"size": 40}}},
+    {"structure": "rime_fan", "density": 0.0012, "placement": {"verb": "clustered", "params": {"size": 40}}},
+    {"structure": "rime_spire", "density": 0.0008, "placement": {"verb": "clustered", "params": {"size": 40}}},
+    {"structure": "glacier_table", "density": 0.0002}
+  ],
+  "creatures": [
+    {"creature": "ice_elk", "count": 5.5},
+    {"creature": "rime_hare", "count": 4},
+    {"creature": "rime_fox", "count": 2},
+    {"creature": "icewing", "count": 8}
+  ]
+}

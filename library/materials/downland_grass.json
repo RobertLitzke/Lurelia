@@ -6,6 +6,7 @@
   "smooth": true,
   "drift": {"calm": [[138, 142, 112], [166, 152, 110]], "classic": [[116, 122, 96], [142, 128, 92]]},
   "sprites": "grass",
+  "scatter": [{"sprite": "clover", "share": 0.04}, {"sprite": "thistle", "share": 0.015}],
   "texture": {
     "pattern": "noise",
     "base": [112, 114, 88],

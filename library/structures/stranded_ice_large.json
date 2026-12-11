@@ -1,0 +1,133 @@
+{
+  "name": "stranded_ice_large",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "A chunk of white-blue glacier ice with crevasse-blue veins and core, 6 m across and 5.5 m tall, faceted with a melt-rounded undercut base and a scooped top, stranded on a black-sand delta. Natural; any facing, set partly sunk in sand, carves nothing.",
+  "size": [26, 22, 26],
+  "anchor": [13, 0, 13],
+  "level": false,
+  "decays": false,
+  "tags": ["natural"],
+  "slots": {"ice": "glacier_ice", "core": "crevasse_blue"},
+  "ops": [
+    {
+      "op": "ellipsoid",
+      "centre": [13.0, 8.38867, 13.0],
+      "radius": [8.99434, 8.77596, 8.99006],
+      "mat": "ice",
+      "part": "stone"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [13.0653, 7.30762, 13.5317],
+      "radius": [7.31959, 6.56106, 9.17185],
+      "mat": "ice",
+      "part": "stone"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [13.2412, 7.26859, 14.0451],
+      "radius": [8.07095, 8.03388, 9.54907],
+      "mat": "ice",
+      "part": "stone"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [12.9137, 9.95997, 13.527],
+      "radius": [9.67148, 8.64262, 9.44745],
+      "mat": "ice",
+      "part": "stone"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [12.8856, 9.18514, 9.54636],
+      "radius": [9.38932, 8.77781, 7.43442],
+      "mat": "ice",
+      "part": "stone"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [13.0643, 7.5638, 10.9475],
+      "radius": [8.06366, 7.48385, 7.8257],
+      "mat": "ice",
+      "part": "stone"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [15.2085, 8.9224, 15.0059],
+      "radius": [9.40566, 8.28804, 10.0879],
+      "mat": "ice",
+      "part": "stone"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [12.995, 6.56856, 12.5092],
+      "radius": [8.96363, 6.70403, 8.11398],
+      "mat": "ice",
+      "part": "stone"
+    },
+    {"op": "ellipsoid", "centre": [13.0, 2.64, 13.0], "radius": [7.15, 4.4, 6.5], "mat": "ice", "part": "stone"},
+    {
+      "op": "ellipsoid",
+      "centre": [12.3481, 8.8, 12.9065],
+      "radius": [4.14595, 4.89247, 3.78607],
+      "mat": "core",
+      "part": "stone"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [13.8691, 8.8, 13.9346],
+      "radius": [3.70912, 4.32294, 3.31506],
+      "mat": "core",
+      "part": "stone"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [12.8727, 8.8, 13.1418],
+      "radius": [4.5199, 5.42865, 3.77187],
+      "mat": "core",
+      "part": "stone"
+    },
+    {
+      "op": "disc",
+      "centre": [15.2515, 6.79012, 11.1371],
+      "radius": 7.63147,
+      "thick": 1,
+      "axis": "z",
+      "yaw": 2.25729,
+      "mat": "core",
+      "part": "stone"
+    },
+    {
+      "op": "disc",
+      "centre": [11.2307, 8.41936, 14.9149],
+      "radius": 7.80849,
+      "thick": 1,
+      "axis": "z",
+      "yaw": 2.00663,
+      "mat": "core",
+      "part": "stone"
+    },
+    {
+      "op": "disc",
+      "centre": [14.839, 8.24893, 14.1259],
+      "radius": 6.15279,
+      "thick": 1,
+      "axis": "x",
+      "yaw": 0.637603,
+      "mat": "core",
+      "part": "stone"
+    },
+    {
+      "op": "disc",
+      "centre": [11.5009, 9.31586, 13.4205],
+      "radius": 7.15661,
+      "thick": 1,
+      "axis": "z",
+      "yaw": 2.26932,
+      "mat": "core",
+      "part": "stone"
+    },
+    {"op": "ellipsoid", "centre": [16.9, 19.8, 10.4], "radius": [4.55, 2.64, 3.9], "mat": "air", "part": "stone"}
+  ]
+}

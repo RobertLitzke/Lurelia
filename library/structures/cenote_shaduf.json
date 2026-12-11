@@ -1,0 +1,25 @@
+{
+  "name": "cenote_shaduf",
+  "version": 1,
+  "introduced_by": "jadewater",
+  "notes": "A shaduf the monks set over a cenote rim to draw water: two lashed cedar posts 6 m tall carry a 7 m swing pole, 6.5 m up at the bucket end, with a stone counterweight at the short end and a bucket on a straw rope over a round stone curb. Bucket end on local -X; carves a shallow pit in the curb.",
+  "size": [44, 34, 16],
+  "anchor": [22, 0, 8],
+  "foundation": 4,
+  "level": true,
+  "decays": true,
+  "tags": ["order", "building"],
+  "slots": {"stone": "temple_stone", "post": "temple_wood", "rope": "straw_bound", "bucket": "weathered_planks"},
+  "ops": [
+    {"op": "box", "from": [19, 0, 3], "to": [31, 2, 13], "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [8, 0, 7], "radius": 5, "height": 2, "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [8, 0, 7], "radius": 3, "height": 2, "mat": "carve", "part": "stone"},
+    {"op": "box", "from": [22, 2, 6], "to": [24, 24, 8], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [26, 2, 6], "to": [28, 24, 8], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [22, 21, 6], "to": [28, 23, 8], "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[8, 25, 7], [36, 19, 7]], "radius": 1.2, "mat": "post", "part": "timber"},
+    {"op": "ellipsoid", "centre": [36, 16, 7], "radius": [3, 3, 3], "mat": "stone", "part": "stone"},
+    {"op": "segment", "points": [[8, 25, 7], [8, 14, 7]], "radius": 0.5, "mat": "rope", "part": "timber"},
+    {"op": "cylinder", "base": [8, 11, 7], "radius": 2, "height": 3, "mat": "bucket", "part": "timber"}
+  ]
+}

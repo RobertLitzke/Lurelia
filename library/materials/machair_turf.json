@@ -1,0 +1,18 @@
+{
+  "name": "machair_turf",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Machair turf: short sweet grass on shell sand, starred with daisies, clover and trefoil so it reads green speckled white and gold from a distance (wildflower sprites close up).",
+  "smooth": true,
+  "tint": "meadow",
+  "sprites": "wildflower",
+  "texture": {
+    "pattern": "speckle",
+    "base": [92, 128, 70],
+    "alt": [232, 230, 214],
+    "scale": 3,
+    "contrast": 0.5,
+    "calm": {"base": [96, 130, 74], "alt": [236, 234, 220]}
+  },
+  "grass": {"sparse": 0.25, "dense": 0.55, "short": 0.2}
+}

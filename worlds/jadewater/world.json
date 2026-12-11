@@ -9,6 +9,7 @@
   "underwater": {"visibility": 30, "light": 0.07},
   "seed": 400,
   "plants": "v2",
+  "fill": 0.15,
   "sun": {"latitude": 32},
   "seeds": 1,
   "snow_line_m": 1000,
@@ -32,11 +33,13 @@
     "heat": 0.8,
     "clouds": 0.9,
     "rain": 1.0,
-    "fog": 0.55
+    "fog": 0.55,
+    "thunder": 0.4
   },
   "start_weather": "sun",
   "default_biome": "karst_jungle",
   "seabed_biome": "jade_shallows",
+  "ruin_climate": true,
   "weathering": 0.25,
   "moss": 1.5,
   "platforms": [

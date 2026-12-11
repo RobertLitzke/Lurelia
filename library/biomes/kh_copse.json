@@ -1,0 +1,11 @@
+{
+  "name": "kh_copse",
+  "version": 1,
+  "introduced_by": "kitehold_rock",
+  "notes": "A copse on a knoll of the Plain: kh_kipuka's oaks, rowan, hawthorn, bracken, lupine and paintbrush, standing in the Plain's own gold grass so the knoll doesn't show as a green patch.",
+  "like": "kh_kipuka",
+  "rules": {"region": "copse"},
+  "surface": "kh_plains_grass",
+  "fringe": 6,
+  "map_color": [150, 150, 90]
+}

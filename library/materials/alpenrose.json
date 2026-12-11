@@ -1,0 +1,16 @@
+{
+  "name": "alpenrose",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Alpenrose (drawn as sprites): dark glossy shrubs covered in rose-red flower clusters in early summer.",
+  "smooth": false,
+  "sprites": "rose bush",
+  "texture": {
+    "pattern": "blotch",
+    "base": [46, 76, 50],
+    "alt": [200, 52, 88],
+    "scale": 5,
+    "contrast": 1.0,
+    "calm": {"base": [52, 84, 56], "alt": [208, 66, 98]}
+  }
+}

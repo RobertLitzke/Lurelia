@@ -10,6 +10,7 @@
   },
   "seed": 1883,
   "plants": "v2",
+  "fill": 0.15,
   "realms": {"real": 0.4, "ice_age": 0.6},
   "sun": {
     "latitude": 50
@@ -70,7 +71,8 @@
     "clouds": 1.3,
     "rain": 0.7,
     "fog": 0.3,
-    "snow": 0.2
+    "snow": 0.2,
+    "thunder": 0.2
   },
   "start_weather": "sun",
   "default_biome": "feathergrass_sea",

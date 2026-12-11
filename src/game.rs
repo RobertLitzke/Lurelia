@@ -4,31 +4,57 @@
 use crate::camera::{self, Camera};
 use crate::entities::Entities;
 use crate::models::{self, Model};
+pub use crate::modes::Actions;
 use crate::modes::{Activity, ActivityCtx, Allowed, ModeId};
 use crate::player::{MoveInput, Player};
-use crate::render::hud::Hud;
 use crate::render::{FrameParams, FrameStats, Instance, Style};
 use crate::ride::{soar, Ride};
 use crate::screenshot::Screenshot;
 use crate::stream::{ChunkSink, Streamer};
 use crate::util::FxHashSet as HashSet;
 use crate::world::gen::{EditMap, Generator};
-use crate::world::material::{self, AIR};
+use crate::world::material::{self, Mat, AIR};
 use crate::world::spec::WorldSpec;
 use crate::world::store::Store;
 use glam::{Mat4, Vec3};
+use lur_ui::hud::Hud;
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::time::Duration;
 
+pub use crate::rig::FOV_Y;
+pub use crate::world::clock::STEP;
+
 pub mod eco;
 mod live;
+pub mod map;
 
-pub const STEP: f32 = 1.0 / 60.0;
 /// A burst is felt out to this many times its radius.
 const BLAST_FELT: f32 = 2.5;
+/// Where an atlas tile holds its whole trees (`Game::follow_rings`).
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Ring {
+    Near,
+    Reading,
+    Far,
+    /// Its trees could not be read back: it draws its far copies.
+    Lost,
+}
+
+/// How far ahead along the player's motion a tile's whole trees are fetched,
+/// seconds: well over the second or so a read takes.
+const RING_LEAD_S: f32 = 4.0;
+/// Room past the reach of the finer levels before a tile's whole trees are
+/// read, metres, and how much further the player goes before they are let
+/// go, so walking along the edge of the reach does not read them over and
+/// over.
+const RING_MARGIN_M: f32 = 120.0;
+const RING_HYSTERESIS_M: f32 = 250.0;
+
+/// Seconds before crossing into a tile shows its name again.
+const TILE_NAME_AGAIN_S: f32 = 90.0;
 /// How near the camera a `WorldVent` must be to breathe, metres.
 const VENT_REACH: f32 = 220.0;
 /// The hour the EDIT page's studio is lit at: late morning, the sun high
@@ -48,43 +74,6 @@ const SHADOW_CASTERS_M: f32 = 80.0;
 /// a start refuge is looked for within 90 m of the player.
 const ZOMBIE_RETRY_M: f32 = 120.0;
 
-/// The water surface over a point and the current there, as
-/// `Player::update` wants it: the world's own water, which is a field.
-/// `water_at` adds the water a structure holds as voxels, and is what
-/// anything stepping a body should ask.
-///
-/// `sea` is the open sea's surface now (`Fields::sea_now` with a tide); a
-/// hollow below sea level that the sea cannot reach stays at high water.
-pub fn water_over(land: Option<&crate::world::fields::World>, sea: f32, p: Vec3) -> (f32, glam::Vec2) {
-    match land {
-        Some(w) => {
-            // The open sea with its swell on it (`sea` is the level without).
-            let sea = if w.f.basin(p.x, p.z) { w.f.sea } else { sea + (w.f.sea_at(p.x, p.z) - w.f.sea_now()) };
-            match w.f.wet_now(p.x, p.z) {
-                Some(wet) if wet.level > sea => (wet.level, glam::Vec2::from(wet.flow)),
-                _ => (sea, glam::Vec2::ZERO),
-            }
-        }
-        None => (sea, glam::Vec2::ZERO),
-    }
-}
-/// The water surface over a point and the current there, with the water a
-/// structure holds as voxels counted in. A free function because an
-/// activity moving a body of its own, and the shooter stepping a bot, need
-/// the same answer as the player while holding the player mutably
-/// (modes::ActivityCtx::water_at, Game::water_at).
-///
-/// A voxel pool wins over the field: an imported map's pool stands on the
-/// ground, and the field under it is the sea, far below.
-pub fn water_at(land: Option<&crate::world::fields::World>, sea: f32, store: &crate::world::store::Store, p: Vec3) -> (f32, glam::Vec2) {
-    let (level, flow) = water_over(land, sea, p);
-    match crate::physics::water_voxel_top(store, p) {
-        Some(top) if top > level => (top, glam::Vec2::ZERO),
-        _ => (level, flow),
-    }
-}
-
-pub const FOV_Y: f32 = 70.0 * std::f32::consts::PI / 180.0;
 pub const NEAR: f32 = 0.05;
 /// How far past a lamp's own reach it is still gathered for a frame, metres:
 /// the camera may be outside the sphere while what it is looking at is in it.
@@ -101,7 +90,7 @@ const NIGHT_LAMP_M: [f32; 2] = [150.0, 210.0];
 const BEACON_STRENGTH: f32 = 2.2;
 /// How far off a lighthouse's beam is still drawn, metres.
 const BEACON_SEEN_M: f32 = 3000.0;
-pub const PALETTE_KEYS: [u8; 9] = [
+pub const PALETTE_KEYS: [Mat; 9] = [
     material::PLANKS,
     material::STONE,
     material::BRICK,
@@ -112,49 +101,6 @@ pub const PALETTE_KEYS: [u8; 9] = [
     material::BARK,
     material::SNOW,
 ];
-
-#[derive(Default)]
-pub struct Actions {
-    pub dig: bool,
-    pub place: bool,
-    /// E in screenshot mode: tilt the camera clockwise.
-    pub tilt_right: bool,
-    /// Q in screenshot mode: tilt the camera anticlockwise.
-    pub tilt_left: bool,
-    pub toggle_fly: bool,
-    pub select: Option<usize>,
-    pub brush_delta: i32,
-    /// Get on or off the mountain bike.
-    pub bike_toggle: bool,
-    /// Get into or out of the kayak.
-    pub kayak_toggle: bool,
-    /// U: get into or out of the world's vehicle.
-    pub vehicle_toggle: bool,
-    /// Launch, open or fold the wings.
-    pub glide: bool,
-    /// First person or chase camera while riding.
-    pub cam_toggle: bool,
-    /// Screenshot mode on or off.
-    pub screenshot_toggle: bool,
-    /// Save a screenshot of the view (screenshot mode, or F12 at any time).
-    /// With a camera photo waiting, keep that instead.
-    pub screenshot_take: bool,
-    /// Take the camera out or put it away.
-    pub photography: bool,
-    /// Middle click: the camera back on autofocus.
-    pub autofocus: bool,
-    /// Open or close the logbook and scrapbook.
-    pub logbook: bool,
-    /// Load a new roll of film.
-    pub reload: bool,
-    /// Tab: the next frame shape (landscape, portrait, square).
-    pub frame: bool,
-    /// Esc while the camera has something to back out of.
-    pub back: bool,
-    /// Enter: go on with whatever is waiting. A finished match takes it as
-    /// "play again" (src/shooter/round.rs).
-    pub accept: bool,
-}
 
 /// The tuning panel's keys and, on the pause screen, its mouse.
 const TUNE_KEYS: &str = "PGUP PGDN PICK  [ ] STEP  - = X10  BKSP FILE  P SAVE";
@@ -203,7 +149,7 @@ pub struct Settings {
     /// the driver's seat. V while driving changes it, and every vehicle of
     /// `Mode::Drive` (all of them four-wheeled) opens in it.
     pub drive_chase: bool,
-    /// Which effects the juice layer plays (src/juice). One this build
+    /// Which effects the juice layer plays (juice/). One this build
     /// cannot read takes the defaults.
     #[serde(deserialize_with = "crate::util::or_default")]
     pub juice: crate::juice::Settings,
@@ -258,6 +204,13 @@ struct Progress {
     /// The car left parked (ride/drive.rs): which, where and which way up.
     #[serde(default)]
     parked: Option<ParkedSave>,
+    /// In an atlas, the tile `pos` and the parked car's place are measured
+    /// from (its north-west corner), so a tile added north or west of the
+    /// others, which moves every corner, moves nothing saved. Missing in a
+    /// single world, and in an atlas save from before, whose places are from
+    /// the start tile's corner (it lay at the origin then).
+    #[serde(default)]
+    tile: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -285,6 +238,19 @@ pub struct Game {
     /// (world/weather.rs). It runs on the game clock, so it stops when the
     /// clock does.
     pub weather: crate::world::weather::Weather,
+    /// In an atlas, each tile's own weather, in `Generator::worlds()` order,
+    /// rolled from its own world's table; `sky()` blends them across seams.
+    /// Empty in a single world, or when the weather was held at launch.
+    tile_weather: Vec<crate::world::weather::Weather>,
+    /// In an atlas, whether each tile holds its whole trees (world/far.rs,
+    /// `follow_rings`), each tile's build cache to read them back from, the
+    /// channel the reads come back on, and where the player was at the last
+    /// look, for the lead along their motion.
+    rings: Vec<Ring>,
+    ring_cache: Vec<Option<(PathBuf, u64)>>,
+    ring_tx: std::sync::mpsc::Sender<(usize, Option<std::sync::Arc<crate::world::far::TreeSet>>, f32)>,
+    ring_rx: std::sync::mpsc::Receiver<(usize, Option<std::sync::Arc<crate::world::far::TreeSet>>, f32)>,
+    ring_last: Option<(Vec3, f32)>,
     /// What part of the year it is, what day it is, and how much snow is
     /// lying (world/season.rs). It runs on the game clock too, and a turn of
     /// the year has the loaded columns built again.
@@ -307,7 +273,7 @@ pub struct Game {
     /// Shrubs the big animals have flattened, and when each grows back
     /// (creatures/trample.rs).
     trample: crate::creatures::trample::Trample,
-    /// Announcements, effects and feedback (src/juice).
+    /// Announcements, effects and feedback (juice/).
     pub juice: crate::juice::Juice,
     pub streamer: Streamer,
     pub store: Store,
@@ -317,9 +283,16 @@ pub struct Game {
     /// takes `&mut Player`), and every bot in a match owns a `Player` that
     /// would otherwise carry a bike, a wingsuit and a rope it never uses.
     pub ride: Ride,
+    /// The other people playing on this machine, seat 1 on: each a body, a
+    /// ride, controls and their own effects. Seat 0 is `player` and `ride`.
+    /// While a seat's view is drawn its things are swapped into `player`,
+    /// `ride`, `juice` and the corner note (`swap_seat`), and `seat` says
+    /// whose they are.
+    pub guests: Vec<crate::modes::Seat>,
+    seat: usize,
     pub ents: Entities,
     /// The world's moving platforms and its teleporters and jump pads, and
-    /// the step that runs them (src/world_parts.rs).
+    /// the step that runs them (world_parts.rs).
     pub parts: crate::world_parts::WorldParts,
     pub models: Vec<Model>,
     /// The models' colours, handed to the renderer with them: the fixed
@@ -376,23 +349,29 @@ pub struct Game {
     /// renderer's buffer holds were in view (see `cull_instances`). The
     /// stats HUD shows it, so the cap is never silent again.
     pub instances_dropped: usize,
-    /// Sign boards and lettering drawn into the world (render/plates.rs),
+    /// Sign boards and lettering drawn into the world (world/plates.rs),
     /// refilled every frame from the signs near the camera.
     plates: crate::render::plates::Plates,
-    /// Particles: dust, splashes, chips, falling leaves (src/fx). Stepped
+    /// Particles: dust, splashes, chips, falling leaves (fx/). Stepped
     /// with the world, drawn by render/particles.rs.
     fx: crate::fx::Fx,
-    /// The point lights near the camera (render/lamps.rs), refilled every
+    /// The point lights near the camera (lur_scene/src/lamps.rs), refilled every
     /// frame from the world's list; the only light a roofed place gets.
     lamps: crate::render::lamps::Lamps,
     /// The named area the player is in (world/places.rs), the one before it,
     /// and the time the two changed, so the label fades rather than blinks.
     area: Option<usize>,
     area_was: Option<usize>,
+    /// The corner of the atlas tile `area` and `area_was` count in (the
+    /// origin off an atlas).
+    area_at: glam::Vec2,
     area_since: f32,
-    /// Lines drawn into the world this frame (render/overlay.rs): modes and
+    /// In an atlas, the corners of the tiles whose names were shown on
+    /// crossing into them, and when, the latest last.
+    tile_named: Vec<(glam::Vec2, f32)>,
+    /// Lines drawn into the world this frame (lur_scene/src/overlay.rs): modes and
     /// activities push them while the frame is built; cleared every frame.
-    pub overlay: crate::render::overlay::Overlay,
+    pub overlay: lur_scene::overlay::Overlay,
     /// A race's polished racing line, every mark so far, for the renderer.
     pub polish: crate::render::polish::Marks,
     pub frame_ms: VecDeque<f32>,
@@ -411,11 +390,13 @@ pub struct Game {
     /// The animal debug view: the ecology map, the pinned animal and the
     /// animals' clock (game/eco.rs).
     pub eco: eco::Eco,
+    /// The overhead map of the world or atlas (game/map.rs).
+    pub world_map: map::WorldMap,
     /// Instances a headless tool adds to every frame (the bot pose sheet).
     pub extra_inst: Vec<(usize, crate::models::Instance)>,
     /// Index of the first ride model (bike, flyer) in `models`.
     pub ride_models: usize,
-    /// Index of the first vehicle model (src/vehicle/draw.rs).
+    /// Index of the first vehicle model (vehicle/draw.rs).
     pub vehicle_models: usize,
     /// Index of the first weapon view-model in `models` (combat/viewmodel.rs).
     pub weapon_models: usize,
@@ -426,10 +407,10 @@ pub struct Game {
     pub files: Vec<std::thread::JoinHandle<Result<PathBuf, String>>>,
     /// The activity layered over walking, if any (modes.rs): screenshot mode,
     /// or the shooter's rules on a world that has them.
-    pub activity: Option<Box<dyn Activity>>,
+    pub activity: Option<crate::active::ActiveMode>,
     /// The shooter put aside while something else holds the activity slot
     /// (screenshot mode), so its score and its magazines survive the detour.
-    parked: Option<Box<dyn Activity>>,
+    parked: Option<crate::active::ActiveMode>,
     /// The EDIT page is open (src/editor): the gun is put away and the
     /// shooter's rules stay parked, since a studio is no place for a match.
     pub editing: bool,
@@ -451,8 +432,14 @@ impl Game {
     pub fn new(save_dir: PathBuf, view_m: f32, threads: usize, fresh: bool, launch: crate::launch::Chosen, settings: Settings) -> Result<Self, String> {
         // A chronicle world from worlds/<name> or local/worlds/<name>, or the random island.
         let name = crate::worldload::selected();
-        let loaded = match crate::worldload::load(&name) {
+        // A single world's overhead map (game/map.rs), drawn while it still
+        // has every field the drawing reads; an atlas drew its tiles' at load.
+        let mut single_map = std::sync::Arc::new(Vec::new());
+        let loaded = match crate::launch::load(&name) {
             Ok(mut l) => {
+                if l.atlas.is_none() {
+                    single_map = std::sync::Arc::new(crate::world::atlas::image(&l.world, crate::worldmodels::MAP_PX));
+                }
                 if let Some(w) = std::sync::Arc::get_mut(&mut l.world) {
                     w.f.drop_build_only();
                 }
@@ -462,12 +449,17 @@ impl Game {
             Err(e) => return Err(e),
         };
         let save_dir = match &loaded {
+            // An atlas keeps one save of its own (notes/UBERWORLD_PLAN.md "Saves").
+            Some(l) if l.atlas.is_some() => save_dir.join(&name),
             Some(l) => save_dir.join(&l.world.def.name),
             None => save_dir.join("random"),
         };
         let (spec, gen) = match &loaded {
             Some(l) => {
-                let g = Generator::with_world(l.world.clone());
+                let g = match &l.atlas {
+                    Some(a) => Generator::atlas(a.tiles.clone(), a.main, a.layout.extent, std::mem::take(&mut *a.trees.lock().unwrap()), std::mem::take(&mut *a.far.lock().unwrap()))?,
+                    None => Generator::with_world(l.world.clone()),
+                };
                 (g.spec.clone(), g)
             }
             None => {
@@ -487,9 +479,9 @@ impl Game {
         let vehicles = loaded.as_ref().map(|l| l.world.def.vehicles.clone()).unwrap_or_default();
         let allowed = if vehicles.is_empty() { allowed.without(ModeId::Drive) } else { allowed };
         // This world's sun and northern lights, before anything reads an hour.
-        let sun_path = loaded.as_ref().and_then(|l| l.world.def.sun.as_ref()).map_or(crate::render::daylight::SunPath::DEFAULT, |s| s.path());
-        crate::render::daylight::set_path(sun_path);
-        crate::render::aurora::set_strength(loaded.as_ref().map_or(0.0, |l| l.world.def.aurora), spec.seed as u32);
+        let sun_path = loaded.as_ref().and_then(|l| l.world.def.sun.as_ref()).map_or(crate::sunpath::SunPath::DEFAULT, |s| s.path());
+        crate::world::clock::set_path(sun_path);
+        crate::world::aurora::set_strength(loaded.as_ref().map_or(0.0, |l| l.world.def.aurora), spec.seed as u32);
         // The weather this world gets, and the kind it opens on: whatever
         // `world.json` says, else the commonest kind its climate allows.
         let climate = loaded.as_ref().map(|l| crate::world::weather::Climate::from_weights(&l.world.def.weather)).unwrap_or_default();
@@ -508,17 +500,52 @@ impl Game {
                 .unwrap_or_else(|| climate.commonest())
         };
         let weather = crate::world::weather::Weather::new(start_sky, climate, spec.seed, launch.weather && held.is_none());
+        // An atlas: every tile rolls its own weather from its own world's
+        // table, so one side of a seam can be fair while
+        // the other is in fog. Held weather holds over all of them.
+        let ring_cache: Vec<Option<(PathBuf, u64)>> = loaded.as_ref().and_then(|l| l.atlas.as_ref()).map_or(Vec::new(), |a| a.cache.clone());
+        let rings: Vec<Ring> = gen.tiles.iter().map(|t| if t.gen.has_near_trees() { Ring::Near } else { Ring::Far }).collect();
+        let (ring_tx, ring_rx) = std::sync::mpsc::channel();
+        let tile_weather: Vec<crate::world::weather::Weather> = if gen.tiles.is_empty() || !weather.drifting {
+            Vec::new()
+        } else {
+            gen.worlds()
+                .iter()
+                .enumerate()
+                .map(|(i, (w, _))| {
+                    let c = crate::world::weather::Climate::from_weights(&w.def.weather);
+                    let k = w.def.start_weather.as_deref().and_then(crate::world::weather::Kind::parse).unwrap_or_else(|| c.commonest());
+                    crate::world::weather::Weather::new(k, c, spec.seed ^ (i as u32 + 1).wrapping_mul(0x9e37_79b9), true)
+                })
+                .collect()
+        };
         let height_vox = gen.height_vox;
+        let world_vox = gen.world_vox;
         // A match opens in the arena as it was built. The craters of the
         // last one are that match, not the map, and a world you are
         // exploring is the only place where what you dug is worth keeping,
         // which is the same line the saved position is on below.
         let arena = launch.mode.fresh_start();
-        let edits = if fresh || arena { EditMap::default() } else { load_edits(&save_dir.join("edits.bin")) };
+        let edits = if fresh || arena {
+            EditMap::default()
+        } else if gen.tiles.is_empty() {
+            load_edits(&save_dir.join("edits.bin"))
+        } else {
+            load_tile_edits(&save_dir, &gen)
+        };
         let progress: Option<Progress> = if fresh { None } else { load_progress(&save_dir.join("progress.json")) };
+        // Where the saved places are measured from (`Progress::tile`).
+        let saved_at = progress.as_ref().map_or(Vec3::ZERO, |p| save_corner(&gen, p.tile.as_deref()));
         // The seasons this world has, and the one it opens in: the launch
         // screen's pick, else `world.json`, else the first of its calendar.
-        let calendar = loaded.as_ref().map(|l| l.world.def.calendar()).unwrap_or_default();
+        // An atlas's year goes through every season any of its tiles has;
+        // each tile shows it as `gen::tile_turn` says.
+        let calendar = if gen.tiles.is_empty() {
+            loaded.as_ref().map(|l| l.world.def.calendar()).unwrap_or_default()
+        } else {
+            let all: Vec<crate::world::season::Season> = gen.worlds().iter().flat_map(|(w, _)| w.def.calendar().list()).collect();
+            crate::world::season::Calendar::of(&all)
+        };
         let start_season = launch
             .season
             .as_deref()
@@ -534,18 +561,18 @@ impl Game {
         let gravity = loaded.as_ref().map(|l| l.world.def.gravity).unwrap_or_default();
         let turning = launch.day_night && launch.season.is_none() && !space;
         // The sun stands as high as the season it opens in puts it.
-        crate::render::daylight::set_declination(start_season.phase().declination);
+        crate::world::clock::set_declination(start_season.phase().declination);
         // The hour this run opens at: the launch screen's pick (a preset,
         // moved to the same part of this world's day), else the world's own,
         // else mid-afternoon.
         let start_hour = launch
             .hour
-            .map(|h| crate::render::daylight::path().solar(h))
+            .map(|h| crate::world::clock::path().solar(h))
             .or_else(|| loaded.as_ref().and_then(|l| l.world.def.start_hour))
             .map_or(crate::world::clock::START, crate::world::clock::wrap);
         let mut year = crate::world::season::Year::new(start_season, calendar, spec.seed, start_hour, turning);
-        if let Some(l) = loaded.as_ref() {
-            year.set_snows(crate::world::weather::Climate::from_weights(&l.world.def.weather).has(crate::world::weather::Kind::Snow));
+        if loaded.is_some() {
+            year.set_snows(gen.worlds().iter().any(|(w, _)| crate::world::weather::Climate::from_weights(&w.def.weather).has(crate::world::weather::Kind::Snow)));
         }
         year.day = progress.as_ref().map_or(0, |p| p.day);
         let mut player = Player::new(spawn + Vec3::Y * 0.5, yaw);
@@ -557,7 +584,7 @@ impl Game {
             // the spot the last one ended on puts you back in it every
             // time -- which on one imported map is the bottom of the water.
             if !launch.mode.fresh_start() {
-                player = Player::new(Vec3::from(p.pos), p.yaw);
+                player = Player::new(Vec3::from(p.pos) + saved_at, p.yaw);
                 player.pitch = p.pitch;
             }
             ride.soar.best = p.best_flight;
@@ -569,7 +596,7 @@ impl Game {
         ride.vehicles = vehicles;
         if let Some(p) = progress.as_ref().and_then(|p| p.parked.as_ref()).filter(|_| !launch.mode.fresh_start()) {
             let mut car = crate::vehicle::Vehicle::new(ride.catalogue.get(&p.name), Vec3::ZERO, 0.0);
-            car.b.pos = Vec3::from(p.pos);
+            car.b.pos = Vec3::from(p.pos) + saved_at;
             car.b.rot = glam::Quat::from_array(p.rot).normalize();
             car.prev_pos = car.b.pos;
             car.prev_rot = car.b.rot;
@@ -583,6 +610,9 @@ impl Game {
         let mut library_colours = 0;
         let mut platforms = crate::platforms::Platforms::default();
         let mut portals = crate::portals::Portals::default();
+        // The overhead map's tiles (game/map.rs): an atlas's pictures were
+        // drawn at load; a single world's is drawn the first time it opens.
+        let mut map_tiles = Vec::new();
         // A match's arena is held at full detail end to end.
         let arena_box = loaded.as_ref().and_then(|l| l.world.def.shooter.as_ref()).and_then(|sh| crate::stream::arena_box(&sh.nav));
         if let Some(l) = loaded {
@@ -616,12 +646,49 @@ impl Game {
             platforms = crate::platforms::Platforms::new(&l.platform_defs, &l.platforms, base + l.platform_models);
             // The last world's platforms keep no grass out of this one.
             crate::mesh::sprites::set_keep_out(Vec::new());
-            portals = crate::portals::Portals::new(&l.world.def.portals, |w| eprintln!("world {name}: {w}"));
-            ents.set_world(l.world, species.collect(), items.collect());
+            map_tiles = match &l.atlas {
+                Some(a) => a.tiles.iter().zip(&a.maps).map(|((w, at), img)| map::Tile::new(w.clone(), *at, img.clone())).collect(),
+                None => vec![map::Tile::new(l.world.clone(), glam::Vec2::ZERO, single_map.clone())],
+            };
+            // The start tile's portals, moved out to its corner in an atlas.
+            let mut portal_defs = l.world.def.portals.clone();
+            if let Some(a) = &l.atlas {
+                let at = a.tiles[a.main].1;
+                for d in &mut portal_defs {
+                    d.at = [d.at[0] + at.x, d.at[1] + at.y];
+                }
+            }
+            portals = crate::portals::Portals::new(&portal_defs, |w| eprintln!("world {name}: {w}"));
+            // Every tile's creatures, from every tile's biomes, plants and
+            // survey (creatures/lands.rs). A tile other than the start tile
+            // holds only its far trees here (world/far.rs), which keep
+            // every plant's place and size.
+            let lands = match &l.atlas {
+                Some(a) => crate::creatures::lands::Lands::atlas(a.tiles.clone(), a.main),
+                None => crate::creatures::lands::Lands::one(l.world.clone()),
+            };
+            let plants = if gen.tiles.is_empty() {
+                crate::creatures::plants::Flora::build(&l.world)
+            } else {
+                let parts: Vec<(&[crate::world::gen::Tree], glam::Vec2)> = gen
+                    .tiles
+                    .iter()
+                    .map(|t| (t.gen.world.as_ref().filter(|w| !w.trees.is_empty()).map_or_else(|| t.gen.far_tree_list(), |w| &w.trees[..]), t.at))
+                    .collect();
+                crate::creatures::plants::Flora::build_tiles(&l.world.lib, &parts)
+            };
+            ents.set_world(lands, plants, species.collect(), items.collect());
+            // Collectibles go with the camera: an explore game on a world
+            // that allows it, with it not switched off. A race or a match
+            // has none lying about.
+            ents.collectibles = launch.mode == crate::launch::Mode::Explore && allowed.has(ModeId::Camera);
             // The herds as they were left (creatures/roster.rs), unless this
             // is a fresh start or a match.
-            if !fresh && !arena && ents.load_roster(&save_dir) {
-                eprintln!("herds: {} read from {}", ents.roster.herds.len(), save_dir.join(crate::creatures::roster::FILE).display());
+            if !fresh && !arena {
+                let read = ents.load_roster(&save_dir);
+                if !read.is_empty() {
+                    eprintln!("herds: {} read for {} from {}", ents.herds().count(), read.join(", "), save_dir.display());
+                }
             }
         }
         let pool = task_pool(&ents.species, &models, &gen, spawn);
@@ -645,15 +712,24 @@ impl Game {
             trample: Default::default(),
             juice: crate::juice::Juice::default(),
             weather,
+            tile_weather,
+            rings,
+            ring_cache,
+            ring_tx,
+            ring_rx,
+            ring_last: None,
             year,
             streamer,
             store: Store {
                 height_vox,
+                world_vox,
                 gravity,
                 ..Store::default()
             },
             player,
             ride,
+            guests: Vec::new(),
+            seat: 0,
             ents,
             parts: crate::world_parts::WorldParts::new(platforms, portals, spawn),
             models,
@@ -685,7 +761,9 @@ impl Game {
             lamps: Default::default(),
             area: None,
             area_was: None,
+            area_at: glam::Vec2::ZERO,
             area_since: 0.0,
+            tile_named: Vec::new(),
             overlay: Default::default(),
             polish: Default::default(),
             frame_ms: VecDeque::new(),
@@ -699,6 +777,7 @@ impl Game {
             gpu_name: String::new(),
             freeze_creatures: false,
             eco: Default::default(),
+            world_map: map::WorldMap::new(map_tiles),
             extra_inst: Vec::new(),
             ride_models: usize::MAX,
             vehicle_models: usize::MAX,
@@ -718,12 +797,67 @@ impl Game {
     /// Vertical field of view: narrower through the camera's zoom.
     pub fn fov(&self) -> f32 {
         if let Some(a) = &self.activity {
-            FOV_Y * a.zoom()
+            FOV_Y * a.zoom(self.seat)
         } else if self.camera.active && self.camera.raised {
             FOV_Y * self.camera.zoom(FOV_Y)
         } else {
             FOV_Y
         }
+    }
+
+    /// Where each seat's view goes in a `w` by `h` window: x, y, width and
+    /// height in pixels. One seat has the window; two split it top and
+    /// bottom, as a console game does on a television; three or four take a
+    /// quarter each.
+    pub fn seat_views(&self, w: u32, h: u32) -> Vec<[u32; 4]> {
+        let (hw, hh) = (w / 2, h / 2);
+        match self.seats() {
+            1 => vec![[0, 0, w, h]],
+            2 => vec![[0, 0, w, hh], [0, hh, w, h - hh]],
+            n => [[0, 0, hw, hh], [hw, 0, w - hw, hh], [0, hh, hw, h - hh], [hw, hh, w - hw, h - hh]][..n.min(4)].to_vec(),
+        }
+    }
+
+    /// How many people are playing on this machine.
+    pub fn seats(&self) -> usize {
+        1 + self.guests.len()
+    }
+
+    /// Make room for `n` people (at least one), each new guest beside the
+    /// player.
+    pub fn set_seats(&mut self, n: usize) {
+        let n = n.max(1);
+        while self.guests.len() + 1 < n {
+            self.guests.push(crate::modes::Seat::new(self.player.pos, self.player.yaw));
+        }
+        self.guests.truncate(n - 1);
+        self.place_guests();
+    }
+
+    /// Stand each guest a couple of metres to the player's right, one after
+    /// another, facing the way they do: when the player is put on the ground.
+    fn place_guests(&mut self) {
+        let (pos, yaw) = (self.player.pos, self.player.yaw);
+        let right = Vec3::new(yaw.cos(), 0.0, yaw.sin());
+        for (i, g) in self.guests.iter_mut().enumerate() {
+            g.player = crate::player::Player::new(pos + right * 2.0 * (i + 1) as f32, yaw);
+        }
+    }
+
+    /// Put seat `i`'s body, ride, effects and corner note where seat 0's
+    /// live, the way the renderer swaps in a view's targets: the camera, the
+    /// frame's instances and the HUD are then seat `i`'s. The same call puts
+    /// them back. Seat 0 swaps nothing.
+    pub fn swap_seat(&mut self, i: usize) {
+        if i == 0 {
+            return;
+        }
+        let g = &mut self.guests[i - 1];
+        std::mem::swap(&mut self.player, &mut g.player);
+        std::mem::swap(&mut self.ride, &mut g.ride);
+        std::mem::swap(&mut self.juice, &mut g.juice);
+        std::mem::swap(&mut self.message, &mut g.message);
+        self.seat = if self.seat == i { 0 } else { i };
     }
 
     /// A screenshot was asked for this frame (the window or headless code takes it).
@@ -745,6 +879,9 @@ impl Game {
 
     /// A new scrapbook page for the renderer, when the page has changed.
     pub fn take_map_image(&mut self) -> Option<Vec<u8>> {
+        if let Some(img) = self.map_image() {
+            return Some(img);
+        }
         if let Some(img) = self.eco_map_image() {
             return Some(img);
         }
@@ -881,6 +1018,12 @@ impl Game {
     /// On a world with a `race` launched as one, the race starts as soon as
     /// the player is on the ground, and comes back after anything else has
     /// had the activity slot.
+    /// The save folder this world's own sits in: the race records,
+    /// trophies and ghosts are kept there for every world.
+    fn save_root(&self) -> std::path::PathBuf {
+        self.save_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| self.save_dir.clone())
+    }
+
     fn start_race(&mut self) {
         if self.editing || self.activity.is_some() || !self.spawned || !self.ride.allowed.has(ModeId::Race) {
             return;
@@ -907,30 +1050,67 @@ impl Game {
             def.rivals = r;
         }
         let kart_race = crate::launch::kart_race(&def.vehicle);
-        let mine = self.launch.kart.clone().filter(|_| kart_race).unwrap_or_else(|| def.vehicle.clone());
+        // KART_SEATS=kart,kart_heavy,...: each kart's vehicle, the player's
+        // first, for headless tuning runs (tools/kart_brains/), so kart types
+        // can be moved round the grid.
+        let seats: Vec<String> = std::env::var("KART_SEATS").map(|v| v.split(',').map(|s| s.trim().to_string()).collect()).unwrap_or_default();
+        let mine = seats.first().cloned().or_else(|| self.launch.kart.clone().filter(|_| kart_race)).unwrap_or_else(|| def.vehicle.clone());
         let spec = self.ride.catalogue.get(&mine);
         // Rivals drive all three karts in turn in a kart race, or the
         // course's vehicle otherwise.
         let rivals: Vec<crate::vehicle::Spec> = (0..crate::race::MAX_RIVALS as usize)
             .map(|i| {
-                let name = if kart_race { crate::launch::KARTS[(i + 1) % crate::launch::KARTS.len()].0 } else { def.vehicle.as_str() };
+                let name = if let Some(n) = seats.get(i + 1) {
+                    n.as_str()
+                } else if kart_race {
+                    crate::launch::KARTS[(i + 1) % crate::launch::KARTS.len()].0
+                } else {
+                    def.vehicle.as_str()
+                };
                 self.ride.catalogue.get(name)
             })
             .collect();
         // The road's grip in this weather, for every kart and the bots'
         // judgement of it: wet, then snowy, is slipperier.
-        let grip = match self.weather.name() {
+        let grip = match self.local_weather().name() {
             "rain" => 0.85,
             "snow" => 0.72,
             _ => 1.0,
         };
-        let level = crate::launch::RACE_LEVELS
-            .iter()
-            .position(|l| l.eq_ignore_ascii_case(&self.launch.difficulty))
-            .map_or(1.0, |k| crate::launch::RACE_LEVEL_SHARE[k]);
-        let mut race = crate::race::Race::new(&def, circuit, spec, rivals, level, grip, self.vehicle_models, &w.lib);
+        // The rivals' brain for the difficulty chosen; a headless run's
+        // "average" is Medium.
+        let brain = crate::race::brain::Brain::level(&self.launch.difficulty).unwrap_or_default();
+        // The player's driver, by its place among the bot builds; a race
+        // not in karts has none to choose.
+        let driver = self.launch.driver.as_deref().filter(|_| kart_race).and_then(|d| crate::brain::avatar::BUILDS.iter().position(|b| *b == d));
+        let mut race = crate::race::Race::new(&def, circuit, spec, rivals, brain, grip, self.vehicle_models, driver, self.seats(), &w.lib);
+        // A guest has no controls of their own yet: a bot drives for them.
+        for h in 1..self.seats() {
+            race.autopilot_seat(h);
+        }
         race.set_cup(self.launch.cup.clone());
-        self.activity = Some(Box::new(race));
+        // A time trial is driven against the best lap set here in this kart.
+        // Or against the fastest lap here in any kart, or nothing; the
+        // best in this kart is still the one kept.
+        if race.trial() {
+            use crate::race::records::Ghost;
+            let root = self.save_root();
+            race.set_ghost(Ghost::load(&root, &self.launch.world, &mine));
+            match self.launch.ghost.as_str() {
+                "off" => race.set_rival(None),
+                "fastest" => {
+                    let fastest = crate::launch::KARTS
+                        .iter()
+                        .filter_map(|(k, _)| Ghost::load(&root, &self.launch.world, k).map(|g| (*k, g)))
+                        .min_by(|a, b| a.1.lap.total_cmp(&b.1.lap));
+                    if let Some((k, g)) = fastest.filter(|(k, _)| *k != mine) {
+                        race.set_rival(Some((g, self.ride.catalogue.get(k))));
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.activity = Some(crate::active::ActiveMode::Race(Box::new(race)));
     }
 
     /// On a world whose world.json carries a `"shooter"` block, the gun is
@@ -945,10 +1125,19 @@ impl Game {
             self.activity = Some(a);
             return;
         }
+        // The zombie round plans from one world's survey in that world's
+        // metres: not across an atlas's tiles yet.
+        if zombies && !self.generator().tiles.is_empty() {
+            if self.zombie_failed.is_none() {
+                self.note("NO ZOMBIE ROUND ACROSS AN ATLAS YET");
+                self.zombie_failed = Some(None);
+            }
+            return;
+        }
         let Some(w) = self.generator().world.clone() else { return };
         // The zombie round is played on an explore world, which has no
         // shooter block: its map is planned from the world's survey, from
-        // wherever the player is standing (src/shooter/zombies.rs).
+        // wherever the player is standing (shooter/zombies.rs).
         let mut plan = None;
         if zombies {
             match self.zombie_failed {
@@ -970,7 +1159,13 @@ impl Game {
                 self.zombie_failed = Some(None);
                 return;
             };
-            match crate::shooter::zombies::plan(survey, self.player.pos, self.home.0, w.def.seed ^ if self.repeat { 0 } else { crate::shooter::spawn_seed(w.def.seed) }, kit) {
+            match crate::shooter::zombies::plan(
+                survey,
+                self.player.pos,
+                self.home.0,
+                w.def.seed ^ if self.repeat { 0 } else { crate::shooter::spawn_seed(w.def.seed) },
+                kit,
+            ) {
                 Ok(p) => {
                     self.zombie_failed = None;
                     for (i, l) in p.legs.iter().enumerate() {
@@ -1029,11 +1224,135 @@ impl Game {
         if self.pinned {
             sh.pin();
         }
-        self.activity = Some(Box::new(sh));
+        if !zombies {
+            sh.set_cup(self.launch.cup.clone());
+            // The opening shot. A headless match goes without it unless
+            // `VG_INTRO` asks, so its frames line up with older builds'.
+            let wanted = !self.repeat || std::env::var_os("VG_INTRO").is_some();
+            if wanted && std::env::var_os("VG_NO_INTRO").is_none() {
+                let (title, words) = self.intro_words(&rules);
+                sh.set_intro(title, words);
+            }
+        }
+        self.activity = Some(crate::active::ActiveMode::Shooter(Box::new(sh)));
+    }
+
+    /// The words over a match's opening shot: the map's name, and what the
+    /// match is and what wins it, with the cup's round where it is one.
+    fn intro_words(&self, rules: &crate::world::fields::ShooterDef) -> (String, String) {
+        use crate::launch::Mode;
+        let game = self.launch.def().title.to_uppercase();
+        let t = rules.target_score;
+        let win = match (self.launch.mode, &rules.ctf) {
+            (Mode::Ctf, Some(c)) if c.captures > 0 => format!("FIRST TO {} CAPTURES", c.captures),
+            (Mode::Ctf, Some(c)) if c.time_s > 0.0 => format!("{:.0} MINUTES", c.time_s / 60.0),
+            (Mode::Team, _) if t > 0 => format!("FIRST SIDE TO {t}"),
+            (_, _) if t > 0 => format!("FIRST TO {t}"),
+            _ => "NO LIMIT".to_string(),
+        };
+        let cup = match &self.launch.cup {
+            Some(c) if !c.rotation => format!("{}, ROUND {} OF {}:  ", c.title, c.at + 1, c.len()),
+            _ => String::new(),
+        };
+        (crate::menu::world_title(&self.launch.world).to_uppercase(), format!("{cup}{game}, {win}"))
     }
 
     pub fn generator(&self) -> &Generator {
         self.streamer.generator()
+    }
+
+    /// The tiles' weathers while they drift on their own: none in a single
+    /// world, or once the weather is held (`--weather`, the M key), which
+    /// then holds over every tile.
+    fn drifting_tiles(&self) -> Option<&[crate::world::weather::Weather]> {
+        (self.weather.drifting && !self.tile_weather.is_empty()).then_some(self.tile_weather.as_slice())
+    }
+
+    /// The weather of the tile under the player, or the world's.
+    pub fn local_weather(&self) -> &crate::world::weather::Weather {
+        let Some(tiles) = self.drifting_tiles() else { return &self.weather };
+        let w = self.generator().seam_shares(self.player.pos.x, self.player.pos.z);
+        w.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).and_then(|(i, _)| tiles.get(i)).unwrap_or(&self.weather)
+    }
+
+    /// The turn of the year the tile under the player shows (`gen::tile_turn`):
+    /// the year's own in a single world.
+    pub fn local_turn(&self) -> crate::world::season::Turn {
+        let atlas = self.year.turn();
+        let gen = self.generator();
+        if gen.tiles.is_empty() {
+            return atlas;
+        }
+        let shares = gen.seam_shares(self.player.pos.x, self.player.pos.z);
+        let tiles = gen.worlds();
+        shares
+            .iter()
+            .enumerate()
+            .max_by(|a, b| a.1.total_cmp(b.1))
+            .and_then(|(i, _)| tiles.get(i))
+            .map_or(atlas, |(w, _)| crate::world::gen::tile_turn(w, atlas))
+    }
+
+    /// The season's numbers where the player is (palette, straw, how much
+    /// is abroad): the year's, or in an atlas each tile's own season blended
+    /// across the seams like the weather.
+    pub fn season_phase(&self) -> crate::world::season::Phase {
+        let gen = self.generator();
+        if gen.tiles.is_empty() {
+            return self.year.phase();
+        }
+        let atlas = self.year.turn();
+        let shares = gen.seam_shares(self.player.pos.x, self.player.pos.z);
+        let mut out: Option<crate::world::season::Phase> = None;
+        let mut total = 0.0;
+        for ((w, _), &share) in gen.worlds().iter().zip(&shares) {
+            if share <= 0.0 {
+                continue;
+            }
+            let t = crate::world::gen::tile_turn(w, atlas);
+            // A tile showing the atlas's own season follows the year's
+            // smooth change; another follows its turn's steps.
+            let p = if t.from == atlas.from && t.to == atlas.to { self.year.phase() } else { t.phase() };
+            total += share;
+            out = Some(match out {
+                None => p,
+                Some(o) => crate::world::season::Phase::blend(o, p, share / total),
+            });
+        }
+        out.unwrap_or_else(|| self.year.phase())
+    }
+
+    /// The sky where the player is: the world's weather, or in an atlas each
+    /// tile's blended across the seams over the same band as the light.
+    pub fn sky(&self) -> crate::world::weather::Sky {
+        let Some(tiles) = self.drifting_tiles() else { return self.weather.sky() };
+        let w = self.generator().seam_shares(self.player.pos.x, self.player.pos.z);
+        let mut sky: Option<crate::world::weather::Sky> = None;
+        let mut total = 0.0;
+        for (t, &share) in tiles.iter().zip(&w) {
+            if share <= 0.0 {
+                continue;
+            }
+            total += share;
+            sky = Some(match sky {
+                None => t.sky(),
+                Some(s) => crate::world::weather::Sky::blend(s, t.sky(), share / total),
+            });
+        }
+        sky.unwrap_or_else(|| self.weather.sky())
+    }
+
+    /// The world under the player and the corner it lies from: the atlas
+    /// tile they stand on (world/tiles.rs), or the one world at the origin.
+    /// None off every tile, or on the noise island.
+    pub fn here(&self) -> Option<(&std::sync::Arc<crate::world::fields::World>, glam::Vec2)> {
+        self.generator().world_at(self.player.pos.x, self.player.pos.z)
+    }
+
+    /// The world whose settings hold where the player is: the tile under
+    /// them, or off every tile the atlas's start tile.
+    fn local_world(&self) -> Option<&std::sync::Arc<crate::world::fields::World>> {
+        self.here().map(|(w, _)| w).or(self.generator().world.as_ref())
     }
 
     /// The loaded world's library, which holds every entry whatever this
@@ -1050,7 +1369,7 @@ impl Game {
     }
 
     /// A library material's voxel id, if this world reaches it.
-    pub fn material(&self, name: &str) -> Option<u8> {
+    pub fn material(&self, name: &str) -> Option<Mat> {
         self.library().and_then(|l| l.material(name))
     }
 
@@ -1083,8 +1402,107 @@ impl Game {
         // the structure in drew it, and its shadow, until it came round to
         // being rebuilt (Saltmirror's pad 12 at dusk).
         self.update_conditional();
+        self.follow_rings();
         let fwd = self.player.forward();
+        lur_world::mesh::sprites::FAR_COVER_MATCH.store(crate::render::exp::on(crate::render::exp::FAR_COVER_MATCH), std::sync::atomic::Ordering::Relaxed);
         self.streamer.update(self.player.pos, fwd, sink, &mut self.store, budget);
+    }
+
+    /// Whether an atlas tile's whole trees are being read back, so a shot
+    /// should wait for them (tools/headless.rs).
+    pub fn rings_reading(&self) -> bool {
+        self.rings.contains(&Ring::Reading)
+    }
+
+    /// An atlas's tiles hold their whole trees only near the player
+    /// (notes/UBERWORLD_PLAN.md, "Tiles in memory"): every level from
+    /// `far::far_lod` up draws the far copies anyway, so a tile out of reach
+    /// of the finer levels lets its whole trees go, and one coming within
+    /// it, along where the player is heading, has them read back from its
+    /// build cache on a thread of their own. The start tile keeps its
+    /// trees, which its creatures read.
+    fn follow_rings(&mut self) {
+        use crate::world::gen::VPM;
+        while let Ok((i, set, ms)) = self.ring_rx.try_recv() {
+            let gen = self.streamer.generator();
+            let Some(t) = gen.tiles.get(i) else { continue };
+            let name = t.gen.world.as_ref().map_or(String::new(), |w| w.def.name.clone());
+            match set {
+                Some(s) if self.rings[i] == Ring::Reading => {
+                    eprintln!("tile {name}: whole trees read back in {ms:.0} ms ({} MB)", s.bytes() >> 20);
+                    let _ = t.gen.set_near_trees(Some(s));
+                    self.rings[i] = Ring::Near;
+                    // Columns finer than the far copies' built meanwhile
+                    // drew the far copies; build them again with the whole
+                    // trees, out to a crown's reach over the seams.
+                    let (at, side) = (t.at, t.size_vox as f32 / VPM);
+                    let p = self.player.pos;
+                    self.streamer.regen_area_below(at.x - 40.0, at.y - 40.0, at.x + side + 40.0, at.y + side + 40.0, crate::world::far::far_lod(), p);
+                }
+                Some(_) => {}
+                None => {
+                    eprintln!("tile {name}: could not read its whole trees back; it keeps its far copies");
+                    self.rings[i] = Ring::Lost;
+                }
+            }
+        }
+        let gen = self.streamer.generator();
+        if gen.tiles.len() < 2 || self.rings.len() != gen.tiles.len() {
+            return;
+        }
+        let (pos, now) = (self.player.pos, self.time);
+        let vel = match self.ring_last {
+            Some((p, t)) if now > t + 1e-3 => (pos - p) / (now - t),
+            _ => Vec3::ZERO,
+        };
+        self.ring_last = Some((pos, now));
+        // Where the streamer can want columns finer than the far copies: a
+        // node at that level splits while the player is nearer than
+        // view_m * 2^(level - 1) to it (stream.rs), and the columns it
+        // splits into can lie anywhere in it.
+        let far = crate::world::far::far_lod();
+        let fine = self.streamer.view_m * (1u32 << far.saturating_sub(1)) as f32 + (crate::world::gen::CHUNK << far) as f32 / VPM;
+        let lead = vel * RING_LEAD_S;
+        let (inner, outer) = (fine + RING_MARGIN_M, fine + RING_MARGIN_M + RING_HYSTERESIS_M);
+        let dist = |p: Vec3, at: glam::Vec2, side: f32| {
+            let dx = (at.x - p.x).max(p.x - at.x - side).max(0.0);
+            let dz = (at.y - p.z).max(p.z - at.y - side).max(0.0);
+            (dx * dx + dz * dz).sqrt()
+        };
+        let main = gen.tiles.iter().position(|t| matches!((&t.gen.world, &gen.world), (Some(a), Some(b)) if std::sync::Arc::ptr_eq(a, b)));
+        for (i, t) in gen.tiles.iter().enumerate() {
+            if Some(i) == main {
+                continue;
+            }
+            let side = t.size_vox as f32 / VPM;
+            let d = dist(pos, t.at, side).min(dist(pos + lead, t.at, side));
+            match self.rings[i] {
+                // A tile with no build cache to read them back from keeps them.
+                Ring::Near if d > outer && self.ring_cache.get(i).is_some_and(|c| c.is_some()) => {
+                    let (_, held) = t.gen.tree_bytes();
+                    // Freeing a few hundred thousand trees takes a few
+                    // hundred milliseconds: not on this thread.
+                    if let Some(old) = t.gen.set_near_trees(None) {
+                        let _ = std::thread::Builder::new().name("tile trees gone".into()).spawn(move || drop(old));
+                    }
+                    self.rings[i] = Ring::Far;
+                    eprintln!("tile {}: whole trees let go ({} MB), {d:.0} m away", t.gen.world.as_ref().map_or("", |w| &w.def.name), held >> 20);
+                }
+                Ring::Far if d < inner => match self.ring_cache.get(i).cloned().flatten() {
+                    Some((path, key)) => {
+                        self.rings[i] = Ring::Reading;
+                        let tx = self.ring_tx.clone();
+                        let _ = std::thread::Builder::new().name("tile trees".into()).spawn(move || {
+                            let clock = std::time::Instant::now();
+                            let set = crate::world::cache::read_trees(&path, key).map(|t| std::sync::Arc::new(crate::world::far::TreeSet::new(t)));
+                            let _ = tx.send((i, set, clock.elapsed().as_secs_f32() * 1000.0));
+                        });
+                    }
+                    None => self.rings[i] = Ring::Lost,
+                },
+                _ => {}
+            }
+        }
     }
 
     /// Append the models the modes draw with -- the bike and the wingsuit,
@@ -1098,6 +1516,9 @@ impl Game {
         let spec = self.ride.catalogue.get(self.ride.vehicle_name().unwrap_or("sand_rail"));
         self.models.extend(crate::vehicle::draw::models(&spec, &mut self.palette));
         self.weapon_models = self.models.len();
+        // A kart's driver is drawn from the bots' models, counted on from
+        // the vehicles' (vehicle/seat.rs).
+        debug_assert_eq!(self.weapon_models - self.vehicle_models, crate::vehicle::draw::COUNT);
         self.models.extend(crate::combat::viewmodel::models());
         crate::combat::viewmodel::palette(&mut self.palette);
         // The bots' bodies come straight after the guns, because an activity
@@ -1119,22 +1540,34 @@ impl Game {
     /// tide is longer than half a day and shorter than a day, so it runs on
     /// the day count as well as the hour. The hour may also be set directly
     /// (N, the launch screen), so this runs every tick, not only as the clock
-    /// moves.
+    /// moves. In an atlas every tile runs its own tide; the sea surface
+    /// follows the tile the player is in, and the floating platforms, which
+    /// are the start tile's, follow that tile's.
     pub fn follow_tide(&mut self) {
+        let hours = self.year.day as f32 * 24.0 + self.hour;
+        // A race may hold the sea where its lap has it instead.
+        let held = self.activity.as_ref().and_then(|a| a.tide());
+        for (w, _) in self.streamer.generator().worlds() {
+            if let Some(t) = w.def.tide.filter(|_| w.f.tide.on()) {
+                w.f.tide.set_drop(held.map_or_else(|| t.drop_at(hours), |k| t.range * k));
+            }
+        }
+        if let Some(w) = self.local_world() {
+            if w.def.tide.is_some() || !self.generator().tiles.is_empty() {
+                self.sea = w.f.sea_now();
+            }
+        }
         let Some(w) = self.streamer.generator().world.as_deref() else { return };
         let Some(t) = w.def.tide.filter(|_| w.f.tide.on()) else { return };
-        w.f.tide.set_drop(t.drop_at(self.year.day as f32 * 24.0 + self.hour));
-        let now = w.f.sea_now();
         let high = 1.0 - w.f.tide.drop() / t.range.max(0.01);
-        self.sea = now;
         self.parts.platforms.set_tide(high, w.f.tide.drop());
     }
 
     /// Hand the swell the clock the renderer draws with and today's wind
     /// (world/surf.rs), so what floats rides the waves on screen.
     pub fn follow_swell(&mut self) {
-        let wind = self.weather.sky().wind;
-        if let Some(w) = self.streamer.generator().world.as_deref() {
+        let wind = self.sky().wind;
+        for (w, _) in self.streamer.generator().worlds() {
             w.f.shore.set_clock(self.time, wind);
         }
     }
@@ -1148,11 +1581,23 @@ impl Game {
             // midnight the hour wraps; the length of the step doesn't.
             let step = (self.hour - was).rem_euclid(24.0);
             self.weather.advance(step);
+            for w in &mut self.tile_weather {
+                w.advance(step);
+            }
             // The year leans on the weather (a winter is snowier) and the
             // weather feeds it back (snow lies while it falls), so the two
             // are stepped together.
-            let sky = self.weather.sky();
-            self.weather.lean(self.year.phase().weather);
+            let sky = self.sky();
+            let lean = self.year.phase().weather;
+            self.weather.lean(lean);
+            // Each tile's weather leans with the season that tile shows.
+            if !self.tile_weather.is_empty() {
+                let atlas = self.year.turn();
+                let leans: Vec<_> = self.generator().worlds().iter().map(|(w, _)| crate::world::gen::tile_turn(w, atlas).phase().weather).collect();
+                for (w, l) in self.tile_weather.iter_mut().zip(leans) {
+                    w.lean(l);
+                }
+            }
             let lying = self.year.lying();
             if let Some(turn) = self.year.advance(step, self.hour, sky.snow) {
                 let p = self.player.pos;
@@ -1160,7 +1605,7 @@ impl Game {
             }
             let conditions = crate::world::damp::Conditions {
                 sky,
-                sun_y: crate::render::daylight::sun_dir(self.hour).y,
+                sun_y: crate::world::clock::sun_dir(self.hour).y,
                 cold: self.frost_cold(),
                 melt: (lying - self.year.lying()).max(0.0),
             };
@@ -1168,12 +1613,15 @@ impl Game {
             self.marks.advance(step, &sky);
             if let Some(k) = self.year.wants_weather() {
                 self.weather.nudge(k);
+                for w in &mut self.tile_weather {
+                    w.nudge(k);
+                }
             }
         }
         self.follow_tide();
         self.follow_swell();
         if !self.held_still() {
-            let sky = self.weather.sky();
+            let sky = self.sky();
             self.lightning.advance(dt, &sky, self.player.pos);
         }
         self.frame_ms.push_back(dt * 1000.0);
@@ -1192,7 +1640,7 @@ impl Game {
                 self.camera.put_away();
                 let cam = self.frame_params(1.0);
                 let eye = self.ride.free_camera_start(&self.player, &self.store, cam.cam_pos, cam.cam_fwd);
-                self.activity = Some(Box::new(Screenshot::new(eye, self.player.yaw, self.player.pitch)));
+                self.activity = Some(crate::active::ActiveMode::Screenshot(Screenshot::new(eye, self.player.yaw, self.player.pitch)));
             }
         }
         self.start_shooter();
@@ -1338,6 +1786,7 @@ impl Game {
                     }
                 }
                 self.spawned = true;
+                self.place_guests();
             }
         }
 
@@ -1492,34 +1941,32 @@ impl Game {
     /// imported map fills its water zones solid -- and `water_at` counts
     /// those in too.
     pub fn water_at(&self, p: Vec3) -> (f32, glam::Vec2) {
-        water_at(self.streamer.generator().world.as_deref(), self.sea, &self.store, p)
+        let land = self.generator().world_at(p.x, p.z).map(|(w, at)| (&**w, at));
+        crate::physics::water_at_tile(land, self.sea, &self.store, p)
     }
 
     /// Structures that stand only at some hours or distances (`place`
     /// `when`): flip the ones whose time has come and redraw their ground.
     fn update_conditional(&mut self) {
-        let Some(w) = self.streamer.generator().world.clone() else {
-            return;
-        };
-        if w.when.is_empty() {
-            return;
-        }
+        let worlds: Vec<_> = self.generator().worlds().into_iter().filter(|(w, _)| !w.when.is_empty()).map(|(w, at)| (w.clone(), at)).collect();
         let p = self.player.pos;
         // The moon is out once the sun is 5 degrees down (render/daylight.rs
         // fades it in from 3 to 7).
-        let moon_out = crate::render::daylight::sun_dir(self.hour).y < -(5.0f32.to_radians().sin());
-        for (k, when) in &w.when {
-            let Some(flag) = w.shown.get(*k as usize) else {
-                continue;
-            };
-            let (x0, z0, x1, z1) = w.placed[*k as usize].footprint(&w.shapes);
-            let (x0, z0, x1, z1) = (x0 as f32 * 0.25, z0 as f32 * 0.25, x1 as f32 * 0.25, z1 as f32 * 0.25);
-            let c = glam::Vec2::new((x0 + x1) * 0.5, (z0 + z1) * 0.5);
-            let was = flag.load(std::sync::atomic::Ordering::Relaxed);
-            let now = when.stands(self.hour, c.distance(glam::Vec2::new(p.x, p.z)), moon_out, was);
-            if now != was {
-                flag.store(now, std::sync::atomic::Ordering::Relaxed);
-                self.streamer.regen_area(x0 - 1.0, z0 - 1.0, x1 + 1.0, z1 + 1.0, p);
+        let moon_out = crate::world::clock::sun_dir(self.hour).y < -(5.0f32.to_radians().sin());
+        for (w, at) in &worlds {
+            for (k, when) in &w.when {
+                let Some(flag) = w.shown.get(*k as usize) else {
+                    continue;
+                };
+                let (x0, z0, x1, z1) = w.placed[*k as usize].footprint(&w.shapes);
+                let (x0, z0, x1, z1) = (x0 as f32 * 0.25 + at.x, z0 as f32 * 0.25 + at.y, x1 as f32 * 0.25 + at.x, z1 as f32 * 0.25 + at.y);
+                let c = glam::Vec2::new((x0 + x1) * 0.5, (z0 + z1) * 0.5);
+                let was = flag.load(std::sync::atomic::Ordering::Relaxed);
+                let now = when.stands(self.hour, c.distance(glam::Vec2::new(p.x, p.z)), moon_out, was);
+                if now != was {
+                    flag.store(now, std::sync::atomic::Ordering::Relaxed);
+                    self.streamer.regen_area(x0 - 1.0, z0 - 1.0, x1 + 1.0, z1 + 1.0, p);
+                }
             }
         }
     }
@@ -1547,7 +1994,7 @@ impl Game {
             return;
         };
         let slopes = self.streamer.smooth();
-        let mut edits: Vec<([i32; 3], u8)> = Vec::new();
+        let mut edits: Vec<([i32; 3], Mat)> = Vec::new();
         let cx = ActivityCtx {
             player: &mut self.player,
             store: &self.store,
@@ -1558,8 +2005,9 @@ impl Game {
             slopes,
             screenshot_request: &mut self.screenshot_request,
             edits: &mut edits,
+            guests: &mut self.guests,
         };
-        f(a.as_mut(), cx);
+        f(&mut *a, cx);
         // What the activity dug or laid, applied in one go: the streamer
         // marks the chunks and the mesher rebuilds them.
         //
@@ -1603,15 +2051,28 @@ impl Game {
             self.combat_fx(&cues);
             self.combat_sounds(&cues);
         }
-        if let Some(m) = a.note() {
+        if let Some(m) = a.note(0) {
             self.note(&m);
         }
-        let mut moments = a.moments();
+        let mut moments = a.moments(0);
         moments.extend(blasts);
+        // Each guest's own, after seat 0's.
+        let theirs: Vec<(Option<String>, Vec<crate::juice::Moment>)> = (1..self.seats()).map(|i| (a.note(i), a.moments(i))).collect();
         self.activity = Some(a);
         if !moments.is_empty() {
             self.follow_juice();
             self.juice.take(moments, &self.mix());
+        }
+        for (i, (note, moments)) in theirs.into_iter().enumerate() {
+            self.swap_seat(i + 1);
+            if let Some(m) = note {
+                self.note(&m);
+            }
+            if !moments.is_empty() {
+                self.follow_juice();
+                self.juice.take(moments, &self.mix());
+            }
+            self.swap_seat(i + 1);
         }
     }
 
@@ -1645,13 +2106,17 @@ impl Game {
     }
 
     fn step_juice(&mut self) {
-        self.follow_juice();
-        let mut feel = self.ride.feel(&self.player);
-        if let Some(a) = &self.activity {
-            a.feel(&mut feel);
+        for i in 0..self.seats() {
+            self.swap_seat(i);
+            self.follow_juice();
+            let mut feel = self.ride.feel(&self.player);
+            if let Some(a) = &self.activity {
+                a.feel(i, &mut feel);
+            }
+            let mix = self.mix();
+            self.juice.step(feel, &mix, STEP);
+            self.swap_seat(i);
         }
-        let mix = self.mix();
-        self.juice.step(feel, &mix, STEP);
     }
 
     /// Turn juice on or off for this way of playing.
@@ -1734,22 +2199,52 @@ impl Game {
             self.ride.water_slope = if (dx.abs() + dz.abs()) < 1.0 { glam::Vec2::new(dx, dz) / (2.0 * e) } else { glam::Vec2::ZERO };
             let before = (self.player.body.on_ground, self.player.body.vel, self.player.pos);
             self.player.update(&mut self.ride, input, &self.store, self.sea, water, slopes, STEP);
+            // The guests' bodies, each on its own controls.
+            if !self.activity.as_ref().is_some_and(|a| a.drives_guests()) {
+                let waters: Vec<_> = self.guests.iter().map(|g| self.water_at(g.player.pos)).collect();
+                for (g, water) in self.guests.iter_mut().zip(waters) {
+                    g.player.update(&mut g.ride, &g.input, &self.store, self.sea, water, slopes, STEP);
+                }
+            }
             if let Some(r) = self.activity.as_mut().and_then(|a| a.race_mut()) {
-                r.tick(&mut self.ride, &mut self.player, &self.store, self.sea, slopes, STEP);
+                let mut wheels: Vec<crate::race::Wheel> = std::iter::once(crate::race::Wheel { ride: &mut self.ride, player: &mut self.player })
+                    .chain(self.guests.iter_mut().map(|g| crate::race::Wheel { ride: &mut g.ride, player: &mut g.player }))
+                    .collect();
+                r.tick(&mut wheels, &self.store, self.sea, slopes, STEP);
                 let (cleared, marks) = r.polish_marks();
                 self.polish.take(cleared, marks);
                 // A finish goes to the records in the save folder, which the
                 // race's course cards read.
+                let root = self.save_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| self.save_dir.clone());
                 if let Some((laps, race, lap, kart)) = r.result() {
-                    let root = self.save_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| self.save_dir.clone());
                     let mut recs = crate::race::records::Records::load(&root);
                     let beaten = recs.note(&self.launch.world, laps, race, lap, &kart);
                     recs.save(&root);
                     r.beat(beaten);
                 }
+                // A trial's new best lap is its ghost, kept by course and kart.
+                if let Some(g) = r.take_ghost() {
+                    g.save(&root, &self.launch.world, r.kart());
+                }
             } else {
                 // Out of a race the ride is its own again.
                 self.ride.clear_race();
+                for g in &mut self.guests {
+                    g.ride.clear_race();
+                }
+            }
+            // A cup's last event scored: the trophy, by cup and class. A
+            // kart cup's class is the one it was raced at; an arena cup's
+            // rounds set their own, so it has one class.
+            if let Some((cup, finish)) = self.activity.as_mut().and_then(|a| a.cup_final()) {
+                let root = self.save_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| self.save_dir.clone());
+                let class = match self.launch.mode {
+                    crate::launch::Mode::Race => crate::launch::RACE_LEVELS.iter().find(|l| l.eq_ignore_ascii_case(&self.launch.difficulty)).copied().unwrap_or("Medium"),
+                    _ => crate::cup::ARENA_CLASS,
+                };
+                let mut t = crate::cup::Trophies::load(&root);
+                t.note(&cup, class, finish);
+                t.save(&root);
             }
             self.step_fx(before, water.0);
             self.dive_extras();
@@ -1775,10 +2270,11 @@ impl Game {
             let threat = self.player_threat(vel);
             let gen = self.streamer.generator();
             self.ents.hour = self.hour;
-            self.ents.sky = self.weather.sky();
-            self.ents.phase = self.year.phase();
-            self.ents.set_season(self.year.name());
-            crate::render::daylight::set_declination(self.ents.phase.declination);
+            self.ents.sky = self.sky();
+            self.ents.phase = self.season_phase();
+            self.ents.set_season(self.local_turn().to.name());
+            // One sun over every tile: its height follows the year's own season.
+            crate::world::clock::set_declination(self.year.phase().declination);
             let f = self.player.forward();
             self.ents.facing = Vec3::new(f.x, 0.0, f.z).normalize_or_zero();
             let tr = crate::trace::start();
@@ -1844,8 +2340,12 @@ impl Game {
         let bases = std::mem::take(&mut self.ents.crush);
         let now = self.ents.clock;
         let world = self.streamer.generator().world.clone();
-        let bark_of = |i: u16| crate::creatures::trample::bark_of(world.as_deref(), i);
-        let mut changes = if bases.is_empty() { Vec::new() } else { self.trample.flatten(&self.ents.plants, &self.store, bark_of, now, &bases) };
+        let bark_of = |i: u16| crate::creatures::trample::bark_of(world.as_deref().map(|w| &w.lib), i);
+        let mut changes = if bases.is_empty() {
+            Vec::new()
+        } else {
+            self.trample.flatten(&self.ents.plants, &self.store, bark_of, now, &bases)
+        };
         self.ents.pathing.trampled = self.trample.count;
         // The walkers' shapes are only built on a step a shrub is due.
         if self.trample.due(now) {
@@ -1854,7 +2354,9 @@ impl Game {
                 .map(|(_, s, _)| s)
                 .filter(|s| crate::creatures::trample::big(s.r, s.y1 - s.y0))
                 .collect();
-            changes.extend(self.trample.regrow(&self.store, now, |q, r| big.iter().any(|s| s.spine_dist(q) < s.r + r)));
+            // Nor under a car: what it ran over stays down while it stands there.
+            let car = self.ride.car().map(|c| (glam::Vec2::new(c.pos().x, c.pos().z), c.spec.wheelbase * 0.5 + c.spec.wheel_radius + 0.5));
+            changes.extend(self.trample.regrow(&self.store, now, |q, r| big.iter().any(|s| s.spine_dist(q) < s.r + r) || car.is_some_and(|(at, reach)| at.distance(q) < reach + r)));
         }
         if !changes.is_empty() {
             self.streamer.edit_passing(&mut self.store, &changes);
@@ -2006,7 +2508,7 @@ impl Game {
     /// (`world::WIND`, which the grass leans with, so the player can read
     /// it), swung a little by the gusts; on a still day the scent pools.
     fn player_threat(&self, vel: Vec3) -> crate::creatures::startle::Threat {
-        let sky = self.weather.sky();
+        let sky = self.sky();
         let under = crate::fx::hooks::ground_under(&self.store, self.player.pos);
         let tread = crate::creatures::sign::tread_of(under);
         let snow = if self.year.turn().snow > 0 { 0.6 } else { 1.0 };
@@ -2029,13 +2531,13 @@ impl Game {
     /// world's own strength, at full in the heat and at about half on a fair
     /// day, only with the sun well up, and gone once the ground is wet.
     fn mirage(&self) -> f32 {
-        let k = self.generator().world.as_ref().map_or(0.0, |w| w.def.mirage);
+        let k = self.local_world().map_or(0.0, |w| w.def.mirage);
         if k <= 0.0 {
             return 0.0;
         }
-        let sky = self.weather.sky();
+        let sky = self.sky();
         let air = (sky.heat + 0.5 * (1.0 - sky.overcast) * (1.0 - sky.cover.max(0.0))).min(1.0) * (1.0 - sky.rain);
-        let sun_y = crate::render::daylight::sun_dir(self.hour).y;
+        let sun_y = crate::world::clock::sun_dir(self.hour).y;
         let noon = ((sun_y - 0.35) / 0.4).clamp(0.0, 1.0);
         let dry = 1.0 - (self.damp.wet * 1.5).min(1.0);
         (k * air * noon * dry).clamp(0.0, 1.0)
@@ -2051,7 +2553,7 @@ impl Game {
             Season::Spring | Season::Autumn => 0.55,
             Season::Summer => 0.0,
         };
-        let snows = self.weather.climate().has(crate::world::weather::Kind::Snow);
+        let snows = self.local_weather().climate().has(crate::world::weather::Kind::Snow);
         season * if snows { 1.0 } else { 0.25 }
     }
 
@@ -2063,9 +2565,14 @@ impl Game {
         if let Some(w) = self.streamer.generator().world.as_deref() {
             self.fx.use_library(&w.lib);
         }
-        let sky = self.weather.sky();
+        let sky = self.sky();
         let w = crate::world::WIND;
         self.fx.wind = Vec3::new(w.x, 0.0, w.y) * 3.0 * sky.wind;
+        self.fx.lure = match self.local_world().and_then(|w| w.def.lure_bearing) {
+            // A bearing is clockwise from north, and north is -Z.
+            Some(b) => Vec3::new(b.to_radians().sin(), 0.0, -b.to_radians().cos()),
+            None => Vec3::ZERO,
+        };
         let season = self.year.season;
         let snow = self.year.turn().snow > 0;
         // A raw morning or evening in spring or autumn is cold enough too.
@@ -2095,7 +2602,13 @@ impl Game {
             crate::fx::hooks::vehicle(&mut self.fx, car, &self.ride.drive_events, STEP);
             crate::fx::hooks::drift(&mut self.fx, car, 0, STEP);
         }
-        // The rivals' drifts smoke and spark as the player's do.
+        // The guests' and the rivals' drifts smoke and spark as the player's do.
+        for (i, g) in self.guests.iter().enumerate() {
+            if let Some(car) = g.ride.car() {
+                crate::fx::hooks::vehicle(&mut self.fx, car, &g.ride.drive_events, STEP);
+                crate::fx::hooks::drift(&mut self.fx, car, i + 1, STEP);
+            }
+        }
         if let Some(a) = &self.activity {
             let fx = &mut self.fx;
             a.each_race_kart(&mut |colour, car| {
@@ -2104,7 +2617,11 @@ impl Game {
                 }
             });
         }
-        crate::fx::ambient::step(&mut self.fx, &self.store, eye, season, sky.wind, STEP);
+        let dark = {
+            let e = crate::world::clock::sun_elevation(self.hour);
+            ((2.0 - e) / 8.0).clamp(0.0, 1.0)
+        };
+        crate::fx::ambient::step(&mut self.fx, &self.store, eye, season, sky.wind, dark, sky.heat, sky.rain, STEP);
         // Falling snow near the camera, as flakes in the world: they drift
         // past as you move, which the screen-space fall (post.wgsl) cannot.
         // Spawned over a box round the eye, a little above it, so they come
@@ -2123,7 +2640,7 @@ impl Game {
         }
         // What the world breathes all the time (`WorldVent`): steam off a hot
         // spring, smoke from a chimney, while the camera is near enough to see.
-        if let Some(w) = self.generator().world.clone() {
+        if let Some(w) = self.local_world().cloned() {
             // Diamond dust: crystals in clear frozen air, only while the sun
             // is up to catch them and the sky is open.
             let dd = w.def.diamond_dust;
@@ -2133,15 +2650,20 @@ impl Game {
                 let at = eye + Vec3::new(a.cos() * r, ((n * 0.37) % 1.0) * 5.0 - 1.0, a.sin() * r);
                 self.fx.trickle("diamond_dust", at, Vec3::Y, 0, 70.0 * dd, STEP);
             }
+        }
+        // Every tile's vents, from its corner.
+        let tiles: Vec<_> = self.generator().worlds().into_iter().map(|(w, at)| (w.clone(), Vec3::new(at.x, 0.0, at.y))).collect();
+        for (w, corner) in tiles {
             for (k, v) in w.vents.iter().enumerate() {
-                if v.pos.distance_squared(eye) > VENT_REACH * VENT_REACH {
+                let pos = v.pos + corner;
+                if pos.distance_squared(eye) > VENT_REACH * VENT_REACH {
                     continue;
                 }
                 // A point somewhere across the vent, moved on each step.
                 let n = self.time / STEP;
                 let a = (n * 2.399 + k as f32 * 1.7) % std::f32::consts::TAU;
                 let r = v.spread * (((n * 0.618 + k as f32) % 1.0).sqrt());
-                let at = v.pos + Vec3::new(a.cos() * r, 0.0, a.sin() * r);
+                let at = pos + Vec3::new(a.cos() * r, 0.0, a.sin() * r);
                 self.fx.trickle(&v.fx, at, Vec3::Y, 0, v.rate, STEP);
             }
         }
@@ -2163,12 +2685,12 @@ impl Game {
                     if m == AIR {
                         continue;
                     }
-                    let g = crate::sound::watch::ground_of(m);
+                    let g = crate::fx::hooks::ground_of(m);
                     emit(Noise::at(Kind::Impact(g), at, 0.6));
                     // One round in four whines off rock or metal; which one
                     // is down to where it struck, so it needs no generator.
                     let hash = ((at.x * 12.9898 + at.y * 78.233 + at.z * 37.719).sin() * 43_758.547).fract().abs();
-                    if g == crate::sound::Ground::Stone && hash < 0.25 {
+                    if g == crate::noises::Ground::Stone && hash < 0.25 {
                         emit(Noise::at(Kind::Ricochet, at, 0.5));
                     }
                 }
@@ -2181,6 +2703,7 @@ impl Game {
                 Cue::Sparks { at } => emit(Noise::at(Kind::Sparks, at, 0.6)),
                 Cue::Flesh { .. } => {}
                 Cue::Muzzle { .. } => {}
+                Cue::Flame { .. } => {}
             }
         }
     }
@@ -2222,6 +2745,22 @@ impl Game {
                     let out = at - d * 0.05;
                     self.fx.burst("blood_puff", out, -d, 0, 1.0);
                     self.fx.burst("blood_drops", out, -d + Vec3::Y * 0.3, 0, 1.0);
+                }
+                Cue::Flame { at, dir, reach, amount } => {
+                    // Thrown from a little out of the nozzle, so the first of
+                    // it is not inside the camera. Up against a wall the
+                    // stream is short, and so is what is thrown: fewer and
+                    // only the hot core, which spreads on the wall rather
+                    // than going through it.
+                    let from = at + dir * 0.25;
+                    let far = (reach / 9.0).clamp(0.0, 1.0);
+                    self.fx.burst("flame_core", from, dir, 0, amount);
+                    if far > 0.3 {
+                        self.fx.burst("flame_stream", from, dir, 0, amount * far);
+                        self.fx.burst("flame_smoke", from + dir * reach * 0.5, dir, 0, amount * far);
+                    } else {
+                        self.fx.burst("flame_core", at + dir * reach * 0.8, -dir + Vec3::Y, 0, amount * 2.0);
+                    }
                 }
                 Cue::Sparks { at } => {
                     self.fx.burst("impact_sparks", at, Vec3::Y, 0, 2.0);
@@ -2298,7 +2837,10 @@ impl Game {
             }
             // Against its whole body, not the square box at its feet: a
             // triceratops is nine metres of horns and rump (creatures/crowd.rs).
-            let (morph, body) = (self.ents.world.get::<&crate::variety::Morph>(e).ok().map(|m| m.scale), self.ents.world.get::<&crate::physics::Body>(e).ok().map(|b| (b.half_w, b.height)));
+            let (morph, body) = (
+                self.ents.world.get::<&crate::variety::Morph>(e).ok().map(|m| m.scale),
+                self.ents.world.get::<&crate::physics::Body>(e).ok().map(|b| (b.half_w, b.height)),
+            );
             let (bhw, bh) = body.unwrap_or((m.half_w, m.height));
             let them = crate::creatures::crowd::Shape::of(look.pos, look.yaw, bhw, bh, m.reach, morph.unwrap_or(1.0));
             let me = crate::creatures::crowd::Shape::of(self.player.pos, 0.0, hw, h, [-hw, hw], 1.0);
@@ -2357,6 +2899,11 @@ impl Game {
         if let Some(car) = self.ride.car().filter(|_| !self.ride.hide) {
             add(0, car);
         }
+        for (i, g) in self.guests.iter().enumerate() {
+            if let Some(car) = g.ride.car().filter(|_| !g.ride.hide) {
+                add(i + 1, car);
+            }
+        }
         if let Some(a) = &self.activity {
             a.each_race_kart(&mut |who, car| add(who, car));
         }
@@ -2364,7 +2911,13 @@ impl Game {
             return;
         }
         let mut tossed: Vec<(hecs::Entity, Tossed)> = Vec::new();
-        for (e, look, body, crit, age) in self.ents.world.query::<(hecs::Entity, &mut Look, &mut Body, Option<&mut Critter>, Option<&Age>)>().without::<&Tossed>().iter() {
+        for (e, look, body, crit, age) in self
+            .ents
+            .world
+            .query::<(hecs::Entity, &mut Look, &mut Body, Option<&mut Critter>, Option<&Age>)>()
+            .without::<&Tossed>()
+            .iter()
+        {
             if age.is_some_and(|a| a.dead()) {
                 continue;
             }
@@ -2419,6 +2972,7 @@ impl Game {
             let bulk = if shielded { 0.0 } else { car.met };
             let hit = match car.who {
                 0 => self.ride.car_mut().is_some_and(|c| c.brush(bulk)),
+                who if who <= self.guests.len() => self.guests[who - 1].ride.car_mut().is_some_and(|c| c.brush(bulk)),
                 who => self.activity.as_mut().and_then(|a| a.race_mut()).is_some_and(|r| r.brush(who, bulk)),
             };
             if !hit || !car.kart || car.vel.length() <= TOSS_SPEED {
@@ -2426,20 +2980,23 @@ impl Game {
             }
             crate::sound::emit(crate::sound::Noise::at(crate::sound::Kind::Slam, car.pos, 0.45));
             self.fx.burst("landing_dust", car.pos, Vec3::Y, crate::fx::hooks::ground_under(&self.store, car.pos), 1.0);
-            if let (0, Some(r)) = (car.who, self.activity.as_mut().and_then(|a| a.race_mut())) {
-                r.bowled(car.pos);
+            let seats = self.seats();
+            if let (true, Some(r)) = (car.who < seats, self.activity.as_mut().and_then(|a| a.race_mut())) {
+                r.bowled(car.who, car.pos);
             }
         }
     }
 
     /// A shrub the car is about to run over is flattened: its stems and
     /// leaves are taken out of the store just ahead of the car, so it neither
-    /// stops the car nor throws it. The change is not saved
-    /// (`Streamer::edit_passing`): the shrub is back once its ground streams
-    /// in again. A shrub is a placed plant under `TALL` metres; anything
-    /// taller (a juniper, an ocotillo) is met by the chassis as before.
+    /// stops the car nor throws it. It goes the way a shrub a big animal
+    /// tramples does (creatures/trample.rs `Trample::run_over`): not saved
+    /// (`Streamer::edit_passing`), and standing again a few minutes after
+    /// the car has gone. A shrub is a placed plant under
+    /// `trample::CAR_TALL_M`; anything taller (a juniper, an ocotillo) is
+    /// met by the chassis as before.
     fn crush_shrubs(&mut self) {
-        const TALL: f32 = 1.8;
+        use crate::creatures::trample;
         let Some(car) = self.ride.car() else { return };
         let Some(world) = self.streamer.generator().world.clone() else { return };
         let (pos, rot) = (car.pos(), car.b.rot);
@@ -2452,12 +3009,12 @@ impl Game {
         let v_fwd = car.v_fwd();
         let ahead = (v_fwd.abs() * 0.1).min(3.0);
         let reach = half.z + ahead + 2.0;
+        let now = self.ents.clock;
+        let bark_of = |i: u16| trample::bark_of(Some(&world.lib), i);
         let mut changes = Vec::new();
         let mut bulk = 0.0f32;
-        for p in self.ents.plants.near(pos.x, pos.z, reach, None) {
-            if p.height > TALL {
-                continue;
-            }
+        let under: Vec<_> = self.ents.plants.near(pos.x, pos.z, reach, None).filter(|p| p.height <= trample::CAR_TALL_M).copied().collect();
+        for p in under {
             let rel = inv * (p.pos - pos);
             if rel.y > floor + 1.0 || rel.y + p.height < floor - 0.5 {
                 continue;
@@ -2468,26 +3025,10 @@ impl Game {
             if rel.x.abs() > half.x + r || rel.z < -front - r || rel.z > back + r {
                 continue;
             }
-            let Some(def) = world.lib.plants.get(p.plant as usize) else { continue };
-            let bark = crate::world::matlib::id_of(&def.bark);
-            let ours = |m: u8| {
-                Some(crate::world::matlib::base(m)) == bark || crate::world::matlib::has(m, crate::world::matlib::flag::FOLIAGE | crate::world::matlib::flag::GROWS)
-            };
-            let c = p.crown + 0.25;
-            let lo = ((p.pos - Vec3::new(c, 0.25, c)) * 4.0).floor();
-            let hi = ((p.pos + Vec3::new(c, p.height + 0.25, c)) * 4.0).floor();
-            let before = changes.len();
-            for y in lo.y as i32..=hi.y as i32 {
-                for z in lo.z as i32..=hi.z as i32 {
-                    for x in lo.x as i32..=hi.x as i32 {
-                        if self.store.get(x, y, z).is_some_and(|m| m != crate::world::material::AIR && ours(m)) {
-                            changes.push(([x, y, z], crate::world::material::AIR));
-                        }
-                    }
-                }
-            }
-            if changes.len() > before {
+            let took = self.trample.run_over(&self.ents.plants, &self.store, bark_of, now, &[p.pos]);
+            if !took.is_empty() {
                 bulk += p.height * p.crown * p.crown;
+                changes.extend(took);
             }
         }
         if changes.is_empty() {
@@ -2505,6 +3046,10 @@ impl Game {
         // Nothing below what the world keeps detail for can be dug
         // (`Generator::dig_floor_vox`).
         let floor = |x: i32, z: i32| self.streamer.generator().dig_floor_vox(x, z);
+        // Each voxel by what it is made of (world/substance.rs): packed
+        // soil comes away as far as the blade reaches, stone a little round
+        // the point, and what nothing breaks not at all.
+        use crate::world::substance::{gives_way, reach, SHOVEL};
         let mut refused = false;
         let ri = r.ceil() as i32;
         for dy in -ri..=ri {
@@ -2515,19 +3060,22 @@ impl Game {
                     if d.length() <= r {
                         if (p[1] as f32) < floor(p[0], p[2]) {
                             refused = true;
-                        } else {
+                        } else if gives_way(self.store.get(p[0], p[1], p[2]).unwrap_or(AIR), SHOVEL, d.length(), r) {
                             changes.push((p, AIR));
                         }
                     }
                 }
             }
         }
+        let struck = self.store.get(hit[0], hit[1], hit[2]).unwrap_or(AIR);
         if changes.is_empty() && refused {
             self.note("BEDROCK: TOO DEEP TO DIG");
+        } else if reach(struck, SHOVEL) == 0.0 {
+            self.note("TOO HARD TO DIG");
         }
         if !changes.is_empty() {
             let m = self.store.get(hit[0], hit[1], hit[2]).unwrap_or(AIR);
-            crate::sound::emit(crate::sound::Noise::at(crate::sound::Kind::Dig(crate::sound::watch::ground_of(m)), c * 0.25, 0.9));
+            crate::sound::emit(crate::sound::Noise::at(crate::sound::Kind::Dig(crate::fx::hooks::ground_of(m)), c * 0.25, 0.9));
         }
         self.streamer.edit(&mut self.store, &changes);
     }
@@ -2588,12 +3136,16 @@ impl Game {
 
     /// The camera as the mode has it, with no effects on it.
     fn plain_camera(&self) -> crate::rig::Camera {
-        let mut c = if let Some(c) = self.activity.as_ref().and_then(|a| a.camera(&self.player)) {
+        // Held still, the player's last two steps stay where they were, and
+        // blending them by a fresh alpha every frame shook the view back and
+        // forth behind the final scoreboard. The blend it paused at holds.
+        let alpha = self.still_alpha.unwrap_or(self.alpha);
+        let mut c = if let Some(c) = self.activity.as_ref().and_then(|a| a.camera(self.seat, &self.player)) {
             c
         } else if self.player.fly {
-            crate::rig::Camera::looking(self.player.eye(self.alpha), self.player.yaw, self.player.pitch)
+            crate::rig::Camera::looking(self.player.eye(alpha), self.player.yaw, self.player.pitch)
         } else {
-            self.ride.camera(&self.player, &self.store, self.alpha)
+            self.ride.camera(&self.player, &self.store, alpha)
         };
         // `VG_ROLL=degrees` banks the view about where it looks, for checking
         // a banked frame (the wingsuit's) in a headless shot.
@@ -2631,96 +3183,100 @@ impl Game {
         // and for the cars' lights, which heavy weather turns on by day.
         let e = crate::world::clock::sun_elevation(self.hour);
         let dark = ((2.0 - e) / 6.0).clamp(0.0, 1.0);
-        let lit = dark.max(crate::vehicle::lights::gloom(&self.weather.sky()));
+        let lit = dark.max(crate::vehicle::lights::gloom(&self.sky()));
         crate::vehicle::lights::set_lit(lit);
-        let Some(w) = self.generator().world.clone() else {
-            self.lamps.sort_to(eye);
-            return;
-        };
-        let mist = self.weather.sky().mist;
-        let each = w.lamps.iter().map(|l| (l, None)).chain(w.glows.iter().filter(|_| dark > 0.0).map(|g| (&g.lamp, Some(g))));
-        for (l, glow) in each {
-            let v = l.pos - eye;
-            let d = v.length();
-            // Anything whose sphere reaches the eye lights the room you are
-            // standing in, whichever way you are facing.
-            let fade = if l.after_dark {
-                let [near, far] = NIGHT_LAMP_M;
-                ((far - d) / (far - near)).clamp(0.0, 1.0)
-            } else if d < l.reach + LAMP_SLACK {
-                1.0
-            } else {
-                0.0
-            };
-            if fade <= 0.0 {
-                continue;
-            }
-            if d > l.reach + 2.0 {
-                // Further off, it only matters if its sphere is somewhere
-                // the view can see. A cone wide enough to hold the frustum
-                // whatever the field of view, so this drops what is behind
-                // you and well off to the side and nothing else.
-                let along = v.dot(fwd);
-                if along < -l.reach {
+        let mist = self.sky().mist;
+        // Every tile's lamps and lighthouses, from its corner.
+        let tiles: Vec<_> = self.generator().worlds().into_iter().map(|(w, at)| (w.clone(), Vec3::new(at.x, 0.0, at.y))).collect();
+        for (w, corner) in tiles {
+            let each = w.lamps.iter().map(|l| (l, None)).chain(w.glows.iter().filter(|_| dark > 0.0).map(|g| (&g.lamp, Some(g))));
+            for (l, glow) in each {
+                let lp = l.pos + corner;
+                let v = lp - eye;
+                let d = v.length();
+                // Anything whose sphere reaches the eye lights the room you are
+                // standing in, whichever way you are facing.
+                let fade = if l.after_dark {
+                    let [near, far] = NIGHT_LAMP_M;
+                    ((far - d) / (far - near)).clamp(0.0, 1.0)
+                } else if d < l.reach + LAMP_SLACK {
+                    1.0
+                } else {
+                    0.0
+                };
+                if fade <= 0.0 {
                     continue;
                 }
-                let perp = (v - fwd * along).length();
-                if perp > along.max(0.0) * LAMP_CONE + l.reach {
+                if d > l.reach + 2.0 {
+                    // Further off, it only matters if its sphere is somewhere
+                    // the view can see. A cone wide enough to hold the frustum
+                    // whatever the field of view, so this drops what is behind
+                    // you and well off to the side and nothing else.
+                    let along = v.dot(fwd);
+                    if along < -l.reach {
+                        continue;
+                    }
+                    let perp = (v - fwd * along).length();
+                    if perp > along.max(0.0) * LAMP_CONE + l.reach {
+                        continue;
+                    }
+                }
+                let waver = glow.map_or(1.0, |g| g.waver(self.time));
+                let strength = if l.after_dark { l.strength * dark * fade * waver } else { l.strength };
+                if strength <= 0.01 {
                     continue;
                 }
-            }
-            let waver = glow.map_or(1.0, |g| g.waver(self.time));
-            let strength = if l.after_dark { l.strength * dark * fade * waver } else { l.strength };
-            if strength <= 0.01 {
-                continue;
-            }
-            self.lamps.push(l.pos, l.reach, l.colour, strength);
-            if let Some(g) = glow.filter(|g| g.halo > 0.0) {
-                // Pulled toward the eye, clear of the thing it shines from,
-                // and wider and stronger in mist.
-                let at = l.pos - v / d.max(0.1) * 0.5f32.min(d * 0.5);
-                let [r, gr, b] = l.colour;
-                let a = (0.16 + 0.3 * mist) * dark * fade * waver * (d / 3.0).min(1.0);
-                self.overlay.halo(at, eye, g.halo * (1.0 + mist), [r, gr, b, a.min(0.5)]);
-            }
-        }
-        // Lighthouses: each beam is a long spot on the land and water and a
-        // shaft of light in the air, brighter in mist.
-        for b in w.beacons.iter().filter(|_| dark > 0.0) {
-            let off = b.pos.distance(eye);
-            if off > BEACON_SEEN_M {
-                continue;
-            }
-            let [r, gr, bl] = b.colour;
-            // The lamp itself, a point of light from any side.
-            let near_by = (eye - b.pos).normalize_or(Vec3::Y) * 2.0f32.min(off * 0.5);
-            self.overlay.halo(b.pos + near_by, eye, 5.0 + off * 0.025, [r, gr, bl, 0.55 * dark]);
-            for dir in b.dirs(self.time) {
-                if off < b.def.reach + NIGHT_LAMP_M[1] {
-                    self.lamps.push_spot(b.pos, dir, 0.09, b.def.reach, b.colour, BEACON_STRENGTH * dark);
+                self.lamps.push(lp, l.reach, l.colour, strength);
+                if let Some(g) = glow.filter(|g| g.halo > 0.0) {
+                    // Pulled toward the eye, clear of the thing it shines from,
+                    // and wider and stronger in mist.
+                    let at = lp - v / d.max(0.1) * 0.5f32.min(d * 0.5);
+                    let [r, gr, b] = l.colour;
+                    let a = (0.16 + 0.3 * mist) * dark * fade * waver * (d / 3.0).min(1.0);
+                    self.overlay.halo(at, eye, g.halo * (1.0 + mist), [r, gr, b, a.min(0.5)]);
                 }
-                // Looked along, a flat shaft would show its edge: there the
-                // halo takes over, flaring as the beam comes round.
-                let end = b.pos + dir * b.def.reach;
-                let to_eye = (eye - b.pos).normalize_or(Vec3::Y);
-                let toward = dir.dot(to_eye);
-                let shaft = ((1.0 - toward.abs()) * 12.0).clamp(0.0, 1.0);
-                self.overlay.beam(b.pos, end, 1.2, b.def.reach * 0.1, [r, gr, bl, (0.45 + 0.5 * mist).min(0.9) * dark * shaft]);
-                let flare = ((toward - 0.97) / 0.03).clamp(0.0, 1.0);
-                if flare > 0.0 {
-                    self.overlay.halo(b.pos + to_eye * 3.0f32.min(off * 0.5), eye, 8.0 + off * 0.06, [r, gr, bl, 0.9 * flare * flare * dark]);
+            }
+            // Lighthouses: each beam is a long spot on the land and water and a
+            // shaft of light in the air, brighter in mist.
+            for b in w.beacons.iter().filter(|_| dark > 0.0) {
+                let bp = b.pos + corner;
+                let off = bp.distance(eye);
+                if off > BEACON_SEEN_M {
+                    continue;
+                }
+                let [r, gr, bl] = b.colour;
+                // The lamp itself, a point of light from any side.
+                let near_by = (eye - bp).normalize_or(Vec3::Y) * 2.0f32.min(off * 0.5);
+                self.overlay.halo(bp + near_by, eye, 5.0 + off * 0.025, [r, gr, bl, 0.55 * dark]);
+                for dir in b.dirs(self.time) {
+                    if off < b.def.reach + NIGHT_LAMP_M[1] {
+                        self.lamps.push_spot(bp, dir, 0.09, b.def.reach, b.colour, BEACON_STRENGTH * dark);
+                    }
+                    // Looked along, a flat shaft would show its edge: there the
+                    // halo takes over, flaring as the beam comes round.
+                    let end = bp + dir * b.def.reach;
+                    let to_eye = (eye - bp).normalize_or(Vec3::Y);
+                    let toward = dir.dot(to_eye);
+                    let shaft = ((1.0 - toward.abs()) * 12.0).clamp(0.0, 1.0);
+                    self.overlay.beam(bp, end, 1.2, b.def.reach * 0.1, [r, gr, bl, (0.45 + 0.5 * mist).min(0.9) * dark * shaft]);
+                    let flare = ((toward - 0.97) / 0.03).clamp(0.0, 1.0);
+                    if flare > 0.0 {
+                        self.overlay
+                            .halo(bp + to_eye * 3.0f32.min(off * 0.5), eye, 8.0 + off * 0.06, [r, gr, bl, 0.9 * flare * flare * dark]);
+                    }
                 }
             }
         }
         // The karts' lights after dark (and in heavy weather): headlights,
-        // and tail lights brighter when braking (src/vehicle/lights.rs).
+        // and tail lights brighter when braking (vehicle/lights.rs).
         {
             let lamps = &mut self.lamps;
+            let alpha = self.still_alpha.unwrap_or(self.alpha);
             let mut light = |car: &crate::vehicle::Vehicle| {
                 if !crate::vehicle::lights::any(car, lit) || car.pos().distance(eye) > crate::vehicle::lights::REACH + LAMP_SLACK + 40.0 {
                     return;
                 }
-                for l in crate::vehicle::lights::of(car, lit) {
+                for l in crate::vehicle::lights::of(car, lit, alpha) {
                     match l.spot {
                         Some((dir, half)) => lamps.push_spot(l.pos, dir, half, l.reach, l.colour, l.strength),
                         None => lamps.push(l.pos, l.reach, l.colour, l.strength),
@@ -2729,6 +3285,11 @@ impl Game {
             };
             if let Some(c) = self.ride.car().filter(|_| !self.ride.hide) {
                 light(c);
+            }
+            for g in &self.guests {
+                if let Some(c) = g.ride.car().filter(|_| !g.ride.hide) {
+                    light(c);
+                }
             }
             if let Some(a) = &self.activity {
                 a.each_race_kart(&mut |_, car| light(car));
@@ -2741,22 +3302,43 @@ impl Game {
     /// area the player is standing in.
     fn prepare_places(&mut self) {
         self.plates.clear();
-        let Some(w) = self.generator().world.clone() else {
+        let worlds: Vec<_> = self.generator().worlds().into_iter().map(|(w, at)| (w.clone(), at)).collect();
+        let eye = self.camera().eye;
+        // Each world draws in its own coordinates, and its plates are moved
+        // out to its corner of the atlas after.
+        for (w, at) in &worlds {
+            let off = Vec3::new(at.x, 0.0, at.y);
+            let (eye, from) = (eye - off, self.plates.len());
+            for sg in &w.signs {
+                if sg.at.distance(eye) <= crate::world::places::BOARD_RANGE {
+                    sg.draw(&w.lib.signs[sg.style], eye, &mut self.plates);
+                }
+            }
+            if !w.cloth.flags.is_empty() || !w.cloth.kites.is_empty() {
+                let day = crate::world::clock::sun_dir(self.hour).y > 0.05;
+                let air = crate::world::cloth::Air::new(self.sky().wind, self.time, day);
+                w.cloth.draw(&air, eye, &mut self.plates);
+            }
+            self.plates.shift_from(from, off);
+        }
+        let Some((w, at)) = self.here().map(|(w, at)| (w.clone(), at)) else {
             return;
         };
-        let eye = self.camera().eye;
-        for sg in &w.signs {
-            if sg.at.distance(eye) <= crate::world::places::BOARD_RANGE {
-                sg.draw(&w.lib.signs[sg.style], eye, &mut self.plates);
+        // Onto another tile: its areas are its own, so the names start over.
+        if at != self.area_at {
+            self.area_at = at;
+            self.area = None;
+            self.area_was = None;
+            // Crossing into another tile shows its name. Back and forth over
+            // the seam shows it once, not at every step.
+            let now = self.time;
+            self.tile_named.retain(|&(_, since)| now - since < TILE_NAME_AGAIN_S);
+            if self.spawned && !self.tile_named.iter().any(|&(t, _)| t == at) {
+                self.tile_named.push((at, now));
             }
         }
-        if !w.cloth.flags.is_empty() || !w.cloth.kites.is_empty() {
-            let day = crate::render::daylight::sun_dir(self.hour).y > 0.05;
-            let air = crate::world::cloth::Air::new(self.weather.sky().wind, self.time, day);
-            w.cloth.draw(&air, eye, &mut self.plates);
-        }
         if !w.areas.is_empty() && self.spawned {
-            let p = glam::Vec2::new(self.player.pos.x, self.player.pos.z);
+            let p = glam::Vec2::new(self.player.pos.x - at.x, self.player.pos.z - at.y);
             let now = crate::world::places::naming(&w.areas, p, self.area);
             if now != self.area {
                 self.area_was = self.area;
@@ -2774,7 +3356,7 @@ impl Game {
         self.prepare_places();
         self.prepare_lamps();
         if let Some(a) = &self.activity {
-            a.overlay(&self.player, &mut self.overlay);
+            a.overlay(self.seat, &self.player, &mut self.overlay);
         }
         self.eco_overlay();
         // The moving parts keep stepping in a paused world; nothing else does.
@@ -2787,10 +3369,10 @@ impl Game {
         self.ents.instances(alpha, &self.models, &ground, &mut self.inst);
         let pinned_from = self.inst.len();
         if let (Some(a), true) = (&self.activity, self.weapon_models != usize::MAX) {
-            a.instances(&self.player, alpha, self.weapon_models, &self.models, &mut self.inst);
+            a.instances(self.seat, &self.player, alpha, self.weapon_models, &self.models, &mut self.inst);
             // What is in the player's hands goes with the view.
             let from = self.inst.len();
-            a.held_instances(&self.player, alpha, self.weapon_models, &self.models, &mut self.inst);
+            a.held_instances(self.seat, &self.player, alpha, self.weapon_models, &self.models, &mut self.inst);
             let (plain, cam) = (self.plain_camera(), self.camera());
             let turned = cam.orientation() * plain.orientation().inverse();
             if turned.angle_between(glam::Quat::IDENTITY) > 1e-5 || cam.eye != plain.eye {
@@ -2802,7 +3384,7 @@ impl Game {
         // A match parked behind screenshot mode still has its bots standing
         // where they were; only the gun in the player's hands goes.
         if let (Some(a), true) = (&self.parked, self.in_screenshot() && self.weapon_models != usize::MAX) {
-            a.parked_instances(&self.player, alpha, self.weapon_models, &self.models, &mut self.inst);
+            a.parked_instances(self.seat, &self.player, alpha, self.weapon_models, &self.models, &mut self.inst);
         }
         self.ride.show_body = self.in_screenshot();
         if let Some(i) = self.ride.instance(&self.player, alpha, self.ride_models, &self.models) {
@@ -2816,6 +3398,10 @@ impl Game {
         self.ride.moored_instance(self.time, self.ride_models, &self.models, &mut self.inst);
         if self.vehicle_models != usize::MAX {
             self.ride.vehicle_instances(alpha, self.vehicle_models, &self.models, &mut self.inst);
+            // The other seats' karts and cars, as seen from this one.
+            for g in &self.guests {
+                g.ride.vehicle_instances_seen(false, alpha, self.vehicle_models, &self.models, &mut self.inst);
+            }
         }
         self.inst.extend(self.extra_inst.iter().cloned());
         let pinned_to = self.inst.len();
@@ -2922,20 +3508,24 @@ impl Game {
             polish: &self.polish,
             entities: &self.inst,
             plates: &self.plates,
-            fx: &self.fx,
+            particles: &self.fx,
             marks: &self.marks,
             lamps: &self.lamps,
             shadows: self.settings.shadows,
             decimated: self.settings.smooth_creatures,
             style: self.settings.style,
             slopes: self.streamer.smooth(),
-            screen: if self.juiced() { self.juice.screen(&cam, &self.mix(), self.alpha * STEP) } else { Default::default() },
+            screen: if self.juiced() {
+                self.juice.screen(&cam, &self.mix(), self.alpha * STEP)
+            } else {
+                Default::default()
+            },
             // The EDIT page's own light: a fixed sun in a clear sky.
             hour: if self.studio_lit() { STUDIO_HOUR } else { self.hour },
-            sky: if self.studio_lit() { crate::world::weather::Sky::default() } else { self.weather.sky() },
+            sky: if self.studio_lit() { crate::world::weather::Sky::default() } else { self.sky() },
             season: {
-                let mut p = self.year.phase();
-                let dry = self.generator().world.as_ref().map_or(0.0, |w| w.def.straw);
+                let mut p = self.season_phase();
+                let dry = self.local_world().map_or(0.0, |w| w.def.straw);
                 p.straw = p.straw.max(dry).min(1.0);
                 p
             },
@@ -2945,11 +3535,20 @@ impl Game {
             mirage: if self.studio_lit() { 0.0 } else { self.mirage() },
             mirage_floor: self.generator().ground_under(eye.x, eye.z),
             snow_cover: {
-                let lying = self.year.turn().snow as f32 * 0.5;
-                let floor = self.generator().world.as_ref().map_or(0.0, |w| w.def.snow_cover);
+                let lying = self.local_turn().snow as f32 * 0.5;
+                let floor = self.local_world().map_or(0.0, |w| w.def.snow_cover);
                 lying.max(floor).min(1.0)
             },
-            space: self.generator().world.as_ref().is_some_and(|w| w.def.space),
+            tile_snow: {
+                let gen = self.generator();
+                if gen.tiles.len() < 2 {
+                    Vec::new()
+                } else {
+                    gen.worlds().iter().zip(gen.tile_turns()).map(|((w, _), t)| (t.snow as f32 * 0.5).max(w.def.snow_cover).min(1.0)).collect()
+                }
+            },
+            frost_coats: self.local_world().map_or(0.0, |w| w.def.frost_coats.clamp(0.0, 1.0)),
+            space: self.local_world().is_some_and(|w| w.def.space),
             plain_grade: self.studio_lit(),
             studio: self
                 .generator()
@@ -2972,7 +3571,11 @@ impl Game {
         }
         let mut out = vec![format!("HEARD {}", heard.len())];
         for a in heard.iter().take(8) {
-            let who = if (a.who as usize) < self.ents.species.len() { crate::creatures::display_name(&self.ents.species, a.who as usize) } else { "?" };
+            let who = if (a.who as usize) < self.ents.species.len() {
+                crate::creatures::display_name(&self.ents.species, a.who as usize)
+            } else {
+                "?"
+            };
             let point = POINTS[((a.bearing / std::f32::consts::FRAC_PI_4).round() as usize) % 8];
             out.push(format!("{}  {}  {:.0} M  {}  {:.0} DB", who.replace('_', " "), a.cry.name(), a.dist, point, a.db).to_uppercase());
         }
@@ -2983,10 +3586,10 @@ impl Game {
     /// for the stats HUD, so a look at the view can be checked against what
     /// the chronicle decided here. None on a world without fields.
     fn biome_debug(&self) -> Option<String> {
-        let w = self.generator().world.as_ref()?;
+        let (w, at) = self.here()?;
         let f = &w.f;
         let p = self.player.pos;
-        let i = f.idx(p.x, p.z);
+        let i = f.idx(p.x - at.x, p.z - at.y);
         let name = w.lib.biomes.get(f.biome[i] as usize).map_or("?", |b| b.name.as_str()).to_uppercase().replace('_', " ");
         let wet = match f.water.get(i).copied().unwrap_or(0) {
             1 => "  RIVER",
@@ -3030,8 +3633,11 @@ impl Game {
     /// terrain's, so the name only shows on the structure itself.
     fn structure_at(&self, v: [i32; 3]) -> Option<&str> {
         use crate::world::shape::{unrotate, CARVE};
-        let w = self.generator().world.as_ref()?;
         let (mx, mz) = (v[0] as f32 * 0.25, v[2] as f32 * 0.25);
+        let (w, at) = self.generator().world_at(mx, mz)?;
+        // The voxel in the tile's own columns.
+        let v = [v[0] - (at.x * 4.0) as i32, v[1], v[2] - (at.y * 4.0) as i32];
+        let (mx, mz) = (mx - at.x, mz - at.y);
         for k in w.placed_near(mx, mz, mx, mz) {
             let k = k as usize;
             // Not standing just now (`place` `when`).
@@ -3067,15 +3673,20 @@ impl Game {
         const SPAN: f32 = 320.0;
         let dim = [0.85, 0.9, 0.95, 0.85];
         hud.rect(x - 2.0, y - 2.0, px + 4.0, px + 4.0, [0.0, 0.0, 0.0, 0.5]);
-        let Some(w) = self.generator().world.as_ref() else {
+        let gen = self.generator();
+        if gen.worlds().is_empty() {
             hud.label(x + 4.0, y + px * 0.5 - 5.0 * s, s, dim, "NO MAP");
             return;
-        };
-        let f = &w.f;
+        }
         let p = self.player.pos;
         let step = SPAN / N as f32;
         let cell = px / N as f32;
         let colour = |wx: f32, wz: f32| -> [f32; 4] {
+            let Some((w, at)) = gen.world_at(wx, wz) else {
+                return [0.1, 0.1, 0.12, 0.8];
+            };
+            let f = &w.f;
+            let (wx, wz) = (wx - at.x, wz - at.y);
             if wx < 0.0 || wz < 0.0 || wx >= f.size || wz >= f.size {
                 return [0.1, 0.1, 0.12, 0.8];
             }
@@ -3177,8 +3788,8 @@ impl Game {
             self.year.day + 1,
             self.hour.floor(),
             (self.hour.fract() * 60.0) as u32,
-            self.year.name().to_uppercase(),
-            self.weather.name().to_uppercase()
+            self.local_turn().to.name().to_uppercase(),
+            self.local_weather().name().to_uppercase()
         ));
         if self.spawned {
             lines.push(self.aim_debug());
@@ -3333,6 +3944,10 @@ impl Game {
             self.camera.book_hud(hud, w, h, s);
             return;
         }
+        if self.world_map.open {
+            self.build_world_map(hud, w, h, s);
+            return;
+        }
         if self.eco.map {
             let under = self.build_eco_map(hud, w, h, s);
             self.build_inspector(hud, w, h, s, Some(under));
@@ -3353,8 +3968,8 @@ impl Game {
         }
         if let Some(a) = &self.activity {
             let pops = if self.juiced() { self.juice.pops(&self.mix(), self.alpha * STEP) } else { Default::default() };
-            a.hud(hud, &pops, w, h, s, self.fov());
-            let marks = a.marks(&self.player);
+            a.hud(self.seat, hud, &pops, w, h, s, self.fov());
+            let marks = a.marks(self.seat, &self.player);
             if !marks.is_empty() {
                 let cam = self.camera();
                 let fov = (self.fov() * cam.fov_scale).min(2.2);
@@ -3483,6 +4098,7 @@ impl Game {
             }
         }
         self.build_area_name(hud, area_y, s);
+        self.build_tile_name(hud, area_y - line * 2.2, s);
         // In a zoo (creatures/zoo.rs): whose pen this is and which row.
         if let Some(pen) = self.ents.zoo.as_ref().and_then(|z| z.pen_at(self.player.pos)) {
             let name = self.ents.species.get(pen.species).map_or(String::new(), |sp| sp.name.replace('_', " ").to_uppercase());
@@ -3508,7 +4124,8 @@ impl Game {
     /// area, holds for a few seconds, then settles to a dim line that stays
     /// while you are in it, and fades away as you leave.
     fn build_area_name(&self, hud: &mut Hud, y: f32, s: f32) {
-        let Some(w) = self.generator().world.as_ref() else {
+        let gen = self.generator();
+        let Some((w, _)) = gen.worlds().into_iter().find(|(_, at)| *at == self.area_at) else {
             return;
         };
         let t = (self.time - self.area_since).max(0.0);
@@ -3526,6 +4143,24 @@ impl Game {
             return;
         }
         hud.label(16.0, y, s * 1.5, [0.98, 0.95, 0.88, a], name);
+    }
+
+    /// The atlas tile just walked into, a line above the area name: it fades
+    /// up, holds for a few seconds and goes.
+    fn build_tile_name(&self, hud: &mut Hud, y: f32, s: f32) {
+        let Some(&(at, since)) = self.tile_named.last() else { return };
+        let gen = self.generator();
+        let Some((w, _)) = gen.worlds().into_iter().find(|(_, a)| *a == at) else {
+            return;
+        };
+        let t = (self.time - since).max(0.0);
+        let up = (t / 1.2).clamp(0.0, 1.0);
+        let a = up * up * (3.0 - 2.0 * up) * (1.0 - ((t - 5.0) / 2.0).clamp(0.0, 1.0));
+        if a <= 0.01 {
+            return;
+        }
+        let name = w.def.title.as_deref().unwrap_or(&w.def.name);
+        hud.label(16.0, y, s * 2.0, [1.0, 0.9, 0.62, a], name);
     }
 
     /// The controls, over a dimmed and paused game.
@@ -3599,13 +4234,13 @@ impl Game {
     /// Read the herds from the save folder (the headless `VG_LOAD_HERDS`
     /// hook; a game that is not fresh does this as it opens).
     pub fn load_herds(&mut self) -> bool {
-        self.ents.load_roster(&self.save_dir)
+        !self.ents.load_roster(&self.save_dir).is_empty()
     }
 
     /// Write the herds alone (the headless `VG_SAVE_HERDS` hook): how many.
     pub fn save_herds(&self) -> std::io::Result<usize> {
         let _ = std::fs::create_dir_all(&self.save_dir);
-        self.ents.save_roster(&self.save_dir).map(|_| self.ents.roster.herds.len())
+        self.ents.save_roster(&self.save_dir).map(|_| self.ents.herds().count())
     }
 
     /// Save: the player asked (F5, the pause menu), or the world is closing
@@ -3630,11 +4265,19 @@ impl Game {
             true
         } else {
             let edits = self.streamer.edits_snapshot();
-            save_edits(&self.save_dir.join("edits.bin"), &edits).is_ok()
+            if self.generator().tiles.is_empty() {
+                save_edits(&self.save_dir.join("edits.bin"), &edits).is_ok()
+            } else {
+                save_tile_edits(&self.save_dir, self.generator(), &edits).is_ok()
+            }
         };
+        // In an atlas, places from the corner of the tile under the player.
+        let tile = self.here().filter(|_| !self.generator().tiles.is_empty()).map(|(w, _)| w.def.name.clone());
+        let from = save_corner(self.generator(), tile.as_deref());
         let p = Progress {
             version: PROGRESS_VERSION,
-            pos: self.player.pos.to_array(),
+            tile,
+            pos: (self.player.pos - from).to_array(),
             yaw: self.player.yaw,
             pitch: self.player.pitch,
             gems: self.ents.gems_collected.iter().copied().collect(),
@@ -3645,7 +4288,7 @@ impl Game {
             // A car being driven is saved as parked where it is.
             parked: self.ride.car().or(self.ride.parked.as_ref()).map(|c| ParkedSave {
                 name: c.spec.name.clone(),
-                pos: c.pos().to_array(),
+                pos: (c.pos() - from).to_array(),
                 rot: c.b.rot.to_array(),
             }),
         };
@@ -3771,21 +4414,29 @@ fn load_progress(path: &std::path::Path) -> Option<Progress> {
 /// edits.bin: "VXE2", then the names of the materials used (u16 count; each
 /// u8 id, u8 length, name bytes), then u32 count and per edit i32 x, y, z and
 /// the u8 id. Names, not ids, decide the material on load, so renumbering
-/// library materials can't change a saved build. "VXED" files (ids only, no
+/// library materials can't change a saved build. "VXE3" is the same with
+/// every id two bytes (little-endian), written only when an id is past 255
+/// so that older builds still read the rest. "VXED" files (ids only, no
 /// names) still load.
 fn save_edits(path: &std::path::Path, edits: &EditMap) -> std::io::Result<()> {
-    let mut out = Vec::new();
-    out.extend_from_slice(b"VXE2");
-    let mut used = [false; 256];
+    let mut used = std::collections::BTreeSet::new();
     for list in edits.values() {
-        for &m in list.values() {
-            used[m as usize] = true;
-        }
+        used.extend(list.values().copied());
     }
-    let names: Vec<(u8, &str)> = (0..=255u8).filter(|&m| used[m as usize]).filter_map(|m| crate::world::matlib::key(m).map(|k| (m, k))).collect();
+    let wide = used.last().is_some_and(|&m| m > 255);
+    let put = |out: &mut Vec<u8>, m: Mat| {
+        if wide {
+            out.extend_from_slice(&m.to_le_bytes());
+        } else {
+            out.push(m as u8);
+        }
+    };
+    let mut out = Vec::new();
+    out.extend_from_slice(if wide { b"VXE3" } else { b"VXE2" });
+    let names: Vec<(Mat, &str)> = used.iter().filter_map(|&m| crate::world::matlib::key(m).map(|k| (m, k))).collect();
     out.extend_from_slice(&(names.len() as u16).to_le_bytes());
     for (m, k) in &names {
-        out.push(*m);
+        put(&mut out, *m);
         out.push(k.len() as u8);
         out.extend_from_slice(k.as_bytes());
     }
@@ -3798,7 +4449,7 @@ fn save_edits(path: &std::path::Path, edits: &EditMap) -> std::io::Result<()> {
             body.extend_from_slice(&x.to_le_bytes());
             body.extend_from_slice(&y.to_le_bytes());
             body.extend_from_slice(&z.to_le_bytes());
-            body.push(m);
+            put(&mut body, m);
             n += 1;
         }
     }
@@ -3815,6 +4466,75 @@ fn save_edits(path: &std::path::Path, edits: &EditMap) -> std::io::Result<()> {
 /// the next autosave after one dig wrote the part that loaded -- or nothing
 /// -- over everything the player had built.
 fn load_edits(path: &std::path::Path) -> EditMap {
+    load_edits_file(path)
+}
+
+/// Where a save's places are measured from: the corner of atlas tile
+/// `tile` (`Progress::tile`), or with none named the start tile's, which is
+/// where an atlas save from before tiles were named measured from (it lay at
+/// the origin then). The origin in a single world.
+fn save_corner(gen: &Generator, tile: Option<&str>) -> Vec3 {
+    let t = tile.and_then(|n| gen.tile_named(n)).or_else(|| gen.start_tile());
+    t.map_or(Vec3::ZERO, |t| Vec3::new(t.at.x, 0.0, t.at.y))
+}
+
+/// An atlas tile's corner in chunks (32 voxels).
+fn tile_chunks(t: &crate::world::gen::TileGen) -> (i32, i32) {
+    (t.vox[0].div_euclid(32), t.vox[1].div_euclid(32))
+}
+
+/// An atlas's edits: each tile's own, from `<tile>/edits.bin` under the
+/// save folder in the tile's own voxels, moved out to where the tile lies
+/// now. An atlas save from before tiles kept their own edits has one
+/// `edits.bin` measured from the start tile's corner, which is read
+/// instead while no tile has a file of its own.
+fn load_tile_edits(dir: &std::path::Path, gen: &Generator) -> EditMap {
+    let mut out = EditMap::default();
+    let mut any = false;
+    for t in &gen.tiles {
+        let Some(w) = t.gen.world.as_ref() else { continue };
+        let path = dir.join(&w.def.name).join("edits.bin");
+        if !path.exists() {
+            continue;
+        }
+        any = true;
+        let (sx, sz) = tile_chunks(t);
+        for ((cx, cy, cz), list) in load_edits_file(&path) {
+            out.entry((cx + sx, cy, cz + sz)).or_default().extend(list);
+        }
+    }
+    if any {
+        return out;
+    }
+    let (sx, sz) = gen.start_tile().map_or((0, 0), tile_chunks);
+    load_edits_file(&dir.join("edits.bin")).into_iter().map(|((cx, cy, cz), list)| ((cx + sx, cy, cz + sz), list)).collect()
+}
+
+/// Write an atlas's edits, each tile's to `<tile>/edits.bin` in its own
+/// voxels (`load_tile_edits`). An edit off every tile goes with the nearest.
+/// Every tile gets a file, empty or not, so the old single file is never
+/// read again; it is renamed `edits.bin.old` once the tiles' are written.
+fn save_tile_edits(dir: &std::path::Path, gen: &Generator, edits: &EditMap) -> std::io::Result<()> {
+    let mut per: Vec<EditMap> = vec![EditMap::default(); gen.tiles.len()];
+    for (&(cx, cy, cz), list) in edits {
+        let Some(i) = gen.tile_nearest_vox(cx * 32 + 16, cz * 32 + 16).and_then(|t| gen.tiles.iter().position(|u| std::ptr::eq(u, t))) else { continue };
+        let (sx, sz) = tile_chunks(&gen.tiles[i]);
+        per[i].insert((cx - sx, cy, cz - sz), list.clone());
+    }
+    for (t, e) in gen.tiles.iter().zip(&per) {
+        let Some(w) = t.gen.world.as_ref() else { continue };
+        let d = dir.join(&w.def.name);
+        std::fs::create_dir_all(&d)?;
+        save_edits(&d.join("edits.bin"), e)?;
+    }
+    let old = dir.join("edits.bin");
+    if old.exists() {
+        std::fs::rename(&old, dir.join("edits.bin.old"))?;
+    }
+    Ok(())
+}
+
+fn load_edits_file(path: &std::path::Path) -> EditMap {
     let (map, damage) = read_edits(path);
     if let Some(why) = damage {
         let kept: usize = map.values().map(|l| l.len()).sum();
@@ -3837,29 +4557,38 @@ fn read_edits(path: &std::path::Path) -> (EditMap, Option<&'static str>) {
         return (map, Some("it is too short to be a list of edits"));
     }
     // Saved id -> current id; ids with no saved name keep their number.
-    let mut remap: [Option<u8>; 256] = std::array::from_fn(|m| Some(m as u8));
+    let mut remap: Vec<Option<Mat>> = (0..crate::world::material::IDS).map(|m| Some(m as Mat)).collect();
+    // Bytes in each saved id: two in "VXE3", one before it.
+    let w = if &data[..4] == b"VXE3" { 2 } else { 1 };
+    let id_at = |o: usize| -> Option<usize> {
+        let b = data.get(o..o + w)?;
+        Some(if w == 2 { u16::from_le_bytes([b[0], b[1]]) as usize } else { b[0] as usize })
+    };
     let mut o = 4;
     match &data[..4] {
         b"VXED" => {}
-        b"VXE2" => {
+        b"VXE2" | b"VXE3" => {
             let count = u16::from_le_bytes([data[4], data[5]]) as usize;
             o = 6;
             for _ in 0..count {
-                let (Some(&m), Some(&len)) = (data.get(o), data.get(o + 1)) else {
+                let (Some(m), Some(&len)) = (id_at(o), data.get(o + w)) else {
                     return (map, Some("it ends inside its list of materials"));
                 };
-                let Some(name) = data.get(o + 2..o + 2 + len as usize) else {
+                let Some(name) = data.get(o + w + 1..o + w + 1 + len as usize) else {
                     return (map, Some("it ends inside its list of materials"));
                 };
                 let name = String::from_utf8_lossy(name);
-                remap[m as usize] = crate::world::matlib::id_of(&name);
-                if remap[m as usize].is_none() {
+                let Some(slot) = remap.get_mut(m) else {
+                    return (map, Some("it names a material id past the last there can be"));
+                };
+                *slot = crate::world::matlib::id_of(&name);
+                if slot.is_none() {
                     eprintln!("{}: material {name} is no longer in the library; its edits are dropped", path.display());
                 }
-                o += 2 + len as usize;
+                o += w + 1 + len as usize;
             }
         }
-        _ => return (map, Some("it does not start with VXE2 or VXED")),
+        _ => return (map, Some("it does not start with VXE3, VXE2 or VXED")),
     }
     let Some(head) = data.get(o..o + 4) else {
         return (map, Some("it ends before its edits begin"));
@@ -3868,14 +4597,14 @@ fn read_edits(path: &std::path::Path) -> (EditMap, Option<&'static str>) {
     o += 4;
     let mut damage = None;
     for _ in 0..n {
-        if o + 13 > data.len() {
+        if o + 12 + w > data.len() {
             damage = Some("it ends before the last of its edits");
             break;
         }
         let rd = |o: usize| i32::from_le_bytes(data[o..o + 4].try_into().unwrap());
         let (x, y, z) = (rd(o), rd(o + 4), rd(o + 8));
-        let m = remap[data[o + 12] as usize];
-        o += 13;
+        let m = id_at(o + 12).and_then(|m| remap.get(m).copied().flatten());
+        o += 12 + w;
         let Some(m) = m else { continue };
         let i = ((y & 31) * 1024 + (z & 31) * 32 + (x & 31)) as u16;
         map.entry((x >> 5, y >> 5, z >> 5)).or_default().insert(i, m);
@@ -3898,14 +4627,21 @@ mod tests {
         edits.entry((-1, 3, 2)).or_default().insert(5 * 1024 + 6 * 32 + 7, PLANKS);
         edits.entry((0, 0, 0)).or_default().insert(0, AIR);
         save_edits(&path, &edits).unwrap();
+        assert_eq!(&std::fs::read(&path).unwrap()[..4], b"VXE2", "ids that fit a byte keep the old format");
         assert_eq!(load_edits(&path), edits);
+        // An id past a byte is written two bytes wide.
+        let mut wide = edits.clone();
+        wide.entry((2, 0, 0)).or_default().insert(9, 300);
+        save_edits(&path, &wide).unwrap();
+        assert_eq!(&std::fs::read(&path).unwrap()[..4], b"VXE3");
+        assert_eq!(load_edits(&path), wide);
         // Version 1: "VXED", count, then x, y, z, id.
         let mut v1 = b"VXED".to_vec();
         v1.extend_from_slice(&1u32.to_le_bytes());
         for c in [-25i32, 100, 64] {
             v1.extend_from_slice(&c.to_le_bytes());
         }
-        v1.push(STONE);
+        v1.push(STONE as u8);
         std::fs::write(&path, v1).unwrap();
         let old = load_edits(&path);
         // y = 64 sits on a chunk floor, so its term is zero; written out so
@@ -3914,6 +4650,82 @@ mod tests {
         let i = ((100 & 31) * 1024 + (64 & 31) * 32 + (-25i32 & 31)) as u16;
         assert_eq!(old.get(&(-1, 3, 2)).and_then(|l| l.get(&i)), Some(&STONE));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A match and a race are each put aside for screenshot mode, and for the
+    /// EDIT page, and come back as they were.
+    #[test]
+    #[ignore = "loads two worlds, and selecting one affects other tests: cargo test --release comes_back -- --ignored --nocapture"]
+    fn the_mode_being_played_comes_back() {
+        struct NoSink;
+        impl ChunkSink for NoSink {
+            fn upload(&mut self, _origin: Vec3, _scale: f32, _mesh: &crate::mesh::Mesh) -> Option<crate::stream::GpuChunk> {
+                None
+            }
+            fn free(&mut self, _c: &crate::stream::GpuChunk) {}
+        }
+        for (world, id) in [("slagdeck", ModeId::Shooter), ("ribstrand", ModeId::Race)] {
+            crate::worldload::select(world);
+            let chosen = crate::launch::Chosen::for_world(world);
+            let mut g = Game::new(scratch("comes_back"), 200.0, 4, true, chosen, Settings::default()).unwrap();
+            g.add_ride_models();
+            let still = MoveInput::default();
+            let mode = |g: &Game| g.activity.as_ref().map(|a| a.id());
+            // The box is never moved while its mode is kept, so a new match
+            // or race would be somewhere else.
+            let place = |g: &Game| match g.activity.as_ref() {
+                Some(crate::active::ActiveMode::Shooter(s)) => &**s as *const _ as usize,
+                Some(crate::active::ActiveMode::Race(r)) => &**r as *const _ as usize,
+                _ => 0,
+            };
+            for _ in 0..20_000 {
+                g.stream(&mut NoSink, Duration::from_millis(4));
+                g.tick(1.0 / 60.0, &still, &mut Actions::default());
+                if mode(&g) == Some(id) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            assert_eq!(mode(&g), Some(id), "{world}'s mode never started");
+            for _ in 0..120 {
+                g.tick(1.0 / 60.0, &still, &mut Actions::default());
+            }
+            let (kept, played) = (place(&g), g.activity.as_ref().and_then(|a| a.shooter()).map(|s| s.elapsed()));
+
+            g.tick(
+                1.0 / 60.0,
+                &still,
+                &mut Actions {
+                    screenshot_toggle: true,
+                    ..Default::default()
+                },
+            );
+            assert!(g.in_screenshot());
+            for _ in 0..30 {
+                g.tick(1.0 / 60.0, &still, &mut Actions::default());
+            }
+            assert!(g.in_screenshot(), "{world}'s mode took screenshot mode's place");
+            g.tick(
+                1.0 / 60.0,
+                &still,
+                &mut Actions {
+                    screenshot_toggle: true,
+                    ..Default::default()
+                },
+            );
+            assert_eq!((mode(&g), place(&g)), (Some(id), kept), "{world}'s mode was started again after screenshot mode");
+            if let (Some(before), Some(s)) = (played, g.activity.as_ref().and_then(|a| a.shooter())) {
+                assert!(s.elapsed() >= before && s.elapsed() < before + 0.5, "{before} then {}", s.elapsed());
+            }
+
+            g.set_editing(true);
+            g.tick(1.0 / 60.0, &still, &mut Actions::default());
+            assert_eq!(mode(&g), None);
+            g.set_editing(false);
+            g.tick(1.0 / 60.0, &still, &mut Actions::default());
+            assert_eq!((mode(&g), place(&g)), (Some(id), kept), "{world}'s mode was started again after the EDIT page");
+            println!("{world}: {id:?} came back both times");
+        }
     }
 
     fn scratch(name: &str) -> std::path::PathBuf {

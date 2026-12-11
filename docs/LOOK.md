@@ -7,7 +7,7 @@ result to `library/looks/<style>.json`. There is one of these files per style
 before you switch worlds**.
 
 This file is the long version. GUIDE.md has the short one, and
-`src/render/grade.rs` is where the values live in code.
+`crates/lur_world/src/world/grade.rs` is where the values live in code.
 
 ## Getting around
 
@@ -86,7 +86,7 @@ the shadows, gold in the highlights.
 ## LIGHT
 
 The colours the world is lit by, before any grade. The clock moves all of them
-through the day (`src/render/daylight.rs`), so what you set here is the look
+through the day (`crates/lur_voxel_render/src/render/daylight.rs`), so what you set here is the look
 the day is shifted *away from*, not what is on screen at this hour.
 
 - **SKY ZENITH** — straight overhead.
@@ -234,7 +234,7 @@ knobs, on top of whatever the file says.
 `worlds/<name>/look.json` is a patch over the style file, read when the world
 loads and applied to both styles before the `VOXEL_GRADE` switches. Every field
 is optional and named as in the look file, with the grade knobs gathered
-under `knobs` by their names in `render/grade.rs`; `styles` holds a further
+under `knobs` by their names in `world/grade.rs`; `styles` holds a further
 patch for one style alone. The order is: style file, the world's shared
 patch, the world's patch for this style, then the environment switches.
 

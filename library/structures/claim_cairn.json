@@ -1,0 +1,22 @@
+{
+  "name": "claim_cairn",
+  "version": 1,
+  "introduced_by": "redrock",
+  "notes": "A prospector's claim cairn: red stones heaped 3 m across round a pole that stands 5.5 m with a tin can on top, with a 1.5 m white notice board on its -Z face. Carves nothing.",
+  "size": [16, 23, 16],
+  "anchor": [8, 0, 8],
+  "foundation": 2,
+  "level": false,
+  "tags": ["harlow", "marker"],
+  "slots": {"stone": "red_stone", "pole": "weathered_planks", "board": "trim_white", "tin": "corrugated_tin"},
+  "ops": [
+    {"op": "ellipsoid", "centre": [8, 2, 8], "radius": [6.5, 5, 6.5], "mat": "stone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [5, 3, 10], "radius": [4, 4, 4], "mat": "stone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [11, 3, 6], "radius": [4, 3.6, 4], "mat": "stone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [10, 5, 10.5], "radius": [3.5, 3, 3.5], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [7, 5, 7], "to": [9, 20, 9], "mat": "pole", "part": "timber"},
+    {"op": "box", "from": [5, 12, 5], "to": [11, 16, 7], "mat": "board", "part": "timber"},
+    {"op": "box", "from": [6, 16, 7], "to": [10, 17, 9], "mat": "pole", "part": "timber"},
+    {"op": "cylinder", "base": [8, 20, 8], "radius": 1.2, "height": 2, "mat": "tin", "part": "metal"}
+  ]
+}

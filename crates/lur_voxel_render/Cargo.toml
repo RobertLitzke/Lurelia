@@ -1,0 +1,21 @@
+[package]
+name = "lur_voxel_render"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Lurelia's renderer: voxel terrain, creatures, plants, water and post effects."
+
+[dependencies]
+lur_base = { workspace = true }
+lur_render = { workspace = true }
+lur_scene = { workspace = true }
+lur_ui = { workspace = true }
+lur_world = { workspace = true }
+wgpu = { workspace = true }
+glam = { workspace = true }
+bytemuck = { workspace = true }
+png = { workspace = true }
+
+[dev-dependencies]
+lur_world = { workspace = true, features = ["testing"] }
+naga = { workspace = true }

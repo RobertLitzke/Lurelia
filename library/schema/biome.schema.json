@@ -244,6 +244,35 @@
       ],
       "type": "object"
     },
+    "RuinDef": {
+      "additionalProperties": false,
+      "description": "A biome's or habitat's `ruin` block: how the climate there treats old\nstructures (world/ruin.rs `ruin_climate`). Keys left out are 1, 1, 0.",
+      "properties": {
+        "crumble": {
+          "default": 1.0,
+          "description": "Multiplier on how fast structures crumble with age: under 1 keeps\nstone standing (a dry desert, a jungle), over 1 wears it faster.",
+          "format": "float",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "moss": {
+          "default": 1.0,
+          "description": "Multiplier on how much moss old `stone` and `wall` parts grow.",
+          "format": "float",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "overgrowth": {
+          "default": 0.0,
+          "description": "How much plant life takes ruins here, 0 (none) to 1 (ferns and shrubs\non every ledge, trees rooted on top). Parsed and resolved; nothing\ndraws it yet.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "Rules": {
       "properties": {
         "amphibious": {
@@ -417,6 +446,15 @@
     "^_": {}
   },
   "properties": {
+    "abstract": {
+      "default": false,
+      "description": "A parent for other biomes that is never placed itself: the shared\ncast and ground of a habitat that several worlds' biomes are\nchildren of. Not inherited.",
+      "type": "boolean"
+    },
+    "add": {
+      "description": "With `like`: entries for the parent's lists (plants, features, creatures, cave_creatures, collectibles), each in place of the parent's entry of the same name or else at the end.",
+      "type": "object"
+    },
     "cave_creatures": {
       "description": "Creatures for the caves under this biome (a lava tube, a passage):\nwanted instead of `creatures` while the player is under a roof, and\nout at any hour, since it is always dark down there.",
       "items": {
@@ -435,6 +473,10 @@
         "$ref": "#/$defs/CreatureUse"
       },
       "type": "array"
+    },
+    "drop": {
+      "description": "With `like`: names to take out of the parent's lists, by list: {\"features\": [\"granite_stack\"]}.",
+      "type": "object"
     },
     "features": {
       "items": {
@@ -461,7 +503,7 @@
       "type": "string"
     },
     "like": {
-      "description": "The entry this one is a variant of (src/inherit.rs): it starts from that entry and overrides what it gives.",
+      "description": "The entry this one is a variant of (inherit.rs): it starts from that entry and overrides what it gives.",
       "type": "string"
     },
     "map_color": {
@@ -522,6 +564,17 @@
         "string",
         "null"
       ]
+    },
+    "ruin": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RuinDef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "How ruins weather in this biome (`RuinDef`, world/ruin.rs). Used in\nany world, before its habitat's block; unset, the habitat decides."
     },
     "rules": {
       "$ref": "#/$defs/Rules"

@@ -1,0 +1,10 @@
+{
+  "name": "bone",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Bone, teeth, baleen and shell: the titan's remains and what is built of them.",
+  "hardness": 3.0,
+  "weathering": 0.4,
+  "materials": ["mussel_black", "sea_star_ochre"],
+  "match": ["bone", "tooth", "baleen", "ivory", "shell", "marrow", "fossil"]
+}

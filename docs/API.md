@@ -4,7 +4,7 @@ What you call to build something new on this engine, with the signatures that
 matter and the traps that cost time. `ARCHITECTURE.md` says where code goes;
 `GUIDE.md` says what the game does; this says how to talk to it.
 
-It is thickest on the paths the shooter uses (`src/combat`, `src/shooter/`,
+It is thickest on the paths the shooter uses (`crates/lur_play/src/combat`, `crates/lur_modes/src/shooter/`,
 `docs/SHOOTER.md`). Where it is thin, read the module's own header comment:
 every file has one.
 
@@ -84,7 +84,13 @@ Two flags decide how built geometry reads:
   "Slopes" note at the top of `mesh.rs`). At one voxel per two columns it
   still reads as steps. Lay ramps out from their rise at a supported grade.
 - `"crisp": true` stops a ground material's border being blended with noise —
-  what you want for paving and a works floor, not for grass.
+  what you want for paving, a works floor and kerbs, not for grass. The
+  mesher draws a crisp border as a straight edge through the voxels
+  (`mesh.rs` `crisp_edge`) instead of a quarter-metre staircase.
+- A chronicle's laid `surface` (a road, its kerb and verge, a plaza) is
+  decided per voxel column along its edges, not per one-metre cell
+  (`gen.rs` `laid_surface`), so a road at an angle to the grid keeps
+  straight edges and an even kerb. A line one cell wide keeps its cell.
 - `"slab": true` makes every voxel of the material a half-height block, like a
   slab: the mesher draws it half a voxel high (`matlib::slab`), physics stands
   a body on its middle and steps onto it by half voxels, and
@@ -97,7 +103,7 @@ you get a clean painted wall. The full list of patterns is in
 
 ## Drawing into the world without touching the renderer
 
-`render::overlay::Overlay` takes camera-facing ribbons, pushed every frame and
+`lur_scene::overlay::Overlay` takes camera-facing ribbons, pushed every frame and
 cleared every frame:
 
 ```rust
@@ -128,7 +134,7 @@ anything enclosed:
 - **A roofed room is black.** Nothing in the daylight model lights an
   interior, and a material's `glow` lights only itself -- it is emissive, not
   a light source.
-- **Lamps are the answer** (`render/lamps.rs`). A world places them with the
+- **Lamps are the answer** (`lur_scene/src/lamps.rs`). A world places them with the
   `lamp` chronicle event; they carry a position, a reach and a strength, cast
   no shadow and ignore the sky map. `Game::prepare_frame` picks the nearest
   `lamps::MAX` (1024) to the camera into a storage buffer and the shader loops
@@ -215,7 +221,8 @@ onto that axis. `shooter::hold::Grip` is the worked example, and it exists becau
 the point a shot leaves from has to be the muzzle that is drawn.
 
 Then: add a `ModeId` (and its `name()`, which is the word a world writes in
-`"modes"`), and start it from `Game::tick`. Screenshot mode starts from a key;
+`"modes"`) and an `ActiveMode` variant (`src/active.rs`), and start it from
+`Game::tick`. Screenshot mode starts from a key;
 the shooter starts itself when the world has rules for it
 (`Game::start_shooter`), and `Game::park_activity` keeps it aside while
 something else wants the slot, so a detour does not reset the game.
@@ -239,8 +246,8 @@ Each kind is a folder of one-JSON-per-entry under `library/`, loaded by
    `notes` on every entry).
 2. A field on `Library`, a line in `Library::load`, a line in the `Index`, and
    a lookup method.
-3. Checks in `Library::validate` — it returns a `Vec<String>` of problems and
-   `cargo test` fails on any of them.
+3. Checks in `validate` in `src/libcheck.rs`. It returns a `Vec<String>` of
+   problems, and `cargo test` fails on any of them.
 4. The kind's name in `KINDS` and `ORDER` in `tools/libfmt.py`, and, if a
    world reaches the entries through some new key, a line in `world_uses` so
    the catalogue counts them.

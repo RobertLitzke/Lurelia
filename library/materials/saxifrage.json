@@ -1,0 +1,16 @@
+{
+  "name": "saxifrage",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Saxifrage in rock cracks: a skin of grey-green rosettes and white flowers on bare stone. Passable.",
+  "smooth": false,
+  "passable": true,
+  "texture": {
+    "pattern": "speckle",
+    "base": [116, 128, 104],
+    "alt": [238, 236, 228],
+    "scale": 7,
+    "contrast": 1.0,
+    "calm": {"base": [122, 134, 110], "alt": [240, 238, 232]}
+  }
+}

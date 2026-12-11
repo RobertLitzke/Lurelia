@@ -1,0 +1,16 @@
+{
+  "name": "moss_campion",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Moss campion (drawn as sprites): tight green cushions starred with pink, on fell and scree.",
+  "smooth": false,
+  "sprites": "flower",
+  "texture": {
+    "pattern": "noise",
+    "base": [64, 98, 54],
+    "alt": [222, 104, 152],
+    "scale": 6,
+    "contrast": 1.0,
+    "calm": {"base": [72, 106, 60], "alt": [228, 118, 162]}
+  }
+}

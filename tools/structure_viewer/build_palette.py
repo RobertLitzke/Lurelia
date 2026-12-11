@@ -9,8 +9,8 @@ import os
 
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.normpath(os.path.join(here, "..", ".."))
-# The engine's built-in materials (src/world/matlib.rs BUILTIN) have no library
-# file; these are their main colours from src/render/textures.rs.
+# The engine's built-in materials (crates/lur_world/src/world/matlib.rs BUILTIN) have no library
+# file; these are their main colours from crates/lur_voxel_render/src/render/textures.rs.
 palette = {
     "grass": [96, 140, 60], "dirt": [120, 88, 60], "sand": [214, 182, 124],
     "stone": [150, 128, 112], "stone_dark": [78, 84, 104], "stone_light": [206, 172, 128],
@@ -27,7 +27,7 @@ for path in sorted(glob.glob(os.path.join(root, "library", "materials", "*.json"
 
 
 def base_of(name, depth=0):
-    """A material's base colour, through `like` as src/inherit.rs resolves it:
+    """A material's base colour, through `like` as crates/lur_world/src/inherit.rs resolves it:
     its own base if it gives one, else its parent's repainted by its `shade`
     and `hue`."""
     m = mats.get(name)

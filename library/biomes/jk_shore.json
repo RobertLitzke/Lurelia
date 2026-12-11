@@ -1,0 +1,22 @@
+{
+  "name": "jk_shore",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The shell-sand beach in front of the machair, pale cream, eiders and oystercatchers along the tideline.",
+  "habitat": "beach",
+  "priority": 8,
+  "rules": {"coast": [0, 12], "elev": [0, 3]},
+  "surface": "shell_sand",
+  "subsurface": "shell_sand",
+  "rock": "montserrat_conglomerate",
+  "soil": 0.1,
+  "map_color": [210, 200, 170],
+  "plants": [],
+  "creatures": [
+    {"creature": "eider", "count": 4},
+    {"creature": "black_oystercatcher", "count": 4},
+    {"creature": "gull", "count": 3},
+    {"creature": "harbor_seal", "count": 2}
+  ],
+  "collectibles": [{"item": "seashell", "density": 0.002, "placement": {"verb": "scatter", "params": {}}}]
+}

@@ -1,0 +1,60 @@
+{
+  "name": "receiver_cabin",
+  "version": 1,
+  "introduced_by": "saltmirror",
+  "notes": "A receiver cabin, a 6 m by 5.5 m grey box 2.75 m to its flat roof on an 8 m square plinth: a front room with a desk and a rack room behind, joined by a doorway, the open front door (1 m by 2.5 m) on local -Z, an air handler on the east wall and a grated cable trench running off the back. It carves nothing.",
+  "size": [32, 20, 32],
+  "anchor": [16, 0, 10],
+  "foundation": 3,
+  "decays": true,
+  "tags": ["array"],
+  "slots": {
+    "siding": "siding_grey",
+    "trim": "trim_white",
+    "roof": "roof_tar",
+    "glass": "window_glass",
+    "iron": "rust_iron",
+    "grate": "works_grate",
+    "rack": "panel_dark",
+    "lamp": "works_lamp",
+    "timber": "weathered_planks",
+    "hazard": "hazard_stripe",
+    "concrete": "concrete"
+  },
+  "ops": [
+    {"op": "box", "from": [0, 0, 0], "to": [32, 2, 32], "mat": "concrete", "part": "floor"},
+    {"op": "walls", "from": [4, 2, 6], "to": [28, 13, 28], "mat": "siding", "thick": 1, "part": "wall"},
+    {"op": "box", "from": [4, 2, 15], "to": [28, 13, 16], "mat": "siding", "part": "wall"},
+    {"op": "box", "from": [12, 2, 15], "to": [16, 12, 16], "mat": "air"},
+    {"op": "box", "from": [12, 2, 6], "to": [16, 12, 7], "mat": "air"},
+    {"op": "box", "from": [11, 2, 6], "to": [12, 12, 7], "mat": "trim", "part": "wall"},
+    {"op": "box", "from": [16, 2, 6], "to": [17, 12, 7], "mat": "trim", "part": "wall"},
+    {"op": "box", "from": [11, 12, 6], "to": [17, 13, 7], "mat": "trim", "part": "wall"},
+    {"op": "box", "from": [4, 2, 6], "to": [5, 13, 7], "mat": "trim", "part": "wall"},
+    {"op": "box", "from": [27, 2, 6], "to": [28, 13, 7], "mat": "trim", "part": "wall"},
+    {"op": "box", "from": [4, 2, 27], "to": [5, 13, 28], "mat": "trim", "part": "wall"},
+    {"op": "box", "from": [27, 2, 27], "to": [28, 13, 28], "mat": "trim", "part": "wall"},
+    {"op": "box", "from": [3, 13, 5], "to": [29, 14, 29], "mat": "roof", "part": "roof"},
+    {"op": "box", "from": [8, 14, 10], "to": [12, 16, 14], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [18, 14, 18], "to": [22, 16, 22], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [20, 6, 6], "to": [25, 10, 7], "mat": "glass", "part": "glass"},
+    {"op": "box", "from": [4, 6, 20], "to": [5, 10, 24], "mat": "glass", "part": "glass"},
+    {"op": "box", "from": [10, 5, 27], "to": [18, 10, 28], "mat": "grate", "part": "metal"},
+    {"op": "box", "from": [28, 2, 16], "to": [31, 8, 22], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [28, 4, 19], "to": [29, 5, 28], "mat": "iron", "part": "metal"},
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [6, 0, 0],
+      "ops": [
+        {"op": "box", "from": [6, 2, 23], "to": [10, 11, 27], "mat": "rack", "part": "metal"},
+        {"op": "box", "from": [7, 5, 22], "to": [9, 9, 23], "mat": "lamp", "part": "metal"}
+      ]
+    },
+    {"op": "box", "from": [18, 2, 8], "to": [26, 5, 11], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [20, 2, 12], "to": [22, 4, 14], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [14, 1, 28], "to": [18, 2, 32], "mat": "grate", "part": "floor"},
+    {"op": "box", "from": [11, 2, 3], "to": [17, 3, 6], "mat": "hazard", "part": "floor"},
+    {"op": "box", "from": [13, 13, 5], "to": [15, 14, 6], "mat": "lamp", "part": "metal"}
+  ]
+}

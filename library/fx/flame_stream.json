@@ -1,0 +1,19 @@
+{
+  "name": "flame_stream",
+  "version": 1,
+  "introduced_by": "flamethrower",
+  "notes": "The body of the flamethrower's stream: orange billows thrown along the line, slowed by the air, swelling and lifting as they burn out, about nine metres from the nozzle.",
+  "shape": "puff",
+  "count": [2, 3],
+  "speed": [18.0, 24.0],
+  "cone_deg": 10,
+  "life": [0.5, 0.75],
+  "size": [0.15, 1.1],
+  "size_jitter": 0.35,
+  "gravity": -3.0,
+  "drag": 1.2,
+  "color": [255, 128, 34],
+  "alpha": 0.8,
+  "glow": 2.4,
+  "near_fade": 1.2
+}

@@ -1,0 +1,32 @@
+{
+  "name": "jk_evergreen",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The deep forest round Tangleweald: firs and stone pines, a few grown huge, sitka spruce between, a floor of duff, ferns and sorrel under hanging lichen.",
+  "habitat": "conifer_forest",
+  "priority": 9,
+  "rules": {"region": "jk_evergreen"},
+  "surface": "pine_duff",
+  "subsurface": "dirt",
+  "soil": 0.4,
+  "map_color": [44, 84, 52],
+  "plants": [
+    {"plant": "fir", "density": 0.0186, "placement": {"verb": "clustered", "params": {"size": 20}}},
+    {"plant": "stone_pine", "density": 0.0096, "placement": {"verb": "clustered", "params": {"size": 18}}},
+    {"plant": "giant_fir", "density": 0.001},
+    {"plant": "sitka_spruce", "density": 0.004, "placement": {"verb": "clustered", "params": {"size": 16}}},
+    {"plant": "fern", "density": 0.16},
+    {"plant": "redwood_sorrel", "density": 0.1},
+    {"plant": "huckleberry", "density": 0.02},
+    {"plant": "tree_moss", "density": 0.5},
+    {"plant": "beard_lichen", "density": 0.4}
+  ],
+  "creatures": [
+    {"creature": "wolf", "count": 1.5},
+    {"creature": "bear", "count": 0.6},
+    {"creature": "ice_elk", "count": 2.2},
+    {"creature": "stoat", "count": 2}
+  ],
+  "sound": {"leaves": 0.7, "wind": 0.8},
+  "mist": 0.15
+}

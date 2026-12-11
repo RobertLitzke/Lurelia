@@ -8,8 +8,8 @@
   "mass": 240,
   "inertia": [88, 114, 57],
   "force": 2500,
-  "power": 56,
-  "top_speed": 32,
+  "power": 54,
+  "top_speed": 31,
   "grip": 1.55,
   "steer_rate": 200,
   "drift_grip": 1.1

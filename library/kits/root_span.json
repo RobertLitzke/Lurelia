@@ -1,0 +1,19 @@
+{
+  "name": "root_span",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "A suspension footbridge whose cables are braided roots: a 1.3 m deck of larch planks sagging 1.0 m at mid-span, a side cable under each edge, a hand rope at 1.0 m and a post every 1.5 m. Lay it with a `ribbon` or `route` across a gap; reaches 60 m.",
+  "ground": "deck",
+  "width": 1.3,
+  "mat": "maple_planks",
+  "lift": 0.0,
+  "sag": 1.0,
+  "max_span": 60.0,
+  "deck": {"thick": 0.2, "mat": "maple_planks"},
+  "rails": [
+    {"side": "both", "out": 0.0, "from": -0.3, "to": -0.15, "thick": 0.2, "mat": "larch_bark"},
+    {"side": "both", "out": 0.0, "from": 0.95, "to": 1.1, "thick": 0.2, "mat": "larch_bark"}
+  ],
+  "posts": [{"side": "both", "out": 0.0, "every": 1.5, "size": [0.2, 1.1, 0.2], "mat": "larch_bark"}],
+  "tags": ["bridge", "rope"]
+}

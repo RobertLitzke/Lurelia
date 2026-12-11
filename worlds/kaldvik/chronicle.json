@@ -636,6 +636,20 @@
    "steam": 4
   },
   {
+   "year": 1860,
+   "event": "place",
+   "cause": "the sulphur works, where the crust was cooked into cakes for the matchmakers",
+   "structure": "sulphur_works",
+   "at": {
+    "from": "fumaroles",
+    "by": [
+     22,
+     -6
+    ]
+   },
+   "bearing": 0
+  },
+  {
    "year": 0,
    "event": "icefall",
    "cause": "Hengdalsfossen, frozen: the stream from the glacier goes over the lip of the hanging valley and in December hangs down the wall as ice",
@@ -877,7 +891,7 @@
    "at": {
     "from": "fjord_head",
     "by": [
-     2,
+     -13,
      -28
     ],
     "as_if": 90
@@ -892,7 +906,7 @@
    "at": {
     "from": "fjord_head",
     "by": [
-     3,
+     -5,
      -13
     ],
     "as_if": 90
@@ -907,7 +921,7 @@
    "at": {
     "from": "fjord_head",
     "by": [
-     4,
+     2,
      2
     ],
     "as_if": 90
@@ -1042,8 +1056,8 @@
    "at": {
     "from": "fjord_head",
     "by": [
-     78,
-     32
+     84,
+     -18
     ],
     "as_if": 90
    },
@@ -1321,6 +1335,36 @@
    "bearing": 270
   },
   {
+   "year": 1710,
+   "event": "place",
+   "cause": "HAMLET: the stabbur, a raised storehouse that keeps the winter's meal and dried meat off the ground",
+   "structure": "stabbur",
+   "at": {
+    "from": "fjord_head",
+    "by": [
+     57,
+     -34
+    ],
+    "as_if": 90
+   },
+   "bearing": 270
+  },
+  {
+   "year": 1700,
+   "event": "place",
+   "cause": "HAMLET: the Yule sheaf on its pole, put out for the birds at midwinter",
+   "structure": "yule_sheaf_pole",
+   "at": {
+    "from": "fjord_head",
+    "by": [
+     40,
+     -3
+    ],
+    "as_if": 90
+   },
+   "bearing": 0
+  },
+  {
    "year": 1700,
    "event": "vent",
    "cause": "HAMLET: smoke from every chimney in the hamlet",
@@ -1568,6 +1612,20 @@
    "after_dark": true
   },
   {
+   "year": 1893,
+   "event": "place",
+   "cause": "LIGHT: the keeper's house and oil store, built two years after the light",
+   "structure": "ytternes_keeper_house",
+   "at": {
+    "from": "ytternes",
+    "by": [
+     6,
+     26
+    ]
+   },
+   "bearing": 270
+  },
+  {
    "year": 1891,
    "event": "area",
    "cause": "LIGHT: the headland",
@@ -1575,6 +1633,20 @@
    "kind": "headland",
    "at": "ytternes",
    "radius": 55
+  },
+  {
+   "year": 1895,
+   "event": "place",
+   "cause": "LIGHT: the tarred daymark that shows the mouth by day, put up beside the light after the loss of the two boats",
+   "structure": "tarred_daymark",
+   "at": {
+    "from": "ytternes",
+    "by": [
+     12,
+     40
+    ]
+   },
+   "bearing": 0
   },
   {
    "year": 1820,
@@ -1594,8 +1666,8 @@
    "at": {
     "from": "nesvaer",
     "by": [
-     -3,
-     -9
+     -5,
+     -11
     ],
     "as_if": 90
    },
@@ -1609,8 +1681,8 @@
    "at": {
     "from": "nesvaer",
     "by": [
-     -3,
-     6
+     0,
+     2
     ],
     "as_if": 90
    },
@@ -1678,6 +1750,21 @@
    "poi": "Nesvaer, the outer station"
   },
   {
+   "year": 1830,
+   "event": "place",
+   "cause": "STATION: the gutting stage where the herring is cleaned and salted in the season",
+   "structure": "herring_gutting_stage",
+   "at": {
+    "from": "nesvaer",
+    "by": [
+     16,
+     8
+    ],
+    "as_if": 90
+   },
+   "bearing": 270
+  },
+  {
    "year": 1820,
    "event": "area",
    "cause": "STATION: the outer station",
@@ -1741,6 +1828,20 @@
      9
     ]
    }
+  },
+  {
+   "year": 1770,
+   "event": "place",
+   "cause": "SAETER: the dairy dug into the slope, where the milk is set and the cheese kept cool",
+   "structure": "saeter_dairy",
+   "at": {
+    "from": "saeter",
+    "by": [
+     -26,
+     6
+    ]
+   },
+   "bearing": 270
   },
   {
    "year": 1750,
@@ -1848,6 +1949,20 @@
      15
     ]
    }
+  },
+  {
+   "year": 1765,
+   "event": "place",
+   "cause": "the bathers' hut by the pool, where the hamlet changes before it steams",
+   "structure": "laugin_hut",
+   "at": {
+    "from": "laugin",
+    "by": [
+     -12,
+     3
+    ]
+   },
+   "bearing": 90
   },
   {
    "year": 1760,
@@ -2012,6 +2127,20 @@
    }
   },
   {
+   "year": 1915,
+   "event": "place",
+   "cause": "DEPOT: the stores under their tarpaulin and the sledge, left for the journey that was never made",
+   "structure": "depot_stores",
+   "at": {
+    "from": "hengdal_2",
+    "by": [
+     -3,
+     9
+    ]
+   },
+   "bearing": 0
+  },
+  {
    "year": 0,
    "event": "sea_ice",
    "cause": "the pack: floes driven onto the open coast by the north-west wind and frozen to the cliffs and to each other, a white shelf out to the horizon until April",
@@ -2143,6 +2272,20 @@
      6
     ]
    }
+  },
+  {
+   "year": 1855,
+   "event": "place",
+   "cause": "WOOD: the log slide the woodcutter built to run timber down to the water",
+   "structure": "log_chute",
+   "at": {
+    "from": "skog",
+    "by": [
+     -14,
+     -4
+    ]
+   },
+   "bearing": 0
   },
   {
    "year": 1850,

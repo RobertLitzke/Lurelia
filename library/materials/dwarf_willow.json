@@ -1,0 +1,16 @@
+{
+  "name": "dwarf_willow",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Dwarf willow (drawn as sprites): the smallest tree, a mat of round leaves with upright yellow catkins.",
+  "smooth": false,
+  "sprites": "flower",
+  "texture": {
+    "pattern": "noise",
+    "base": [86, 120, 60],
+    "alt": [214, 196, 96],
+    "scale": 5,
+    "contrast": 1.0,
+    "calm": {"base": [92, 126, 66], "alt": [218, 202, 108]}
+  }
+}

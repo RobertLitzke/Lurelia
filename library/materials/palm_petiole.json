@@ -1,0 +1,17 @@
+{
+  "name": "palm_petiole",
+  "version": 1,
+  "introduced_by": "jabiru",
+  "notes": "Palm frond stalks and the knob of leaf bases they leave from: olive green going brown. Drawn as thin stems (a palm's `rachis`).",
+  "smooth": false,
+  "sprites": "none",
+  "texture": {
+    "pattern": "grain",
+    "base": [104, 112, 64],
+    "alt": [122, 112, 70],
+    "scale": 6,
+    "contrast": 0.7,
+    "calm": {"base": [106, 114, 68], "alt": [124, 114, 74]}
+  },
+  "tube": true
+}

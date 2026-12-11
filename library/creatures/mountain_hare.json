@@ -1,0 +1,10 @@
+{
+  "name": "mountain_hare",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Mountain hare in its white coat, which here it never quite loses: blue-white with dark ear tips.",
+  "colors": {"rabbit": [226, 230, 236], "rabbit_light": [242, 244, 248], "white": [244, 246, 250]},
+  "behaviour": {"wary": 10, "flightiness": 1.7},
+  "like": "rabbit",
+  "scale": 1.2
+}

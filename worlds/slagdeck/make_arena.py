@@ -384,7 +384,7 @@ with open(cpath, "w", encoding="utf-8", newline="\n") as fh:
 print(f"{len(LAMPS)} lamps -> {cpath}")
 
 # ---- the bot navigation graph -----------------------------------------------
-# Where a bot may stand and how it gets between those places (src/brain/nav.rs).
+# Where a bot may stand and how it gets between those places (crates/lur_play/src/brain/nav.rs).
 # Hand-placed, because this is one small arena and the walkway ring, the ramps
 # and the pit exit are nearly the whole graph; generating them is still to do.
 #
@@ -582,7 +582,7 @@ for a, b in (("egal_n", "east_n"), ("egal_e", "east_m"), ("egal_s", "east_s"), (
 link("egal_w", "ring_e", "drop")
 
 # ---- what is lying about to be picked up -------------------------------------
-# Health, armour, rounds and the guns themselves (src/shooter/pickup.rs).
+# Health, armour, rounds and the guns themselves (crates/lur_modes/src/shooter/pickup.rs).
 #
 # Placed on nav nodes rather than at coordinates of their own, which is not
 # laziness: a node is already known to be standable, not inside a pillar and
@@ -614,7 +614,7 @@ link("egal_w", "ring_e", "drop")
 # the sump ramp, where sludge on a wall is in somebody's way. The Digger
 # and the sidearm are on nobody's floor, because a fighter respawns holding
 # both: the hammer needs no ammunition at all, and a man with nothing to shoot
-# with is not playing.
+# with is not playing. The power-ups are at the end of the table.
 
 PADS = [
     ("health", "hall_nw", None, None, None),
@@ -628,7 +628,7 @@ PADS = [
     ("weapon", "ring_nw", None, "minigun", 20.0),
     # The seven guns a fighter does not respawn with. The hammer and the
     # sidearm are never on the floor: you always have both.
-    ("weapon", "wgal_w", None, "sniper_rifle", 25.0),
+    ("weapon", "wgal_w", None, "harpoon_gun", 25.0),
     ("weapon", "ring_e", None, "bore", 25.0),
     ("weapon", "west_m", None, "arc_gun", 20.0),
     ("weapon", "east_m", None, "skipjack", 20.0),
@@ -638,12 +638,20 @@ PADS = [
     ("ammo", "egal_s", None, "scrap_gun", None),
     ("ammo", "ramp_w_foot", None, "minigun", None),
     ("ammo", "ramp_e_foot", None, "scrap_gun", None),
-    ("ammo", "wgal_n", None, "sniper_rifle", None),
+    ("ammo", "wgal_n", None, "harpoon_gun", None),
     ("ammo", "egal_w", None, "bore", None),
     ("ammo", "east_in_s", None, "arc_gun", None),
     ("ammo", "west_in_n", None, "goo_gun", None),
     ("ammo", "hall_w", None, "skipjack", None),
     ("ammo", "hall_e", None, "sidearm", None),
+    # The power-ups (docs/SHOOTER.md, "Power-ups and the warhead"). The amp
+    # on the south walkway, facing the armour on the gantry across the hall
+    # and in sight of the whole floor; haste at the blind end of the east
+    # gallery, the sniper rifle's mirror, a quiet corner whose payoff is
+    # getting back into the fight fast. No warhead: this world hands every
+    # gun out at spawn, so one in its list would be in everybody's hands.
+    ("amp", "ring_s", None, None, None),
+    ("haste", "egal_e", None, None, None),
 ]
 
 for kind, where, _amt, _gun, _resp in PADS:

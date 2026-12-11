@@ -857,6 +857,31 @@
    "poi": "the left pillar"
   },
   {
+   "year": -4199,
+   "event": "place",
+   "cause": "the sledge and rollers the thirteenth pillar was hauled on, left on the slope where the hauling stopped",
+   "structure": "drag_sledge_rollers",
+   "at": [
+    686,
+    688
+   ],
+   "bearing": 315
+  },
+  {
+   "year": -4195,
+   "event": "place",
+   "cause": "a grinding floor below the Tepe where the red ochre for the carvings was ground, and still is",
+   "structure": "ochre_grinding_stones",
+   "at": {
+    "from": "tepe",
+    "by": [
+     -30,
+     10
+    ]
+   },
+   "bearing": 90
+  },
+  {
    "year": -4190,
    "event": "place",
    "cause": "a pillar of the same stone standing alone in the empty north, a day from the Tepe and carved with a skate instead of a beast",
@@ -2034,6 +2059,21 @@
    "bearing": 30
   },
   {
+   "year": -3050,
+   "event": "place",
+   "cause": "a bier stage on the barrow ridge where the dead are laid out before their mound is heaped",
+   "structure": "bier_platform",
+   "at": {
+    "from": "ridge",
+    "by": [
+     -25,
+     -18
+    ]
+   },
+   "bearing": 200,
+   "poi": "the bier stage"
+  },
+  {
    "year": -3040,
    "event": "deposit",
    "cause": "a kurgan heaped over the dead, the chalk out of its own ring ditch",
@@ -2654,6 +2694,28 @@
    "radius": 9
   },
   {
+   "year": -560,
+   "event": "place",
+   "cause": "Durn's threshing floor of rammed chalk, on the dry side of the hollow where the wind carries off the chaff",
+   "structure": "threshing_floor",
+   "at": [
+    474,
+    858
+   ],
+   "bearing": 0
+  },
+  {
+   "year": -555,
+   "event": "place",
+   "cause": "the tanning pits below Durn, set downwind and near the water",
+   "structure": "tanning_pits",
+   "at": [
+    482,
+    836
+   ],
+   "bearing": 180
+  },
+  {
    "year": -520,
    "event": "settlement",
    "cause": "Crest, in the lee of the Edge north of the barrow field: seven houses and a longhouse, the diggers' village",
@@ -2733,6 +2795,18 @@
     ]
    },
    "radius": 20
+  },
+  {
+   "year": -480,
+   "event": "place",
+   "cause": "the salt-boilers' works on the north shore of Saltmere, where brine is settled in a clay pit and boiled down in pots",
+   "structure": "brine_boiling_hearth",
+   "at": [
+    270,
+    1140
+   ],
+   "bearing": 180,
+   "poi": "the salt works"
   },
   {
    "year": -420,
@@ -3120,6 +3194,17 @@
    "size": 36
   },
   {
+   "year": -405,
+   "event": "place",
+   "cause": "the clay and straw kept beside the dew pond to mend its lining, with a trough for the stock",
+   "structure": "dewpond_clay_yard",
+   "at": [
+    1254,
+    1368
+   ],
+   "bearing": 270
+  },
+  {
    "year": -400,
    "event": "lake",
    "cause": "a dew pond: a saucer dug on a hilltop and puddled with clay and straw, which fills from the rain and the mist and keeps the herds on the far downs through the summer",
@@ -3131,6 +3216,21 @@
    "bank": "chalk_rubble",
    "ragged": 0.1,
    "steep": true
+  },
+  {
+   "year": -400,
+   "event": "place",
+   "cause": "a lookout of lashed oak on the hill across the valley, from which the horse-keepers watch the herds",
+   "structure": "herd_watch_stand",
+   "at": {
+    "from": "horsehill",
+    "by": [
+     8,
+     14
+    ]
+   },
+   "bearing": 0,
+   "poi": "the herders' lookout"
   },
   {
    "year": -300,
@@ -3267,6 +3367,18 @@
    "thickness": 2.2,
    "mat": "chalk_rubble",
    "shape": "dome"
+  },
+  {
+   "year": -292,
+   "event": "place",
+   "cause": "a shaft sunk through the chalk to the flint band, with spoil heaped behind it",
+   "structure": "flint_shaft_mouth",
+   "at": [
+    1300,
+    668
+   ],
+   "bearing": 200,
+   "poi": "the flint shaft"
   },
   {
    "year": -290,
@@ -3743,6 +3855,18 @@
    ],
    "bearing": 120,
    "poi": "the Bone Downs"
+  },
+  {
+   "year": -235,
+   "event": "place",
+   "cause": "a cache of tusks the diggers have pulled from the chalk and stacked to await the sledges",
+   "structure": "ivory_cache",
+   "at": [
+    1362,
+    950
+   ],
+   "bearing": 300,
+   "poi": "the ivory cache"
   },
   {
    "year": -200,

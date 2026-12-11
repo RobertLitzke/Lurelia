@@ -1,0 +1,13 @@
+{
+  "name": "dwarf_willow",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Dwarf willow: the smallest tree, a mat of round leaves a few centimetres high with yellow catkins, in snowbeds.",
+  "form": "herb",
+  "height": [0.08, 0.14],
+  "crown_radius": [0.3, 0.6],
+  "bark": "dead_wood",
+  "leaf": "dwarf_willow",
+  "max_slope": 0.9,
+  "site": {"wet": [0.45, 1.0], "shade": [0.0, 0.3]}
+}

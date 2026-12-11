@@ -1,0 +1,18 @@
+{
+  "name": "mountain_pine",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Mountain pine as krummholz: dense, knee- to head-high thickets bent flat by the wind on ridges and scree.",
+  "form": "gnarled",
+  "height": [1.2, 2.6],
+  "trunk_radius": [0.08, 0.14],
+  "crown_radius": [1.0, 1.6],
+  "bark": "stone_pine_bark",
+  "leaf": "pine",
+  "squash": 0.45,
+  "spread": 1.0,
+  "max_slope": 1.3,
+  "lean": 0.5,
+  "thin_limbs": 0.12,
+  "site": {"exposure": [0.5, 1.0], "soil": [0.0, 0.7]}
+}

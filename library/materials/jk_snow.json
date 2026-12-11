@@ -1,0 +1,16 @@
+{
+  "name": "jk_snow",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Old snow on Jokulgil's heights: cold blue-white, wind-packed, bluer in the hollows.",
+  "smooth": true,
+  "glints": true,
+  "texture": {
+    "pattern": "blotch",
+    "base": [222, 232, 246],
+    "alt": [196, 212, 236],
+    "scale": 6,
+    "contrast": 0.5,
+    "calm": {"base": [224, 234, 248], "alt": [200, 216, 240]}
+  }
+}

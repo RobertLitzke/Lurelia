@@ -1,0 +1,47 @@
+{
+  "name": "sauropod_trough",
+  "version": 1,
+  "introduced_by": "saurischia",
+  "notes": "A long-neck's drinking trough on the Parkland: a fieldstone basin 16 m by 4 m with a granite rim 1.75 m up and 0.75 m of water, fed by a spout in a stone backwall 4 m tall with a gold sun on its face, a six-step stair on the front (local -Z), two granite bollards, and a paved apron. It carves nothing.",
+  "size": [84, 28, 40],
+  "anchor": [42, 0, 20],
+  "level": true,
+  "decays": true,
+  "tags": ["saurischia", "farm", "trough"],
+  "slots": {
+    "stone": "fieldstone",
+    "cap": "granite",
+    "water": "river_water",
+    "floor": "pavement",
+    "metal": "trim_dark",
+    "gold": "gold_leaf"
+  },
+  "ops": [
+    {"op": "box", "from": [2, 0, 2], "to": [82, 1, 38], "mat": "floor", "part": "floor"},
+    {"op": "box", "from": [8, 0, 10], "to": [72, 7, 26], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [8, 6, 10], "to": [72, 7, 26], "mat": "cap", "part": "stone"},
+    {"op": "box", "from": [10, 2, 12], "to": [70, 7, 24], "mat": "air", "part": "stone"},
+    {"op": "box", "from": [10, 2, 12], "to": [70, 5, 24], "mat": "water", "part": "floor"},
+    {"op": "box", "from": [0, 0, 8], "to": [8, 16, 28], "mat": "stone", "part": "stone"},
+    {"op": "segment", "points": [[4, 12, 18], [11, 10, 18]], "radius": 1.2, "mat": "metal", "part": "metal"},
+    {"op": "box", "from": [8, 5, 16], "to": [11, 7, 20], "mat": "cap", "part": "stone"},
+    {
+      "op": "disc",
+      "centre": [4, 11, 8],
+      "radius": 3.5,
+      "thick": 1,
+      "axis": "z",
+      "yaw": 0,
+      "mat": "gold",
+      "part": "stone"
+    },
+    {"op": "box", "from": [34, 0, 3], "to": [46, 1, 4], "mat": "cap", "part": "stone"},
+    {"op": "box", "from": [34, 0, 4], "to": [46, 2, 5], "mat": "cap", "part": "stone"},
+    {"op": "box", "from": [34, 0, 5], "to": [46, 3, 6], "mat": "cap", "part": "stone"},
+    {"op": "box", "from": [34, 0, 6], "to": [46, 4, 7], "mat": "cap", "part": "stone"},
+    {"op": "box", "from": [34, 0, 7], "to": [46, 5, 8], "mat": "cap", "part": "stone"},
+    {"op": "box", "from": [34, 0, 8], "to": [46, 6, 9], "mat": "cap", "part": "stone"},
+    {"op": "box", "from": [20, 0, 5], "to": [22, 6, 7], "mat": "cap", "part": "stone"},
+    {"op": "box", "from": [60, 0, 5], "to": [62, 6, 7], "mat": "cap", "part": "stone"}
+  ]
+}

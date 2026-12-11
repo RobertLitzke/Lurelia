@@ -1,0 +1,42 @@
+{
+  "name": "bonecoast",
+  "title": "Bonebight coast",
+  "explore_world": "bonebight",
+  "personality": "A town that makes its living cutting up something that was never meant to die.",
+  "notes": "Bonebight's grey coast, the bone-cutters' country: a road of crushed bone and shell rolled hard, kerbs banded bone ivory and cedar red, timber decks and parapets on the cutters' trestles, bone gantry posts, and Bonebight's own cool light.",
+  "look": "bonebight",
+  "world": {
+    "rock": [["basalt", 0.65], ["stone_dark", 0.35]],
+    "biomes": [
+      "rib_plain",
+      "bb_dunes",
+      "rib_blowout",
+      "rib_wrack",
+      "rib_beach",
+      "rib_shoals",
+      "rib_shelf",
+      "bb_town",
+      "va_town",
+      "bbay_spruce"
+    ],
+    "default_biome": "rib_plain",
+    "seabed_biome": "rib_shelf",
+    "seasons": ["autumn", "summer", "winter", "spring"],
+    "weather": {"sun": 1.0, "clouds": 1.1, "fog": 0.8, "rain": 0.8, "storm": 0.1},
+    "start_weather": "sun",
+    "weathering": 1.0,
+    "moss": 0.7
+  },
+  "course": {
+    "story": "a bone-cutters' town inside a titan's ribcage on a grey northern bay",
+    "road": "bight_grit",
+    "kerb": "bight_kerb",
+    "wall": "timber_frame",
+    "deck": "timber_frame",
+    "gate_post": "titan_bone",
+    "pad": "boost_pad"
+  },
+  "creatures": [],
+  "structures": [],
+  "events": []
+}

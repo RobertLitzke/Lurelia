@@ -1,0 +1,15 @@
+{
+  "name": "buriti_trunk",
+  "version": 1,
+  "introduced_by": "jabiru",
+  "notes": "Buriti palm trunk: smooth pale grey, ringed with the scars of old fronds.",
+  "smooth": false,
+  "texture": {
+    "pattern": "rings",
+    "base": [150, 146, 136],
+    "alt": [118, 114, 106],
+    "scale": 6,
+    "contrast": 0.55,
+    "calm": {"base": [154, 150, 140], "alt": [124, 120, 112]}
+  }
+}

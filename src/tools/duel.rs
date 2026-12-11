@@ -128,10 +128,22 @@ fn bot(name: &str) -> BotDef {
 
 /// One match: bot 1 carries `west`, bot 2 carries `east`. Returns what each
 /// of them did.
-fn fight(f: &tourney::Field, west: &str, east: &str, seconds: f32, seed: u32) -> (Tally, Tally) {
+fn fight(f: &tourney::Field, west: &str, east: &str, seconds: f32, kills: u32, seed: u32) -> (Tally, Tally) {
+    let t = melee(f, &[west, east], seconds, kills, seed);
+    (t[0], t[1])
+}
+
+/// One match with a bot for each of `guns`, carrying that gun alone.
+fn melee(f: &tourney::Field, guns: &[&str], seconds: f32, kills: u32, seed: u32) -> Vec<Tally> {
+    let (west, east) = (guns[0], guns.get(1).copied().unwrap_or(guns[0]));
     let mut rules = f.rules.clone();
-    rules.bots = vec![bot("West"), bot("East")];
-    rules.target_score = 0;
+    rules.bots = match guns.len() {
+        2 => vec![bot("West"), bot("East")],
+        n => (1..=n).map(|i| bot(&format!("B{i}"))).collect(),
+    };
+    // 0 plays the whole of `seconds`; otherwise the bout is a match to
+    // `kills` and ends when somebody gets there.
+    rules.target_score = kills;
     rules.give_all = true;
     // On a map with pads, the ones for guns nobody in this match carries are
     // noise twice over: a bot walks to them and picks up nothing, and the
@@ -139,15 +151,17 @@ fn fight(f: &tourney::Field, west: &str, east: &str, seconds: f32, seed: u32) ->
     // are part of what a map is; ammunition stays for the two guns in hand.
     rules.pickups.retain(|p| match p.kind.as_str() {
         "weapon" => false,
-        "ammo" => p.weapon.as_deref().is_some_and(|w| w == west || w == east),
+        "ammo" => p.weapon.as_deref().is_some_and(|w| guns.contains(&w)),
         _ => true,
     });
     // A bench, so the same arguments have to give the same bout
     // (`Shooter::repeatable`).
     let mut sh = Shooter::repeatable(&f.land.lib, &rules, f.home, &f.store, seed);
     sh.handicap(AIM);
-    sh.arm(1, &f.land.lib, std::slice::from_ref(&west.to_string()), true);
-    sh.arm(2, &f.land.lib, std::slice::from_ref(&east.to_string()), true);
+    let _ = (west, east);
+    for (i, g) in guns.iter().enumerate() {
+        sh.arm(i + 1, &f.land.lib, std::slice::from_ref(&g.to_string()), true);
+    }
 
     // The player is parked a long way off and put back there every tick.
     // A body standing still in the middle of the room is a free kill, and
@@ -160,8 +174,13 @@ fn fight(f: &tourney::Field, west: &str, east: &str, seconds: f32, seed: u32) ->
     let mut shot = false;
     let step = crate::game::STEP;
     let steps = (seconds / step) as usize;
-    let mut side = [Tally::default(), Tally::default()];
-    for _ in 0..steps {
+    let mut side = vec![Tally::default(); guns.len()];
+    let mut played = seconds;
+    for n in 0..steps {
+        if kills > 0 && crate::modes::Activity::pauses_world(&sh) {
+            played = n as f32 * step;
+            break;
+        }
         player.pos = away;
         player.prev_pos = away;
         let mut cx = crate::modes::ActivityCtx {
@@ -174,6 +193,7 @@ fn fight(f: &tourney::Field, west: &str, east: &str, seconds: f32, seed: u32) ->
             slopes: false,
             screenshot_request: &mut shot,
             edits: &mut Vec::new(),
+            guests: &mut [],
         };
         crate::modes::Activity::frame(&mut sh, &mut cx, &input, &mut actions, step);
         crate::modes::Activity::step(&mut sh, cx, &input);
@@ -204,13 +224,13 @@ fn fight(f: &tourney::Field, west: &str, east: &str, seconds: f32, seed: u32) ->
             t.right = r as f32;
             t.banks = b.brain.banks() as f32;
         }
-        t.secs = seconds;
+        t.secs = played;
     }
-    (side[0], side[1])
+    side
 }
 
 pub fn run(args: &Args) {
-    let field = match tourney::open(args) {
+    let mut field = match tourney::open(args) {
         Ok(f) => f,
         Err(e) => {
             eprintln!("duel: {e}");
@@ -223,9 +243,23 @@ pub fn run(args: &Args) {
     }
     let seconds = args.duel_seconds.unwrap_or(45.0);
     let rounds = args.duel.unwrap_or(2).max(1);
+    let kills = args.duel_kills.unwrap_or(0);
     // Every weapon the world hands out, in slot order, which is how the
     // arsenal is read everywhere else.
     let mut guns: Vec<String> = field.rules.weapons.clone();
+    // With `--kit`, the kit's guns in their place: every gun a role offers,
+    // not the one a match would draw, so the realistic kit's shovel and
+    // knife are both on the bench. The pads are swapped the way a match
+    // swaps them, so ammunition on a map with pads is for these guns.
+    if let Some(name) = args.kit.as_deref() {
+        let Some(kit) = crate::weapon_kit::get(name) else {
+            eprintln!("duel: no weapon kit called {name}");
+            std::process::exit(1);
+        };
+        crate::weapon_kit::apply(&mut field.rules, &field.land.lib, kit, field.seed);
+        guns = crate::weapon_kit::offered(&guns, &field.land.lib, kit);
+        field.rules.weapons = guns.clone();
+    }
     guns.sort_by_key(|n| field.land.lib.weapon(n).map_or(99, |i| field.land.lib.weapons[i].slot));
     if let Some(only) = args.duel_weapon.as_deref() {
         if !guns.iter().any(|g| g == only) {
@@ -238,30 +272,57 @@ pub fn run(args: &Args) {
     // ---- the bench: the same gun on both sides --------------------------
     println!("\n-- the bench: both bots carrying the same gun --\n");
     println!(
-        "{:<17}{:>8}{:>9}{:>9}{:>10}{:>9}{:>8}{:>8}",
-        "weapon", "kills/m", "acc", "dmg/shot", "dmg/min", "range", "right", "banked"
+        "{:<17}{:>8}{:>8}{:>9}{:>9}{:>10}{:>9}{:>8}{:>8}",
+        "weapon", "kills/m", "game m", "acc", "dmg/shot", "dmg/min", "range", "right", "banked"
     );
     let mut bench: Vec<(String, Tally)> = Vec::new();
     for g in &guns {
         let mut t = Tally::default();
         for r in 0..rounds {
             let seed = field.seed ^ (r as u32 + 1).wrapping_mul(0x9e3779b9);
-            let (a, b) = fight(&field, g, g, seconds, seed);
-            t.add(&a);
-            t.add(&b);
+            let k = args.duel_bots.unwrap_or(2).max(2) as usize;
+            for s in melee(&field, &vec![g.as_str(); k], seconds, kills, seed) {
+                t.add(&s);
+            }
         }
+        let k = args.duel_bots.unwrap_or(2).max(2) as f32;
         println!(
-            "{:<17}{:>8.1}{:>8.0}%{:>9.1}{:>10.0}{:>8.1}m{:>7.0}%{:>8.0}",
+            "{:<17}{:>8.2}{:>8.1}{:>8.0}%{:>9.1}{:>10.0}{:>8.1}m{:>7.0}%{:>8.0}",
             g,
-            t.per_min(t.kills) * 0.5,
+            t.per_min(t.kills),
+            t.secs / (k * rounds as f32 * 60.0),
             t.accuracy() * 100.0,
             t.per_shot(),
-            t.per_min(t.dealt) * 0.5,
+            t.per_min(t.dealt),
             t.range(),
             if t.left + t.right > 0.0 { t.right / (t.left + t.right) * 100.0 } else { 0.0 },
             t.banks
         );
         bench.push((g.clone(), t));
+    }
+    // One line to compare passes by: how far apart the guns are on kills a
+    // minute (the spread, as a share of the mean, and the slowest against
+    // the fastest), and how well the bots shoot over all of them.
+    {
+        let rates: Vec<f32> = bench.iter().map(|(_, t)| t.per_min(t.kills)).collect();
+        let mean = rates.iter().sum::<f32>() / rates.len().max(1) as f32;
+        let sd = (rates.iter().map(|r| (r - mean).powi(2)).sum::<f32>() / rates.len().max(1) as f32).sqrt();
+        let (lo, hi) = rates.iter().fold((f32::MAX, 0.0f32), |(l, h), r| (l.min(*r), h.max(*r)));
+        // A beam counts a hit every step it is held on somebody, so its
+        // "accuracy" is not a share and is left out.
+        let shot: Vec<f32> = bench.iter().map(|(_, t)| t.accuracy()).filter(|a| *a <= 1.0).collect();
+        let acc = shot.iter().sum::<f32>() / shot.len().max(1) as f32;
+        let dmg = bench.iter().map(|(_, t)| t.per_min(t.dealt)).sum::<f32>() / bench.len().max(1) as f32;
+        println!(
+            "
+summary: kills/m mean {mean:.2}, spread {:.0}%, slowest/fastest {:.2}; accuracy mean {:.0}%; dmg/min mean {dmg:.0}",
+            if mean > 0.0 { sd / mean * 100.0 } else { 0.0 },
+            if hi > 0.0 { lo / hi } else { 0.0 },
+            acc * 100.0
+        );
+    }
+    if args.duel_bench_only {
+        return;
     }
 
     // ---- the table: every gun against every other -----------------------
@@ -286,10 +347,10 @@ pub fn run(args: &Args) {
             let (mut mine, mut theirs) = (0.0f32, 0.0f32);
             for r in 0..rounds {
                 let seed = field.seed ^ ((i * 31 + j) as u32 + r + 1).wrapping_mul(0x85ebca6b);
-                let (w, e) = fight(&field, &guns[i], &guns[j], seconds, seed);
+                let (w, e) = fight(&field, &guns[i], &guns[j], seconds, kills, seed);
                 mine += w.kills;
                 theirs += e.kills;
-                let (w, e) = fight(&field, &guns[j], &guns[i], seconds, seed ^ 0x5bd1_e995);
+                let (w, e) = fight(&field, &guns[j], &guns[i], seconds, kills, seed ^ 0x5bd1_e995);
                 mine += e.kills;
                 theirs += w.kills;
             }

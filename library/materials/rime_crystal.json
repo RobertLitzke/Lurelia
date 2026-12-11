@@ -1,0 +1,16 @@
+{
+  "name": "rime_crystal",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Rime: hoarfrost grown into crystal plants on the windward ridges, white with a blue heart, glinting in the sun.",
+  "smooth": false,
+  "glints": true,
+  "texture": {
+    "pattern": "blotch",
+    "base": [222, 234, 244],
+    "alt": [170, 202, 232],
+    "scale": 7,
+    "contrast": 0.8,
+    "calm": {"base": [228, 238, 246], "alt": [182, 210, 236]}
+  }
+}

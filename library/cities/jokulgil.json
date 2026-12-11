@@ -1,0 +1,107 @@
+{
+  "name": "jokulgil",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Jokulgil, the mining town at the glacier's foot: painted timber houses in red, white, cream and slate under tar, turf and grey shingle, on gravel streets, rowans for shelter. Kaldvik's own houses stand on many plots; the footprint houses between them are dressed to match.",
+  "like": "settler_village",
+  "glass": "window_dark",
+  "deck": "weathered_planks",
+  "deck_top": "weathered_planks",
+  "rail": "timber_frame",
+  "town": {
+    "walls": {
+      "maze": [
+        "siding_rust",
+        "siding_teal",
+        "white_siding",
+        "siding_rust",
+        "siding_cream",
+        "white_siding",
+        "siding_teal",
+        "siding_rust"
+      ],
+      "radial": [
+        "siding_rust",
+        "siding_teal",
+        "white_siding",
+        "siding_rust",
+        "siding_cream",
+        "white_siding",
+        "siding_teal",
+        "siding_rust"
+      ],
+      "grid": [
+        "siding_rust",
+        "siding_teal",
+        "white_siding",
+        "siding_rust",
+        "siding_cream",
+        "white_siding",
+        "siding_teal",
+        "siding_rust"
+      ],
+      "suburb": [
+        "siding_rust",
+        "siding_teal",
+        "white_siding",
+        "siding_rust",
+        "siding_cream",
+        "white_siding",
+        "siding_teal",
+        "siding_rust"
+      ],
+      "village": [
+        "siding_rust",
+        "siding_teal",
+        "white_siding",
+        "siding_rust",
+        "siding_cream",
+        "white_siding",
+        "siding_teal",
+        "siding_rust"
+      ],
+      "ribbon": [
+        "siding_rust",
+        "siding_teal",
+        "white_siding",
+        "siding_rust",
+        "siding_cream",
+        "white_siding",
+        "siding_teal",
+        "siding_rust"
+      ]
+    },
+    "roofs": {
+      "maze": ["roof_tar", "roof_tile_red", "roof_shingle_grey", "roof_tar", "turf_roof"],
+      "radial": ["roof_tar", "roof_tile_red", "roof_shingle_grey", "roof_tar", "turf_roof"],
+      "grid": ["roof_tar", "roof_tile_red", "roof_shingle_grey", "roof_tar", "turf_roof"],
+      "suburb": ["roof_tar", "roof_tile_red", "roof_shingle_grey", "roof_tar", "turf_roof"],
+      "village": ["roof_tar", "roof_tile_red", "roof_shingle_grey", "roof_tar", "turf_roof"],
+      "ribbon": ["roof_tar", "roof_tile_red", "roof_shingle_grey", "roof_tar", "turf_roof"]
+    },
+    "trims": ["trim_white", "trim_white", "trim_dark"],
+    "streets": {
+      "main": "river_gravel",
+      "ring": "river_gravel",
+      "street": "river_gravel",
+      "lane": "path_dirt",
+      "close": "river_gravel",
+      "alley": "path_dirt",
+      "country": "river_gravel",
+      "quay": "river_gravel",
+      "village_main": "river_gravel",
+      "village_street": "path_dirt",
+      "ribbon_main": "river_gravel",
+      "drive": "path_dirt"
+    },
+    "plaza": "river_gravel",
+    "flat_roof": "roof_tar",
+    "church": "white_siding",
+    "trees": ["rowan"],
+    "field_wall": "fieldstone_wall",
+    "rail": "timber_fence",
+    "town_wall": "fieldstone_wall",
+    "garden": "timber_fence",
+    "hedge": "hedgerow"
+  }
+}

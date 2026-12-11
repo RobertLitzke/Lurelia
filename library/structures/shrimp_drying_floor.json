@@ -1,0 +1,90 @@
+{
+  "name": "shrimp_drying_floor",
+  "version": 1,
+  "introduced_by": "lowmouth",
+  "notes": "A shrimp drying floor on piles, 17.5 m by 13 m and 2.5 m over the water: a plank deck with a low curb, a plank stair down at the front (local -Z), shrimp spread in raked strips, rakes leaning on the curb, and a boiling shed at the back 6 m by 5.5 m with an open door, two brick fireboxes under iron vats and two tin stacks. Base sea; carves nothing.",
+  "size": [72, 46, 64],
+  "anchor": [36, 0, 10],
+  "foundation": 24,
+  "level": false,
+  "base": "sea",
+  "tags": ["lowmouth", "fishery"],
+  "slots": {
+    "wall": "siding_grey",
+    "roof": "corrugated_tin",
+    "post": "timber_frame",
+    "deck": "weathered_planks",
+    "curb": "weathered_planks",
+    "brick": "brick_brown",
+    "iron": "rust_iron",
+    "shrimp": "sponge_orange",
+    "sack": "straw_bound",
+    "crate": "ochre_board"
+  },
+  "ops": [
+    {
+      "op": "repeat",
+      "count": 5,
+      "step": [16, 0, 0],
+      "ops": [
+        {
+          "op": "repeat",
+          "count": 4,
+          "step": [0, 0, 16],
+          "ops": [{"op": "box", "from": [2, 0, 10], "to": [4, 10, 12], "mat": "post", "part": "timber"}]
+        }
+      ]
+    },
+    {"op": "segment", "points": [[3, 1, 11], [19, 9, 11]], "radius": 0.6, "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[19, 1, 11], [35, 9, 11]], "radius": 0.6, "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[35, 1, 11], [51, 9, 11]], "radius": 0.6, "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[51, 1, 11], [67, 9, 11]], "radius": 0.6, "mat": "post", "part": "timber"},
+    {"op": "box", "from": [1, 10, 8], "to": [71, 11, 60], "mat": "deck", "part": "floor"},
+    {"op": "walls", "from": [1, 11, 8], "to": [71, 13, 60], "thick": 1, "mat": "curb", "part": "timber"},
+    {"op": "box", "from": [30, 11, 8], "to": [38, 13, 9], "mat": "air", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 4,
+      "step": [0, -2, -2],
+      "ops": [{"op": "box", "from": [30, 8, 6], "to": [38, 10, 8], "mat": "deck", "part": "floor"}]
+    },
+    {"op": "walls", "from": [22, 11, 36], "to": [46, 24, 58], "thick": 1, "mat": "wall", "part": "wall"},
+    {"op": "gable", "from": [21, 24, 35], "to": [47, 24, 59], "axis": "x", "rise": 1, "mat": "roof", "part": "roof"},
+    {"op": "gable", "from": [22, 24, 36], "to": [46, 24, 58], "axis": "x", "rise": 1, "mat": "air"},
+    {"op": "box", "from": [32, 11, 36], "to": [38, 21, 37], "mat": "air"},
+    {"op": "box", "from": [31, 11, 36], "to": [32, 22, 38], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [38, 11, 36], "to": [39, 22, 38], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [31, 21, 36], "to": [39, 22, 38], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [24, 15, 36], "to": [28, 19, 37], "mat": "air"},
+    {"op": "box", "from": [40, 15, 36], "to": [44, 19, 37], "mat": "air"},
+    {"op": "box", "from": [24, 11, 46], "to": [28, 15, 54], "mat": "brick", "part": "stone"},
+    {"op": "box", "from": [36, 11, 46], "to": [44, 15, 54], "mat": "brick", "part": "stone"},
+    {"op": "cylinder", "base": [30, 15, 50], "radius": 4, "height": 3, "mat": "iron", "part": "metal"},
+    {"op": "cylinder", "base": [40, 15, 50], "radius": 4, "height": 3, "mat": "iron", "part": "metal"},
+    {"op": "cylinder", "base": [30, 17, 50], "radius": 3, "height": 1, "mat": "air", "part": "wall"},
+    {"op": "cylinder", "base": [40, 17, 50], "radius": 3, "height": 1, "mat": "air", "part": "wall"},
+    {"op": "cylinder", "base": [30, 17, 50], "radius": 3, "height": 1, "mat": "shrimp", "part": "cloth"},
+    {"op": "box", "from": [24, 15, 54], "to": [26, 44, 56], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [42, 15, 54], "to": [44, 44, 56], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [36, 11, 40], "to": [44, 14, 44], "mat": "sack", "part": "wall"},
+    {"op": "box", "from": [37, 14, 41], "to": [43, 16, 43], "mat": "sack", "part": "wall"},
+    {"op": "box", "from": [24, 11, 38], "to": [28, 14, 42], "mat": "crate", "part": "wall"},
+    {
+      "op": "repeat",
+      "count": 6,
+      "step": [11, 0, 0],
+      "ops": [{"op": "box", "from": [4, 11, 12], "to": [12, 12, 34], "mat": "shrimp", "part": "cloth"}]
+    },
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [11, 0, 0],
+      "ops": [{"op": "box", "from": [4, 11, 38], "to": [12, 12, 56], "mat": "shrimp", "part": "cloth"}]
+    },
+    {"op": "box", "from": [50, 11, 38], "to": [68, 12, 56], "mat": "shrimp", "part": "cloth"},
+    {"op": "segment", "points": [[64, 11, 12], [69, 22, 18]], "radius": 0.5, "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[69, 22, 18], [69.5, 23, 20]], "radius": 0.5, "mat": "post", "part": "timber"},
+    {"op": "box", "from": [66, 11, 18], "to": [70, 12, 19], "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[60, 11, 12], [65, 21, 17]], "radius": 0.5, "mat": "post", "part": "timber"}
+  ]
+}

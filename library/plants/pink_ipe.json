@@ -1,0 +1,27 @@
+{
+  "name": "pink_ipe",
+  "version": 1,
+  "introduced_by": "jabiru",
+  "notes": "Pink ipe: a medium tree with a rounded open crown on a pale grey trunk. In the dry season it drops its leaves and the whole crown turns bright pink with bloom; coats `bloom` (most) and `green` (in leaf) come in patches.",
+  "form": "branching",
+  "height": [9, 14],
+  "trunk_radius": [0.3, 0.4],
+  "buttress": 0.3,
+  "crown_radius": [4.2, 5.2],
+  "bark": "cecropia_bark",
+  "leaf": "ipe_blossom",
+  "morphs": [
+    {"name": "bloom", "weight": 3, "colors": {"leaf": "ipe_blossom"}},
+    {"name": "green", "weight": 2, "colors": {"leaf": "leaves"}}
+  ],
+  "curve": "arch",
+  "canopy": "cloud",
+  "leader": 0.1,
+  "fill": 0.75,
+  "spread": 0.8,
+  "max_slope": 0.6,
+  "autumn": "ipe_blossom",
+  "thin_limbs": 0.15,
+  "trunk_taper": 0.4,
+  "site": {"wet": [0.1, 0.5], "soil": [0.3, 1.0]}
+}

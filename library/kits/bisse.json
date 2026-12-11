@@ -1,0 +1,21 @@
+{
+  "name": "bisse",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "An irrigation flume bolted to a slope: a 0.6 m trough of pale blue ice standing in for water (kits cannot carry water), low plank sides 0.4 m high, a 0.5 m keeper's walkway of planks along the left side, on posts every 2 m. Lay it with a `ribbon` along a contour; use `bisse_trestle` for gaps.",
+  "ground": "deck",
+  "width": 0.6,
+  "mat": "fall_ice_blue",
+  "lift": 0.8,
+  "max_span": 10.0,
+  "walk": {"side": "left", "width": 0.5, "mat": "maple_planks"},
+  "deck": {"thick": 0.2, "mat": "fall_ice_blue", "under": "maple_planks"},
+  "rails": [{"side": "both", "out": 0.0, "from": 0.0, "to": 0.4, "thick": 0.15, "mat": "maple_planks"}],
+  "posts": [
+    {"side": "right", "out": 0.0, "every": 2.0, "size": [0.2, 0.6, 0.2], "mat": "larch_bark"},
+    {"side": "left", "out": 0.5, "every": 2.0, "size": [0.2, 0.6, 0.2], "mat": "larch_bark"}
+  ],
+  "piers": {"every": 2.0, "radius": 0.15, "mat": "larch_bark", "min_drop": 0.5},
+  "span": "bisse_trestle",
+  "tags": ["channel"]
+}

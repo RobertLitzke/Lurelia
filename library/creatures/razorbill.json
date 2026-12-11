@@ -1,8 +1,8 @@
 {
   "name": "razorbill",
-  "version": 3,
+  "version": 4,
   "introduced_by": "gannet",
-  "notes": "circle: Razorbill, the base of the diving auks. Stands upright on land like a small penguin, legs far back, and sits low on the sea; black above and sharply white below, a deep blade-shaped black bill crossed by a white line (`bill_stripe`) and a fine white line from the bill to the eye (`face_line`). Short narrow wings with a white trailing edge, a short pointed tail. Nests on cliff ledges beside the puffins, circles low off the cliffs and dives for fish. Puffin, murrelet and the like inherit it: recolour `bill`, `bill_stripe`, `belly`, `face_line` or swap the bill ops.",
+  "notes": "circle: Razorbill, the base of the diving auks. Stands upright on land like a small penguin, legs far back, and sits low on the sea; black above and sharply white below, a deep blade-shaped black bill crossed by a white line (`bill_stripe`) and a fine white line from the bill to the eye (`face_line`). Short narrow wings with a white trailing edge, a short pointed tail. Nests on cliff ledges beside the puffins, circles low off the cliffs and dives for fish. Puffin, murrelet and the like inherit it: recolour `bill`, `bill_stripe`, `belly`, `face_line` or swap the bill ops. v4: each wing is one short narrow slab with a straight leading edge across the joint, pointed tip; fly_tip 0.6.",
   "voxel": 0.014,
   "grid": [48, 32, 44],
   "half_w": 0.1,
@@ -60,10 +60,54 @@
     {"op": "ellipsoid", "centre": [26.4, 19.0, 10.0], "radius": [0.8, 0.8, 2.4], "mat": "face_line", "part": "head"},
     {"op": "ellipsoid", "centre": [20.8, 17.6, 12.6], "radius": [1.3, 1.3, 1.3], "mat": "eye", "part": "head"},
     {"op": "ellipsoid", "centre": [27.2, 17.6, 12.6], "radius": [1.3, 1.3, 1.3], "mat": "eye", "part": "head"},
-    {"op": "ellipsoid", "centre": [14.7, 12.9, 19.1], "radius": [5.3, 1.6, 3.9], "mat": "wing", "part": "wing_l"},
-    {"op": "ellipsoid", "centre": [7.6, 12.9, 19.9], "radius": [5.3, 1.3, 2.7], "mat": "wing", "part": "wing_l_tip"},
-    {"op": "ellipsoid", "centre": [33.3, 12.9, 19.1], "radius": [5.3, 1.6, 3.9], "mat": "wing", "part": "wing_r"},
-    {"op": "ellipsoid", "centre": [40.4, 12.9, 19.9], "radius": [5.3, 1.3, 2.7], "mat": "wing", "part": "wing_r_tip"},
+    {"op": "ellipsoid", "centre": [17.6, 12.9, 19.62], "radius": [4.48, 1.4, 3.6], "mat": "wing", "part": "wing_l"},
+    {"op": "ellipsoid", "centre": [14.4, 12.9, 19.72], "radius": [4.48, 1.4, 3.6], "mat": "wing", "part": "wing_l"},
+    {
+      "op": "ellipsoid",
+      "centre": [11.2, 12.9, 19.71],
+      "radius": [4.48, 1.4, 3.5],
+      "mat": "wing",
+      "part": "wing_l_tip"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [8.0, 12.9, 19.22],
+      "radius": [4.48, 1.3, 2.91],
+      "mat": "wing",
+      "part": "wing_l_tip"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [4.8, 12.9, 18.55],
+      "radius": [4.48, 1.19, 2.14],
+      "mat": "wing",
+      "part": "wing_l_tip"
+    },
+    {"op": "ellipsoid", "centre": [5.0, 12.9, 18.59], "radius": [3, 1.2, 2.19], "mat": "wing", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [30.4, 12.9, 19.62], "radius": [4.48, 1.4, 3.6], "mat": "wing", "part": "wing_r"},
+    {"op": "ellipsoid", "centre": [33.6, 12.9, 19.72], "radius": [4.48, 1.4, 3.6], "mat": "wing", "part": "wing_r"},
+    {
+      "op": "ellipsoid",
+      "centre": [36.8, 12.9, 19.71],
+      "radius": [4.48, 1.4, 3.5],
+      "mat": "wing",
+      "part": "wing_r_tip"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [40.0, 12.9, 19.22],
+      "radius": [4.48, 1.3, 2.91],
+      "mat": "wing",
+      "part": "wing_r_tip"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [43.2, 12.9, 18.55],
+      "radius": [4.48, 1.19, 2.14],
+      "mat": "wing",
+      "part": "wing_r_tip"
+    },
+    {"op": "ellipsoid", "centre": [43.0, 12.9, 18.59], "radius": [3, 1.2, 2.19], "mat": "wing", "part": "wing_r_tip"},
     {"op": "ellipsoid", "centre": [24.0, 5.0, 29.0], "radius": [2.4, 1.3, 4.8], "mat": "tail", "part": "tail"},
     {"op": "segment", "points": [[21.6, 6.5, 21.0], [21.6, 3.0, 22.0]], "radius": 1.7, "mat": "legs", "part": "leg_l"},
     {"op": "ellipsoid", "centre": [21.6, 1.0, 21.5], "radius": [2.1, 1.1, 3.6], "mat": "legs", "part": "leg_l"},
@@ -75,13 +119,14 @@
     "bones": [
       {"name": "body", "role": "root"},
       {"name": "head", "role": "head", "parent": "body", "joint": [24.0, 15.714, 14.857]},
-      {"name": "wing_l", "role": "wing", "parent": "body", "joint": [18.286, 12.857, 19.143], "side": "l"},
-      {"name": "wing_l_tip", "role": "wing", "parent": "wing_l", "joint": [11.143, 12.857, 19.143], "side": "l"},
-      {"name": "wing_r", "role": "wing", "parent": "body", "joint": [29.714, 12.857, 19.143], "side": "r"},
-      {"name": "wing_r_tip", "role": "wing", "parent": "wing_r", "joint": [36.857, 12.857, 19.143], "side": "r"},
+      {"name": "wing_l", "role": "wing", "parent": "body", "joint": [18.3, 12.9, 19.3], "side": "l"},
+      {"name": "wing_l_tip", "role": "wing", "parent": "wing_l", "joint": [11.2, 12.9, 19.3], "side": "l"},
+      {"name": "wing_r", "role": "wing", "parent": "body", "joint": [29.7, 12.9, 19.3], "side": "r"},
+      {"name": "wing_r_tip", "role": "wing", "parent": "wing_r", "joint": [36.8, 12.9, 19.3], "side": "r"},
       {"name": "tail", "role": "tail", "parent": "body", "joint": [24.0, 5.714, 25.571]},
       {"name": "leg_l", "role": "leg", "parent": "body", "joint": [21.143, 5.714, 22.0], "side": "l", "pair": 0},
       {"name": "leg_r", "role": "leg", "parent": "body", "joint": [26.857, 5.714, 22.0], "side": "r", "pair": 0}
-    ]
+    ],
+    "fly_tip": 0.6
   }
 }

@@ -1,17 +1,24 @@
 {
   "name": "red_boulder",
-  "version": 1,
+  "version": 2,
   "introduced_by": "redrock",
-  "notes": "A rounded sandstone boulder fallen from the cliffs.",
+  "notes": "A blocky red sandstone boulder 4.5 m by 3.8 m and 2.8 m high, in horizontal beds with a flat top and a darker desert-varnish streak down its -z face. Front is -Z; carves nothing.",
   "size": [20, 14, 18],
   "anchor": [10, 0, 9],
   "level": false,
   "decays": false,
   "tags": ["natural"],
-  "slots": {"rock": "kayenta_ledges"},
+  "slots": {"rock": "kayenta_ledges", "band": "red_stone", "varnish": "basalt"},
   "ops": [
-    {"op": "ellipsoid", "centre": [10, 2, 9], "radius": [9, 4.5, 7.5], "mat": "rock"},
-    {"op": "ellipsoid", "centre": [12, 4, 7], "radius": [6, 3.5, 5], "mat": "rock"},
-    {"op": "ellipsoid", "centre": [6, 2, 12], "radius": [4, 3, 4], "mat": "rock"}
+    {"op": "box", "from": [3, 0, 2], "to": [17, 3, 16], "mat": "rock", "part": "rock"},
+    {"op": "box", "from": [1, 0, 4], "to": [19, 3, 14], "mat": "rock", "part": "rock"},
+    {"op": "box", "from": [3, 3, 2], "to": [17, 4, 16], "mat": "band", "part": "rock"},
+    {"op": "box", "from": [1, 3, 4], "to": [19, 4, 14], "mat": "band", "part": "rock"},
+    {"op": "box", "from": [4, 4, 3], "to": [16, 11, 16], "mat": "rock", "part": "rock"},
+    {"op": "box", "from": [1, 4, 6], "to": [19, 11, 13], "mat": "rock", "part": "rock"},
+    {"op": "box", "from": [1, 0, 15], "to": [6, 5, 17], "mat": "air", "part": "rock"},
+    {"op": "box", "from": [15, 8, 3], "to": [18, 11, 6], "mat": "air", "part": "rock"},
+    {"op": "box", "from": [5, 3, 3], "to": [7, 11, 4], "mat": "varnish", "part": "varnish"},
+    {"op": "box", "from": [6, 6, 3], "to": [8, 11, 4], "mat": "varnish", "part": "varnish"}
   ]
 }

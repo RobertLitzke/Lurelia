@@ -1,0 +1,14 @@
+{
+  "name": "primrose",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Primrose: pale yellow flowers in clumps on banks and wood edges, spilling in from the machair.",
+  "form": "herb",
+  "height": [0.1, 0.16],
+  "crown_radius": [0.15, 0.3],
+  "bark": "dead_wood",
+  "leaf": "primrose",
+  "max_slope": 0.9,
+  "site": {"shade": [0.0, 0.6], "wet": [0.3, 0.8]},
+  "affords": ["nectar"]
+}

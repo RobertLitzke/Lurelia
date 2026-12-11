@@ -1,0 +1,132 @@
+{
+  "name": "bot_racer",
+  "version": 1,
+  "introduced_by": "kart_characters",
+  "notes": "A kart racer in a one-piece suit: white with panels in the uniform colour (sides of the torso, a stripe down the chest, shoulders, cuffs, the outside of the legs, boots), thin magenta piping down the front of the legs, black gloves. A full-face helmet in the uniform colour with a white swoosh, a fin off the back, and a dark visor in a glowing magenta rim. An athletic build on the humanoid's skeleton. Its colours are its own, so it has a palette block of its own (avatar.rs).",
+  "colors": {
+    "body": [234, 236, 240],
+    "limb": [230, 232, 236],
+    "dark": [26, 24, 32],
+    "face": [238, 240, 244],
+    "foot": [24, 24, 28],
+    "eye": [255, 70, 230, 2.4],
+    "visor": [34, 18, 44],
+    "seam": [200, 204, 212],
+    "pipe": [236, 70, 210],
+    "uniform": [226, 228, 232]
+  },
+  "ops": [
+    {"op": "ellipsoid", "centre": [20, 48.8, 20.4], "radius": [6.8, 6.0, 5.0], "mat": "body", "part": "pelvis"},
+    {"op": "ellipsoid", "centre": [20, 56.5, 20.4], "radius": [6.5, 8.5, 4.9], "mat": "body", "part": "spine"},
+    {"op": "ellipsoid", "centre": [20, 68.0, 20.5], "radius": [7.2, 11.0, 5.7], "mat": "body", "part": "chest"},
+    {"op": "ellipsoid", "centre": [20, 75.2, 20.8], "radius": [8.4, 4.0, 5.2], "mat": "body", "part": "chest"},
+    {"op": "segment", "points": [[20, 78.5, 20.8], [20, 83.5, 20.6]], "radius": 2.8, "mat": "dark", "part": "neck"},
+    {"op": "ellipsoid", "centre": [20, 88.6, 20.6], "radius": [6.6, 6.4, 6.8], "mat": "uniform", "part": "head"},
+    {"op": "ellipsoid", "centre": [20, 84.0, 17.0], "radius": [5.4, 2.6, 3.6], "mat": "uniform", "part": "jaw"},
+    {"op": "ellipsoid", "centre": [20, 88.4, 17.8], "radius": [8.0, 4.1, 5.0], "mat": "eye", "part": "head"},
+    {"op": "ellipsoid", "centre": [20, 88.4, 17.4], "radius": [7.4, 3.0, 6.4], "mat": "visor", "part": "head"},
+    {"op": "box", "from": [19, 89, 25], "to": [21, 94, 31], "mat": "face", "part": "head"},
+    {"op": "segment", "points": [[20, 93.4, 22], [20, 93.9, 33]], "radius": 1.1, "mat": "face", "part": "head"},
+    {"op": "segment", "points": [[20, 88.0, 27], [20, 93.9, 33]], "radius": 1.1, "mat": "face", "part": "head"},
+    {"op": "ellipsoid", "centre": [10.4, 74.8, 20.4], "radius": [4.3, 4.4, 4.2], "mat": "uniform", "part": "arm_l"},
+    {"op": "segment", "points": [[10.4, 73, 20.3], [9.7, 62, 20.1]], "radius": 3.2, "mat": "limb", "part": "arm_l"},
+    {"op": "segment", "points": [[9.5, 61, 20.1], [9.2, 52, 19.8]], "radius": 2.9, "mat": "limb", "part": "fore_l"},
+    {
+      "op": "segment",
+      "points": [[9.25, 52.5, 19.8], [9.2, 49.5, 19.7]],
+      "radius": 3.0,
+      "mat": "uniform",
+      "part": "fore_l"
+    },
+    {"op": "ellipsoid", "centre": [9.2, 44.5, 19.6], "radius": [2.0, 4.8, 2.8], "mat": "foot", "part": "hand_l"},
+    {
+      "op": "segment",
+      "points": [[10.4, 46.5, 18.2], [10.8, 43.5, 17.4]],
+      "radius": 1.1,
+      "mat": "foot",
+      "part": "hand_l"
+    },
+    {"op": "ellipsoid", "centre": [29.6, 74.8, 20.4], "radius": [4.3, 4.4, 4.2], "mat": "uniform", "part": "arm_r"},
+    {"op": "segment", "points": [[29.6, 73, 20.3], [30.3, 62, 20.1]], "radius": 3.2, "mat": "limb", "part": "arm_r"},
+    {"op": "segment", "points": [[30.5, 61, 20.1], [30.8, 52, 19.8]], "radius": 2.9, "mat": "limb", "part": "fore_r"},
+    {
+      "op": "segment",
+      "points": [[30.75, 52.5, 19.8], [30.8, 49.5, 19.7]],
+      "radius": 3.0,
+      "mat": "uniform",
+      "part": "fore_r"
+    },
+    {"op": "ellipsoid", "centre": [30.8, 44.5, 19.6], "radius": [2.0, 4.8, 2.8], "mat": "foot", "part": "hand_r"},
+    {
+      "op": "segment",
+      "points": [[29.6, 46.5, 18.2], [29.2, 43.5, 17.4]],
+      "radius": 1.1,
+      "mat": "foot",
+      "part": "hand_r"
+    },
+    {"op": "ellipsoid", "centre": [15.3, 38.5, 20.4], "radius": [4.6, 10.0, 4.9], "mat": "limb", "part": "thigh_l"},
+    {
+      "op": "segment",
+      "points": [[15.2, 47, 20.2], [15.5, 27.5, 20.1]],
+      "radius": 3.9,
+      "mat": "limb",
+      "part": "thigh_l"
+    },
+    {"op": "segment", "points": [[15.6, 26, 20.1], [15.8, 9, 20.5]], "radius": 3.3, "mat": "limb", "part": "shin_l"},
+    {"op": "ellipsoid", "centre": [15.7, 19.5, 21.0], "radius": [3.7, 6.5, 3.9], "mat": "limb", "part": "shin_l"},
+    {
+      "op": "segment",
+      "points": [[15.8, 12.5, 20.5], [15.8, 6.0, 20.5]],
+      "radius": 3.7,
+      "mat": "uniform",
+      "part": "shin_l"
+    },
+    {
+      "op": "segment",
+      "points": [[15.8, 13.5, 20.5], [15.8, 12.5, 20.5]],
+      "radius": 3.9,
+      "mat": "dark",
+      "part": "shin_l"
+    },
+    {"op": "ellipsoid", "centre": [15.8, 3.5, 18.2], "radius": [3.4, 3.6, 6.9], "mat": "uniform", "part": "foot_l"},
+    {"op": "ellipsoid", "centre": [24.7, 38.5, 20.4], "radius": [4.6, 10.0, 4.9], "mat": "limb", "part": "thigh_r"},
+    {
+      "op": "segment",
+      "points": [[24.8, 47, 20.2], [24.5, 27.5, 20.1]],
+      "radius": 3.9,
+      "mat": "limb",
+      "part": "thigh_r"
+    },
+    {"op": "segment", "points": [[24.4, 26, 20.1], [24.2, 9, 20.5]], "radius": 3.3, "mat": "limb", "part": "shin_r"},
+    {"op": "ellipsoid", "centre": [24.3, 19.5, 21.0], "radius": [3.7, 6.5, 3.9], "mat": "limb", "part": "shin_r"},
+    {
+      "op": "segment",
+      "points": [[24.2, 12.5, 20.5], [24.2, 6.0, 20.5]],
+      "radius": 3.7,
+      "mat": "uniform",
+      "part": "shin_r"
+    },
+    {
+      "op": "segment",
+      "points": [[24.2, 13.5, 20.5], [24.2, 12.5, 20.5]],
+      "radius": 3.9,
+      "mat": "dark",
+      "part": "shin_r"
+    },
+    {"op": "ellipsoid", "centre": [24.2, 3.5, 18.2], "radius": [3.4, 3.6, 6.9], "mat": "uniform", "part": "foot_r"},
+    {"op": "recolour", "at": [0, 38, 0], "until": [16, 79, 40], "from": "body", "to": "uniform"},
+    {"op": "recolour", "at": [24, 38, 0], "until": [40, 79, 40], "from": "body", "to": "uniform"},
+    {"op": "recolour", "at": [19, 57, 0], "until": [21, 78, 18], "from": "body", "to": "uniform"},
+    {"op": "recolour", "at": [0, 64, 0], "until": [8, 75, 40], "from": "limb", "to": "uniform"},
+    {"op": "recolour", "at": [32, 64, 0], "until": [40, 75, 40], "from": "limb", "to": "uniform"},
+    {"op": "recolour", "at": [0, 8, 0], "until": [14, 47, 40], "from": "limb", "to": "uniform"},
+    {"op": "recolour", "at": [26, 8, 0], "until": [40, 47, 40], "from": "limb", "to": "uniform"},
+    {"op": "recolour", "at": [14, 9, 0], "until": [15, 46, 20], "from": "limb", "to": "pipe"},
+    {"op": "recolour", "at": [25, 9, 0], "until": [26, 46, 20], "from": "limb", "to": "pipe"},
+    {"op": "recolour", "at": [0, 89, 21], "until": [16, 95, 29], "from": "uniform", "to": "face"},
+    {"op": "recolour", "at": [24, 89, 21], "until": [40, 95, 29], "from": "uniform", "to": "face"},
+    {"op": "recolour", "at": [0, 2, 0], "until": [40, 5, 15], "from": "uniform", "to": "face"},
+    {"op": "recolour", "at": [0, 0, 0], "until": [40, 1, 40], "from": "uniform", "to": "foot"}
+  ],
+  "like": "bot"
+}

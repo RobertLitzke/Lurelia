@@ -1,8 +1,8 @@
 {
   "name": "annas_hummingbird",
-  "version": 2,
+  "version": 3,
   "introduced_by": "ribshore",
-  "notes": "hum: Anna's hummingbird, a male: bronze-green back, grey belly, and a gorget and crown of rose-magenta that look near black until the sun catches them, when they flash (the gorget's fourth colour value below zero is iridescence, scene.wgsl). Sits on a bare twig at the top of a shrub, darts out to hover at flowers -- lupine, ocotillo in spring, desert willow, meadow wildflowers -- and now and then climbs high and dives in a narrow U, again and again, the way it courts. Year round on the Pacific coast and in the desert. The base of the hummingbirds. Drawn on 3 mm voxels, about half again life size, so it shows.",
+  "notes": "hum: Anna's hummingbird, a male: bronze-green back, grey belly, and a gorget and crown of rose-magenta that look near black until the sun catches them, when they flash (the gorget's fourth colour value below zero is iridescence, scene.wgsl). Sits on a bare twig at the top of a shrub, darts out to hover at flowers -- lupine, ocotillo in spring, desert willow, meadow wildflowers -- and now and then climbs high and dives in a narrow U, again and again, the way it courts, with a sharp chirp from its tail at the bottom of each dive. Wings hum as it takes off, and it drives other hummingbirds off its flowers (chase_off). Year round on the Pacific coast and in the desert. The base of the hummingbirds. Drawn on 3 mm voxels, about half again life size, so it shows. v3: wing redrawn as one blade (straight leading edge, overlapping inner and tip).",
   "voxel": 0.003,
   "grid": [38, 32, 54],
   "half_w": 0.04,
@@ -19,7 +19,7 @@
     "legs": [30, 28, 28]
   },
   "behaviour": {
-    "displays": [{"kind": "sky_dive"}, {"kind": "shuttle"}],
+    "displays": [{"kind": "sky_dive"}, {"kind": "shuttle"}, {"kind": "chase_off"}],
     "movement": "hum",
     "walk_speed": 7,
     "flee_speed": 14,
@@ -36,7 +36,9 @@
       "calls": [
         {"cry": "pipe", "on": "takeoff", "size": 0.4, "chance": 0.6},
         {"cry": "buzz", "on": "display:shuttle", "size": 0.35},
-        {"cry": "pipe", "on": "display:sky_dive", "size": 0.3, "boost": 4}
+        {"cry": "pipe", "on": "display:sky_dive", "at": "cue", "size": 0.22, "boost": 6},
+        {"cry": "buzz", "on": "takeoff", "size": 0.18},
+        {"cry": "chatter", "on": "display:chase_off", "size": 0.3}
       ]
     }
   },
@@ -70,13 +72,13 @@
       "mat": "bill",
       "part": "head"
     },
-    {"op": "ellipsoid", "centre": [15.6, 24.0, 24.5], "radius": [2.6, 1.2, 2.9], "mat": "wing", "part": "wing_l"},
-    {"op": "ellipsoid", "centre": [9.0, 24.3, 25.0], "radius": [5.5, 1.1, 2.3], "mat": "wing", "part": "wing_l_tip"},
-    {"op": "ellipsoid", "centre": [24.067, 24.0, 24.5], "radius": [2.6, 1.2, 2.9], "mat": "wing", "part": "wing_r"},
+    {"op": "ellipsoid", "centre": [15.4, 24.1, 24.8], "radius": [3.4, 1.2, 2.8], "mat": "wing", "part": "wing_l"},
+    {"op": "ellipsoid", "centre": [8.6, 24.3, 24.5], "radius": [6.2, 1.1, 2.5], "mat": "wing", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [24.267, 24.1, 24.8], "radius": [3.4, 1.2, 2.8], "mat": "wing", "part": "wing_r"},
     {
       "op": "ellipsoid",
-      "centre": [30.667, 24.3, 25.0],
-      "radius": [5.5, 1.1, 2.3],
+      "centre": [31.067, 24.3, 24.5],
+      "radius": [6.2, 1.1, 2.5],
       "mat": "wing",
       "part": "wing_r_tip"
     },

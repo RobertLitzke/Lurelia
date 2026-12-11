@@ -1,0 +1,43 @@
+{
+  "name": "lych_gate",
+  "version": 1,
+  "introduced_by": "hemlow",
+  "notes": "A churchyard lych gate, 13 m wide with its wall wings: four oak posts carry a stone-slate gable roof over a 4.5 m flagged passage (open front and back, local -Z the lane side), a stone coffin rest in the middle, benches against the posts and 2 m dry walls running off each side.",
+  "size": [52, 28, 24],
+  "anchor": [26, 0, 12],
+  "foundation": 4,
+  "tags": ["hemlow", "gate"],
+  "slots": {
+    "wall": "cotswold_stone",
+    "stone": "lichened_stone",
+    "floor": "moss_flagstone",
+    "roof": "stone_tiles",
+    "timber": "timber_frame",
+    "pale": "oolite_cream"
+  },
+  "ops": [
+    {"op": "box", "from": [14, 0, 6], "to": [38, 1, 18], "mat": "floor", "part": "floor"},
+    {"op": "box", "from": [0, 0, 10], "to": [15, 8, 14], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [37, 0, 10], "to": [52, 8, 14], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [0, 8, 10], "to": [15, 9, 14], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [37, 8, 10], "to": [52, 9, 14], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [15, 1, 6], "to": [17, 17, 8], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [15, 1, 16], "to": [17, 17, 18], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [35, 1, 6], "to": [37, 17, 8], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [35, 1, 16], "to": [37, 17, 18], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [14, 15, 6], "to": [38, 17, 8], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [14, 15, 16], "to": [38, 17, 18], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [14, 15, 8], "to": [16, 17, 16], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [36, 15, 8], "to": [38, 17, 16], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [15, 4, 8], "to": [17, 6, 16], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [35, 4, 8], "to": [37, 6, 16], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [17, 1, 8], "to": [19, 3, 16], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [33, 1, 8], "to": [35, 3, 16], "mat": "stone", "part": "stone"},
+    {"op": "gable", "from": [13, 17, 4], "to": [39, 17, 20], "axis": "x", "rise": 1, "mat": "roof", "part": "roof"},
+    {"op": "box", "from": [23, 3, 9], "to": [29, 4, 15], "mat": "pale", "part": "stone"},
+    {"op": "box", "from": [24, 0, 10], "to": [25, 3, 11], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [27, 0, 10], "to": [28, 3, 11], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [24, 0, 13], "to": [25, 3, 14], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [27, 0, 13], "to": [28, 3, 14], "mat": "stone", "part": "stone"}
+  ]
+}

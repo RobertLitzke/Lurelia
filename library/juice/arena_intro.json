@@ -1,0 +1,9 @@
+{
+  "name": "arena_intro",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "The opening shot of a match: the map's name, with what the match is under it, up while the camera runs in.",
+  "color": [255, 225, 160],
+  "say": {"lane": "banner", "size": 3.0, "hold_s": 2.2, "priority": 6, "expire_s": 1.0, "style": "arena"},
+  "sound": {"chime": "ring", "gain": 0.35}
+}

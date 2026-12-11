@@ -16,6 +16,7 @@
 //! (editor/cam.rs). Everything the studio places works off `home` and the way
 //! they were facing, so orbiting the camera moves nothing but the view.
 
+use crate::world::material::Mat;
 use super::cam::Cam;
 use super::pose::Pose;
 use super::subject::Built;
@@ -93,7 +94,7 @@ pub struct Studio {
     /// The platform is laid.
     laid: bool,
     /// The material standing on the platform as a block, 0 for none.
-    block: u8,
+    block: Mat,
     /// How many times the platform has been tried and come to nothing.
     pub floor_tries: u32,
     /// The subject is posed rather than living in the world.
@@ -508,7 +509,7 @@ impl Studio {
 
     /// Stand a block of one material on the platform, in place of any block
     /// before it. The floor is laid again, since the block is part of it.
-    pub fn show_material(&mut self, game: &mut Game, id: u8) {
+    pub fn show_material(&mut self, game: &mut Game, id: Mat) {
         if self.block == id && self.floored() {
             // The material's own look may have changed under the same id, so
             // the ground is drawn again even when nothing here moved.
@@ -621,13 +622,13 @@ impl Studio {
 /// of voxel ids may have neither, and a studio with no floor is how the page
 /// came to show nothing at all: so any two solid materials it does have will
 /// do, and the grid lines read whatever they are drawn in.
-fn greys(game: &Game) -> Option<(u8, u8)> {
+fn greys(game: &Game) -> Option<(Mat, Mat)> {
     let want = |names: &[&str]| names.iter().find_map(|n| game.material(n));
     let pale = want(&["concrete", "pavement", "fieldstone", "limestone", "chalk"]);
     let dark = want(&["road_asphalt", "asphalt", "basalt", "slate", "bridge_steel"]);
     // Failing both, anything this world draws that a body cannot walk
     // through: an arena's deck plate is a better floor than no floor.
-    let any = |skip: Option<u8>| -> Option<u8> {
+    let any = |skip: Option<Mat>| -> Option<Mat> {
         let lib = game.library()?;
         lib.materials
             .iter()

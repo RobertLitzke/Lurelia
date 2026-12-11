@@ -1,0 +1,57 @@
+{
+  "name": "kite_terrace",
+  "version": 1,
+  "introduced_by": "kitehold",
+  "notes": "A stone terrace on the rim 12 m wide and 9 m deep with flag poles up to 6.5 m, a 1.25 m parapet round three sides with a 1 m launching gap in the middle of the front, two benches at the back, a big timber kite reel on two posts and two flag poles with cloth. The open back (+Z) joins the town and the front (-Z) faces out over the drop; it carves nothing.",
+  "size": [56, 28, 44],
+  "anchor": [28, 0, 40],
+  "foundation": 12,
+  "decays": true,
+  "tags": ["kitehold", "terrace", "kites"],
+  "slots": {
+    "wall": "fieldstone",
+    "cap": "basalt",
+    "floor": "weathered_planks",
+    "timber": "timber_frame",
+    "plank": "weathered_planks",
+    "iron": "rust_iron",
+    "cloth": "kite_cloth_red",
+    "cloth2": "kite_cloth_saffron"
+  },
+  "ops": [
+    {"op": "box", "from": [4, 0, 4], "to": [52, 2, 40], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [4, 2, 4], "to": [52, 3, 40], "mat": "floor", "part": "floor"},
+    {"op": "walls", "from": [4, 2, 4], "to": [52, 7, 40], "thick": 2, "mat": "wall", "part": "wall"},
+    {"op": "walls", "from": [4, 6, 4], "to": [52, 7, 40], "thick": 2, "mat": "cap", "part": "wall"},
+    {"op": "box", "from": [26, 2, 4], "to": [30, 7, 6], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [4, 2, 36], "to": [52, 7, 40], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [8, 2, 34], "to": [20, 4, 36], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [36, 2, 34], "to": [48, 4, 36], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [18, 3, 18], "to": [20, 15, 20], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [36, 3, 18], "to": [38, 15, 20], "mat": "timber", "part": "timber"},
+    {
+      "op": "log",
+      "base": [20, 12, 19],
+      "radius": 3,
+      "length": 16,
+      "axis": "x",
+      "yaw": 0,
+      "mat": "plank",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[38, 12, 19], [42, 12, 19], [42, 6, 19]],
+      "radius": 1.0,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {"op": "segment", "points": [[20, 12, 19], [20, 12, 25]], "radius": 0.7, "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [8, 3, 8], "to": [10, 26, 10], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [46, 3, 8], "to": [48, 26, 10], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [10, 18, 8], "to": [22, 25, 9], "mat": "cloth", "part": "cloth"},
+    {"op": "box", "from": [34, 18, 8], "to": [46, 25, 9], "mat": "cloth2", "part": "cloth"},
+    {"op": "box", "from": [10, 13, 8], "to": [18, 18, 9], "mat": "cloth2", "part": "cloth"},
+    {"op": "box", "from": [38, 13, 8], "to": [46, 18, 9], "mat": "cloth", "part": "cloth"}
+  ]
+}

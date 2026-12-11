@@ -1,0 +1,44 @@
+{
+  "name": "jk_spires",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The ridge below its snowy crest: short alpine turf, dwarf pine and alpenrose round the conglomerate knobs and spires.",
+  "habitat": "alpine_fell",
+  "priority": 6,
+  "rules": {"region": "jk_spires"},
+  "surface": "alpine_turf",
+  "subsurface": "scree",
+  "rock": "snowy_crag",
+  "soil": 0.05,
+  "map_color": [226, 230, 238],
+  "plants": [
+    {
+      "plant": "mountain_pine",
+      "density": 0.002,
+      "placement": {"verb": "clustered", "params": {"size": 25, "min": 0.4, "max": 1}}
+    },
+    {
+      "plant": "stone_pine",
+      "density": 0.0012,
+      "placement": {"verb": "clustered", "params": {"size": 25, "min": 0.4, "max": 1}}
+    },
+    {"plant": "mountain_pine", "density": 0.008, "placement": {"verb": "clustered", "params": {"size": 12}}},
+    {"plant": "alpenrose", "density": 0.012, "placement": {"verb": "clustered", "params": {"size": 5}}},
+    {"plant": "saxifrage", "density": 0.15},
+    {"plant": "dwarf_willow", "density": 0.02, "placement": {"verb": "clustered", "params": {"size": 8}}}
+  ],
+  "features": [{"structure": "boulder", "density": 0.0004}],
+  "creatures": [
+    {"creature": "arctic_fox", "count": 2.5},
+    {"creature": "bear", "count": 0.8},
+    {"creature": "elk", "count": 3.3},
+    {"creature": "ibex", "count": 4},
+    {"creature": "chamois", "count": 3},
+    {"creature": "ptarmigan", "count": 6},
+    {"creature": "alpine_chough", "count": 8},
+    {"creature": "wallcreeper", "count": 2},
+    {"creature": "bearded_vulture", "count": 1},
+    {"creature": "marmot", "count": 2}
+  ],
+  "sound": {"wind": 1.3}
+}

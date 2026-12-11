@@ -2,10 +2,10 @@
 //! page. A photo that did a task carries a ribbon with the task and its
 //! reward. Images live in `<save>/scrapbook/NNNN.png` and the list in
 //! `<save>/scrapbook.json`; pages are drawn on the CPU into the HUD's image
-//! (render/hud.rs IMAGE_PX square) with the text laid over by the HUD.
+//! (lur_ui/src/hud.rs IMAGE_PX square) with the text laid over by the HUD.
 
-use crate::render::hud::IMAGE_PX;
 use crate::util::FxHashMap as HashMap;
+use lur_ui::hud::IMAGE_PX;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 

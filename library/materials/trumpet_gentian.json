@@ -1,0 +1,16 @@
+{
+  "name": "trumpet_gentian",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Trumpet gentian (drawn as sprites): big deep-blue trumpets sitting right on the turf.",
+  "smooth": false,
+  "sprites": "flower",
+  "texture": {
+    "pattern": "noise",
+    "base": [76, 104, 58],
+    "alt": [38, 62, 190],
+    "scale": 5,
+    "contrast": 1.0,
+    "calm": {"base": [82, 110, 64], "alt": [52, 78, 204]}
+  }
+}

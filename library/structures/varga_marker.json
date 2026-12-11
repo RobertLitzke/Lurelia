@@ -1,0 +1,26 @@
+{
+  "name": "varga_marker",
+  "version": 1,
+  "introduced_by": "saltmirror",
+  "notes": "A memorial to Ilse Varga 5.8 m high on a 7.5 m by 7.2 m plinth of two concrete steps: a quartzite pillar topped with a copper sphere for her dome, a green copper plate on its front (local -Z) and a stone bench either side. It carves nothing.",
+  "size": [36, 24, 32],
+  "anchor": [18, 0, 16],
+  "foundation": 1,
+  "decays": false,
+  "tags": ["array", "landmark"],
+  "slots": {"concrete": "concrete", "stone": "quartzite", "copper": "verdigris_copper"},
+  "ops": [
+    {"op": "box", "from": [3, 0, 3], "to": [33, 1, 29], "mat": "concrete", "part": "floor"},
+    {"op": "box", "from": [8, 1, 8], "to": [28, 3, 24], "mat": "concrete", "part": "floor"},
+    {"op": "box", "from": [15, 3, 13], "to": [21, 15, 19], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [14, 15, 12], "to": [22, 16, 20], "mat": "concrete", "part": "stone"},
+    {"op": "ellipsoid", "centre": [18, 19, 16], "radius": [4, 4, 4], "mat": "copper", "part": "metal"},
+    {"op": "box", "from": [16, 7, 12], "to": [20, 12, 13], "mat": "copper", "part": "metal"},
+    {"op": "box", "from": [4, 0, 0], "to": [5, 2, 2], "mat": "concrete", "part": "stone"},
+    {"op": "box", "from": [13, 0, 0], "to": [14, 2, 2], "mat": "concrete", "part": "stone"},
+    {"op": "box", "from": [3, 2, 0], "to": [15, 3, 2], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [22, 0, 0], "to": [23, 2, 2], "mat": "concrete", "part": "stone"},
+    {"op": "box", "from": [31, 0, 0], "to": [32, 2, 2], "mat": "concrete", "part": "stone"},
+    {"op": "box", "from": [21, 2, 0], "to": [33, 3, 2], "mat": "stone", "part": "stone"}
+  ]
+}

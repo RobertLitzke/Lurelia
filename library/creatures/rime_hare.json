@@ -1,0 +1,9 @@
+{
+  "name": "rime_hare",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Rime hare: a mountain hare in a coat of frost-blue white, crouched in the lee of the rime gardens. Fae.",
+  "colors": {"rabbit": [196, 212, 232], "rabbit_light": [222, 234, 250], "white": [234, 242, 255]},
+  "like": "mountain_hare",
+  "realms": ["fae"]
+}

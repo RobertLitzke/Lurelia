@@ -1,0 +1,9 @@
+{
+  "name": "jk_paramo",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Kitehold's páramo where it comes in over the west edge: tussock and frailejones in the fog, rising toward the spires.",
+  "like": "kh_paramo",
+  "priority": 11,
+  "rules": {"region": "jk_paramo"}
+}

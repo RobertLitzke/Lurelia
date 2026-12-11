@@ -11,289 +11,1007 @@
       "event": "terrain",
       "mode": "add",
       "base": 0,
-      "hills": 2.0,
+      "hills": 1.2,
       "ridges": 0,
-      "rough": 1,
-      "vary": 0.4,
+      "rough": 0.8,
+      "vary": 0.5,
       "warp": 30,
-      "cause": "rolling over the fitted land"
+      "cause": "sandstone never weathers quite level"
     },
     {
-      "year": -500,
-      "event": "path",
-      "cause": "a channel of the delta, dry sand until the flood comes down",
-      "from": [
-        100,
-        560
+      "year": -500000,
+      "event": "region",
+      "name": "tp_terraces",
+      "poly": [
+        [
+          196,
+          296
+        ],
+        [
+          376,
+          296
+        ],
+        [
+          376,
+          532
+        ],
+        [
+          196,
+          532
+        ]
       ],
-      "to": [
-        260,
-        500
-      ],
-      "width": 9,
-      "mat": "white_sand"
+      "cause": "the terraces round the dry loop, along the gorge's west wall and under its head"
     },
     {
-      "year": -500,
-      "event": "path",
-      "cause": "a channel of the delta, dry sand until the flood comes down",
-      "from": [
-        100,
-        500
+      "year": -500000,
+      "event": "region",
+      "name": "tp_terraces",
+      "poly": [
+        [
+          334,
+          120
+        ],
+        [
+          380,
+          120
+        ],
+        [
+          380,
+          640
+        ],
+        [
+          334,
+          640
+        ]
       ],
-      "to": [
-        260,
-        440
-      ],
-      "width": 9,
-      "mat": "white_sand"
+      "cause": "the terraces round the dry loop, along the gorge's west wall and under its head"
     },
     {
-      "year": -500,
-      "event": "path",
-      "cause": "a channel of the delta, dry sand until the flood comes down",
-      "from": [
-        100,
-        440
+      "year": -500000,
+      "event": "region",
+      "name": "tp_terraces",
+      "poly": [
+        [
+          334,
+          100
+        ],
+        [
+          486,
+          100
+        ],
+        [
+          486,
+          148
+        ],
+        [
+          334,
+          148
+        ]
       ],
-      "to": [
-        260,
-        380
-      ],
-      "width": 9,
-      "mat": "white_sand"
+      "cause": "the terraces round the dry loop, along the gorge's west wall and under its head"
     },
     {
-      "year": -500,
-      "event": "path",
-      "cause": "a channel of the delta, dry sand until the flood comes down",
-      "from": [
-        395,
-        150
+      "year": -500000,
+      "event": "region",
+      "name": "tp_terraces",
+      "poly": [
+        [
+          490,
+          300
+        ],
+        [
+          724,
+          300
+        ],
+        [
+          724,
+          636
+        ],
+        [
+          490,
+          636
+        ]
       ],
-      "to": [
-        400,
+      "cause": "the terraces round the dry loop, along the gorge's west wall and under its head"
+    },
+    {
+      "year": -500000,
+      "event": "region",
+      "name": "tp_floor",
+      "poly": [
+        [
+          384,
+          146
+        ],
+        [
+          488,
+          146
+        ],
+        [
+          488,
+          650
+        ],
+        [
+          384,
+          650
+        ]
+      ],
+      "cause": "the gorge floor, scoured by the floods"
+    },
+    {
+      "year": -500000,
+      "event": "region",
+      "name": "tp_floor",
+      "at": [
+        320,
+        413
+      ],
+      "radius": 68,
+      "cause": "the floor of the dry meander loop round the Lamp"
+    },
+    {
+      "year": -400000,
+      "event": "tower",
+      "at": [
+        320,
+        413
+      ],
+      "radius": 18,
+      "top": 88,
+      "crown": "flat",
+      "taper": 0.1,
+      "bulge": 0.04,
+      "flute": 0.03,
+      "joints": 0.85,
+      "ledges": 0,
+      "ledge_plants": [
+        "acacia"
+      ],
+      "biome": "lamp_terrace",
+      "poi": "the Lamp",
+      "cause": "the core of the old meander: a block of harder sandstone the Thorn looped round, left standing when the river cut through the neck of the loop"
+    },
+    {
+      "year": -300000,
+      "event": "tower",
+      "at": {
+        "along": 830,
+        "left": 24
+      },
+      "radius": 6,
+      "height": 20,
+      "crown": "point",
+      "taper": 0.3,
+      "bulge": 0.15,
+      "flute": 0.05,
+      "joints": 0.9,
+      "rock": "wingate_sandstone",
+      "ledge_plants": [
+        "acacia"
+      ],
+      "cause": "a pinnacle of the caprock, left standing where the joints round it weathered out"
+    },
+    {
+      "year": -300000,
+      "event": "tower",
+      "at": {
+        "along": 846,
+        "right": 27
+      },
+      "radius": 7,
+      "height": 24,
+      "crown": "slope",
+      "taper": 0.3,
+      "bulge": 0.15,
+      "flute": 0.05,
+      "joints": 0.9,
+      "rock": "wingate_sandstone",
+      "ledge_plants": [
+        "acacia"
+      ],
+      "cause": "a pinnacle of the caprock, left standing where the joints round it weathered out"
+    },
+    {
+      "year": -300000,
+      "event": "tower",
+      "at": {
+        "along": 1046,
+        "left": 26
+      },
+      "radius": 7,
+      "height": 22,
+      "crown": "slope",
+      "taper": 0.3,
+      "bulge": 0.15,
+      "flute": 0.05,
+      "joints": 0.9,
+      "rock": "wingate_sandstone",
+      "ledge_plants": [
+        "acacia"
+      ],
+      "cause": "a pinnacle of the caprock, left standing where the joints round it weathered out"
+    },
+    {
+      "year": -300000,
+      "event": "tower",
+      "at": {
+        "along": 1112,
+        "left": 26
+      },
+      "radius": 6,
+      "height": 18,
+      "crown": "point",
+      "taper": 0.3,
+      "bulge": 0.15,
+      "flute": 0.05,
+      "joints": 0.9,
+      "rock": "wingate_sandstone",
+      "ledge_plants": [
+        "acacia"
+      ],
+      "cause": "a pinnacle of the caprock, left standing where the joints round it weathered out"
+    },
+    {
+      "year": -300000,
+      "event": "tower",
+      "at": {
+        "along": 1180,
+        "left": 27
+      },
+      "radius": 8,
+      "height": 26,
+      "crown": "flat",
+      "taper": 0.3,
+      "bulge": 0.15,
+      "flute": 0.05,
+      "joints": 0.9,
+      "rock": "navajo_sandstone",
+      "ledge_plants": [
+        "acacia"
+      ],
+      "cause": "a pinnacle of the caprock, left standing where the joints round it weathered out"
+    },
+    {
+      "year": -300000,
+      "event": "tower",
+      "at": {
+        "along": 1240,
+        "left": 25
+      },
+      "radius": 6,
+      "height": 17,
+      "crown": "point",
+      "taper": 0.3,
+      "bulge": 0.15,
+      "flute": 0.05,
+      "joints": 0.9,
+      "rock": "wingate_sandstone",
+      "ledge_plants": [
+        "acacia"
+      ],
+      "cause": "a pinnacle of the caprock, left standing where the joints round it weathered out"
+    },
+    {
+      "year": -300000,
+      "event": "tower",
+      "at": {
+        "along": 1020,
+        "right": 28
+      },
+      "radius": 6,
+      "height": 18,
+      "crown": "slope",
+      "taper": 0.3,
+      "bulge": 0.15,
+      "flute": 0.05,
+      "joints": 0.9,
+      "rock": "navajo_sandstone",
+      "ledge_plants": [
+        "acacia"
+      ],
+      "cause": "a pinnacle of the caprock, left standing where the joints round it weathered out"
+    },
+    {
+      "year": -300000,
+      "event": "tower",
+      "at": {
+        "along": 1150,
+        "right": 34
+      },
+      "radius": 7,
+      "height": 14,
+      "crown": "flat",
+      "taper": 0.3,
+      "bulge": 0.15,
+      "flute": 0.05,
+      "joints": 0.9,
+      "rock": "wingate_sandstone",
+      "ledge_plants": [
+        "acacia"
+      ],
+      "cause": "a pinnacle of the caprock, left standing where the joints round it weathered out"
+    },
+    {
+      "year": -300000,
+      "event": "tower",
+      "at": {
+        "along": 806,
+        "left": 34
+      },
+      "radius": 6,
+      "height": 26,
+      "crown": "flat",
+      "taper": 0.3,
+      "bulge": 0.15,
+      "flute": 0.05,
+      "joints": 0.9,
+      "rock": "navajo_sandstone",
+      "ledge_plants": [
+        "acacia"
+      ],
+      "cause": "a pinnacle of the caprock, left standing where the joints round it weathered out"
+    },
+    {
+      "year": -300000,
+      "event": "tower",
+      "at": {
+        "along": 868,
+        "left": 29
+      },
+      "radius": 6,
+      "height": 30,
+      "crown": "point",
+      "taper": 0.3,
+      "bulge": 0.15,
+      "flute": 0.05,
+      "joints": 0.9,
+      "rock": "wingate_sandstone",
+      "ledge_plants": [
+        "acacia"
+      ],
+      "cause": "a pinnacle of the caprock, left standing where the joints round it weathered out"
+    },
+    {
+      "year": -300000,
+      "event": "tower",
+      "at": {
+        "along": 880,
+        "right": 30
+      },
+      "radius": 7,
+      "height": 22,
+      "crown": "slope",
+      "taper": 0.3,
+      "bulge": 0.15,
+      "flute": 0.05,
+      "joints": 0.9,
+      "rock": "wingate_sandstone",
+      "ledge_plants": [
+        "acacia"
+      ],
+      "cause": "a pinnacle of the caprock, left standing where the joints round it weathered out"
+    },
+    {
+      "year": -300000,
+      "event": "tower",
+      "at": {
+        "along": 660,
+        "left": 44
+      },
+      "radius": 7,
+      "height": 24,
+      "crown": "flat",
+      "taper": 0.3,
+      "bulge": 0.15,
+      "flute": 0.05,
+      "joints": 0.9,
+      "rock": "wingate_sandstone",
+      "ledge_plants": [
+        "acacia"
+      ],
+      "cause": "a pinnacle of the caprock, left standing where the joints round it weathered out"
+    },
+    {
+      "year": -300000,
+      "event": "tower",
+      "at": {
+        "along": 1350,
+        "right": 44
+      },
+      "radius": 6,
+      "height": 20,
+      "crown": "flat",
+      "taper": 0.3,
+      "bulge": 0.15,
+      "flute": 0.05,
+      "joints": 0.9,
+      "rock": "navajo_sandstone",
+      "ledge_plants": [
+        "acacia"
+      ],
+      "cause": "a pinnacle of the caprock, left standing where the joints round it weathered out"
+    },
+    {
+      "year": -300000,
+      "event": "tower",
+      "at": [
+        300,
+        288
+      ],
+      "radius": 9,
+      "top": 84,
+      "crown": "flat",
+      "taper": 0.25,
+      "bulge": 0.15,
+      "flute": 0.05,
+      "joints": 0.9,
+      "rock": "wingate_sandstone",
+      "ledge_plants": [
+        "acacia"
+      ],
+      "cause": "a pillar of the old meander's outer bank, left standing on the terrace"
+    },
+    {
+      "year": -300000,
+      "event": "tower",
+      "at": [
+        352,
+        276
+      ],
+      "radius": 7,
+      "top": 80,
+      "crown": "point",
+      "taper": 0.25,
+      "bulge": 0.15,
+      "flute": 0.05,
+      "joints": 0.9,
+      "rock": "wingate_sandstone",
+      "ledge_plants": [
+        "acacia"
+      ],
+      "cause": "a pillar of the old meander's outer bank, left standing on the terrace"
+    },
+    {
+      "year": -300000,
+      "event": "tower",
+      "at": [
+        268,
+        318
+      ],
+      "radius": 6,
+      "top": 76,
+      "crown": "slope",
+      "taper": 0.25,
+      "bulge": 0.15,
+      "flute": 0.05,
+      "joints": 0.9,
+      "rock": "wingate_sandstone",
+      "ledge_plants": [
+        "acacia"
+      ],
+      "cause": "a pillar of the old meander's outer bank, left standing on the terrace"
+    },
+    {
+      "year": -200000,
+      "event": "tower",
+      "at": {
+        "along": 20,
+        "right": 22
+      },
+      "radius": 4.5,
+      "height": 7,
+      "crown": "flat",
+      "taper": 0.1,
+      "bulge": 0.12,
+      "flute": 0.03,
+      "joints": 0.9,
+      "rock": "wingate_sandstone",
+      "cause": "a block fallen from the gorge wall"
+    },
+    {
+      "year": -200000,
+      "event": "tower",
+      "at": {
+        "along": 64,
+        "right": 23
+      },
+      "radius": 5,
+      "height": 9,
+      "crown": "flat",
+      "taper": 0.1,
+      "bulge": 0.12,
+      "flute": 0.03,
+      "joints": 0.9,
+      "rock": "wingate_sandstone",
+      "cause": "a block fallen from the gorge wall"
+    },
+    {
+      "year": -200000,
+      "event": "tower",
+      "at": {
+        "along": 150,
+        "left": 25
+      },
+      "radius": 5,
+      "height": 8,
+      "crown": "flat",
+      "taper": 0.1,
+      "bulge": 0.12,
+      "flute": 0.03,
+      "joints": 0.9,
+      "rock": "wingate_sandstone",
+      "cause": "a block fallen from the gorge wall"
+    },
+    {
+      "year": -200000,
+      "event": "tower",
+      "at": {
+        "along": 190,
+        "left": 27
+      },
+      "radius": 6,
+      "height": 10,
+      "crown": "flat",
+      "taper": 0.1,
+      "bulge": 0.12,
+      "flute": 0.03,
+      "joints": 0.9,
+      "rock": "wingate_sandstone",
+      "cause": "a block fallen from the gorge wall"
+    },
+    {
+      "year": -200000,
+      "event": "tower",
+      "at": {
+        "along": 30,
+        "left": 22
+      },
+      "radius": 3.5,
+      "height": 5,
+      "crown": "flat",
+      "taper": 0.1,
+      "bulge": 0.12,
+      "flute": 0.03,
+      "joints": 0.9,
+      "rock": "wingate_sandstone",
+      "cause": "a block fallen from the gorge wall"
+    },
+    {
+      "year": -200000,
+      "event": "tower",
+      "at": {
+        "along": 1655,
+        "right": 21
+      },
+      "radius": 4,
+      "height": 6,
+      "crown": "flat",
+      "taper": 0.1,
+      "bulge": 0.12,
+      "flute": 0.03,
+      "joints": 0.9,
+      "rock": "wingate_sandstone",
+      "cause": "a block fallen from the gorge wall"
+    },
+    {
+      "year": -300000,
+      "event": "erode_rims",
+      "depth": 2.5,
+      "reach": 8,
+      "gullies": 0.4,
+      "min_drop": 5,
+      "cause": "flash floods rounding the rim of the gorge"
+    },
+    {
+      "year": -60000,
+      "event": "lake",
+      "name": "thorn_pool",
+      "at": [
+        437,
+        156
+      ],
+      "radius": 9,
+      "depth": 2.0,
+      "bed": "river_cobbles",
+      "ragged": 0.2,
+      "steep": true,
+      "cause": "the plunge pool under Thorn Falls"
+    },
+    {
+      "year": -59000,
+      "event": "river",
+      "name": "thorn",
+      "path": [
+        [
+          437,
+          -20
+        ],
+        [
+          436,
+          20
+        ],
+        [
+          436,
+          60
+        ],
+        [
+          438,
+          110
+        ],
+        [
+          437,
+          138
+        ],
+        [
+          437,
+          156
+        ],
+        [
+          437,
+          200
+        ],
+        [
+          437,
+          260
+        ],
+        [
+          437,
+          330
+        ],
+        [
+          437,
+          400
+        ],
+        [
+          438,
+          470
+        ],
+        [
+          440,
+          540
+        ],
+        [
+          436,
+          610
+        ],
+        [
+          430,
+          680
+        ],
+        [
+          430,
+          712
+        ]
+      ],
+      "width": 7,
+      "depth": 1.1,
+      "bed": "river_cobbles",
+      "bank": "wet_sand",
+      "meander": 2,
+      "from_edge": true,
+      "cause": "the Thorn, coming off the Kaalveld into its gorge, and on down the floor to the delta"
+    },
+    {
+      "year": -59000,
+      "event": "lake",
+      "name": "first_pan",
+      "at": [
+        430,
+        722
+      ],
+      "radius": 34,
+      "depth": 1.2,
+      "bed": "white_sand",
+      "ragged": 0.3,
+      "stretch": 1.6,
+      "bearing": 90,
+      "cause": "the first pan of the delta, where the Thorn spreads out and sinks into the sand"
+    },
+    {
+      "year": -58000,
+      "event": "lake",
+      "name": "loop_pool",
+      "at": [
+        256,
+        413
+      ],
+      "radius": 6,
+      "depth": 1.4,
+      "bed": "river_cobbles",
+      "steep": true,
+      "cause": "the pool the bay falls have worn into the floor of the dry loop"
+    },
+    {
+      "year": -57900,
+      "event": "river",
+      "name": "kwena",
+      "path": [
+        [
+          -20,
+          404
+        ],
+        [
+          80,
+          410
+        ],
+        [
+          160,
+          412
+        ],
+        [
+          222,
+          413
+        ],
+        [
+          236,
+          413
+        ],
+        [
+          248,
+          413
+        ],
+        [
+          256,
+          413
+        ]
+      ],
+      "width": 3.5,
+      "depth": 0.8,
+      "bed": "river_cobbles",
+      "meander": 2,
+      "from_edge": true,
+      "cause": "the Kwena stream, off the west tableland and down the terraces into the dry loop in three falls"
+    },
+    {
+      "year": -57000,
+      "event": "lake",
+      "name": "step_pool",
+      "at": [
+        617,
+        432
+      ],
+      "radius": 6,
+      "depth": 1.4,
+      "bed": "river_cobbles",
+      "steep": true,
+      "cause": "the pool under the step falls on the lower bench"
+    },
+    {
+      "year": -56900,
+      "event": "river",
+      "name": "step_spring",
+      "path": [
+        [
+          536,
+          424
+        ],
+        [
+          560,
+          428
+        ],
+        [
+          584,
+          430
+        ],
+        [
+          600,
+          431
+        ],
+        [
+          617,
+          432
+        ]
+      ],
+      "width": 2.5,
+      "depth": 0.6,
+      "bed": "river_cobbles",
+      "meander": 1.5,
+      "rise": 40,
+      "cause": "a spring under Lamp Block's caprock, spilling over the step"
+    },
+    {
+      "year": -57000,
+      "event": "lake",
+      "name": "wall_pool",
+      "at": [
+        717,
         330
       ],
-      "width": 22,
-      "mat": "white_sand"
+      "radius": 7,
+      "depth": 1.6,
+      "bed": "river_cobbles",
+      "steep": true,
+      "cause": "the pool under the Kaalveld wall"
     },
     {
-      "year": 1000,
-      "event": "place",
-      "cause": "a baobab older than anyone's grandmother's grandmother",
-      "structure": "hollow_baobab",
-      "at": {
-        "along": 260,
-        "right": 30
-      }
+      "year": -56950,
+      "event": "river",
+      "name": "wall_fall",
+      "path": [
+        [
+          788,
+          328
+        ],
+        [
+          760,
+          329
+        ],
+        [
+          740,
+          330
+        ],
+        [
+          730,
+          330
+        ],
+        [
+          717,
+          330
+        ]
+      ],
+      "width": 3.5,
+      "depth": 0.8,
+      "bed": "river_cobbles",
+      "meander": 1.5,
+      "from_edge": true,
+      "cause": "a stream off the Kaalveld, over the wall above the lower bench"
     },
     {
-      "year": 1001,
-      "event": "place",
-      "cause": "a baobab older than anyone's grandmother's grandmother",
-      "structure": "hollow_baobab",
-      "at": {
-        "along": 620,
-        "left": 40
-      }
+      "year": -56000,
+      "event": "path",
+      "from": [
+        440,
+        368
+      ],
+      "to": [
+        382,
+        392
+      ],
+      "width": 9,
+      "mat": "white_sand",
+      "cause": "the overflow channel the flood takes across the floor"
     },
     {
-      "year": 1002,
-      "event": "place",
-      "cause": "a baobab older than anyone's grandmother's grandmother",
-      "structure": "hollow_baobab",
-      "at": {
-        "along": 980,
-        "right": 34
-      }
+      "year": -55000,
+      "event": "moisture",
+      "at": [
+        437,
+        180
+      ],
+      "radius": 70,
+      "amount": 0.5,
+      "cause": "the falls keep the gorge head damp"
     },
     {
-      "year": 1003,
-      "event": "place",
-      "cause": "a baobab older than anyone's grandmother's grandmother",
-      "structure": "hollow_baobab",
-      "at": {
-        "along": 1300,
-        "left": 36
-      }
-    },
-    {
-      "year": 1004,
-      "event": "place",
-      "cause": "a baobab older than anyone's grandmother's grandmother",
-      "structure": "hollow_baobab",
-      "at": {
-        "along": 80,
-        "left": 40
-      }
+      "year": -55000,
+      "event": "moisture",
+      "at": [
+        256,
+        413
+      ],
+      "radius": 40,
+      "amount": 0.4,
+      "cause": "spray from the loop falls"
     },
     {
       "year": 1500,
       "event": "place",
-      "cause": "a termite mound",
       "structure": "termite_mound",
       "at": {
-        "along": 150,
-        "right": 24
-      }
-    },
-    {
-      "year": 1501,
-      "event": "place",
-      "cause": "a termite mound",
-      "structure": "termite_mound",
-      "at": {
-        "along": 330,
-        "left": 26
-      }
-    },
-    {
-      "year": 1502,
-      "event": "place",
-      "cause": "a termite mound",
-      "structure": "termite_mound",
-      "at": {
-        "along": 700,
-        "right": 22
-      }
-    },
-    {
-      "year": 1503,
-      "event": "place",
-      "cause": "a termite mound",
-      "structure": "termite_mound",
-      "at": {
-        "along": 1380,
-        "right": 28
-      }
-    },
-    {
-      "year": 1504,
-      "event": "place",
-      "cause": "a termite mound",
-      "structure": "termite_mound",
-      "at": {
-        "along": 1450,
-        "left": 30
-      }
-    },
-    {
-      "year": 1505,
-      "event": "place",
-      "cause": "a termite mound",
-      "structure": "termite_mound",
-      "at": {
-        "along": 1040,
+        "along": 1140,
         "right": 30
-      }
-    },
-    {
-      "year": 1950,
-      "event": "place",
-      "cause": "a mokoro pulled up in the dry channel, waiting for the flood",
-      "structure": "mokoro",
-      "at": [
-        395,
-        212
-      ],
-      "bearing": 10
-    },
-    {
-      "year": 1950,
-      "event": "place",
-      "cause": "a mokoro pulled up in the dry channel",
-      "structure": "mokoro",
-      "at": [
-        399,
-        292
-      ],
-      "bearing": 190
-    },
-    {
-      "year": 1800,
-      "event": "place",
-      "cause": "the baobab cistern under the kopje",
-      "structure": "baobab_cistern",
-      "at": {
-        "along": 1180,
-        "right": 34
-      }
-    },
-    {
-      "year": 1,
-      "event": "area",
-      "name": "the Little Channels",
-      "kind": "delta",
-      "along": {
-        "from": 30,
-        "to": 215,
-        "left": [
-          0,
-          50
-        ]
       },
-      "cause": "the Little Channels"
+      "cause": "a termite mound"
+    },
+    {
+      "year": 1500,
+      "event": "place",
+      "structure": "termite_mound",
+      "at": {
+        "along": 1030,
+        "left": 30
+      },
+      "cause": "a termite mound"
+    },
+    {
+      "year": 1500,
+      "event": "place",
+      "structure": "termite_mound",
+      "at": {
+        "along": 90,
+        "left": 20
+      },
+      "cause": "a termite mound"
     },
     {
       "year": 1,
       "event": "area",
-      "name": "the Main Channel",
-      "kind": "delta",
+      "name": "Thorn Gorge",
+      "kind": "gorge",
       "along": {
-        "from": 470,
-        "to": 545,
+        "from": 1640,
+        "to": 150,
         "left": [
-          0,
+          -40,
           60
         ]
       },
-      "cause": "the Main Channel"
+      "cause": "Thorn Gorge"
     },
     {
       "year": 1,
       "event": "area",
-      "name": "the Trough",
-      "kind": "delta",
+      "name": "The Lamp",
+      "kind": "tower",
       "along": {
-        "from": 700,
-        "to": 1000,
-        "left": [
+        "from": 236,
+        "to": 622,
+        "right": [
           0,
+          30
+        ]
+      },
+      "cause": "The Lamp"
+    },
+    {
+      "year": 1,
+      "event": "area",
+      "name": "Lamp Block",
+      "kind": "mesa",
+      "along": {
+        "from": 790,
+        "to": 900,
+        "left": [
+          -40,
           40
         ]
       },
-      "cause": "the Trough"
+      "cause": "Lamp Block"
     },
     {
       "year": 1,
       "event": "area",
-      "name": "Lamp Kopje",
-      "kind": "delta",
+      "name": "The Lower Bench",
+      "kind": "bench",
       "along": {
-        "from": 1060,
-        "to": 1230,
-        "left": [
-          0,
+        "from": 940,
+        "to": 1280,
+        "right": [
+          -40,
           60
         ]
       },
-      "cause": "Lamp Kopje"
+      "cause": "The Lower Bench"
     },
     {
       "year": 1,
       "event": "area",
-      "name": "the Salt Pans",
-      "kind": "delta",
+      "name": "The Gallery",
+      "kind": "road",
       "along": {
-        "from": 1240,
-        "to": 1480,
+        "from": 1290,
+        "to": 1530,
         "right": [
-          0,
-          90
+          -10,
+          20
         ]
       },
-      "cause": "the Salt Pans"
+      "cause": "The Gallery"
+    },
+    {
+      "year": 1,
+      "event": "area",
+      "name": "Thorn Falls",
+      "kind": "falls",
+      "along": {
+        "from": 1530,
+        "to": 1650,
+        "left": [
+          -30,
+          30
+        ]
+      },
+      "cause": "Thorn Falls"
     }
   ]
 }

@@ -29,20 +29,21 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIB = os.path.join(ROOT, "library")
-KINDS = ["materials", "plants", "structures", "kits", "cities", "creatures", "collectibles", "biomes", "habitats", "realms", "signs", "weapons", "fx", "juice", "lettering"]
+KINDS = ["materials", "plants", "structures", "kits", "cities", "creatures", "collectibles", "biomes", "habitats", "substances", "realms", "signs", "weapons", "fx", "juice", "lettering"]
 WIDTH = 118
 
 FIRST = ["name", "version", "introduced_by", "_generated_by", "notes"]
 ORDER = {
-    "materials": ["like", "shade", "hue", "was", "id", "smooth", "crisp", "passable", "slab", "water", "glow", "glints", "foliage", "surface", "tint", "drift", "sprites", "texture", "top", "bottom"],
+    "materials": ["like", "shade", "hue", "was", "id", "smooth", "crisp", "passable", "slab", "water", "glow", "glints", "foliage", "surface", "tint", "drift", "sprites", "scatter", "texture", "top", "bottom"],
     "plants": ["form", "height", "trunk_radius", "buttress", "crown_radius", "bark", "leaf", "leaf_alt", "morphs", "morph_blob_m", "squash", "curve", "canopy", "leader", "fill", "spread", "dome", "limb", "max_slope"],
-    "structures": ["size", "anchor", "foundation", "level", "decays", "base", "vines", "tags", "slots", "ops"],
+    "structures": ["size", "anchor", "foundation", "level", "decays", "weathering", "massive", "base", "vines", "tags", "slots", "ops"],
     "kits": ["ground", "width", "mat", "shoulder", "margin", "lift", "sag", "clear", "max_span", "walk", "deck", "rails", "posts", "piers", "braces", "span"],
     "cities": ["like", "road", "pavement", "glass", "metal", "deck", "deck_top", "rail", "chimney", "porch_floor", "doors", "plinths", "ivy", "ivy_mat", "tree_boost", "remap"],
     "creatures": ["voxel", "grid", "half_w", "height", "colors", "morphs", "forms", "behaviour", "in_water", "ops"],
     "collectibles": ["display", "voxel", "spin", "colors", "ops"],
     "habitats": ["wet", "soil", "shade", "rock", "disturbed", "open", "forage"],
-    "biomes": ["habitat", "priority", "rules", "surface", "subsurface", "rock", "fringe", "soil", "map_color", "plants", "features", "creatures", "collectibles", "sound"],
+    "substances": ["hardness", "unbreakable", "weathering", "materials", "match"],
+    "biomes": ["like", "abstract", "habitat", "priority", "rules", "surface", "subsurface", "rock", "fringe", "soil", "map_color", "plants", "features", "creatures", "collectibles", "sound", "add", "drop"],
     "signs": ["post", "board", "centre_m", "offset_m", "thickness", "face", "edge", "ink", "cap_m", "border_m", "letters", "two_sided", "bare"],
     "weapons": ["display", "slot", "ammo_max", "ammo_start", "mag", "reload_s", "zoom", "fire", "alt", "dig", "view", "grip", "tint"],
     "fx": ["shape", "count", "speed", "cone_deg", "life", "size", "size_jitter", "gravity", "drag", "wind", "settle", "flutter", "color",
@@ -152,8 +153,8 @@ def engine_materials(file=("worldload.rs",), name="ENGINE_MATERIALS"):
     """The materials the engine names in its own code, read from the Rust so
     the two lists cannot drift (`worldload::ENGINE_MATERIALS`). Every world
     reaches these, whatever its biomes say; every world with a race also
-    reaches its karts' blocks (`vehicle/draw.rs` `KART_BLOCKS`)."""
-    path = os.path.join(ROOT, "src", *file)
+    reaches its karts' blocks (`defs/kart.rs` `KART_BLOCKS`)."""
+    path = os.path.join(ROOT, "crates", "lur_world", "src", *file)
     try:
         with open(path, encoding="utf-8") as fh:
             src = fh.read()
@@ -232,6 +233,33 @@ def local_world_names():
     return {w for w in os.listdir(root) if os.path.isdir(os.path.join(root, w))} if os.path.isdir(root) else set()
 
 
+# As crates/lur_world/src/inherit.rs: keys a child never takes from its
+# parent, and blocks that merge key by key rather than being replaced.
+INHERIT_OWN = {"name", "version", "introduced_by", "notes", "rarity", "like", "morphs", "forms", "id", "was", "abstract"}
+INHERIT_MERGED = {"colors", "behaviour", "in_water", "vary", "texture", "top", "bottom"}
+
+
+def resolved(lib, kind, n, depth=0):
+    """Entry `n` of `kind` merged over its `like` parents, without `like`
+    itself, as `Library::plant_json` holds it for `worldload::reach`: a child
+    that replaces its parent's bark does not reach the parent's."""
+    d = lib[kind][n]
+    parent = d.get("like")
+    if parent not in lib[kind] or depth > 8:
+        return {k: v for k, v in d.items() if k != "like"}
+    out = {k: v for k, v in resolved(lib, kind, parent, depth + 1).items() if k not in INHERIT_OWN}
+    for k, v in d.items():
+        if k == "like":
+            continue
+        if k in INHERIT_MERGED and isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = {**out[k], **v}
+        elif k == "extra_ops":
+            out["ops"] = list(out.get("ops", [])) + list(v)
+        else:
+            out[k] = v
+    return out
+
+
 def world_uses(lib):
     """{(kind, name): [world, ...]} for every entry a world reaches. The rule
     is the engine's (`worldload::reach`): any string in the world's
@@ -241,7 +269,7 @@ def world_uses(lib):
     would drift from the engine every time an event takes a new param."""
     uses = {}
     engine = engine_materials()
-    kart_blocks = engine_materials(("vehicle", "draw.rs"), "KART_BLOCKS")
+    kart_blocks = engine_materials(("defs", "kart.rs"), "KART_BLOCKS")
     by_name = {}
     for kind in KINDS:
         for n in lib[kind]:
@@ -276,7 +304,9 @@ def world_uses(lib):
             seen.add(n)
             for kind in by_name.get(n, []):
                 hit.add((kind, n))
-                if kind in WALKED:
+                if kind == "plants":
+                    strings(resolved(lib, kind, n), todo)
+                elif kind in WALKED:
                     strings(lib[kind][n], todo)
                 elif kind == "collectibles":
                     todo.append(n + "_mother")
@@ -284,6 +314,12 @@ def world_uses(lib):
             for m, d in lib["materials"].items():
                 if n in d.get("was", []):
                     hit.add(("materials", m))
+        # A plant's parents are kept for it to inherit from, though nothing
+        # of theirs it replaced is reached.
+        for _ in range(4):
+            for name, pl in lib["plants"].items():
+                if ("plants", name) in hit and pl.get("like") in lib["plants"]:
+                    hit.add(("plants", pl["like"]))
         # A creature brings in its parents by `like`, and a rare morph comes
         # with its parent (a morph of a morph too), as worldload does.
         for _ in range(4):
@@ -301,6 +337,45 @@ def world_uses(lib):
         for key in hit:
             uses.setdefault(key, []).append(wname)
     return uses
+
+
+def biome_tables(lib, uses, unshipped):
+    """The biomes by habitat, each root followed by its children (`like`),
+    so a world author looking for a spruce wood finds every spruce wood
+    together and can make a child of one instead of a copy."""
+    biomes = lib["biomes"]
+
+    def chain(n):
+        out = [n]
+        while biomes[out[-1]].get("like") in biomes and biomes[out[-1]]["like"] not in out:
+            out.append(biomes[out[-1]]["like"])
+        return out
+
+    def habitat(n):
+        return next((biomes[x]["habitat"] for x in chain(n) if "habitat" in biomes[x]), "(none)")
+
+    groups = {}
+    for n in biomes:
+        groups.setdefault(habitat(n), []).append(n)
+    out = ["Grouped by habitat (`library/habitats/`); a child of another biome (`like`) follows its parent. "
+           "Before adding a biome, look under its habitat for one to make a child of.", ""]
+    for h in sorted(groups):
+        names = groups[h]
+        roots = sum(1 for n in names if "like" not in biomes[n])
+        out.append("### %s (%d, %d roots)" % (h, len(names), roots))
+        out.append("")
+        out.append("| name | like | from | used by | notes |")
+        out.append("|---|---|---|---|---|")
+        for n in sorted(names, key=lambda n: list(reversed(chain(n)))):
+            d = biomes[n]
+            reached = set(uses.get(("biomes", n), []))
+            u = ", ".join(sorted(reached - {"local"})) or ("no shipped world" if reached else "unused")
+            note = (d.get("notes") or "").replace("|", "/").replace("\n", " ")
+            src = d.get("introduced_by", "?")
+            name = n + (" (abstract)" if d.get("abstract") else "")
+            out.append("| " + " | ".join([name, d.get("like", ""), "-" if src in unshipped else src, u, note]) + " |")
+        out.append("")
+    return out
 
 
 def catalogue(lib):
@@ -321,6 +396,9 @@ def catalogue(lib):
             continue
         out.append("## " + kind.capitalize())
         out.append("")
+        if kind == "biomes":
+            out.extend(biome_tables(lib, uses, unshipped))
+            continue
         if kind == "materials":
             out.append("| id | name | from | used by | notes |")
             out.append("|---|---|---|---|---|")

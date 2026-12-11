@@ -23,7 +23,7 @@
   "vehicles": [
     "kart"
   ],
-  "start_hour": 16.5,
+  "start_hour": 9.0,
   "rock": [
     [
       "chalk_white",
@@ -46,7 +46,8 @@
   ],
   "weather": {
     "sun": 1.0,
-    "clouds": 0.6
+    "clouds": 0.6,
+    "thunder": 0.15
   },
   "start_weather": "sun",
   "weathering": 0.4,

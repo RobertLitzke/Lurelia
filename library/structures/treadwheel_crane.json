@@ -1,0 +1,224 @@
+{
+  "name": "treadwheel_crane",
+  "version": 1,
+  "introduced_by": "hemlow",
+  "notes": "A quarryman's treadwheel crane on a flagged lip, 13 m wide: a 6.5 m timber wheel to walk in on its axle between two trestles, a mast with a jib reaching 11 m out over local -Z and a squared stone hanging from the rope; it carves nothing.",
+  "size": [64, 54, 64],
+  "anchor": [32, 0, 32],
+  "foundation": 6,
+  "tags": ["hemlow", "workshop"],
+  "slots": {
+    "wall": "cotswold_stone",
+    "stone": "lichened_stone",
+    "floor": "moss_flagstone",
+    "timber": "timber_frame",
+    "rope": "straw_bound",
+    "pale": "oolite_cream"
+  },
+  "ops": [
+    {"op": "box", "from": [8, 0, 4], "to": [56, 1, 62], "mat": "floor", "part": "floor"},
+    {"op": "box", "from": [26, 0, 18], "to": [38, 4, 30], "mat": "stone", "part": "stone"},
+    {"op": "disc", "centre": [23, 15, 47], "radius": 13, "thick": 2, "axis": "x", "mat": "timber", "part": "timber"},
+    {"op": "disc", "centre": [23, 15, 47], "radius": 11, "thick": 3, "axis": "x", "mat": "air"},
+    {"op": "disc", "centre": [41, 15, 47], "radius": 13, "thick": 2, "axis": "x", "mat": "timber", "part": "timber"},
+    {"op": "disc", "centre": [41, 15, 47], "radius": 11, "thick": 3, "axis": "x", "mat": "air"},
+    {
+      "op": "segment",
+      "points": [[23, 27.0, 47.0], [41, 27.0, 47.0]],
+      "radius": 0.8,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[23, 26.2763, 51.1042], [41, 26.2763, 51.1042]],
+      "radius": 0.8,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[23, 24.1925, 54.7135], [41, 24.1925, 54.7135]],
+      "radius": 0.8,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[23, 21.0, 57.3923], [41, 21.0, 57.3923]],
+      "radius": 0.8,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[23, 17.0838, 58.8177], [41, 17.0838, 58.8177]],
+      "radius": 0.8,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[23, 12.9162, 58.8177], [41, 12.9162, 58.8177]],
+      "radius": 0.8,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[23, 9.0, 57.3923], [41, 9.0, 57.3923]],
+      "radius": 0.8,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[23, 5.80747, 54.7135], [41, 5.80747, 54.7135]],
+      "radius": 0.8,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[23, 3.72369, 51.1042], [41, 3.72369, 51.1042]],
+      "radius": 0.8,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {"op": "segment", "points": [[23, 3.0, 47.0], [41, 3.0, 47.0]], "radius": 0.8, "mat": "timber", "part": "timber"},
+    {
+      "op": "segment",
+      "points": [[23, 3.72369, 42.8958], [41, 3.72369, 42.8958]],
+      "radius": 0.8,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[23, 5.80747, 39.2865], [41, 5.80747, 39.2865]],
+      "radius": 0.8,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[23, 9.0, 36.6077], [41, 9.0, 36.6077]],
+      "radius": 0.8,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[23, 12.9162, 35.1823], [41, 12.9162, 35.1823]],
+      "radius": 0.8,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[23, 17.0838, 35.1823], [41, 17.0838, 35.1823]],
+      "radius": 0.8,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[23, 21.0, 36.6077], [41, 21.0, 36.6077]],
+      "radius": 0.8,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[23, 24.1925, 39.2865], [41, 24.1925, 39.2865]],
+      "radius": 0.8,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[23, 26.2763, 42.8958], [41, 26.2763, 42.8958]],
+      "radius": 0.8,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {"op": "segment", "points": [[23, 15, 47], [23, 26.0, 47.0]], "radius": 0.7, "mat": "timber", "part": "timber"},
+    {
+      "op": "segment",
+      "points": [[23, 15, 47], [23, 18.3992, 57.4616]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[23, 15, 47], [23, 6.10081, 53.4656]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[23, 15, 47], [23, 6.10081, 40.5344]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[23, 15, 47], [23, 18.3992, 36.5384]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {"op": "segment", "points": [[41, 15, 47], [41, 26.0, 47.0]], "radius": 0.7, "mat": "timber", "part": "timber"},
+    {
+      "op": "segment",
+      "points": [[41, 15, 47], [41, 18.3992, 57.4616]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[41, 15, 47], [41, 6.10081, 53.4656]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[41, 15, 47], [41, 6.10081, 40.5344]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {
+      "op": "segment",
+      "points": [[41, 15, 47], [41, 18.3992, 36.5384]],
+      "radius": 0.7,
+      "mat": "timber",
+      "part": "timber"
+    },
+    {"op": "log", "base": [10, 15, 47], "radius": 1.6, "length": 44, "axis": "x", "mat": "timber", "part": "timber"},
+    {"op": "log", "base": [28, 15, 47], "radius": 3.4, "length": 8, "axis": "x", "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [9, 1, 45], "to": [13, 17, 50], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [51, 1, 45], "to": [55, 17, 50], "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[11, 16, 47], [11, 1, 61]], "radius": 1.0, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[53, 16, 47], [53, 1, 61]], "radius": 1.0, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[11, 16, 47], [11, 1, 33]], "radius": 1.0, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[53, 16, 47], [53, 1, 33]], "radius": 1.0, "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [30, 4, 22], "to": [34, 46, 26], "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[32, 44, 24], [32, 1, 34]], "radius": 1.4, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[32, 30, 24], [32, 50, 3]], "radius": 1.4, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[32, 45, 24], [32, 48, 10]], "radius": 0.8, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[32, 18.5, 46], [32, 47, 24]], "radius": 0.4, "mat": "rope", "part": "cloth"},
+    {"op": "segment", "points": [[32, 47, 24], [32, 50, 3]], "radius": 0.4, "mat": "rope", "part": "cloth"},
+    {"op": "segment", "points": [[32, 50, 3], [32, 16, 4]], "radius": 0.4, "mat": "rope", "part": "cloth"},
+    {"op": "segment", "points": [[32, 16, 4], [28, 13, 4]], "radius": 0.3, "mat": "rope", "part": "cloth"},
+    {"op": "segment", "points": [[32, 16, 4], [36, 13, 4]], "radius": 0.3, "mat": "rope", "part": "cloth"},
+    {"op": "box", "from": [28, 8, 2], "to": [36, 13, 7], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [14, 1, 8], "to": [22, 3, 12], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [40, 1, 10], "to": [50, 4, 14], "mat": "pale", "part": "stone"}
+  ]
+}

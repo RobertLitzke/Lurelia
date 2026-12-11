@@ -1,0 +1,13 @@
+{
+  "name": "sandstone",
+  "version": 1,
+  "title": "SANDSTONE CUP",
+  "notes": "The second cup: the first falls, gaps and wind. Hemlow closes it.",
+  "order": 2,
+  "courses": [
+    "lowmouth_bayou",
+    "jadewater_caves",
+    "kitehold_rock",
+    "hemlow_lanes"
+  ]
+}

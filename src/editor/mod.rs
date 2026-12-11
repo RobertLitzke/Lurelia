@@ -22,6 +22,7 @@ pub mod splice;
 pub mod studio;
 pub mod subject;
 
+use crate::world::material::Mat;
 use crate::library::Library;
 use crate::menu::{Choice, Item};
 use serde_json::Value;
@@ -65,10 +66,10 @@ pub enum Kind {
     Creature,
     Plant,
     Material,
-    /// The deathmatch guns (src/combat). A weapon is all numbers: its shape
+    /// The deathmatch guns (combat/). A weapon is all numbers: its shape
     /// is one of a handful built in Rust that the file picks by name.
     Weapon,
-    /// The things the camera goes looking for (src/items.rs): a model built
+    /// The things the camera goes looking for (items.rs): a model built
     /// from ops, like a creature's, with nothing driving it.
     Collectible,
 }
@@ -563,7 +564,7 @@ static WEAPON_KNOBS: &[Knob] = &[
         "VIEW",
         "view",
         &crate::combat::real::NAMES,
-        "Which built-in model is drawn in the player's hands (src/combat/real). The models are Rust, not data, so a weapon file picks one rather than describing one.",
+        "Which built-in model is drawn in the player's hands (combat/real/). The models are Rust, not data, so a weapon file picks one rather than describing one.",
     ),
     colour(4, "TINT", "tint", "The colour of the flat grip the HUD draws in the corner when the view-model is off."),
 ];
@@ -730,7 +731,12 @@ static CREATURE_KNOBS: &[Knob] = &[
     num(3, "WINGBEAT", "behaviour.wingbeat", 0.0, 30.0, 0.25, 2, "Wingbeats a second. Unset, it follows from the wingspan."),
     flag(3, "FLOATS", "behaviour.floats", "A seabird that comes down off its circle now and then to sit on the sea."),
     flag(3, "AWASH", "behaviour.awash", "Cruises with its back and eyes out of the water rather than under it: a crocodile."),
-    flag(3, "BACK FLOAT", "behaviour.back_float", "Drifts and sleeps on its back at the surface, rolling over to swim off: an otter."),
+    flag(
+        3,
+        "BACK FLOAT",
+        "behaviour.back_float",
+        "Drifts and sleeps on its back at the surface, rolling over to swim off: an otter.",
+    ),
     num(
         3,
         "SHALLOWS",
@@ -983,8 +989,26 @@ static PLANT_KNOBS: &[Knob] = &[
         2,
         "Conifers: where the needles start, as a share of the height. Ponderosa pines carry theirs high on a bare trunk.",
     ),
-    num(2, "BASE VARY", "crown_base_vary", 0.0, 0.4, 0.02, 2, "Conifers: how far crown base varies tree to tree, as a share of the height either way."),
-    num(2, "OPEN", "open", 0.0, 1.0, 0.05, 2, "Conifers: above 0 a stack of rounded needle pucks on the trunk, widest two fifths up, with this share of each tier left as a gap (an old ponderosa)."),
+    num(
+        2,
+        "BASE VARY",
+        "crown_base_vary",
+        0.0,
+        0.4,
+        0.02,
+        2,
+        "Conifers: how far crown base varies tree to tree, as a share of the height either way.",
+    ),
+    num(
+        2,
+        "OPEN",
+        "open",
+        0.0,
+        1.0,
+        0.05,
+        2,
+        "Conifers: above 0 a stack of rounded needle pucks on the trunk, widest two fifths up, with this share of each tier left as a gap (an old ponderosa).",
+    ),
     num(
         2,
         "SPREAD",
@@ -1114,7 +1138,7 @@ pub struct Editor {
     /// changing one live means installing a whole library again -- this one,
     /// with the edited material in it.
     pub mats: Option<crate::library::Library>,
-    /// The entry's parent chain, merged (src/inherit.rs). An entry with
+    /// The entry's parent chain, merged (inherit.rs). An entry with
     /// `like` is only half an entry on its own -- an alligator's file is its
     /// colours and nothing else -- so the page reads every value through the
     /// chain and writes only to the file in front of it.
@@ -2178,7 +2202,7 @@ pub fn apply(page: &mut Editor, st: &mut Studio, game: &mut Game, aspect: f32) {
 /// own and installs that. The renderer notices the new generation and
 /// re-uploads the tiles by itself (render/mod.rs). Returns the voxel id the
 /// material has in this world, which is what the studio shows it with.
-fn install_material(page: &mut Editor, def: &crate::library::MaterialDef) -> Option<u8> {
+fn install_material(page: &mut Editor, def: &crate::library::MaterialDef) -> Option<Mat> {
     if page.mats.is_none() {
         let (lib, errors) = crate::worldload::library_for(&crate::worldload::selected());
         for e in errors.iter().take(1) {
@@ -2187,13 +2211,13 @@ fn install_material(page: &mut Editor, def: &crate::library::MaterialDef) -> Opt
         page.mats = Some(lib);
     }
     let lib = page.mats.as_mut()?;
-    let taken: Vec<u8> = lib.materials.iter().map(|m| m.id).collect();
+    let taken: Vec<Mat> = lib.materials.iter().map(|m| m.id).collect();
     let at = lib.materials.iter().position(|m| m.name == def.name)?;
     // A material this world never reaches has no voxel id, so nothing could
     // be drawn with it. The page gives it one of the ids the world left
     // free, which no chunk can be using.
     let id = match lib.materials[at].id {
-        0 => (17u8..254).find(|i| !taken.contains(i))?,
+        0 => crate::world::matlib::LIB_IDS.map(|i| i as Mat).find(|i| !taken.contains(i))?,
         id => id,
     };
     let mut def = def.clone();

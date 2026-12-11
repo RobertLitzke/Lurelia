@@ -1,22 +1,22 @@
 {
   "name": "tawny_owl",
-  "version": 3,
+  "version": 4,
   "introduced_by": "hemlow",
-  "notes": "Tawny owl: a round, rufous-brown wood owl with a streaked front, a round pale-brown face with a darker rim and dark eyes, floating low between the trunks of the Hollins at dusk. Built on great_horned_owl, tufts removed.",
+  "notes": "Tawny owl: a round, rufous-brown wood owl with a front streaked dark (short upright `mottle` streaks in place of the great horned owl's barring), a round pale-brown face with a darker rim and dark eyes, floating low between the trunks of the Hollins at dusk. Built on great_horned_owl, its tufts recoloured to air.",
   "colors": {
     "body": [150, 100, 62],
     "head": [140, 92, 56],
     "wing": [124, 88, 56],
     "tail": [118, 84, 54],
-    "legs": [190, 164, 128],
+    "legs": [172, 128, 86],
     "disc": [190, 150, 108],
     "ring": [84, 56, 36],
     "tufts": [140, 92, 56],
     "bib": [206, 176, 138],
-    "mottle": [84, 56, 38],
+    "mottle": [124, 82, 50],
     "bars": [80, 54, 36],
-    "eye": [22, 18, 18],
-    "pupil": [6, 6, 6]
+    "eye": [40, 26, 20],
+    "pupil": [8, 6, 6]
   },
   "behaviour": {
     "movement": "circle",
@@ -43,5 +43,16 @@
   },
   "like": "great_horned_owl",
   "scale": 0.7,
-  "extra_ops": [{"op": "box", "from": [22, 19, 11], "to": [34, 24, 17], "mat": "air", "part": "head"}]
+  "extra_ops": [
+    {"op": "recolour", "at": [0, 0, 0], "until": [56, 32, 32], "from": "tufts", "to": "air"},
+    {"op": "recolour", "at": [18, 0, 0], "until": [38, 14, 20], "from": "mottle", "to": "body"},
+    {"op": "recolour", "at": [25, 3, 6], "until": [26, 6, 16], "from": "body", "to": "mottle"},
+    {"op": "recolour", "at": [26, 7, 6], "until": [27, 10, 16], "from": "body", "to": "mottle"},
+    {"op": "recolour", "at": [28, 1, 6], "until": [29, 4, 16], "from": "body", "to": "mottle"},
+    {"op": "recolour", "at": [28, 8, 6], "until": [29, 11, 16], "from": "body", "to": "mottle"},
+    {"op": "recolour", "at": [30, 5, 6], "until": [31, 8, 16], "from": "body", "to": "mottle"},
+    {"op": "recolour", "at": [31, 2, 6], "until": [32, 4, 16], "from": "body", "to": "mottle"},
+    {"op": "recolour", "at": [30, 9, 6], "until": [31, 11, 16], "from": "body", "to": "mottle"},
+    {"op": "recolour", "at": [27, 5, 6], "until": [28, 7, 16], "from": "body", "to": "mottle"}
+  ]
 }

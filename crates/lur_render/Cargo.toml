@@ -1,0 +1,18 @@
+[package]
+name = "lur_render"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "The general GPU renderer: device, shadow maps, drawing steps, meshes and the HUD. It knows nothing of voxels."
+
+[dependencies]
+lur_base = { workspace = true }
+lur_scene = { workspace = true }
+lur_ui = { workspace = true }
+wgpu = { workspace = true }
+glam = { workspace = true }
+bytemuck = { workspace = true }
+pollster = { workspace = true }
+
+[dev-dependencies]
+naga = { workspace = true }

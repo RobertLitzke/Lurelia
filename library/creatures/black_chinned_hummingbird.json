@@ -1,0 +1,13 @@
+{
+  "name": "black_chinned_hummingbird",
+  "version": 1,
+  "introduced_by": "redrock",
+  "notes": "hum: Black-chinned hummingbird, a male: dull green above, greyish below, a black chin edged at the bottom by a thin band of violet that shows only when the light strikes it. Summers along desert rivers and canyon bottoms, perching on bare twig-tops and pumping its tail as it hovers. Its dive is a shallow pendulum (shuttle) more than a high U.",
+  "colors": {"back": [94, 116, 76], "belly": [190, 192, 184], "gorget": [28, 22, 34, -1.0], "tail": [60, 66, 52]},
+  "behaviour": {
+    "displays": [{"kind": "shuttle", "rate": 12}, {"kind": "sky_dive", "rate": 3}, {"kind": "chase_off"}],
+    "winter": 0.0
+  },
+  "like": "annas_hummingbird",
+  "scale": 0.92
+}

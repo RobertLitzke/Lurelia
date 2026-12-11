@@ -1,0 +1,9 @@
+{
+  "name": "snow",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Snow, firn and frost.",
+  "hardness": 0.4,
+  "weathering": 1.5,
+  "match": ["snow", "firn", "rime", "hoarfrost", "frost"]
+}

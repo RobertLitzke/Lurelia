@@ -1,0 +1,95 @@
+{
+  "name": "stranded_ice_medium",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "A chunk of white-blue glacier ice with crevasse-blue veins and core, 3 m across and 3 m tall, faceted with a melt-rounded undercut base and a scooped top, stranded on a black-sand delta. Natural; any facing, set partly sunk in sand, carves nothing.",
+  "size": [14, 12, 14],
+  "anchor": [7, 0, 7],
+  "level": false,
+  "decays": false,
+  "tags": ["natural"],
+  "slots": {"ice": "glacier_ice", "core": "crevasse_blue"},
+  "ops": [
+    {
+      "op": "ellipsoid",
+      "centre": [7.0, 4.65309, 7.0],
+      "radius": [4.28399, 4.80444, 4.6537],
+      "mat": "ice",
+      "part": "stone"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [5.86145, 3.58916, 6.88731],
+      "radius": [5.35651, 3.47583, 3.56308],
+      "mat": "ice",
+      "part": "stone"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [7.75088, 5.21576, 5.52787],
+      "radius": [3.76537, 4.24665, 5.3023],
+      "mat": "ice",
+      "part": "stone"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [7.16692, 3.93052, 6.92714],
+      "radius": [5.40975, 3.62227, 4.43834],
+      "mat": "ice",
+      "part": "stone"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [8.31066, 4.09572, 7.66075],
+      "radius": [4.56707, 3.74028, 3.71439],
+      "mat": "ice",
+      "part": "stone"
+    },
+    {"op": "ellipsoid", "centre": [7.0, 1.44, 7.0], "radius": [3.85, 2.4, 3.5], "mat": "ice", "part": "stone"},
+    {
+      "op": "ellipsoid",
+      "centre": [7.06853, 4.8, 6.62105],
+      "radius": [1.862, 2.45798, 1.62698],
+      "mat": "core",
+      "part": "stone"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [6.37489, 4.8, 8.04836],
+      "radius": [1.94293, 2.41346, 2.51422],
+      "mat": "core",
+      "part": "stone"
+    },
+    {
+      "op": "disc",
+      "centre": [5.92157, 4.19558, 7.30879],
+      "radius": 3.99696,
+      "thick": 1,
+      "axis": "z",
+      "yaw": 0.639466,
+      "mat": "core",
+      "part": "stone"
+    },
+    {
+      "op": "disc",
+      "centre": [6.39502, 3.87789, 7.16828],
+      "radius": 3.58536,
+      "thick": 1,
+      "axis": "x",
+      "yaw": 0.20281,
+      "mat": "core",
+      "part": "stone"
+    },
+    {
+      "op": "disc",
+      "centre": [6.13053, 4.54633, 7.67603],
+      "radius": 3.55127,
+      "thick": 1,
+      "axis": "x",
+      "yaw": 2.26091,
+      "mat": "core",
+      "part": "stone"
+    },
+    {"op": "ellipsoid", "centre": [9.1, 10.8, 5.6], "radius": [2.45, 1.44, 2.1], "mat": "air", "part": "stone"}
+  ]
+}

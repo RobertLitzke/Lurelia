@@ -53,12 +53,12 @@
       "minigun",
       "scrap_gun",
       "rocket_launcher",
-      "sniper_rifle"
+      "harpoon_gun"
     ],
     "health": 100,
     "armour": 0,
     "armour_max": 150,
-    "respawn_s": 5.0,
+    "respawn_s": 4.0,
     "give_all": false,
     "spawns": [
       {
@@ -434,7 +434,7 @@
           128.0
         ],
         "up": 8.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 30.0
       },
       {
@@ -444,7 +444,7 @@
           126.5
         ],
         "up": 8.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 15.0
       },
       {
@@ -484,7 +484,7 @@
           128.0
         ],
         "up": 18.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 30.0
       },
       {
@@ -494,7 +494,7 @@
           126.0
         ],
         "up": 18.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 15.0
       },
       {
@@ -504,7 +504,7 @@
           130.0
         ],
         "up": 18.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 15.0
       },
       {
@@ -564,7 +564,7 @@
           128.0
         ],
         "up": 38.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 30.0
       },
       {
@@ -574,7 +574,7 @@
           126.5
         ],
         "up": 38.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 15.0
       },
       {
@@ -584,7 +584,7 @@
           129.5
         ],
         "up": 38.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 15.0
       },
       {
@@ -684,7 +684,7 @@
           128.0
         ],
         "up": 8.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 30.0
       },
       {
@@ -694,7 +694,7 @@
           126.5
         ],
         "up": 8.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 15.0
       },
       {
@@ -734,7 +734,7 @@
           128.0
         ],
         "up": 18.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 30.0
       },
       {
@@ -744,7 +744,7 @@
           126.0
         ],
         "up": 18.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 15.0
       },
       {
@@ -754,7 +754,7 @@
           130.0
         ],
         "up": 18.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 15.0
       },
       {
@@ -814,7 +814,7 @@
           128.0
         ],
         "up": 38.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 30.0
       },
       {
@@ -824,7 +824,7 @@
           126.5
         ],
         "up": 38.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 15.0
       },
       {
@@ -834,7 +834,7 @@
           129.5
         ],
         "up": 38.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 15.0
       }
     ],

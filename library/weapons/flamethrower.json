@@ -2,7 +2,7 @@
   "name": "flamethrower",
   "version": 1,
   "introduced_by": "realistic",
-  "notes": "Burning fuel in a stream, held on whatever is in front of you for as long as the trigger is: damage by the second, nine metres of it, and nothing in the tank lasts long. The right button lobs a gout of fuel that bursts into fire where it lands, for a doorway or a crowd.",
+  "notes": "Burning fuel in a stream, held on whatever is in front of you for as long as the trigger is: damage by the second, nine metres of it rolling out wider as it goes, and nothing in the tank lasts long. The right button lobs a gout of fuel that bursts into fire where it lands, for a doorway or a crowd. Both leave fire on the ground: the stream where it is held, a short patch that burns as long as it is fed and four seconds after, and the gout a wide one that burns for seven.",
   "display": "FLAMETHROWER",
   "slot": 5,
   "ammo_max": 300,
@@ -10,25 +10,33 @@
   "fire": {
     "kind": "beam",
     "rpm": 600.0,
-    "damage": 110.0,
+    "damage": 81.0,
     "range": 9.0,
     "falloff": 0.6,
-    "bend_m": 0.35,
-    "twist": 3.0,
+    "bend_m": 0.7,
+    "billow": 1.0,
     "kick": 0.0,
     "tracer": [1.0, 0.5, 0.12],
-    "tracer_s": 0.04
+    "tracer_s": 0.04,
+    "burn": {"secs": 4.0, "dps": 9.0, "radius": 0.9}
   },
   "alt": {
     "kind": "shell",
     "rpm": 60.0,
-    "damage": 15.0,
+    "damage": 12.0,
     "speed": 16.0,
     "gravity": 9.0,
     "fuse_s": 3.0,
     "per_shot": 25,
     "kick": 0.6,
-    "splash": {"damage": 55.0, "radius": 3.5, "push": 3.0, "self_damage": 0.5, "self_push": 0.5},
+    "splash": {
+      "damage": 44.5,
+      "radius": 3.5,
+      "push": 3.0,
+      "self_damage": 0.5,
+      "self_push": 0.5,
+      "burn": {"secs": 7.0, "dps": 11.0, "radius": 2.2}
+    },
     "tracer": [1.0, 0.45, 0.1],
     "tracer_s": 0.08,
     "look": "goo"

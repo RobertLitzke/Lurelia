@@ -5,6 +5,7 @@
   "notes": "Pale sand on the fans at the foot of the range, the finer stuff the flash floods carry past the gravel, with dry grass tufts scattered over it.",
   "smooth": true,
   "surface": "sand_soft",
+  "scatter": [{"sprite": "pebbles", "share": 0.08}, {"sprite": "straw", "share": 0.04}],
   "texture": {
     "pattern": "ripples",
     "base": [158, 152, 138],

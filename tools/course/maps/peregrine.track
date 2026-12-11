@@ -5,39 +5,46 @@ title PEREGRINE RIDGE
 blurb A fast, flowing circuit across the chalk downs: a long drafting straight, a banked climb up Falcon Crest, a tight ridge hairpin, a plunge into the Chalk Bowl, and technical S-bends over West Knoll.
 race laps 3 rivals 3 vehicle kart
 road 14.5 bank 1.25
-land 32 5
-hour 16.5
+land 32 10
+hour 9
 
-hill 410 315 150 18     # Falcon Crest: +18 m eastern ridge climbed after Turn 1
-hill 280 230 95 -8      # The Chalk Bowl: -8 m hollow in the central valley
-hill 125 135 110 10     # West Knoll: +10 m hill feeding the downhill S-bends
+hill 410 315 150 36     # Falcon Crest: +36 m eastern ridge climbed after Turn 1
+hill 280 230 95 -12     # The Chalk Bowl: -12 m hollow in the central valley
+hill 125 135 110 20     # West Knoll: +20 m hill feeding the downhill S-bends
+# The White Mammoth's scarp: Falcon Crest's west face, steepened so the
+# chalk figure cut into it (chronicle.json) reads from across the lap.
+hill 386 300 36 12
+hill 382 338 38 15
+hill 376 376 34 11
 
 # Centreline in race order; first point is the start/finish line heading east.
-# Third value is RISE (metres above/below smoothed terrain, kept within ±2.8 m).
+# Third value is RISE (metres above/below smoothed terrain). The road cuts up to
+# 5 m into Falcon Crest (the `at` points) so it is down off the ridge before the
+# hairpin: a hairpin that falls steeply has a steep, lumpy inside edge.
 
 # Sector 1: Main Straight & Skyline Sweeper
 point 118 448           # start / finish line, heading east
-point 176 450 -0.5      # subtle compression mid-straight
-point 236 450           # high-speed drafting zone
-point 296 448           # braking and turn-in zone
-point 354 438 0.6       # Skyline Sweeper entry
-point 406 412 1.0       # long banked left-hander to charge drift boost
-point 444 368 1.5       # climbing the flank of Falcon Crest
-point 458 312 1.8       # cresting the eastern ridge
-point 448 256 1.0       # fast ridge run
+point 176 450 -1        # subtle compression mid-straight
+point 236 450 -0.7      # high-speed drafting zone
+point 296 448 1.3       # braking and turn-in zone
+point 354 438 1.8       # Skyline Sweeper entry
+point 406 412 -0.3      # long banked left-hander to charge drift boost
+point 444 368 0.3       # climbing the flank of Falcon Crest
+point 458 312 at 59     # cresting the eastern ridge
+point 448 256 at 53.5   # fast ridge run
 
 # Sector 2: Ridge Hairpin & The Chalk Bowl Plunge
-point 430 206 0.2       # leveling out before braking so karts hold the apex
+point 430 206 at 47.5   # leveling out before braking so karts hold the apex
 point 418 166           # Ridge Hairpin entry
-point 384 148           # Ridge Hairpin apex (~17 m radius)
-point 352 174 -0.4      # hairpin exit diving toward the valley
-point 322 218 -0.8      # steep descent into the Chalk Bowl
-point 280 240 -1.2      # bottom of the hollow (high-G compression curve)
-point 232 224 0.4       # slingshot climb out of the bowl (built up to ease the grade)
-point 198 180 1.2       # transition toward West Knoll (embankment under the climb)
+point 384 148 2.2       # Ridge Hairpin apex (~17 m radius)
+point 352 174 1.9       # hairpin exit diving toward the valley
+point 322 218 -0.6      # steep descent into the Chalk Bowl
+point 280 240 -1        # bottom of the hollow (high-G compression curve)
+point 232 224 2.1       # slingshot climb out of the bowl (built up to ease the grade)
+point 198 180 1.3       # transition toward West Knoll (embankment under the climb)
 
 # Sector 3: The Feather Esses & Final Chicane
-point 174 130 0.6       # S-bend entry climbing West Knoll
+point 174 130 -2.1      # S-bend entry climbing West Knoll
 point 138 96 0.8        # crest at the top of the Esses
 point 92 108 0.8        # alternating mid-S switchback
 point 68 150            # lower S-bend exit
@@ -48,6 +55,10 @@ point 74 368            # Quarry Chicane entry (left)
 point 64 412            # final corner apex (right)
 point 86 440            # exit onto the main straight
 
+# The Ridge Hairpin banks a little less than the rest, so its inside edge
+# (where karts clip the apex) isn't steep and lumpy.
+bank 520 680 0.8
+
 # Width: 14.5 m. The main straight is wide for the start and for passing,
 # and so is the Ridge Hairpin; the Chalk Bowl a little wide; the Feather
 # Esses and the Quarry Chicane are narrow and technical.
@@ -56,3 +67,8 @@ width 545 700 18
 width 700 800 16
 width 900 1075 13.5
 width 1270 1365 13
+
+# White marker posts with a red ochre band, every 15 m at the run-off's
+# outer edge, so speed reads on the open downs. Passable: a kart drives
+# through them.
+posts 0 0 15 both kind post cap marker_post_ochre

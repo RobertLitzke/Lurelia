@@ -1,19 +1,18 @@
 {
   "name": "serow_female",
-  "version": 1,
+  "version": 2,
   "introduced_by": "jadewater",
-  "notes": "The serow's female form (serow `forms`): a female: much like the male, with horns a little thinner. Only its model is used; it spawns as a serow. Written once from the serow's own ops; edit it as its own model.",
+  "notes": "The serow's female form (serow `forms`): a female: much like the male, with horns a little thinner. Only its model is used; it spawns as a serow. Written once from the serow's own ops; edit it as its own model. v2: the serow's new shape with thinner horns.",
   "ops": [
-    {"op": "ellipsoid", "centre": [16, 22.2, 19.5], "radius": [6.4, 6.9, 6.8], "mat": "rabbit"},
-    {"op": "ellipsoid", "centre": [16, 22.0, 27.5], "radius": [6.6, 6.6, 9.5], "mat": "rabbit"},
-    {"op": "ellipsoid", "centre": [16, 22.2, 33.0], "radius": [6.0, 6.4, 6.0], "mat": "rabbit"},
-    {"op": "recolour", "at": [8, 12, 34], "until": [24, 32, 42], "from": "rabbit", "to": "white"},
+    {"op": "ellipsoid", "centre": [16, 23.0, 19.5], "radius": [6.6, 7.4, 7.0], "mat": "rabbit"},
+    {"op": "ellipsoid", "centre": [16, 22.8, 27.5], "radius": [6.5, 7.0, 9.5], "mat": "rabbit"},
+    {"op": "ellipsoid", "centre": [16, 22.4, 33.0], "radius": [5.8, 6.4, 6.0], "mat": "rabbit"},
     {"op": "recolour_below", "y": 17, "from": "rabbit", "to": "rabbit_light"},
-    {"op": "segment", "points": [[16, 24.5, 38.0], [16, 22.8, 39.2]], "radius": 1.5, "mat": "white"},
+    {"op": "segment", "points": [[16, 30.4, 17.5], [16, 29.2, 24]], "radius": 2.8, "mat": "mane"},
     {
       "op": "segment",
-      "points": [[12.7, 20.5, 18.3], [12.7, 10.5, 18.0]],
-      "radius": 2.7,
+      "points": [[12.7, 22.0, 18.3], [12.7, 10.5, 18.0]],
+      "radius": 2.8,
       "mat": "rabbit",
       "part": "leg_fl"
     },
@@ -34,8 +33,8 @@
     {"op": "ellipsoid", "centre": [12.7, 1.5, 17.4], "radius": [2.0, 1.6, 2.6], "mat": "dark", "part": "leg_fl_low"},
     {
       "op": "segment",
-      "points": [[19.3, 20.5, 18.3], [19.3, 10.5, 18.0]],
-      "radius": 2.7,
+      "points": [[19.3, 22.0, 18.3], [19.3, 10.5, 18.0]],
+      "radius": 2.8,
       "mat": "rabbit",
       "part": "leg_fr"
     },
@@ -56,8 +55,8 @@
     {"op": "ellipsoid", "centre": [19.3, 1.5, 17.4], "radius": [2.0, 1.6, 2.6], "mat": "dark", "part": "leg_fr_low"},
     {
       "op": "segment",
-      "points": [[12.7, 21.0, 33.8], [12.7, 11.5, 35.1]],
-      "radius": 3.0,
+      "points": [[12.7, 22.0, 33.8], [12.7, 11.5, 35.1]],
+      "radius": 3.1,
       "mat": "rabbit",
       "part": "leg_hl"
     },
@@ -78,8 +77,8 @@
     {"op": "ellipsoid", "centre": [12.7, 1.5, 33.1], "radius": [2.0, 1.6, 2.6], "mat": "dark", "part": "leg_hl_low"},
     {
       "op": "segment",
-      "points": [[19.3, 21.0, 33.8], [19.3, 11.5, 35.1]],
-      "radius": 3.0,
+      "points": [[19.3, 22.0, 33.8], [19.3, 11.5, 35.1]],
+      "radius": 3.1,
       "mat": "rabbit",
       "part": "leg_hr"
     },
@@ -100,62 +99,66 @@
     {"op": "ellipsoid", "centre": [19.3, 1.5, 33.1], "radius": [2.0, 1.6, 2.6], "mat": "dark", "part": "leg_hr_low"},
     {
       "op": "segment",
-      "points": [[16, 24.5, 15.0], [16, 28.5, 12.0], [16, 31.2, 10.2]],
-      "radius": 4.3,
+      "points": [[16, 26.0, 15.2], [16, 29.4, 12.2], [16, 31.4, 10.4]],
+      "radius": 4.6,
       "mat": "rabbit",
       "part": "neck"
     },
-    {"op": "ellipsoid", "centre": [16, 33.2, 8.0], "radius": [3.3, 3.5, 4.4], "mat": "rabbit", "part": "head"},
-    {"op": "ellipsoid", "centre": [16, 31.0, 4.0], "radius": [2.3, 2.3, 3.3], "mat": "rabbit_light", "part": "head"},
-    {"op": "ellipsoid", "centre": [16, 30.6, 1.4], "radius": [1.9, 1.6, 1.5], "mat": "dark", "part": "head"},
-    {"op": "ellipsoid", "centre": [16, 31.0, 2.6], "radius": [2.6, 1.5, 2.2], "mat": "rabbit_light", "part": "head"},
-    {"op": "segment", "points": [[16, 35.5, 9.5], [16, 35.0, 6.5]], "radius": 1.6, "mat": "rabbit", "part": "head"},
-    {"op": "ellipsoid", "centre": [12.9, 33.9, 5.9], "radius": [1.3, 1.3, 1.5], "mat": "eye", "part": "head"},
-    {"op": "ellipsoid", "centre": [11.8, 35.2, 10.3], "radius": [1.3, 0.9, 1.9], "mat": "rabbit", "part": "head"},
-    {"op": "ellipsoid", "centre": [11.8, 35.1, 10.5], "radius": [0.9, 0.5, 1.2], "mat": "dark", "part": "head"},
-    {"op": "ellipsoid", "centre": [19.1, 33.9, 5.9], "radius": [1.3, 1.3, 1.5], "mat": "eye", "part": "head"},
-    {"op": "ellipsoid", "centre": [20.2, 35.2, 10.3], "radius": [1.3, 0.9, 1.9], "mat": "rabbit", "part": "head"},
-    {"op": "ellipsoid", "centre": [20.2, 35.1, 10.5], "radius": [0.9, 0.5, 1.2], "mat": "dark", "part": "head"},
+    {"op": "segment", "points": [[16, 30.6, 17.0], [16, 33.8, 13.2]], "radius": 3.6, "mat": "mane", "part": "neck"},
+    {"op": "ellipsoid", "centre": [16, 33.0, 8.0], "radius": [3.3, 3.5, 4.6], "mat": "rabbit", "part": "head"},
+    {"op": "ellipsoid", "centre": [16, 30.8, 4.0], "radius": [2.3, 2.3, 3.4], "mat": "rabbit", "part": "head"},
+    {"op": "ellipsoid", "centre": [16, 30.2, 1.4], "radius": [1.9, 1.6, 1.4], "mat": "dark", "part": "head"},
+    {"op": "ellipsoid", "centre": [16, 29.0, 7.2], "radius": [2.9, 2.0, 3.6], "mat": "rabbit_light", "part": "head"},
+    {"op": "ellipsoid", "centre": [12.9, 34.3, 5.8], "radius": [1.2, 1.2, 1.4], "mat": "eye", "part": "head"},
+    {"op": "ellipsoid", "centre": [19.1, 34.3, 5.8], "radius": [1.2, 1.2, 1.4], "mat": "eye", "part": "head"},
     {
       "op": "segment",
-      "points": [[13.4, 36.6, 8.6], [11.87, 37.32, 10.94], [10.7, 35.7, 13.1]],
-      "radius": 2.125,
-      "mat": "antler",
+      "points": [[13.4, 34.0, 9.2], [10.4, 34.4, 11.6], [7.6, 33.4, 14.4]],
+      "radius": 1.8,
+      "mat": "rabbit",
+      "part": "head"
+    },
+    {"op": "segment", "points": [[11.0, 34.9, 11.2], [8.8, 34.4, 13.4]], "radius": 0.9, "mat": "dark", "part": "head"},
+    {
+      "op": "segment",
+      "points": [[13.0, 35.6, 8.6], [12.4, 37.4, 12.2]],
+      "radius": 0.75,
+      "mat": "horn",
       "part": "head"
     },
     {
       "op": "segment",
-      "points": [[10.7, 35.7, 13.1], [10.34, 32.64, 13.1], [11.06, 31.38, 10.4]],
-      "radius": 1.7,
-      "mat": "antler",
+      "points": [[12.4, 37.4, 12.2], [12.0, 37.8, 15.2]],
+      "radius": 0.4875,
+      "mat": "horn",
       "part": "head"
     },
     {
       "op": "segment",
-      "points": [[11.06, 31.38, 10.4], [11.78, 32.1, 8.06]],
-      "radius": 1.19,
-      "mat": "antler",
+      "points": [[18.6, 34.0, 9.2], [21.6, 34.4, 11.6], [24.4, 33.4, 14.4]],
+      "radius": 1.8,
+      "mat": "rabbit",
       "part": "head"
     },
     {
       "op": "segment",
-      "points": [[18.6, 36.6, 8.6], [20.13, 37.32, 10.94], [21.3, 35.7, 13.1]],
-      "radius": 2.125,
-      "mat": "antler",
+      "points": [[21.0, 34.9, 11.2], [23.2, 34.4, 13.4]],
+      "radius": 0.9,
+      "mat": "dark",
       "part": "head"
     },
     {
       "op": "segment",
-      "points": [[21.3, 35.7, 13.1], [21.66, 32.64, 13.1], [20.94, 31.38, 10.4]],
-      "radius": 1.7,
-      "mat": "antler",
+      "points": [[19.0, 35.6, 8.6], [19.6, 37.4, 12.2]],
+      "radius": 0.75,
+      "mat": "horn",
       "part": "head"
     },
     {
       "op": "segment",
-      "points": [[20.94, 31.38, 10.4], [20.22, 32.1, 8.06]],
-      "radius": 1.19,
-      "mat": "antler",
+      "points": [[19.6, 37.4, 12.2], [20.0, 37.8, 15.2]],
+      "radius": 0.4875,
+      "mat": "horn",
       "part": "head"
     }
   ],

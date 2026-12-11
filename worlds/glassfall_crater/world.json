@@ -1,0 +1,83 @@
+{
+  "name": "glassfall_crater",
+  "title": "GLASSFALL CRATER",
+  "blurb": "The skystone grew into road: dive through a hole in a lava tube's roof and ride its ceiling upside down, round a loop in the strewn field, along the crater's glass wall and down a corkscrew, past the ruins of Skystone Village.",
+  "size_m": 1024.0,
+  "height_m": 128,
+  "sea_level_m": 10,
+  "seed": 11834,
+  "sun": {
+    "latitude": 50
+  },
+  "modes": [
+    "walk",
+    "drive",
+    "race",
+    "screenshot",
+    "camera"
+  ],
+  "games": [
+    "race"
+  ],
+  "vehicles": [
+    "kart"
+  ],
+  "start_hour": 9.0,
+  "rock": [
+    [
+      "basalt",
+      0.75
+    ],
+    [
+      "stone_dark",
+      0.25
+    ]
+  ],
+  "biomes": [
+    "mixed_forest",
+    "conifer_slopes",
+    "prairie",
+    "bloom",
+    "scree_summit",
+    "floodplain",
+    "village_green",
+    "seabed",
+    "crater_glass",
+    "bloom_white"
+  ],
+  "default_biome": "mixed_forest",
+  "seabed_biome": "seabed",
+  "seasons": [
+    "spring",
+    "summer",
+    "autumn",
+    "winter"
+  ],
+  "weather": {
+    "sun": 1.0,
+    "clouds": 1.1,
+    "rain": 0.8,
+    "fog": 0.45,
+    "snow": 0.15,
+    "heat": 0.15,
+    "thunder": 0.2
+  },
+  "start_weather": "sun",
+  "ruin_climate": true,
+  "moss": 1.5,
+  "start_season": "summer",
+  "spawn": [
+    522,
+    700
+  ],
+  "spawn_bearing": 341,
+  "race": {
+    "circuit": "glassfall_crater_ring",
+    "track": "track.json",
+    "laps": 3,
+    "rivals": 5,
+    "vehicle": "kart"
+  },
+  "plants": "v2",
+  "realm_looks": true
+}

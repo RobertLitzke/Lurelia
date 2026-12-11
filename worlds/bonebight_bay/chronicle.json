@@ -1,0 +1,2598 @@
+{
+ "events": [
+  {
+   "year": -1000000,
+   "event": "heightmap",
+   "file": "ground.bin",
+   "cause": "the land the track is laid over, fitted to the road by tools/course/track_file.py"
+  },
+  {
+   "year": -999999,
+   "event": "terrain",
+   "mode": "add",
+   "base": 0,
+   "hills": 1.0,
+   "ridges": 0,
+   "rough": 0.8,
+   "vary": 0.4,
+   "warp": 30,
+   "cause": "the dune slacks and the old beach under them were never quite level"
+  },
+  {
+   "year": -9000,
+   "event": "dunes",
+   "name": "dunes",
+   "at": [
+    150,
+    130
+   ],
+   "radius": 150,
+   "spacing": 42,
+   "height": 6,
+   "wind_bearing": 125,
+   "cause": "the northern dunes, where the last of the Plain comes down into the sand: ridges combed by the north-west wind"
+  },
+  {
+   "year": -9000,
+   "event": "dunes",
+   "name": "dunes",
+   "at": [
+    190,
+    660
+   ],
+   "radius": 120,
+   "spacing": 40,
+   "height": 5,
+   "wind_bearing": 125,
+   "cause": "the dunes behind the coast road, sand thrown up off the south shore"
+  },
+  {
+   "year": -9000,
+   "event": "dunes",
+   "name": "dunes",
+   "at": [
+    440,
+    160
+   ],
+   "radius": 110,
+   "spacing": 40,
+   "height": 5,
+   "wind_bearing": 125,
+   "cause": "the dunes north of the harbour road, between the ribcage and the bay"
+  },
+  {
+   "year": -8000,
+   "event": "region",
+   "name": "bbay_spruce",
+   "poly": [
+    [
+     -10,
+     -10
+    ],
+    [
+     110,
+     -10
+    ],
+    [
+     140,
+     110
+    ],
+    [
+     128,
+     300
+    ],
+    [
+     146,
+     460
+    ],
+    [
+     118,
+     640
+    ],
+    [
+     140,
+     778
+    ],
+    [
+     -10,
+     778
+    ]
+   ],
+   "cause": "the Sitka spruce on the hills behind the dunes, the same forest as Ribshore's"
+  },
+  {
+   "year": -5000,
+   "event": "skeleton",
+   "name": "great",
+   "kind": "ribcage",
+   "cause": "THE RIBS: the largest titan of all came ashore on what was then the beach; the sea took its skull, spine and tail, and its ribs still stand, six pairs here a hundred metres and more high, curling in over a lane wide enough for a town",
+   "path": [
+    [
+     300,
+     530
+    ],
+    [
+     300,
+     146
+    ]
+   ],
+   "ribs": 6,
+   "rib_height": 140,
+   "rib_span": 34,
+   "gap": 58,
+   "rib_radius": 16.5,
+   "broken": 0.0,
+   "seed": 7020,
+   "poi": "the great ribcage",
+   "bone": "titan_bone",
+   "marrow": "titan_marrow",
+   "pits": "marrow_pit",
+   "lichen": "bone_lichen",
+   "lichen_share": 0.1,
+   "wet": "bone_barnacles",
+   "wet_depth": 5.0,
+   "deep": "drowned_bone",
+   "colony": [
+    "bb_glass_ear_s",
+    "bb_glass_ear",
+    "bb_glass_ear_l"
+   ],
+   "colony_slots": [
+    {
+     "glow": "glass_ear_amber"
+    },
+    {
+     "glow": "glass_ear_teal"
+    }
+   ],
+   "hang_share": 0.95,
+   "open_under": true
+  },
+  {
+   "year": 1,
+   "event": "area",
+   "name": "the Lane",
+   "kind": "stretch",
+   "along": {
+    "from": 1579,
+    "to": 94,
+    "left": [
+     -30,
+     30
+    ]
+   },
+   "cause": "the lane under the ribs, Bonebight's main street"
+  },
+  {
+   "year": 1,
+   "event": "area",
+   "name": "the Cutters' Gantry",
+   "kind": "stretch",
+   "along": {
+    "from": 94,
+    "to": 451,
+    "left": [
+     -30,
+     30
+    ]
+   },
+   "cause": "the cutters' trestle up round the west rib"
+  },
+  {
+   "year": 1,
+   "event": "area",
+   "name": "the Cutters' Bridge",
+   "kind": "stretch",
+   "along": {
+    "from": 451,
+    "to": 581,
+    "left": [
+     -30,
+     30
+    ]
+   },
+   "cause": "the bridge across the lane to the east rib"
+  },
+  {
+   "year": 1,
+   "event": "area",
+   "name": "the Harbour Road",
+   "kind": "stretch",
+   "along": {
+    "from": 758,
+    "to": 894,
+    "left": [
+     -30,
+     30
+    ]
+   },
+   "cause": "the road down off the ribs to the bight"
+  },
+  {
+   "year": 1,
+   "event": "area",
+   "name": "the Bone Quay",
+   "kind": "stretch",
+   "along": {
+    "from": 894,
+    "to": 956,
+    "left": [
+     -30,
+     30
+    ]
+   },
+   "cause": "the quay of cut bone in the bight"
+  },
+  {
+   "year": 1,
+   "event": "area",
+   "name": "the Pier",
+   "kind": "stretch",
+   "along": {
+    "from": 956,
+    "to": 1154,
+    "left": [
+     -30,
+     30
+    ]
+   },
+   "cause": "the plank pier"
+  },
+  {
+   "year": 1,
+   "event": "area",
+   "name": "the Pens",
+   "kind": "stretch",
+   "along": {
+    "from": 1154,
+    "to": 1286,
+    "left": [
+     -30,
+     30
+    ]
+   },
+   "cause": "the shore past the oyster and drift-bell pens"
+  },
+  {
+   "year": 1,
+   "event": "area",
+   "name": "Vila Azul",
+   "kind": "stretch",
+   "along": {
+    "from": 1286,
+    "to": 1435,
+    "left": [
+     -30,
+     30
+    ]
+   },
+   "cause": "the Azoreans' tiled town on the point"
+  },
+  {
+   "year": 1,
+   "event": "area",
+   "name": "the Coast Road",
+   "kind": "stretch",
+   "along": {
+    "from": 1435,
+    "to": 1579,
+    "left": [
+     -30,
+     30
+    ]
+   },
+   "cause": "the coast road north to Bonebight"
+  },
+  {
+   "year": 1788,
+   "event": "earthwork",
+   "cause": "the quay: a wall of cut titan-bone blocks along the inner shore of the bight, its top a broad landing three metres over high water",
+   "parts": [
+    {
+     "from": [
+      498,
+      318
+     ],
+     "to": [
+      501,
+      352
+     ],
+     "width": 5,
+     "top": 3.0
+    },
+    {
+     "from": [
+      501,
+      352
+     ],
+     "to": [
+      503,
+      386
+     ],
+     "width": 5,
+     "top": 3.0
+    }
+   ],
+   "slope": 0.4,
+   "mat": "bone_block",
+   "poi": "the bone quay"
+  },
+  {
+   "year": 1789,
+   "event": "earthwork",
+   "cause": "the breakwater: bone blocks heaped out from the north point of the bight to break the swell",
+   "parts": [
+    {
+     "from": [
+      506,
+      312
+     ],
+     "to": [
+      540,
+      322
+     ],
+     "width": 6,
+     "top": 3.4
+    },
+    {
+     "from": [
+      540,
+      322
+     ],
+     "to": [
+      566,
+      346
+     ],
+     "width": 6,
+     "top": 3.4
+    }
+   ],
+   "slope": 0.8,
+   "mat": "bone_block",
+   "poi": "the breakwater"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "fish_house",
+   "at": [
+    516,
+    338
+   ],
+   "bearing": 0,
+   "cause": "the fish house on piles over the bight, off the quay"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "net_shed",
+   "at": [
+    510,
+    367
+   ],
+   "bearing": 0,
+   "cause": "a net shed on the landing at the pier's root"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "bb_bone_shed",
+   "at": [
+    458,
+    342
+   ],
+   "bearing": 90,
+   "cause": "the bone shed at the head of the quay, where the cut blocks wait for the boats"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "bb_bone_gantry",
+   "at": [
+    460,
+    366
+   ],
+   "bearing": 90,
+   "cause": "a timber gantry over the bone yard at the head of the quay, lifting the cut blocks down to the boats"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "bb_boat_shed",
+   "at": [
+    455,
+    392
+   ],
+   "bearing": 90,
+   "cause": "a boat shed on the bank above the quay, its doors to the water"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "bb_boat_shed",
+   "at": [
+    457,
+    440
+   ],
+   "bearing": 90,
+   "cause": "a boat shed on the bank above the pier"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "stockfish_rack",
+   "at": [
+    452,
+    418
+   ],
+   "bearing": 90,
+   "cause": "drying racks for fish and nets on the bank above the bight"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "stockfish_rack",
+   "at": [
+    456,
+    470
+   ],
+   "bearing": 90,
+   "cause": "fish racks above the shore"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "bb_tide_staff",
+   "at": [
+    503,
+    316
+   ],
+   "bearing": 90,
+   "cause": "the tide staff at the north end of the quay, read by the cutters before they load the boats"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "whaleboat",
+   "at": [
+    540,
+    422
+   ],
+   "bearing": 90,
+   "cause": "a boat tied up between the pier's arms"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "whaleboat",
+   "at": [
+    521,
+    414
+   ],
+   "bearing": 80,
+   "cause": "a boat at the pier"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "whaleboat",
+   "at": [
+    526,
+    430
+   ],
+   "bearing": 100,
+   "cause": "a boat at the pier"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "sloop",
+   "at": [
+    590,
+    378
+   ],
+   "bearing": 60,
+   "cause": "a fishing sloop at anchor in the bight"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "whaleboat",
+   "at": [
+    600,
+    410
+   ],
+   "bearing": 120,
+   "cause": "a boat on its mooring off the pier head"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "sloop",
+   "at": [
+    566,
+    362
+   ],
+   "bearing": 90,
+   "cause": "a sloop tied up along the outside of the pier's north arm"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "pinky",
+   "at": [
+    548,
+    474
+   ],
+   "bearing": 270,
+   "cause": "a pinky bought from the Gannet Harbor fleet, alongside the pier's south arm"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "whaleboat",
+   "at": [
+    592,
+    446
+   ],
+   "bearing": 60,
+   "cause": "a boat on its mooring off the pier head"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "bb_pen",
+   "at": [
+    523,
+    490
+   ],
+   "bearing": 90,
+   "cause": "oyster racks and drift-bell pens in the lee of the bight"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "bb_pen",
+   "at": [
+    525,
+    520
+   ],
+   "bearing": 90,
+   "cause": "more pens along the shore"
+  },
+  {
+   "year": 1791,
+   "event": "place",
+   "structure": "bb_pen",
+   "at": [
+    523,
+    551
+   ],
+   "bearing": 100,
+   "cause": "the last pens, toward the point"
+  },
+  {
+   "year": 1795,
+   "event": "town",
+   "name": "bonebight",
+   "cause": "BONEBIGHT: the bone-cutters' camp in the shelter of the ribcage, grown into a town of cedar shingle down the lane between the rib rows: houses, bone yards and sheds, the cutters' hall at the head of the lane",
+   "at": [
+    292,
+    205
+   ],
+   "radius": 220,
+   "core": "maze",
+   "core_frac": 0.5,
+   "districts": [
+    "maze",
+    "village",
+    "maze",
+    "maze"
+   ],
+   "gates": [
+    [
+     300,
+     132
+    ],
+    [
+     262,
+     262
+    ]
+   ],
+   "gaps": 0.8,
+   "gradient": false,
+   "squares": 0,
+   "churches": 0,
+   "parks": 0,
+   "jetties": false,
+   "waterfront": 0,
+   "fields": 0,
+   "market": true,
+   "footprints": false,
+   "wall": false,
+   "_generated_by": "tools/course/bonebight_world.py (bounds)",
+   "bounds": [
+    [
+     215.0,
+     135.5
+    ],
+    [
+     394.5,
+     135.0
+    ],
+    [
+     395.0,
+     253.5
+    ],
+    [
+     373.5,
+     254.0
+    ],
+    [
+     376.0,
+     246.5
+    ],
+    [
+     376.0,
+     237.5
+    ],
+    [
+     372.0,
+     228.5
+    ],
+    [
+     362.5,
+     220.0
+    ],
+    [
+     347.5,
+     218.0
+    ],
+    [
+     338.5,
+     222.0
+    ],
+    [
+     332.0,
+     228.5
+    ],
+    [
+     328.0,
+     237.5
+    ],
+    [
+     330.0,
+     252.5
+    ],
+    [
+     337.5,
+     262.0
+    ],
+    [
+     263.5,
+     261.0
+    ],
+    [
+     270.0,
+     252.5
+    ],
+    [
+     272.0,
+     246.5
+    ],
+    [
+     270.0,
+     231.5
+    ],
+    [
+     258.5,
+     220.0
+    ],
+    [
+     243.5,
+     218.0
+    ],
+    [
+     234.5,
+     222.0
+    ],
+    [
+     228.0,
+     228.5
+    ],
+    [
+     224.0,
+     237.5
+    ],
+    [
+     226.0,
+     252.5
+    ],
+    [
+     234.0,
+     261.5
+    ],
+    [
+     215.5,
+     262.0
+    ],
+    [
+     215.0,
+     135.5
+    ]
+   ],
+   "kit": "bonebight",
+   "region": "bonebight",
+   "houses": [
+    "bb_shingle_house",
+    "bb_shingle_cottage"
+   ],
+   "infill": 60,
+   "landmarks": [
+    {
+     "structure": "bb_cutters_hall",
+     "near": "market",
+     "poi": "the cutters' hall"
+    },
+    {
+     "structure": "bb_vertebra_well",
+     "near": "market",
+     "poi": "the vertebra well"
+    },
+    {
+     "structure": "bb_bone_shed",
+     "near": "anywhere",
+     "poi": "the bone yards"
+    },
+    {
+     "structure": "bb_bone_shed",
+     "near": "edge"
+    },
+    {
+     "structure": "bb_crystal_hut",
+     "near": "anywhere"
+    },
+    {
+     "structure": "bb_bone_shed",
+     "near": "edge"
+    }
+   ]
+  },
+  {
+   "year": 1796,
+   "event": "earthwork",
+   "_generated_by": "tools/course/bonebight_world.py, from ground.bin",
+   "cause": "the cutters' bank: sand and bone rubble heaped round the west rib's root to carry the foot of the gantry",
+   "parts": [
+    {
+     "from": [
+      247.5,
+      260.5
+     ],
+     "to": [
+      247.5,
+      260.5
+     ],
+     "width": 2.5,
+     "top": 5.93
+    },
+    {
+     "from": [
+      247.5,
+      261.5
+     ],
+     "to": [
+      247.5,
+      261.5
+     ],
+     "width": 2.5,
+     "top": 5.99
+    },
+    {
+     "from": [
+      247.5,
+      262.5
+     ],
+     "to": [
+      247.5,
+      262.5
+     ],
+     "width": 2.5,
+     "top": 6.03
+    },
+    {
+     "from": [
+      247.5,
+      263.5
+     ],
+     "to": [
+      247.5,
+      263.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      247.5,
+      264.5
+     ],
+     "to": [
+      247.5,
+      264.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      247.5,
+      265.5
+     ],
+     "to": [
+      247.5,
+      265.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      247.5,
+      266.5
+     ],
+     "to": [
+      247.5,
+      266.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      247.5,
+      267.5
+     ],
+     "to": [
+      247.5,
+      267.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      247.5,
+      268.5
+     ],
+     "to": [
+      247.5,
+      268.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      247.5,
+      269.5
+     ],
+     "to": [
+      247.5,
+      269.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      234.5,
+      270.5
+     ],
+     "to": [
+      234.5,
+      270.5
+     ],
+     "width": 2.5,
+     "top": 5.93
+    },
+    {
+     "from": [
+      247.5,
+      270.5
+     ],
+     "to": [
+      247.5,
+      270.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      234.5,
+      271.5
+     ],
+     "to": [
+      234.5,
+      271.5
+     ],
+     "width": 2.5,
+     "top": 5.96
+    },
+    {
+     "from": [
+      247.5,
+      271.5
+     ],
+     "to": [
+      247.5,
+      271.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      234.5,
+      272.5
+     ],
+     "to": [
+      234.5,
+      272.5
+     ],
+     "width": 2.5,
+     "top": 5.98
+    },
+    {
+     "from": [
+      247.5,
+      272.5
+     ],
+     "to": [
+      247.5,
+      272.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      234.5,
+      273.5
+     ],
+     "to": [
+      234.5,
+      273.5
+     ],
+     "width": 2.5,
+     "top": 5.99
+    },
+    {
+     "from": [
+      247.5,
+      273.5
+     ],
+     "to": [
+      247.5,
+      273.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      234.5,
+      274.5
+     ],
+     "to": [
+      234.5,
+      274.5
+     ],
+     "width": 2.5,
+     "top": 6.0
+    },
+    {
+     "from": [
+      247.5,
+      274.5
+     ],
+     "to": [
+      247.5,
+      274.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      234.5,
+      275.5
+     ],
+     "to": [
+      234.5,
+      275.5
+     ],
+     "width": 2.5,
+     "top": 6.01
+    },
+    {
+     "from": [
+      247.5,
+      275.5
+     ],
+     "to": [
+      247.5,
+      275.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      234.5,
+      276.5
+     ],
+     "to": [
+      234.5,
+      276.5
+     ],
+     "width": 2.5,
+     "top": 6.01
+    },
+    {
+     "from": [
+      247.5,
+      276.5
+     ],
+     "to": [
+      247.5,
+      276.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      234.5,
+      277.5
+     ],
+     "to": [
+      234.5,
+      277.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      235.5,
+      277.5
+     ],
+     "to": [
+      235.5,
+      277.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      247.5,
+      277.5
+     ],
+     "to": [
+      247.5,
+      277.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      235.5,
+      278.5
+     ],
+     "to": [
+      235.5,
+      278.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      236.5,
+      278.5
+     ],
+     "to": [
+      236.5,
+      278.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      237.5,
+      278.5
+     ],
+     "to": [
+      237.5,
+      278.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      238.5,
+      278.5
+     ],
+     "to": [
+      238.5,
+      278.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      239.5,
+      278.5
+     ],
+     "to": [
+      239.5,
+      278.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      240.5,
+      278.5
+     ],
+     "to": [
+      240.5,
+      278.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      241.5,
+      278.5
+     ],
+     "to": [
+      241.5,
+      278.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      247.5,
+      278.5
+     ],
+     "to": [
+      247.5,
+      278.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      231.5,
+      279.5
+     ],
+     "to": [
+      231.5,
+      279.5
+     ],
+     "width": 2.5,
+     "top": 5.96
+    },
+    {
+     "from": [
+      232.5,
+      279.5
+     ],
+     "to": [
+      232.5,
+      279.5
+     ],
+     "width": 2.5,
+     "top": 6.01
+    },
+    {
+     "from": [
+      241.5,
+      279.5
+     ],
+     "to": [
+      241.5,
+      279.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      242.5,
+      279.5
+     ],
+     "to": [
+      242.5,
+      279.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      243.5,
+      279.5
+     ],
+     "to": [
+      243.5,
+      279.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      244.5,
+      279.5
+     ],
+     "to": [
+      244.5,
+      279.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      245.5,
+      279.5
+     ],
+     "to": [
+      245.5,
+      279.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      247.5,
+      279.5
+     ],
+     "to": [
+      247.5,
+      279.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      232.5,
+      280.5
+     ],
+     "to": [
+      232.5,
+      280.5
+     ],
+     "width": 2.5,
+     "top": 6.01
+    },
+    {
+     "from": [
+      245.5,
+      280.5
+     ],
+     "to": [
+      245.5,
+      280.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      246.5,
+      280.5
+     ],
+     "to": [
+      246.5,
+      280.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      247.5,
+      280.5
+     ],
+     "to": [
+      247.5,
+      280.5
+     ],
+     "width": 2.5,
+     "top": 6.04
+    },
+    {
+     "from": [
+      232.5,
+      281.5
+     ],
+     "to": [
+      232.5,
+      281.5
+     ],
+     "width": 2.5,
+     "top": 6.01
+    },
+    {
+     "from": [
+      232.5,
+      282.5
+     ],
+     "to": [
+      232.5,
+      282.5
+     ],
+     "width": 2.5,
+     "top": 6.0
+    },
+    {
+     "from": [
+      232.5,
+      283.5
+     ],
+     "to": [
+      232.5,
+      283.5
+     ],
+     "width": 2.5,
+     "top": 5.99
+    },
+    {
+     "from": [
+      232.5,
+      284.5
+     ],
+     "to": [
+      232.5,
+      284.5
+     ],
+     "width": 2.5,
+     "top": 5.98
+    },
+    {
+     "from": [
+      232.5,
+      285.5
+     ],
+     "to": [
+      232.5,
+      285.5
+     ],
+     "width": 2.5,
+     "top": 5.95
+    },
+    {
+     "from": [
+      232.5,
+      286.5
+     ],
+     "to": [
+      232.5,
+      286.5
+     ],
+     "width": 2.5,
+     "top": 5.93
+    }
+   ],
+   "slope": 1.2
+  },
+  {
+   "year": 1812,
+   "event": "town",
+   "name": "cutters_row",
+   "cause": "the Lane: Bonebight's high street, packed with the cutters' houses on both sides down between the rib rows from the cutters' bridge to the coast road, the gaps between them where the rib roots come down",
+   "at": [
+    300,
+    430
+   ],
+   "radius": 130,
+   "core": "village",
+   "core_frac": 0.0,
+   "districts": [
+    "village"
+   ],
+   "streets": [
+    {
+     "line": [
+      [
+       300.64,
+       536.0
+      ],
+      [
+       300.52,
+       532.0
+      ],
+      [
+       300.42,
+       528.0
+      ],
+      [
+       300.33,
+       524.0
+      ],
+      [
+       300.26,
+       520.01
+      ],
+      [
+       300.2,
+       516.01
+      ],
+      [
+       300.14,
+       512.01
+      ],
+      [
+       300.09,
+       508.01
+      ],
+      [
+       300.05,
+       504.01
+      ],
+      [
+       300.0,
+       500.01
+      ],
+      [
+       299.96,
+       496.01
+      ],
+      [
+       299.94,
+       492.01
+      ],
+      [
+       299.93,
+       488.0
+      ],
+      [
+       299.93,
+       484.0
+      ],
+      [
+       299.94,
+       480.0
+      ],
+      [
+       299.95,
+       476.0
+      ],
+      [
+       299.97,
+       472.0
+      ],
+      [
+       299.98,
+       468.0
+      ],
+      [
+       300.0,
+       464.0
+      ],
+      [
+       300.0,
+       460.0
+      ],
+      [
+       300.0,
+       456.0
+      ],
+      [
+       300.0,
+       452.0
+      ],
+      [
+       300.0,
+       448.0
+      ],
+      [
+       300.0,
+       444.0
+      ],
+      [
+       300.0,
+       440.0
+      ],
+      [
+       300.0,
+       436.0
+      ],
+      [
+       300.0,
+       432.0
+      ],
+      [
+       300.0,
+       428.0
+      ],
+      [
+       300.0,
+       424.0
+      ],
+      [
+       300.0,
+       420.0
+      ],
+      [
+       300.0,
+       416.0
+      ],
+      [
+       300.0,
+       412.0
+      ],
+      [
+       300.0,
+       408.0
+      ],
+      [
+       300.0,
+       404.0
+      ],
+      [
+       300.0,
+       400.0
+      ],
+      [
+       300.0,
+       396.0
+      ],
+      [
+       300.0,
+       392.0
+      ],
+      [
+       300.0,
+       388.0
+      ],
+      [
+       300.0,
+       384.0
+      ],
+      [
+       300.0,
+       380.0
+      ],
+      [
+       300.0,
+       376.0
+      ],
+      [
+       300.0,
+       372.0
+      ],
+      [
+       300.0,
+       368.0
+      ],
+      [
+       300.0,
+       364.0
+      ],
+      [
+       300.0,
+       360.0
+      ],
+      [
+       300.0,
+       356.0
+      ],
+      [
+       300.0,
+       352.0
+      ],
+      [
+       300.0,
+       347.99
+      ],
+      [
+       300.0,
+       343.99
+      ],
+      [
+       300.0,
+       339.99
+      ],
+      [
+       300.0,
+       335.99
+      ],
+      [
+       300.0,
+       331.99
+      ],
+      [
+       300.0,
+       327.99
+      ],
+      [
+       300.0,
+       323.99
+      ],
+      [
+       300.01,
+       319.99
+      ],
+      [
+       300.08,
+       315.99
+      ],
+      [
+       299.97,
+       312.0
+      ]
+     ],
+     "width": 26.4
+    }
+   ],
+   "gates": [],
+   "paths": true,
+   "gaps": 0.4,
+   "gradient": false,
+   "squares": 0,
+   "churches": 0,
+   "parks": 0,
+   "jetties": false,
+   "waterfront": 0,
+   "fields": 0,
+   "market": false,
+   "footprints": true,
+   "wall": false,
+   "_generated_by": "tools/course/bonebight_world.py (bounds)",
+   "bounds": [
+    [
+     325.0,
+     318.5
+    ],
+    [
+     327.0,
+     318.5
+    ],
+    [
+     331.0,
+     329.5
+    ],
+    [
+     340.0,
+     340.5
+    ],
+    [
+     340.0,
+     349.5
+    ],
+    [
+     332.0,
+     356.5
+    ],
+    [
+     328.0,
+     365.5
+    ],
+    [
+     330.0,
+     380.5
+    ],
+    [
+     340.0,
+     390.5
+    ],
+    [
+     340.0,
+     413.5
+    ],
+    [
+     332.0,
+     420.5
+    ],
+    [
+     328.0,
+     429.5
+    ],
+    [
+     330.0,
+     444.5
+    ],
+    [
+     340.0,
+     454.5
+    ],
+    [
+     340.0,
+     477.5
+    ],
+    [
+     332.0,
+     484.5
+    ],
+    [
+     328.0,
+     493.5
+    ],
+    [
+     330.0,
+     508.5
+    ],
+    [
+     340.0,
+     518.5
+    ],
+    [
+     340.0,
+     555.5
+    ],
+    [
+     321.5,
+     556.0
+    ],
+    [
+     320.0,
+     541.5
+    ],
+    [
+     315.0,
+     528.5
+    ],
+    [
+     305.5,
+     521.0
+    ],
+    [
+     295.5,
+     521.0
+    ],
+    [
+     291.5,
+     523.0
+    ],
+    [
+     285.0,
+     531.5
+    ],
+    [
+     282.0,
+     542.5
+    ],
+    [
+     283.0,
+     555.5
+    ],
+    [
+     262.5,
+     556.0
+    ],
+    [
+     262.0,
+     517.5
+    ],
+    [
+     270.0,
+     508.5
+    ],
+    [
+     272.0,
+     493.5
+    ],
+    [
+     270.0,
+     487.5
+    ],
+    [
+     262.0,
+     478.5
+    ],
+    [
+     262.0,
+     453.5
+    ],
+    [
+     270.0,
+     444.5
+    ],
+    [
+     272.0,
+     429.5
+    ],
+    [
+     270.0,
+     423.5
+    ],
+    [
+     262.0,
+     414.5
+    ],
+    [
+     262.0,
+     389.5
+    ],
+    [
+     270.0,
+     380.5
+    ],
+    [
+     272.0,
+     365.5
+    ],
+    [
+     270.0,
+     359.5
+    ],
+    [
+     262.0,
+     350.5
+    ],
+    [
+     262.0,
+     344.5
+    ],
+    [
+     325.0,
+     318.5
+    ]
+   ],
+   "kit": "bonebight",
+   "region": "bonebight",
+   "houses": [
+    "bb_shingle_house",
+    "bb_shingle_cottage"
+   ],
+   "infill": 30,
+   "landmarks": []
+  },
+  {
+   "year": 1830,
+   "event": "town",
+   "name": "bonebight_harbourside",
+   "cause": "Bonebight outgrown the lane: cedar-shingle houses, bone yards and boat sheds spilling out of the ribcage east, round the ribs' feet and down toward the harbour",
+   "at": [
+    392,
+    452
+   ],
+   "radius": 120,
+   "core": "maze",
+   "core_frac": 0.45,
+   "districts": [
+    "maze",
+    "village",
+    "maze"
+   ],
+   "gates": [
+    [
+     380,
+     540
+    ],
+    [
+     420,
+     380
+    ],
+    [
+     430,
+     520
+    ]
+   ],
+   "gaps": 0.5,
+   "gradient": false,
+   "squares": 0,
+   "churches": 0,
+   "parks": 0,
+   "jetties": false,
+   "waterfront": 0,
+   "fields": 0,
+   "market": true,
+   "footprints": false,
+   "wall": false,
+   "_generated_by": "tools/course/bonebight_world.py (bounds)",
+   "bounds": [
+    [
+     420.0,
+     296.5
+    ],
+    [
+     437.5,
+     297.0
+    ],
+    [
+     446.0,
+     303.5
+    ],
+    [
+     446.0,
+     483.5
+    ],
+    [
+     450.0,
+     584.5
+    ],
+    [
+     370.5,
+     585.0
+    ],
+    [
+     370.0,
+     513.5
+    ],
+    [
+     376.0,
+     502.5
+    ],
+    [
+     376.0,
+     493.5
+    ],
+    [
+     370.0,
+     482.5
+    ],
+    [
+     370.0,
+     449.5
+    ],
+    [
+     376.0,
+     438.5
+    ],
+    [
+     376.0,
+     429.5
+    ],
+    [
+     370.0,
+     418.5
+    ],
+    [
+     370.0,
+     385.5
+    ],
+    [
+     376.0,
+     374.5
+    ],
+    [
+     376.0,
+     365.5
+    ],
+    [
+     370.0,
+     354.5
+    ],
+    [
+     389.5,
+     351.0
+    ],
+    [
+     399.5,
+     346.0
+    ],
+    [
+     411.0,
+     335.5
+    ],
+    [
+     420.0,
+     317.5
+    ],
+    [
+     420.0,
+     296.5
+    ]
+   ],
+   "kit": "bonebight",
+   "region": "bonebight",
+   "houses": [
+    "bb_shingle_house",
+    "bb_shingle_cottage",
+    "bb_shingle_house"
+   ],
+   "infill": 90,
+   "paths": true,
+   "landmarks": [
+    {
+     "structure": "bb_bone_shed",
+     "near": "market",
+     "poi": "the harbourside bone yard"
+    },
+    {
+     "structure": "bb_boat_shed",
+     "near": "edge",
+     "poi": "the boat sheds"
+    },
+    {
+     "structure": "bb_boat_shed",
+     "near": "edge"
+    },
+    {
+     "structure": "bb_bone_shed",
+     "near": "anywhere"
+    },
+    {
+     "structure": "bb_bone_kiln",
+     "near": "edge",
+     "poi": "the bone kiln"
+    }
+   ]
+  },
+  {
+   "year": 1832,
+   "event": "ribbon",
+   "path": [
+    [
+     500,
+     505
+    ],
+    [
+     512,
+     505
+    ],
+    [
+     520,
+     512
+    ]
+   ],
+   "kit": "oyster_walk",
+   "height": 1.4,
+   "cause": "the plank catwalk from the beach out to the pens"
+  },
+  {
+   "year": 1832,
+   "event": "ribbon",
+   "path": [
+    [
+     500,
+     536
+    ],
+    [
+     514,
+     536
+    ]
+   ],
+   "kit": "oyster_walk",
+   "height": 1.4,
+   "cause": "a catwalk out to the southern pens"
+  },
+  {
+   "year": 1866,
+   "event": "town",
+   "name": "vila_azul",
+   "cause": "VILA AZUL: the Azorean families' town on the point, packed tight along its lanes, white walls covered in glazed tile, and the towers each family put up to outdo the last",
+   "at": [
+    400,
+    672
+   ],
+   "radius": 90,
+   "core": "maze",
+   "core_frac": 0.7,
+   "districts": [
+    "maze"
+   ],
+   "streets": [
+    {
+     "line": [
+      [
+       454.45,
+       602.14
+      ],
+      [
+       451.45,
+       604.79
+      ],
+      [
+       448.35,
+       607.32
+      ],
+      [
+       445.16,
+       609.73
+      ],
+      [
+       441.88,
+       612.02
+      ],
+      [
+       438.53,
+       614.2
+      ],
+      [
+       435.1,
+       616.26
+      ],
+      [
+       431.59,
+       618.19
+      ],
+      [
+       428.02,
+       619.99
+      ],
+      [
+       424.37,
+       621.61
+      ],
+      [
+       420.63,
+       623.05
+      ],
+      [
+       416.84,
+       624.33
+      ],
+      [
+       413.02,
+       625.5
+      ],
+      [
+       409.17,
+       626.59
+      ],
+      [
+       405.31,
+       627.65
+      ],
+      [
+       401.44,
+       628.67
+      ],
+      [
+       397.56,
+       629.61
+      ],
+      [
+       393.65,
+       630.47
+      ],
+      [
+       389.73,
+       631.26
+      ],
+      [
+       385.8,
+       632.0
+      ],
+      [
+       381.85,
+       632.69
+      ],
+      [
+       377.91,
+       633.36
+      ],
+      [
+       373.98,
+       634.1
+      ],
+      [
+       370.05,
+       634.82
+      ],
+      [
+       366.1,
+       635.46
+      ],
+      [
+       362.12,
+       635.91
+      ],
+      [
+       358.13,
+       636.07
+      ],
+      [
+       354.13,
+       635.85
+      ],
+      [
+       350.17,
+       635.35
+      ],
+      [
+       346.24,
+       634.59
+      ],
+      [
+       342.38,
+       633.54
+      ],
+      [
+       338.61,
+       632.19
+      ]
+     ],
+     "width": 19.4
+    }
+   ],
+   "gates": [],
+   "gaps": 0.6,
+   "gradient": false,
+   "squares": 0,
+   "churches": 0,
+   "parks": 0,
+   "jetties": false,
+   "waterfront": 1,
+   "fields": 0,
+   "market": true,
+   "footprints": true,
+   "wall": false,
+   "_generated_by": "tools/course/bonebight_world.py (bounds)",
+   "bounds": [
+    [
+     373.0,
+     584.5
+    ],
+    [
+     382.5,
+     584.0
+    ],
+    [
+     432.5,
+     592.0
+    ],
+    [
+     442.0,
+     599.5
+    ],
+    [
+     443.0,
+     606.5
+    ],
+    [
+     448.5,
+     613.0
+    ],
+    [
+     458.5,
+     614.0
+    ],
+    [
+     461.0,
+     616.5
+    ],
+    [
+     488.0,
+     649.5
+    ],
+    [
+     483.5,
+     700.0
+    ],
+    [
+     441.5,
+     712.0
+    ],
+    [
+     330.5,
+     712.0
+    ],
+    [
+     329.0,
+     710.5
+    ],
+    [
+     312.0,
+     660.5
+    ],
+    [
+     315.0,
+     642.5
+    ],
+    [
+     317.5,
+     641.0
+    ],
+    [
+     328.5,
+     647.0
+    ],
+    [
+     339.5,
+     647.0
+    ],
+    [
+     349.0,
+     639.5
+    ],
+    [
+     351.0,
+     635.5
+    ],
+    [
+     351.0,
+     624.5
+    ],
+    [
+     349.0,
+     620.5
+    ],
+    [
+     331.0,
+     603.5
+    ],
+    [
+     326.0,
+     594.5
+    ],
+    [
+     326.0,
+     588.5
+    ],
+    [
+     373.0,
+     584.5
+    ]
+   ],
+   "kit": "vila_azul",
+   "region": "vila_azul",
+   "houses": [
+    "va_house"
+   ],
+   "infill": 60,
+   "paths": true,
+   "landmarks": [
+    {
+     "structure": "va_church",
+     "near": "market",
+     "poi": "the church of Vila Azul"
+    },
+    {
+     "structure": "va_market",
+     "near": "edge",
+     "poi": "the fish market"
+    },
+    {
+     "structure": "va_tower_stepped",
+     "near": "high",
+     "poi": "the tallest tower"
+    },
+    {
+     "structure": "va_tower_tall",
+     "near": "anywhere"
+    },
+    {
+     "structure": "va_tower_clock",
+     "near": "square",
+     "poi": "the clock tower"
+    },
+    {
+     "structure": "va_tower",
+     "near": "anywhere"
+    },
+    {
+     "structure": "va_tower_slim",
+     "near": "anywhere"
+    },
+    {
+     "structure": "va_tower_twin",
+     "near": "anywhere"
+    },
+    {
+     "structure": "va_tower_squat",
+     "near": "edge"
+    },
+    {
+     "structure": "va_tower",
+     "near": "edge"
+    },
+    {
+     "structure": "va_tower_slim",
+     "near": "high"
+    },
+    {
+     "structure": "lamp_post",
+     "near": "market"
+    },
+    {
+     "structure": "lamp_post",
+     "near": "square"
+    },
+    {
+     "structure": "lamp_post",
+     "near": "anywhere"
+    },
+    {
+     "structure": "lamp_post",
+     "near": "anywhere"
+    }
+   ]
+  },
+  {
+   "year": 1870,
+   "event": "place",
+   "structure": "va_windmill",
+   "at": [
+    462,
+    686
+   ],
+   "bearing": 120,
+   "poi": "the windmill",
+   "age": 8,
+   "cause": "the windmill on the point: a white stone tower mill with triangular canvas sails, where the town's grain is ground"
+  },
+  {
+   "year": 1881,
+   "event": "place",
+   "structure": "va_ermida",
+   "at": {
+    "along": 1497,
+    "left": 21
+   },
+   "poi": "the ermida",
+   "cause": "the ermida: a small white wayside chapel the Azoreans built on the coast road, where travellers stop"
+  },
+  {
+   "year": 1900,
+   "event": "place",
+   "structure": "bb_vertebra",
+   "at": [
+    346.5,
+    610.5
+   ],
+   "bearing": 180,
+   "cause": "a titan vertebra weathered out of the dunes behind the coast road"
+  },
+  {
+   "year": 1900,
+   "event": "place",
+   "structure": "titan_tooth",
+   "at": [
+    281.4,
+    591.1
+   ],
+   "bearing": 90,
+   "cause": "a tooth from the titan's jaw, rolled up the shore by some storm and left standing in the dune"
+  },
+  {
+   "year": 1900,
+   "event": "place",
+   "structure": "drift_pile",
+   "at": [
+    345.0,
+    658.8
+   ],
+   "bearing": 0,
+   "cause": "driftwood piled where a storm left it at the foot of the dunes"
+  },
+  {
+   "year": 1900,
+   "event": "place",
+   "structure": "bb_drift_giant",
+   "at": [
+    388.5,
+    252.9
+   ],
+   "bearing": 180,
+   "cause": "a storm-thrown cedar trunk across the dune north of the harbour road"
+  },
+  {
+   "year": 1900,
+   "event": "place",
+   "structure": "titan_tooth",
+   "at": [
+    428.1,
+    250.7
+   ],
+   "bearing": 180,
+   "cause": "a tooth from the titan's jaw on the dune above the harbour road"
+  },
+  {
+   "year": 1900,
+   "event": "place",
+   "structure": "bb_vertebra_b",
+   "at": [
+    471.6,
+    273.7
+   ],
+   "bearing": 180,
+   "cause": "a smaller vertebra tipped on its side in the sand"
+  },
+  {
+   "year": 1900,
+   "event": "place",
+   "structure": "bb_drift_wall",
+   "at": [
+    457.9,
+    495.1
+   ],
+   "bearing": 90,
+   "cause": "THE DRIFTWOOD: storm-thrown trunks heaped into a wall along the top of the shore"
+  },
+  {
+   "year": 1900,
+   "event": "place",
+   "structure": "bb_drift_giant",
+   "at": [
+    457.1,
+    533.4
+   ],
+   "bearing": 90,
+   "cause": "a cedar trunk the storms left along the shore"
+  },
+  {
+   "year": 1900,
+   "event": "place",
+   "structure": "drift_log",
+   "at": [
+    471.8,
+    439.1
+   ],
+   "bearing": 90,
+   "cause": "a storm-thrown spruce at the top of the beach"
+  },
+  {
+   "year": 1900,
+   "event": "place",
+   "structure": "bb_bone_kiln",
+   "at": [
+    405.8,
+    252.8
+   ],
+   "bearing": 180,
+   "cause": "the bone kiln, out on the dune edge clear of the town: offcuts of titan bone burned to ash and lime for the town's mortar"
+  },
+  {
+   "year": 1900,
+   "event": "place",
+   "structure": "bone_shard",
+   "at": [
+    372.7,
+    303.9
+   ],
+   "bearing": 0,
+   "cause": "a length of broken rib half sunk in the sand beside the harbour road"
+  },
+  {
+   "year": 1900,
+   "event": "place",
+   "structure": "bb_vertebra",
+   "at": [
+    372.4,
+    654.7
+   ],
+   "bearing": 0,
+   "cause": "a vertebra the storms left in the dunes west of Vila Azul"
+  },
+  {
+   "year": 1990,
+   "event": "kites",
+   "around": [
+    400,
+    668
+   ],
+   "radius": 40,
+   "count": 5,
+   "height": [
+    24,
+    55
+   ],
+   "size": [
+    1.6,
+    2.0
+   ],
+   "cause": "a kite or two flown from the tower tops whenever there is wind"
+  }
+ ]
+}

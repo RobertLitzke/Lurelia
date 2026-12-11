@@ -1,0 +1,13 @@
+{
+  "name": "glacier_trail",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Jokulgil's trail south: a trodden 1.6 m path that crosses the glacier ravine on a steel suspension footbridge (`cable_span`) strung between the rims wherever the land drops away.",
+  "ground": "grade",
+  "width": 1.6,
+  "mat": "path_dirt",
+  "shoulder": "path_dirt",
+  "margin": 1.5,
+  "span": "cable_span",
+  "tags": ["path"]
+}

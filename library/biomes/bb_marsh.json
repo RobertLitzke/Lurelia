@@ -3,6 +3,7 @@
   "version": 2,
   "introduced_by": "bonebight",
   "notes": "The Lessa's marsh on the north shore of the bay: reed and cattail on hummocks between tidal channels.",
+  "like": "kh_marsh",
   "rules": {"region": "rivmarsh", "elev": [-1.5, 3], "amphibious": true},
   "map_color": [110, 150, 90],
   "creatures": [
@@ -22,6 +23,5 @@
     {"creature": "raccoon", "count": 2},
     {"creature": "kingfisher", "count": 2},
     {"creature": "pteranodon", "count": 1, "spawn_chance": 0.00025}
-  ],
-  "like": "kh_marsh"
+  ]
 }

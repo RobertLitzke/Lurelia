@@ -1546,6 +1546,150 @@
    }
   },
   {
+   "year": -400,
+   "event": "place",
+   "cause": "the painted shelter in the kopje below the Ringstone: cattle, a hand and a row of ships in red ochre, by people who were gone before the present ones came",
+   "at": [
+    915,
+    1150
+   ],
+   "structure": "painted_shelter",
+   "bearing": 225,
+   "age": 400,
+   "poi": "the painted shelter"
+  },
+  {
+   "year": -500,
+   "event": "place",
+   "cause": "five upright slabs on the lake bench of the east kopje, each notched like a prow, set in a row by the old people",
+   "at": {
+    "from": "kopje_1",
+    "by": [
+     -45,
+     55
+    ]
+   },
+   "structure": "prow_stones",
+   "bearing": 225,
+   "age": 500,
+   "poi": "the prow stones"
+  },
+  {
+   "year": -30,
+   "event": "place",
+   "cause": "the Bee Tree, on the grass south of the Spread: pegs hammered up the trunk to a colony 13 m up, the ground bare from smoke fires",
+   "at": [
+    820,
+    1340
+   ],
+   "structure": "bee_baobab",
+   "bearing": 0,
+   "poi": "the Bee Tree"
+  },
+  {
+   "year": -35,
+   "event": "place",
+   "cause": "the Dry Bank thorn kraal above Longwater, a ring of cut thorn piled against lions with one gap for the herd",
+   "at": [
+    1360,
+    450
+   ],
+   "structure": "thorn_kraal",
+   "bearing": 90
+  },
+  {
+   "year": -30,
+   "event": "place",
+   "cause": "Barnacle Camp's net store, walled with planks and ribs off the broken ship it stands against",
+   "at": [
+    600,
+    1020
+   ],
+   "structure": "hull_net_store",
+   "bearing": 200
+  },
+  {
+   "year": -20,
+   "event": "place",
+   "cause": "a cradle of forked poles at Sedge's landing where the mokoros are lifted out of the crocodiles' reach",
+   "at": [
+    540,
+    908
+   ],
+   "structure": "mokoro_cradle",
+   "bearing": 200
+  },
+  {
+   "year": -25,
+   "event": "place",
+   "cause": "the flood watch: a perch on the trough rim from which the first brown water at the Narrows is seen coming",
+   "at": [
+    868,
+    478
+   ],
+   "structure": "flood_watch_perch",
+   "bearing": 45,
+   "poi": "the flood watch"
+  },
+  {
+   "year": -30,
+   "event": "place",
+   "cause": "salt raked off the edge of the flood where it dries back and heaped to drain before the cattle are brought",
+   "at": {
+    "from": "saltmere",
+    "by": [
+     18,
+     10
+    ]
+   },
+   "structure": "salt_heaps",
+   "bearing": 90
+  },
+  {
+   "year": -18,
+   "event": "place",
+   "cause": "a pole with a whitened skull and a rag, one of the marks that keep the salt road across the pan",
+   "at": [
+    356,
+    1240
+   ],
+   "structure": "salt_road_post",
+   "bearing": 0
+  },
+  {
+   "year": -18,
+   "event": "place",
+   "cause": "a pole with a whitened skull and a rag, one of the marks that keep the salt road across the pan",
+   "at": [
+    314,
+    1264
+   ],
+   "structure": "salt_road_post",
+   "bearing": 0
+  },
+  {
+   "year": -18,
+   "event": "place",
+   "cause": "a pole with a whitened skull and a rag, one of the marks that keep the salt road across the pan",
+   "at": [
+    272,
+    1289
+   ],
+   "structure": "salt_road_post",
+   "bearing": 0
+  },
+  {
+   "year": -15,
+   "event": "place",
+   "cause": "a post the elephants rub on, polished and caked with mud to the height of a bull's shoulder",
+   "at": [
+    700,
+    860
+   ],
+   "structure": "rubbing_post",
+   "bearing": 0
+  },
+  {
    "year": -60,
    "event": "fire",
    "cause": "a dry-season grass fire south of the Spread, run out by the afternoon wind; the bee-eaters followed it",

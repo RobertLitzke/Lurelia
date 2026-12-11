@@ -83,6 +83,25 @@ turns it back into air once the trees are in.
 `ground` is `grade` (cut and fill the land to the line), `deck` (a free-standing
 deck at `lift` m over whatever is below, for boardwalks and skywalks),
 `follow` (leave the land alone and sit members on it, for fences) or `none`.
+A graded kit with `steps` (metres) is a stair, with risers that high. Its
+line is not the 60 m smoothed grade a road takes: it follows the ground,
+smoothed over 6 m so the flights run even, and is held to at most 0.5 m over
+the ground at its middle and 0.25 m over the lower of its two edges, so
+across a steep hillside the whole tread is cut in and the uphill side stands
+as a wall. Where the ground climbs steeper than 45 degrees the line is cut
+deeper, never steeper and never flying, so a stair kit spans no gaps.
+Stretches climbing at least 0.3 m a metre (over 2 m each way, runs shorter
+than 3 m merged into their neighbours) are flights: `ribbon::draw` builds
+their treads as voxels in the kit's `deck` material, level across the line,
+solid down through the ground under them and through any air below to
+whatever is solid, and clears 2.5 m of headroom above, which notches the
+flight into a cliff the height field doesn't describe. Gentler stretches
+stay a graded path. Where two flights of a switchback meet, each column
+belongs to the nearest, and the wall between them is the upper flight's fill.
+Give the treads a `deck` of a stone the mesher doesn't smooth: a `smooth`
+surface such as path dirt rounds the risers back into a ramp. `footpath`
+(0.25 m, fieldstone treads) and Jokulgil's `carved_steps` (0.5 m) are stair
+kits; `stone_steps` is the `stairs` event's default.
 
 `braces` are struts repeated along the line on a slant across it, each from
 one [across, up] point to another (up measured from the deck surface): a
@@ -99,6 +118,7 @@ so a fence's posts stay evenly spaced across a corner.
 |---|---|
 | `ribbon` | one polyline, one kit — a fence line, a skywalk, a guardrail |
 | `route` | A\* from one place to another with a kit; builds spans where it must |
+| `stairs` | a `route` for a stair kit (default `stone_steps`) at grade 0.9: climbs straight where it can, switches back where the ground is steeper, each corner a level landing; sits on gentle ground and is cut into steep ground |
 | `network` | named nodes and links, routed together, junctions resolved |
 | `village` | a layout (grid, radial, organic, linear) as a network, with buildings on its frontages and footpaths to their doors |
 | `town` | a whole town grown from its roads in: districts in their own styles, closed blocks, squares, quays, fields (docs/TOWNS.md) |

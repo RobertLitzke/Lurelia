@@ -1,0 +1,60 @@
+{
+  "name": "spruce_saw_trestle",
+  "version": 1,
+  "introduced_by": "ribshore",
+  "notes": "A woodcutter's saw shelter, 11 x 4.5 m on four 3 m posts under a shingled gable, with an eight-metre spruce log lying along local X, lifted on two trestles and cut half through lengthways by a two-man pit saw, and a stack of planks on stickers at one end. It is open on every side, faces local -Z along its long edge, and levels the ground.",
+  "size": [44, 23, 22],
+  "anchor": [22, 0, 11],
+  "foundation": 2,
+  "tags": ["ribshore", "house"],
+  "slots": {
+    "timber": "timber_frame",
+    "roof": "shingle_moss",
+    "bark": "grey_brown_bark",
+    "plank": "maple_planks",
+    "iron": "rust_iron",
+    "duff": "pine_duff"
+  },
+  "ops": [
+    {"op": "box", "from": [1, 0, 2], "to": [43, 1, 20], "mat": "duff", "part": "floor"},
+    {"op": "box", "from": [2, 0, 4], "to": [4, 12, 6], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [40, 0, 4], "to": [42, 12, 6], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [2, 0, 16], "to": [4, 12, 18], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [40, 0, 16], "to": [42, 12, 18], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [2, 12, 4], "to": [42, 13, 6], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [2, 12, 16], "to": [42, 13, 18], "mat": "timber", "part": "timber"},
+    {"op": "gable", "from": [0, 13, 2], "to": [44, 13, 20], "axis": "x", "rise": 1, "mat": "roof", "part": "roof"},
+    {
+      "op": "repeat",
+      "count": 2,
+      "step": [16, 0, 0],
+      "ops": [
+        {"op": "segment", "points": [[14, 0, 8], [14, 7, 10.5]], "radius": 1, "mat": "timber", "part": "timber"},
+        {"op": "segment", "points": [[14, 0, 14], [14, 7, 11.5]], "radius": 1, "mat": "timber", "part": "timber"},
+        {"op": "box", "from": [13, 7, 9], "to": [16, 8, 13], "mat": "timber", "part": "timber"}
+      ]
+    },
+    {
+      "op": "log",
+      "base": [6, 10, 11],
+      "radius": 2.5,
+      "length": 32,
+      "axis": "x",
+      "yaw": 0,
+      "mat": "bark",
+      "part": "timber"
+    },
+    {"op": "box", "from": [7, 7, 11], "to": [25, 13, 12], "mat": "air"},
+    {"op": "box", "from": [26, 6, 11], "to": [28, 13, 12], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [26, 13, 10], "to": [28, 14, 13], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [34, 1, 6], "to": [42, 2, 11], "mat": "plank", "part": "wall"},
+    {"op": "box", "from": [35, 2, 6], "to": [36, 3, 11], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [40, 2, 6], "to": [41, 3, 11], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [34, 3, 6], "to": [42, 4, 11], "mat": "plank", "part": "wall"},
+    {"op": "box", "from": [35, 4, 6], "to": [36, 5, 11], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [40, 4, 6], "to": [41, 5, 11], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [34, 5, 6], "to": [42, 6, 11], "mat": "plank", "part": "wall"},
+    {"op": "box", "from": [30, 1, 13], "to": [33, 3, 16], "mat": "bark", "part": "timber"},
+    {"op": "box", "from": [12, 0, 15], "to": [20, 2, 18], "mat": "duff", "part": "floor"}
+  ]
+}

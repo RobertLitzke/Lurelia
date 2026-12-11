@@ -1,0 +1,51 @@
+{
+  "name": "powder_magazine",
+  "version": 1,
+  "introduced_by": "redrock",
+  "notes": "A mine powder magazine: a 4 m by 5 m red sandstone vault with 0.5 m walls and a 3 m ceiling, banked over with red earth and vented by a stone stack, a 1 m by 2.25 m black door standing open and two wing walls forming a forecourt. Faces -Z; carves nothing.",
+  "size": [28, 22, 30],
+  "anchor": [14, 0, 0],
+  "foundation": 4,
+  "tags": ["harlow", "industry"],
+  "slots": {
+    "stone": "red_stone",
+    "dirt": "red_sand",
+    "floor": "weathered_planks",
+    "plank": "weathered_planks",
+    "door": "door_black",
+    "keg": "dead_wood"
+  },
+  "ops": [
+    {"op": "ellipsoid", "centre": [14, 13, 18], "radius": [12, 6, 11], "mat": "dirt", "part": "dirt"},
+    {"op": "box", "from": [6, 0, 6], "to": [22, 1, 26], "mat": "floor", "part": "floor"},
+    {"op": "box", "from": [6, 1, 6], "to": [22, 13, 26], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [6, 13, 6], "to": [22, 15, 26], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [4, 0, 0], "to": [24, 1, 6], "mat": "floor", "part": "floor"},
+    {"op": "box", "from": [3, 1, 2], "to": [6, 10, 6], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [22, 1, 2], "to": [25, 10, 6], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [6, 13, 4], "to": [22, 17, 6], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [12, 15, 15], "to": [16, 20, 19], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [8, 1, 8], "to": [20, 13, 24], "mat": "air"},
+    {"op": "box", "from": [13, 13, 16], "to": [15, 21, 18], "mat": "air"},
+    {"op": "box", "from": [12, 1, 6], "to": [16, 10, 8], "mat": "air"},
+    {"op": "box", "from": [12, 1, 8], "to": [13, 10, 12], "mat": "door", "part": "timber"},
+    {"op": "box", "from": [11, 10, 6], "to": [17, 12, 8], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [8, 3, 10], "to": [11, 4, 23], "mat": "plank", "part": "timber"},
+    {"op": "box", "from": [17, 3, 10], "to": [20, 4, 23], "mat": "plank", "part": "timber"},
+    {"op": "box", "from": [8, 1, 10], "to": [9, 3, 11], "mat": "plank", "part": "timber"},
+    {"op": "box", "from": [8, 1, 22], "to": [9, 3, 23], "mat": "plank", "part": "timber"},
+    {"op": "box", "from": [19, 1, 10], "to": [20, 3, 11], "mat": "plank", "part": "timber"},
+    {"op": "box", "from": [19, 1, 22], "to": [20, 3, 23], "mat": "plank", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [0, 0, 4],
+      "ops": [
+        {"op": "cylinder", "base": [9.5, 4, 12], "radius": 1.5, "height": 3, "mat": "keg", "part": "timber"},
+        {"op": "cylinder", "base": [18.5, 4, 12], "radius": 1.5, "height": 3, "mat": "keg", "part": "timber"},
+        {"op": "cylinder", "base": [9.5, 1, 12], "radius": 1.5, "height": 2, "mat": "keg", "part": "timber"}
+      ]
+    },
+    {"op": "box", "from": [13, 1, 20], "to": [15, 3, 23], "mat": "keg", "part": "timber"}
+  ]
+}

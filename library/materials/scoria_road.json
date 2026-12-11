@@ -1,0 +1,16 @@
+{
+  "name": "scoria_road",
+  "version": 1,
+  "introduced_by": "cinderhorn_falls",
+  "notes": "The cone road round Cinderhorn: red-brown scoria dug from the old cinder cones, crushed and rolled hard, with black grit through it. Smooth, so a sloping road draws as a slope.",
+  "smooth": true,
+  "surface": "hardpack",
+  "texture": {
+    "pattern": "noise",
+    "base": [70, 48, 44],
+    "alt": [50, 42, 40],
+    "scale": 5,
+    "contrast": 0.6,
+    "calm": {"base": [76, 54, 50], "alt": [56, 48, 46]}
+  }
+}

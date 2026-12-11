@@ -4,6 +4,7 @@
   "introduced_by": "townlab",
   "notes": "Grey field stones heaped into a wall: darker and more mottled than dressed stone, and smoothed so a heap reads as rounded stones rather than blocks.",
   "smooth": true,
+  "scatter": [{"sprite": "cobbles", "share": 0.12}, {"sprite": "lichen", "share": 0.04}],
   "texture": {
     "pattern": "speckle",
     "base": [108, 106, 100],

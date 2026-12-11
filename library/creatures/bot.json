@@ -2,7 +2,7 @@
   "name": "bot",
   "version": 1,
   "introduced_by": "shooter",
-  "notes": "The class root of the shooter's and the kart races' bots, on the humanoid frame (eighteen bones, 18.5 mm voxels). It holds the shared paint and the plain android body that the three builds (bot_courier, bot_hardsuit, bot_walker) replace or keep. The shooter paints the uniform colour in the side's colour and draws a lit bar across the chest on the dark band (front and back, rows 74 to 78), so plates stay near white and the band stays clear of the arms.",
+  "notes": "The class root of the shooter's and the kart races' bots, on the humanoid frame (eighteen bones, 18.5 mm voxels). It holds the shared paint and the plain android body that its builds (bot_courier, bot_hardsuit, bot_racer, bot_armour) replace or keep; bot_racer and bot_armour bring colours of their own. The shooter paints the uniform colour in the side's colour and draws a lit bar across the chest on the dark band (front and back, rows 74 to 78), so plates stay near white and the band stays clear of the arms.",
   "colors": {
     "body": [222, 225, 229],
     "limb": [196, 200, 206],

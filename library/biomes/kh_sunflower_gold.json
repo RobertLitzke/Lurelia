@@ -1,0 +1,10 @@
+{
+  "name": "kh_sunflower_gold",
+  "version": 1,
+  "introduced_by": "kitehold_rock",
+  "notes": "kh_sunflower's sunflowers growing in the Plain's gold grass, its edge blended into the grass round it rather than a crisp green field.",
+  "like": "kh_sunflower",
+  "rules": {"region": "sunflower"},
+  "surface": "kh_plains_grass",
+  "fringe": 6
+}

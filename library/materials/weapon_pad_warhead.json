@@ -1,0 +1,8 @@
+{
+  "name": "weapon_pad_warhead",
+  "version": 1,
+  "introduced_by": "porch",
+  "notes": "The platform under the warhead pickup in the shooter: a half-height slab in the warhead's white and hazard yellow, stamped under the pad by the shooter's rules when the pad finds its floor, so the spot can be seen and read when the gun has been taken.",
+  "like": "pickup_pad_health",
+  "texture": {"alt": [196, 160, 30], "calm": {"alt": [196, 160, 30], "base": [240, 236, 220]}, "base": [240, 236, 220]}
+}

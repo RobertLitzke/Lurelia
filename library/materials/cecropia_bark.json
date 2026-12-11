@@ -1,0 +1,8 @@
+{
+  "name": "cecropia_bark",
+  "version": 1,
+  "introduced_by": "jabiru",
+  "notes": "Cecropia trunk: smooth pale grey-white, ringed with leaf scars.",
+  "like": "cottonwood_bark",
+  "texture": {"base": [190, 188, 176], "alt": [150, 146, 134], "calm": {"base": [190, 188, 176], "alt": [150, 146, 134]}}
+}

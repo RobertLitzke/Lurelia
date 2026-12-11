@@ -1,0 +1,26 @@
+{
+  "name": "dune_brush_fence",
+  "version": 1,
+  "introduced_by": "ribshore",
+  "notes": "A sand fence of woven brush, 13 m long and 1.5 m high between 2.25 m stakes every 1.5 m, drifted half full of sand on its lee side, facing local -Z along its long edge. It sits on the ground.",
+  "size": [52, 10, 12],
+  "anchor": [26, 0, 2],
+  "level": false,
+  "tags": ["ribshore", "fence"],
+  "slots": {"brush": "broom_switch", "stake": "timber_frame", "sand": "dune_sand"},
+  "ops": [
+    {"op": "ellipsoid", "centre": [12, 0, 7], "radius": [11, 3.5, 4], "mat": "sand", "part": "floor"},
+    {"op": "ellipsoid", "centre": [38, 0, 6], "radius": [10, 3, 3.5], "mat": "sand", "part": "floor"},
+    {"op": "box", "from": [1, 0, 2], "to": [51, 5, 3], "mat": "brush", "part": "wall"},
+    {"op": "box", "from": [6, 5, 2], "to": [22, 7, 3], "mat": "brush", "part": "wall"},
+    {"op": "box", "from": [30, 5, 2], "to": [44, 6, 3], "mat": "brush", "part": "wall"},
+    {"op": "box", "from": [1, 1, 3], "to": [51, 3, 4], "mat": "brush", "part": "wall"},
+    {
+      "op": "repeat",
+      "count": 9,
+      "step": [6, 0, 0],
+      "ops": [{"op": "box", "from": [1, 0, 2], "to": [2, 9, 3], "mat": "stake", "part": "timber"}]
+    },
+    {"op": "box", "from": [1, 6, 1], "to": [2, 7, 2], "mat": "stake", "part": "timber"}
+  ]
+}

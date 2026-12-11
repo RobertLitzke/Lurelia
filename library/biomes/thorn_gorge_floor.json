@@ -1,0 +1,21 @@
+{
+  "name": "thorn_gorge_floor",
+  "version": 1,
+  "introduced_by": "thornpan_delta",
+  "notes": "The floor of Thorn Gorge and the dry meander loop round the Lamp (Thornpan Delta): red sand and river cobbles the floods scour every year, tussock grass and low scrub, no trees, since the water comes through too hard for anything to root, and the timber ramp and gallery stand over it.",
+  "habitat": "dry_grassland",
+  "priority": 14,
+  "rules": {"region": "tp_floor", "elev": [0, 27]},
+  "surface": "savanna_grass",
+  "subsurface": "red_sand",
+  "soil": 0.3,
+  "map_color": [184, 132, 96],
+  "plants": [{"plant": "rabbitbrush", "density": 0.05, "placement": {"verb": "scatter", "params": {}}}],
+  "features": [{"structure": "red_boulder", "density": 0.0008, "placement": {"verb": "lone", "params": {"spacing": 18}}}],
+  "creatures": [
+    {"creature": "zebra", "count": 2},
+    {"creature": "warthog", "count": 2},
+    {"creature": "glossy_starling", "count": 6}
+  ],
+  "sound": {"wind": 0.9, "grass": 0.6}
+}

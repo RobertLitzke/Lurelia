@@ -1,8 +1,8 @@
 {
   "name": "goose",
-  "version": 4,
+  "version": 6,
   "introduced_by": "glassfall",
-  "notes": "paddle: Canada goose, about 0.9 m long and 0.75 m to the top of the head. A boat-shaped body that sits low and level on water, a long black neck held up, a black head with a white chin strap, a flat broad bill, a brown back over paler flanks barred brown, white under a short black tail, black legs set back with webbed feet. Gaggles float near the shore, and lift off together, honking, when you come near. The base of every waterfowl: neck and head are one bone (`head`) drawn in the `neck`, `head` and `beak` colours so a child recolours them (mallard: green; swan: white); the back and flank bars use `wing`, the white strap and undertail `white`. Model drawn on a 66x48x52 grid at 0.025 m (30 voxels to the head), as few large overlapping shapes for decimation: a chest, body and rump ellipsoid, a tapering neck of three segments, a flattened bill, two-voxel eyes in their own `eye` colour (children's neck carve removes them; mallard and swan add their own), thick legs with flattened webbed feet.",
+  "notes": "paddle: Canada goose, about 0.9 m long and 0.75 m to the top of the head. A boat-shaped body that sits low and level on water, a long black neck held up, a black head with a white chin strap, a flat broad bill, a brown back over paler flanks barred brown, white under a short black tail, black legs set back with webbed feet. Gaggles float near the shore, and lift off together, honking, when you come near. The base of every waterfowl: neck and head are one bone (`head`) drawn in the `neck`, `head` and `beak` colours so a child recolours them (mallard: green; swan: white); the back and flank bars use `wing`, the white strap and undertail `white`. Model drawn on a 66x48x52 grid at 0.025 m (30 voxels to the head), as few large overlapping shapes for decimation: a chest, body and rump ellipsoid, a tapering neck of three segments, a flattened bill, two-voxel eyes in their own `eye` colour (children's neck carve removes them; mallard and swan add their own), thick legs with flattened webbed feet. v5: each wing is one broad slab with a straight leading edge across the joint, chord tapering to three separated primaries; fly_tip 0.35. v6: the neck has its own bone (`neck`, role neck) so it stretches out ahead in flight (fly_neck 1.2).",
   "voxel": 0.025,
   "grid": [66, 48, 52],
   "half_w": 0.25,
@@ -50,18 +50,82 @@
     {"op": "recolour", "at": [28, 9, 34], "until": [39, 13, 36], "from": "body", "to": "wing"},
     {"op": "recolour", "at": [28, 9, 38], "until": [39, 13, 40], "from": "body", "to": "wing"},
     {"op": "ellipsoid", "centre": [33, 10.0, 41.2], "radius": [3.4, 2.7, 2.8], "mat": "white"},
-    {"op": "segment", "points": [[33, 13.23, 22.22], [33, 17.64, 20.7]], "radius": 2.5, "mat": "neck", "part": "head"},
-    {"op": "segment", "points": [[33, 17.64, 20.7], [33, 22.7, 18.9]], "radius": 2.1, "mat": "neck", "part": "head"},
-    {"op": "segment", "points": [[33, 22.7, 18.9], [33, 27.4, 17.7]], "radius": 1.8, "mat": "neck", "part": "head"},
+    {"op": "segment", "points": [[33, 13.23, 22.22], [33, 17.64, 20.7]], "radius": 2.5, "mat": "neck", "part": "neck"},
+    {"op": "segment", "points": [[33, 17.64, 20.7], [33, 22.7, 18.9]], "radius": 2.1, "mat": "neck", "part": "neck"},
+    {"op": "segment", "points": [[33, 22.7, 18.9], [33, 27.4, 17.7]], "radius": 1.8, "mat": "neck", "part": "neck"},
     {"op": "ellipsoid", "centre": [33, 28.4, 16.3], "radius": [2.5, 2.2, 3.3], "mat": "head", "part": "head"},
     {"op": "ellipsoid", "centre": [33, 27.5, 12.8], "radius": [1.6, 1.0, 3.1], "mat": "beak", "part": "head"},
     {"op": "recolour", "at": [30, 25, 14], "until": [37, 28, 19], "from": "head", "to": "white"},
     {"op": "ellipsoid", "centre": [30.9, 28.9, 15.0], "radius": [1.0, 1.0, 1.0], "mat": "eye", "part": "head"},
     {"op": "ellipsoid", "centre": [35.1, 28.9, 15.0], "radius": [1.0, 1.0, 1.0], "mat": "eye", "part": "head"},
-    {"op": "ellipsoid", "centre": [23.55, 14.6, 27.9], "radius": [7.1, 1.7, 6.4], "mat": "wing", "part": "wing_l"},
-    {"op": "ellipsoid", "centre": [9.7, 14.6, 29.1], "radius": [7.6, 1.5, 4.4], "mat": "wing", "part": "wing_l_tip"},
-    {"op": "ellipsoid", "centre": [42.45, 14.6, 27.9], "radius": [7.1, 1.7, 6.4], "mat": "wing", "part": "wing_r"},
-    {"op": "ellipsoid", "centre": [56.3, 14.6, 29.1], "radius": [7.6, 1.5, 4.4], "mat": "wing", "part": "wing_r_tip"},
+    {"op": "ellipsoid", "centre": [25.9, 14.6, 28.25], "radius": [5.88, 1.6, 6.63], "mat": "wing", "part": "wing_l"},
+    {"op": "ellipsoid", "centre": [21.7, 14.6, 28.25], "radius": [5.88, 1.6, 6.5], "mat": "wing", "part": "wing_l"},
+    {
+      "op": "ellipsoid",
+      "centre": [17.5, 14.6, 28.23],
+      "radius": [5.88, 1.6, 6.35],
+      "mat": "wing",
+      "part": "wing_l_tip"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [13.3, 14.6, 27.69],
+      "radius": [5.88, 1.52, 5.69],
+      "mat": "wing",
+      "part": "wing_l_tip"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [9.1, 14.6, 26.97],
+      "radius": [5.88, 1.44, 4.84],
+      "mat": "wing",
+      "part": "wing_l_tip"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [4.9, 14.6, 26.85],
+      "radius": [5.88, 1.36, 4.6],
+      "mat": "wing",
+      "part": "wing_l_tip"
+    },
+    {"op": "ellipsoid", "centre": [5.2, 14.6, 26.84], "radius": [3, 1.36, 4.6], "mat": "wing", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [6.5, 14.6, 25.5], "radius": [4.6, 1.1, 2.2], "mat": "wing", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [6.0, 14.6, 29.5], "radius": [5.0, 1.1, 2.0], "mat": "wing", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [6.5, 14.6, 33.0], "radius": [4.2, 1.0, 1.7], "mat": "wing", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [40.1, 14.6, 28.25], "radius": [5.88, 1.6, 6.63], "mat": "wing", "part": "wing_r"},
+    {"op": "ellipsoid", "centre": [44.3, 14.6, 28.25], "radius": [5.88, 1.6, 6.5], "mat": "wing", "part": "wing_r"},
+    {
+      "op": "ellipsoid",
+      "centre": [48.5, 14.6, 28.23],
+      "radius": [5.88, 1.6, 6.35],
+      "mat": "wing",
+      "part": "wing_r_tip"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [52.7, 14.6, 27.69],
+      "radius": [5.88, 1.52, 5.69],
+      "mat": "wing",
+      "part": "wing_r_tip"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [56.9, 14.6, 26.97],
+      "radius": [5.88, 1.44, 4.84],
+      "mat": "wing",
+      "part": "wing_r_tip"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [61.1, 14.6, 26.85],
+      "radius": [5.88, 1.36, 4.6],
+      "mat": "wing",
+      "part": "wing_r_tip"
+    },
+    {"op": "ellipsoid", "centre": [60.8, 14.6, 26.84], "radius": [3, 1.36, 4.6], "mat": "wing", "part": "wing_r_tip"},
+    {"op": "ellipsoid", "centre": [59.5, 14.6, 25.5], "radius": [4.6, 1.1, 2.2], "mat": "wing", "part": "wing_r_tip"},
+    {"op": "ellipsoid", "centre": [60.0, 14.6, 29.5], "radius": [5.0, 1.1, 2.0], "mat": "wing", "part": "wing_r_tip"},
+    {"op": "ellipsoid", "centre": [59.5, 14.6, 33.0], "radius": [4.2, 1.0, 1.7], "mat": "wing", "part": "wing_r_tip"},
     {"op": "ellipsoid", "centre": [33, 12.3, 45.2], "radius": [2.9, 1.4, 4.6], "mat": "tail", "part": "tail"},
     {
       "op": "segment",
@@ -98,15 +162,18 @@
     "plan": "bird",
     "bones": [
       {"name": "body", "role": "root"},
-      {"name": "head", "role": "head", "parent": "body", "joint": [33.0, 13.86, 22.22]},
-      {"name": "wing_l", "role": "wing", "parent": "body", "joint": [29.85, 14.616, 27.89], "side": "l"},
-      {"name": "wing_l_tip", "role": "wing", "parent": "wing_l", "joint": [17.25, 14.616, 27.89], "side": "l"},
-      {"name": "wing_r", "role": "wing", "parent": "body", "joint": [36.15, 14.616, 27.89], "side": "r"},
-      {"name": "wing_r_tip", "role": "wing", "parent": "wing_r", "joint": [48.75, 14.616, 27.89], "side": "r"},
+      {"name": "neck", "role": "neck", "parent": "body", "joint": [33.0, 13.86, 22.22]},
+      {"name": "head", "role": "head", "parent": "neck", "joint": [33.0, 27.4, 17.7]},
+      {"name": "wing_l", "role": "wing", "parent": "body", "joint": [30, 14.6, 28.0], "side": "l"},
+      {"name": "wing_l_tip", "role": "wing", "parent": "wing_l", "joint": [17.5, 14.6, 28.0], "side": "l"},
+      {"name": "wing_r", "role": "wing", "parent": "body", "joint": [36, 14.6, 28.0], "side": "r"},
+      {"name": "wing_r_tip", "role": "wing", "parent": "wing_r", "joint": [48.5, 14.6, 28.0], "side": "r"},
       {"name": "tail", "role": "tail", "parent": "body", "joint": [33.0, 12.348, 41.624]},
       {"name": "leg_l", "role": "leg", "parent": "body", "joint": [30.228, 7.056, 31.67], "side": "l", "pair": 0},
       {"name": "leg_r", "role": "leg", "parent": "body", "joint": [35.772, 7.056, 31.67], "side": "r", "pair": 0}
-    ]
+    ],
+    "fly_tip": 0.35,
+    "fly_neck": 1.2
   },
   "vary": {"size": 0.06, "shade": 0.05}
 }

@@ -3,9 +3,9 @@
   "version": 1,
   "introduced_by": "kitehold",
   "notes": "A buried stream bed under the Plain with poppy through the tan grass.",
+  "like": "kh_ribbon",
   "rules": {"region": "ribbon_orange"},
   "surface": "kh_ribbon_poppy",
   "soil": 0.6,
-  "map_color": [190, 150, 100],
-  "like": "kh_ribbon"
+  "map_color": [190, 150, 100]
 }

@@ -1,0 +1,16 @@
+{
+  "name": "harebell",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Harebell (sprites): thread stems with nodding pale blue bells.",
+  "smooth": false,
+  "sprites": "flower",
+  "texture": {
+    "pattern": "noise",
+    "base": [96, 120, 72],
+    "alt": [130, 140, 214],
+    "scale": 5,
+    "contrast": 1.0,
+    "calm": {"base": [102, 126, 78], "alt": [130, 140, 214]}
+  }
+}

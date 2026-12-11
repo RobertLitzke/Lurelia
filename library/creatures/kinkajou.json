@@ -1,0 +1,40 @@
+{
+  "name": "kinkajou",
+  "version": 1,
+  "introduced_by": "jabiru",
+  "notes": "Kinkajou: a golden-brown tree raccoon-kin with a round head, small round ears, big dark eyes, short legs and a long prehensile tail. Sleeps the day away in a hollow of the crown and comes out at night (nocturnal) to work the fruiting trees alone or in twos, along the limbs and over the gaps between crowns (canopy), giving shrill screeches and woofing barks in the dark. Built on the monkey with a rounder head and the tail run on.",
+  "colors": {"coat": [178, 128, 68], "belly": [208, 168, 110], "face": [150, 108, 62], "dark": [52, 36, 24], "eye": [10, 8, 8]},
+  "behaviour": {
+    "movement": "canopy",
+    "walk_speed": 1.0,
+    "flee_speed": 4.0,
+    "wary": 9,
+    "flightiness": 0.8,
+    "active": "nocturnal",
+    "off_hours": 0.05,
+    "group": {"size": [1, 2], "spacing": 2.0, "range": 10},
+    "displays": [],
+    "voice": {
+      "size": 0.9,
+      "calls": [
+        {"cry": "scream", "on": "idle", "hours": "night", "every_s": [120, 500], "size": 0.5, "chance": 0.6},
+        {"cry": "bark", "on": "idle", "hours": "night", "every_s": [90, 400], "size": 0.6}
+      ]
+    }
+  },
+  "like": "monkey",
+  "scale": 0.85,
+  "extra_ops": [
+    {"op": "ellipsoid", "centre": [16, 15.4, 6.8], "radius": [3.3, 3.1, 3.2], "mat": "coat", "part": "head"},
+    {"op": "ellipsoid", "centre": [16, 14.8, 4.2], "radius": [1.7, 1.4, 1.6], "mat": "face", "part": "head"},
+    {"op": "ellipsoid", "centre": [14.0, 16.3, 4.6], "radius": [1.1, 1.1, 1.0], "mat": "eye", "part": "head"},
+    {"op": "ellipsoid", "centre": [18.0, 16.3, 4.6], "radius": [1.1, 1.1, 1.0], "mat": "eye", "part": "head"},
+    {
+      "op": "segment",
+      "points": [[16, 18.5, 28], [16, 21.5, 29.5], [16, 24, 28.2], [16, 24.6, 26]],
+      "radius": 1.0,
+      "mat": "coat",
+      "part": "tail"
+    }
+  ]
+}

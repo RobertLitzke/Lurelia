@@ -1,0 +1,16 @@
+{
+  "name": "edelweiss",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Edelweiss (drawn as sprites): felted grey-green leaves and woolly white star flowers on stony turf.",
+  "smooth": false,
+  "sprites": "flower",
+  "texture": {
+    "pattern": "noise",
+    "base": [110, 120, 96],
+    "alt": [236, 234, 222],
+    "scale": 5,
+    "contrast": 1.0,
+    "calm": {"base": [118, 128, 104], "alt": [240, 238, 228]}
+  }
+}

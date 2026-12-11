@@ -1,0 +1,14 @@
+{
+  "name": "race_wrecked",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "The player wrecked a rival: the payoff. The view punches in, everything drops away under a deep blow, a wide ring opens on the wreck in its colour, and the words are big.",
+  "say": {"size": 2.8, "hold_s": 1.6, "priority": 4, "style": "race"},
+  "tint": {"alpha": 0.2, "secs": 0.5},
+  "view": {"fov": -0.08, "roll_deg": 1.5, "shake": 0.25, "attack": 0.015, "secs": 0.6},
+  "rush": {"blur": 0.5, "fringe": 1.0, "attack": 0.01, "secs": 0.45},
+  "mark": {"size": 220, "secs": 0.6},
+  "hush": {"depth": 0.6, "attack": 0.02, "secs": 0.5},
+  "sound": {"chime": "deep", "gain": 1.0, "pitch": 0.9},
+  "rumble": 1.0
+}

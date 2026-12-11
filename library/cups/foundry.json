@@ -1,0 +1,14 @@
+{
+  "name": "foundry",
+  "version": 1,
+  "notes": "The arena's deathmatch cup: three maps against the same three bots, who play better each round. Points for each place on the board, as in the kart cups.",
+  "title": "FOUNDRY CUP",
+  "order": 10,
+  "way": "arena",
+  "bots": 3,
+  "rounds": [
+    {"world": "porch", "game": "deathmatch", "skill": "easy", "target": 10},
+    {"world": "transmission", "game": "deathmatch", "skill": "average", "target": 12},
+    {"world": "slagdeck", "game": "deathmatch", "skill": "skilled", "target": 15}
+  ]
+}

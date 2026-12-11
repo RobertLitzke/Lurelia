@@ -5,6 +5,7 @@
   "notes": "Gravel in the classic style (large, low-contrast stones); saturated keeps cracks, darker and at 70% contrast.",
   "id": 45,
   "smooth": true,
+  "scatter": [{"sprite": "cobbles", "share": 0.15}, {"sprite": "lichen", "share": 0.04}],
   "texture": {
     "pattern": "gravel",
     "base": [112, 106, 104],

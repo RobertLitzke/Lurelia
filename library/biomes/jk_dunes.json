@@ -1,0 +1,17 @@
+{
+  "name": "jk_dunes",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Pale shell-sand dunes behind the beach, held by marram, sea buckthorn in the hollows.",
+  "habitat": "dunes",
+  "priority": 8,
+  "rules": {"region": "jk_machair", "coast": [0, 70], "elev": [0, 16]},
+  "surface": "shore_grass",
+  "subsurface": "shell_sand",
+  "rock": "montserrat_conglomerate",
+  "soil": 0.2,
+  "map_color": [200, 190, 150],
+  "plants": [{"plant": "sea_buckthorn", "density": 0.002, "placement": {"verb": "clustered", "params": {"size": 14}}}],
+  "creatures": [{"creature": "rabbit", "count": 3}, {"creature": "gull", "count": 2}],
+  "sound": {"wind": 1.3}
+}

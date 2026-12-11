@@ -1,0 +1,30 @@
+{
+  "name": "jk_larch",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Larch and stone pine below the town: an open, light wood of soft green (gold in autumn), beard lichen on every limb, alpenrose in the gaps.",
+  "habitat": "conifer_forest",
+  "priority": 3,
+  "rules": {"elev": [0, 160]},
+  "surface": "pine_duff",
+  "subsurface": "dirt",
+  "soil": 0.3,
+  "map_color": [86, 120, 60],
+  "plants": [
+    {"plant": "larch", "density": 0.016, "placement": {"verb": "clustered", "params": {"size": 30}}},
+    {"plant": "stone_pine", "density": 0.006, "placement": {"verb": "clustered", "params": {"size": 20}}},
+    {"plant": "beard_lichen", "density": 0.5},
+    {"plant": "alpenrose", "density": 0.008, "placement": {"verb": "clustered", "params": {"size": 4}}},
+    {"plant": "rock_lichen", "density": 0.03},
+    {"plant": "dwarf_willow", "density": 0.02, "placement": {"verb": "clustered", "params": {"size": 8}}}
+  ],
+  "features": [{"structure": "fallen_trunk", "density": 0.0005, "placement": {"verb": "scatter", "params": {"seat": 0.4}}}],
+  "creatures": [
+    {"creature": "wolf", "count": 2.0},
+    {"creature": "bear", "count": 0.6},
+    {"creature": "ice_elk", "count": 2.2},
+    {"creature": "stoat", "count": 2}
+  ],
+  "sound": {"leaves": 0.7, "wind": 0.8},
+  "mist": 0.15
+}

@@ -5,6 +5,7 @@
   "notes": "Savanna grass: tall tussock grass gone gold in the dry, standing over pale sand that shows through between the tufts.",
   "smooth": true,
   "sprites": "grass",
+  "scatter": [{"sprite": "straw", "share": 0.04}],
   "texture": {
     "pattern": "noise",
     "base": [150, 132, 84],

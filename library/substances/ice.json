@@ -1,0 +1,10 @@
+{
+  "name": "ice",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Ice: harder than snow, and a blast still shatters it.",
+  "hardness": 2.0,
+  "weathering": 1.2,
+  "materials": ["crevasse_blue", "dirty_ice"],
+  "match": ["ice", "icicle", "glacier"]
+}

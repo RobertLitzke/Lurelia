@@ -1,0 +1,15 @@
+{
+  "name": "dome_white",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The white painted steel of the observatory domes, chalky and a little streaked.",
+  "smooth": true,
+  "texture": {
+    "pattern": "noise",
+    "base": [222, 224, 226],
+    "alt": [204, 206, 210],
+    "scale": 5,
+    "contrast": 0.4,
+    "calm": {"base": [216, 218, 220], "alt": [200, 202, 206]}
+  }
+}

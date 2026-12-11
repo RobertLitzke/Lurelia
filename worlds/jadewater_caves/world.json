@@ -1,0 +1,106 @@
+{
+  "name": "jadewater_caves",
+  "title": "JADEWATER CAVES",
+  "blurb": "The pilgrim way of the Order of the Lantern round a bay of limestone towers: a tunnel of bowed bamboo, a jump over the sill between two glowing cenotes, a tide flat that floods lap by lap, and a causeway through two towers and a gate cut in the Lantern Rock, down a switchback cut in its face to the shore.",
+  "size_m": 768.0,
+  "height_m": 128,
+  "sea_level_m": 12,
+  "seed": 11043,
+  "sun": {
+    "latitude": 32
+  },
+  "modes": [
+    "walk",
+    "drive",
+    "race",
+    "screenshot",
+    "camera"
+  ],
+  "games": [
+    "race"
+  ],
+  "vehicles": [
+    "kart"
+  ],
+  "start_hour": 16.0,
+  "rock": [
+    [
+      "karst_limestone",
+      1.0
+    ]
+  ],
+  "strata": [
+    [
+      "karst_streaked",
+      0
+    ],
+    [
+      "karst_limestone",
+      9
+    ],
+    [
+      "karst_streaked",
+      30
+    ],
+    [
+      "karst_limestone",
+      34
+    ],
+    [
+      "karst_streaked",
+      62
+    ],
+    [
+      "karst_limestone",
+      67
+    ],
+    [
+      "karst_pale",
+      102
+    ]
+  ],
+  "biomes": [
+    "jade_shallows",
+    "eelgrass_flats",
+    "lime_beach",
+    "karst_jungle",
+    "karst_pinnacle",
+    "bamboo_gorge",
+    "bamboo_forest",
+    "jungle_temple",
+    "glow_cenote",
+    "reef_flat",
+    "lagoon",
+    "motu"
+  ],
+  "default_biome": "karst_jungle",
+  "seabed_biome": "jade_shallows",
+  "seasons": [
+    "spring",
+    "summer"
+  ],
+  "weather": {
+    "sun": 0.9,
+    "heat": 0.8,
+    "clouds": 0.9,
+    "rain": 1.0,
+    "fog": 0.55,
+    "thunder": 0.4
+  },
+  "start_weather": "sun",
+  "weathering": 0.25,
+  "moss": 0.7,
+  "start_season": "spring",
+  "spawn": [
+    232,
+    590
+  ],
+  "spawn_bearing": 348,
+  "race": {
+    "circuit": "jadewater_caves_ring",
+    "track": "track.json",
+    "laps": 3,
+    "rivals": 5,
+    "vehicle": "kart"
+  }
+}

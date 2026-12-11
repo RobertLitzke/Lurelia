@@ -1,0 +1,22 @@
+{
+  "name": "bearded_vulture",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Bearded vulture: a huge slate-winged vulture with a cream head and a rust-orange breast it stains itself in iron mud. Drops bones on the rock to crack them.",
+  "colors": {
+    "body": [196, 118, 62],
+    "belly": [204, 126, 66],
+    "band": [196, 118, 62],
+    "head": [232, 220, 196],
+    "brow": [30, 28, 30],
+    "eye": [210, 60, 40],
+    "beak": [70, 66, 62],
+    "cere": [60, 56, 54],
+    "wing": [70, 74, 82],
+    "wing_tip": [50, 52, 58],
+    "tail": [70, 74, 82],
+    "legs": [120, 120, 124]
+  },
+  "like": "condor",
+  "scale": 1.05
+}

@@ -1,8 +1,8 @@
 {
   "name": "array_dish_tilted",
-  "version": 2,
+  "version": 3,
   "introduced_by": "saltmirror",
-  "notes": "A Saltmirror Array dish parked part-way down, its 100 m bowl tipped 35 degrees off the zenith toward the front (local -Z), on the same pedestal, stairs (local +Z), turntable ladder and equipment hut as the upright dish. Carves nothing.",
+  "notes": "A Saltmirror Array dish parked part-way down, its 100 m bowl tipped 35 degrees off the zenith toward the front (local -Z), on the same pedestal, stairs (local +Z), turntable ladder and equipment hut as the upright dish. Carves nothing. A red warning light tops the feed cabin's mast and four more stand on the rim, lit after dark.",
   "size": [460, 380, 460],
   "anchor": [230, 3, 230],
   "foundation": 4,
@@ -16,7 +16,8 @@
     "concrete": "concrete",
     "grate": "works_grate",
     "glass": "window_glass",
-    "lamp": "works_lamp"
+    "lamp": "works_lamp",
+    "beacon": "bauble_red"
   },
   "ops": [
     {"op": "box", "from": [186, 0, 186], "to": [274, 4, 290], "mat": "concrete", "part": "floor"},
@@ -4159,6 +4160,18 @@
       "radius": 6,
       "mat": "dish",
       "part": "frame"
-    }
+    },
+    {
+      "op": "segment",
+      "points": [[230, 310.45, 126.76], [230, 319.46, 120.45]],
+      "radius": 0.7,
+      "mat": "steel",
+      "part": "frame"
+    },
+    {"op": "box", "from": [227, 319, 117], "to": [233, 325, 123], "mat": "beacon", "part": "glass"},
+    {"op": "box", "from": [417, 231, 180], "to": [423, 237, 186], "mat": "beacon", "part": "glass"},
+    {"op": "box", "from": [227, 340, 335], "to": [233, 346, 341], "mat": "beacon", "part": "glass"},
+    {"op": "box", "from": [37, 231, 180], "to": [43, 237, 186], "mat": "beacon", "part": "glass"},
+    {"op": "box", "from": [227, 122, 24], "to": [233, 128, 30], "mat": "beacon", "part": "glass"}
   ]
 }

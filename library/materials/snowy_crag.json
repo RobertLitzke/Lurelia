@@ -1,0 +1,24 @@
+{
+  "name": "snowy_crag",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "High crag plastered with snow: white and blue-white, the blue-grey rock showing through in streaks and ribs where the faces are too steep to hold it.",
+  "smooth": true,
+  "glints": true,
+  "texture": {
+    "pattern": "blotch",
+    "base": [214, 226, 244],
+    "alt": [104, 112, 130],
+    "scale": 4,
+    "contrast": 0.9,
+    "calm": {"base": [216, 228, 246], "alt": [110, 118, 136]}
+  },
+  "top": {
+    "pattern": "noise",
+    "base": [228, 236, 248],
+    "alt": [212, 224, 244],
+    "scale": 6,
+    "contrast": 0.4,
+    "calm": {"base": [230, 238, 250], "alt": [216, 228, 246]}
+  }
+}

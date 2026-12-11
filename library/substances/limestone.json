@@ -1,0 +1,9 @@
+{
+  "name": "limestone",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Limestone, oolite and dressed ashlar, karst and flowstone.",
+  "hardness": 3.0,
+  "weathering": 0.4,
+  "match": ["limestone", "oolite", "ashlar", "karst", "flowstone", "marble", "travertine", "sinter", "lime"]
+}

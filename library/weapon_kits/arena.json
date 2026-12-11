@@ -2,7 +2,7 @@
   "name": "arena",
   "version": 1,
   "introduced_by": "realistic",
-  "notes": "The arena's own guns, each in the role its map was written round. A map played with this kit is the map as it was written.",
+  "notes": "The arena's own guns, each in the role its map was written round. A map played with this kit is the map as it was written. The warhead is the arena's super weapon, on the one role past the digits. The maps' marksman pads hold the harpoon gun; the sniper rifle is listed beside it so a game that names it (instagib) keeps it.",
   "title": "Arena",
   "roles": {
     "melee": [
@@ -33,7 +33,11 @@
       "rocket_launcher"
     ],
     "marksman": [
+      "harpoon_gun",
       "sniper_rifle"
+    ],
+    "super": [
+      "warhead"
     ]
   }
 }

@@ -1,0 +1,47 @@
+{
+  "name": "exodus_hide",
+  "version": 1,
+  "introduced_by": "kitehold",
+  "notes": "A keepers' watch hut at a skylight's rim for the dusk exodus of bats and ember drakes: a railed deck 7 m by 3.5 m facing the hole, behind it a basalt hut 7 m by 3 m with a single-pitch shingle roof, a plank bench, a log shelf and a lamp. The deck and the doorway (1 m by 2.25 m) face local -Z, toward the skylight; it carves nothing.",
+  "size": [32, 26, 30],
+  "anchor": [16, 0, 14],
+  "foundation": 2,
+  "decays": true,
+  "tags": ["kitehold", "hide", "skylights"],
+  "slots": {
+    "wall": "basalt",
+    "floor": "weathered_planks",
+    "timber": "timber_frame",
+    "plank": "weathered_planks",
+    "roof": "shingle_dark",
+    "cloth": "kite_cloth_indigo",
+    "lamp": "lamplit_glass",
+    "logs": "oak_post"
+  },
+  "ops": [
+    {"op": "box", "from": [2, 0, 0], "to": [30, 1, 14], "mat": "floor", "part": "floor"},
+    {"op": "box", "from": [2, 0, 14], "to": [30, 1, 26], "mat": "floor", "part": "floor"},
+    {"op": "box", "from": [2, 1, 0], "to": [3, 6, 1], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [29, 1, 0], "to": [30, 6, 1], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [2, 5, 0], "to": [30, 6, 1], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [2, 5, 0], "to": [3, 6, 14], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [29, 5, 0], "to": [30, 6, 14], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [13, 1, 0], "to": [19, 6, 1], "mat": "air", "part": "timber"},
+    {"op": "walls", "from": [2, 1, 14], "to": [30, 11, 26], "thick": 2, "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [12, 1, 14], "to": [18, 10, 16], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [2, 8, 14], "to": [30, 9, 26], "mat": "plank", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 12,
+      "step": [0, 1, 1],
+      "ops": [{"op": "box", "from": [1, 11, 13], "to": [31, 13, 14], "mat": "roof", "part": "roof"}]
+    },
+    {"op": "box", "from": [6, 4, 14], "to": [10, 7, 16], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [20, 4, 14], "to": [24, 7, 16], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [4, 1, 23], "to": [28, 3, 25], "mat": "plank", "part": "timber"},
+    {"op": "box", "from": [4, 3, 23], "to": [28, 4, 25], "mat": "cloth", "part": "cloth"},
+    {"op": "box", "from": [8, 1, 17], "to": [14, 3, 20], "mat": "plank", "part": "timber"},
+    {"op": "box", "from": [8, 3, 17], "to": [14, 4, 20], "mat": "lamp", "part": "glass"},
+    {"op": "box", "from": [22, 1, 18], "to": [26, 4, 22], "mat": "logs", "part": "timber"}
+  ]
+}

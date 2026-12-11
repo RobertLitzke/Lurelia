@@ -1,0 +1,8 @@
+{
+  "name": "elder_needles",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The arolla elders' needles: the stone pine's dark blue-green, and on still evenings they let lantern seeds go (sheds lantern_seed).",
+  "like": "stone_pine_needles",
+  "sheds": "lantern_seed"
+}

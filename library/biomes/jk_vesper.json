@@ -1,0 +1,19 @@
+{
+  "name": "jk_vesper",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Vesper Dome's summit: levelled scree and old snow round the observatory.",
+  "habitat": "alpine_fell",
+  "priority": 10,
+  "rules": {"region": "jk_vesper"},
+  "surface": "scree",
+  "subsurface": "scree",
+  "rock": "montserrat_conglomerate",
+  "soil": 0.0,
+  "map_color": [200, 200, 204],
+  "plants": [
+    {"plant": "moss_campion", "density": 0.01, "placement": {"verb": "clustered", "params": {"size": 6}}},
+    {"plant": "rock_lichen", "density": 0.1}
+  ],
+  "creatures": [{"creature": "alpine_chough", "count": 4}]
+}

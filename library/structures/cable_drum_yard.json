@@ -1,0 +1,64 @@
+{
+  "name": "cable_drum_yard",
+  "version": 1,
+  "introduced_by": "saltmirror",
+  "notes": "A cable yard at the hub: three 4.5 m wooden reels of black cable standing on edge in a row, two more stacked flat, a run of cable paid out across the gravel, and a tin-roofed bay (10 m by 5.5 m, 3 m to the eaves) holding a pallet stack and a crate. It carves nothing.",
+  "size": [96, 22, 60],
+  "anchor": [48, 0, 30],
+  "foundation": 1,
+  "decays": true,
+  "tags": ["array", "industry"],
+  "slots": {
+    "gravel": "road_gravel",
+    "timber": "weathered_planks",
+    "cable": "tyre_rubber",
+    "iron": "rust_iron",
+    "tin": "corrugated_tin"
+  },
+  "ops": [
+    {"op": "box", "from": [0, 0, 0], "to": [96, 1, 60], "mat": "gravel", "part": "floor"},
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [26, 0, 0],
+      "ops": [
+        {"op": "disc", "centre": [14, 9, 10], "radius": 9, "thick": 1, "axis": "z", "mat": "timber", "part": "timber"},
+        {"op": "disc", "centre": [14, 9, 22], "radius": 9, "thick": 1, "axis": "z", "mat": "timber", "part": "timber"},
+        {"op": "log", "base": [14, 9, 11], "radius": 7, "length": 10, "axis": "z", "mat": "cable", "part": "cable"},
+        {"op": "log", "base": [14, 9, 8], "radius": 2, "length": 16, "axis": "z", "mat": "iron", "part": "metal"}
+      ]
+    },
+    {
+      "op": "repeat",
+      "count": 2,
+      "step": [0, 10, 0],
+      "ops": [
+        {"op": "cylinder", "base": [72, 1, 44], "radius": 9, "height": 1, "mat": "timber", "part": "timber"},
+        {"op": "cylinder", "base": [72, 2, 44], "radius": 7, "height": 8, "mat": "cable", "part": "cable"},
+        {"op": "cylinder", "base": [72, 10, 44], "radius": 9, "height": 1, "mat": "timber", "part": "timber"}
+      ]
+    },
+    {
+      "op": "segment",
+      "points": [[66, 2, 9], [60, 1, 3], [46, 1, 5], [30, 1, 3]],
+      "radius": 1,
+      "mat": "cable",
+      "part": "cable"
+    },
+    {"op": "segment", "points": [[30, 1, 3], [24, 1, 8]], "radius": 1, "mat": "cable", "part": "cable"},
+    {
+      "op": "repeat",
+      "count": 4,
+      "step": [11, 0, 0],
+      "ops": [
+        {"op": "box", "from": [4, 1, 36], "to": [6, 13, 38], "mat": "iron", "part": "metal"},
+        {"op": "box", "from": [4, 1, 54], "to": [6, 13, 56], "mat": "iron", "part": "metal"}
+      ]
+    },
+    {"op": "box", "from": [3, 13, 35], "to": [41, 14, 57], "mat": "tin", "part": "roof"},
+    {"op": "box", "from": [8, 1, 40], "to": [24, 4, 52], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [8, 4, 40], "to": [24, 5, 52], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [8, 4, 45], "to": [24, 5, 46], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [28, 1, 42], "to": [38, 7, 50], "mat": "iron", "part": "metal"}
+  ]
+}

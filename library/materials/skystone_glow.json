@@ -1,0 +1,16 @@
+{
+  "name": "skystone_glow",
+  "version": 1,
+  "introduced_by": "glassfall_crater",
+  "notes": "Skystone grown through the walls of the lava tube on Glassfall Crater: the same black glass, but here lit violet from inside, as the crater's glass never is.",
+  "smooth": false,
+  "glow": 0.6,
+  "texture": {
+    "pattern": "glass",
+    "base": [150, 112, 230],
+    "alt": [210, 186, 255],
+    "scale": 3,
+    "contrast": 0.9,
+    "calm": {"base": [140, 108, 214], "alt": [200, 178, 246]}
+  }
+}

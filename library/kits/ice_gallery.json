@@ -1,0 +1,13 @@
+{
+  "name": "ice_gallery",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "A miners' gallery bored through glacier ice at the height its network names: 3.5 m across, 3.5 m of headroom, lined all round in banded turquoise glacier ice (its `shoulder` is the lining of walls and roof) (a flat blue floor read as water). A cave network of these is Jokulgil's mine.",
+  "ground": "bore",
+  "width": 3.5,
+  "mat": "gil_ice",
+  "shoulder": "gil_ice",
+  "clear": 3.5,
+  "deck": {"thick": 0.5, "mat": "gil_ice"},
+  "tags": ["cave"]
+}

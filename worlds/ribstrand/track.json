@@ -57,12 +57,12 @@
  "pads": [
   {
    "s": 455,
-   "side": 0.0,
+   "side": 0,
    "len": 8.0
   },
   {
    "s": 1265,
-   "side": 0.0,
+   "side": 0,
    "len": 8.0
   }
  ],
@@ -1740,5 +1740,11 @@
   [199.95,297,27.3,0,15.24,0,8,0],
   [199.97,298,27.3,0,15.48,0,8,0],
   [199.98,299,27.3,0,15.76,0,8,0]
+ ],
+ "zones": [
+  {"from":0,"to":0,"kind":"tide","laps":[1.0,0.5,0.0]},
+  {"from":120,"to":120,"kind":"event","side":45.0,"fx":"big_splash+splash_mist","level":0.0,"value":1.0,"gust":8.0,"every":5.0},
+  {"from":230,"to":230,"kind":"event","side":48.0,"fx":"big_splash+splash_mist","level":0.0,"value":1.0,"gust":8.0,"every":6.0},
+  {"from":330,"to":330,"kind":"event","side":44.0,"fx":"big_splash+splash_mist","level":0.0,"value":1.0,"gust":8.0,"every":5.5}
  ]
 }

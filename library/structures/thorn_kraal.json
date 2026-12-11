@@ -1,0 +1,40 @@
+{
+  "name": "thorn_kraal",
+  "version": 1,
+  "introduced_by": "thornpan",
+  "notes": "A thorn kraal for the cattle at night: a ring of piled cut thorn 21 m across and 2.5 m high, 1.5 m thick, its trodden dirt floor holding a hearth, a stake calf pen and a heap of spare brush. The 3.5 m gate gap between two oak posts, with three bars half drawn, faces local -Z.",
+  "size": [88, 14, 88],
+  "anchor": [44, 0, 44],
+  "foundation": 1,
+  "level": true,
+  "decays": true,
+  "tags": ["pen", "kraal"],
+  "slots": {
+    "thorn": "dead_wood",
+    "spine": "gorse_spines",
+    "post": "oak_post",
+    "floor": "packed_dirt",
+    "stone": "fieldstone",
+    "ash": "charcoal",
+    "hurdle": "stick_wood"
+  },
+  "ops": [
+    {"op": "cylinder", "base": [44, 0, 44], "radius": 42, "height": 8, "mat": "thorn", "part": "wall"},
+    {"op": "cylinder", "base": [44, 8, 44], "radius": 41, "height": 4, "mat": "spine", "part": "wall"},
+    {"op": "cylinder", "base": [44, 0, 44], "radius": 36, "height": 13, "mat": "air"},
+    {"op": "box", "from": [37, 0, 0], "to": [51, 13, 10], "mat": "air"},
+    {"op": "cylinder", "base": [44, 0, 44], "radius": 36, "height": 1, "mat": "floor", "part": "floor"},
+    {"op": "box", "from": [37, 0, 0], "to": [51, 1, 10], "mat": "floor", "part": "floor"},
+    {"op": "box", "from": [35, 0, 2], "to": [37, 13, 6], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [51, 0, 2], "to": [53, 13, 6], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [37, 3, 3], "to": [45, 4, 5], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [37, 7, 3], "to": [45, 8, 5], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [37, 11, 3], "to": [45, 12, 5], "mat": "post", "part": "timber"},
+    {"op": "cylinder", "base": [44, 1, 34], "radius": 4, "height": 1, "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [44, 1, 34], "radius": 2.5, "height": 1, "mat": "ash", "part": "floor"},
+    {"op": "walls", "from": [62, 1, 50], "to": [74, 7, 62], "thick": 1, "mat": "hurdle", "part": "timber"},
+    {"op": "box", "from": [66, 1, 50], "to": [70, 6, 51], "mat": "air"},
+    {"op": "box", "from": [20, 0, 56], "to": [28, 2, 70], "mat": "thorn", "part": "wall"},
+    {"op": "ellipsoid", "centre": [60, 3, 18], "radius": [5, 3, 4], "mat": "thorn", "part": "wall"}
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "name": "packet_landing_ruin",
+  "version": 1,
+  "introduced_by": "lowmouth",
+  "notes": "The parish packet landing where the Belle Marrow tied up, now a ruin: a 6.5 m by 15 m plank wharf on piles with iron bollards, a capstan, a derrick mast with its boom (11.4 m to its top) and a ticket booth, running to a brick freight warehouse 7.5 m by 10 m and 6 m to its wall tops on a brick plinth, roofless, with an arched cargo door on local -Z facing the wharf, a breached side wall and a few rafters left. Base sea; carves nothing.",
+  "size": [32, 48, 104],
+  "anchor": [16, 0, 50],
+  "foundation": 20,
+  "level": false,
+  "base": "sea",
+  "tags": ["lowmouth", "parish", "ruin"],
+  "slots": {
+    "wall2": "siding_cream",
+    "roof": "corrugated_tin",
+    "post": "timber_frame",
+    "deck": "weathered_planks",
+    "brick": "brick_brown",
+    "iron": "rust_iron",
+    "crate": "ochre_board",
+    "bale": "straw_bound",
+    "rope": "ship_rigging",
+    "floor": "weathered_planks"
+  },
+  "ops": [
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [11, 0, 0],
+      "ops": [
+        {
+          "op": "repeat",
+          "count": 5,
+          "step": [0, 0, 12],
+          "ops": [{"op": "box", "from": [3, 0, 2], "to": [5, 10, 4], "mat": "post", "part": "timber"}]
+        }
+      ]
+    },
+    {"op": "box", "from": [3, 10, 0], "to": [29, 11, 60], "mat": "deck", "part": "floor"},
+    {"op": "box", "from": [3, 11, 0], "to": [4, 12, 60], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [28, 11, 0], "to": [29, 12, 60], "mat": "post", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 5,
+      "step": [0, 0, 12],
+      "ops": [
+        {"op": "cylinder", "base": [4.5, 11, 6], "radius": 1.6, "height": 4, "mat": "iron", "part": "metal"},
+        {"op": "cylinder", "base": [27.5, 11, 6], "radius": 1.6, "height": 4, "mat": "iron", "part": "metal"}
+      ]
+    },
+    {"op": "cylinder", "base": [20, 11, 38], "radius": 3, "height": 6, "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[20, 15, 38], [27, 15, 38]], "radius": 0.6, "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[20, 15, 38], [13, 15, 38]], "radius": 0.6, "mat": "post", "part": "timber"},
+    {"op": "box", "from": [22, 11, 20], "to": [25, 43, 23], "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[23.5, 38, 21.5], [23.5, 28, 4]], "radius": 0.9, "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[23.5, 42, 21.5], [6, 11, 44]], "radius": 0.4, "mat": "rope", "part": "cloth"},
+    {"op": "segment", "points": [[23.5, 28, 4], [23.5, 16, 4]], "radius": 0.3, "mat": "rope", "part": "cloth"},
+    {"op": "walls", "from": [3, 11, 44], "to": [13, 24, 56], "thick": 1, "mat": "wall2", "part": "wall"},
+    {"op": "gable", "from": [2, 24, 43], "to": [14, 24, 57], "axis": "z", "rise": 1, "mat": "roof", "part": "roof"},
+    {"op": "gable", "from": [3, 24, 44], "to": [13, 24, 56], "axis": "z", "rise": 1, "mat": "air"},
+    {"op": "box", "from": [7, 11, 44], "to": [11, 20, 45], "mat": "air"},
+    {"op": "box", "from": [3, 15, 48], "to": [4, 19, 52], "mat": "air"},
+    {"op": "box", "from": [1, 0, 60], "to": [31, 10, 100], "mat": "brick", "part": "wall"},
+    {"op": "box", "from": [1, 10, 60], "to": [31, 11, 100], "mat": "floor", "part": "floor"},
+    {"op": "walls", "from": [1, 11, 60], "to": [31, 35, 100], "thick": 2, "mat": "brick", "part": "wall"},
+    {"op": "box", "from": [11, 11, 60], "to": [21, 24, 62], "mat": "air"},
+    {"op": "ellipsoid", "centre": [16, 22, 61], "radius": [5, 4, 2], "mat": "air", "part": "wall"},
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [0, 0, 12],
+      "ops": [
+        {"op": "box", "from": [1, 17, 66], "to": [3, 25, 70], "mat": "air"},
+        {"op": "box", "from": [29, 17, 66], "to": [31, 25, 70], "mat": "air"}
+      ]
+    },
+    {"op": "box", "from": [1, 28, 98], "to": [10, 36, 100], "mat": "air"},
+    {"op": "box", "from": [22, 28, 98], "to": [31, 36, 100], "mat": "air"},
+    {"op": "box", "from": [1, 26, 72], "to": [3, 36, 84], "mat": "air"},
+    {"op": "box", "from": [4, 11, 64], "to": [10, 16, 70], "mat": "crate", "part": "wall"},
+    {"op": "box", "from": [5, 16, 65], "to": [9, 19, 69], "mat": "crate", "part": "wall"},
+    {"op": "box", "from": [22, 11, 72], "to": [28, 15, 80], "mat": "bale", "part": "wall"},
+    {"op": "box", "from": [23, 15, 73], "to": [27, 18, 79], "mat": "bale", "part": "wall"},
+    {"op": "box", "from": [12, 11, 90], "to": [16, 15, 96], "mat": "crate", "part": "wall"},
+    {"op": "segment", "points": [[2, 35, 64], [16, 45, 64]], "radius": 0.6, "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[30, 35, 64], [16, 45, 64]], "radius": 0.6, "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[2, 35, 64], [30, 35, 64]], "radius": 0.6, "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[2, 35, 76], [16, 45, 76]], "radius": 0.6, "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[30, 35, 76], [16, 45, 76]], "radius": 0.6, "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[2, 35, 76], [30, 35, 76]], "radius": 0.6, "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[2, 35, 88], [16, 45, 88]], "radius": 0.6, "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[30, 35, 88], [16, 45, 88]], "radius": 0.6, "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[2, 35, 88], [30, 35, 88]], "radius": 0.6, "mat": "post", "part": "timber"},
+    {"op": "segment", "points": [[16, 45, 64], [16, 45, 88]], "radius": 0.6, "mat": "post", "part": "timber"}
+  ]
+}

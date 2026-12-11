@@ -40,7 +40,8 @@
         {
           "type": "null"
         }
-      ]
+      ],
+      "default": null
     },
     "decays": {
       "description": "Whether it weathers with the age it is placed at (parts decay, loose\npieces fall, moss grows). False for natural features: rock, logs.",
@@ -62,6 +63,11 @@
       "description": "True: the ground under it is levelled, feathered out over 3 m round\nthe footprint. False: it settles a quarter metre into the lowest\nground under it and nothing grows through it (boulders, logs).",
       "type": "boolean",
       "default": true
+    },
+    "massive": {
+      "description": "Solid masonry (pyramids, platforms): its `stone` parts lose their\nfacing in patches, deepest at corners and edges and on the upper\nstages, and keep their core, instead of crumbling from the top of\neach column (`gen::massive_lost`). Other parts decay as usual.",
+      "type": "boolean",
+      "default": false
     },
     "name": {
       "description": "What chronicle events and biomes call it.",
@@ -121,6 +127,13 @@
       "format": "float",
       "default": null,
       "maximum": 1.0,
+      "minimum": 0.0
+    },
+    "weathering": {
+      "description": "How fast its parts crumble with age, as a multiplier on the age the\ndecay sees (`gen::structure_wear`). 1 suits a cottage; a solid stone\npyramid wants about 0.01 to 0.03, which leaves it a fifth to a half\nworn at age 1000 instead of fully. Moss is not slowed: it grows with\nthe plain age.",
+      "type": "number",
+      "format": "float",
+      "default": 1.0,
       "minimum": 0.0
     }
   },
@@ -858,7 +871,7 @@
       ]
     },
     "PartRef": {
-      "description": "What the voxels are for. In a structure, how they decay with age: `roof`,\n`cloth` and `glass` fail in whole sections; `floor` never decays; every\nother part (`timber`, `frame`, `wall`, `stone`, `metal`, any other name,\nor none) crumbles from the top of each column at the same rate\n(`gen::crumbled`). `stone` and `wall` grow moss.\nIn a creature, the body part the voxels move with (`head`, `tail`, ...).",
+      "description": "What the voxels are for. In a structure, how they decay with age: `roof`,\n`cloth` and `glass` fail in whole sections; `floor` never decays; every\nother part (`timber`, `frame`, `wall`, `stone`, `metal`, any other name,\nor none) crumbles from the top of each column at its material's own rate\nin a `ruin_climate` world (its substance's `weathering`,\n`library/substances/`: timber 1, brick under half, granite an eighth),\nat timber's elsewhere (`gen::crumbled`), slowed by the entry's\n`weathering`; on a `massive`\nentry `stone` loses its facing in patches instead. `stone` and `wall`\ngrow moss.\nIn a creature, the body part the voxels move with (`head`, `tail`, ...).",
       "type": "string"
     }
   }

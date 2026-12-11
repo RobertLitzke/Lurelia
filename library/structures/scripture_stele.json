@@ -1,0 +1,21 @@
+{
+  "name": "scripture_stele",
+  "version": 1,
+  "introduced_by": "jadewater",
+  "notes": "A carved sutra stele of the Order, 1 m wide, on a two-step plinth 2.5 m square with an offering slab, 4 m to the ridge of its own tiled cap; the cut characters are filled with the living film and glow. Faces local -Z; carves nothing.",
+  "size": [12, 18, 12],
+  "anchor": [6, 0, 6],
+  "foundation": 2,
+  "decays": true,
+  "tags": ["order", "temple"],
+  "slots": {"stone": "temple_stone", "roof": "temple_roof", "glow": "lantern_film"},
+  "ops": [
+    {"op": "box", "from": [1, 0, 1], "to": [11, 1, 11], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [2, 1, 2], "to": [10, 2, 10], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [4, 2, 5], "to": [8, 13, 7], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [4, 4, 4], "to": [5, 11, 5], "mat": "glow", "part": "stone"},
+    {"op": "box", "from": [6, 4, 4], "to": [7, 11, 5], "mat": "glow", "part": "stone"},
+    {"op": "box", "from": [4, 2, 2], "to": [8, 3, 4], "mat": "stone", "part": "stone"},
+    {"op": "gable", "from": [3, 13, 3], "to": [9, 13, 9], "axis": "x", "rise": 1, "mat": "roof", "part": "roof"}
+  ]
+}

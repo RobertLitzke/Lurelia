@@ -1,0 +1,18 @@
+{
+  "name": "alpine_flower_turf",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Alpine hay-meadow turf in flower: bright green starred all over with buttercup yellow and dandelion clocks, so it reads golden-green from across the valley (sprites as on wildflower grass close up).",
+  "smooth": true,
+  "tint": "meadow",
+  "sprites": "wildflower",
+  "texture": {
+    "pattern": "speckle",
+    "base": [92, 134, 60],
+    "alt": [226, 206, 62],
+    "scale": 3,
+    "contrast": 0.55,
+    "calm": {"base": [96, 136, 64], "alt": [230, 212, 74]}
+  },
+  "grass": {"sparse": 0.2, "dense": 0.6, "short": 0.4}
+}

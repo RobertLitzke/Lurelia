@@ -1,0 +1,15 @@
+{
+  "name": "blackhouse_thatch",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Blackhouse thatch: grey-gold straw and marram, sooted dark, roped down over the roof with stones hung on the ends.",
+  "smooth": false,
+  "texture": {
+    "pattern": "grain",
+    "base": [128, 116, 84],
+    "alt": [84, 76, 60],
+    "scale": 3,
+    "contrast": 0.8,
+    "calm": {"base": [128, 118, 88], "alt": [90, 82, 66]}
+  }
+}

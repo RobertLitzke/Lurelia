@@ -1,0 +1,18 @@
+{
+  "name": "finish_burst",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "Gold and white glitter thrown up off a kart as it crosses the finish line (race/intro.rs), the race's own confetti at the kart.",
+  "shape": "streak",
+  "count": [40, 56],
+  "speed": [5.0, 13.0],
+  "cone_deg": 55,
+  "life": [0.5, 1.1],
+  "size": [0.03, 0.012],
+  "gravity": 5.0,
+  "drag": 1.4,
+  "color": [255, 226, 120],
+  "alpha": 1.0,
+  "glow": 4.5,
+  "near_fade": 0.5
+}

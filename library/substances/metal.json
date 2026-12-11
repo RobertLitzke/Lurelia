@@ -1,0 +1,20 @@
+{
+  "name": "metal",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Iron, steel, copper and tin. Rusts rather than crumbles; nothing short of a blast dents it.",
+  "hardness": 8.0,
+  "weathering": 0.35,
+  "materials": [
+    "gold_leaf",
+    "truck_cream",
+    "truck_orange",
+    "truck_teal",
+    "roof_vent",
+    "dome_paint",
+    "dish_paint",
+    "dish_panel",
+    "dome_white"
+  ],
+  "match": ["iron", "steel", "tin", "copper", "metal", "grate", "bronze", "brass", "verdigris"]
+}

@@ -8,10 +8,10 @@
   "ammo_max": 120,
   "ammo_start": 60,
   "mag": 15,
-  "reload_s": 1.3,
+  "reload_s": 1.04,
   "fire": {
     "kind": "hitscan",
-    "rpm": 300.0,
+    "rpm": 315.0,
     "damage": 14.0,
     "spread_deg": 0.6,
     "range": 120.0,
@@ -24,7 +24,7 @@
   "alt": {
     "kind": "hitscan",
     "rpm": 150.0,
-    "damage": 15.0,
+    "damage": 14.5,
     "spread_deg": 0.15,
     "range": 140.0,
     "falloff": 0.7,

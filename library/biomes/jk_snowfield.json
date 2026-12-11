@@ -1,0 +1,19 @@
+{
+  "name": "jk_snowfield",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The snowbound ground on the Gil's shaded north side: old wind-packed snow that never melts, even in high summer, with ptarmigan and foxes on it.",
+  "habitat": "alpine_fell",
+  "priority": 10,
+  "rules": {"region": "jk_snowfield"},
+  "surface": "jk_snow",
+  "subsurface": "jk_snow",
+  "soil": 0.0,
+  "map_color": [232, 234, 238],
+  "plants": [],
+  "creatures": [
+    {"creature": "arctic_fox", "count": 1.5},
+    {"creature": "ptarmigan", "count": 5},
+    {"creature": "rime_hare", "count": 2}
+  ]
+}

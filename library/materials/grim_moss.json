@@ -5,6 +5,12 @@
   "notes": "The Grimwold's floor: deep cold moss and old litter, dark grey-green, with low tufts.",
   "smooth": true,
   "sprites": "grass",
+  "scatter": [
+    {"sprite": "moss", "share": 0.12},
+    {"sprite": "needle_litter", "share": 0.08},
+    {"sprite": "mushrooms", "share": 0.04},
+    {"sprite": "twigs", "share": 0.03}
+  ],
   "texture": {
     "pattern": "noise",
     "base": [50, 66, 46],

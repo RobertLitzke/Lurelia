@@ -33,12 +33,17 @@ At 300 frames a second the whole thing has 3.3 ms. The CPU and GPU work at
 the same time (the CPU prepares frame N+1 while the GPU draws frame N), so
 the slower of the two sets the frame rate.
 
-This renderer is bound by the vertex shader, not by colouring pixels: render
-the same view at a sixteenth of the resolution and it still costs about three
-quarters as much. The cost is in the number of quads, and 85-90% of them are
-tree crowns, because a smoothed crown makes one small quad per voxel face and
-those cannot be merged into bigger rectangles the way flat ground can. Every
-technique below follows from that.
+Rendered at a sixteenth of the resolution, a forest view still costs about
+three quarters as much, so the number of quads matters most. That was
+measured close to the ground in forest, where crowns were 85-90% of the
+quads, and most of the techniques below follow from it. Measured again on
+2026-12-07 at the reference settings (2560x1440, view 256, no MSAA) in four places on
+foot and from the air, the picture is wider: about half of the terrain pass
+was its pixel shader (`VOXEL_FLAT_TERRAIN=1`), though each screen pixel was
+shaded under once; 61-85% of the terrain quads were past 256 m; crowns were
+3-25% of them, ground the most and thin stems next; and walking through grass
+the near tufts cost 2.5-2.9 ms. The numbers are in
+`notes/DETAIL_AND_SPEED_IDEAS.md`.
 
 ## Don't draw what's hidden
 
@@ -47,7 +52,7 @@ wall. Everything behind it is drawn and then thrown away pixel by pixel by
 the depth buffer, but by then the expensive part (running the vertex shader
 on every corner and setting up every triangle) has already been paid.
 
-*Occlusion culling* (`render/occlusion.rs`) skips those chunks before they are
+*Occlusion culling* (`lur_render/src/occlusion.rs`) skips those chunks before they are
 drawn. The question for each chunk is: is its box entirely behind things
 already known to be in front of it? Answering that needs a depth buffer, and
 the trick is to use last frame's.
@@ -144,7 +149,24 @@ loads in 2.6 seconds rather than over 25.
 - Each quad is drawn as 4 corners with a shared list of how to join them into
   triangles, instead of 6 separate corners. Since the vertex shader is the
   bottleneck, that is worth about 30%.
-- Flat faces are merged into large rectangles (*greedy meshing*).
+- Flat faces are merged into large rectangles (*greedy meshing*). So are
+  sloped ground tops whose corners all lie in one plane, with even shading
+  and no blended or crisp border (`plane_merge_at` in mesh.rs), which draw
+  exactly the surface their cells did. Nearly every ground top is sloped,
+  since its corners follow the true ground height, so before this the
+  ground was a quad per voxel. Measured 2026-12-08 at 2560x1440, view 256,
+  two runs each on the bench routes: quads drawn 21-41% fewer, GPU
+  1.0-1.25 ms less gliding over Hemlow, Kitehold and Saurischia (0.55 ms
+  over Ribshore's shore) and 0.15-0.45 ms less walking. Shots match but for
+  about a hundred pixels of sunlit sliver on steep shadowed terraces.
+  `VOXEL_PLANE_MERGE=0` turns it off. A further step, the far ground as a
+  simplified heightfield across voxel layers, was tried and removed: it
+  saved only 1-5% more quads, since each of its squares must keep one
+  material (`notes/heightfield_shelved.patch`).
+- The terrain's pixel shader has no `discard`. One anywhere in it, even on a
+  branch that never runs, cost 1.2-2 ms of a 6-10 ms terrain pass, because
+  the GPU can no longer test depth before shading. Chunks that need it (the
+  crossfade's dither) draw with a second pipeline, `fs_terrain_fade`.
 - Faces pointing away from the camera are grouped per chunk, so whole groups
   can be skipped.
 - Opaque things are drawn nearest first, so the depth buffer rejects hidden
@@ -170,6 +192,35 @@ loads in 2.6 seconds rather than over 25.
   against 8.2 ms for a 128 m view. Past 256 m the picture is identical; the
   128-256 m band looks as it does at a 128 m view. `--full-detail 256` keeps
   full detail out to 256 m for comparing.
+- Past full detail the coarse rings hand over sooner than the view distance
+  says: the 50 cm ring ends at 0.875 of it and each coarser ring twice as far
+  as the last (`stream::FAR_SHARE`). That is a performance setting, not a
+  look: from the air at 1440p and view 256 it saved about 0.5 ms and moved
+  only the outlines of far trees and ridges. The coarsest level still reaches
+  the world's edge.
+- Past full detail stems and trunks are plain voxel faces, not bevelled tubes
+  (`TUBE_MAX_LOD` in mesh.rs). Broom switches are most of Ribshore's quads;
+  this saved 0.5-0.9 ms from the air, and low plants read more distinctly far
+  off.
+- A swap between detail levels cross-fades over half a second
+  (`stream::CROSSFADE_S`, `VOXEL_CROSSFADE=secs`, 0 for one frame): the
+  column going out and the ones coming in are drawn together, dithered so
+  they never cover the same pixel. That is for the look, and costs about
+  0.3-0.4 ms a frame while gliding, from drawing both.
+- Cloud shadows on the land come from a 4 km map of the cloud noise baked
+  round the camera (`CloudMap` in render/mod.rs, 4 m a texel), rebaked when
+  the camera or the drift leaves its middle half; points off the map work
+  the noise out as before. 0.25-0.5 ms from the air, with no pixel moved by
+  more than 8 of 255.
+- The land's normal under stepped ground comes from a slope map computed
+  with the height map (`slopes`), four loads in place of four bilinear
+  height reads: 0.4 ms from the air, the same pixels.
+- In an atlas, tiles away from the player hold far copies of their trees:
+  only the limbs and blobs that draw a voxel at 1 m and coarser, 13-44 MB a
+  tile against 106-329 MB whole, and pixel-identical at those levels. Whole
+  trees are read back from the build cache in the background as the player
+  nears a tile. `LUR_FAR_TREES=0` draws coarse levels from whole trees, for
+  comparing; `LUR_FAR_LOD=n` moves the finest far-copy level (default 2).
 
 ## Measuring it yourself
 
@@ -198,6 +249,34 @@ Three things make a measurement a lie, all of them easy to miss:
   2560x1440 with a 128 m detail radius; a player's saved settings may be
   1920x1080 at 256 m with shadows off, which is a different workload. Pass
   the settings you mean to measure.
+
+Five-second routes for measuring one place: `--bench --bench-route walk`
+walks at 5 m/s from `--ground` the way `--look` faces, and `--bench-route
+glide` flies at 20 m/s, 60 m over the start's ground, pitched down 15
+degrees. With these the stats file also has the GPU times averaged over the
+run (`gpu_ms_avg`, with `VOXEL_GPU_PROFILE=1`). Three more switches split the
+cost:
+
+- `VOXEL_DRAW_KINDS=1` counts the terrain quads and sprites sent each frame
+  by distance band and kind (crown, stem, ground; fill, grass, leaves, stalks,
+  far cover), averaged into `drawn_by_band`, and lists the materials with the
+  most stem and ground quads uploaded. The counts are before occlusion
+  culling.
+- `VOXEL_GPU_STATS=1` reads the GPU's pipeline statistics for the terrain and
+  the sprites into `gpu_counts_avg`: vertex shader runs, triangles in and
+  drawn, and pixel shader runs, also per screen pixel (the overdraw). Run it
+  apart from `VOXEL_GPU_PROFILE`; both stall on the GPU every frame.
+- `VOXEL_FLAT_TERRAIN=1` makes the terrain's pixel shader return a flat
+  colour and leaves the vertex shader as it is, so the terrain time that goes
+  is what its pixels cost.
+- `VOXEL_TERRAIN_FOG=0`, `VOXEL_LAND_NORMAL=0`, `VOXEL_TERRAIN_TEXTURE=0`
+  and `VOXEL_TERRAIN_JITTER=0` each drop one part of the terrain's pixel
+  shader: the haze and mist, the land's normal under stepped ground, the
+  texture read, and the per-voxel jitter and leaf turns. The savings don't
+  add up, so turn off one at a time.
+- `VOXEL_EXP=name,name=value` sets the renderer experiments (`render/exp.rs`,
+  the LOOK page's EXPERIMENTS list), and the stats file lists the ones not
+  at their default. notes/DETAIL_AND_SPEED_IDEAS.md has what each measured.
 
 `--threads 1` shows how generation scales, and `VOXEL_PACING=0`, `VOXEL_OCCLUSION=0`,
 `VOXEL_FRINGE=0`, `VOXEL_GRAIN=0` and `VOXEL_COLUMN_CULL=0` turn individual
@@ -312,6 +391,24 @@ thread above normal (`util::set_thread_priority`), so a build running beside
 the game no longer takes the main thread's core either. The sound device's
 thread is time-critical, above both. Columns load at about the same rate.
 
+Lowest priority has a cost: a worker starved for CPU can be starved while it
+holds a lock, and Windows gives a starved thread no time until it has waited
+about four seconds. The lock was the process heap's, which every thread took to
+allocate. The uberworld flight (`--bench-route atlas`) with every core busy at
+normal priority (a build, or 20 spinning processes) had frames of 2.5 and
+3.0 s, each in code that does nothing but allocate: `herd::update`, which
+normally takes 0.1 ms, and the render submit. Now a thread set to the lowest
+priority allocates from a heap of its own (`lur_base/alloc.rs`, the game's
+global allocator), and a block freed by a thread that doesn't own its heap
+goes on a lock-free list for the owner to free. Two loaded flights since had
+no frame over 355 ms, and that one was the first. `LURELIA_ONE_HEAP=1` puts
+every thread back on the process heap, to compare.
+
+With every core busy the workers still get almost no time (one loaded flight
+generated 1,900 chunks, another 15,700, against 155,000 unloaded), whichever
+heap they use; that is the price of the lowest priority, and the frame loop
+no longer pays it.
+
 The karts' own physics was two thirds of a race's tick. Each wheel reads the
 ground at a dozen points every substep, and each point is the drawn slope
 (`mesh::ground_height_h`), whose four corners each read sixteen columns of
@@ -392,12 +489,43 @@ In the marsh what is left of the lean stage is drawing the threads' faces
 each chunk a thread crosses refining it again) and finding their voxels and
 joins (0.5 ms).
 
+### Karst towers and kart laps
+
+Jadewater Caves (72 volumetric towers) ran at 30-60 fps in a kart race. A
+column took 166 ms. Before meshing, 51 ms went on asking each of a chunk's
+57,000 voxels, two or three times over, whether it was a sprite marker or a
+leaf; leaf blocks asked again (20 ms). `mesh::Kinds` now answers for the 256
+materials once a chunk. The tower fill (36 ms) tested the tower outline
+twice for each solid voxel and worked out two noise samples for moss cover
+deep inside the rock; it now tests once and takes the noise only on the
+skin. A column is 41 ms (fill 14, face sweeps 17), and towers, moss and
+ground are the same pixel for pixel. The stats split these out as
+`fill_towers`, `threads` (`Generator::chunk_threads`) and `mesh_parts.prep`.
+
+That was not enough on its own. At kart speed the queue held 400-500 columns
+all lap, and the coarse columns that replace full-detail ones left behind
+were ranked as columns behind are (2.5 times their distance), so they waited
+on everything ahead and the old ones stayed drawn: 2,156 full-detail columns
+at 90 s, 29M quads resident. `Streamer::reschedule` now ranks a column whose
+loading frees others at half its distance. At the same point: 904
+full-detail columns, 12.8M quads resident, 2.9M drawn (6.3M), 6,600 draws
+(15,900), median frame 11.9 ms (20.0), level with Bonebight Bay.
+
+A free-running headless race outruns the streamer whatever the world, so
+measure streaming with `RIDE_REALTIME=1`, which holds each tick to 1/60 s
+and streams in the spare time:
+
+```bash
+RIDE_REALTIME=1 KART_ARMS=off VOXEL_TRACE=1 target/release/lurelia --world jadewater_caves --headless --ride race --ride-secs 90 --chase --frames 60 --stats s.json
+```
+
 ## Building a world
 
 `--gazetteer` prints what each chronicle event cost and then the stages after
 it, which is where the time goes on a big world. On an imported city 5.8 km
-across, the `city` event takes 3.3 s as one pass, and the per-cell stages
-split across cores:
+across, the `city` event takes about 3.5 s as one pass (most of it the
+parks and woods painted as regions, and levelling the 35,000 building pads),
+and the per-cell stages split across cores:
 
 | Stage | One pass | Split by rows |
 |---|---|---|
@@ -413,6 +541,17 @@ The rule that keeps this safe: **split the part that only reads, and keep the
 part that writes in one piece, in its sequential order.** The expensive half
 of most of these stages is a pure function of a spot and a seed, and the half
 that has to stay sequential is cheap.
+
+The other thing that hurts is a check of everything against everything. A
+city's street ends were each tested against all 100,000 street segments
+(11.6 s on Seattle); a world's plants were each tested against every tree a
+neighbour keeps near the shared edge (10 s of Saurischia's 15.8 s, with
+680,000 shrubs). Both now file the far side in a grid and look only at the
+cells round each point (`city::square_ends`, `seam::clear_trees`), with the
+same results. The library itself loads in about 0.2 s: `load_dir` reads its
+files on several threads and parses each straight into its type, where one
+thread going through `serde_json::Value` took 1.8 s, nearly all of it the
+43 MB of structures.
 
 | Stage, and what was split | One thread | All of them |
 |---|---|---|

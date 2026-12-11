@@ -1,14 +1,14 @@
 {
   "name": "thornpan_delta",
   "title": "THORNPAN DELTA",
-  "blurb": "A ring round a dry delta in the cool season, crossing its channels like the spokes of a wheel. The flood comes down during the race: dry sand on the first lap, fords on the second, and on the last the main channel is jumped or waded.",
+  "blurb": "A red sandstone gorge above the delta: down the floor past the falls, one and a half turns up a timber ramp round the Lamp, a trestle bridge high over the gorge, a jump off the step and back down a timber gallery on the gorge wall, under the bridge again. The flood comes down the gorge as the race goes on.",
   "size_m": 768.0,
   "height_m": 96,
   "sea_level_m": 4,
   "seed": 10448,
   "plants": "v2",
   "sun": {
-    "latitude": 50
+    "latitude": 30
   },
   "modes": [
     "walk",
@@ -23,24 +23,27 @@
   "vehicles": [
     "kart"
   ],
-  "start_hour": 16.0,
+  "start_hour": 13.0,
   "rock": [
     [
-      "granite",
-      1.0
+      "wingate_sandstone",
+      0.7
+    ],
+    [
+      "navajo_sandstone",
+      0.3
     ]
   ],
   "biomes": [
-    "golden_savanna",
+    "thorn_veld",
+    "lamp_terrace",
+    "thorn_gorge_floor",
     "flood_meadow",
-    "palm_island",
-    "kopje_rock",
     "gallery_forest",
     "pan_floor",
-    "delta_shallows",
-    "salt_shore"
+    "delta_shallows"
   ],
-  "default_biome": "golden_savanna",
+  "default_biome": "thorn_veld",
   "seabed_biome": "delta_shallows",
   "seasons": [
     "winter",
@@ -51,22 +54,70 @@
     "heat": 1.3,
     "clouds": 0.3,
     "rain": 0.1,
-    "fog": 0.15
+    "fog": 0.15,
+    "thunder": 0.15
   },
-  "start_weather": "sun",
+  "start_weather": "clouds",
   "weathering": 0.3,
   "moss": 0.05,
-  "start_season": "winter",
+  "start_season": "summer",
   "spawn": [
-    180,
-    590
+    405,
+    282
   ],
-  "spawn_bearing": 351,
+  "spawn_bearing": 180,
   "race": {
     "circuit": "thornpan_delta_ring",
     "track": "track.json",
     "laps": 3,
     "rivals": 5,
     "vehicle": "kart"
-  }
+  },
+  "strata": [
+    [
+      "chinle_mudstone",
+      0
+    ],
+    [
+      "wingate_sandstone",
+      17
+    ],
+    [
+      "kayenta_ledges",
+      30.5
+    ],
+    [
+      "wingate_sandstone",
+      33
+    ],
+    [
+      "high_water_mark",
+      43.6
+    ],
+    [
+      "wingate_sandstone",
+      44.6
+    ],
+    [
+      "navajo_sandstone",
+      53
+    ],
+    [
+      "kayenta_ledges",
+      60.5
+    ],
+    [
+      "wingate_sandstone",
+      63
+    ],
+    [
+      "kayenta_ledges",
+      75
+    ],
+    [
+      "wingate_sandstone",
+      77
+    ]
+  ],
+  "snow_line_m": 1000
 }

@@ -1,0 +1,45 @@
+{
+  "name": "grey_partridge",
+  "version": 1,
+  "introduced_by": "windbarrow",
+  "notes": "covey: Grey partridge: rounder and a third bigger than a quail, grey breast and neck finely barred, an orange-brown face, rufous bars down the flanks, a dark chestnut horseshoe on the belly, a short rufous tail and no plume. Coveys of a family or two keep to the stubble and the field edges, running hunched between the furrows; flushed they burst up whirring and glide low over the hedge on bowed wings.",
+  "colors": {
+    "grey": [134, 132, 124],
+    "buff": [176, 170, 156],
+    "chestnut": [150, 98, 64],
+    "black": [104, 50, 32],
+    "head": [196, 122, 72],
+    "wing": [122, 104, 84],
+    "legs": [150, 138, 120]
+  },
+  "behaviour": {
+    "group": {"size": [6, 16], "spacing": 0.9, "range": 12},
+    "wary": 18,
+    "flees_from": ["player", "fox"],
+    "active": "diurnal",
+    "winter": 1.0,
+    "heat": 0.0,
+    "voice": {
+      "size": 2.2,
+      "calls": [
+        {"cry": "chatter", "on": "display:covey_call", "at": "jaw", "boost": 3},
+        {"cry": "chatter", "on": "idle", "hours": "dusk", "every_s": [60, 240], "chorus": 0.5, "chorus_m": 150},
+        {"cry": "flap", "on": "takeoff", "size": 0.5, "boost": 3}
+      ]
+    }
+  },
+  "like": "gambels_quail",
+  "scale": 1.25,
+  "extra_ops": [
+    {
+      "op": "segment",
+      "points": [[17, 20.0, 8.5], [17, 22.0, 8.0], [17, 24.0, 6.8], [17, 25.0, 5.6]],
+      "radius": 1.3,
+      "mat": "air"
+    },
+    {"op": "recolour", "at": [12, 19, 4], "until": [22, 21, 12], "from": "chestnut", "to": "grey"},
+    {"op": "recolour", "at": [12, 13, 4], "until": [22, 17, 8], "from": "black", "to": "head"},
+    {"op": "recolour", "at": [14, 7, 12], "until": [20, 9, 18], "from": "buff", "to": "black"},
+    {"op": "ellipsoid", "centre": [17, 12.7, 25], "radius": [1.8, 1.0, 2.6], "mat": "chestnut", "part": "tail"}
+  ]
+}

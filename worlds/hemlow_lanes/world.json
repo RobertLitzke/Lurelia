@@ -1,7 +1,7 @@
 {
   "name": "hemlow_lanes",
   "title": "HEMLOW LANES",
-  "blurb": "Honey-stone lanes on a midsummer evening: square field corners between drystone walls, a humpback bridge, a ford across the Hem, a climb up a combe in Hemlow Edge and a long curve along its top.",
+  "blurb": "Under the oaks in the Deepway, a drove road worn ten metres into the honey stone, under the turnpike's Hollow Bridge, along the Wellingtonia avenue, through the ford at Hem Mill and back up through the Nose cutting and over the bridge.",
   "size_m": 512.0,
   "height_m": 96,
   "sea_level_m": 4,
@@ -23,7 +23,7 @@
   "vehicles": [
     "kart"
   ],
-  "start_hour": 19.5,
+  "start_hour": 18.0,
   "rock": [
     [
       "oolite",
@@ -33,11 +33,13 @@
   "biomes": [
     "hemlow_pasture",
     "hemlow_meadow",
-    "hemlow_corn",
     "hemlow_green",
     "hem_banks",
     "edge_hanger",
-    "hollins_beech",
+    "wold_wood",
+    "vale_wood",
+    "wold_deepway",
+    "wold_avenue",
     "seabed"
   ],
   "default_biome": "hemlow_pasture",
@@ -49,26 +51,65 @@
     "winter"
   ],
   "weather": {
-    "sun": 1.3,
+    "sun": 1.0,
     "clouds": 0.9,
     "rain": 0.5,
-    "fog": 0.35,
-    "snow": 0.15
+    "fog": 0.8,
+    "snow": 0.15,
+    "thunder": 0.15
   },
   "start_weather": "sun",
   "weathering": 0.5,
-  "moss": 0.35,
+  "moss": 1.2,
   "start_season": "summer",
   "spawn": [
-    140,
-    462
+    225,
+    97
   ],
-  "spawn_bearing": 97,
+  "spawn_bearing": 90,
   "race": {
     "circuit": "hemlow_lanes_ring",
     "track": "track.json",
     "laps": 3,
     "rivals": 5,
     "vehicle": "kart"
-  }
+  },
+  "strata": [
+    [
+      "oolite",
+      0
+    ],
+    [
+      "oolite_cream",
+      38
+    ],
+    [
+      "oolite",
+      39.2
+    ],
+    [
+      "oolite_cream",
+      42
+    ],
+    [
+      "oolite",
+      42.6
+    ],
+    [
+      "oolite_cream",
+      45.5
+    ],
+    [
+      "oolite",
+      47
+    ],
+    [
+      "oolite_cream",
+      50
+    ],
+    [
+      "oolite",
+      50.6
+    ]
+  ]
 }

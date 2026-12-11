@@ -45,6 +45,8 @@ pub struct Args {
     pub map: Option<PathBuf>,
     /// `--eco-map LAYER`: draw the ecology map (game/eco.rs) in the shot.
     pub eco_map: Option<String>,
+    /// `--world-map`: draw the overhead map (game/map.rs) in the shot.
+    pub world_map: bool,
     /// `--eco-pin NAME`: pin the nearest walker whose species name has NAME
     /// in it (or `nearest`) for the inspector.
     pub eco_pin: Option<String>,
@@ -72,12 +74,12 @@ pub struct Args {
     /// a body standing at the spawn (`Shooter::bench_player`).
     pub no_player: bool,
     pub showcase: bool,
-    /// (headless) a rigged creature's bones bent one by one (src/anim/sheet.rs).
+    /// (headless) a rigged creature's bones bent one by one (anim/sheet.rs).
     pub anim_sheet: Option<String>,
     /// (headless) every weapon view-model from several angles
-    /// (src/combat/sheet.rs).
+    /// (tools/gun_sheet.rs).
     pub gun_sheet: bool,
-    /// (headless) the bots posed in a row of states (brain/sheet.rs).
+    /// (headless) the bots posed in a row of states (tools/bot_sheet.rs).
     pub bot_sheet: bool,
     pub zombie_sheet: bool,
     pub style: Option<Style>,
@@ -91,7 +93,11 @@ pub struct Args {
     pub world: Option<String>,
     /// A race's rivals (1 to 7) and laps, as the race's own screens set them.
     pub rivals: Option<u32>,
-    /// Start with the juice layer off (src/juice).
+    /// A kart race's kart for the player, by library name (launch.rs `KARTS`).
+    pub kart: Option<String>,
+    /// A kart race's driver for the player, by build (launch.rs `DRIVERS`).
+    pub driver: Option<String>,
+    /// Start with the juice layer off (juice/).
     pub no_juice: bool,
     /// Start with damage numbers and slow motion on as well.
     pub juice_extras: bool,
@@ -108,6 +114,8 @@ pub struct Args {
     pub season: Option<String>,
     pub gazetteer: bool,
     pub validate: bool,
+    /// Write `<world>/schematic.png`, the plan on the arena's menu card.
+    pub schematic: bool,
     /// Measure the world's survey afresh, write its survey.bin, print it, exit.
     pub survey: bool,
     /// Build the world and print its plant site fields' spread by biome, exit.
@@ -128,9 +136,19 @@ pub struct Args {
     pub duel_seconds: Option<f32>,
     /// Only this weapon's row of the table, for a quick check on one gun.
     pub duel_weapon: Option<String>,
+    /// `--duel-kills N`: each bench bout ends when one side reaches N kills,
+    /// with `--duel-seconds` as the cap.
+    pub duel_kills: Option<u32>,
+    /// `--duel-bench-only`: the bench and its summary, not the table.
+    pub duel_bench_only: bool,
+    /// `--duel-bots K`: bots in each bench bout, all carrying the gun.
+    pub duel_bots: Option<u32>,
     /// (headless) ride before the screenshot: "bike" or "wing", for `ride_secs`.
     pub ride: Option<String>,
     pub ride_secs: f32,
+    /// `--seats N`: people playing on this machine, 1 to 4. Each seat past
+    /// the first is a guest with its own view; a bot drives a guest's kart.
+    pub seats: usize,
     pub chase: bool,
     /// The view a car opens in, true for the chase camera: the player's
     /// saved one when the window starts a world. None takes the default.
@@ -176,6 +194,9 @@ pub struct Args {
     pub mode: Option<String>,
     /// `--kit <name>`: the weapon kit for a match, and the guns `--gun-sheet` shows.
     pub kit: Option<String>,
+    /// `--cup <name>`: play the first round of this arena cup or rotation
+    /// (`library/cups/`), with `--world` its first map.
+    pub cup: Option<String>,
     /// `--sheet-guns a,b`: only these weapons on the gun sheet.
     pub sheet_guns: Vec<String>,
     /// What the launch screen chose: the mode and its options (src/launch.rs).
@@ -210,6 +231,10 @@ into that world.
                         --ground): in a field with animals, the work of playing
   --bench-route race    (windowed, a race world) drive the race on autopilot, to the
                         finish, and list the slowest frames with their parts
+  --bench-route corners (an atlas) glide 30 m up round every corner where four
+                        tiles meet and along the seam between them
+  --bench-route atlas   (an atlas) fly at 80 m/s over the middle of every tile and
+                        back to the spawn
   --tour SECONDS        (headless) walk a loop round the island at walking pace, 2 m up,
                         and report how many of each creature turned up (stats key tour)
 
@@ -227,8 +252,10 @@ Headless (no window):
   --no-hud              hide the HUD in screenshots
   --show-help           show the controls screen (H) in the screenshot
   --show-worlds         show the world selector (L) in the screenshot
-  --show-menu NAME      (headless) draw a menu screen: title, settings, launch, scoreboard
-                        and loading
+  --show-menu NAME      (headless) draw a menu screen: title, settings, launch, scoreboard,
+                        cup-table, cup-final
+                        and loading; play, explore, explore-bare (before its pictures), world-page, arena, arena-page, kart, cups, cup-class, race-courses,
+                        race-drivers, race-karts, race, trial-courses and trial for the cards
                         over the title pictures (no world is loaded), pause over the world
                         (--show-menu look, look-light, look-ramp, look-tint, look-map,
                         look-grade and look-pick draw the LOOK page and its colour
@@ -246,14 +273,18 @@ Headless (no window):
                         (with --kit, that kit's guns and their model options)
   --sheet-guns A,B      (with --gun-sheet) only these weapons
   --kit NAME            the weapon kit a match is played with (library/weapon_kits)
+  --cup NAME            the first round of this arena cup (library/cups); --world its first map
   --bot-sheet           (headless) the bots posed in a row of states (idle, walk, run,
                         sprint, backpedal, strafe, aim up/down, jump, firing), side view
                         above and three-quarter view below; use with --pos and --look
   --zombie-sheet        (headless) the zombie builds in each way of walking (shamble,
                         lurch, runner, crawler), standing and moving, laid out as --bot-sheet
   --map FILE            write a shaded top-down map of the world as PNG and exit
+  --schematic           (an arena) write <world>/schematic.png, the plan its
+                        menu card shows, and exit
   --eco-map LAYER       (headless) draw the ecology map (backquote, then P) in the shot; LAYER is creatures,
                         a survey channel (water, cover, ...) or a plant site field (wet, shade, ...)
+  --world-map           (headless) draw the overhead map (;) in the shot; VG_MAP_VIEW=x,z,zoom sets its view
   --eco-pin NAME        (headless) pin the nearest walker whose species has NAME in it
                         (or nearest) for the inspector; VG_ECO_WALK=S walks at it from
                         S seconds in, VG_ECO_RUN=1 at a run; VG_ECO_FREEZE=S freezes
@@ -282,6 +313,9 @@ Headless (no window):
   --duel N              bench the weapons against each other, N rounds (no window)
   --duel-seconds S      how long each duel lasts (default 45)
   --duel-weapon NAME    only this gun's row of the table
+  --duel-kills N        end each bout at the first to N kills (--duel-seconds is the cap)
+  --duel-bench-only     the bench and its summary line, without the every-gun table
+  --duel-bots K         bots in each bench bout, all with the gun (default 2)
   --ctf N               capture the flag: the team brain against two controls,
                         N seeds with the sides swapped (no window)
   --ctf-seconds S       how long each match lasts (default 300)
@@ -300,8 +334,13 @@ Headless (no window):
                         only when --save names a folder other than saves
   --keep                (headless) with --shoot, keep a photo that did no task as well
   --book N              (headless) show the logbook (0) or scrapbook page N
+  --seats N             people on this machine, 1 to 4: the window is split, a view each;
+                        no controls for the guests yet, so a bot drives their karts
   --chase               (headless) chase camera while riding
   --rivals N, --laps N  a race's rivals (1 to 7) and laps
+  --kart NAME           a kart race's kart for the player: kart, kart_heavy or kart_quick
+  --driver NAME         a kart race's driver for the player: bot_racer, bot_screen, bot_armour,
+                        bot_courier or bot_hardsuit
   --no-juice            start with the juice layer off (docs/JUICE.md)
   --juice-extras        start with its damage numbers and slow motion on as well
   --juice-demo NAME[,S] (headless) play a juice recipe (library/juice), S seconds in
@@ -356,6 +395,8 @@ pub fn parse_args() -> Args {
         full_detail: None,
         save_dir: PathBuf::from("saves"),
         rivals: None,
+        kart: None,
+        driver: None,
         no_juice: false,
         juice_extras: false,
         juice_demo: None,
@@ -372,6 +413,7 @@ pub fn parse_args() -> Args {
         threads: std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).saturating_sub(4).clamp(1, 8),
         map: None,
         eco_map: None,
+        world_map: false,
         eco_pin: None,
         eco_dump: None,
         eco_every: 10.0,
@@ -400,6 +442,7 @@ pub fn parse_args() -> Args {
         weather: None,
         season: None,
         gazetteer: false,
+        schematic: false,
         validate: false,
         survey: false,
         site_report: false,
@@ -414,8 +457,12 @@ pub fn parse_args() -> Args {
         ctf_skill: None,
         duel_seconds: None,
         duel_weapon: None,
+        duel_kills: None,
+        duel_bench_only: false,
+        duel_bots: None,
         ride: None,
         ride_secs: 4.0,
+        seats: 1,
         chase: false,
         drive_chase: None,
         boost: false,
@@ -438,6 +485,7 @@ pub fn parse_args() -> Args {
         matching: None,
         mode: None,
         kit: None,
+        cup: None,
         sheet_guns: Vec::new(),
         launch: None,
     };
@@ -533,7 +581,7 @@ pub fn parse_args() -> Args {
             "--bench-route" => {
                 a.bench = true;
                 let v = val(&mut i);
-                a.bench_route = crate::tools::bench::Route::parse(&v).unwrap_or_else(|| bad(&format!("no route {v}: fly, field or race")));
+                a.bench_route = crate::tools::bench::Route::parse(&v).unwrap_or_else(|| bad(&format!("no route {v}: fly, field, race, walk, glide, corners or atlas")));
             }
             "--tour" => a.tour = Some(span(&mut i, 0.0, 36000.0)),
             "--vsync" => a.vsync = true,
@@ -560,6 +608,7 @@ pub fn parse_args() -> Args {
             // The launch screen's choice, for a run started from here: the
             // rest of its options keep their defaults.
             "--sheet-guns" => a.sheet_guns = val(&mut i).split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
+            "--cup" => a.cup = Some(val(&mut i)),
             "--kit" => {
                 let name = val(&mut i);
                 if crate::weapon_kit::get(&name).is_none() {
@@ -594,6 +643,21 @@ pub fn parse_args() -> Args {
             }
             "--rivals" => a.rivals = Some(span(&mut i, 1.0, 7.0) as u32),
             "--laps" => a.laps = Some(span(&mut i, 1.0, 9.0) as u32),
+            "--kart" => {
+                let v = val(&mut i);
+                if !crate::launch::KARTS.iter().any(|(k, _)| *k == v) {
+                    bad(&format!("no kart {v}: kart, kart_heavy or kart_quick"));
+                }
+                a.kart = Some(v);
+            }
+            "--driver" => {
+                let v = val(&mut i);
+                if !crate::launch::DRIVERS.iter().any(|(d, _)| *d == v) {
+                    let all: Vec<&str> = crate::launch::DRIVERS.iter().map(|(d, _)| *d).collect();
+                    bad(&format!("no driver {v}: {}", all.join(", ")));
+                }
+                a.driver = Some(v);
+            }
             "--weather" => a.weather = Some(val(&mut i)),
             "--season" => a.season = Some(val(&mut i)),
             "--gazetteer" => a.gazetteer = true,
@@ -611,8 +675,12 @@ pub fn parse_args() -> Args {
             "--ctf-skill" => a.ctf_skill = Some(val(&mut i)),
             "--duel-seconds" => a.duel_seconds = Some(span(&mut i, 1.0, 36000.0)),
             "--duel-weapon" => a.duel_weapon = Some(val(&mut i)),
+            "--duel-kills" => a.duel_kills = Some(count(&mut i)),
+            "--duel-bench-only" => a.duel_bench_only = true,
+            "--duel-bots" => a.duel_bots = Some(count(&mut i)),
             "--ride" => a.ride = Some(val(&mut i)),
             "--ride-secs" => a.ride_secs = span(&mut i, 0.0, 3600.0),
+            "--seats" => a.seats = count(&mut i).clamp(1, 4) as usize,
             "--chase" => a.chase = true,
             "--boost" => a.boost = true,
             "--tuck" => a.tuck = true,
@@ -632,7 +700,9 @@ pub fn parse_args() -> Args {
             "--only" => a.only = Some(val(&mut i)),
             "--match" => a.matching = Some(val(&mut i)),
             "--map" => a.map = Some(val(&mut i).into()),
+            "--schematic" => a.schematic = true,
             "--eco-map" => a.eco_map = Some(val(&mut i)),
+            "--world-map" => a.world_map = true,
             "--eco-pin" => a.eco_pin = Some(val(&mut i)),
             "--eco-dump" => a.eco_dump = Some(val(&mut i).into()),
             "--eco-every" => a.eco_every = span(&mut i, 0.1, 3600.0),

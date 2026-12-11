@@ -1,8 +1,10 @@
 {
   "name": "great_egret",
-  "version": 1,
+  "version": 2,
   "introduced_by": "lowmouth",
-  "notes": "wade: Great egret: tall and all white with a yellow bill, stalking the shallows.",
+  "notes": "wade: Great egret: tall and all white with a yellow bill, stalking the shallows. v2: own model, slimmer and taller than the heron, with a thin S-curved neck, a straight dagger bill and black legs; all white, no crest.",
+  "grid": [58, 42, 42],
+  "height": 1.2,
   "colors": {"heron": [240, 236, 228], "white": [240, 236, 228], "beak": [240, 190, 40], "dark": [36, 28, 24]},
   "behaviour": {
     "voice": {
@@ -13,5 +15,114 @@
       ]
     }
   },
-  "like": "heron"
+  "ops": [
+    {"op": "ellipsoid", "centre": [29.8, 23.8, 18.5], "radius": [3.4, 4.0, 5.0], "mat": "heron"},
+    {"op": "ellipsoid", "centre": [29.8, 22.4, 24], "radius": [3.0, 3.4, 7.5], "mat": "heron"},
+    {"op": "ellipsoid", "centre": [29.8, 21.8, 29.5], "radius": [2.2, 2.2, 3.5], "mat": "heron"},
+    {"op": "segment", "points": [[27.6, 19, 23.5], [27.6, 10, 24.8]], "radius": 1.2, "mat": "dark", "part": "leg_l"},
+    {"op": "ellipsoid", "centre": [27.6, 10, 24.8], "radius": [1.5, 1.5, 1.5], "mat": "dark", "part": "leg_l"},
+    {"op": "segment", "points": [[27.6, 10, 24.8], [27.6, 1.8, 23.0]], "radius": 1.1, "mat": "dark", "part": "leg_l"},
+    {
+      "op": "segment",
+      "points": [[27.6, 1.2, 23.0], [27.6, 0.8, 19.2]],
+      "radius": 0.65,
+      "mat": "dark",
+      "part": "leg_l"
+    },
+    {
+      "op": "segment",
+      "points": [[27.6, 1.2, 23.0], [25.7, 0.8, 19.8]],
+      "radius": 0.65,
+      "mat": "dark",
+      "part": "leg_l"
+    },
+    {
+      "op": "segment",
+      "points": [[27.6, 1.2, 23.0], [29.5, 0.8, 19.8]],
+      "radius": 0.65,
+      "mat": "dark",
+      "part": "leg_l"
+    },
+    {"op": "segment", "points": [[32.0, 19, 23.5], [32.0, 10, 24.8]], "radius": 1.2, "mat": "dark", "part": "leg_r"},
+    {"op": "ellipsoid", "centre": [32.0, 10, 24.8], "radius": [1.5, 1.5, 1.5], "mat": "dark", "part": "leg_r"},
+    {"op": "segment", "points": [[32.0, 10, 24.8], [32.0, 1.8, 23.0]], "radius": 1.1, "mat": "dark", "part": "leg_r"},
+    {
+      "op": "segment",
+      "points": [[32.0, 1.2, 23.0], [32.0, 0.8, 19.2]],
+      "radius": 0.65,
+      "mat": "dark",
+      "part": "leg_r"
+    },
+    {
+      "op": "segment",
+      "points": [[32.0, 1.2, 23.0], [30.1, 0.8, 19.8]],
+      "radius": 0.65,
+      "mat": "dark",
+      "part": "leg_r"
+    },
+    {
+      "op": "segment",
+      "points": [[32.0, 1.2, 23.0], [33.9, 0.8, 19.8]],
+      "radius": 0.65,
+      "mat": "dark",
+      "part": "leg_r"
+    },
+    {"op": "ellipsoid", "centre": [29.8, 21.8, 32], "radius": [1.8, 0.9, 3.5], "mat": "heron", "part": "tail"},
+    {
+      "op": "segment",
+      "points": [[29.8, 24.5, 18.5], [29.8, 27.2, 14.8]],
+      "radius": 1.0,
+      "mat": "white",
+      "part": "neck"
+    },
+    {
+      "op": "segment",
+      "points": [[29.8, 27.2, 14.8], [29.8, 30.2, 16.8]],
+      "radius": 0.85,
+      "mat": "white",
+      "part": "neck"
+    },
+    {
+      "op": "segment",
+      "points": [[29.8, 30.2, 16.8], [29.8, 33.2, 14.4]],
+      "radius": 0.75,
+      "mat": "white",
+      "part": "neck"
+    },
+    {
+      "op": "segment",
+      "points": [[29.8, 33.2, 14.4], [29.8, 35.6, 12.4]],
+      "radius": 0.8,
+      "mat": "white",
+      "part": "neck"
+    },
+    {"op": "ellipsoid", "centre": [29.8, 36.4, 11.2], "radius": [1.35, 1.25, 2.6], "mat": "white", "part": "head"},
+    {"op": "segment", "points": [[29.8, 36.0, 9.2], [29.8, 35.7, 5.5]], "radius": 0.95, "mat": "beak", "part": "head"},
+    {"op": "segment", "points": [[29.8, 35.7, 5.5], [29.8, 35.5, 0.8]], "radius": 0.6, "mat": "beak", "part": "head"},
+    {"op": "ellipsoid", "centre": [23.5, 24, 22], "radius": [3.8, 1.2, 5.0], "mat": "heron", "part": "wing_l"},
+    {"op": "ellipsoid", "centre": [19.5, 24, 22], "radius": [3.5, 1.1, 5.0], "mat": "heron", "part": "wing_l"},
+    {"op": "ellipsoid", "centre": [14, 24, 22], "radius": [5.5, 1.0, 5.0], "mat": "heron", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [7.5, 24, 22], "radius": [5.0, 0.9, 4.0], "mat": "heron", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [36.1, 24, 22], "radius": [3.8, 1.2, 5.0], "mat": "heron", "part": "wing_r"},
+    {"op": "ellipsoid", "centre": [40.1, 24, 22], "radius": [3.5, 1.1, 5.0], "mat": "heron", "part": "wing_r"},
+    {"op": "ellipsoid", "centre": [45.6, 24, 22], "radius": [5.5, 1.0, 5.0], "mat": "heron", "part": "wing_r_tip"},
+    {"op": "ellipsoid", "centre": [52.1, 24, 22], "radius": [5.0, 0.9, 4.0], "mat": "heron", "part": "wing_r_tip"}
+  ],
+  "like": "heron",
+  "rig": {
+    "plan": "bird",
+    "fly_tip": 0.45,
+    "bones": [
+      {"name": "body", "role": "root"},
+      {"name": "neck", "role": "neck", "parent": "body", "joint": [29.8, 24.5, 18.0]},
+      {"name": "head", "role": "head", "parent": "neck", "joint": [29.8, 34.8, 12.9]},
+      {"name": "wing_l", "role": "wing", "parent": "body", "joint": [26.6, 24.0, 21.5], "side": "l"},
+      {"name": "wing_l_tip", "role": "wing", "parent": "wing_l", "joint": [20.0, 24.0, 21.5], "side": "l"},
+      {"name": "wing_r", "role": "wing", "parent": "body", "joint": [33.0, 24.0, 21.5], "side": "r"},
+      {"name": "wing_r_tip", "role": "wing", "parent": "wing_r", "joint": [39.6, 24.0, 21.5], "side": "r"},
+      {"name": "tail", "role": "tail", "parent": "body", "joint": [29.8, 21.8, 29.0]},
+      {"name": "leg_l", "role": "leg", "parent": "body", "joint": [27.6, 19, 23.5], "side": "l", "pair": 0},
+      {"name": "leg_r", "role": "leg", "parent": "body", "joint": [32.0, 19, 23.5], "side": "r", "pair": 0}
+    ]
+  }
 }

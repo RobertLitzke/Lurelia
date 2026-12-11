@@ -1,0 +1,10 @@
+{
+  "name": "kh_flax_gold",
+  "version": 1,
+  "introduced_by": "kitehold_rock",
+  "notes": "kh_flax's flax growing in the Plain's gold grass, its edge blended into the grass round it rather than a crisp green field.",
+  "like": "kh_flax",
+  "rules": {"region": "flax"},
+  "surface": "kh_plains_grass",
+  "fringe": 6
+}

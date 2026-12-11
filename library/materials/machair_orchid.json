@@ -1,0 +1,16 @@
+{
+  "name": "machair_orchid",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Machair orchids (sprites): spikes of pink-purple and spotted lilac flowers.",
+  "smooth": false,
+  "sprites": "flower",
+  "texture": {
+    "pattern": "noise",
+    "base": [82, 114, 62],
+    "alt": [196, 120, 196],
+    "scale": 5,
+    "contrast": 1.0,
+    "calm": {"base": [88, 120, 68], "alt": [196, 120, 196]}
+  }
+}

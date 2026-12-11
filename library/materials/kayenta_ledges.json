@@ -5,6 +5,7 @@
   "notes": "Purple-red ledgy sandstone and siltstone between the two cliff formers.",
   "id": 102,
   "smooth": true,
+  "scatter": [{"sprite": "lichen", "share": 0.03}],
   "texture": {
     "pattern": "strata",
     "base": [140, 78, 70],

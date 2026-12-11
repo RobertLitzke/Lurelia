@@ -52,9 +52,10 @@
     "clouds": 1.0,
     "rain": 0.8,
     "storm": 0.5,
-    "heat": 1.0
+    "heat": 1.0,
+    "thunder": 0.4
   },
-  "start_weather": "fog",
+  "start_weather": "sun",
   "weathering": 0.4,
   "moss": 0.5,
   "start_season": "summer",

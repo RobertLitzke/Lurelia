@@ -10,37 +10,9 @@
 //! post it themselves.
 
 use super::{emit, Ground, Kind, Noise, Pick};
-use crate::fx::hooks::{ground_under, hard};
+use crate::fx::hooks::{ground_of, ground_under};
 use crate::game::Game;
-use crate::world::material::AIR;
-use crate::world::matlib::{self, flag};
 use glam::Vec3;
-
-/// What a material sounds like underfoot, from what the engine already
-/// knows about it: the driving surface it declares (world/surface.rs), the
-/// same table the wheels and their dust read, else a guess from its name.
-pub fn ground_of(m: u8) -> Ground {
-    use crate::world::surface::Surface;
-    if m == AIR {
-        Ground::Soft
-    } else if matlib::has(m, flag::WATER) {
-        Ground::Water
-    } else if matlib::has(m, flag::FOLIAGE) {
-        Ground::Leaves
-    } else if matlib::has(m, flag::UNDERSTORY) {
-        Ground::Grass
-    } else if let Some(s) = matlib::surface(m) {
-        match s {
-            Surface::Rock | Surface::Ice => Ground::Stone,
-            Surface::Grass => Ground::Grass,
-            Surface::Hardpack | Surface::SandWet | Surface::SandSoft | Surface::Mud | Surface::Snow => Ground::Soft,
-        }
-    } else if hard(m) {
-        Ground::Stone
-    } else {
-        Ground::Soft
-    }
-}
 
 /// Seconds between hurt sounds for one fighter: a beam's damage lands every
 /// step, and sixty grunts a second is not being hurt, it is a buzz.
@@ -122,6 +94,9 @@ struct Me {
     picked: u32,
     mark: f32,
     kill: f32,
+    /// Seconds of each power-up left.
+    amp: f32,
+    haste: f32,
 }
 
 /// A bot as it was last frame.
@@ -155,7 +130,7 @@ struct Groan {
 
 #[derive(Clone, Copy)]
 struct LiveCall {
-    cry: crate::sound::call::Cry,
+    cry: crate::noises::Cry,
     size: f32,
     seed: u32,
     boost: f32,
@@ -169,6 +144,8 @@ pub struct Watch {
     bots: Vec<Bot>,
     groans: Vec<Groan>,
     flags: usize,
+    /// Which pads were standing last frame, so one coming back is heard.
+    pads: Vec<bool>,
     /// The player's hurt: seconds before the next sound may play, and the
     /// damage gathered while waiting.
     hurt_cd: f32,
@@ -222,6 +199,8 @@ impl Watch {
             picked: f.picked,
             mark: sh.mark,
             kill: sh.mark_kill,
+            amp: f.amp,
+            haste: f.haste,
         };
         if let Some(was) = self.me {
             if was.alive && !now.alive {
@@ -241,7 +220,9 @@ impl Watch {
                     self.hurt_cd = HURT_GAP;
                 }
                 if now.picked > was.picked {
-                    let what = if now.guns > was.guns {
+                    let what = if now.amp > was.amp + 0.5 || now.haste > was.haste + 0.5 {
+                        Pick::Power
+                    } else if now.guns > was.guns {
                         Pick::Weapon
                     } else if now.health > was.health + 0.5 {
                         Pick::Health
@@ -251,6 +232,14 @@ impl Watch {
                         Pick::Ammo
                     };
                     emit(Noise::ear(Kind::Pickup(what), 0.8));
+                }
+                // A power-up running low, and running out.
+                for (n, w) in [(now.amp, was.amp), (now.haste, was.haste)] {
+                    if n <= 3.0 && w > 3.0 {
+                        emit(Noise::ear(Kind::PowerLow, 0.6));
+                    } else if n <= 0.0 && w > 0.0 {
+                        emit(Noise::ear(Kind::PowerOut, 0.7));
+                    }
                 }
                 if now.held != was.held {
                     emit(Noise::ear(Kind::Switch, 0.6));
@@ -312,6 +301,26 @@ impl Watch {
             was.picked = b.fighter.picked;
         }
 
+        // Pads coming back, heard where they stand.
+        let pads = sh.pads();
+        if self.pads.len() != pads.len() {
+            self.pads = pads.iter().map(|p| p.ready()).collect();
+        }
+        for (p, was) in pads.iter().zip(self.pads.iter_mut()) {
+            if p.ready() && !*was {
+                let what = match p.kind {
+                    crate::shooter::pickup::Kind::Health => Pick::Health,
+                    crate::shooter::pickup::Kind::Armour => Pick::Armour,
+                    crate::shooter::pickup::Kind::Ammo => Pick::Ammo,
+                    crate::shooter::pickup::Kind::Weapon => Pick::Weapon,
+                    crate::shooter::pickup::Kind::Amp | crate::shooter::pickup::Kind::Haste => Pick::Power,
+                };
+                let loud = if what == Pick::Power { 1.0 } else { 0.35 };
+                emit(Noise::at(Kind::PadBack(what), p.at + Vec3::Y * 0.5, loud));
+            }
+            *was = p.ready();
+        }
+
         // Flags: whatever the log gained since last frame.
         let log = &sh.flag_log;
         if log.len() < self.flags {
@@ -352,7 +361,7 @@ impl Watch {
     /// calls as it turns after the party. `who` is the zombie's creature
     /// number, for the list of calls heard.
     fn zombie_voices(&mut self, sh: &crate::shooter::Shooter, voice: &crate::library::VoiceDef, who: u16, dt: f32, ear: Vec3) {
-        use crate::sound::call::Cry;
+        use crate::noises::Cry;
         let unit = |s: u32| (s >> 8) as f32 / (1u32 << 24) as f32;
         self.groans.resize(sh.bots.len(), Groan::default());
         let mut sounding = self.groans.iter().filter(|g| g.live.is_some()).count();
@@ -385,7 +394,12 @@ impl Watch {
             if g.due.is_empty() {
                 // Spread the first calls over the whole wait, so a horde
                 // that has just come up doesn't call as one.
-                g.due = voice.calls.iter().enumerate().map(|(i, c)| c.every_s.unwrap_or([60.0, 240.0])[1] * unit(seed ^ i as u32 ^ 0x1d1e)).collect();
+                g.due = voice
+                    .calls
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| c.every_s.unwrap_or([60.0, 240.0])[1] * unit(seed ^ i as u32 ^ 0x1d1e))
+                    .collect();
             }
             let mut fire = None;
             for (i, c) in voice.calls.iter().enumerate() {
@@ -421,7 +435,13 @@ impl Watch {
             // post never starts it over.
             let left = (cry.pattern(size, seed).len + far / 343.0 - 0.2).max(0.1);
             emit(Noise::call(mouth, cry, size, seed, who, key, c.boost));
-            g.live = Some(LiveCall { cry, size, seed, boost: c.boost, left });
+            g.live = Some(LiveCall {
+                cry,
+                size,
+                seed,
+                boost: c.boost,
+                left,
+            });
             sounding += 1;
         }
     }
@@ -433,7 +453,7 @@ mod tests {
 
     #[test]
     fn air_is_soft_ground() {
-        assert_eq!(ground_of(AIR), Ground::Soft);
+        assert_eq!(ground_of(crate::world::material::AIR), Ground::Soft);
     }
 
     /// The zombie round voices its zombies from the library zombie, which
@@ -446,7 +466,7 @@ mod tests {
         let z = &lib.creatures[lib.creature("zombie").expect("a zombie creature")];
         let v = z.behaviour.voice.as_ref().expect("the zombie has a voice");
         for c in &v.calls {
-            assert!(crate::sound::call::Cry::parse(&c.cry).is_some(), "no cry called {}", c.cry);
+            assert!(crate::noises::Cry::parse(&c.cry).is_some(), "no cry called {}", c.cry);
             assert!(matches!(c.on.as_str(), "idle" | "chase"), "the round plays no {} call", c.on);
         }
         for on in ["idle", "chase"] {

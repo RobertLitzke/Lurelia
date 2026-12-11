@@ -276,6 +276,34 @@
       ],
       "type": "object"
     },
+    "ScatterDef": {
+      "description": "Small things lying or growing on a ground besides its own rule\n(`scatter` in its file, mesh/sprites.rs `LITTER`): fallen leaves,\npebbles, shells, a clump of rushes. Not `deny_unknown_fields`, so a key\nadded here later leaves older builds reading the rest.",
+      "properties": {
+        "share": {
+          "description": "The chance a 1 m square of this ground holds one, on average. Broad\npatches tens of metres across run from none to twice this.",
+          "format": "float",
+          "type": "number"
+        },
+        "shore": {
+          "default": null,
+          "description": "Only within this many metres above the water beside it (sea, lake\nor river): wrack and shells on a strand line, rushes at the edge.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sprite": {
+          "description": "The sprite, one of mesh/sprites.rs `LITTER` (`leaf_litter`,\n`pebbles`, `rushes`...). A name the build doesn't know is skipped.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sprite",
+        "share"
+      ],
+      "type": "object"
+    },
     "Sprites": {
       "anyOf": [
         {
@@ -448,7 +476,7 @@
       "type": "string"
     },
     "like": {
-      "description": "The entry this one is a variant of (src/inherit.rs): it starts from that entry and overrides what it gives.",
+      "description": "The entry this one is a variant of (inherit.rs): it starts from that entry and overrides what it gives.",
       "type": "string"
     },
     "name": {
@@ -473,9 +501,24 @@
       "description": "Rock the mesher rounds like a tree crown (surface nets): free-standing\nnatural forms such as hoodoos. Never for ground the land is made of.",
       "type": "boolean"
     },
+    "scatter": {
+      "description": "Small things scattered over this ground on top of whatever its\n`sprites` rule grows (its grass keeps growing): a list of\n`{\"sprite\": \"leaf_litter\", \"share\": 0.3}`, each in patches of its own.",
+      "items": {
+        "$ref": "#/$defs/ScatterDef"
+      },
+      "type": "array"
+    },
     "shade": {
       "description": "With `like`: a brightness multiple on every colour taken from the parent.",
       "type": "number"
+    },
+    "sheds": {
+      "default": null,
+      "description": "An fx (`library/fx/`) that comes off this material on still evenings\nand through the night, wherever a plant or structure wears it near\nthe camera: the arolla elders' lantern cones let go lantern seeds\n(fx/ambient.rs).",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "slab": {
       "default": false,

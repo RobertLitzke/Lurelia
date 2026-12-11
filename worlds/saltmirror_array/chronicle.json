@@ -19,56 +19,6 @@
       "cause": "rolling over the fitted land"
     },
     {
-      "year": 1975,
-      "event": "place",
-      "cause": "one of the array's dishes, still parked facing the zenith",
-      "structure": "array_dish",
-      "at": {
-        "along": 70,
-        "right": 95
-      }
-    },
-    {
-      "year": 1976,
-      "event": "place",
-      "cause": "one of the array's dishes, still parked facing the zenith",
-      "structure": "array_dish",
-      "at": {
-        "along": 190,
-        "right": 95
-      }
-    },
-    {
-      "year": 1977,
-      "event": "place",
-      "cause": "one of the array's dishes, still parked facing the zenith",
-      "structure": "array_dish",
-      "at": {
-        "along": 310,
-        "right": 95
-      }
-    },
-    {
-      "year": 1978,
-      "event": "place",
-      "cause": "one of the array's dishes, still parked facing the zenith",
-      "structure": "array_dish",
-      "at": {
-        "along": 430,
-        "right": 95
-      }
-    },
-    {
-      "year": 1979,
-      "event": "place",
-      "cause": "one of the array's dishes, still parked facing the zenith",
-      "structure": "array_dish",
-      "at": {
-        "along": 520,
-        "right": 95
-      }
-    },
-    {
       "year": 1985,
       "event": "place",
       "cause": "the dish whose bowl came down on the salt, half turned on its mount",
@@ -77,6 +27,22 @@
         930,
         560
       ]
+    },
+    {
+      "year": 1986,
+      "event": "lake",
+      "name": "dish_sinkhole",
+      "at": [
+        802,
+        660
+      ],
+      "radius": 15,
+      "depth": 1.5,
+      "bed": "salt_mud",
+      "bank": "brine_mud",
+      "ragged": 0.1,
+      "steep": true,
+      "cause": "the brine the fallen dish broke through to when its weight cracked the salt crust"
     },
     {
       "year": 1,

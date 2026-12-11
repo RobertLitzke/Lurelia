@@ -1,0 +1,11 @@
+{
+  "name": "race_crippled",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "The player's hit took a rival into the last quarter of its hull: it crackles from here on, and one more good hit wrecks it.",
+  "say": {"size": 2.0, "hold_s": 1.1, "priority": 3, "style": "race"},
+  "view": {"shake": 0.08, "secs": 0.3},
+  "mark": {"size": 90, "secs": 0.45},
+  "sound": {"chime": "thud", "gain": 0.7, "pitch": 1.1},
+  "rumble": 0.35
+}

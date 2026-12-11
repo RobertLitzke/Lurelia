@@ -1,0 +1,16 @@
+{
+  "name": "red_clover",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Red clover (sprites): trefoil leaves and round pink-purple heads in the turf.",
+  "smooth": false,
+  "sprites": "flower",
+  "texture": {
+    "pattern": "noise",
+    "base": [84, 118, 60],
+    "alt": [190, 92, 140],
+    "scale": 5,
+    "contrast": 1.0,
+    "calm": {"base": [90, 124, 66], "alt": [190, 92, 140]}
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "rufous_hummingbird",
+  "version": 1,
+  "introduced_by": "redrock",
+  "notes": "hum: Rufous hummingbird, a male: bright orange-rufous on the back, flanks and tail, white breast, and a gorget of flaming copper-orange. A summer bird of mountain meadows and aspen edges, and the most quarrelsome of the hummingbirds, chasing every other one off its flowers (chase_off, more often than the others).",
+  "colors": {
+    "back": [198, 98, 44],
+    "belly": [232, 216, 196],
+    "gorget": [238, 112, 28, -1.6],
+    "tail": [186, 88, 40],
+    "wing": [70, 60, 54]
+  },
+  "behaviour": {"displays": [{"kind": "sky_dive"}, {"kind": "shuttle"}, {"kind": "chase_off", "rate": 25}], "winter": 0.0},
+  "like": "annas_hummingbird",
+  "scale": 0.92
+}

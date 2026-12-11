@@ -1,0 +1,10 @@
+{
+  "name": "alpine_salamander",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Alpine salamander: glossy jet black, out on the wet turf after rain.",
+  "colors": {"rabbit": [18, 18, 20], "rabbit_light": [30, 30, 34], "dark": [10, 10, 12]},
+  "behaviour": {"wary": 2, "flightiness": 0.3, "walk_speed": 0.15, "flee_speed": 0.4},
+  "like": "lizard",
+  "scale": 0.8
+}

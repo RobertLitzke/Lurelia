@@ -2,7 +2,7 @@
   "name": "killdeer",
   "version": 1,
   "introduced_by": "redrock",
-  "notes": "patter: Killdeer: a bigger, browner plover with two black bands across a white breast, an orange-red rump and longer legs. Run-stop-peck on bare ground, short grass, gravel bars and lake shores, alone or in twos and threes, a long way from any surf.",
+  "notes": "patter: Killdeer: a bigger, browner plover with two black bands across a white breast, an orange-red rump and longer legs. Run-stop-peck on bare ground, short grass, gravel bars and lake shores, alone or in twos and threes, a long way from any surf. Come near and it does the plover's broken-wing act (inherited from snowy_plover), crying as it flops along ahead of you.",
   "colors": {
     "back": [132, 104, 72],
     "head": [132, 104, 72],
@@ -19,7 +19,11 @@
     "winter": 0.6,
     "voice": {
       "size": 1.1,
-      "calls": [{"cry": "pipe", "on": "takeoff", "chance": 0.8}, {"cry": "pipe", "on": "idle", "every_s": [40, 150]}]
+      "calls": [
+        {"cry": "pipe", "on": "takeoff", "chance": 0.8},
+        {"cry": "pipe", "on": "idle", "every_s": [40, 150]},
+        {"cry": "pipe", "on": "display:broken_wing", "boost": 2}
+      ]
     }
   },
   "like": "snowy_plover",

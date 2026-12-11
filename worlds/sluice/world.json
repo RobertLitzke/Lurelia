@@ -60,16 +60,17 @@
     "weapons": [
       "sidearm",
       "goo_gun",
+      "bore",
       "arc_gun",
       "skipjack",
       "minigun",
       "scrap_gun",
       "rocket_launcher",
-      "sniper_rifle"
+      "harpoon_gun"
     ],
     "health": 100,
     "armour": 0,
-    "respawn_s": 5.0,
+    "respawn_s": 4.0,
     "give_all": true,
     "bots": [
       {

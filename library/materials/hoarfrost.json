@@ -1,0 +1,16 @@
+{
+  "name": "hoarfrost",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Hoarfrost grown thick on stone and bark in the katabatic wind: feathery white crystals with blue shadow in them.",
+  "smooth": false,
+  "glints": true,
+  "texture": {
+    "pattern": "speckle",
+    "base": [214, 224, 234],
+    "alt": [168, 190, 214],
+    "scale": 3,
+    "contrast": 0.8,
+    "calm": {"base": [210, 220, 230], "alt": [170, 192, 214]}
+  }
+}

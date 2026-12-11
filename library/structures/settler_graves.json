@@ -1,0 +1,47 @@
+{
+  "name": "settler_graves",
+  "version": 1,
+  "introduced_by": "glassfall",
+  "notes": "A walled plot 6 m by 7 m of the village's dead: a fieldstone wall 1 m high with a 1.5 m gate gap on the front (local -Z), nine grassed mounds in three rows with pale lichened headstones 1.25 m tall, and one timber cross at the back.",
+  "size": [24, 8, 28],
+  "anchor": [12, 0, 0],
+  "foundation": 2,
+  "tags": ["settler", "graves"],
+  "slots": {"wall": "fieldstone", "timber": "timber_frame", "marker": "lichened_stone", "mound": "lawn_grass"},
+  "ops": [
+    {"op": "box", "from": [0, 0, 0], "to": [24, 4, 28], "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [1, 1, 1], "to": [23, 4, 27], "mat": "air"},
+    {"op": "box", "from": [9, 0, 0], "to": [15, 4, 2], "mat": "air"},
+    {"op": "box", "from": [8, 0, 0], "to": [9, 7, 2], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [15, 0, 0], "to": [16, 7, 2], "mat": "timber", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [6, 0, 0],
+      "ops": [
+        {"op": "ellipsoid", "centre": [6.5, 0, 10.5], "radius": [2, 1.5, 3.5], "mat": "mound", "part": "floor"},
+        {"op": "box", "from": [5, 0, 7], "to": [8, 5, 8], "mat": "marker", "part": "stone"}
+      ]
+    },
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [6, 0, 0],
+      "ops": [
+        {"op": "ellipsoid", "centre": [6.5, 0, 16.5], "radius": [2, 1.5, 3.5], "mat": "mound", "part": "floor"},
+        {"op": "box", "from": [5, 0, 13], "to": [8, 5, 14], "mat": "marker", "part": "stone"}
+      ]
+    },
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [6, 0, 0],
+      "ops": [
+        {"op": "ellipsoid", "centre": [6.5, 0, 22.5], "radius": [2, 1.5, 3.5], "mat": "mound", "part": "floor"},
+        {"op": "box", "from": [5, 0, 19], "to": [8, 5, 20], "mat": "marker", "part": "stone"}
+      ]
+    },
+    {"op": "box", "from": [10, 0, 24], "to": [11, 7, 25], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [9, 4, 24], "to": [12, 5, 25], "mat": "timber", "part": "timber"}
+  ]
+}

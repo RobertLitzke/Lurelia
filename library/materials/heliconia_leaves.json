@@ -1,0 +1,12 @@
+{
+  "name": "heliconia_leaves",
+  "version": 2,
+  "introduced_by": "jabiru",
+  "notes": "Heliconia paddle leaves: long, broad, bright green. Drawn one voxel thick (not foliage, or the leaf mesher's cells swallow them), with no leaf cards, and passable. v2: paddles.",
+  "like": "glossy_leaves",
+  "passable": true,
+  "foliage": false,
+  "sprites": "none",
+  "texture": {"base": [60, 128, 50], "alt": [84, 152, 60], "calm": {"base": [60, 128, 50], "alt": [84, 152, 60]}},
+  "facet": true
+}

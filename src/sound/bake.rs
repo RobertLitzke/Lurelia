@@ -125,7 +125,11 @@ pub fn run(args: &Args) {
         for n in super::take_noises() {
             if let super::Kind::Call { cry, seed, who, .. } = n.kind {
                 if calls.insert((n.key, seed)) {
-                    let sp = if (who as usize) < game.ents.species.len() { crate::creatures::display_name(&game.ents.species, who as usize) } else { "?" };
+                    let sp = if (who as usize) < game.ents.species.len() {
+                        crate::creatures::display_name(&game.ents.species, who as usize)
+                    } else {
+                        "?"
+                    };
                     *called.entry(format!("{sp} {}", cry.name())).or_default() += 1;
                 }
             }
@@ -156,7 +160,11 @@ pub fn run(args: &Args) {
         println!("sounds {}", list.join(", "));
     }
     for a in super::audible().iter().take(8) {
-        let sp = if (a.who as usize) < game.ents.species.len() { crate::creatures::display_name(&game.ents.species, a.who as usize) } else { "?" };
+        let sp = if (a.who as usize) < game.ents.species.len() {
+            crate::creatures::display_name(&game.ents.species, a.who as usize)
+        } else {
+            "?"
+        };
         println!("heard  {sp} {} {:.0} m, bearing {:.0}, {:.0} dB", a.cry.name(), a.dist, a.bearing.to_degrees(), a.db);
     }
     if !called.is_empty() {
@@ -175,7 +183,8 @@ pub fn run(args: &Args) {
 /// and a spectrogram of it dry to DIR/NAME_SEED.png, 0 to 12 kHz up the
 /// side. Printed beside each: its length and how loud it came out.
 pub fn calls(args: &Args) {
-    use super::call::{render_dry, Cry, CRIES};
+    use super::call::render_dry;
+    use crate::noises::cry::{Cry, CRIES};
     let Some(dir) = args.call_bake.clone() else { return };
     let which: Vec<Cry> = match args.calls.as_deref() {
         None | Some("all") => CRIES.to_vec(),
@@ -206,11 +215,7 @@ pub fn calls(args: &Args) {
             let dry = render_dry(cry, 1.0, seed, RATE as f32);
             let n = super::Noise::call(glam::Vec3::new(0.0, 1.6, -d), cry, 1.0, seed, u16::MAX, 1, 0.0);
             let mut engine = Engine::new(RATE as f32);
-            engine.set(Cue {
-                levels,
-                duck: 1.0,
-                ..Cue::default()
-            });
+            engine.set(Cue { levels, duck: 1.0, ..Cue::default() });
             let secs = dry.len() as f32 / RATE as f32 + d / 343.0 + 1.5;
             let mut out = vec![0.0f32; (secs * RATE as f32) as usize * 2];
             if let Some(s) = super::fx::place(&n, glam::Vec3::new(0.0, 1.6, 0.0), [0.0, -1.0], 1.0) {

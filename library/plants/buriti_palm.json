@@ -1,0 +1,26 @@
+{
+  "name": "buriti_palm",
+  "version": 2,
+  "introduced_by": "jabiru",
+  "notes": "Buriti palm (Mauritia flexuosa): a tall straight grey ringed trunk under a round head of huge fan fronds on long stalks, a dead one or two hanging below; in groves in wet ground and at the swamp edge. Drawn as a palm (`palm`, palmate); builds from before that key draw the umbrella.",
+  "form": "umbrella",
+  "height": [15, 22],
+  "trunk_radius": [0.26, 0.32],
+  "crown_radius": [2.6, 3.2],
+  "bark": "buriti_trunk",
+  "leaf": "buriti_frond",
+  "squash": 0.5,
+  "max_slope": 0.5,
+  "palm": {
+    "leaf": "palmate",
+    "fronds": [14, 20],
+    "frond_length": [4.6, 6.0],
+    "droop": 0.6,
+    "dead": [1, 3],
+    "lean": 0.03,
+    "rachis": "palm_petiole",
+    "fan": 0.5
+  },
+  "standing_water": [-1, 0.8],
+  "site": {"wet": [0.7, 1.0], "shade": [0.0, 0.6]}
+}

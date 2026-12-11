@@ -1,0 +1,28 @@
+{
+  "name": "jk_sandur",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The sandur: a flat of black glacial grit where the meltwater braids out in shallow turquoise channels, with blocks of blue ice stranded on it melting.",
+  "habitat": "beach",
+  "priority": 9,
+  "rules": {"region": "jk_sandur"},
+  "surface": "black_sand",
+  "subsurface": "black_sand",
+  "fringe": 0,
+  "soil": 0.1,
+  "map_color": [60, 62, 68],
+  "plants": [],
+  "features": [
+    {"structure": "stranded_ice_small", "density": 0.004, "placement": {"verb": "scatter", "params": {}}},
+    {"structure": "stranded_ice_medium", "density": 0.0015, "placement": {"verb": "scatter", "params": {}}},
+    {"structure": "stranded_ice_large", "density": 0.0004, "placement": {"verb": "scatter", "params": {}}}
+  ],
+  "creatures": [
+    {"creature": "arctic_tern", "count": 12},
+    {"creature": "eider", "count": 4},
+    {"creature": "gull", "count": 3},
+    {"creature": "black_oystercatcher", "count": 3}
+  ],
+  "sound": {"wind": 1.2, "ground": "water"},
+  "water": {"shallow": [150, 206, 204], "deep": [52, 140, 160]}
+}

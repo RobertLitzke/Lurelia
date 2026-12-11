@@ -1,0 +1,52 @@
+{
+  "name": "driftcairn",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Driftcairn, the machair trading town: blackhouses on short turf, sandy lanes, dry-stone walls, no trees. Meant for a town event that stands its blackhouses on the plots (`footprints: false`).",
+  "like": "cotswold_village",
+  "deck": "weathered_planks",
+  "deck_top": "weathered_planks",
+  "rail": "timber_frame",
+  "town": {
+    "walls": {
+      "village": ["fieldstone"],
+      "ribbon": ["fieldstone"],
+      "maze": ["fieldstone"],
+      "grid": ["fieldstone"],
+      "radial": ["fieldstone"],
+      "suburb": ["fieldstone"]
+    },
+    "roofs": {
+      "village": ["blackhouse_thatch"],
+      "ribbon": ["blackhouse_thatch"],
+      "maze": ["blackhouse_thatch"],
+      "grid": ["blackhouse_thatch"],
+      "radial": ["blackhouse_thatch"],
+      "suburb": ["blackhouse_thatch"]
+    },
+    "trims": ["trim_dark"],
+    "streets": {
+      "main": "shell_sand",
+      "ring": "shell_sand",
+      "street": "shell_sand",
+      "lane": "path_dirt",
+      "close": "shell_sand",
+      "alley": "path_dirt",
+      "country": "shell_sand",
+      "quay": "shell_sand",
+      "village_main": "shell_sand",
+      "village_street": "path_dirt",
+      "ribbon_main": "shell_sand",
+      "drive": "path_dirt"
+    },
+    "plaza": "shell_sand",
+    "flat_roof": "turf_roof",
+    "church": "fieldstone",
+    "trees": [],
+    "field_wall": "dry_stone_wall",
+    "rail": "timber_fence",
+    "town_wall": "dry_stone_wall",
+    "garden": "dry_stone_wall",
+    "hedge": "hedgerow"
+  }
+}

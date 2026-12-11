@@ -17,5 +17,6 @@
     {"creature": "alligator_gar", "count": 6.6},
     {"creature": "water_snake", "count": 3.3},
     {"creature": "otter", "count": 3.3}
-  ]
+  ],
+  "mist": 0.7
 }

@@ -16,6 +16,8 @@
   },
   "seed": 621,
   "plants": "v2",
+  "fill": 0.15,
+  "realm_looks": true,
   "strange_realm": "fae",
   "sun": {
     "latitude": 48
@@ -45,7 +47,8 @@
     "rain": 0.5,
     "fog": 0.35,
     "heat": 0.25,
-    "snow": 0.15
+    "snow": 0.15,
+    "thunder": 0.15
   },
   "start_weather": "sun",
   "default_biome": "hollins",
@@ -106,7 +109,8 @@
       64
     ]
   ],
-  "moss": 1.2,
+  "ruin_climate": true,
+  "moss": 2.2,
   "glide": {
     "thermals": 0.8,
     "ridge_from": 265,

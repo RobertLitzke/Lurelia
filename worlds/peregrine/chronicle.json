@@ -11,12 +11,552 @@
       "event": "terrain",
       "mode": "add",
       "base": 0,
-      "hills": 5.0,
+      "hills": 10.0,
       "ridges": 0,
       "rough": 1,
       "vary": 0.4,
       "warp": 30,
       "cause": "rolling over the fitted land"
+    },
+    {
+      "year": -20000,
+      "event": "place",
+      "cause": "a grey wether, a sarsen left lying in the Chalk Bowl when the ice went",
+      "structure": "sarsen_stone",
+      "at": {
+        "along": 688,
+        "left": 27
+      },
+      "bearing": 180
+    },
+    {
+      "year": -20000,
+      "event": "place",
+      "cause": "a grey wether, a sarsen left lying in the Chalk Bowl when the ice went",
+      "structure": "sarsen_stone",
+      "at": {
+        "along": 702,
+        "right": 24
+      },
+      "bearing": 90
+    },
+    {
+      "year": -20000,
+      "event": "place",
+      "cause": "a grey wether, a sarsen left lying in the Chalk Bowl when the ice went",
+      "structure": "sarsen_stone",
+      "at": {
+        "along": 716,
+        "left": 36
+      },
+      "bearing": 180
+    },
+    {
+      "year": -20000,
+      "event": "place",
+      "cause": "a grey wether, a sarsen left lying in the Chalk Bowl when the ice went",
+      "structure": "sarsen_stone",
+      "at": {
+        "along": 728,
+        "right": 31
+      },
+      "bearing": 90
+    },
+    {
+      "year": -20000,
+      "event": "place",
+      "cause": "a sarsen stood on end at the edge of the Chalk Bowl",
+      "structure": "sarsen_standing",
+      "at": {
+        "along": 741,
+        "left": 23
+      },
+      "bearing": 270
+    },
+    {
+      "year": -20000,
+      "event": "place",
+      "cause": "a grey wether, a sarsen left lying in the Chalk Bowl when the ice went",
+      "structure": "sarsen_stone",
+      "at": {
+        "along": 756,
+        "right": 26
+      },
+      "bearing": 90
+    },
+    {
+      "year": -20000,
+      "event": "place",
+      "cause": "a grey wether, a sarsen left lying in the Chalk Bowl when the ice went",
+      "structure": "sarsen_stone",
+      "at": {
+        "along": 769,
+        "left": 30
+      },
+      "bearing": 90
+    },
+    {
+      "year": -20000,
+      "event": "place",
+      "cause": "a grey wether, a sarsen left lying in the Chalk Bowl when the ice went",
+      "structure": "sarsen_stone",
+      "at": {
+        "along": 783,
+        "right": 38
+      },
+      "bearing": 0
+    },
+    {
+      "year": -20000,
+      "event": "place",
+      "cause": "a sarsen stood on end at the edge of the Chalk Bowl",
+      "structure": "sarsen_standing",
+      "at": {
+        "along": 797,
+        "left": 25
+      },
+      "bearing": 270
+    },
+    {
+      "year": -20000,
+      "event": "place",
+      "cause": "a grey wether, a sarsen left lying in the Chalk Bowl when the ice went",
+      "structure": "sarsen_stone",
+      "at": {
+        "along": 812,
+        "right": 28
+      },
+      "bearing": 90
+    },
+    {
+      "year": -20000,
+      "event": "place",
+      "cause": "a grey wether, a sarsen left lying in the Chalk Bowl when the ice went",
+      "structure": "sarsen_stone",
+      "at": {
+        "along": 826,
+        "left": 33
+      },
+      "bearing": 90
+    },
+    {
+      "year": -6200,
+      "event": "earthwork",
+      "cause": "the Long Barrow beside the straight, heaped over the first dead of the downs, higher at its east end where the mouth is",
+      "parts": [
+        {
+          "from": {
+            "along": 34,
+            "left": 52
+          },
+          "to": {
+            "along": 100,
+            "left": 52
+          },
+          "width": 12,
+          "top": 3.0,
+          "top_end": 4.5
+        }
+      ],
+      "slope": 2.0,
+      "relative": true,
+      "poi": "the Long Barrow"
+    },
+    {
+      "year": -6190,
+      "event": "place",
+      "cause": "the mouth of the Long Barrow, its closing slab pushed aside",
+      "structure": "long_barrow_mouth",
+      "at": {
+        "along": 106,
+        "left": 52
+      },
+      "bearing": 90,
+      "poi": "the mouth of the Long Barrow"
+    },
+    {
+      "year": -6180,
+      "event": "place",
+      "cause": "a sarsen of the facade across the barrow's forecourt",
+      "structure": "sarsen_standing",
+      "at": {
+        "along": 110,
+        "left": 43
+      },
+      "bearing": 84
+    },
+    {
+      "year": -6180,
+      "event": "place",
+      "cause": "a sarsen of the facade across the barrow's forecourt",
+      "structure": "sarsen_standing",
+      "at": {
+        "along": 110,
+        "left": 61
+      },
+      "bearing": 94
+    },
+    {
+      "year": -6180,
+      "event": "place",
+      "cause": "a sarsen of the facade across the barrow's forecourt",
+      "structure": "sarsen_standing",
+      "at": {
+        "along": 112.5,
+        "left": 47
+      },
+      "bearing": 99
+    },
+    {
+      "year": -6180,
+      "event": "place",
+      "cause": "a sarsen of the facade across the barrow's forecourt",
+      "structure": "sarsen_standing",
+      "at": {
+        "along": 112.5,
+        "left": 57
+      },
+      "bearing": 87
+    },
+    {
+      "year": -6000,
+      "event": "ribbon",
+      "cause": "the White Mammoth on Falcon Crest's west face: the back, from the tail over the shoulder hump to the high domed head, cut through the turf to the chalk and scoured every few summers since",
+      "path": [
+        [
+          342.6,
+          308.9
+        ],
+        [
+          350.7,
+          316.0
+        ],
+        [
+          358.8,
+          326.3
+        ],
+        [
+          365.3,
+          336.6
+        ],
+        [
+          368.6,
+          344.6
+        ],
+        [
+          365.5,
+          350.2
+        ],
+        [
+          370.3,
+          354.2
+        ],
+        [
+          378.4,
+          358.9
+        ],
+        [
+          376.8,
+          363.7
+        ],
+        [
+          368.9,
+          367.8
+        ],
+        [
+          356.1,
+          370.4
+        ]
+      ],
+      "kit": "chalk_figure",
+      "curve": true,
+      "meander": 0
+    },
+    {
+      "year": -6000,
+      "event": "ribbon",
+      "cause": "the White Mammoth on Falcon Crest's west face: the trunk hanging from the brow and curled at its tip, cut through the turf to the chalk and scoured every few summers since",
+      "path": [
+        [
+          356.1,
+          370.4
+        ],
+        [
+          341.7,
+          372.1
+        ],
+        [
+          325.7,
+          373.1
+        ],
+        [
+          311.3,
+          372.5
+        ],
+        [
+          301.7,
+          371.0
+        ],
+        [
+          295.3,
+          372.7
+        ],
+        [
+          297.0,
+          375.8
+        ],
+        [
+          303.4,
+          376.6
+        ]
+      ],
+      "kit": "chalk_figure",
+      "curve": true,
+      "meander": 0
+    },
+    {
+      "year": -6000,
+      "event": "ribbon",
+      "cause": "the White Mammoth on Falcon Crest's west face: the tusk sweeping forward and up, cut through the turf to the chalk and scoured every few summers since",
+      "path": [
+        [
+          333.7,
+          367.4
+        ],
+        [
+          324.1,
+          372.3
+        ],
+        [
+          322.6,
+          378.7
+        ],
+        [
+          329.1,
+          384.3
+        ],
+        [
+          341.9,
+          387.3
+        ]
+      ],
+      "kit": "chalk_figure",
+      "curve": true,
+      "meander": 0
+    },
+    {
+      "year": -6000,
+      "event": "ribbon",
+      "cause": "the White Mammoth on Falcon Crest's west face: the belly, cut through the turf to the chalk and scoured every few summers since",
+      "path": [
+        [
+          320.2,
+          314.8
+        ],
+        [
+          315.6,
+          324.4
+        ],
+        [
+          314.1,
+          335.6
+        ],
+        [
+          317.4,
+          346.8
+        ]
+      ],
+      "kit": "chalk_figure",
+      "curve": true,
+      "meander": 0
+    },
+    {
+      "year": -6000,
+      "event": "ribbon",
+      "cause": "the White Mammoth on Falcon Crest's west face: the rump, cut through the turf to the chalk and scoured every few summers since",
+      "path": [
+        [
+          342.6,
+          308.9
+        ],
+        [
+          333.0,
+          306.6
+        ],
+        [
+          320.2,
+          308.4
+        ],
+        [
+          313.8,
+          311.6
+        ]
+      ],
+      "kit": "chalk_figure",
+      "curve": true,
+      "meander": 0
+    },
+    {
+      "year": -6000,
+      "event": "ribbon",
+      "cause": "the White Mammoth on Falcon Crest's west face: the tail, cut through the turf to the chalk and scoured every few summers since",
+      "path": [
+        [
+          337.8,
+          307.4
+        ],
+        [
+          331.3,
+          303.4
+        ],
+        [
+          323.3,
+          301.9
+        ]
+      ],
+      "kit": "chalk_figure",
+      "curve": true,
+      "meander": 0
+    },
+    {
+      "year": -6000,
+      "event": "ribbon",
+      "cause": "the White Mammoth on Falcon Crest's west face: a hind leg, cut through the turf to the chalk and scoured every few summers since",
+      "path": [
+        [
+          317.0,
+          310.0
+        ],
+        [
+          293.0,
+          311.1
+        ],
+        [
+          293.0,
+          315.1
+        ]
+      ],
+      "kit": "chalk_figure",
+      "curve": true,
+      "meander": 0
+    },
+    {
+      "year": -6000,
+      "event": "ribbon",
+      "cause": "the White Mammoth on Falcon Crest's west face: a hind leg, cut through the turf to the chalk and scoured every few summers since",
+      "path": [
+        [
+          315.5,
+          318.8
+        ],
+        [
+          293.1,
+          319.9
+        ],
+        [
+          293.2,
+          323.9
+        ]
+      ],
+      "kit": "chalk_figure",
+      "curve": true,
+      "meander": 0
+    },
+    {
+      "year": -6000,
+      "event": "ribbon",
+      "cause": "the White Mammoth on Falcon Crest's west face: a foreleg, cut through the turf to the chalk and scoured every few summers since",
+      "path": [
+        [
+          317.4,
+          345.2
+        ],
+        [
+          293.4,
+          345.5
+        ],
+        [
+          293.4,
+          349.5
+        ]
+      ],
+      "kit": "chalk_figure",
+      "curve": true,
+      "meander": 0
+    },
+    {
+      "year": -6000,
+      "event": "ribbon",
+      "cause": "the White Mammoth on Falcon Crest's west face: a foreleg, cut through the turf to the chalk and scoured every few summers since",
+      "path": [
+        [
+          327.1,
+          354.7
+        ],
+        [
+          293.5,
+          355.9
+        ],
+        [
+          293.6,
+          359.9
+        ]
+      ],
+      "kit": "chalk_figure",
+      "curve": true,
+      "meander": 0
+    },
+    {
+      "year": -6000,
+      "event": "ribbon",
+      "cause": "the White Mammoth on Falcon Crest's west face: the line of the cheek under the eye, cut through the turf to the chalk and scoured every few summers since",
+      "path": [
+        [
+          346.5,
+          367.3
+        ],
+        [
+          333.6,
+          362.6
+        ],
+        [
+          325.5,
+          357.9
+        ]
+      ],
+      "kit": "chalk_figure",
+      "curve": true,
+      "meander": 0
+    },
+    {
+      "year": -6000,
+      "event": "ribbon",
+      "cause": "the White Mammoth on Falcon Crest's west face: the eye, cut through the turf to the chalk and scoured every few summers since",
+      "path": [
+        [
+          364.0,
+          362.3
+        ],
+        [
+          364.0,
+          364.3
+        ]
+      ],
+      "kit": "chalk_figure",
+      "curve": false,
+      "meander": 0
+    },
+    {
+      "year": -1,
+      "event": "area",
+      "cause": "the name this ground goes by",
+      "name": "the White Mammoth",
+      "kind": "scarp",
+      "at": [
+        338,
+        340
+      ],
+      "radius": 60
     }
   ]
 }

@@ -1,0 +1,13 @@
+{
+  "name": "golden_sedge",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Golden sedge: tawny tussocks through the machair and the dune slacks.",
+  "form": "herb",
+  "height": [0.3, 0.55],
+  "crown_radius": [0.25, 0.5],
+  "bark": "dead_wood",
+  "leaf": "golden_sedge",
+  "max_slope": 1.1,
+  "site": {"sun": [0.3, 1.0]}
+}

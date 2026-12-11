@@ -1,0 +1,20 @@
+{
+  "name": "western_sandpiper",
+  "version": 1,
+  "introduced_by": "ribshore",
+  "notes": "scurry: Western sandpiper: a little peep a shade smaller than the sanderling, grey-brown above with rufous on the shoulders and crown, a fine-streaked breast, black legs and a bill that droops a little at the tip. Feeds in big tight flocks along the edge of the water on mudflats and estuaries, probing and running with the tide line, and flushes as one, the whole flock twisting low over the mud in a flash of pale bellies.",
+  "colors": {
+    "back": [150, 136, 118],
+    "head": [160, 146, 128],
+    "wing": [112, 102, 92],
+    "shoulder": [168, 98, 58],
+    "tail": [86, 80, 74]
+  },
+  "behaviour": {"group": {"size": [24, 70], "spacing": 0.4, "range": 6}, "wary": 10, "walk_speed": 1.0},
+  "like": "sanderling",
+  "scale": 0.85,
+  "extra_ops": [
+    {"op": "recolour", "at": [15, 20, 8], "until": [23, 22, 14], "from": "head", "to": "shoulder"},
+    {"op": "segment", "points": [[19, 16.8, 3.5], [19, 16.0, 1.0]], "radius": 0.8, "mat": "bill", "part": "head"}
+  ]
+}

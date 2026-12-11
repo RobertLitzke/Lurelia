@@ -1,0 +1,10 @@
+{
+  "name": "apollo",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Apollo butterfly: large chalk-white wings with black spots and red eyes, over the flowery meadows by day.",
+  "colors": {"mothbody": [40, 38, 40], "wing": [242, 240, 232]},
+  "behaviour": {"active": "diurnal", "displays": [], "off_hours": 0.0},
+  "like": "glassmoth",
+  "scale": 1.2
+}

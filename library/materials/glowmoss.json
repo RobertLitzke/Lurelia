@@ -4,6 +4,7 @@
   "introduced_by": "glassfall",
   "id": 26,
   "smooth": true,
+  "scatter": [{"sprite": "glow_moss", "share": 0.4}],
   "texture": {
     "pattern": "speckle",
     "base": [52, 150, 132],

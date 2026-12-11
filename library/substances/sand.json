@@ -1,0 +1,10 @@
+{
+  "name": "sand",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Loose sand: it runs away from a shovel.",
+  "hardness": 0.6,
+  "weathering": 1.0,
+  "materials": ["wash_sand", "shell_sand", "coral_sand"],
+  "match": ["sand"]
+}

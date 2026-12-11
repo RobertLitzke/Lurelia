@@ -1,0 +1,16 @@
+{
+  "name": "marker_post_white",
+  "version": 1,
+  "introduced_by": "kart_courses",
+  "notes": "Kart course marker posts and reflector poles, white-painted timber. Passable: a kart drives through a post (track_file.py `posts`), so they mark the run-off's edge without ever snagging one.",
+  "smooth": false,
+  "passable": true,
+  "texture": {
+    "pattern": "grain",
+    "base": [228, 226, 218],
+    "alt": [212, 210, 200],
+    "scale": 6,
+    "contrast": 0.35,
+    "calm": {"base": [232, 230, 222], "alt": [218, 216, 206]}
+  }
+}

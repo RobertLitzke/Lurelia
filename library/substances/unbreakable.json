@@ -1,0 +1,8 @@
+{
+  "name": "unbreakable",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Nothing digs, blasts or bores it: for arena stands, CTF base walls and the floor of a map that has to keep its shape. List materials here by name.",
+  "unbreakable": true,
+  "materials": ["ctf_stand", "ctf_wall"]
+}

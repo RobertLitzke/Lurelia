@@ -1,0 +1,52 @@
+{
+  "name": "tangleweald",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Tangleweald, the treefolk's monolith town: mossy flagged ways under the elder pines between the stones, herders' log houses on the plots. Meant for a town event of library structures only (`footprints: false`).",
+  "like": "settler_village",
+  "deck": "weathered_planks",
+  "deck_top": "weathered_planks",
+  "rail": "timber_frame",
+  "town": {
+    "walls": {
+      "village": ["weathered_planks"],
+      "ribbon": ["weathered_planks"],
+      "maze": ["weathered_planks"],
+      "grid": ["weathered_planks"],
+      "radial": ["weathered_planks"],
+      "suburb": ["weathered_planks"]
+    },
+    "roofs": {
+      "village": ["stone_tiles"],
+      "ribbon": ["stone_tiles"],
+      "maze": ["stone_tiles"],
+      "grid": ["stone_tiles"],
+      "radial": ["stone_tiles"],
+      "suburb": ["stone_tiles"]
+    },
+    "trims": ["trim_dark"],
+    "streets": {
+      "main": "moss_flagstone",
+      "ring": "moss_flagstone",
+      "street": "moss_flagstone",
+      "lane": "path_dirt",
+      "close": "moss_flagstone",
+      "alley": "path_dirt",
+      "country": "moss_flagstone",
+      "quay": "moss_flagstone",
+      "village_main": "moss_flagstone",
+      "village_street": "path_dirt",
+      "ribbon_main": "moss_flagstone",
+      "drive": "path_dirt"
+    },
+    "plaza": "moss_flagstone",
+    "flat_roof": "stone_tiles",
+    "church": "monolith_gneiss",
+    "trees": ["stone_pine"],
+    "field_wall": "dry_stone_wall",
+    "rail": "timber_fence",
+    "town_wall": "dry_stone_wall",
+    "garden": "dry_stone_wall",
+    "hedge": "hedgerow"
+  }
+}

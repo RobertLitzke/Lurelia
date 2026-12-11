@@ -269,7 +269,8 @@
         {
           "type": "null"
         }
-      ]
+      ],
+      "description": "The slab where the line flies; on a stair (`steps`), the treads. A\nstair's surface is often ground the mesher smooths (path dirt), which\nwould round its risers off: give it a deck of a stone that is not."
     },
     "ground": {
       "default": "grade",
@@ -356,6 +357,12 @@
         "string",
         "null"
       ]
+    },
+    "steps": {
+      "default": 0.0,
+      "description": "Riser height, metres: a graded kit with steps is a stair. Its line\nhugs the ground, is cut into ground steeper than 45 degrees along or\nacross it, never flies, and climbs in level treads wherever it rises\nat least 0.3 m a metre (route::stair_profile). 0, the default, a\nsmooth grade that spans gaps.",
+      "format": "float",
+      "type": "number"
     },
     "tags": {
       "default": [],

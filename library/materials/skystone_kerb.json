@@ -1,0 +1,9 @@
+{
+  "name": "skystone_kerb",
+  "version": 1,
+  "introduced_by": "glassfall_crater",
+  "notes": "Racing kerb for Glassfall, banded black basalt and pale skystone violet, the colours of the glass in the crater.",
+  "like": "track_kerb",
+  "surface": "hardpack",
+  "texture": {"base": [32, 30, 38], "alt": [178, 158, 228], "calm": {"base": [40, 38, 46], "alt": [170, 152, 214]}}
+}

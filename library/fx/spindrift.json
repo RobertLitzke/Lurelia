@@ -1,0 +1,19 @@
+{
+  "name": "spindrift",
+  "version": 1,
+  "introduced_by": "ambient",
+  "notes": "Snow streaming off the lee lip of a ridge in a wind (fx/ambient.rs spindrift), a few seconds at a time and in gusts. Big, faint puffs a little cooler than the snow they come off, which the wind carries off the edge and thins out; seen from tens to a hundred-odd metres away, best against the sky or a shaded slope.",
+  "shape": "puff",
+  "count": [1, 1],
+  "speed": [2.0, 4.5],
+  "cone_deg": 35,
+  "life": [2.5, 5.0],
+  "size": [0.6, 4.0],
+  "size_jitter": 0.4,
+  "gravity": -0.05,
+  "drag": 0.7,
+  "wind": 1.0,
+  "color": [214, 222, 236],
+  "alpha": 0.6,
+  "near_fade": 6.0
+}

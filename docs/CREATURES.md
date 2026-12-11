@@ -2,7 +2,7 @@
 
 How a creature gets its shape, colours and behaviour, how variants such as the pale hare
 relate to their originals, how individuals differ, and how it all ends up in a world. The
-creature code is in `src/creatures/`; [ANIMATION.md](ANIMATION.md) covers rigs and motion.
+creature code is in `crates/lur_play/src/creatures/`; [ANIMATION.md](ANIMATION.md) covers rigs and motion.
 
 ## Overview
 
@@ -15,8 +15,8 @@ coat shade, speed, wariness and taste for each activity from the species' `vary`
 
 ## A creature entry
 
-`library/creatures/<name>.json`, loaded into `CreatureDef` (`src/library/creature.rs`) after its `like`
-chain is resolved (`src/inherit.rs`):
+`library/creatures/<name>.json`, loaded into `CreatureDef` (`crates/lur_world/src/library/creature.rs`) after its `like`
+chain is resolved (`crates/lur_world/src/inherit.rs`):
 
 | Field | What it does |
 |---|---|
@@ -27,18 +27,18 @@ chain is resolved (`src/inherit.rs`):
 | `voxel` | Edge of one model voxel in metres. The shape is drawn on a 32^3 grid, so this one number scales the whole animal. |
 | `grid` | The grid's size in voxels along x, y and z, 32 to 96 each (default `[32, 32, 32]`). For the big animals: a long-bodied one wastes most of a cube, so a sauropod gets `[32, 56, 92]` at 0.25 m and keeps a head you can see. A grid bigger than 32^3 needs a rig, because only its parts are drawn: each part is meshed in a 32^3 window of its own (a mesh's positions are packed in five bits), so every bone's voxels must fit in 32 a side, and `--validate` names any part that does not (split it into more bones). |
 | `half_w`, `height` | The collision box, in metres. |
-| `colors` | Colour name -> sRGB, with an optional fourth value for glow (the glassmoth's wings use 1.8). A fourth value below 0 is iridescence instead: the colour is dusky until the sun's reflection off it lines up with the eye, then flashes, brighter than lit paint (`entity_colour` in scene.wgsl); an Anna's hummingbird's gorget uses -1.6. |
-| `ops` | The shape program: `box`, `ellipsoid`, `cylinder`, `log`, `disc`, `set`, `walls`, `gable`, `repeat`, `recolour_below` (bellies and socks) and `recolour` (a colour swapped inside a box: zebra stripes, a javelina's collar, a donkey's shoulder cross). Later ops overwrite earlier ones; `mat: "air"` carves. The model faces -Z and its pivot is the bottom centre. The same op language builds structures (`src/world/shape.rs`). |
+| `colors` | Colour name -> sRGB, with an optional fourth value for glow (the glassmoth's wings use 1.8). A fourth value below 0 is iridescence instead: the colour is dusky until the sun's reflection off it lines up with the eye, then flashes, brighter than lit paint (`entity_colour` in scene.wgsl); an Anna's hummingbird's gorget uses -1.6. A fifth value under 1 is the colour's opacity (the glasswing's clear panels use 0.2): the palette keeps it in the fourth slot as -100 less the opacity (`defs::linear_colour`, `clear_of`), so such a colour cannot glow. A model with one is always drawn by the entity fade pipeline (`fs_entity_fade`), which drops that share of the colour's pixels in screen-space noise: a screen door, so the background shows through, depth stays right and the decimated meshes need nothing new. Models without one never take that pipeline and cost nothing more. Its shadow is still whole. Older builds ignore the fifth value and draw the colour opaque. |
+| `ops` | The shape program: `box`, `ellipsoid`, `cylinder`, `log`, `disc`, `set`, `walls`, `gable`, `repeat`, `recolour_below` (bellies and socks) and `recolour` (a colour swapped inside a box: zebra stripes, a javelina's collar, a donkey's shoulder cross). Later ops overwrite earlier ones; `mat: "air"` carves. The model faces -Z and its pivot is the bottom centre. The same op language builds structures (`crates/lur_world/src/world/shape.rs`). |
 | `extra_ops` | Ops added after the parent's: longer ears, a mane, a horn, or `air` to carve something away. |
-| `behaviour` | `movement` (a Rust verb, below), `walk_speed`, `flee_speed`, `wary` (flee distance: how far out it minds you or a predator), `flightiness` and `juvenile_flightiness` (how readily it actually runs, below), `flees_from` (creature names or `"player"`), `hunts` (both take in the named creature's `like` children at any depth, so hunting rabbits means jackrabbits too), `fly_height`, `group` (family groups for walkers, flock and school sizes and boid weights), `leap` (fish: leaps per fish per minute; whales: the chance a dive ends in a breach), `floats` (seabirds that come down and float on the sea), `plunge` (floating seabirds that come down by plunging, gannets), `swims` (walkers: cross rivers and lakes too deep to wade by swimming, backs at the waterline and carried by the current; deer, bear, boar and horse and their children), `warns` (a snake that holds its ground and buzzes rather than leave), `active` and `off_hours` (the hours it keeps, below), `rain`, `snow`, `heat` and `wind` (the weather it keeps out of, below), `winter` (the share of it about in winter, below), `flight` and `wingbeat` (rigged birds, see ANIMATION.md) and `spawn_chance` (below 1 makes a creature rare: the chance, each half-second check while its biome wants one, that a missing one turns up). |
+| `behaviour` | `movement` (a Rust verb, below), `walk_speed`, `flee_speed`, `wary` (flee distance: how far out it minds you or a predator), `flightiness` and `juvenile_flightiness` (how readily it actually runs, below), `flees_from` (creature names or `"player"`), `hunts` (both take in the named creature's `like` children at any depth, so hunting rabbits means jackrabbits too), `fly_height`, `group` (family groups for walkers, flock and school sizes and boid weights), `leap` (fish: leaps per fish per minute; whales: the chance a dive ends in a breach), `floats` (seabirds that come down and float on the sea), `plunge` (floating seabirds that come down by plunging, gannets), `swims` (walkers: cross rivers and lakes too deep to wade by swimming, backs at the waterline and carried by the current; deer, bear, boar and horse and their children), `climbs` (walkers: the steepest rock it walks, as rise over run, below), `warns` (a snake that holds its ground and buzzes rather than leave), `active` and `off_hours` (the hours it keeps, below), `rain`, `snow`, `heat` and `wind` (the weather it keeps out of, below), `winter` (the share of it about in winter, below), `flight` and `wingbeat` (rigged birds, see ANIMATION.md) and `spawn_chance` (below 1 makes a creature rare: the chance, each half-second check while its biome wants one, that a missing one turns up). |
 | `vary` | How much individuals differ (below). |
 | `ages` | Which of the four ages its individuals come in (below). |
 | `rig` | Optional bones for animation, with ops tagged `part` naming their bone ([ANIMATION.md](ANIMATION.md)). |
 | `notes` | Free text for the reader. |
 
 The library follows one rule: nouns are data, verbs are Rust. A creature names its movement;
-the verbs are listed once, in `VERBS` in `src/creatures/locomotion.rs`, which says which mover
-runs each verb and with what settings. The movers are in `src/creatures/`:
+the verbs are listed once, in `VERBS` in `crates/lur_play/src/creatures/locomotion.rs`, which says which mover
+runs each verb and with what settings. The movers are in `crates/lur_play/src/creatures/`:
 
 | `movement` | Code | Used by |
 |---|---|---|
@@ -52,7 +52,7 @@ runs each verb and with what settings. The movers are in `src/creatures/`:
 | `burrow` | same, kept to a home: a structure tagged `burrow` within 18 m of where its group spawns (each member takes its own, nearest first; `burrow_mound` is one), else the spot it was first stepped at, from which it never wanders more than 7 m. When it bolts it runs back there and goes underground, staying down 8 to 20 s and longer while the danger is still near, then comes up at the mouth (`creatures/walk.rs`, `Critter.home`/`under`). Put it in a biome that scatters `burrow_mound` so its home is among mounds | prairie dog |
 | `still` | same, never walks | (none) |
 | `circle` | `circle.rs`: a fixed circle 8 to 22 m across at `fly_height`; with `floats`, now and then it glides down to deep water under its circle, floats 15 to 45 s and goes back up (sooner if you come close); with `plunge` too it comes down by folding its wings and dropping straight in (at least 2.5 m of water under it), goes under for a few seconds, floats, and climbs back to do it again within half a minute | gull, puffin, cormorant (float); gannet (plunge); crow |
-| `flutter` | `circle.rs` with a 1.5 to 4.5 m circle, slower | glassmoth, lantern moth |
+| `flutter` | `circle.rs` with a 1.5 to 4.5 m circle, slower. With `settle` (below) it comes down to rest now and then | glassmoth, lantern moth; with `settle`: postman, sulphur, glasswing and owl butterflies |
 | `paddle` | `fowl.rs`: float on open water 0.6 to 8 m deep near the shore, paddle slowly; now and then walk out onto a low bank to graze and back in; flush together when one is inside the flushing radius (below) and fly low to water 40 to 90 m off, in a V behind the first to take off (followers join their place over the first quarter of the flight). Water is the sea or a river at least a metre from its banks: each bird keeps the level of its water and floats on the river's voxel tops, 0.32 m down where the smoothed water is drawn. On land the legs stride and the body waddles (`Flight.walk`) | goose, mallard, swan |
 | `cling` | `woodpecker.rs`: cling upright to a trunk (any placed plant 4 m+ with a trunk), drum in bursts, hitch up and round it, bound to another trunk 8 to 35 m away; farther when startled | woodpecker, pileated, northern flicker, acorn woodpecker |
 | `buzz` | `insects.rs`: hover 1 to 4 s at a flower (plants that afford `nectar`) within 14 m of home, then the next; no rig, no animation | bee, bumblebee, glow bee |
@@ -68,11 +68,14 @@ runs each verb and with what settings. The movers are in `src/creatures/`:
 | `swim` | `snake.rs`: the same snake in water. At the surface with its head out and a long wave down its body, ducking under when startled, and hauling out on a bank to lie in the sun | water snake, anaconda |
 | `creep` | `octopus.rs`: on the sea floor in at least `shallows` of water (default 2 m). Lies with its arms let down over whatever is under it, creeps every half minute or so to the highest of a few spots 3 to 10 m off, pales toward the sand as you come within two and a half times `wary`, and when pressed jets off mantle first at `flee_speed` with its arms streaming behind ([ANIMATION.md](ANIMATION.md), "Octopuses") | giant octopus |
 | `breach` | `swim.rs`: alone offshore in water at least 14 m deep; dives 25 to 50 s, lies at the surface spouting every 6 to 11 s, and some dives end by going deep and driving up out of the water, twisting onto its side and falling back in a big splash | humpback |
-| `scurry` | `runner.rs`: a flock on a beach at the edge of the surf. Each bird reads where the swash will be half a second from now (`Terrain::water_edge`: the tide plus `Shore::swash_at`, the same sheet of water `swash` in scene.wgsl draws) along the line down the beach through it, and runs for a spot 0.15 to 1 m up the sand from it, so the flock runs up ahead of each wave and chases the water back down as it drains, at `walk_speed`, or 2.6 times that with water at its feet. It drifts along the beach with its band, keeps `group.spacing` from its neighbours and its legs go in a blur (`Flight::stride_m`). Flushed (or about every two and a half minutes for nothing) the band flies low together, at `fly_height`, out over the surf and back in 25 to 70 m along the beach, each bird keeping its place in the formation. A run blocked by a bank or a log is fluttered over | sanderling |
-| `patter` | `runner.rs`: run 1 to 5 m, stop dead, peck, run again, on dry open ground out of the swash; a loose band that flushes together and lands 14 to 40 m off | snowy plover, killdeer, lapwing |
-| `covey` | `runner.rs`: a band of quail feeding close together in run-stop-peck (never more than 8 m from where the band settled), one now and then up on a bush top keeping watch. While you are inside its flee distance the whole covey runs off on foot at 3.5 times `walk_speed`; only inside two fifths of that distance does it burst up all at once on whirring wings (`flap_glide`), scatter low and come down 20 to 45 m off | Gambel's quail |
-| `dash` | `runner.rs`: alone; trots 4 to 20 m at a time across open ground, sometimes at a sprint, now and then hops up onto a rock or bush top 0.5 to 2.5 m high to look round. With `hunts` it runs down what it eats at `flee_speed` and carries it off in its bill (`carry::Beak`) for half a minute, then is full for three. Startled it mostly sprints off on foot; three times in ten it flies a short way low instead | roadrunner (hunts lizards) |
-| `hum` | `hummer.rs`: hummingbirds. Sits on a bare top 1 to 5 m up, darts out to work a run of three to eight flowers, hovering a second or so at each facing in and backing out at the end, and goes back. Flowers are plants that afford `nectar` and are in bloom (`flower_seasons`, so an ocotillo only in spring; `Flora::blooming`) and the drifts of meadow wildflowers (`sprites::bloom_at`). One time in five, leaving its perch, it climbs 18 to 28 m and dives in a narrow U past the perch and up the other side, two to five times, the way a male Anna's courts. Hovering, the body hangs tilted up (`Flight::upright`) | Anna's hummingbird |
+| `scurry` | `runner.rs`: a flock on a beach at the edge of the surf. Each bird reads where the swash will be half a second from now (`Terrain::water_edge`: the tide plus `Shore::swash_at`, the same sheet of water `swash` in scene.wgsl draws) along the line down the beach through it, and runs for a spot 0.15 to 1 m up the sand from it, so the flock runs up ahead of each wave and chases the water back down as it drains, at `walk_speed`, or 2.6 times that with water at its feet. It drifts along the beach with its band, keeps `group.spacing` from its neighbours and its legs go in a blur (`Flight::stride_m`). Flushed (or about every two and a half minutes for nothing) the band flies low together, at `fly_height`, out over the surf and back in 25 to 70 m along the beach, each bird keeping its place in the formation. A run blocked by a bank or a log is fluttered over | sanderling, western sandpiper (bigger, tighter flocks on mudflats) |
+| `patter` | `runner.rs`: run 1 to 5 m, stop dead, peck, run again, on dry open ground out of the swash; a loose band that flushes together and lands 14 to 40 m off | snowy plover, killdeer, lapwing, ruddy turnstone |
+| `covey` | `runner.rs`: a band of quail feeding close together in run-stop-peck (never more than 8 m from where the band settled), one now and then up on a bush top keeping watch. While you are inside its flee distance the whole covey runs off on foot at 3.5 times `walk_speed`; only inside two fifths of that distance does it burst up all at once on whirring wings (`flap_glide`), scatter low and come down 20 to 45 m off | Gambel's quail, California quail, grey partridge |
+| `dash` | `runner.rs`: alone; trots 4 to 20 m at a time across open ground, sometimes at a sprint, now and then hops up onto a rock or bush top 0.5 to 2.5 m high to look round. With `hunts` it runs down what it eats at `flee_speed` and carries it off in its bill (`carry::Beak`) for half a minute, then is full for three. Startled it mostly sprints off on foot; three times in ten it flies a short way low instead | roadrunner (hunts lizards and garter snakes: snakes are taken like any walker, `carry::take` stripping their `Serpent`) |
+| `hum` | `hummer.rs`: hummingbirds. Sits on a bare top 1 to 5 m up, darts out to work a run of three to eight flowers, hovering a second or so at each facing in and backing out at the end, and goes back. Flowers are plants that afford `nectar` and are in bloom (`flower_seasons`, so an ocotillo only in spring; `Flora::blooming`) and the drifts of meadow wildflowers (`sprites::bloom_at`). One time in five, leaving its perch, it climbs 18 to 28 m and dives in a narrow U past the perch and up the other side, two to five times, the way a male Anna's courts. Hovering, the body hangs tilted up (`Flight::upright`) | Anna's, Costa's, rufous and black-chinned hummingbirds |
+| `canopy` | `canopy.rs`: a troop living in tree crowns, moving crown to crown along limbs, with a short leap where crowns nearly touch, and down a trunk only to cross open ground or drink; startled, up and away through the crowns (below, "Monkeys in the trees") | howler monkey, langur, spider monkey, sloth, kinkajou |
+| `scamper` | `canopy.rs` with `solo`: one to a tree, each its own leader, quicker than a monkey at everything; down on the ground for its `ground` share of the day, and startled there it runs up the far side of the nearest trunk and clings out of sight (below, "Monkeys in the trees") | squirrel, red squirrel, Douglas squirrel |
+| `lounge` | `canopy.rs` with `solo` and `drops`: basks alone in a crown and rests as long as a monkey; startled in a crown over water it walks out along a limb, drops in, stays under and swims ashore (below, "Monkeys in the trees") | iguana |
 
 Every walker (`graze`, `hop`, `skulk`, `wade` and the shelled and seal verbs) steers the same
 way. Each step it tests the way ahead (`walkable` in `walk.rs`, 1.2 to 3.5 m depending on
@@ -88,7 +91,7 @@ against something (`blocked`), jumping, standing on foliage, and turning aside.
 Waders (`wade`) spawn only within 6 m of a river or the shore, may step into water about knee
 deep, head back to the water when they stray more than 3 m from it, and set off for it if they
 stand idle more than 8 m away. These ground and water tests are methods of `Terrain`
-(`src/creatures/terrain.rs`), one per meaning, shared by every mover. Birds never come down on
+(`crates/lur_play/src/creatures/terrain.rs`), one per meaning, shared by every mover. Birds never come down on
 water: flocks and sparrows treat river cells, cells within 1.5 m of a river and ground under
 half a metre above the sea as wet (the smoothed ground mesh is drawn up to 0.3 m below the
 voxel tops, so a bird just above the waterline looks as if it is standing in the water).
@@ -117,7 +120,7 @@ onto `Entities::cues` and `Game` throws it into the pool (GUIDE.md "Particles").
 ## The hours they keep
 
 Every creature names the part of the day it is out in, and the clock thins the world
-accordingly (`src/creatures/diel.rs`). `behaviour.active` is one of:
+accordingly (`crates/lur_world/src/creatures/diel.rs`). `behaviour.active` is one of:
 
 | `active` | Out when | Who |
 |---|---|---|
@@ -161,7 +164,7 @@ checked.
 
 ## The weather they keep out of
 
-The sky thins the world the same way the clock does (`src/world/weather.rs`; GUIDE.md,
+The sky thins the world the same way the clock does (`crates/lur_world/src/world/weather.rs`; GUIDE.md,
 "Weather"). Each species has a taste for it: the share of itself still abroad in a downpour, in
 falling snow, in the full heat of the day, and in a gale. The default follows from the way it
 moves, so most entries need nothing:
@@ -188,7 +191,7 @@ trees in the middle of a wet afternoon.
 
 ## The year they are out in
 
-One more share again, from the season (`src/world/season.rs`, and GUIDE.md "Seasons"). The year
+One more share again, from the season (`crates/lur_world/src/world/season.rs`, and GUIDE.md "Seasons"). The year
 thins a species the way the hour and the weather do, and for the same reasons: what is not
 about in winter has either left or gone to sleep.
 
@@ -225,11 +228,15 @@ A child starts from its parent's resolved entry (so chains work: a child of a ch
 
 The people are one family: `humanoid` (18.5 mm voxels, 95 tall on a 40x96x40 grid, the
 18-bone biped rig) is a plain figure; `bot` and `zombie` are its two classes, and each has
-three builds that give their own `ops` (`bot_courier`, `bot_hardsuit`, `bot_walker`;
+builds that give their own `ops` (`bot_courier`, `bot_hardsuit`, `bot_racer`, `bot_armour`;
 `zombie_office`, `zombie_hiker`, `zombie_labourer`). A build may give its own `rig` to move
 joints, but keeps the bones' names, roles and order, because the shooter poses every bot on
-one rig and drops corpses on it. Bot builds share `bot`'s colours and add none (they share one
-palette block, `brain/avatar.rs`). No biome lists any of them: bots are drawn by the shooter
+one rig and drops corpses on it. Bot builds that keep `bot`'s colours share its palette slots;
+one that names colours of its own (`bot_racer`, `bot_armour`) gets a palette block of its own, as a zombie
+does, and must still have a `uniform`, which wears the side's or the kart's colour
+(`brain/avatar.rs`). Any creature can set `"blocky": true` to be drawn as its voxels at every
+distance instead of baked into a smooth surface; `bot_screen` and `bot_armour` do, because
+smoothing turned their crisp plates puffy. No biome lists any of them: bots are drawn by the shooter
 and the races, and zombies wait for a zombie mode.
 
 Because the child overrides colour values by name, most variants need no new colour names: the
@@ -324,6 +331,18 @@ it is held with its back at the waterline (80% of its height under), slowed to a
 carried by the current (`swimming_steps` in the pathing stats). Nothing spawns in the water
 except a wader in the shallows.
 
+Walkers and cliffs: an ordinary walker steps up half a metre and turns back from a drop of
+more than 1.6 m, so a crag is a wall to it. One with `climbs` (ibex at 4.5, about 77 degrees)
+walks rock up to that slope (`walk::climbable`): each 0.25 m along a probe the ground may rise
+or fall by `climbs` times that, on a box under half its body's width, since its hooves are on
+a ledge a hand wide. A sheer wall, an overhang, foliage and deep water still turn it. It steps
+up ledges that tall, goes down a face foot by foot instead of falling off each ledge, and
+slows to half pace at its steepest. Setting off for nowhere in particular, it heads for the
+steepest rock within 7 m seven times in ten (`walk::cliffward`), so it is seen on the crags
+more than the turf below them; fleeing, of the ways that still take it away, it takes the one
+that ends highest, up the face out of reach. How it leans on a face is in ANIMATION.md
+(ground tilt).
+
 The starling is the base of every perching bird. Its body, head, beak, wing, tail and legs each
 have their own colour name, so a child recolours any of them; it also carries the bird rig
 (two-segment wings, tail, head, short legs).
@@ -404,7 +423,7 @@ horizontal, lengthens them by up to 30% and adds limbs, for a wide old crown; th
 
 ## Running from the player
 
-Two numbers set a species' feeling about people (`src/creatures/startle.rs`). `wary` is the
+Two numbers set a species' feeling about people (`crates/lur_play/src/creatures/startle.rs`). `wary` is the
 flee distance: how far out it minds you at all. `flightiness` is how readily it bolts once you
 are inside that distance -- 0 for a manta ray, which carries on as if nobody were there, 0.2 for
 a crocodile, 1 for an ordinary wild animal, 1.8 for a hare. Whether a walker minds you at all is
@@ -477,6 +496,14 @@ library loads, ignoring a tail tip or claw only a voxel or two across.
   giving way more, and never into a wall. A shallow overlap eases out at up to 3 m/s; a deep one
   (two bolting into each other) closes half of itself each step. The player shoulders against
   the same capsule, so you cannot walk through a triceratops's head.
+- Heads and tails meet the world. Where an end of the spine reaches more than half a metre past
+  the box (a triceratops's head, a sauropod's neck and tail; not a deer), walk.rs `ends_hit`
+  tests it against trunks, walls and cliffs in a narrower box, from a floor that rises 0.35 m a
+  metre out from the feet (a slope, a low wall) to the top of the body; leaves and shrub crowns
+  give way. Each steering probe asks whether the ends would hit once it had walked that far, so
+  it turns before its head is in the trunk, and a turn or step that would put an end into
+  something is taken back, the turn alone if that clears it. Headless stats count these as
+  `ends_held`.
 - Turning takes time. Anything over 1.5 m tall turns toward its heading at its own rate and walks
   the way it faces, slowing to a crawl through a sharp turn instead of pivoting or sliding: about
   1.6 rad/s at a walk for a 3 m elephant or triceratops, 0.6 for a 6 m brachiosaur, 1.6 times
@@ -698,6 +725,13 @@ a run, `VG_LOAD_HERDS=1` reads it at the start (with `--save` naming a test fold
 Kitehold: 329 herds written after 30 s, all 329 read back at the same spots, and the 30 that had
 been drawn came back with the same ages and sexes; a file with another key was seeded over.
 
+In an atlas (notes/UBERWORLD_PLAN.md) each tile keeps its own roster, seeded from its own biomes
+and survey and saved to `<tile>/herds.json` under the atlas's save folder, with places in the
+tile's own metres. The tile under the player runs everything above; a tile within 600 m keeps
+its herds' trips and draws them but has no kills, births or walk-ins out of sight; further tiles'
+herds stand still. All rosters share the cap of 220 drawn animals, nearest tile first. Creatures
+read the fields of whichever tile they stand on through `creatures/lands.rs`.
+
 ## Large animals
 
 A walker 2.5 m tall or more (`creatures::LARGE_M`: elephants, bison, giraffes, gallimimus and
@@ -752,7 +786,7 @@ creature that doesn't set them, so herds never look cloned:
 | `wary` | 0.2 | distance it notices the player or a predator |
 | `habits` | 0.4 | taste for each activity: one deer grazes more, another lies down more |
 
-Each individual rolls a `Morph` once (`src/variety.rs`) from its entity id and keeps it;
+Each individual rolls a `Morph` once (`crates/lur_world/src/variety.rs`) from its entity id and keeps it;
 every mover rolls one, fish and whales included. Walkers, flocking and flitting birds and
 swimmers move at their own speed; walkers, flitting birds and circlers notice at their own
 distance; a whale's size also sets how deep it lies and where it spouts. Shade and hue reach the
@@ -855,8 +889,9 @@ That makes a plant's coats the opposite of a creature's in what they cost and wh
 
 - **A plant coat can do anything a material can**, including a colour nothing else on the plant
   shares, and a glow (a fourth value, as everywhere else).
-- **It costs an id and a texture layer, per shade.** A world has 238 voxel ids, so `shades` is
-  what to watch: wisteria's 3 + 2 + 2 is seven materials where one plain plant has one. Only the plants a
+- **It costs an id and a texture layer, per shade.** There are 4077 ids, but texture layers top
+  out at 2048 (fewer on some GPUs), so `shades` is still what to watch:
+  wisteria's 3 + 2 + 2 is seven materials where one plain plant has one. Only the plants a
   world reaches generate anything, and `--validate` reports a world that runs out.
 - A coat may name an **existing material** in a slot instead of a colour, and then nothing is
   generated: that is what `leaf_alt` always did.
@@ -968,10 +1003,10 @@ from a distance. Plant children inherit all of those.
 
 ## From file to world
 
-1. `src/worldload.rs::used_entries` collects the creatures named by the biomes that the built
+1. `used_entries` in `crates/lur_play/src/worldmodels.rs` collects the creatures named by the biomes that the built
    world actually contains, plus anything those creatures hunt, plus the rare morphs and `forms` entries of
    anything collected. Only these are loaded.
-2. `worldload::creatures` runs each one's ops into its grid (32^3 unless `grid` says otherwise)
+2. `worldmodels::creatures` runs each one's ops into its grid (32^3 unless `grid` says otherwise)
    and meshes it into one `Model` (and one part model per bone if it has a rig; a bigger grid
    has only the part models, each cut from a 32^3 window round its bone, `anim::slice::Dims`). Its colours go into a palette block of its
    own, appended after the fixed block (`models::FIXED_SLOTS`), and the model's `block` says
@@ -983,7 +1018,7 @@ from a distance. Plant children inherit all of those.
    rare morphs). When the world is set, `creatures::link_families` widens `flees_from` and
    `hunts` to the named creatures' `like` children.
 4. A biome lists creatures with a count: `{"creature": "elk", "count": 3}` means "keep three of
-   these around the player while near this biome". `src/creatures/spawn.rs` samples the
+   these around the player while near this biome". `crates/lur_play/src/creatures/spawn.rs` samples the
    biomes around the player every half second, spawns groups 20 to 90 m away inside a biome
    that lists the species (out of view; in view only small animals, 60 to 110 m out, and the
    far band below), rolls each member against the species' rare morphs, and despawns anything
@@ -1105,7 +1140,7 @@ voxel steps disappear but the shapes under them don't. What reads well decimated
 ### Baking and level of detail
 
 Every creature in use is baked at world load (`models::bake_all`, on every core; Kitehold's
-take about 340 ms) into two triangle meshes by `src/mesh/decimate.rs`: surface nets over its
+take about 340 ms) into two triangle meshes by `crates/lur_world/src/mesh/decimate.rs`: surface nets over its
 voxels smoothed by Taubin passes, then quadric edge collapse that keeps colour boundaries and
 the volume around each collapse (so legs and necks don't slim), to half and a quarter of the
 square model's triangles. Earlier versions and rejected alternatives are under "What the
@@ -1162,14 +1197,92 @@ flamingo, stegosaurus, deer, rabbit, boar and pond turtle at the same triangle c
   was only tried together with the rejected normals and edge flips; on its own it is the one idea
   here worth another look.
 
+## Monkeys in the trees
+
+`canopy` (`creatures/canopy.rs`) keeps a troop in the crowns of the world's placed trees: any
+plant with a trunk, 5 m or more tall and with a crown at least 1.2 m round (`Crown::of`). A
+troop spawns in the nearest such crown within 40 m of its spot and does not spawn where there
+is none, except in the zoo, where it sits on the pen floor.
+
+One of the troop leads. It rests a minute or two at a time (sitting, lying, feeding with its
+head down, looking about; lying all night outside its `active` hours), then usually moves to a
+neighbouring crown, drifting back toward where the troop started once it is 40 m away. Where
+crowns overlap it walks across along the limbs; where the gap is 2.5 m or less it walks to the
+edge and leaps. Where no crown is in reach it climbs down the trunk, crosses up to 25 m of
+ground and climbs the next, and only three decisions in ten. On a warm afternoon (12:00 to
+17:00) it sometimes goes down to drink at a river or lake within 25 m of its trunk and comes
+back up. The others follow it into each new crown a second to seven seconds apart, so the
+troop strings out along the same way, and shift about inside their crown in between.
+
+A seat is the top of a leaf or branch voxel with two voxels of air over it, found by walking
+down a column through the crown (`ledge`): on the crown or in a hollow just inside it. Where
+the voxels are not loaded at full detail it sits on the crown's crest and takes a proper seat
+when they are.
+
+When the player comes inside its flee distance (`wary`, with `flightiness`, as for walkers)
+any one of the troop alarms it for eight seconds. The leader goes up and away through the
+crowns at a run, leaping gaps up to 3.5 m, crown after crown while the alarm lasts, and the
+rest follow at once; with no crown in reach away from the player it climbs to the top of its
+own. One caught on the ground runs to the nearest trunk and climbs it.
+
+`behaviour.ground` (0 to 1) is the share of its waking hours it spends on the ground. With it
+set, a leader whose rest is over goes down its trunk that share of the time to a dry spot 2 to
+7 m from the foot, then hops from spot to spot (1 to 4 m, never more than 14 m from the foot)
+feeding and looking up, and climbs back when a coin with the same odds says so, at dusk, or
+when startled. A troop's followers come down after a leader that is down, to spots near it,
+and go back up into its crown after it. A howler has no share and comes down only to drink;
+langurs have 0.4. In a zoo pen with no tree it forages within 2.5 m of where it was put.
+
+`scamper` is the same mover for squirrels (`solo`): each of a group goes to a different tree
+of the nearest few, rests about a third as long as a monkey, climbs twice as fast, and starts
+on the ground at the share's odds. Startled on the ground it runs to the foot of the nearest
+trunk on its own side, climbs a metre or two and goes round the bark to the side away from
+the threat, holds there 4 to 12 s nose-up (`Way::Cling`), and shifts round again whenever the
+threat comes round to its side, before it goes on up into the crown. Its `hop` routine gives
+the bounding gait on the ground. About every four minutes (`CHASE_EVERY_S`) a squirrel sitting
+on the ground goes for another of its kind sitting within 8 m: both race to the foot of the
+nearest trunk within 15 m and spiral up it one and a half to two and a half turns to 2.5 to 5
+m, the chaser on the same line a length behind; the one in front goes on into the crown, the
+chaser clings a moment, spirals back down the other way and runs off to forage
+(`chase_up`). This is the canopy mover's own chase; the walkers' `chase` display does not run
+on it. `VG_CANOPY_CHASE=1` makes one start every few seconds.
+
+`lounge` (`solo` and `drops`) is the iguana. It basks in a crown and rests as long as a
+monkey. Startled there, it looks for water under the crown (a river or lake 0.3 m deep or
+more, or the sea's own level over a sunken swamp, which is how a cypress swamp counts),
+favouring the side away from the threat: it walks out along a limb over it, drops in head
+first, lies under for 20 to 60 s and swims to the nearest dry bank, then climbs a trunk again
+as the mover's ground rules say. With no water under its crown it goes through the crowns
+like a monkey.
+
+The species' own speeds set the pace. Climbing is capped at one and a half times its walk
+speed (its flee speed when startled), so a sloth at 0.12 m/s creeps up a trunk; a species
+walking slower than 0.9 m/s rests longer in proportion, up to six times (`rests`); and the
+widest gap it leaps comes from its flee speed (`leap_of`): under 1 m/s only 0.3 m, under 3 m/s
+(a lizard) 1 m, 7 m/s or more (a spider monkey) 4 m, otherwise 2.5 m, a metre more when
+startled except for the two slow kinds. The spider monkey, sloth, kinkajou and iguana are
+Jabiru animals; until that world has its biomes they are only in the zoo.
+
+The body is the walker's (`anim/life.rs`): the sit, lie, graze and look poses at rest and the
+walk and gallop moving. On a trunk the whole body tips nose-up by `CLIMB_TILT` (1.25 rad)
+with the legs still striding; `--anim-sheet NAME:moves` shows it as "climb". Voice calls with
+`on: idle` (the dawn roar) play as usual. Of the displays only `call` runs: a monkey sitting
+unalarmed in a crown counts as a free walker for it (`Canopy::free`), is held where it sits
+in the posture the call asks for, and gets the call's head and jaw laid over its pose, so a
+troop roars together from the trees. Displays that walk the cast somewhere (`groom`) are
+refused by the library check. `VG_CANOPY=1` prints each monkey's place and
+what it is doing every ten seconds (`VG_CANOPY_EVERY` seconds if set).
+`VG_CANOPY_SCARE=x,z` stands a threat at that point for every one within 25 m,
+which is how to watch the flee headless, where the player alarms nothing.
+
 ## Adding a creature
 
-The creature code is in `src/creatures/`: `locomotion.rs` (the verbs), `terrain.rs` (ground and
+The creature code is in `crates/lur_play/src/creatures/`: `locomotion.rs` (the verbs), `terrain.rs` (ground and
 water queries), `spawn.rs` (biome quotas), the movers `walk.rs`, `herd.rs`, `circle.rs`,
 `flock.rs`, `flit.rs`, `fowl.rs`, `woodpecker.rs`, `insects.rs` and `swim.rs`, `birds.rs` (wing
 animation), `census.rs` (counts and the creature under the crosshair), and `affordance.rs` and
-`plants.rs` (below). `src/entities.rs` owns the hecs world and runs one step in order;
-`src/items.rs` is the pickups.
+`plants.rs` (below). `crates/lur_play/src/entities.rs` owns the hecs world and runs one step in order;
+`crates/lur_play/src/items.rs` is the pickups.
 
 Every living library animal carries a `Creature { species, spawned_for }` component and a
 `Look`, plus its mover's own component (`Critter` and a physics `Body`, `Gull`, `Flyer`, `Flit`,
@@ -1189,7 +1302,7 @@ gets a new flag on `Mover::Walk`, read in `walk.rs`.
 A new kind of motion:
 
 1. Add a `Mover` variant and a row in `VERBS`.
-2. Write `src/creatures/<mover>.rs` with its component, a `spawn` that spawns
+2. Write `crates/lur_play/src/creatures/<mover>.rs` with its component, a `spawn` that spawns
    `(component, Creature::of(s), Look::new(model, pos, yaw))`, and an `update(world, species,
    dt, player, &Terrain)`.
 3. Add an arm to the `match` on `Mover` in `spawn::world_creatures` (the compiler points at it)
@@ -1202,7 +1315,7 @@ A new kind of motion:
 
 A display is something rare a species now and then does: a hummingbird's courtship dive,
 two bulls butting heads, a calf nursing, cranes dancing, wolves howling. Each kind is written
-once in Rust under `src/creatures/display/`, and a species opts in from its entry:
+once in Rust under `crates/lur_play/src/creatures/display/`, and a species opts in from its entry:
 
 ```json
 "behaviour": {
@@ -1284,6 +1397,8 @@ once in Rust under `src/creatures/display/`, and a species opts in from its entr
 | `sky_point` | an albatross pair on the ground: bills to the sky, bowing, fencing |
 | `broken_wing` | a plover drags a wing and leads the player away (on approach) |
 | `courtship` | a roadrunner runs up to another, tail up, bows, and circles it |
+| `flip` | a turnstone shoves its bill under a stone or clump of weed and heaves it over, a few times, stepping on between |
+| `chase_off` | a hummingbird drives another of its kind off its flowers, on its tail as it jinks and climbs away, then both go back to their twigs |
 | `covey_call` | one quail calls from a high point and the covey gathers at its foot |
 | `pair_bow` | a duck, goose or swan pair bowing face to face on the water |
 | `orientation` | a bee's widening arcs in front of the flowers before it leaves |
@@ -1354,7 +1469,7 @@ Debugging:
 
 - The crosshair readout shows sex, age and what the creature is doing, including the display
   and its phase.
-- F10 starts a display on the creature under the crosshair, the next kind each press.
+- With the animal debug view on (backquote), F10 starts a display on the creature under the crosshair, the next kind each press.
 - With the animal debug view on (backquote), I pins the creature under the crosshair: its panel shows the display and phase, and its
   decision log says why it left one (src/game/eco.rs; GUIDE.md has the keys).
 - `VG_DISPLAY=<kind>` starts that kind whenever a cast can be found, view or not. It does
@@ -1390,7 +1505,7 @@ lechwe keep `nurse` without `spar`, raccoon takes `wash` rather than badger's `d
 ## Voices
 
 `behaviour.voice` lists the calls a species makes and what sets each off. The sound is made by
-`src/sound/call.rs` (GUIDE.md, "Animal calls"); `src/creatures/voice.rs` decides when, by
+`src/sound/call.rs` (GUIDE.md, "Animal calls"); `crates/lur_play/src/creatures/voice.rs` decides when, by
 watching the creatures, so no mover knows about sound.
 
 ```json
@@ -1403,15 +1518,17 @@ watching the creatures, so no mover knows about sound.
 }
 ```
 
-- `cry` is one of the engine's cries (`sound::call::CRIES`). `size` on the voice or on one
+- `cry` is one of the engine's cries (`noises::cry::CRIES`). `size` on the voice or on one
   call makes it bigger (lower, slower); a juvenile's voice is 0.6 of an adult's, and each
   individual's differs by up to 8% either way.
 - `on`: `idle` (now and then, every `every_s` seconds per individual, default [60, 240]),
   `flee` and `chase` (a walker's mood turning to either), `takeoff` (a bird that was
   sitting, on a perch, the ground, a trunk or the water, flying up, whatever mover flies it),
   `warn` (a snake that `warns` holding its ground; it calls again as each call ends while the
-  warning lasts), or `display:KIND` (as the display starts, or with `"at": "jaw"` each time the display
-  opens the jaw, so the `call` display's howls come one per raised head).
+  warning lasts), or `display:KIND` (as the display starts, with `"at": "jaw"` each time the display
+  opens the jaw, so the `call` display's howls come one per raised head, or with `"at": "cue"`
+  at each sound moment the display marks with `Out::cue`: the Anna's tail chirp at the bottom of
+  each `sky_dive`).
 - Gates: `hours` (`day`, `night`, `dawn`, `dusk`, `twilight`), `season`, `sex`, `age`, and
   `chance`. An idle call needs the animal awake (its period's activity over 0.3) unless it
   names `hours`, and not running, and is quiet in heavy rain unless `"rain": true`. A song's
@@ -1431,11 +1548,40 @@ clashes, sparring antlers, a horse's squeal, elephants trumpeting in greeting an
 every voice: the cry, the trigger, that a `display:` trigger names a display the species has,
 and the gates.
 
+### Butterflies at rest (`settle`)
+
+A `flutter` creature with a `settle` block (`SettleDef` in `crates/lur_world/src/library/creature.rs`;
+off when absent, so moths and the morpho never land) comes off its circle every `fly` seconds
+(least, most) and looks for somewhere near its circle's centre (`circle.rs` `find_spot`), from
+the places in `on`, in a random order:
+
+- `flower`: a plant within 9 m that is in bloom (`Flora::blooming`) and affords `nectar` or has
+  a `flower` material, on top of it; else meadow wildflowers (`sprites::bloom_at`).
+- `leaf`: the top of a shrub or tree crown 0.3 to 6.5 m up (`sprites::leafy`) with open air
+  over it; with `shade`, a shrub's top under a crown.
+- `ground`: bare or grassy ground, not water; on grass it sits 0.3 m up, on the blades.
+- `puddle`: ground within 3.5 m of a river or the sea, 0.08 to 1.2 m above the water, whose
+  material is sand, mud, silt, clay or shingle by name or by its `surface` (`muddy`), within
+  16 m, walking up the beach from points that fall in the sea (`up_the_beach`). A puddler goes
+  to its puddle first three times in five.
+
+It flutters down to it, rests `rest` seconds with its wings shut up over its back
+(`Flight::shuts_up`, ANIMATION.md) and flies back up to its circle, at once if the player
+comes inside `wary`. `shade` keeps it to spots under a tree's crown or a roof; `sleeps` keeps
+it down through the hours it does not keep (`diel::drowsy` over 0.4) and counts it among the
+animals that sleep where they are when the spawner thins the quota by the hour. A settler with
+a `group` is spawned as the group round one shared centre (`spawn.rs`), and the members look
+for a puddle with the centre's seed, so they come down on the same patch, each up to 1.5
+`group.spacing` from its middle; `group` has no other effect on a flutterer. A spot within the
+player's startle reach is never picked, and a settler on the way down or at rest that the
+player comes near flies up. `VG_SETTLE=1` prints where each settler comes down and goes up;
+`VG_SETTLE=2` also says when one found nowhere.
+
 ## Plants creatures can use
 
 A plant entry may list what it `affords`: `browse`, `perch`, `nest`, `cover` or `nectar`
-(`AFFORDANCES` in `src/creatures/affordance.rs`; `--validate` reports any other name). When a
-world loads, `Entities::plants` (`Flora` in `src/creatures/plants.rs`) holds every placed
+(`AFFORDANCES` in `crates/lur_world/src/creatures/affordance.rs`; `--validate` reports any other name). When a
+world loads, `Entities::plants` (`Flora` in `crates/lur_play/src/creatures/plants.rs`) holds every placed
 library plant as its trunk position, plant index, height, crown radius and affordances, on a
 16 m grid. `near(x, z, radius, Some(affordance))` lists the plants within reach and `nearest`
 picks the closest.
@@ -1462,7 +1608,7 @@ in `AFFORDANCES`.
 at animals that are hard to meet: a juvenile lying down, an aged male drinking, a display
 that turns up once an hour. Pens are laid out family by family (by the root of `like`) from
 the north-west corner; swimmers, waders, seals, ducks and running birds have theirs along the
-sea at the south edge. The code is `src/creatures/zoo.rs`; a world opts in with `"zoo": {}`
+sea at the south edge. The code is `crates/lur_play/src/creatures/zoo.rs`; a world opts in with `"zoo": {}`
 in its world.json, and the biome spawner stands down there.
 
 In a rigged walker's pen each column is one age and sex (juvenile, adult and aged, female
@@ -1515,5 +1661,5 @@ perch, the top of a dive) and how high above the ground. `VG_CATCH_M` names the 
 kill, so a roadrunner taking a lizard shows. Headless `--stats` counts them in
 `creature_activities` (`runner standing`, `runner running`, `runner sprinting`, `runner
 flying`, `runner on a top`, `hummingbird at a flower`, `hummingbird diving` and so on).
-`src/inherit.rs` and `src/variety.rs` have unit tests for the merge rules, the spreads and how
+`crates/lur_world/src/inherit.rs` and `crates/lur_world/src/variety.rs` have unit tests for the merge rules, the spreads and how
 often rare morphs turn up.

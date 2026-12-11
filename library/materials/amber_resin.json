@@ -1,0 +1,17 @@
+{
+  "name": "amber_resin",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Sap-amber: hardened golden resin sealing the archive niches, glowing warm where light passes through it.",
+  "smooth": true,
+  "glow": 0.45,
+  "glints": true,
+  "texture": {
+    "pattern": "blotch",
+    "base": [214, 138, 42],
+    "alt": [176, 98, 26],
+    "scale": 4,
+    "contrast": 0.7,
+    "calm": {"base": [214, 146, 54], "alt": [180, 108, 36]}
+  }
+}

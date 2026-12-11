@@ -1,0 +1,15 @@
+{
+  "name": "snowfinch",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Snowfinch: a sparrow-sized bird of the scree with a grey head and wings flashing white.",
+  "colors": {
+    "body": [150, 130, 110],
+    "head": [130, 132, 138],
+    "head_cap": [126, 128, 134],
+    "breast": [228, 224, 216],
+    "wing": [238, 238, 236],
+    "tail": [236, 236, 234]
+  },
+  "like": "sparrow"
+}

@@ -1,0 +1,8 @@
+{
+  "name": "cecropia_leaves",
+  "version": 1,
+  "introduced_by": "jabiru",
+  "notes": "Cecropia leaves: big palmate blades, silvery green above and pale beneath.",
+  "like": "palm_frond",
+  "texture": {"base": [150, 178, 140], "alt": [198, 212, 186], "calm": {"base": [150, 178, 140], "alt": [198, 212, 186]}}
+}

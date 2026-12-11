@@ -1,0 +1,10 @@
+{
+  "name": "jk_spruce_vale",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The sheltered vale north of Vesper Dome, filled with spruce and fir.",
+  "like": "jk_mountain_spruce",
+  "priority": 9,
+  "rules": {"region": "jk_spruce_vale"},
+  "map_color": [36, 66, 46]
+}

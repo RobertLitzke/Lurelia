@@ -1,0 +1,10 @@
+{
+  "name": "ibex",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Alpine ibex: a stocky grey-brown wild goat of the cliffs, which climbs where nothing else can.",
+  "colors": {"rabbit": [120, 108, 92], "rabbit_light": [180, 170, 154], "antler": [150, 132, 104]},
+  "behaviour": {"wary": 14, "flightiness": 0.8, "climbs": 4.5},
+  "like": "bighorn",
+  "scale": 1.1
+}

@@ -1,7 +1,7 @@
 {
   "name": "kaldvik_fjord",
   "title": "KALDVIK FJORD",
-  "blurb": "A blue winter dusk at the head of a fjord: five wide hairpins up the fjord wall under the aurora, a fast run over the fell, and a ski jump that gives the whole climb back in one long flight down to the line.",
+  "blurb": "A winter night at the head of a fjord: five wide hairpins up the fjord wall under the aurora, a wall of blue ice round a cirque onto the fell, a fast run over the fell, and a ski jump that gives the whole climb back in one long flight down to the line.",
   "size_m": 768.0,
   "height_m": 96,
   "sea_level_m": 4,
@@ -26,7 +26,7 @@
   "vehicles": [
     "kart"
   ],
-  "start_hour": 16.0,
+  "start_hour": 22.0,
   "rock": [
     [
       "basalt",
@@ -43,7 +43,8 @@
     "kaldvik_shore",
     "kaldvik_green",
     "kaldvik_fjord",
-    "black_sand_beach"
+    "black_sand_beach",
+    "jk_moraine_field"
   ],
   "default_biome": "kaldvik_fell",
   "seabed_biome": "kaldvik_fjord",
@@ -60,6 +61,7 @@
   "weathering": 0.3,
   "moss": 0.1,
   "start_season": "winter",
+  "aurora": 1.0,
   "spawn": [
     290,
     562

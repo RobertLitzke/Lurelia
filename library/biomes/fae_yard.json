@@ -3,6 +3,7 @@
   "version": 2,
   "introduced_by": "faerie",
   "notes": "The enchanted city's yards and verges: woodland coming back between the houses.",
+  "like": "city_yard",
   "surface": "moss_grass",
   "soil": 0.5,
   "map_color": [96, 150, 80],
@@ -57,6 +58,5 @@
     {"creature": "eagle", "count": 1},
     {"creature": "bumblebee", "count": 4.4},
     {"creature": "woodpecker", "count": 1}
-  ],
-  "like": "city_yard"
+  ]
 }

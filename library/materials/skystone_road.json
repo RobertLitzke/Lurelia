@@ -1,0 +1,16 @@
+{
+  "name": "skystone_road",
+  "version": 1,
+  "introduced_by": "glassfall_crater",
+  "notes": "The ribbons on Glassfall: skystone, black glass shot through with metal, as the crater floor is. Smooth, with the grip of rock.",
+  "smooth": true,
+  "surface": "rock",
+  "texture": {
+    "pattern": "glass",
+    "base": [30, 26, 46],
+    "scale": 3,
+    "contrast": 1.0,
+    "alt": [196, 178, 244],
+    "calm": {"base": [44, 38, 66], "alt": [176, 158, 226]}
+  }
+}

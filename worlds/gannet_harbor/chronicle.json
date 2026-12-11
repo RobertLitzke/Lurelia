@@ -19,6 +19,253 @@
       "cause": "rolling over the fitted land"
     },
     {
+      "year": -9000,
+      "event": "tower",
+      "cause": "a stack of the old lava standing off the shore, cracked into columns",
+      "at": [
+        124,
+        32
+      ],
+      "radius": 6,
+      "top": 14,
+      "crown": "flat",
+      "taper": 0.05,
+      "lean": 0,
+      "bulge": 0.05,
+      "flute": 0.12,
+      "joints": 1.0,
+      "notch": 0.6,
+      "rock": "basalt",
+      "cap": "basalt",
+      "skerries": 5,
+      "skerry_height": 2.0,
+      "poi": "the basalt stacks"
+    },
+    {
+      "year": -9000,
+      "event": "tower",
+      "cause": "a stack of the old lava standing off the shore, cracked into columns",
+      "at": [
+        116,
+        64
+      ],
+      "radius": 4,
+      "top": 19,
+      "crown": "flat",
+      "taper": 0.05,
+      "lean": 0,
+      "bulge": 0.05,
+      "flute": 0.12,
+      "joints": 1.0,
+      "notch": 0.6,
+      "rock": "basalt",
+      "cap": "basalt",
+      "skerries": 5,
+      "skerry_height": 2.0,
+      "poi": "the basalt stacks"
+    },
+    {
+      "year": -9000,
+      "event": "tower",
+      "cause": "a stack of the old lava standing off the shore, cracked into columns",
+      "at": [
+        127,
+        470
+      ],
+      "radius": 5,
+      "top": 16,
+      "crown": "flat",
+      "taper": 0.05,
+      "lean": 0,
+      "bulge": 0.05,
+      "flute": 0.12,
+      "joints": 1.0,
+      "notch": 0.6,
+      "rock": "basalt",
+      "cap": "basalt",
+      "skerries": 5,
+      "skerry_height": 2.0,
+      "poi": "the basalt stacks"
+    },
+    {
+      "year": -9000,
+      "event": "tower",
+      "cause": "a stack of the old lava standing off the shore, cracked into columns",
+      "at": [
+        117,
+        500
+      ],
+      "radius": 7,
+      "top": 11,
+      "crown": "flat",
+      "taper": 0.05,
+      "lean": 0,
+      "bulge": 0.05,
+      "flute": 0.12,
+      "joints": 1.0,
+      "notch": 0.6,
+      "rock": "basalt",
+      "cap": "basalt",
+      "skerries": 5,
+      "skerry_height": 2.0,
+      "poi": "the basalt stacks"
+    },
+    {
+      "year": -9000,
+      "event": "tower",
+      "cause": "a stack of the old lava standing off the shore, cracked into columns",
+      "at": [
+        133,
+        494
+      ],
+      "radius": 3.5,
+      "top": 21,
+      "crown": "flat",
+      "taper": 0.05,
+      "lean": 0,
+      "bulge": 0.05,
+      "flute": 0.12,
+      "joints": 1.0,
+      "notch": 0.6,
+      "rock": "basalt",
+      "cap": "basalt",
+      "skerries": 5,
+      "skerry_height": 2.0,
+      "poi": "the basalt stacks"
+    },
+    {
+      "year": -9000,
+      "event": "place",
+      "cause": "the old lava's columns at the water's edge, north and south of the town, where the sea has cut the shore back",
+      "structure": "basalt_columns",
+      "at": [
+        141,
+        14
+      ],
+      "bearing": 10
+    },
+    {
+      "year": -9000,
+      "event": "place",
+      "cause": "the old lava's columns at the water's edge, north and south of the town, where the sea has cut the shore back",
+      "structure": "basalt_columns",
+      "at": [
+        137,
+        20
+      ],
+      "bearing": 70
+    },
+    {
+      "year": -9000,
+      "event": "place",
+      "cause": "the old lava's columns at the water's edge, north and south of the town, where the sea has cut the shore back",
+      "structure": "basalt_columns",
+      "at": [
+        144,
+        26
+      ],
+      "bearing": 140
+    },
+    {
+      "year": -9000,
+      "event": "place",
+      "cause": "the old lava's columns at the water's edge, north and south of the town, where the sea has cut the shore back",
+      "structure": "basalt_columns",
+      "at": [
+        139,
+        52
+      ],
+      "bearing": 200
+    },
+    {
+      "year": -9000,
+      "event": "place",
+      "cause": "the old lava's columns at the water's edge, north and south of the town, where the sea has cut the shore back",
+      "structure": "basalt_columns",
+      "at": [
+        143,
+        58
+      ],
+      "bearing": 30
+    },
+    {
+      "year": -9000,
+      "event": "place",
+      "cause": "the old lava's columns at the water's edge, north and south of the town, where the sea has cut the shore back",
+      "structure": "basalt_columns",
+      "at": [
+        136,
+        84
+      ],
+      "bearing": 120
+    },
+    {
+      "year": -9000,
+      "event": "place",
+      "cause": "the old lava's columns at the water's edge, north and south of the town, where the sea has cut the shore back",
+      "structure": "basalt_columns",
+      "at": [
+        141,
+        90
+      ],
+      "bearing": 260
+    },
+    {
+      "year": -9000,
+      "event": "place",
+      "cause": "the old lava's columns at the water's edge, north and south of the town, where the sea has cut the shore back",
+      "structure": "basalt_columns",
+      "at": [
+        140,
+        478
+      ],
+      "bearing": 50
+    },
+    {
+      "year": -9000,
+      "event": "place",
+      "cause": "the old lava's columns at the water's edge, north and south of the town, where the sea has cut the shore back",
+      "structure": "basalt_columns",
+      "at": [
+        136,
+        486
+      ],
+      "bearing": 170
+    },
+    {
+      "year": -9000,
+      "event": "place",
+      "cause": "the old lava's columns at the water's edge, north and south of the town, where the sea has cut the shore back",
+      "structure": "basalt_columns",
+      "at": [
+        143,
+        492
+      ],
+      "bearing": 300
+    },
+    {
+      "year": -9000,
+      "event": "place",
+      "cause": "the old lava's columns at the water's edge, north and south of the town, where the sea has cut the shore back",
+      "structure": "basalt_columns",
+      "at": [
+        138,
+        506
+      ],
+      "bearing": 90
+    },
+    {
+      "year": -9000,
+      "event": "place",
+      "cause": "the old lava's columns at the water's edge, north and south of the town, where the sea has cut the shore back",
+      "structure": "basalt_columns",
+      "at": [
+        142,
+        500
+      ],
+      "bearing": 220
+    },
+    {
       "year": 1790,
       "event": "place",
       "cause": "a house on Front Street",

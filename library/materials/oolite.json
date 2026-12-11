@@ -5,6 +5,7 @@
   "notes": "Honey-coloured oolitic limestone in thick beds: the face of Hemlow Edge and the bones of the upland.",
   "id": 60,
   "smooth": true,
+  "scatter": [{"sprite": "lichen", "share": 0.04}],
   "texture": {
     "pattern": "strata",
     "base": [176, 150, 104],

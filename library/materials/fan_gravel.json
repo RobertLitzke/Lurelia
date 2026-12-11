@@ -4,6 +4,7 @@
   "introduced_by": "saltmirror",
   "notes": "Grey quartzite gravel washed out of the ravines and spread over the fans at the foot of the range, with sand between the stones.",
   "smooth": true,
+  "scatter": [{"sprite": "pebbles", "share": 0.25}, {"sprite": "straw", "share": 0.03}],
   "texture": {
     "pattern": "gravel",
     "base": [148, 142, 130],

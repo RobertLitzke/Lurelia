@@ -1,0 +1,3449 @@
+{
+ "events": [
+  {
+   "year": -300000000,
+   "event": "terrain",
+   "cause": "the old upland behind Kitehold's páramo, thrust up along the coast: the high moor running in from the west, a wall of mountains standing up out of it, and the land falling away east and south-east to the sea",
+   "base": 70,
+   "hills": 30,
+   "ridges": 24,
+   "rough": 6,
+   "vary": 0.75,
+   "warp": 70,
+   "relief": [
+    {
+     "at": [
+      40,
+      760
+     ],
+     "radius": 760,
+     "height": 125,
+     "stretch": [
+      0,
+      3.2
+     ]
+    },
+    {
+     "at": [
+      360,
+      760
+     ],
+     "radius": 230,
+     "height": 30,
+     "stretch": [
+      0,
+      3.6
+     ]
+    },
+    {
+     "at": [
+      330,
+      230
+     ],
+     "radius": 55,
+     "height": 33
+    },
+    {
+     "at": [
+      400,
+      380
+     ],
+     "radius": 50,
+     "height": 22
+    },
+    {
+     "at": [
+      350,
+      530
+     ],
+     "radius": 60,
+     "height": 16
+    },
+    {
+     "at": [
+      420,
+      660
+     ],
+     "radius": 45,
+     "height": 20
+    },
+    {
+     "at": [
+      380,
+      960
+     ],
+     "radius": 55,
+     "height": 22
+    },
+    {
+     "at": [
+      330,
+      1110
+     ],
+     "radius": 60,
+     "height": 33
+    },
+    {
+     "at": [
+      410,
+      1230
+     ],
+     "radius": 50,
+     "height": 20
+    },
+    {
+     "at": [
+      320,
+      1330
+     ],
+     "radius": 70,
+     "height": 27
+    },
+    {
+     "at": [
+      680,
+      1040
+     ],
+     "radius": 190,
+     "height": 50,
+     "stretch": [
+      20,
+      1.5
+     ]
+    },
+    {
+     "at": [
+      850,
+      290
+     ],
+     "radius": 330,
+     "height": 95,
+     "stretch": [
+      90,
+      1.5
+     ]
+    },
+    {
+     "at": [
+      820,
+      110
+     ],
+     "radius": 150,
+     "height": 60
+    },
+    {
+     "at": [
+      1060,
+      545
+     ],
+     "radius": 150,
+     "height": 45,
+     "stretch": [
+      100,
+      1.8
+     ]
+    },
+    {
+     "at": [
+      1040,
+      860
+     ],
+     "radius": 150,
+     "height": 35,
+     "stretch": [
+      100,
+      1.8
+     ]
+    },
+    {
+     "at": [
+      -40,
+      -40
+     ],
+     "radius": 260,
+     "height": -30
+    },
+    {
+     "at": [
+      1620,
+      1150
+     ],
+     "radius": 460,
+     "height": -95,
+     "stretch": [
+      10,
+      1.9
+     ]
+    },
+    {
+     "at": [
+      1440,
+      1580
+     ],
+     "radius": 330,
+     "height": -90
+    },
+    {
+     "at": [
+      1520,
+      860
+     ],
+     "radius": 200,
+     "height": -40
+    },
+    {
+     "at": [
+      1130,
+      1290
+     ],
+     "radius": 90,
+     "height": -8,
+     "stretch": [
+      130,
+      1.8
+     ]
+    },
+    {
+     "at": [
+      1500,
+      668
+     ],
+     "radius": 125,
+     "height": 32,
+     "stretch": [
+      0,
+      1.6
+     ]
+    },
+    {
+     "at": [
+      1280,
+      1390
+     ],
+     "radius": 230,
+     "height": -30,
+     "stretch": [
+      165,
+      1.5
+     ]
+    },
+    {
+     "at": [
+      0,
+      700
+     ],
+     "radius": 220,
+     "height": -45,
+     "stretch": [
+      0,
+      4
+     ]
+    },
+    {
+     "at": [
+      0,
+      1536
+     ],
+     "radius": 360,
+     "height": -150,
+     "stretch": [
+      0,
+      1.4
+     ]
+    },
+    {
+     "at": [
+      60,
+      1430
+     ],
+     "radius": 300,
+     "height": -60,
+     "stretch": [
+      0,
+      1.5
+     ]
+    }
+   ],
+   "courses": [
+    {
+     "path": [
+      [
+       380,
+       800
+      ],
+      [
+       560,
+       780
+      ],
+      [
+       760,
+       750
+      ],
+      [
+       960,
+       720
+      ],
+      [
+       1150,
+       670
+      ],
+      [
+       1330,
+       655
+      ],
+      [
+       1580,
+       660
+      ]
+     ],
+     "width": 110,
+     "depth": 40,
+     "depth_end": 40
+    }
+   ],
+   "sea": [
+    {
+     "edge": "east",
+     "reach": 70,
+     "bays": 40,
+     "rise": 14
+    }
+   ]
+  },
+  {
+   "year": -3000000,
+   "event": "escarpment",
+   "cause": "THE STEPS OF THE RANGE: faults running north-north-east under the southern meadows, the ground west of each let up into a cliff",
+   "path": [
+    [
+     770,
+     900
+    ],
+    [
+     742,
+     975
+    ],
+    [
+     724,
+     1060
+    ],
+    [
+     700,
+     1130
+    ],
+    [
+     688,
+     1200
+    ],
+    [
+     662,
+     1270
+    ]
+   ],
+   "height": 38,
+   "width": 9,
+   "reach": 150
+  },
+  {
+   "year": -3000000,
+   "event": "escarpment",
+   "cause": "THE STEPS OF THE RANGE: faults running north-north-east under the southern meadows, the ground west of each let up into a cliff",
+   "path": [
+    [
+     812,
+     1040
+    ],
+    [
+     792,
+     1120
+    ],
+    [
+     770,
+     1200
+    ],
+    [
+     754,
+     1280
+    ],
+    [
+     732,
+     1350
+    ],
+    [
+     716,
+     1420
+    ],
+    [
+     700,
+     1480
+    ]
+   ],
+   "height": 34,
+   "width": 9,
+   "reach": 130
+  },
+  {
+   "year": -3000000,
+   "event": "escarpment",
+   "cause": "THE STEPS OF THE RANGE: faults running north-north-east under the southern meadows, the ground west of each let up into a cliff",
+   "path": [
+    [
+     822,
+     1230
+    ],
+    [
+     808,
+     1300
+    ],
+    [
+     784,
+     1380
+    ],
+    [
+     770,
+     1450
+    ],
+    [
+     748,
+     1520
+    ],
+    [
+     738,
+     1580
+    ],
+    [
+     726,
+     1640
+    ]
+   ],
+   "height": 30,
+   "width": 9,
+   "reach": 110
+  },
+  {
+   "year": -2500000,
+   "event": "earthwork",
+   "cause": "THE PÁRAMO: the high moor's shelf, hollows filled with peat and sphagnum until it lies nearly flat to the foot of the mountains, falling away south toward the estuary below Kitehold's Steps",
+   "parts": [
+    {
+     "from": [
+      95,
+      120
+     ],
+     "to": [
+      118,
+      700
+     ],
+     "width": 170,
+     "top": 188
+    },
+    {
+     "from": [
+      118,
+      700
+     ],
+     "to": [
+      105,
+      1100
+     ],
+     "width": 170,
+     "top": 185
+    },
+    {
+     "from": [
+      105,
+      1100
+     ],
+     "to": [
+      97,
+      1280
+     ],
+     "width": 170,
+     "top": 185,
+     "top_end": 158
+    },
+    {
+     "from": [
+      97,
+      1280
+     ],
+     "to": [
+      89,
+      1408
+     ],
+     "width": 170,
+     "top": 158,
+     "top_end": 110
+    },
+    {
+     "from": [
+      89,
+      1408
+     ],
+     "to": [
+      82,
+      1580
+     ],
+     "width": 170,
+     "top": 110,
+     "top_end": 88
+    }
+   ],
+   "slope": 2.5,
+   "poi": "the páramo"
+  },
+  {
+   "year": -3100000,
+   "event": "escarpment",
+   "cause": "THE FALL: the east face of the range, where the ridge drops steeply to the meadows",
+   "path": [
+    [
+     505,
+     -40
+    ],
+    [
+     482,
+     160
+    ],
+    [
+     500,
+     330
+    ],
+    [
+     472,
+     520
+    ],
+    [
+     492,
+     700
+    ],
+    [
+     462,
+     900
+    ],
+    [
+     485,
+     1080
+    ],
+    [
+     455,
+     1260
+    ],
+    [
+     475,
+     1420
+    ],
+    [
+     450,
+     1580
+    ]
+   ],
+   "height": 55,
+   "width": 26,
+   "reach": 130
+  },
+  {
+   "year": -2400000,
+   "event": "earthwork",
+   "cause": "the high meadow shelf under the peaks, a bench the old ice left and the turf has smoothed",
+   "parts": [
+    {
+     "from": [
+      650,
+      925
+     ],
+     "to": [
+      765,
+      940
+     ],
+     "width": 60,
+     "top": 196
+    }
+   ],
+   "slope": 0.8,
+   "mat": "alpine_flower_turf"
+  },
+  {
+   "year": -2000000,
+   "event": "drainage",
+   "cause": "rain and snowmelt off the high ground, cutting the streams that the ice later followed",
+   "iters": 18,
+   "strength": 0.16
+  },
+  {
+   "year": -20000,
+   "event": "trough",
+   "cause": "THE GIL: the valley the glacier cut when it filled it to the sea, a U of smoothed rock",
+   "path": [
+    [
+     540,
+     818
+    ],
+    [
+     690,
+     772
+    ],
+    [
+     850,
+     760
+    ],
+    [
+     975,
+     712
+    ],
+    [
+     1100,
+     692
+    ],
+    [
+     1222,
+     640
+    ],
+    [
+     1330,
+     642
+    ]
+   ],
+   "width": 120,
+   "width_end": 160,
+   "floor": 212,
+   "floor_end": 64,
+   "rim": 262,
+   "side": 170,
+   "shape": 1.5,
+   "ledge": 0,
+   "meander": 12,
+   "floor_mat": "river_gravel"
+  },
+  {
+   "year": -20000,
+   "event": "cirque",
+   "cause": "the cirque at the glacier's head, gnawed back into the mountains",
+   "at": [
+    480,
+    805
+   ],
+   "radius": 65,
+   "floor": 222,
+   "rim": 262,
+   "opens": 100,
+   "ice": "glacier_ice",
+   "ice_m": 16,
+   "poi": "the Gil cirque"
+  },
+  {
+   "year": -12000,
+   "event": "canyon",
+   "cause": "the ravine the meltwater has sawn through the moraine and the rock below the snout since the ice went back",
+   "path": [
+    [
+     1270,
+     652
+    ],
+    [
+     1295,
+     656
+    ],
+    [
+     1345,
+     641
+    ],
+    [
+     1398,
+     652
+    ],
+    [
+     1440,
+     643
+    ],
+    [
+     1482,
+     658
+    ],
+    [
+     1540,
+     662
+    ]
+   ],
+   "width": 30,
+   "depth": 42,
+   "depth_end": 10,
+   "wall": 0.5,
+   "bench": 9,
+   "meander": 4,
+   "floor": "river_gravel",
+   "poi": "the ravine"
+  },
+  {
+   "year": -10000,
+   "event": "fell",
+   "cause": "frost and wind on the high ground of the mountains",
+   "above": 232,
+   "wind": 250,
+   "scour": 0.15,
+   "rock": "snowy_crag",
+   "tors": 0.12,
+   "tor_height": 4,
+   "polygons": 0.05,
+   "gravel": "jk_snow",
+   "drifts": 1.5
+  },
+  {
+   "year": -8000,
+   "event": "tower",
+   "cause": "THE SPIRES: towers and fins of pink-grey conglomerate weathered out of the mountains",
+   "at": [
+    424,
+    1093
+   ],
+   "radius": 7,
+   "height": 17,
+   "bulge": 0.12,
+   "flute": 0.3,
+   "joints": 0.5,
+   "taper": 0.28,
+   "crown": "point",
+   "stretch": [
+    143,
+    2.34
+   ],
+   "lean": -2.6,
+   "rock": "montserrat_conglomerate",
+   "cap": "packed_snow",
+   "ledges": 4,
+   "ledge_plants": [
+    "mountain_pine",
+    "stone_pine"
+   ],
+   "rubble": [
+    "boulder"
+   ],
+   "rubble_count": 5,
+   "poi": "the spires"
+  },
+  {
+   "year": -8000,
+   "event": "tower",
+   "cause": "THE SPIRES: towers and fins of pink-grey conglomerate weathered out of the mountains",
+   "at": [
+    424,
+    1038
+   ],
+   "radius": 8,
+   "height": 19,
+   "bulge": 0.12,
+   "flute": 0.3,
+   "joints": 0.5,
+   "taper": 0.39,
+   "crown": "knobs",
+   "stretch": [
+    144,
+    1.28
+   ],
+   "lean": -2.4,
+   "rock": "montserrat_conglomerate",
+   "cap": "packed_snow",
+   "ledges": 4,
+   "ledge_plants": [
+    "mountain_pine",
+    "stone_pine"
+   ],
+   "rubble": [
+    "boulder"
+   ],
+   "rubble_count": 5
+  },
+  {
+   "year": -8000,
+   "event": "tower",
+   "cause": "THE SPIRES: towers and fins of pink-grey conglomerate weathered out of the mountains",
+   "at": [
+    386,
+    1048
+   ],
+   "radius": 7,
+   "height": 19,
+   "bulge": 0.12,
+   "flute": 0.3,
+   "joints": 0.5,
+   "taper": 0.4,
+   "crown": "point",
+   "stretch": [
+    92,
+    1.62
+   ],
+   "lean": 2.4,
+   "rock": "montserrat_conglomerate",
+   "cap": "packed_snow",
+   "ledges": 4,
+   "ledge_plants": [
+    "mountain_pine",
+    "stone_pine"
+   ],
+   "rubble": [
+    "boulder"
+   ],
+   "rubble_count": 5
+  },
+  {
+   "year": -8000,
+   "event": "tower",
+   "cause": "THE SPIRES: towers and fins of pink-grey conglomerate weathered out of the mountains",
+   "at": [
+    500,
+    1083
+   ],
+   "radius": 7,
+   "height": 21,
+   "bulge": 0.12,
+   "flute": 0.3,
+   "joints": 0.5,
+   "taper": 0.38,
+   "crown": "point",
+   "stretch": [
+    114,
+    1.6
+   ],
+   "lean": 3.8,
+   "rock": "montserrat_conglomerate",
+   "cap": "packed_snow",
+   "ledges": 4,
+   "ledge_plants": [
+    "mountain_pine",
+    "stone_pine"
+   ],
+   "rubble": [
+    "boulder"
+   ],
+   "rubble_count": 5
+  },
+  {
+   "year": -8000,
+   "event": "tower",
+   "cause": "THE SPIRES: towers and fins of pink-grey conglomerate weathered out of the mountains",
+   "at": [
+    498,
+    1074
+   ],
+   "radius": 6,
+   "height": 30,
+   "bulge": 0.12,
+   "flute": 0.3,
+   "joints": 0.5,
+   "taper": 0.29,
+   "crown": "point",
+   "stretch": [
+    107,
+    1.25
+   ],
+   "lean": 1.3,
+   "rock": "montserrat_conglomerate",
+   "cap": "packed_snow",
+   "ledges": 4,
+   "ledge_plants": [
+    "mountain_pine",
+    "stone_pine"
+   ],
+   "rubble": [
+    "boulder"
+   ],
+   "rubble_count": 5
+  },
+  {
+   "year": -8000,
+   "event": "tower",
+   "cause": "THE SPIRES: towers and fins of pink-grey conglomerate weathered out of the mountains",
+   "at": [
+    467,
+    1073
+   ],
+   "radius": 8,
+   "height": 23,
+   "bulge": 0.12,
+   "flute": 0.3,
+   "joints": 0.5,
+   "taper": 0.33,
+   "crown": "point",
+   "stretch": [
+    89,
+    2.03
+   ],
+   "lean": 0.6,
+   "rock": "montserrat_conglomerate",
+   "cap": "packed_snow",
+   "ledges": 4,
+   "ledge_plants": [
+    "mountain_pine",
+    "stone_pine"
+   ],
+   "rubble": [
+    "boulder"
+   ],
+   "rubble_count": 5
+  },
+  {
+   "year": -8000,
+   "event": "tower",
+   "cause": "THE SPIRES: towers and fins of pink-grey conglomerate weathered out of the mountains",
+   "at": [
+    335,
+    333
+   ],
+   "radius": 9,
+   "height": 24,
+   "bulge": 0.12,
+   "flute": 0.3,
+   "joints": 0.5,
+   "taper": 0.37,
+   "crown": "point",
+   "stretch": [
+    16,
+    1.28
+   ],
+   "lean": 1.6,
+   "rock": "montserrat_conglomerate",
+   "cap": "packed_snow",
+   "ledges": 4,
+   "ledge_plants": [
+    "mountain_pine",
+    "stone_pine"
+   ],
+   "rubble": [
+    "boulder"
+   ],
+   "rubble_count": 5
+  },
+  {
+   "year": -8000,
+   "event": "tower",
+   "cause": "THE SPIRES: towers and fins of pink-grey conglomerate weathered out of the mountains",
+   "at": [
+    428,
+    327
+   ],
+   "radius": 9,
+   "height": 23,
+   "bulge": 0.12,
+   "flute": 0.3,
+   "joints": 0.5,
+   "taper": 0.32,
+   "crown": "point",
+   "stretch": [
+    171,
+    1.69
+   ],
+   "lean": 3.5,
+   "rock": "montserrat_conglomerate",
+   "cap": "packed_snow",
+   "ledges": 4,
+   "ledge_plants": [
+    "mountain_pine",
+    "stone_pine"
+   ],
+   "rubble": [
+    "boulder"
+   ],
+   "rubble_count": 5
+  },
+  {
+   "year": -8000,
+   "event": "tower",
+   "cause": "THE SPIRES: towers and fins of pink-grey conglomerate weathered out of the mountains",
+   "at": [
+    346,
+    244
+   ],
+   "radius": 8,
+   "height": 20,
+   "bulge": 0.12,
+   "flute": 0.3,
+   "joints": 0.5,
+   "taper": 0.3,
+   "crown": "point",
+   "stretch": [
+    33,
+    2.23
+   ],
+   "lean": -0.8,
+   "rock": "montserrat_conglomerate",
+   "cap": "packed_snow",
+   "ledges": 4,
+   "ledge_plants": [
+    "mountain_pine",
+    "stone_pine"
+   ],
+   "rubble": [
+    "boulder"
+   ],
+   "rubble_count": 5
+  },
+  {
+   "year": -8000,
+   "event": "tower",
+   "cause": "THE SPIRES: towers and fins of pink-grey conglomerate weathered out of the mountains",
+   "at": [
+    355,
+    276
+   ],
+   "radius": 7,
+   "height": 17,
+   "bulge": 0.12,
+   "flute": 0.3,
+   "joints": 0.5,
+   "taper": 0.35,
+   "crown": "point",
+   "stretch": [
+    35,
+    2.35
+   ],
+   "lean": 2.9,
+   "rock": "montserrat_conglomerate",
+   "cap": "packed_snow",
+   "ledges": 4,
+   "ledge_plants": [
+    "mountain_pine",
+    "stone_pine"
+   ],
+   "rubble": [
+    "boulder"
+   ],
+   "rubble_count": 5
+  },
+  {
+   "year": -8000,
+   "event": "tower",
+   "cause": "THE SPIRES: towers and fins of pink-grey conglomerate weathered out of the mountains",
+   "at": [
+    420,
+    297
+   ],
+   "radius": 6,
+   "height": 27,
+   "bulge": 0.12,
+   "flute": 0.3,
+   "joints": 0.5,
+   "taper": 0.47,
+   "crown": "knobs",
+   "stretch": [
+    38,
+    1.32
+   ],
+   "lean": -2.8,
+   "rock": "montserrat_conglomerate",
+   "cap": "packed_snow",
+   "ledges": 4,
+   "ledge_plants": [
+    "mountain_pine",
+    "stone_pine"
+   ],
+   "rubble": [
+    "boulder"
+   ],
+   "rubble_count": 5
+  },
+  {
+   "year": -50,
+   "event": "earthwork",
+   "cause": "the lateral moraine along the Gil's margin, rubble the ice shoved up as it thinned",
+   "parts": [
+    {
+     "from": [
+      581,
+      952
+     ],
+     "to": [
+      715,
+      907
+     ],
+     "width": 20,
+     "top": 5
+    },
+    {
+     "from": [
+      715,
+      907
+     ],
+     "to": [
+      878,
+      891
+     ],
+     "width": 20,
+     "top": 5
+    },
+    {
+     "from": [
+      878,
+      891
+     ],
+     "to": [
+      1009,
+      838
+     ],
+     "width": 20,
+     "top": 5
+    },
+    {
+     "from": [
+      1009,
+      838
+     ],
+     "to": [
+      1136,
+      815
+     ],
+     "width": 20,
+     "top": 5
+    },
+    {
+     "from": [
+      1136,
+      815
+     ],
+     "to": [
+      1271,
+      755
+     ],
+     "width": 20,
+     "top": 5
+    }
+   ],
+   "relative": true,
+   "slope": 2.4,
+   "mat": "river_gravel"
+  },
+  {
+   "year": -50,
+   "event": "earthwork",
+   "cause": "the lateral moraine along the Gil's north margin, rubble the ice shoved up as it thinned, buried now under the rime",
+   "parts": [
+    {
+     "from": [
+      499,
+      684
+     ],
+     "to": [
+      665,
+      637
+     ],
+     "width": 20,
+     "top": 5
+    },
+    {
+     "from": [
+      665,
+      637
+     ],
+     "to": [
+      822,
+      629
+     ],
+     "width": 20,
+     "top": 5
+    },
+    {
+     "from": [
+      822,
+      629
+     ],
+     "to": [
+      941,
+      586
+     ],
+     "width": 20,
+     "top": 5
+    },
+    {
+     "from": [
+      941,
+      586
+     ],
+     "to": [
+      1064,
+      569
+     ],
+     "width": 20,
+     "top": 5
+    },
+    {
+     "from": [
+      1064,
+      569
+     ],
+     "to": [
+      1173,
+      525
+     ],
+     "width": 20,
+     "top": 5
+    }
+   ],
+   "relative": true,
+   "slope": 2.4
+  },
+  {
+   "year": 1,
+   "event": "glacier",
+   "cause": "THE GIL: the glacier as it is now, seven hundred metres of ice down the trough from the ridge, rolling over at its snout to a short ice cliff above the town",
+   "name": "gil",
+   "path": [
+    [
+     470,
+     806
+    ],
+    [
+     540,
+     818
+    ],
+    [
+     690,
+     772
+    ],
+    [
+     850,
+     760
+    ],
+    [
+     975,
+     712
+    ],
+    [
+     1100,
+     692
+    ],
+    [
+     1198,
+     651
+    ]
+   ],
+   "width": 260,
+   "width_end": 230,
+   "top": 236,
+   "top_end": 98,
+   "dome": 7,
+   "ice": "glacier_ice",
+   "blue": "crevasse_blue",
+   "moraine": "dirty_ice",
+   "snout": 70,
+   "face": 8,
+   "lobe": 25,
+   "crevasses": 0.95,
+   "meander": 10,
+   "region": "jk_gil",
+   "poi": "the Gil"
+  },
+  {
+   "year": 2,
+   "event": "region",
+   "cause": "the ice face over the snout lake: the glacier's front runs down to the water there",
+   "name": "jk_gil",
+   "poly": [
+    [
+     1181,
+     632
+    ],
+    [
+     1211,
+     638
+    ],
+    [
+     1215,
+     650
+    ],
+    [
+     1211,
+     666
+    ],
+    [
+     1215,
+     674
+    ],
+    [
+     1201,
+     688
+    ],
+    [
+     1171,
+     694
+    ],
+    [
+     1161,
+     668
+    ]
+   ]
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_snowfield biome",
+   "name": "jk_snowfield",
+   "poly": [
+    [
+     493,
+     670
+    ],
+    [
+     519,
+     684
+    ],
+    [
+     666,
+     642
+    ],
+    [
+     823,
+     633
+    ],
+    [
+     942,
+     589
+    ],
+    [
+     1065,
+     572
+    ],
+    [
+     1174,
+     528
+    ],
+    [
+     1148,
+     465
+    ],
+    [
+     1046,
+     506
+    ],
+    [
+     923,
+     521
+    ],
+    [
+     808,
+     562
+    ],
+    [
+     652,
+     569
+    ],
+    [
+     508,
+     610
+    ],
+    [
+     506,
+     594
+    ]
+   ]
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_rime biome: the rime gardens all along the glacier's north margin, between the forest and the ice",
+   "name": "jk_rime",
+   "poly": [
+    [
+     548,
+     676
+    ],
+    [
+     679,
+     632
+    ],
+    [
+     821,
+     627
+    ],
+    [
+     935,
+     592
+    ],
+    [
+     1064,
+     575
+    ],
+    [
+     1165,
+     540
+    ],
+    [
+     1160,
+     500
+    ],
+    [
+     1046,
+     522
+    ],
+    [
+     923,
+     540
+    ],
+    [
+     808,
+     572
+    ],
+    [
+     675,
+     574
+    ],
+    [
+     540,
+     612
+    ]
+   ]
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "the north margin of the ice, where hoarfrost from the forest edge grows out over the glacier",
+   "name": "jk_rime_ice",
+   "poly": [
+    [
+     548,
+     670
+    ],
+    [
+     665,
+     633
+    ],
+    [
+     822,
+     625
+    ],
+    [
+     941,
+     582
+    ],
+    [
+     1064,
+     565
+    ],
+    [
+     1170,
+     522
+    ],
+    [
+     1178,
+     566
+    ],
+    [
+     1064,
+     612
+    ],
+    [
+     941,
+     628
+    ],
+    [
+     822,
+     668
+    ],
+    [
+     665,
+     676
+    ],
+    [
+     556,
+     708
+    ]
+   ]
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "the forest's glacier edge, cased in hoarfrost where the cold air spills off the ice",
+   "name": "jk_frost_grove",
+   "poly": [
+    [
+     640,
+     520
+    ],
+    [
+     760,
+     566
+    ],
+    [
+     890,
+     550
+    ],
+    [
+     1010,
+     535
+    ],
+    [
+     1120,
+     505
+    ],
+    [
+     1160,
+     478
+    ],
+    [
+     1112,
+     452
+    ],
+    [
+     1000,
+     497
+    ],
+    [
+     885,
+     512
+    ],
+    [
+     760,
+     526
+    ],
+    [
+     650,
+     488
+    ]
+   ]
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_moraine_field biome",
+   "name": "jk_moraine_field",
+   "poly": [
+    [
+     447,
+     942
+    ],
+    [
+     561,
+     952
+    ],
+    [
+     714,
+     902
+    ],
+    [
+     877,
+     887
+    ],
+    [
+     1008,
+     835
+    ],
+    [
+     1135,
+     812
+    ],
+    [
+     1270,
+     752
+    ],
+    [
+     1293,
+     806
+    ],
+    [
+     1151,
+     868
+    ],
+    [
+     1024,
+     892
+    ],
+    [
+     889,
+     946
+    ],
+    [
+     726,
+     962
+    ],
+    [
+     570,
+     1012
+    ],
+    [
+     436,
+     1003
+    ]
+   ]
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_paramo biome",
+   "name": "jk_paramo",
+   "poly": [
+    [
+     0,
+     150
+    ],
+    [
+     120,
+     140
+    ],
+    [
+     215,
+     230
+    ],
+    [
+     250,
+     420
+    ],
+    [
+     215,
+     600
+    ],
+    [
+     265,
+     760
+    ],
+    [
+     225,
+     900
+    ],
+    [
+     250,
+     1050
+    ],
+    [
+     205,
+     1200
+    ],
+    [
+     175,
+     1330
+    ],
+    [
+     90,
+     1440
+    ],
+    [
+     0,
+     1460
+    ]
+   ]
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_spires biome",
+   "name": "jk_spires",
+   "poly": [
+    [
+     250,
+     120
+    ],
+    [
+     520,
+     110
+    ],
+    [
+     500,
+     330
+    ],
+    [
+     512,
+     520
+    ],
+    [
+     505,
+     700
+    ],
+    [
+     420,
+     705
+    ],
+    [
+     420,
+     880
+    ],
+    [
+     478,
+     900
+    ],
+    [
+     500,
+     1080
+    ],
+    [
+     472,
+     1260
+    ],
+    [
+     490,
+     1420
+    ],
+    [
+     450,
+     1460
+    ],
+    [
+     175,
+     1330
+    ],
+    [
+     205,
+     1200
+    ],
+    [
+     250,
+     1050
+    ],
+    [
+     225,
+     900
+    ],
+    [
+     265,
+     760
+    ],
+    [
+     215,
+     600
+    ],
+    [
+     250,
+     420
+    ],
+    [
+     215,
+     230
+    ]
+   ]
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_evergreen biome",
+   "name": "jk_evergreen",
+   "poly": [
+    [
+     640,
+     230
+    ],
+    [
+     720,
+     175
+    ],
+    [
+     860,
+     200
+    ],
+    [
+     990,
+     170
+    ],
+    [
+     1110,
+     215
+    ],
+    [
+     1185,
+     300
+    ],
+    [
+     1170,
+     410
+    ],
+    [
+     1120,
+     500
+    ],
+    [
+     1010,
+     530
+    ],
+    [
+     890,
+     545
+    ],
+    [
+     760,
+     560
+    ],
+    [
+     660,
+     520
+    ],
+    [
+     610,
+     420
+    ],
+    [
+     625,
+     320
+    ]
+   ]
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_frost_grove biome",
+   "name": "jk_frost_grove",
+   "at": [
+    760,
+    500
+   ],
+   "radius": 90
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_frost_grove biome",
+   "name": "jk_frost_grove",
+   "at": [
+    930,
+    490
+   ],
+   "radius": 70
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_meadow biome: the Gathering",
+   "name": "jk_meadow",
+   "at": [
+    815,
+    112
+   ],
+   "radius": 75
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_ravine biome",
+   "name": "jk_ravine",
+   "poly": [
+    [
+     1225,
+     625
+    ],
+    [
+     1300,
+     630
+    ],
+    [
+     1360,
+     615
+    ],
+    [
+     1430,
+     620
+    ],
+    [
+     1440,
+     665
+    ],
+    [
+     1360,
+     670
+    ],
+    [
+     1290,
+     680
+    ],
+    [
+     1225,
+     670
+    ]
+   ]
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_sandur biome",
+   "name": "jk_sandur",
+   "poly": [
+    [
+     1380,
+     610
+    ],
+    [
+     1430,
+     585
+    ],
+    [
+     1490,
+     600
+    ],
+    [
+     1515,
+     650
+    ],
+    [
+     1515,
+     740
+    ],
+    [
+     1480,
+     780
+    ],
+    [
+     1420,
+     770
+    ],
+    [
+     1375,
+     710
+    ]
+   ]
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_birch biome",
+   "name": "jk_birch",
+   "poly": [
+    [
+     1150,
+     0
+    ],
+    [
+     1480,
+     0
+    ],
+    [
+     1500,
+     200
+    ],
+    [
+     1420,
+     420
+    ],
+    [
+     1300,
+     440
+    ],
+    [
+     1180,
+     330
+    ]
+   ]
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_birch biome",
+   "name": "jk_birch",
+   "poly": [
+    [
+     1120,
+     700
+    ],
+    [
+     1260,
+     690
+    ],
+    [
+     1380,
+     720
+    ],
+    [
+     1360,
+     860
+    ],
+    [
+     1240,
+     960
+    ],
+    [
+     1130,
+     940
+    ],
+    [
+     1080,
+     820
+    ]
+   ]
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "the birch and rowan woods spreading west under the moraine, down toward the machair",
+   "name": "jk_birch",
+   "poly": [
+    [
+     800,
+     955
+    ],
+    [
+     880,
+     912
+    ],
+    [
+     1010,
+     862
+    ],
+    [
+     1100,
+     848
+    ],
+    [
+     1140,
+     940
+    ],
+    [
+     1070,
+     1012
+    ],
+    [
+     960,
+     1035
+    ],
+    [
+     860,
+     1005
+    ]
+   ]
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_erratics biome",
+   "name": "jk_erratics",
+   "at": [
+    1255,
+    470
+   ],
+   "radius": 70
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_erratics biome",
+   "name": "jk_erratics",
+   "at": [
+    1300,
+    395
+   ],
+   "radius": 85
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_erratics biome",
+   "name": "jk_erratics",
+   "at": [
+    1345,
+    310
+   ],
+   "radius": 95
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_erratics biome",
+   "name": "jk_erratics",
+   "at": [
+    1395,
+    225
+   ],
+   "radius": 100
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_erratics biome",
+   "name": "jk_erratics",
+   "at": [
+    1440,
+    140
+   ],
+   "radius": 105
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_erratics biome",
+   "name": "jk_erratics",
+   "at": [
+    1490,
+    60
+   ],
+   "radius": 110
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_erratics biome",
+   "name": "jk_erratics",
+   "at": [
+    1150,
+    485
+   ],
+   "radius": 60
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_machair biome",
+   "name": "jk_machair",
+   "at": [
+    1180,
+    1060
+   ],
+   "radius": 170
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_machair biome",
+   "name": "jk_machair",
+   "at": [
+    1290,
+    990
+   ],
+   "radius": 120
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_machair biome",
+   "name": "jk_machair",
+   "at": [
+    1010,
+    1150
+   ],
+   "radius": 190
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_machair biome",
+   "name": "jk_machair",
+   "at": [
+    850,
+    1140
+   ],
+   "radius": 160
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_machair biome",
+   "name": "jk_machair",
+   "at": [
+    760,
+    1300
+   ],
+   "radius": 150
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_machair biome",
+   "name": "jk_machair",
+   "at": [
+    930,
+    1330
+   ],
+   "radius": 180
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_machair biome",
+   "name": "jk_machair",
+   "at": [
+    1150,
+    1320
+   ],
+   "radius": 170
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_machair biome",
+   "name": "jk_machair",
+   "at": [
+    820,
+    1470
+   ],
+   "radius": 150
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_machair biome",
+   "name": "jk_machair",
+   "at": [
+    1020,
+    1480
+   ],
+   "radius": 160
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_machair biome",
+   "name": "jk_machair",
+   "at": [
+    1230,
+    1460
+   ],
+   "radius": 130
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_heath biome",
+   "name": "jk_heath",
+   "at": [
+    665,
+    1060
+   ],
+   "radius": 80
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_meadow biome",
+   "name": "jk_meadow",
+   "at": [
+    705,
+    935
+   ],
+   "radius": 85
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_meadow biome",
+   "name": "jk_meadow",
+   "at": [
+    500,
+    1330
+   ],
+   "radius": 60
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_mammoth biome",
+   "name": "jk_mammoth",
+   "at": [
+    640,
+    1450
+   ],
+   "radius": 120
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_vesper biome",
+   "name": "jk_vesper",
+   "at": [
+    310,
+    1310
+   ],
+   "radius": 40
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_spruce_vale biome",
+   "name": "jk_spruce_vale",
+   "poly": [
+    [
+     478,
+     1120
+    ],
+    [
+     530,
+     1105
+    ],
+    [
+     585,
+     1150
+    ],
+    [
+     600,
+     1215
+    ],
+    [
+     575,
+     1265
+    ],
+    [
+     520,
+     1290
+    ],
+    [
+     480,
+     1270
+    ],
+    [
+     468,
+     1190
+    ]
+   ]
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_fossil biome",
+   "name": "jk_fossil",
+   "at": [
+    377,
+    174
+   ],
+   "radius": 90
+  },
+  {
+   "year": 0,
+   "event": "region",
+   "cause": "ground for the jk_warm biome",
+   "name": "jk_warm",
+   "at": [
+    150,
+    60
+   ],
+   "radius": 90
+  },
+  {
+   "year": 0,
+   "event": "realm",
+   "cause": "the mammoths under Vesper Dome, nobody says from where",
+   "realm": "ice_age",
+   "at": [
+    640,
+    1450
+   ],
+   "radius": 170,
+   "strength": 1.0
+  },
+  {
+   "year": -11700,
+   "event": "deposit",
+   "cause": "the moraine bank south of the ravine, the old glacier's lateral moraine that the stream has cut through",
+   "at": [
+    1345,
+    735
+   ],
+   "radius": 110,
+   "thickness": 40,
+   "mat": "river_gravel",
+   "shape": "dome",
+   "depth": 40
+  },
+  {
+   "year": -11500,
+   "event": "deposit",
+   "cause": "THE SANDUR: black grit the glacier's floods have spread out from the ravine mouth into the shallows, a low fan just above the sea",
+   "at": [
+    1428,
+    690
+   ],
+   "radius": 100,
+   "thickness": 21,
+   "mat": "black_sand",
+   "shape": "dome",
+   "depth": 22
+  },
+  {
+   "year": -11100,
+   "event": "lake",
+   "cause": "the meltwater lake at the foot of the face, milky turquoise with glacial flour",
+   "name": "snout_lake",
+   "at": [
+    1246,
+    657
+   ],
+   "radius": 22,
+   "depth": 4,
+   "bed": "river_gravel",
+   "ragged": 0.3,
+   "stretch": 1.4,
+   "bearing": 95,
+   "steep": true
+  },
+  {
+   "year": -11000,
+   "event": "watercourse",
+   "cause": "the glacier stream: out of the ice cave at the foot of the face, down the ravine, and out across the sandur in braids",
+   "name": "gilwater",
+   "from": [
+    1246,
+    657
+   ],
+   "to": [
+    1505,
+    668
+   ],
+   "via": [
+    [
+     1270,
+     656
+    ],
+    [
+     1290,
+     655
+    ],
+    [
+     1345,
+     641
+    ],
+    [
+     1398,
+     652
+    ],
+    [
+     1440,
+     643
+    ],
+    [
+     1482,
+     658
+    ]
+   ],
+   "width": 7,
+   "depth": 1.2,
+   "bed": "river_gravel",
+   "bank": "black_sand",
+   "meander": 10,
+   "terms": {
+    "max_climb": 2.0
+   },
+   "branches": [
+    {
+     "name": "braid_n",
+     "to": [
+      1498,
+      662
+     ],
+     "at": 0.8,
+     "width": 4,
+     "depth": 0.5,
+     "meander": 14
+    },
+    {
+     "name": "braid_m",
+     "to": [
+      1500,
+      676
+     ],
+     "at": 0.84,
+     "width": 3,
+     "depth": 0.4,
+     "meander": 16
+    },
+    {
+     "name": "braid_s",
+     "to": [
+      1490,
+      712
+     ],
+     "at": 0.8,
+     "width": 4,
+     "depth": 0.5,
+     "meander": 14
+    },
+    {
+     "name": "braid_x",
+     "to": [
+      1502,
+      690
+     ],
+     "at": 0.88,
+     "width": 3,
+     "depth": 0.4,
+     "meander": 18
+    }
+   ]
+  },
+  {
+   "year": -9000,
+   "event": "dunes",
+   "cause": "the dunes: shell sand thrown up the beach by the sea and blown inland by the east wind",
+   "at": [
+    1340,
+    1180
+   ],
+   "radius": 230,
+   "spacing": 34,
+   "height": 6,
+   "wind_bearing": 270,
+   "name": "dunes"
+  },
+  {
+   "year": -100,
+   "event": "skeleton",
+   "cause": "THE FOSSIL RIDGE: a long-neck's bones, mineralised in the shale and opened by the retreating ice",
+   "name": "longneck",
+   "kind": "sauropod",
+   "pose": "side",
+   "path": [
+    [
+     320,
+     140
+    ],
+    [
+     355,
+     160
+    ],
+    [
+     395,
+     168
+    ],
+    [
+     430,
+     160
+    ],
+    [
+     460,
+     145
+    ]
+   ],
+   "bone": "fossil_bone",
+   "marrow": "fossil_bone",
+   "sand": "black_shale",
+   "broken": 0.4,
+   "sink": 0.65,
+   "poi": "the fossil ridge"
+  },
+  {
+   "year": -100,
+   "event": "skeleton",
+   "cause": "a big hunter's bones beside it, the skull still whole",
+   "name": "hunter",
+   "kind": "theropod",
+   "pose": "side",
+   "path": [
+    [
+     400,
+     215
+    ],
+    [
+     420,
+     200
+    ],
+    [
+     445,
+     196
+    ]
+   ],
+   "bone": "fossil_bone",
+   "marrow": "fossil_bone",
+   "sand": "black_shale",
+   "broken": 0.3,
+   "sink": 0.6
+  },
+  {
+   "year": -50,
+   "event": "spring",
+   "cause": "the warm pools below the ridge, where the ferns grow",
+   "at": [
+    150,
+    70
+   ],
+   "radius": 10,
+   "ring": 14,
+   "sinter": "moss_grass",
+   "stain": "fossil_bone",
+   "vents": 0,
+   "steam": 0
+  },
+  {
+   "year": 1850,
+   "event": "place",
+   "cause": "the mine headframe over the shaft at the foot of the ice",
+   "structure": "jokulgil_headframe",
+   "at": [
+    1262,
+    600
+   ],
+   "bearing": 20,
+   "poi": "the Jokulgil mine"
+  },
+  {
+   "year": 1850,
+   "event": "deposit",
+   "cause": "the spoil heap",
+   "at": [
+    1272,
+    625
+   ],
+   "radius": 14,
+   "thickness": 5,
+   "mat": "scree",
+   "shape": "dome"
+  },
+  {
+   "year": 1850,
+   "event": "network",
+   "cause": "THE MINE: galleries bored through the ice of the tongue, following the ore under it, in loops and dead ends",
+   "height": 46.7,
+   "wander": 4,
+   "nodes": {
+    "mouth": [
+     1212,
+     625
+    ],
+    "portal": [
+     1198,
+     625
+    ],
+    "a": [
+     1180,
+     622
+    ],
+    "b": [
+     1160,
+     638
+    ],
+    "c": [
+     1162,
+     604
+    ],
+    "d": [
+     1115,
+     650
+    ],
+    "e": [
+     1098,
+     612
+    ],
+    "f": [
+     1060,
+     668
+    ],
+    "g": [
+     1035,
+     628
+    ],
+    "h": [
+     995,
+     672
+    ],
+    "i": [
+     1132,
+     590
+    ]
+   },
+   "links": [
+    {
+     "from": "mouth",
+     "to": "portal",
+     "kit": "ice_gallery"
+    },
+    {
+     "from": "portal",
+     "to": "a",
+     "kit": "ice_gallery"
+    },
+    {
+     "from": "a",
+     "to": "b",
+     "kit": "ice_gallery"
+    },
+    {
+     "from": "a",
+     "to": "c",
+     "kit": "ice_gallery"
+    },
+    {
+     "from": "b",
+     "to": "d",
+     "kit": "ice_gallery"
+    },
+    {
+     "from": "c",
+     "to": "e",
+     "kit": "ice_gallery"
+    },
+    {
+     "from": "d",
+     "to": "e",
+     "kit": "ice_gallery"
+    },
+    {
+     "from": "d",
+     "to": "f",
+     "kit": "ice_gallery"
+    },
+    {
+     "from": "e",
+     "to": "g",
+     "kit": "ice_gallery"
+    },
+    {
+     "from": "f",
+     "to": "g",
+     "kit": "ice_gallery"
+    },
+    {
+     "from": "g",
+     "to": "h",
+     "kit": "ice_gallery"
+    },
+    {
+     "from": "c",
+     "to": "i",
+     "kit": "ice_gallery"
+    }
+   ]
+  },
+  {
+   "year": 1850,
+   "event": "lamp",
+   "cause": "the mine's lamps",
+   "at": [
+    1214,
+    625
+   ],
+   "level": 48.7,
+   "points": [
+    [
+     -40,
+     -2,
+     0
+    ],
+    [
+     -80,
+     16,
+     0
+    ],
+    [
+     -78,
+     -18,
+     0
+    ],
+    [
+     -125,
+     28,
+     0
+    ],
+    [
+     -142,
+     -10,
+     0
+    ],
+    [
+     -180,
+     46,
+     0
+    ],
+    [
+     -205,
+     6,
+     0
+    ],
+    [
+     -108,
+     -32,
+     0
+    ],
+    [
+     -58,
+     8,
+     0
+    ],
+    [
+     -102,
+     22,
+     0
+    ],
+    [
+     -245,
+     50,
+     0
+    ]
+   ],
+   "reach": 14,
+   "colour": [
+    255,
+    214,
+    150
+   ],
+   "strength": 1.6
+  },
+  {
+   "year": 1850,
+   "event": "place",
+   "cause": "the miners' adit into the face, where the lower galleries come out",
+   "structure": "ice_adit",
+   "at": [
+    1212,
+    625
+   ],
+   "bearing": 90
+  },
+  {
+   "year": -300,
+   "event": "place",
+   "cause": "the Carried Stones in their ring on the Gathering's floor",
+   "structure": "carried_stone",
+   "at": [
+    815,
+    112
+   ],
+   "bearing": 0,
+   "poi": "the Tangleweald Gathering"
+  },
+  {
+   "year": 1900,
+   "event": "place",
+   "cause": "the fog-catchers Kitehold strung at the páramo's edge",
+   "structure": "fog_catcher",
+   "at": [
+    105,
+    830
+   ],
+   "bearing": 10,
+   "poi": "the fog-catchers"
+  },
+  {
+   "year": 1900,
+   "event": "place",
+   "cause": "the fog-catchers Kitehold strung at the páramo's edge",
+   "structure": "fog_catcher",
+   "at": [
+    128,
+    878
+   ],
+   "bearing": 30
+  },
+  {
+   "year": 1900,
+   "event": "place",
+   "cause": "the fog-catchers Kitehold strung at the páramo's edge",
+   "structure": "fog_catcher",
+   "at": [
+    95,
+    925
+   ],
+   "bearing": 350
+  },
+  {
+   "year": 1930,
+   "event": "place",
+   "cause": "VESPER DOME: the observatory on the summit",
+   "structure": "vesper_dome",
+   "at": [
+    310,
+    1310
+   ],
+   "bearing": 90,
+   "poi": "Vesper Dome"
+  },
+  {
+   "year": 1930,
+   "event": "place",
+   "cause": "the second, smaller dome",
+   "structure": "vesper_dome_small",
+   "at": [
+    285,
+    1285
+   ],
+   "bearing": 90
+  },
+  {
+   "year": 1930,
+   "event": "place",
+   "cause": "the observatory's hall",
+   "structure": "vesper_hall",
+   "at": [
+    330,
+    1340
+   ],
+   "bearing": 0
+  },
+  {
+   "year": 1800,
+   "event": "network",
+   "cause": "the trails: Jokulgil north to Tangleweald and the coast, west along the glacier to the páramo, south over the ravine to Driftcairn",
+   "nodes": {
+    "jk_n": [
+     1245,
+     420
+    ],
+    "north_fork": [
+     1240,
+     330
+    ],
+    "ne_edge": [
+     1412,
+     2
+    ],
+    "tw_e": [
+     1130,
+     405
+    ],
+    "tw_n": [
+     945,
+     215
+    ],
+    "tw_w": [
+     760,
+     405
+    ],
+    "gathering": [
+     815,
+     135
+    ],
+    "fossils": [
+     420,
+     230
+    ],
+    "nw_edge": [
+     146,
+     2
+    ],
+    "west_edge": [
+     2,
+     845
+    ],
+    "bridge_n": [
+     1308,
+     612
+    ],
+    "bridge_s": [
+     1308,
+     694
+    ],
+    "dc_n": [
+     1150,
+     1135
+    ],
+    "dc_s": [
+     1100,
+     1455
+    ],
+    "south_edge": [
+     1090,
+     1534
+    ]
+   },
+   "links": [
+    {
+     "from": "jk_n",
+     "to": "north_fork",
+     "kit": "footpath"
+    },
+    {
+     "from": "north_fork",
+     "to": "ne_edge",
+     "kit": "footpath"
+    },
+    {
+     "from": "north_fork",
+     "to": "tw_e",
+     "kit": "footpath"
+    },
+    {
+     "from": "tw_n",
+     "to": "gathering",
+     "kit": "footpath"
+    },
+    {
+     "from": "tw_w",
+     "to": "fossils",
+     "kit": "footpath"
+    },
+    {
+     "from": "fossils",
+     "to": "nw_edge",
+     "kit": "footpath"
+    },
+    {
+     "from": "bridge_s",
+     "to": "dc_n",
+     "kit": "footpath"
+    },
+    {
+     "from": "dc_n",
+     "to": "south_edge",
+     "kit": "footpath"
+    }
+   ],
+   "terms": {
+    "grade": 0.25
+   }
+  },
+  {
+   "year": 1800,
+   "event": "route",
+   "cause": "the old way west, keeping south of the ice and its moraine",
+   "from": [
+    1308,
+    694
+   ],
+   "to": [
+    760,
+    975
+   ],
+   "kit": "footpath",
+   "terms": {
+    "grade": 0.3
+   }
+  },
+  {
+   "year": 1800,
+   "event": "route",
+   "cause": "on west over the meadow shelf to the pass in the ridge",
+   "from": [
+    760,
+    975
+   ],
+   "to": [
+    470,
+    1005
+   ],
+   "kit": "footpath",
+   "terms": {
+    "grade": 0.35
+   }
+  },
+  {
+   "year": 1800,
+   "event": "route",
+   "cause": "over the pass and down onto the páramo",
+   "from": [
+    470,
+    1005
+   ],
+   "to": [
+    2,
+    900
+   ],
+   "kit": "footpath",
+   "terms": {
+    "grade": 0.35
+   }
+  },
+  {
+   "year": 1930,
+   "event": "route",
+   "cause": "the steps: cut straight up the mountain from Driftcairn's road to Vesper Dome",
+   "from": [
+    975,
+    1300
+   ],
+   "to": [
+    335,
+    1322
+   ],
+   "kit": "carved_steps",
+   "terms": {
+    "grade": 0.9
+   }
+  },
+  {
+   "year": 1815,
+   "event": "place",
+   "cause": "the footbridge slung across the ravine below the glacier, seated on both rims",
+   "structure": "rope_bridge_64",
+   "at": [
+    1308,
+    652
+   ],
+   "bearing": 90,
+   "poi": "the ravine bridge"
+  },
+  {
+   "year": 1950,
+   "event": "place",
+   "cause": "blocks fallen from the face, stranded round the meltwater lake",
+   "structure": "stranded_ice_large",
+   "at": [
+    1248,
+    668
+   ],
+   "bearing": 0
+  },
+  {
+   "year": 1950,
+   "event": "place",
+   "cause": "blocks fallen from the face, stranded round the meltwater lake",
+   "structure": "stranded_ice_medium",
+   "at": [
+    1272,
+    640
+   ],
+   "bearing": 70
+  },
+  {
+   "year": 1950,
+   "event": "place",
+   "cause": "blocks fallen from the face, stranded round the meltwater lake",
+   "structure": "stranded_ice_small",
+   "at": [
+    1256,
+    676
+   ],
+   "bearing": 140
+  },
+  {
+   "year": 1950,
+   "event": "place",
+   "cause": "blocks fallen from the face, stranded round the meltwater lake",
+   "structure": "stranded_ice_medium",
+   "at": [
+    1282,
+    672
+   ],
+   "bearing": 210
+  },
+  {
+   "year": 1950,
+   "event": "place",
+   "cause": "blocks fallen from the face, stranded round the meltwater lake",
+   "structure": "stranded_ice_small",
+   "at": [
+    1240,
+    640
+   ],
+   "bearing": 280
+  },
+  {
+   "year": 1810,
+   "event": "town",
+   "cause": "JOKULGIL: the mining town on the flat at the foot of the ice, grown thick since the ore came good: painted timber houses packed along crooked lanes round the market, workshops and boat sheds out toward the shore, houses strung along the trails where they come in",
+   "name": "jokulgil",
+   "at": [
+    1320,
+    490
+   ],
+   "radius": 130,
+   "core": "maze",
+   "core_frac": 0.5,
+   "districts": [
+    "maze",
+    "village",
+    "maze",
+    "ribbon",
+    "village"
+   ],
+   "gates": [
+    [
+     1245,
+     420
+    ],
+    [
+     1300,
+     596
+    ]
+   ],
+   "market": true,
+   "squares": 1,
+   "churches": 0,
+   "parks": 0,
+   "jetties": false,
+   "waterfront": 0.4,
+   "fields": 0,
+   "gaps": 1.0,
+   "gradient": true,
+   "paths": true,
+   "infill": 30,
+   "bounds": [
+    [
+     1245,
+     420
+    ],
+    [
+     1270,
+     360
+    ],
+    [
+     1330,
+     330
+    ],
+    [
+     1395,
+     345
+    ],
+    [
+     1430,
+     400
+    ],
+    [
+     1415,
+     480
+    ],
+    [
+     1400,
+     540
+    ],
+    [
+     1380,
+     590
+    ],
+    [
+     1355,
+     614
+    ],
+    [
+     1320,
+     620
+    ],
+    [
+     1262,
+     612
+    ],
+    [
+     1226,
+     612
+    ],
+    [
+     1196,
+     604
+    ],
+    [
+     1184,
+     575
+    ],
+    [
+     1190,
+     538
+    ],
+    [
+     1222,
+     505
+    ]
+   ],
+   "houses": [
+    "red_house",
+    "white_house",
+    "ochre_house",
+    "rorbu",
+    "red_house",
+    "sjohus",
+    "white_house",
+    "turf_house",
+    "ochre_house"
+   ],
+   "landmarks": [
+    {
+     "structure": "white_church",
+     "near": "anywhere",
+     "poi": "Jokulgil church"
+    },
+    {
+     "structure": "landhandel",
+     "near": "anywhere",
+     "poi": "the store"
+    },
+    {
+     "structure": "stall_red",
+     "near": "market"
+    },
+    {
+     "structure": "stall_green",
+     "near": "market"
+    },
+    {
+     "structure": "lamp_post",
+     "near": "market"
+    },
+    {
+     "structure": "kaldvik_smithy",
+     "near": "anywhere",
+     "poi": "the forge"
+    },
+    {
+     "structure": "kaldvik_smithy",
+     "near": "edge"
+    },
+    {
+     "structure": "kaldvik_school",
+     "near": "anywhere"
+    },
+    {
+     "structure": "lamp_post",
+     "near": "square"
+    },
+    {
+     "structure": "stockfish_rack",
+     "near": "edge"
+    },
+    {
+     "structure": "turf_house",
+     "near": "edge"
+    },
+    {
+     "structure": "lamp_post",
+     "near": "anywhere"
+    },
+    {
+     "structure": "lamp_post",
+     "near": "anywhere"
+    },
+    {
+     "structure": "lamp_post",
+     "near": "anywhere"
+    },
+    {
+     "structure": "lamp_post",
+     "near": "anywhere"
+    },
+    {
+     "structure": "lamp_post",
+     "near": "anywhere"
+    },
+    {
+     "structure": "lamp_post",
+     "near": "anywhere"
+    },
+    {
+     "structure": "lamp_post",
+     "near": "anywhere"
+    },
+    {
+     "structure": "lamp_post",
+     "near": "anywhere"
+    },
+    {
+     "structure": "lamp_post",
+     "near": "edge"
+    }
+   ],
+   "kit": "jokulgil",
+   "region": "jk_jokulgil"
+  },
+  {
+   "year": 1810,
+   "event": "town",
+   "cause": "DRIFTCAIRN: the trading town of blackhouses down in a fold of the machair, out of sight of Jokulgil, along the lanes where the trails meet",
+   "name": "driftcairn",
+   "at": [
+    1130,
+    1290
+   ],
+   "radius": 115,
+   "core": "village",
+   "core_frac": 0,
+   "districts": [
+    "village",
+    "ribbon"
+   ],
+   "gates": [
+    [
+     1150,
+     1135
+    ],
+    [
+     975,
+     1300
+    ]
+   ],
+   "market": true,
+   "green": true,
+   "churches": 0,
+   "parks": 0,
+   "jetties": false,
+   "waterfront": 0,
+   "fields": 0,
+   "footprints": false,
+   "gaps": 2,
+   "paths": true,
+   "infill": 30,
+   "houses": [
+    "blackhouse",
+    "blackhouse",
+    "blackhouse_byre",
+    "blackhouse",
+    "blackhouse_byre"
+   ],
+   "landmarks": [
+    {
+     "structure": "stall_green",
+     "near": "anywhere",
+     "poi": "Driftcairn market"
+    },
+    {
+     "structure": "cairn",
+     "near": "high",
+     "poi": "the drift cairn"
+    }
+   ],
+   "kit": "driftcairn",
+   "region": "jk_driftcairn"
+  },
+  {
+   "year": 1700,
+   "event": "town",
+   "cause": "TANGLEWEALD: the treefolk's town of monoliths in the forest, its stones round the Sap-Amber Archive, and the herders' log houses grown in between them along the old ways",
+   "name": "tangleweald",
+   "at": [
+    945,
+    405
+   ],
+   "radius": 170,
+   "core": "village",
+   "core_frac": 0,
+   "districts": [
+    "village",
+    "ribbon",
+    "village"
+   ],
+   "gates": [
+    [
+     945,
+     215
+    ],
+    [
+     945,
+     590
+    ],
+    [
+     760,
+     405
+    ],
+    [
+     1130,
+     405
+    ]
+   ],
+   "market": true,
+   "green": true,
+   "churches": 0,
+   "parks": 0,
+   "jetties": false,
+   "waterfront": 0,
+   "fields": 0,
+   "footprints": false,
+   "gaps": 2,
+   "paths": true,
+   "infill": 8,
+   "houses": [
+    "alpine_log_house",
+    "raccard",
+    "alpine_log_house",
+    "wedge_barn",
+    "alpine_log_house"
+   ],
+   "landmarks": [
+    {
+     "structure": "sap_amber_archive",
+     "near": "anywhere",
+     "poi": "the Sap-Amber Archive"
+    },
+    {
+     "structure": "elders_hall",
+     "near": "anywhere",
+     "poi": "the elders' hall"
+    },
+    {
+     "structure": "threshold_gate",
+     "near": "edge",
+     "poi": "the threshold gate"
+    },
+    {
+     "structure": "giant_steps",
+     "near": "anywhere"
+    },
+    {
+     "structure": "seed_vault",
+     "near": "anywhere",
+     "poi": "the seed vault"
+    },
+    {
+     "structure": "rooting_terrace",
+     "near": "anywhere"
+    },
+    {
+     "structure": "pleached_hall",
+     "near": "anywhere"
+    }
+   ],
+   "kit": "tangleweald",
+   "region": "jk_tangleweald"
+  }
+ ]
+}

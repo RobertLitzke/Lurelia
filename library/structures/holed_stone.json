@@ -1,0 +1,24 @@
+{
+  "name": "holed_stone",
+  "version": 1,
+  "introduced_by": "hemlow",
+  "notes": "A holed standing stone, 5.5 m high and 3.5 m across at the foot with a 2 m round hole through it at 2.5 m, a cap of glowing moss and a small fallen stone beside it; the hole looks along local Z. It levels the ground under it.",
+  "size": [24, 26, 16],
+  "anchor": [12, 0, 8],
+  "foundation": 6,
+  "decays": false,
+  "massive": true,
+  "tags": ["hemlow", "landmark"],
+  "slots": {"stone": "lichened_stone", "moss": "glowmoss"},
+  "ops": [
+    {"op": "box", "from": [5, 0, 4], "to": [19, 6, 12], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [6, 6, 4], "to": [18, 12, 12], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [6, 12, 5], "to": [18, 16, 11], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [7, 16, 5], "to": [17, 19, 11], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [8, 19, 5], "to": [16, 21, 10], "mat": "stone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [12, 21, 7.5], "radius": [4, 2, 2.5], "mat": "stone", "part": "stone"},
+    {"op": "disc", "centre": [12, 10, 8], "radius": 3.8, "thick": 10, "axis": "z", "mat": "air"},
+    {"op": "box", "from": [8, 20, 6], "to": [16, 21, 10], "mat": "moss", "part": "stone"},
+    {"op": "ellipsoid", "centre": [21, 1, 12], "radius": [2.5, 2, 3], "mat": "stone", "part": "stone"}
+  ]
+}

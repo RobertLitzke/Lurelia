@@ -1,0 +1,26 @@
+{
+  "name": "milk_stone",
+  "version": 1,
+  "introduced_by": "hemlow",
+  "notes": "A flat lichened slab 3 m by 2.5 m on three stubby legs, a shallow milk-filled dip in its top, three clay bowls and a candle stub; the village leaves it out for Hob. It stands 1.5 m high and carves nothing.",
+  "size": [20, 12, 20],
+  "anchor": [10, 0, 10],
+  "foundation": 2,
+  "tags": ["hemlow", "prop"],
+  "slots": {"stone": "lichened_stone", "fire": "candle_flame", "pale": "oolite_cream", "bowl": "brick_brown"},
+  "ops": [
+    {"op": "ellipsoid", "centre": [10, 1, 10], "radius": [7, 2, 6], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [6, 0, 7], "to": [8, 4, 9], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [12, 0, 7], "to": [14, 4, 9], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [9, 0, 12], "to": [11, 4, 14], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [4, 4, 5], "to": [16, 6, 15], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [8, 5, 8], "to": [12, 6, 12], "mat": "air"},
+    {"op": "box", "from": [8, 5, 8], "to": [12, 6, 12], "mat": "pale", "part": "floor"},
+    {"op": "box", "from": [5, 6, 6], "to": [8, 8, 9], "mat": "bowl", "part": "stone"},
+    {"op": "box", "from": [13, 6, 6], "to": [15, 7, 8], "mat": "bowl", "part": "stone"},
+    {"op": "box", "from": [13, 6, 12], "to": [15, 7, 14], "mat": "bowl", "part": "stone"},
+    {"op": "box", "from": [9, 6, 13], "to": [10, 9, 14], "mat": "pale", "part": "stone"},
+    {"op": "box", "from": [9, 9, 13], "to": [10, 10, 14], "mat": "fire", "part": "floor"},
+    {"op": "box", "from": [5, 7, 7], "to": [7, 8, 8], "mat": "pale", "part": "floor"}
+  ]
+}

@@ -6,7 +6,7 @@ numbers and the reasons behind them.
 
 ## Scuba
 
-Scuba is a state of the player (`src/player/dive.rs`, `Player::dive`), not a ride mode, because
+Scuba is a state of the player (`crates/lur_play/src/player/dive.rs`, `Player::dive`), not a ride mode, because
 floating and swimming already lived on the player. There is no gear to fetch: any water deep
 enough works, sea, lake, river or cenote.
 
@@ -35,7 +35,7 @@ Shift is a kick. It adds speed along the swim direction (or the view, with no ke
 5.6 m/s (`KICK`), which then eases back to cruise. A kick 0.45-1.3 s after the last one chains,
 up to three, each 22% stronger than the one before (5.6, 6.8, 8.1 m/s); one sooner than 0.45 s
 is ignored, so mashing the key does nothing. Each kick and a slow breath every 3.5-5 s push a
-`bubbles` cue to `src/fx`.
+`bubbles` cue to `crates/lur_play/src/fx`.
 
 ### Breath
 
@@ -62,7 +62,7 @@ The big animals do not shy from a diver. Mantas, humpbacks, whale sharks and ree
 
 ### The kayak that waits
 
-There is one kayak (`src/ride/kayak.rs`). K in the kayak with no footing in reach rolls the
+There is one kayak (`crates/lur_play/src/ride/kayak.rs`). K in the kayak with no footing in reach rolls the
 paddler over the side into deep water and leaves the boat moored where it was
 (`Ride::moored`, drawn by `Ride::moored_instance` bobbing and rolling a little in place). K
 within 2.6 m of it, afloat with the eye within 1.2 m of the surface, climbs back in. K anywhere
@@ -74,10 +74,10 @@ launch from a swim far offshore still works.
 
 ## The look under water
 
-The renderer fills one uniform, `g.under` (`src/render/mod.rs`): x is the water surface over the
+The renderer fills one uniform, `g.under` (`crates/lur_voxel_render/src/render/mod.rs`): x is the water surface over the
 camera, y the visibility in metres, z the sunlight falloff per metre, and w is 1 when the camera
 is in inland water standing above the sea. `g.fog.z` is 1 while the camera is under. The shader
-functions are in `src/shaders/common.wgsl`.
+functions are in `crates/lur_voxel_render/src/shaders/common.wgsl`.
 
 - `water_top()` is the surface light comes down through: the camera's own lake, river or cenote
   surface when w is set, the sea level otherwise. Everything below that is lit as under water,
@@ -125,7 +125,7 @@ least a metre above the sea.
 
 ## Reef terrain
 
-Three chronicle events in `src/world/chronicle/events/` write the height field, the surface
+Three chronicle events in `crates/lur_world/src/world/chronicle/events/` write the height field, the surface
 material and a region name that the reef biomes match on. Caves are capsules (`fields::Tube`)
 pushed onto the same list lava tubes and passages use, and carved with them.
 
@@ -254,9 +254,19 @@ Each holdfast grows `stems` strands. A strand's length is fixed when the chunk i
 radii. The vertex shader (`kelp_at` in foliage.wgsl) shapes it against the sea as it stands now
 (`fog.y`). In water deeper than the strand it stands up through it with a slight bow at the top.
 In shallower water the stipe leans out and curves into the surface, and whatever is left of its
-length lies along the surface, wandering slowly. So at high water a strand trails a short canopy
-on the surface, and as the tide goes out the canopy gets longer. The surge rocks the whole
-strand.
+length lies along the surface, wandering slowly but combed one way by the current (the way the
+swell runs, else the wind), so a bed's strands lie together rather than every which way. So at
+high water a strand trails a short canopy on the surface, and as the tide goes out the canopy
+gets longer. The surge rocks the whole strand.
+
+The canopy floats on the sea as it is drawn (`kelp_top`): the sea plane (`sea_plane` in
+common.wgsl, 6 to 12 cm under `fog.y`) lifted by the same swell `vs_water` lifts it by, with the
+sea's own depth and shelter, and 3 cm proud of it. It cannot sit under the surface, because the
+water's opacity comes from the depth to the bed rather than to what is in the water: a canopy a
+hand under the sea level vanished in deep water. Until 2026-12-08 it was held level at 6 cm
+under `fog.y`, which put it just above a plane drawn lower still, while the crests ran over it,
+so it showed and vanished in bands as the swell passed. What lies on the surface is wet and
+dark: its tint is taken down to an olive brown there.
 
 A strand is a chain of stipe segments (one per 0.8 m, at most 40), its blades and, for bull kelp,
 its float. Every sprite of a strand carries the holdfast as its root and the strand's length and
@@ -264,7 +274,7 @@ heading, so each can work out the same curve; word3 holds which part it is and w
 strand. Giant kelp has a blade about every 0.9 m along the stipe and on along the canopy; bull
 kelp has a bare stipe with 6 to 10 long blades streaming from the float. Under water a blade
 rises along the stipe and out to its side; on the surface it lies flat and trails with the
-canopy, and it is never drawn above the water. The textures (`kelp_stipe`, `kelp_blade`,
+canopy, never above the canopy's level. The textures (`kelp_stipe`, `kelp_blade`,
 `kelp_float`) are grey and take their colour from the plant's bark, leaf and flower materials.
 
 A chunk's culling box grows by the longest strand in it, up and to each side, so a canopy stays
@@ -273,7 +283,7 @@ chunks, like the other herbs, and fade with the leaves. They cast no shadows.
 
 ## Fish
 
-Reef fish use the `school` movement (`src/creatures/swim.rs`) with a `habit` in their behaviour.
+Reef fish use the `school` movement (`crates/lur_play/src/creatures/swim.rs`) with a `habit` in their behaviour.
 A school has a home it steers toward and picks a new one every so often, at a distance set by the
 habit.
 

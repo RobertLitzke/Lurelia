@@ -1,0 +1,24 @@
+{
+  "name": "gil_ice",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The Gil's ice seen in section: bands of white, cyan and deep turquoise laid down year on year, white where the snow lies on top.",
+  "smooth": true,
+  "glints": true,
+  "texture": {
+    "pattern": "strata",
+    "base": [150, 214, 232],
+    "alt": [70, 166, 206],
+    "scale": 3,
+    "contrast": 0.9,
+    "calm": {"base": [160, 218, 234], "alt": [84, 174, 210]}
+  },
+  "top": {
+    "pattern": "blotch",
+    "base": [228, 238, 244],
+    "alt": [198, 222, 236],
+    "scale": 6,
+    "contrast": 0.6,
+    "calm": {"base": [230, 240, 246], "alt": [204, 226, 240]}
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "jk_summit_snow",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Snow lying all year on the mountain tops above about 300 m: jk_snowfield's snow on everything that isn't a sheer face, the crags showing through.",
+  "like": "jk_snowfield",
+  "priority": 8,
+  "rules": {"elev": [234, 900], "slope": [0, 0.75]},
+  "rock": "snowy_crag",
+  "map_color": [240, 242, 246],
+  "sound": {"wind": 1.4},
+  "add": {"creatures": [{"creature": "ptarmigan", "count": 4}, {"creature": "alpine_chough", "count": 4}]},
+  "drop": {"creatures": ["rime_hare"]}
+}

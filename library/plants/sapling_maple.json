@@ -1,8 +1,9 @@
 {
   "name": "sapling_maple",
-  "version": 2,
+  "version": 3,
   "introduced_by": "glassfall",
-  "notes": "A young broadleaf, head high to twice that, waiting in the shade for a gap in the canopy. v2: turns the same reds, oranges and golds as the grown maples instead of the generic autumn leaf.",
+  "notes": "A young broadleaf, head high to twice that, waiting in the shade for a gap in the canopy. v2: turns the same reds, oranges and golds as the grown maples instead of the generic autumn leaf. v3: drawn `broad`: the maple's `branching` limbs packed into a sapling's small crown merged into lumps of bark.",
+  "form": "broad",
   "height": [2.4, 4.2],
   "trunk_radius": [0.05, 0.08],
   "crown_radius": [0.6, 0.95],
@@ -20,9 +21,6 @@
     }
   ],
   "morph_blob_m": 5,
-  "leader": 0.7,
-  "fill": 0.6,
-  "spread": 0.3,
   "max_slope": 0.8,
   "like": "maple",
   "autumn": "maple_red",

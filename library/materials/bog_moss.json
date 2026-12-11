@@ -5,6 +5,7 @@
   "notes": "Sphagnum lawn of the Wisp Moss: wet green moss with rusty-red and ochre patches.",
   "id": 65,
   "smooth": true,
+  "scatter": [{"sprite": "moss", "share": 0.15}, {"sprite": "rushes", "share": 0.05}, {"sprite": "horsetail", "share": 0.02}],
   "texture": {
     "pattern": "blotch",
     "base": [104, 126, 60],

@@ -1,0 +1,570 @@
+{
+  "name": "bonebight_bay",
+  "title": "BONEBIGHT BAY",
+  "blurb": "Dusk in the bone-cutters' town: up the cutters' gantry round a titan's rib past the glowing glass-ears, over the cutters' bridge high above the start, down round the rib opposite to the bone quay and the plank pier, past the drift-bell pens and through the tiled lanes of Vila Azul.",
+  "size_m": 768.0,
+  "height_m": 192,
+  "sea_level_m": 26,
+  "seed": 9511,
+  "sun": {
+    "latitude": 46
+  },
+  "modes": [
+    "walk",
+    "drive",
+    "race",
+    "screenshot",
+    "camera"
+  ],
+  "games": [
+    "race"
+  ],
+  "vehicles": [
+    "kart"
+  ],
+  "start_hour": 8.0,
+  "rock": [
+    [
+      "basalt",
+      0.65
+    ],
+    [
+      "stone_dark",
+      0.35
+    ]
+  ],
+  "biomes": [
+    "rib_plain",
+    "bb_dunes",
+    "rib_blowout",
+    "rib_wrack",
+    "rib_beach",
+    "rib_shoals",
+    "rib_shelf",
+    "bb_town",
+    "va_town",
+    "bbay_spruce"
+  ],
+  "default_biome": "rib_plain",
+  "seabed_biome": "rib_shelf",
+  "seasons": [
+    "autumn",
+    "summer",
+    "winter",
+    "spring"
+  ],
+  "weather": {
+    "sun": 1.0,
+    "clouds": 1.1,
+    "fog": 0.8,
+    "rain": 0.8,
+    "storm": 0.1,
+    "thunder": 0.2
+  },
+  "start_weather": "sun",
+  "weathering": 1.0,
+  "moss": 0.7,
+  "start_season": "autumn",
+  "spawn": [
+    300,
+    420
+  ],
+  "spawn_bearing": 0,
+  "race": {
+    "circuit": "bonebight_bay_ring",
+    "track": "track.json",
+    "laps": 3,
+    "rivals": 5,
+    "vehicle": "kart"
+  },
+  "tide": {
+    "range": 1.0
+  },
+  "surf": {
+    "height": 0.6
+  },
+  "underwater": {
+    "visibility": 18,
+    "light": 0.25
+  },
+  "water": {
+    "shallow": [
+      78,
+      110,
+      108
+    ],
+    "deep": [
+      24,
+      50,
+      60
+    ]
+  },
+  "ruin_climate": true,
+  "platforms": [
+    {
+      "name": "drift-bell 1",
+      "at": [
+        521.9,
+        486.9
+      ],
+      "up": 24.65,
+      "absolute": true,
+      "size": [
+        0.5,
+        0.25,
+        0.5
+      ],
+      "path": [
+        [
+          0.0,
+          2.64,
+          0.0
+        ]
+      ],
+      "trigger": "tide",
+      "material": "drift_bell_dome",
+      "colour": [
+        212,
+        202,
+        236
+      ],
+      "glow": 0.35,
+      "model": "drift_bell",
+      "model_drop": 2.0
+    },
+    {
+      "name": "drift-bell 2",
+      "at": [
+        523.2,
+        488.8
+      ],
+      "up": 24.47,
+      "absolute": true,
+      "size": [
+        0.5,
+        0.25,
+        0.5
+      ],
+      "path": [
+        [
+          0.0,
+          2.85,
+          0.0
+        ]
+      ],
+      "trigger": "tide",
+      "material": "drift_bell_dome",
+      "colour": [
+        212,
+        202,
+        236
+      ],
+      "glow": 0.35,
+      "model": "drift_bell",
+      "model_drop": 2.0
+    },
+    {
+      "name": "drift-bell 3",
+      "at": [
+        520.2,
+        489.4
+      ],
+      "up": 24.47,
+      "absolute": true,
+      "size": [
+        0.5,
+        0.25,
+        0.5
+      ],
+      "path": [
+        [
+          0.0,
+          2.65,
+          0.0
+        ]
+      ],
+      "trigger": "tide",
+      "material": "drift_bell_dome",
+      "colour": [
+        212,
+        202,
+        236
+      ],
+      "glow": 0.35,
+      "model": "drift_bell",
+      "model_drop": 2.0
+    },
+    {
+      "name": "drift-bell 4",
+      "at": [
+        522.5,
+        492.9
+      ],
+      "up": 24.49,
+      "absolute": true,
+      "size": [
+        0.5,
+        0.25,
+        0.5
+      ],
+      "path": [
+        [
+          0.0,
+          2.71,
+          0.0
+        ]
+      ],
+      "trigger": "tide",
+      "material": "drift_bell_dome",
+      "colour": [
+        212,
+        202,
+        236
+      ],
+      "glow": 0.35,
+      "model": "drift_bell",
+      "model_drop": 2.0
+    },
+    {
+      "name": "drift-bell 5",
+      "at": [
+        523.8,
+        494.0
+      ],
+      "up": 24.62,
+      "absolute": true,
+      "size": [
+        0.5,
+        0.25,
+        0.5
+      ],
+      "path": [
+        [
+          0.0,
+          2.8,
+          0.0
+        ]
+      ],
+      "trigger": "tide",
+      "material": "drift_bell_dome",
+      "colour": [
+        212,
+        202,
+        236
+      ],
+      "glow": 0.35,
+      "model": "drift_bell",
+      "model_drop": 2.0
+    },
+    {
+      "name": "drift-bell 6",
+      "at": [
+        527.9,
+        515.9
+      ],
+      "up": 24.71,
+      "absolute": true,
+      "size": [
+        0.5,
+        0.25,
+        0.5
+      ],
+      "path": [
+        [
+          0.0,
+          2.74,
+          0.0
+        ]
+      ],
+      "trigger": "tide",
+      "material": "drift_bell_dome",
+      "colour": [
+        212,
+        202,
+        236
+      ],
+      "glow": 0.35,
+      "model": "drift_bell",
+      "model_drop": 2.0
+    },
+    {
+      "name": "drift-bell 7",
+      "at": [
+        522.9,
+        516.6
+      ],
+      "up": 24.54,
+      "absolute": true,
+      "size": [
+        0.5,
+        0.25,
+        0.5
+      ],
+      "path": [
+        [
+          0.0,
+          3.01,
+          0.0
+        ]
+      ],
+      "trigger": "tide",
+      "material": "drift_bell_dome",
+      "colour": [
+        212,
+        202,
+        236
+      ],
+      "glow": 0.35,
+      "model": "drift_bell",
+      "model_drop": 2.0
+    },
+    {
+      "name": "drift-bell 8",
+      "at": [
+        523.1,
+        520.7
+      ],
+      "up": 24.64,
+      "absolute": true,
+      "size": [
+        0.5,
+        0.25,
+        0.5
+      ],
+      "path": [
+        [
+          0.0,
+          2.79,
+          0.0
+        ]
+      ],
+      "trigger": "tide",
+      "material": "drift_bell_dome",
+      "colour": [
+        212,
+        202,
+        236
+      ],
+      "glow": 0.35,
+      "model": "drift_bell",
+      "model_drop": 2.0
+    },
+    {
+      "name": "drift-bell 9",
+      "at": [
+        525.3,
+        516.1
+      ],
+      "up": 24.47,
+      "absolute": true,
+      "size": [
+        0.5,
+        0.25,
+        0.5
+      ],
+      "path": [
+        [
+          0.0,
+          2.7,
+          0.0
+        ]
+      ],
+      "trigger": "tide",
+      "material": "drift_bell_dome",
+      "colour": [
+        212,
+        202,
+        236
+      ],
+      "glow": 0.35,
+      "model": "drift_bell",
+      "model_drop": 2.0
+    },
+    {
+      "name": "drift-bell 10",
+      "at": [
+        526.1,
+        519.3
+      ],
+      "up": 24.54,
+      "absolute": true,
+      "size": [
+        0.5,
+        0.25,
+        0.5
+      ],
+      "path": [
+        [
+          0.0,
+          2.89,
+          0.0
+        ]
+      ],
+      "trigger": "tide",
+      "material": "drift_bell_dome",
+      "colour": [
+        212,
+        202,
+        236
+      ],
+      "glow": 0.35,
+      "model": "drift_bell",
+      "model_drop": 2.0
+    },
+    {
+      "name": "drift-bell 11",
+      "at": [
+        522.7,
+        549.2
+      ],
+      "up": 24.69,
+      "absolute": true,
+      "size": [
+        0.5,
+        0.25,
+        0.5
+      ],
+      "path": [
+        [
+          0.0,
+          2.95,
+          0.0
+        ]
+      ],
+      "trigger": "tide",
+      "material": "drift_bell_dome",
+      "colour": [
+        212,
+        202,
+        236
+      ],
+      "glow": 0.35,
+      "model": "drift_bell",
+      "model_drop": 2.0
+    },
+    {
+      "name": "drift-bell 12",
+      "at": [
+        521.5,
+        551.7
+      ],
+      "up": 24.61,
+      "absolute": true,
+      "size": [
+        0.5,
+        0.25,
+        0.5
+      ],
+      "path": [
+        [
+          0.0,
+          3.04,
+          0.0
+        ]
+      ],
+      "trigger": "tide",
+      "material": "drift_bell_dome",
+      "colour": [
+        212,
+        202,
+        236
+      ],
+      "glow": 0.35,
+      "model": "drift_bell",
+      "model_drop": 2.0
+    },
+    {
+      "name": "drift-bell 13",
+      "at": [
+        524.4,
+        549.1
+      ],
+      "up": 24.74,
+      "absolute": true,
+      "size": [
+        0.5,
+        0.25,
+        0.5
+      ],
+      "path": [
+        [
+          0.0,
+          2.66,
+          0.0
+        ]
+      ],
+      "trigger": "tide",
+      "material": "drift_bell_dome",
+      "colour": [
+        212,
+        202,
+        236
+      ],
+      "glow": 0.35,
+      "model": "drift_bell",
+      "model_drop": 2.0
+    },
+    {
+      "name": "drift-bell 14",
+      "at": [
+        522.5,
+        553.3
+      ],
+      "up": 24.5,
+      "absolute": true,
+      "size": [
+        0.5,
+        0.25,
+        0.5
+      ],
+      "path": [
+        [
+          0.0,
+          2.84,
+          0.0
+        ]
+      ],
+      "trigger": "tide",
+      "material": "drift_bell_dome",
+      "colour": [
+        212,
+        202,
+        236
+      ],
+      "glow": 0.35,
+      "model": "drift_bell",
+      "model_drop": 2.0
+    },
+    {
+      "name": "drift-bell 15",
+      "at": [
+        520.2,
+        552.5
+      ],
+      "up": 24.68,
+      "absolute": true,
+      "size": [
+        0.5,
+        0.25,
+        0.5
+      ],
+      "path": [
+        [
+          0.0,
+          2.89,
+          0.0
+        ]
+      ],
+      "trigger": "tide",
+      "material": "drift_bell_dome",
+      "colour": [
+        212,
+        202,
+        236
+      ],
+      "glow": 0.35,
+      "model": "drift_bell",
+      "model_drop": 2.0
+    }
+  ]
+}

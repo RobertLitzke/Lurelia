@@ -1,0 +1,10 @@
+{
+  "name": "plaster",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Plaster, stucco, daub and limewash over whatever is under them.",
+  "hardness": 1.5,
+  "weathering": 0.8,
+  "materials": ["falu_red"],
+  "match": ["plaster", "stucco", "daub", "limewash", "wash", "render", "paint", "mural"]
+}

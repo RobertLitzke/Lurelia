@@ -19,7 +19,7 @@
 //! together, so `Game` starts an activity without knowing which game it is.
 //!
 //! A variant says `"like": "deathmatch"` and what it changes
-//! (src/inherit.rs), the way a vehicle or a creature does. The keys are flat
+//! (inherit.rs), the way a vehicle or a creature does. The keys are flat
 //! for the same reason a vehicle's are: `like` replaces nested blocks whole.
 
 use crate::launch::{Chosen, Mode};
@@ -200,7 +200,9 @@ impl GameDef {
         // and how well they shoot; asked for exactly what the map's own
         // rules name, the map's own bots are played, names and characters
         // and all.
-        if !run.world_roster(&r.bots) {
+        // A cup always plays its own roster, so the same bots come back on
+        // every map of it.
+        if run.cup.is_some() || !run.world_roster(&r.bots) {
             r.bots = run.roster();
         }
         r.target_score = run.target;
@@ -392,5 +394,11 @@ mod tests {
         let team = game(serde_json::json!({"name": "t", "kind": "team", "title": "T"}));
         let r = team.shooter_rules(&map(), &run, None);
         assert!(r.teams && r.ctf.is_none());
+    }
+
+    /// The race game's file has an items block, and it loads.
+    #[test]
+    fn the_race_file_has_its_items() {
+        assert!(get("race").is_some_and(|g| g.items.is_some()));
     }
 }

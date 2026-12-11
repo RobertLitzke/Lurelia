@@ -9,7 +9,7 @@
   "inertia": [60, 76, 38],
   "force": 2500,
   "power": 52,
-  "top_speed": 29.3,
+  "top_speed": 30,
   "grip": 1.65,
   "steer_rate": 270,
   "drift_charge": 0.7

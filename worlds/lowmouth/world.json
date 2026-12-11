@@ -8,6 +8,7 @@
   "underwater": {"visibility": 4, "light": 0.35},
   "seed": 1927,
   "plants": "v2",
+  "fill": 0.15,
   "sun": {"latitude": 34},
   "seeds": 1,
   "rock": [
@@ -28,7 +29,8 @@
     "heat": 1.0,
     "clouds": 0.8,
     "rain": 0.9,
-    "fog": 0.6
+    "fog": 0.6,
+    "thunder": 0.4
   },
   "start_weather": "sun",
   "default_biome": "bottomland",
@@ -72,5 +74,7 @@
     152,
     0
   ],
-  "moss": 0.6
+  "moss": 0.6,
+  "ruin_climate": true,
+  "overgrowth": 0.35
 }

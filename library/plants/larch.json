@@ -1,0 +1,18 @@
+{
+  "name": "larch",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "European larch: a tall open conifer of soft bright green that turns gold in autumn and stands bare all winter.",
+  "form": "conifer",
+  "height": [14, 22],
+  "trunk_radius": [0.28, 0.4],
+  "crown_radius": [2.0, 2.8],
+  "bark": "larch_bark",
+  "leaf": "larch_needles",
+  "max_slope": 0.85,
+  "autumn": "larch_gold",
+  "crown_base": 0.3,
+  "taper": 0.9,
+  "thin_limbs": 0.14,
+  "site": {"sun": [0.3, 1.0], "shade": [0.0, 0.5]}
+}

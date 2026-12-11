@@ -55,7 +55,7 @@
       "minigun",
       "scrap_gun",
       "rocket_launcher",
-      "sniper_rifle"
+      "harpoon_gun"
     ],
     "health": 100,
     "armour": 0,
@@ -886,7 +886,7 @@
           128.0
         ],
         "up": 14.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 30.0
       },
       {
@@ -896,7 +896,7 @@
           126.0
         ],
         "up": 14.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 15.0
       },
       {
@@ -906,7 +906,7 @@
           130.0
         ],
         "up": 14.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 15.0
       },
       {
@@ -1106,7 +1106,7 @@
           128.0
         ],
         "up": 14.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 30.0
       },
       {
@@ -1116,7 +1116,7 @@
           126.0
         ],
         "up": 14.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 15.0
       },
       {
@@ -1126,7 +1126,7 @@
           130.0
         ],
         "up": 14.0,
-        "weapon": "sniper_rifle",
+        "weapon": "harpoon_gun",
         "respawn_s": 15.0
       },
       {
@@ -1148,7 +1148,8 @@
         "up": 14.0,
         "amount": 25.0,
         "respawn_s": 25.0
-      }
+      },
+      {"kind": "amp", "at": [128.0, 92.0], "up": 6.0}
     ],
     "nav": {
       "nodes": [

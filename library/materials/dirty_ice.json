@@ -1,0 +1,15 @@
+{
+  "name": "dirty_ice",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Glacier ice streaked with ground rock: the medial moraine, a band of grey-blue ice speckled with grit down the Gil's back.",
+  "smooth": true,
+  "texture": {
+    "pattern": "speckle",
+    "base": [176, 190, 200],
+    "alt": [110, 118, 126],
+    "scale": 4,
+    "contrast": 0.7,
+    "calm": {"base": [182, 196, 206], "alt": [118, 126, 134]}
+  }
+}

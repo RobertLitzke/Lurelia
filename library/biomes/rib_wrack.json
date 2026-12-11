@@ -56,7 +56,8 @@
     {"creature": "eagle", "count": 1},
     {"creature": "sanderling", "count": 12},
     {"creature": "snowy_plover", "count": 18},
-    {"creature": "annas_hummingbird", "count": 2}
+    {"creature": "annas_hummingbird", "count": 2},
+    {"creature": "ruddy_turnstone", "count": 8}
   ],
   "collectibles": [{"item": "seashell", "density": 0.002, "placement": {"verb": "scatter", "params": {}}}]
 }

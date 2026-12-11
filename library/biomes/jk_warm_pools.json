@@ -1,0 +1,23 @@
+{
+  "name": "jk_warm_pools",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Below the fossil ridge, where the meltwater runs warm: mossy pools and drift lines sprouting seed ferns, cycads, horsetails and tree ferns, the edge of Saurischia's forest.",
+  "habitat": "wet_meadow",
+  "priority": 9,
+  "rules": {"region": "jk_warm"},
+  "surface": "moss_grass",
+  "subsurface": "peat",
+  "soil": 0.8,
+  "map_color": [70, 130, 80],
+  "plants": [
+    {"plant": "seed_fern", "density": 0.02, "placement": {"verb": "clustered", "params": {"size": 14}}},
+    {"plant": "cycad", "density": 0.008, "placement": {"verb": "clustered", "params": {"size": 12}}},
+    {"plant": "giant_horsetail", "density": 0.02, "placement": {"verb": "clustered", "params": {"size": 10}}},
+    {"plant": "tree_fern", "density": 0.003, "placement": {"verb": "clustered", "params": {"size": 20}}},
+    {"plant": "fern", "density": 0.05, "placement": {"verb": "clustered", "params": {"size": 10}}},
+    {"plant": "rock_moss", "density": 0.3}
+  ],
+  "creatures": [{"creature": "dipper", "count": 2}, {"creature": "alpine_salamander", "count": 4}],
+  "mist": 0.4
+}

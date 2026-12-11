@@ -1,0 +1,23 @@
+{
+  "name": "elder_stone_pine",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "An old arolla at the treeline, a thousand years or more: squat, many-topped and twisted, its crown hung with lantern cones that glow after dark.",
+  "form": "branching",
+  "height": [9, 13],
+  "trunk_radius": [0.6, 0.85],
+  "buttress": 0.5,
+  "crown_radius": [2.6, 3.4],
+  "bark": "stone_pine_bark",
+  "leaf": "elder_needles",
+  "curve": "kinked",
+  "canopy": "cloud",
+  "leader": 0.5,
+  "fill": 0.8,
+  "spread": 0.7,
+  "max_slope": 1.1,
+  "flower": "lantern_cone",
+  "thin_limbs": 0.16,
+  "site": {"exposure": [0.3, 1.0]},
+  "trunk_taper": 0.5
+}

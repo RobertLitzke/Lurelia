@@ -1,0 +1,18 @@
+{
+  "name": "wallcreeper",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Wallcreeper: a grey cliff bird that flicks open crimson wings as it climbs the rock.",
+  "colors": {
+    "body": [130, 136, 142],
+    "head": [130, 136, 142],
+    "head_cap": [120, 126, 132],
+    "breast": [60, 60, 66],
+    "wing": [200, 40, 60],
+    "tail": [40, 40, 46],
+    "beak": [30, 30, 34],
+    "legs": [40, 40, 44]
+  },
+  "like": "sparrow",
+  "scale": 0.9
+}

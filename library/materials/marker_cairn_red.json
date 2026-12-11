@@ -1,0 +1,16 @@
+{
+  "name": "marker_cairn_red",
+  "version": 1,
+  "introduced_by": "kart_courses",
+  "notes": "Small cairns of red sandstone slabs marking the edge of Vermilion's run-off. Passable: a kart drives through one.",
+  "smooth": false,
+  "passable": true,
+  "texture": {
+    "pattern": "coursed",
+    "base": [176, 96, 64],
+    "alt": [204, 140, 100],
+    "scale": 4,
+    "contrast": 1.0,
+    "calm": {"base": [184, 106, 74], "alt": [210, 148, 108]}
+  }
+}

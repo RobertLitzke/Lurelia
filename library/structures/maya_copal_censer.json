@@ -1,0 +1,36 @@
+{
+  "name": "maya_copal_censer",
+  "version": 1,
+  "introduced_by": "jabiru",
+  "notes": "A great incense burner, 4.5 m tall: a 7 m square altar of three low steps carrying a stone pedestal with a carved face and a terracotta bowl 4 m across, rim ringed in plaster and still black with charcoal. It carves nothing.",
+  "size": [28, 20, 28],
+  "anchor": [14, 0, 14],
+  "foundation": 1,
+  "decays": true,
+  "weathering": 0.03,
+  "tags": ["maya", "ruin", "altar"],
+  "slots": {
+    "stone": "maya_limestone",
+    "stucco": "maya_stucco_red",
+    "carved": "carved_limestone",
+    "clay": "terracotta",
+    "ember": "charcoal"
+  },
+  "ops": [
+    {"op": "box", "from": [0, 0, 0], "to": [28, 2, 28], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [4, 2, 4], "to": [24, 4, 24], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [8, 4, 8], "to": [20, 6, 20], "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [14, 6, 14], "radius": 5, "height": 6, "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [14, 12, 14], "radius": 6, "height": 1, "mat": "stucco", "part": "stone"},
+    {"op": "box", "from": [12, 8, 8], "to": [16, 11, 10], "mat": "carved", "part": "stone"},
+    {"op": "cylinder", "base": [14, 13, 14], "radius": 8, "height": 4, "mat": "clay", "part": "stone"},
+    {"op": "cylinder", "base": [14, 17, 14], "radius": 8, "height": 1, "mat": "stucco", "part": "stone"},
+    {"op": "box", "from": [13, 14, 13], "to": [15, 15, 15], "mat": "air", "part": "floor"},
+    {"op": "cylinder", "base": [14, 14, 14], "radius": 6, "height": 4, "mat": "air", "part": "floor"},
+    {"op": "cylinder", "base": [14, 14, 14], "radius": 5, "height": 1, "mat": "ember", "part": "stone"},
+    {"op": "box", "from": [5, 15, 13], "to": [7, 17, 15], "mat": "clay", "part": "stone"},
+    {"op": "box", "from": [21, 15, 13], "to": [23, 17, 15], "mat": "clay", "part": "stone"},
+    {"op": "box", "from": [13, 15, 5], "to": [15, 17, 7], "mat": "clay", "part": "stone"},
+    {"op": "box", "from": [13, 15, 21], "to": [15, 17, 23], "mat": "clay", "part": "stone"}
+  ]
+}

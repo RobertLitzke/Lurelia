@@ -1,0 +1,10 @@
+{
+  "name": "coral",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Coral and reef rock, barnacle and sponge.",
+  "hardness": 2.0,
+  "weathering": 0.3,
+  "materials": ["whip_orange", "whip_violet"],
+  "match": ["coral", "reef", "barnacle", "sponge"]
+}

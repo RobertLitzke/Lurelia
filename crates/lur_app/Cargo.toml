@@ -1,0 +1,16 @@
+[package]
+name = "lur_app"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "What a small game on these crates runs in: a window, input, a fixed-step clock, buttons, headless runs and a frame-rate meter."
+
+[dependencies]
+lur_base = { workspace = true }
+lur_render = { workspace = true }
+lur_scene = { workspace = true }
+lur_ui = { workspace = true }
+wgpu = { workspace = true }
+winit = { workspace = true }
+glam = { workspace = true }
+serde_json = { workspace = true }

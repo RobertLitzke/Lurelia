@@ -1,0 +1,16 @@
+{
+  "name": "water_hyacinth",
+  "version": 2,
+  "introduced_by": "jabiru",
+  "notes": "Water hyacinth (aguape): floating mats of glossy rosettes, round leaves on swollen stalks standing a hand or two out of still water, with now and then a lilac flower spike. Sprites only (its material's \"floating rosette\" rule), so a boat slides through.",
+  "form": "herb",
+  "height": [0.2, 0.45],
+  "trunk_radius": [0.0, 0.0],
+  "crown_radius": [1.0, 1.8],
+  "bark": "water_hyacinth",
+  "leaf": "water_hyacinth",
+  "max_slope": 0.35,
+  "flower": "hyacinth_flower",
+  "standing_water": [0.35, 3.0],
+  "site": {"wet": [0.8, 1.0]}
+}

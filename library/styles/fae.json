@@ -1,0 +1,70 @@
+{
+  "name": "fae",
+  "title": "Fae wood",
+  "personality": "A wood has taken back what was built, and it is not friendly.",
+  "notes": "Grown over an arena: cedar and mossed stone, moss and leaf litter, ivy, ferns and a luminous mire. Porch (porch_fae.py) and the fae imported arenas wear it. Nothing here is new art: every material but the mire was already in the library.",
+  "look": "hemlow",
+  "biome": "fae_deck",
+  "arena": {
+    "notes": "A wood has taken the arena: cedar and mossed stone, deep moss and leaf litter underfoot, ivy up the walls, leaves overhead, and a sour luminous mire where the slag was.",
+    "remap": {
+      "works_panel": "shingle_brown",
+      "works_panel_pale": "desert_planks",
+      "panel_grey": "temple_wood",
+      "panel_dark": "shingle_brown",
+      "trim_dark": "temple_wood",
+      "concrete": "mossy_stone",
+      "granite": "mossy_stone",
+      "basalt": "mossy_stone",
+      "slate": "mossy_stone",
+      "bridge_steel": "temple_wood",
+      "works_beam": "temple_wood",
+      "works_grate": "stick_wood",
+      "corrugated_tin": "mossy_stone",
+      "rust_iron": "log_moss",
+      "deck_floor": "forest_floor",
+      "stone_tiles": "fae_cobbles",
+      "pavement": "fae_cobbles",
+      "packed_dirt": "path_dirt",
+      "wash_sand": "path_dirt",
+      "window_glass": "window_glass",
+      "works_lamp": "lantern_film",
+      "slag_pool": "fae_mire"
+    },
+    "keep": ["window_glass", "lantern_film", "fae_mire", "river_water", "sea_water"],
+    "floor": [["deck_moss", 0.62, 16], ["forest_floor", 0.5, 11]],
+    "floor_sky": false,
+    "wall": [["karst_moss", 0.05, 22]],
+    "wall_base": {
+      "timber": [["log_moss", 0.5, 10], ["karst_moss", 0.14, 6]],
+      "stone": [["fae_cobbles", 0.55, 10], ["karst_moss", 0.16, 6]]
+    },
+    "wall_base_m": 9,
+    "roof": {"timber": [["log_moss", 0.45, 16]], "stone": [["karst_moss", 0.5, 16]]},
+    "roof_high": {
+      "timber": [["ivy_leaves", 0.45, 14], ["log_moss", 0.3, 10]],
+      "stone": [["ivy_leaves", 0.45, 14], ["karst_moss", 0.3, 10]]
+    },
+    "roof_min": 14,
+    "hang": [["vine_leaves", 0.03, 1, 2]],
+    "hang_min": 14,
+    "herbs": [["fern", 0.013], ["glassbloom", 0.004]],
+    "lamp_colour": [176, 255, 204],
+    "lamp_mix": 0.15,
+    "lamp_scale": 1.0,
+    "look_knobs": {"shade_ramp": 0.45, "ramp_reach": 140.0, "haze_density": 1.1, "saturation": 1.06},
+    "look_ramp0": [0.78, 1.0, 0.84],
+    "world": {},
+    "why": {
+      "remap": "The industrial sets read as what a wood would leave standing. Planks rather than grain: a plank pattern draws its own lines, where grain over a whole wall reads as brown mottling. Walls and ceilings are all wood, dark and pale, and stone is kept for what stands on the ground (plinths, bases, floors), so looking up shows boards and beams instead of more brick. The window and the slag pit carry gameplay (you see through one and die in the other), so each keeps a material that says so.",
+      "floor": "Few materials in big patches. Three covers on one face at a blotch a metre across is a patchwork; a wood taking a building is one surface with growth over it, so each face is the remapped base plus one thing growing on it, in patches four or five metres across.",
+      "wall_base": "Moss, not leaves: a material whose name holds LEAVES grows leaf cards two or three metres across, which is a curtain on a wall you run past. Moss climbs from the floor and out of the corners, so most growth is in the couple of metres above a floor. Cobbles with moss in the joints rather than a coat of moss: the joints keep the lines of the wall going, and blotched moss over a whole face is a grey-green smear that reads as paint.",
+      "roof_high": "Leaf cards only under ceilings with roof_min voxels of air below them: under a high hall they are a canopy, under a low gallery a curtain.",
+      "hang": "One voxel, or two. A column of hanging material reads as a green pipe; one voxel with the vine's leaf cards round it reads as a clump of vine.",
+      "look_knobs": "Hemlow is written for a meadow at dusk: the near end of its ramp is emerald and shade_ramp pulls it into everything in shadow. Indoors everything is in shadow, so the arena came out one shade of green. These soften it for a roofed map and shorten the ramp from 260 m to the length of a hall."
+    }
+  },
+  "creatures": [],
+  "structures": [],
+  "events": []
+}

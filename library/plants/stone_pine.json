@@ -1,0 +1,16 @@
+{
+  "name": "stone_pine",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Stone pine (arolla): a dense dark blue-green conifer of the treeline, slow and very long-lived.",
+  "form": "conifer",
+  "height": [9, 15],
+  "trunk_radius": [0.3, 0.42],
+  "crown_radius": [2.2, 3.0],
+  "bark": "stone_pine_bark",
+  "leaf": "stone_pine_needles",
+  "max_slope": 1.0,
+  "crown_base": 0.12,
+  "taper": 0.75,
+  "site": {"exposure": [0.2, 1.0]}
+}

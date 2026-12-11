@@ -1,7 +1,7 @@
 {
   "name": "saltmirror_array",
   "title": "SALTMIRROR ARRAY",
-  "blurb": "A late-summer evening on a salt pan under eleven abandoned radio dishes: a pad-chained straight down the array, a fallen dish ridden as a 45-degree bowl, a slalom round the cactus knolls, a climb through the fynbos to the old shoreline, and the brine flat home.",
+  "blurb": "A late-summer night on a salt pan under the array's radio dishes, one still working: a pad-chained straight down the array between their pedestals, a fallen dish ridden round its wall over a brine sinkhole, a slalom round the cactus knolls, a climb through the fynbos to the old shoreline, and the brine flat home.",
   "size_m": 1024.0,
   "height_m": 96,
   "sea_level_m": 4,
@@ -23,7 +23,7 @@
   "vehicles": [
     "kart"
   ],
-  "start_hour": 18.0,
+  "start_hour": 22.0,
   "rock": [
     [
       "quartzite",
@@ -58,7 +58,8 @@
     "heat": 1.3,
     "clouds": 0.5,
     "rain": 0.2,
-    "storm": 0.6
+    "storm": 0.6,
+    "thunder": 0.15
   },
   "start_weather": "sun",
   "weathering": 0.3,

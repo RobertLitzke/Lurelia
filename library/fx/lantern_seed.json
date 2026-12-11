@@ -1,0 +1,22 @@
+{
+  "name": "lantern_seed",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "A lantern seed: a warm glowing mote let go by the arolla elders on still evenings, rising slowly and drifting up the valley toward the ice (the world's lure_bearing) whatever the wind.",
+  "shape": "puff",
+  "count": [1, 2],
+  "speed": [0.05, 0.2],
+  "cone_deg": 35,
+  "life": [30.0, 45.0],
+  "size": [0.14, 0.14],
+  "size_jitter": 0.3,
+  "gravity": -0.01,
+  "drag": 0.5,
+  "wind": 0.25,
+  "flutter": 0.12,
+  "color": [255, 170, 70],
+  "alpha": 0.95,
+  "glow": 5.0,
+  "near_fade": 0.6,
+  "lure": 0.8
+}

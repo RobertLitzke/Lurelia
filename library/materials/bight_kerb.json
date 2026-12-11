@@ -1,0 +1,9 @@
+{
+  "name": "bight_kerb",
+  "version": 1,
+  "introduced_by": "bonebight_bay",
+  "notes": "Racing kerb for Bonebight, banded bone ivory and the red of new-split cedar, so the road's edge reads against the pale grit, the dune sand and the grey timber.",
+  "like": "track_kerb",
+  "surface": "hardpack",
+  "texture": {"base": [150, 62, 42], "alt": [222, 214, 194], "calm": {"base": [146, 66, 48], "alt": [216, 208, 190]}}
+}

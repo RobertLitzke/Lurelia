@@ -1,0 +1,18 @@
+{
+  "name": "sarsen_standing",
+  "version": 1,
+  "introduced_by": "peregrine",
+  "notes": "A sarsen set up on end: a rough slab of grey sandstone 4.3 m out of the ground, 2.3 m across and 1.4 m thick, wider at the foot, its top rounded and a little off centre, spotted with lichen. Broad faces along local Z. Any facing.",
+  "size": [10, 20, 7],
+  "anchor": [5, 2, 3],
+  "level": false,
+  "decays": false,
+  "tags": ["natural", "monument"],
+  "slots": {"rock": "lichened_stone"},
+  "ops": [
+    {"op": "ellipsoid", "centre": [5, 9, 3.5], "radius": [4.2, 9, 2.6], "mat": "rock", "part": "stone"},
+    {"op": "ellipsoid", "centre": [4.6, 14, 3.4], "radius": [3.4, 5.5, 2.3], "mat": "rock", "part": "stone"},
+    {"op": "ellipsoid", "centre": [5.4, 4, 3.6], "radius": [4.6, 4.5, 2.9], "mat": "rock", "part": "stone"},
+    {"op": "ellipsoid", "centre": [4.3, 17, 3.3], "radius": [2.6, 2.6, 2.0], "mat": "rock", "part": "stone"}
+  ]
+}

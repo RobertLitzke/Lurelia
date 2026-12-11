@@ -1,0 +1,10 @@
+{
+  "name": "race_mended",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "The player used the mending dash: a little green and a lift.",
+  "color": [100, 255, 130],
+  "say": {"size": 1.4, "hold_s": 0.8, "style": "race_go"},
+  "tint": {"alpha": 0.1, "secs": 0.4},
+  "sound": {"chime": "up", "gain": 0.35, "pitch": 1.3}
+}

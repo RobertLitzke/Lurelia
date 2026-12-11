@@ -1,0 +1,29 @@
+{
+  "name": "jk_mountain_spruce",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Dark spruce and fir woods on the wetter mountain slopes, in tongues up the gullies to the crests: the dark patches in a bright alpine meadow, snow-laden in winter, blaeberry under them.",
+  "habitat": "conifer_forest",
+  "priority": 7,
+  "rules": {"elev": [120, 232], "moist": [0.55, 1.0], "slope": [0.25, 0.85]},
+  "surface": "pine_duff",
+  "subsurface": "dirt",
+  "soil": 0.3,
+  "map_color": [40, 72, 50],
+  "plants": [
+    {"plant": "fir", "density": 0.026, "placement": {"verb": "clustered", "params": {"size": 24}}},
+    {"plant": "sitka_spruce", "density": 0.006, "placement": {"verb": "clustered", "params": {"size": 16}}},
+    {"plant": "sapling_fir", "density": 0.012, "placement": {"verb": "clustered", "params": {"size": 10}}},
+    {"plant": "stone_pine", "density": 0.002},
+    {"plant": "lowbush_blueberry", "density": 0.15},
+    {"plant": "beard_lichen", "density": 0.5},
+    {"plant": "rock_lichen", "density": 0.04},
+    {"plant": "juniper", "density": 0.004, "placement": {"verb": "clustered", "params": {"size": 6}}}
+  ],
+  "creatures": [
+    {"creature": "wolf", "count": 2.0},
+    {"creature": "bear", "count": 0.6},
+    {"creature": "ice_elk", "count": 2.2},
+    {"creature": "stoat", "count": 2}
+  ]
+}

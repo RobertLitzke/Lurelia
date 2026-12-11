@@ -1,0 +1,9 @@
+{
+  "name": "race_damage",
+  "version": 1,
+  "introduced_by": "kart_race",
+  "notes": "The player's hit took hull off a rival: the hit confirm. A tick and a small ring in the rival's colour, fuller the bigger the hit; its number is drawn by the juice layer.",
+  "mark": {"size": 46, "secs": 0.3},
+  "sound": {"chime": "snick", "gain": 0.55, "pitch": 1.1},
+  "rumble": 0.12
+}

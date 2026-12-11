@@ -5,6 +5,7 @@
   "notes": "Grey stone underfoot speckled with yellow-green lichen. Renamed from lichen_rock, which was too easily taken for rock_lichen, the passable crust.",
   "was": ["lichen_rock"],
   "smooth": true,
+  "scatter": [{"sprite": "lichen", "share": 0.15}],
   "texture": {
     "pattern": "speckle",
     "base": [124, 124, 120],

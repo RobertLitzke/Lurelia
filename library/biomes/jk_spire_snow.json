@@ -1,0 +1,14 @@
+{
+  "name": "jk_spire_snow",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Snow lying all year in the hollows and gullies between the spires: jk_snowfield's snow on the spires' gentler ground, the conglomerate showing through.",
+  "like": "jk_snowfield",
+  "priority": 8,
+  "rules": {"region": "jk_spires", "elev": [232, 600], "slope": [0, 0.6]},
+  "rock": "montserrat_conglomerate",
+  "map_color": [226, 226, 230],
+  "sound": {"wind": 1.3},
+  "add": {"creatures": [{"creature": "ptarmigan", "count": 4}, {"creature": "snowfinch", "count": 6}]},
+  "drop": {"creatures": ["rime_hare"]}
+}

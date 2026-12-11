@@ -4,6 +4,7 @@
   "introduced_by": "lowmouth",
   "notes": "Soft grey-brown delta mud: the bed of the open water and the mudflats, smooth and wet.",
   "smooth": true,
+  "scatter": [{"sprite": "rushes", "share": 0.05, "shore": 0.5}, {"sprite": "twigs", "share": 0.02}],
   "texture": {
     "pattern": "noise",
     "base": [104, 96, 78],

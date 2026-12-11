@@ -1,0 +1,41 @@
+{
+  "name": "keepers_oil_house",
+  "version": 1,
+  "introduced_by": "ribshore",
+  "notes": "A lighthouse oil store, 4.5 x 4 m in brick under a tarred roof, with an open 1 x 2.25 m door on local -Z; inside, an iron storage tank and three drums stand on a flagged floor, with a plank shelf of oil cans along the back wall. It levels the ground.",
+  "size": [20, 20, 18],
+  "anchor": [10, 0, 9],
+  "foundation": 3,
+  "tags": ["ribshore", "lighthouse", "house"],
+  "slots": {
+    "floor": "granite_setts",
+    "brick": "brick_brown",
+    "stone": "lichened_stone",
+    "roof": "roof_tar",
+    "vent": "roof_vent",
+    "iron": "rust_iron",
+    "timber": "timber_frame"
+  },
+  "ops": [
+    {"op": "box", "from": [1, 0, 1], "to": [19, 1, 17], "mat": "floor", "part": "floor"},
+    {"op": "walls", "from": [2, 1, 2], "to": [18, 12, 16], "thick": 2, "mat": "brick", "part": "wall"},
+    {"op": "box", "from": [8, 1, 2], "to": [12, 10, 4], "mat": "air"},
+    {"op": "box", "from": [7, 1, 2], "to": [8, 11, 4], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [12, 1, 2], "to": [13, 11, 4], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [7, 10, 2], "to": [13, 11, 4], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [6, 0, 0], "to": [14, 1, 2], "mat": "stone", "part": "floor"},
+    {"op": "gable", "from": [2, 12, 2], "to": [4, 12, 16], "axis": "x", "rise": 1, "mat": "brick", "part": "wall"},
+    {"op": "gable", "from": [16, 12, 2], "to": [18, 12, 16], "axis": "x", "rise": 1, "mat": "brick", "part": "wall"},
+    {"op": "gable", "from": [1, 12, 1], "to": [19, 12, 17], "axis": "x", "rise": 1, "mat": "roof", "part": "roof"},
+    {"op": "box", "from": [9, 19, 6], "to": [11, 20, 12], "mat": "vent", "part": "roof"},
+    {"op": "cylinder", "base": [13, 1, 10], "radius": 3, "height": 6, "mat": "iron", "part": "metal"},
+    {"op": "cylinder", "base": [13, 7, 10], "radius": 2, "height": 1, "mat": "iron", "part": "metal"},
+    {"op": "cylinder", "base": [5, 1, 6], "radius": 1.5, "height": 3, "mat": "iron", "part": "metal"},
+    {"op": "cylinder", "base": [5, 1, 10], "radius": 1.5, "height": 3, "mat": "iron", "part": "metal"},
+    {"op": "cylinder", "base": [8, 1, 13], "radius": 1.5, "height": 3, "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [4, 1, 13], "to": [7, 2, 15], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [4, 5, 14], "to": [17, 6, 15], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [4, 6, 14], "to": [6, 8, 15], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [10, 6, 14], "to": [13, 8, 15], "mat": "iron", "part": "metal"}
+  ]
+}

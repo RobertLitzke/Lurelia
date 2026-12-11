@@ -1,0 +1,23 @@
+{
+  "name": "yule_sheaf_pole",
+  "version": 1,
+  "introduced_by": "kaldvik",
+  "notes": "A Yule sheaf pole for the birds: a 0.5 m post 4.5 m high in a ring of fieldstone, with a crossbar and three oat sheaves tied with red ribbon. Carves nothing.",
+  "size": [8, 20, 8],
+  "anchor": [4, 0, 4],
+  "foundation": 2,
+  "tags": ["kaldvik", "market"],
+  "slots": {"stone": "fieldstone", "timber": "oak_post", "straw": "straw_bound", "ribbon": "ribbon_red"},
+  "ops": [
+    {"op": "box", "from": [2, 0, 2], "to": [6, 1, 6], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [3, 1, 3], "to": [5, 2, 5], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [3, 2, 3], "to": [5, 18, 5], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [0, 12, 3], "to": [8, 13, 5], "mat": "timber", "part": "timber"},
+    {"op": "ellipsoid", "centre": [4, 16, 4], "radius": [2.8, 3.4, 2.8], "mat": "straw", "part": "cloth"},
+    {"op": "ellipsoid", "centre": [1, 10.5, 4], "radius": [1.5, 2.2, 1.5], "mat": "straw", "part": "cloth"},
+    {"op": "ellipsoid", "centre": [7, 10.5, 4], "radius": [1.5, 2.2, 1.5], "mat": "straw", "part": "cloth"},
+    {"op": "cylinder", "base": [4, 12.5, 4], "radius": 2.2, "height": 1, "mat": "ribbon", "part": "cloth"},
+    {"op": "box", "from": [0, 13, 4], "to": [1, 14, 5], "mat": "ribbon", "part": "cloth"},
+    {"op": "box", "from": [7, 13, 4], "to": [8, 14, 5], "mat": "ribbon", "part": "cloth"}
+  ]
+}

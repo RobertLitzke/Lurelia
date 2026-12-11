@@ -1,7 +1,7 @@
 # Juice
 
 Announcements, effects and feedback over the games, which the player can turn off without
-changing how anything plays. The code is `src/juice/`, and what each effect looks like is
+changing how anything plays. The code is `crates/lur_modes/src/juice/`, and what each effect looks like is
 `library/juice/`.
 
 ## Turning it on and off
@@ -30,7 +30,7 @@ The sounds and the crash rumble the games make themselves are outside these.
 Activity::moments (one-off)     Ride::feel + Activity::feel (continuous)
               |                         |
               v                         v
-        a Director for each way of playing (src/juice/race.rs, arena.rs, zombies.rs)
+        a Director for each way of playing (crates/lur_modes/src/juice/race.rs, arena.rs, zombies.rs)
                           |  Play: recipe, amount, colour, place, words
                           v
    Juice + library/juice/*.json -> words, HUD, camera, post, sound, rumble
@@ -58,8 +58,14 @@ who killed the player last, the lead). The match's rules write to it and never r
   own thud, sparks and drawn hop always play. A smaller slam is only a kick and a thud
   (`race_thump`). For a big one, juice adds a deep drop with everything else turned down round it, the view
   punching in, a ring, words and full rumble. Sending an animal flying is a smaller one.
-- **The arena** is crisp. Kills go up with up to two medals, and each kill of a streak sounds
-  higher. The lead, match point, the last minute, flags and the result are banners.
+  Crossing the line within 0.3 s of a rival, ahead or behind, is a photo finish
+  (`race_photo_finish`): a white flash, the world all but stopped for 1.3 s, and the margin
+  under PHOTO FINISH. The gold burst and glitter off a finished kart are the race's own
+  (`finish_burst`, `finish_trail` in `library/fx/`), not juice.
+- **The arena** is crisp. Kills go up with up to two medals (docs/SHOOTER.md, "The dead"), and
+  each kill of a streak sounds higher. The map's name over the opening shot, FIGHT, the lead,
+  match point, the last minute, flags and the result are banners, and a bot on a run is a
+  callout.
 - **The zombie round** keeps quiet so that hordes land. An ordinary kill is only felt. Danger
   (how many are after the player, and how near) darkens the edges quickly and lifts slowly, with
   a heartbeat. Being held closes the view in and pulls it about. A refuge is warmer and quieter.
@@ -77,7 +83,7 @@ gradient, an outline, a thick shadow, how the letters come in (`slam`, `sweep`, 
 `shake`), a shine that runs across, or the rainbow. The race uses Racing Sans One, the arena
 Russo One and the zombie round Creepster (all OFL, `library/fonts/`). A director's colour, such
 as a rival's, replaces the gradient. The words never take the recipe's `color`, which is for
-the edges and rings and may be nearly black. `src/juice/lettering.rs` works out each letter and
+the edges and rings and may be nearly black. `crates/lur_modes/src/juice/lettering.rs` works out each letter and
 `Hud::fancy` draws it. The race's countdown, place and drift marks and the damage numbers are
 lettered too (`Pops::words`). With announcements off, all of it is plain type again.
 
@@ -88,7 +94,9 @@ A new face goes in `library/fonts/` with its licence, then in `bake_atlas.py` an
 With it on, the last kill or capture of a match slows the world for about a second and a half.
 A match normally stops dead when it is won. This lets it run on (`Game::held_still`) with its
 board waiting, after the result is already settled. The zombie round slows as it ends. A race
-never does, since the rivals are still racing. Only the clock changes (`Juice::pass`): every
+only slows for a recipe whose `slow` says `"race": true`, which today is the photo finish: it
+slows every kart alike, so nobody gains, and it plays whether or not slow motion is switched on
+(it is off with motion turned to nothing). Only the clock changes (`Juice::pass`): every
 step is as long as ever.
 
 ## Rules
@@ -100,7 +108,7 @@ step is as long as ever.
    (`feats::Pointer`), and a horde's howl. The arcs stay inside the lines of words.
 2. **Nothing changes the game.** `Juice` is handed moments, feel and a camera to move, and
    never the game, the world or their random numbers. Pushes, boosts and recoil stay in the
-   game; dust, drift smoke and bursts are part of the world and stay in `src/fx`.
+   game; dust, drift smoke and bursts are part of the world and stay in `crates/lur_play/src/fx`.
 3. **The aim stays true.** Shots go where the player looks, not where the camera does, so
    on foot the view is rolled, dropped or widened but never turned. What is in
    the hands is placed from the player's eye, so it is drawn apart (`held_instances`) and
@@ -120,7 +128,7 @@ that waits longer than `expire_s` is dropped.
 ## Adding to it
 
 - **A new look:** edit the recipe, or its lettering style. All its parts are optional and described in
-  `src/juice/recipe.rs`.
+  `crates/lur_world/src/defs/recipe.rs`.
 - **A new effect for something already reported:** a recipe, and a line in the director. A
   test checks that every recipe named exists and every recipe is used.
 - **Something new to report:** a `Moment`, pushed where it happens, and the director's line

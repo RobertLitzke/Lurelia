@@ -4,6 +4,7 @@
   "introduced_by": "glassfall",
   "id": 28,
   "smooth": true,
+  "scatter": [{"sprite": "cobbles", "share": 0.3}, {"sprite": "pebbles", "share": 0.2}],
   "texture": {
     "pattern": "cracks",
     "base": [118, 112, 104],

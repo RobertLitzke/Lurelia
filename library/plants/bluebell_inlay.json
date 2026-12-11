@@ -1,0 +1,17 @@
+{
+  "name": "bluebell_inlay",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Jokulgil's bluebell, inlaid flush in the ground instead of standing in voxels. A crust plant inlaid flush in the ground: a patch of the top voxel, no height. Its density is patches a square metre.",
+  "form": "crust",
+  "height": [0.0, 0.0],
+  "trunk_radius": [0.0, 0.0],
+  "crown_radius": [0.2, 0.45],
+  "bark": "bluebells",
+  "leaf": "bluebells",
+  "max_slope": 0.9,
+  "site": {"wet": [0.25, 0.85], "soil": [0.4, 1.0], "shade": [0.15, 1.0]},
+  "crust": "patch",
+  "hosts": ["ground"],
+  "shaded": false
+}

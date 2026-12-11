@@ -107,6 +107,12 @@
           "format": "float",
           "type": "number"
         },
+        "climbs": {
+          "default": 0.0,
+          "description": "Walkers: picks its way up and across steep rock the way an ibex\ndoes, and makes for it when it wanders or runs. The steepest ground\nit will walk, as rise over run: 2 is about 63 degrees, 4 about 76.\n0 (the default) is an ordinary walker, held to a half-metre step.",
+          "format": "float",
+          "type": "number"
+        },
         "depth": {
           "default": null,
           "description": "Swimmers: the band of depth below the surface it keeps to, metres.",
@@ -172,6 +178,12 @@
         "fly_height": {
           "default": 0.0,
           "description": "Flying height above the ground or sea, metres (circle, flutter, flock, soar).",
+          "format": "float",
+          "type": "number"
+        },
+        "ground": {
+          "default": 0.0,
+          "description": "`canopy` and `scamper`: the share of its waking hours spent down on\nthe ground, foraging round the foot of its tree (0 to 1; 0 comes down\nonly to drink). Langurs about 0.4, squirrels about 0.6.",
           "format": "float",
           "type": "number"
         },
@@ -256,6 +268,17 @@
             "number",
             "null"
           ]
+        },
+        "settle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SettleDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`flutter` only: now and then comes down off its circle and rests with\nits wings shut (butterflies; creatures/circle.rs). Unset, it never lands."
         },
         "shallows": {
           "default": null,
@@ -479,7 +502,7 @@
         },
         "at": {
           "default": null,
-          "description": "With a display: \"start\" (the default) or \"jaw\".",
+          "description": "With a display: \"start\" (the default), \"jaw\" or \"cue\".",
           "type": [
             "string",
             "null"
@@ -516,7 +539,7 @@
           ]
         },
         "cry": {
-          "description": "Which cry: one of sound::call::CRIES by name (\"howl\", \"song\").",
+          "description": "Which cry: one of noises::cry::CRIES by name (\"howl\", \"song\").",
           "type": "string"
         },
         "every_s": {
@@ -542,7 +565,7 @@
           ]
         },
         "on": {
-          "description": "What sets it off: \"idle\" (now and then while it goes about its day),\n\"flee\" (as it bolts), \"chase\" (as it starts after prey), \"takeoff\"\n(a perched bird flying up), \"warn\" (a snake that `warns` holding its\nground, again as each call ends), or \"display:KIND\" (as one of its\ndisplays starts, or with `at: \"jaw\"` each time the display opens its\njaw).",
+          "description": "What sets it off: \"idle\" (now and then while it goes about its day),\n\"flee\" (as it bolts), \"chase\" (as it starts after prey), \"takeoff\"\n(a perched bird flying up), \"warn\" (a snake that `warns` holding its\nground, again as each call ends), or \"display:KIND\" (as one of its\ndisplays starts, with `at: \"jaw\"` each time the display opens its\njaw, or with `at: \"cue\"` at each sound moment it marks).",
           "type": "string"
         },
         "rain": {
@@ -1507,7 +1530,7 @@
       "description": "What a morph puts in one of an entry's colour slots: another material by\nname (a plant's leaf, where the material already exists), or the range of\ncolour the slot is drawn in, as two ends in sRGB bytes with an optional\nfourth emissive value. One colour is a range with both ends the same."
     },
     "PartRef": {
-      "description": "What the voxels are for. In a structure, how they decay with age: `roof`,\n`cloth` and `glass` fail in whole sections; `floor` never decays; every\nother part (`timber`, `frame`, `wall`, `stone`, `metal`, any other name,\nor none) crumbles from the top of each column at the same rate\n(`gen::crumbled`). `stone` and `wall` grow moss.\nIn a creature, the body part the voxels move with (`head`, `tail`, ...).",
+      "description": "What the voxels are for. In a structure, how they decay with age: `roof`,\n`cloth` and `glass` fail in whole sections; `floor` never decays; every\nother part (`timber`, `frame`, `wall`, `stone`, `metal`, any other name,\nor none) crumbles from the top of each column at its material's own rate\nin a `ruin_climate` world (its substance's `weathering`,\n`library/substances/`: timber 1, brick under half, granite an eighth),\nat timber's elsewhere (`gen::crumbled`), slowed by the entry's\n`weathering`; on a `massive`\nentry `stone` loses its facing in patches instead. `stone` and `wall`\ngrow moss.\nIn a creature, the body part the voxels move with (`head`, `tail`, ...).",
       "type": "string"
     },
     "Plan": {
@@ -1560,6 +1583,24 @@
           },
           "type": "array"
         },
+        "fly_neck": {
+          "default": null,
+          "description": "How far a bird's neck bones lean forward in flight, radians, so a\nlong neck drawn upright stretches out ahead; the head turns back by\nthe same. Only bones with the `neck` role move. Left out, the neck\nflies as drawn.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fly_tip": {
+          "default": null,
+          "description": "How far a bird drawn in its perched stance tips its body forward in\nflight, radians, so it flies level; the head turns back up by the\nsame so the bill still points ahead. Left out, it flies as drawn.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "plan": {
           "anyOf": [
             {
@@ -1601,6 +1642,68 @@
         "ear"
       ],
       "type": "string"
+    },
+    "SettleDef": {
+      "additionalProperties": false,
+      "description": "Where and how a `flutter` creature comes down to rest (`Behaviour::settle`).",
+      "properties": {
+        "fly": {
+          "default": [
+            8.0,
+            25.0
+          ],
+          "description": "Seconds on the wing between rests, least and most.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "on": {
+          "default": [
+            "flower",
+            "leaf"
+          ],
+          "description": "What it lands on, any of `SETTLE_ON`: \"flower\" (a plant that affords\n`nectar` or has a `flower` material, or meadow wildflowers), \"leaf\"\n(the top of a shrub or tree), \"ground\" (bare or grassy ground) and\n\"puddle\" (wet sand or mud at the water's edge).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "opens": {
+          "default": 2.0,
+          "description": "Slow opens of the wings a minute while it rests; 0 keeps them shut.",
+          "format": "float",
+          "type": "number"
+        },
+        "rest": {
+          "default": [
+            6.0,
+            30.0
+          ],
+          "description": "Seconds at rest, least and most.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "shade": {
+          "default": false,
+          "description": "Keeps to shade: lands only under trees, never on the tops of them.",
+          "type": "boolean"
+        },
+        "sleeps": {
+          "default": false,
+          "description": "Rests through the hours it does not keep (`active`) instead of\nleaving, and flies only in its own (an owl butterfly by day).",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
     },
     "Vary": {
       "description": "Spreads, each a fraction either side of the species' own value.",
@@ -1685,10 +1788,15 @@
   "properties": {
     "ages": {
       "$ref": "#/$defs/Ages",
-      "description": "Which ages turn up (src/creatures/age.rs); defaults from `height`."
+      "description": "Which ages turn up (creatures/age.rs); defaults from `height`."
     },
     "behaviour": {
       "$ref": "#/$defs/Behaviour"
+    },
+    "blocky": {
+      "default": false,
+      "description": "Drawn in its voxels at every distance, in smooth and voxel creature\nmodes alike, never baked into a smooth surface: for a body of crisp\nboxes (a robot) that the smoothing turns soft and puffy.",
+      "type": "boolean"
     },
     "colors": {
       "additionalProperties": {
@@ -1744,14 +1852,14 @@
           "type": "null"
         }
       ],
-      "description": "How it moves once it is in the water, for a species that crosses\nbetween the two: an alligator on the bank and awash among the knees, a\nseal hauled out and at sea. The engine builds a second form of the\nspecies from this (`worldload::creatures`), so one entry and one name\ncovers both and a biome lists it once. Merged key by key over\n`behaviour`, so it need only give what differs."
+      "description": "How it moves once it is in the water, for a species that crosses\nbetween the two: an alligator on the bank and awash among the knees, a\nseal hauled out and at sea. The engine builds a second form of the\nspecies from this (`worldmodels::creatures`), so one entry and one name\ncovers both and a biome lists it once. Merged key by key over\n`behaviour`, so it need only give what differs."
     },
     "introduced_by": {
       "default": "",
       "type": "string"
     },
     "like": {
-      "description": "The entry this one is a variant of (src/inherit.rs): it starts from that entry and overrides what it gives.",
+      "description": "The entry this one is a variant of (inherit.rs): it starts from that entry and overrides what it gives.",
       "type": "string"
     },
     "morphs": {
@@ -1805,7 +1913,7 @@
     },
     "vary": {
       "$ref": "#/$defs/Vary",
-      "description": "How much individuals differ (src/variety.rs)."
+      "description": "How much individuals differ (variety.rs)."
     },
     "version": {
       "default": 1,

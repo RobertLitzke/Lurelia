@@ -1,0 +1,32 @@
+{
+  "name": "salt_heaps",
+  "version": 1,
+  "introduced_by": "thornpan",
+  "notes": "Four heaps of raked salt, 3 to 4 m high and 3 to 4 m across, each on a plank drain over a ring of dark brine mud, with a long wooden rake leaned on the largest and a canvas wind screen behind. 16 m long along local X; the screen is on local +Z.",
+  "size": [66, 14, 34],
+  "anchor": [33, 0, 12],
+  "foundation": 1,
+  "level": false,
+  "decays": true,
+  "tags": ["works", "salt"],
+  "slots": {"salt": "salt_crust", "mud": "brine_mud", "plank": "weathered_planks", "rake": "oak_post", "screen": "canvas"},
+  "ops": [
+    {"op": "cylinder", "base": [10, 0, 12], "radius": 10, "height": 1, "mat": "mud", "part": "floor"},
+    {"op": "box", "from": [3, 1, 7], "to": [17, 2, 17], "mat": "plank", "part": "floor"},
+    {"op": "ellipsoid", "centre": [10, 1, 12], "radius": [7, 12, 7], "mat": "salt", "part": "wall"},
+    {"op": "cylinder", "base": [26, 0, 16], "radius": 11, "height": 1, "mat": "mud", "part": "floor"},
+    {"op": "box", "from": [18, 1, 10], "to": [34, 2, 22], "mat": "plank", "part": "floor"},
+    {"op": "ellipsoid", "centre": [26, 1, 16], "radius": [8, 13, 8], "mat": "salt", "part": "wall"},
+    {"op": "cylinder", "base": [43, 0, 12], "radius": 10, "height": 1, "mat": "mud", "part": "floor"},
+    {"op": "box", "from": [36, 1, 7], "to": [50, 2, 17], "mat": "plank", "part": "floor"},
+    {"op": "ellipsoid", "centre": [43, 1, 12], "radius": [7, 11, 7], "mat": "salt", "part": "wall"},
+    {"op": "cylinder", "base": [57, 0, 16], "radius": 9, "height": 1, "mat": "mud", "part": "floor"},
+    {"op": "box", "from": [51, 1, 12], "to": [63, 2, 20], "mat": "plank", "part": "floor"},
+    {"op": "ellipsoid", "centre": [57, 1, 16], "radius": [6, 9, 6], "mat": "salt", "part": "wall"},
+    {"op": "segment", "points": [[30, 2, 22], [33, 13, 27]], "radius": 0.7, "mat": "rake", "part": "timber"},
+    {"op": "box", "from": [28, 1, 21], "to": [33, 2, 23], "mat": "rake", "part": "timber"},
+    {"op": "box", "from": [2, 0, 26], "to": [3, 6, 27], "mat": "rake", "part": "timber"},
+    {"op": "box", "from": [14, 0, 26], "to": [15, 6, 27], "mat": "rake", "part": "timber"},
+    {"op": "box", "from": [2, 2, 26], "to": [15, 5, 27], "mat": "screen", "part": "cloth"}
+  ]
+}

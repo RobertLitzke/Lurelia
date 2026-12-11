@@ -1171,6 +1171,49 @@
    "age": 46
   },
   {
+   "year": 1963,
+   "event": "place",
+   "cause": "THE STATION: the tide gauge on its own short pier by the landing, read every day until 1979",
+   "structure": "tide_gauge_house",
+   "at": {
+    "from": "station_landing",
+    "by": [
+     -14,
+     26
+    ]
+   },
+   "bearing": 90,
+   "age": 46
+  },
+  {
+   "year": 1955,
+   "event": "seat",
+   "cause": "a stretch of the south-east shore of Hake where the navy ran its hydrophone cable into the sea",
+   "name": "cable_landing",
+   "near": [
+    500,
+    1075
+   ],
+   "within": 50,
+   "rule": "shore"
+  },
+  {
+   "year": 1955,
+   "event": "place",
+   "cause": "THE STATION: the cable hut where the hydrophone line comes ashore; the tapes were made here",
+   "structure": "hydrophone_hut",
+   "at": {
+    "from": "cable_landing",
+    "by": [
+     -6,
+     -5
+    ]
+   },
+   "bearing": 130,
+   "age": 46,
+   "poi": "the cable hut"
+  },
+  {
    "year": 2000,
    "event": "area",
    "cause": "Hake Island",
@@ -2028,6 +2071,28 @@
    "bearing": 270
   },
   {
+   "year": 1810,
+   "event": "place",
+   "cause": "THE ORCHARD: the press house where the farms' apples were pressed for cider",
+   "structure": "cider_press_house",
+   "at": [
+    1348,
+    664
+   ],
+   "bearing": 0
+  },
+  {
+   "year": 1745,
+   "event": "place",
+   "cause": "the town pound, where strayed sheep were held at the lane crossing until their owners paid",
+   "structure": "stray_pound",
+   "at": [
+    1192,
+    584
+   ],
+   "bearing": 0
+  },
+  {
    "year": 2000,
    "event": "area",
    "cause": "the farmland",
@@ -2166,6 +2231,68 @@
    "bearing": 30
   },
   {
+   "year": 1852,
+   "event": "place",
+   "cause": "THE MEMORIAL: a granite wall on the waterfront, lettered with the names of the town's drowned whalemen",
+   "structure": "mariners_memorial",
+   "at": [
+    1275,
+    1108
+   ],
+   "bearing": 270,
+   "poi": "the mariners' memorial"
+  },
+  {
+   "year": 1832,
+   "event": "place",
+   "cause": "THE BETHEL: a plain white chapel for sailors, with a pulpit built like a ship's bow",
+   "structure": "seamens_bethel",
+   "at": [
+    1283,
+    992
+   ],
+   "bearing": 90,
+   "poi": "the seamen's bethel"
+  },
+  {
+   "year": 1850,
+   "event": "place",
+   "cause": "THE FLEET: the winch house at the head of the marine railway that hauls the whalers out",
+   "structure": "railway_winch_house",
+   "at": {
+    "from": "railway",
+    "by": [
+     29,
+     12
+    ]
+   },
+   "bearing": 0
+  },
+  {
+   "year": 1845,
+   "event": "place",
+   "cause": "THE SHIPYARD: a whaler on the stocks, planked on one side, that nobody launched",
+   "structure": "ship_on_stocks",
+   "at": [
+    1196,
+    1200
+   ],
+   "bearing": 255,
+   "poi": "the shipyard"
+  },
+  {
+   "year": 1796,
+   "event": "place",
+   "cause": "THE SIGNAL STATION: the watch hut and mast on the hill where the town sighted its ships coming home",
+   "structure": "signal_station",
+   "at": [
+    1300,
+    1215
+   ],
+   "bearing": 250,
+   "poi": "the signal station"
+  },
+  {
    "year": 1952,
    "event": "place",
    "cause": "THE STATION: the seawater tank hall, its roof half gone",
@@ -2190,6 +2317,20 @@
     "by": [
      10,
      -8
+    ]
+   },
+   "bearing": 250
+  },
+  {
+   "year": 1730,
+   "event": "place",
+   "cause": "SHAD LANDING: the lime kiln where clam and oyster shell from the flats was burned for the town's whitewash",
+   "structure": "shell_lime_kiln",
+   "at": {
+    "from": "shad",
+    "by": [
+     52,
+     36
     ]
    },
    "bearing": 250

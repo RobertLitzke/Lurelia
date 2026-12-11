@@ -1,0 +1,15 @@
+{
+  "name": "reed_net",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Woven reed netting, straw-gold and grey, strung between frailejones beside the copper mesh.",
+  "smooth": false,
+  "texture": {
+    "pattern": "grain",
+    "base": [150, 134, 92],
+    "alt": [118, 104, 72],
+    "scale": 2,
+    "contrast": 0.8,
+    "calm": {"base": [150, 136, 96], "alt": [120, 108, 78]}
+  }
+}

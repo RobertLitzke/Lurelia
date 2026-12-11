@@ -1,0 +1,10 @@
+{
+  "name": "turf",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Grass, moss and turf: a mat of roots over soil.",
+  "hardness": 0.8,
+  "weathering": 1.0,
+  "materials": ["frost_grass", "flint_grass", "deck_moss", "karst_moss", "bog_moss", "log_moss"],
+  "match": ["grass", "turf", "lawn", "meadow", "clover", "moss", "sward"]
+}

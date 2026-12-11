@@ -1,0 +1,9 @@
+{
+  "name": "arena_run",
+  "version": 1,
+  "introduced_by": "juice",
+  "notes": "A bot has killed five, ten or more without dying: somebody should stop it.",
+  "color": [255, 120, 80],
+  "say": {"size": 1.6, "hold_s": 1.8, "priority": 2, "expire_s": 2.5, "style": "arena_alert"},
+  "sound": {"chime": "warn", "gain": 0.3}
+}

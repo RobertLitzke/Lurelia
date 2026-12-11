@@ -1,0 +1,16 @@
+{
+  "name": "buriti_frond",
+  "version": 1,
+  "introduced_by": "jabiru",
+  "notes": "Buriti palm fans: stiff glossy mid green segments, a little yellow toward the tips.",
+  "like": "palm_frond",
+  "sprites": "none",
+  "texture": {
+    "pattern": "grain",
+    "base": [88, 124, 58],
+    "alt": [112, 140, 68],
+    "scale": 7,
+    "contrast": 0.8,
+    "calm": {"base": [92, 126, 60], "alt": [114, 142, 70]}
+  }
+}

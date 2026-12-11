@@ -21,341 +21,8 @@
 //! differ in the numbers. Nothing is recorded.
 
 use super::dsp::{pan, Biquad, OnePole, Rng};
-use super::Ground;
-use crate::library::{FireDef, FireKind, SplashLook};
+use crate::noises::{Chime, Ground, Kind, Noise, Pick, Report};
 use glam::Vec3;
-
-/// What a gun sounds like, worked out from what its fire mode does
-/// (`Report::of`), so a new weapon in the library sounds like something the
-/// day it is written.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Report {
-    /// A light hitscan gun: the sidearm.
-    Pistol,
-    /// Hitscan at a cadence too fast to hear one round from the next.
-    Minigun,
-    /// One heavy hitscan round.
-    Sniper,
-    /// A close swing with a burst on the end of it: the digger.
-    Swing,
-    /// A rocket leaving the tube.
-    Rocket,
-    /// A lob: a grenade or a cluster leaving a short barrel.
-    Lob,
-    /// A handful of pellets: the scrap gun, the minigun's flak.
-    Scatter,
-    /// A spinning disc that comes off walls.
-    Disc,
-    /// A glob of sludge.
-    Goo,
-    /// A heavy slug: the bore's thrown spoil.
-    Slug,
-    /// Held beams: a pulse of light, and the bore's cutting head.
-    Pulse,
-    Bore,
-}
-
-impl Report {
-    pub fn of(f: &FireDef) -> Report {
-        let goo = f.goo_r > 0.0 || f.splash.as_ref().is_some_and(|s| s.look == SplashLook::Goo);
-        let splash = f.splash.as_ref().map_or(0.0, |s| s.radius);
-        match f.kind {
-            FireKind::Beam if f.bore_r > 0.0 => Report::Bore,
-            FireKind::Beam => Report::Pulse,
-            FireKind::Hitscan if f.range < 6.0 => Report::Swing,
-            FireKind::Hitscan if f.rpm >= 1000.0 => Report::Minigun,
-            // Buckshot before the heavy round: nine pellets add up to a
-            // rifle's worth and must not sound like one.
-            FireKind::Hitscan if f.pellets > 1 => Report::Scatter,
-            FireKind::Hitscan if f.damage * f.pellets.max(1) as f32 >= 40.0 => Report::Sniper,
-            FireKind::Hitscan => Report::Pistol,
-            FireKind::Shell if goo => Report::Goo,
-            FireKind::Shell if splash >= 4.0 => Report::Rocket,
-            FireKind::Shell if f.bounces >= 2 => Report::Disc,
-            FireKind::Shell if f.pellets > 1 => Report::Scatter,
-            FireKind::Shell if f.gravity >= 8.0 => Report::Lob,
-            FireKind::Shell => Report::Slug,
-        }
-    }
-}
-
-/// A pickup, by what was in it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Pick {
-    Health,
-    Armour,
-    Ammo,
-    Weapon,
-}
-
-/// The juice layer's own sounds (src/juice), by the names its recipes
-/// (`library/juice/`) give them.
-#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
-pub enum Chime {
-    /// A short click with a note in it: something charged a step.
-    Tick,
-    /// Air let go: a boost fired.
-    Boost,
-    /// A crack of air: a slipstream catching.
-    Snap,
-    /// Two notes up, and two down.
-    Up,
-    Down,
-    /// Four notes up: something worth stopping for.
-    Best,
-    /// An engine missing.
-    Sputter,
-    /// A hard, low warning note.
-    Warn,
-    /// A struck glass ring.
-    Ring,
-    /// Something soft and heavy struck.
-    Thud,
-    /// A round turned by a plate, and one that went in clean.
-    Plink,
-    Snick,
-    /// A heartbeat: two low beats.
-    Heart,
-    /// A match won, and one lost.
-    Fanfare,
-    Fall,
-    /// A long low drop.
-    Deep,
-}
-
-/// Something that happened, for the effects bus.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Kind {
-    Shot(Report),
-    /// A beam being held; posted every step it is held, and the voice runs
-    /// until the posts stop (`Noise::key` says whose).
-    Beam(Report),
-    /// A round striking the world, by what it struck.
-    Impact(Ground),
-    /// A rocket in flight: held like a beam for as long as it flies, posted
-    /// from where it is each frame (`Noise::key` says which).
-    Rush,
-    /// Another car's engine (a race's rivals): held while posted, from where
-    /// it is, pitched by its revs.
-    Engine,
-    /// A round passing close by: its line from the muzzle to where it
-    /// stopped (`Noise::at` is the far end). `place` finds where it came
-    /// nearest the ear. `crack` is a supersonic round, which snaps as well.
-    Whizz {
-        from: Vec3,
-        crack: bool,
-    },
-    /// A round whining off something hard.
-    Ricochet,
-    /// A shell coming off a wall.
-    Bounce,
-    /// A burst, by its radius in metres.
-    Burst(f32),
-    /// A burst of sludge.
-    Splat(f32),
-    Sparks,
-    /// The player's round landed: on the body, or in the head.
-    Hit {
-        head: bool,
-    },
-    /// The player killed someone.
-    Kill,
-    /// The player was hurt, by how much of their health (0 to 1).
-    Hurt(f32),
-    /// The player died.
-    Death,
-    /// A bot hit, and a bot down.
-    Clank,
-    /// Two karts slamming together, or a kart into an animal.
-    Slam,
-    Shutdown,
-    Pickup(Pick),
-    /// A bot picked something up, off to one side.
-    Grab,
-    /// The weapon changed, a reload began, a reload ended.
-    Switch,
-    ReloadOut,
-    ReloadIn,
-    Step(Ground),
-    Jump,
-    /// Landing, by how fast the fall was, m/s.
-    Land(f32),
-    /// A jump pad's launch and a teleporter's crossing.
-    Pad,
-    Teleport,
-    /// The player coming back in a match.
-    Respawn,
-    /// A flag taken, lost, returned or brought home: ours (true) or theirs.
-    FlagTaken(bool),
-    FlagDropped,
-    FlagReturned,
-    FlagCaptured(bool),
-    /// Digging and placing by hand.
-    Dig(Ground),
-    Place,
-    /// A race's countdown: a beep for each second, and a higher, longer one
-    /// for GO (true).
-    Beep(bool),
-    /// Across the line with a lap done: a chime, rising further when the
-    /// lap ahead is the last (true).
-    Lap(bool),
-    /// Home: the race finished.
-    Finish,
-    /// A horde setting off somewhere out there: many voices at once. The
-    /// player needs it to know which way one is coming from, so it is not a
-    /// `Chime`.
-    Horde,
-    Chime(Chime),
-    /// An animal's call (sound/call.rs), on the wildlife bus: what kind, the
-    /// caller's size (1 as the kind is made), the seed that makes it this
-    /// call, and the species (an index into `Entities::species`, or
-    /// `u16::MAX` for none) for the debug list. Posting the same key and
-    /// seed again moves the call rather than starting another.
-    Call {
-        cry: super::call::Cry,
-        size: f32,
-        seed: u32,
-        who: u16,
-    },
-}
-
-/// A sound posted by the game. `at` is where it happened, or None for a
-/// sound at the ear (the HUD's tick when a round lands). `gain` is how loud
-/// it is at a couple of metres, 1 being a sidearm round; `key` tells one
-/// held beam from another.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Noise {
-    pub kind: Kind,
-    pub at: Option<Vec3>,
-    pub gain: f32,
-    pub key: u32,
-    /// Pitch against the recipe's, 1 as made: a moving source's Doppler
-    /// shift.
-    pub pitch: f32,
-}
-
-impl Noise {
-    pub fn at(kind: Kind, at: Vec3, gain: f32) -> Noise {
-        Noise {
-            kind,
-            at: Some(at),
-            gain,
-            key: 0,
-            pitch: 1.0,
-        }
-    }
-
-    pub fn ear(kind: Kind, gain: f32) -> Noise {
-        Noise {
-            kind,
-            at: None,
-            gain,
-            key: 0,
-            pitch: 1.0,
-        }
-    }
-
-    /// A round fired from `at` by fire mode `f`.
-    pub fn fire(at: Vec3, f: &FireDef) -> Noise {
-        let r = Report::of(f);
-        Noise::at(Kind::Shot(r), at, loudness(r))
-    }
-
-    /// A beam held at `at` by fighter `by`.
-    pub fn beam(at: Vec3, f: &FireDef, by: usize) -> Noise {
-        let r = Report::of(f);
-        // The bore drones for as long as it is held, so it sits well under
-        // a shot that is over in a moment: 5 dB under the arc gun.
-        let gain = if r == Report::Bore { 0.45 } else { 0.8 };
-        Noise {
-            kind: Kind::Beam(r),
-            at: Some(at),
-            gain,
-            key: by as u32 + 1,
-            pitch: 1.0,
-        }
-    }
-
-    /// A hitscan round from `from` to `to`, for the whizz if it passes
-    /// close to whoever is listening. Only a heavy round (the sniper's) is
-    /// taken to be faster than sound.
-    pub fn past(from: Vec3, to: Vec3, f: &FireDef) -> Noise {
-        if f.kind != FireKind::Hitscan {
-            return Noise::ear(Kind::Whizz { from, crack: false }, 0.0);
-        }
-        let crack = Report::of(f) == Report::Sniper;
-        Noise::at(Kind::Whizz { from, crack }, to, if crack { 1.2 } else { 0.8 })
-    }
-
-    /// A car's engine at `at`, `rpm` 0 (idle) to 1; `key` tells the cars
-    /// apart.
-    pub fn engine(at: Vec3, rpm: f32, key: u32) -> Noise {
-        Noise {
-            kind: Kind::Engine,
-            at: Some(at),
-            gain: 0.7,
-            key: 2000 + key,
-            pitch: 0.6 + 0.9 * rpm.clamp(0.0, 1.0),
-        }
-    }
-
-    /// An animal's call from `at`. `key` is the caller (nonzero), so a call
-    /// posted again as it moves follows it; `boost` raises a marquee call,
-    /// dB.
-    pub fn call(at: Vec3, cry: super::call::Cry, size: f32, seed: u32, who: u16, key: u32, boost: f32) -> Noise {
-        Noise {
-            kind: Kind::Call { cry, size, seed, who },
-            at: Some(at),
-            gain: super::call::gain_of(cry.spl(), boost),
-            key,
-            pitch: 1.0,
-        }
-    }
-
-    /// A rocket at `at` flying at `vel`, heard from `ear`; `key` tells it
-    /// from the other rockets in the air.
-    pub fn rush(at: Vec3, vel: Vec3, ear: Vec3, key: u32) -> Noise {
-        // Coming on, higher; going away, lower: c / (c + speed away).
-        let away = vel.dot((at - ear).normalize_or_zero());
-        let pitch = (343.0 / (343.0 + away)).clamp(0.6, 1.6);
-        Noise {
-            kind: Kind::Rush,
-            at: Some(at),
-            gain: 1.0,
-            key: 1000 + key,
-            pitch,
-        }
-    }
-}
-
-/// How loud a kind is posted by the game, for measuring one alone.
-#[cfg(test)]
-pub fn loudness_of(k: Kind) -> f32 {
-    match k {
-        Kind::Shot(r) => loudness(r),
-        Kind::Burst(r) => 2.0 * (r / 3.0).clamp(0.4, 2.0).sqrt(),
-        Kind::Slam => 1.7,
-        _ => 1.0,
-    }
-}
-
-/// How loud each gun is, relative to the sidearm.
-fn loudness(r: Report) -> f32 {
-    match r {
-        Report::Pistol => 1.0,
-        Report::Minigun => 0.8,
-        Report::Sniper => 1.8,
-        Report::Swing => 0.7,
-        Report::Rocket => 1.4,
-        Report::Lob => 0.8,
-        Report::Scatter => 1.4,
-        Report::Disc => 0.9,
-        Report::Goo => 0.8,
-        Report::Slug => 1.2,
-        Report::Pulse | Report::Bore => 0.8,
-    }
-}
 
 #[derive(Clone, Copy, Debug)]
 enum Src {
@@ -643,6 +310,31 @@ fn recipe(k: Kind) -> Recipe {
             0.6,
             1.8,
         ),
+        // Compressed air let go: a short hiss, a dull thump of the tube, no
+        // crack (the bolt is not a bullet), and the bolt's steel ringing a
+        // falling fifth as it leaves.
+        Shot(Report::Twang) => g(
+            &[
+                pulse(2.2, 1.0),
+                band(2600.0, 1.4, 0.7, 0.05),
+                boom(180.0, 2.0, 0.06),
+                from(tone(660.0, 440.0, 0.12, 0.45, 0.22), Src::Saw),
+                tone(1320.0, 880.0, 0.12, 0.2, 0.15),
+                later(high(5200.0, 0.3, 0.03), 0.004),
+            ],
+            0.5,
+            1.3,
+        ),
+        // A bolt torn out and flying home: a rising whirr that spins up as
+        // it comes.
+        Shot(Report::Reel) => r(
+            &[
+                swept(slow(band(700.0, 3.0, 0.7, 0.25), 0.03), 1800.0, 0.25),
+                from(tone(90.0, 220.0, 0.25, 0.4, 0.25), Src::Square),
+                later(band(3000.0, 2.0, 0.3, 0.05), 0.0),
+            ],
+            0.4,
+        ),
         // Beams are held: their decay is how fast they fall away once let go.
         // The bore's cutting head: a sawtooth drone at 46 Hz, a grinding
         // rumble under it and a little grit. 55 Hz was too thin and 38 Hz
@@ -656,6 +348,19 @@ fn recipe(k: Kind) -> Recipe {
             ],
             0.4,
             1.3,
+        ),
+        // Burning fuel: a dark roar of noise with a breathy rush over it
+        // and a rumble under, nothing tonal, so it reads as fire and not
+        // as a machine.
+        Beam(Report::Flame) | Shot(Report::Flame) => g(
+            &[
+                low(320.0, 2.6, 0.12),
+                band(700.0, 1.2, 1.0, 0.12),
+                band(1800.0, 1.5, 0.35, 0.1),
+                low(110.0, 1.2, 0.15),
+            ],
+            0.35,
+            1.2,
         ),
         Beam(_) | Shot(Report::Pulse) => r(
             &[from(tone(220.0, 220.0, 0.0, 0.45, 0.1), Src::Saw), tone(440.0, 440.0, 0.0, 0.35, 0.1), band(3400.0, 4.0, 0.2, 0.1)],
@@ -689,6 +394,27 @@ fn recipe(k: Kind) -> Recipe {
         // An explosion: a sharp front, a deep boom, a whoomp of air whose
         // lowpass closes from bright to dark, a crunch of debris, and a
         // long rumble rolling back off the land.
+        // Close: the crack of the channel, then the roll coming in off the
+        // length of it. Far: only the roll, long and low.
+        Thunder(d) if d < 700.0 => g(
+            &[
+                crack(900.0, 1.0, 0.025),
+                boom(80.0, 10.0, 0.9),
+                later(slow(low(240.0, 2.4, 1.6), 0.25), 0.1),
+                later(slow(low(140.0, 3.2, 2.3), 0.6), 0.5),
+                later(slow(low(320.0, 1.1, 1.0), 0.15), 1.5),
+            ],
+            1.0,
+            1.2,
+        ),
+        Thunder(_) => r(
+            &[
+                slow(low(170.0, 3.0, 2.0), 0.5),
+                later(slow(low(110.0, 4.0, 2.6), 0.8), 0.6),
+                later(slow(low(210.0, 1.4, 1.2), 0.3), 1.9),
+            ],
+            0.8,
+        ),
         Burst(_) => g(
             &[
                 pulse(6.0, 1.5),
@@ -834,6 +560,40 @@ fn recipe(k: Kind) -> Recipe {
             ],
             0.3,
         ),
+        // A power-up: a low swell and a chord climbing an octave over it,
+        // bigger than anything else on the floor because it is.
+        Pickup(Pick::Power) => r(
+            &[
+                slow(low(110.0, 0.9, 0.5), 0.05),
+                from(tone(262.0, 262.0, 0.0, 0.35, 0.35), Src::Saw),
+                later(from(tone(392.0, 392.0, 0.0, 0.35, 0.3), Src::Saw), 0.08),
+                later(tone(523.0, 523.0, 0.0, 0.4, 0.3), 0.16),
+                later(tone(784.0, 1046.0, 0.0, 0.4, 0.35), 0.24),
+                band(2400.0, 2.0, 0.4, 0.08),
+            ],
+            0.6,
+        ),
+        // A pad coming back: a soft rising shimmer, small for rounds and a
+        // gun, a deeper swell for a power-up, so its return can be heard
+        // and timed from the next room.
+        PadBack(Pick::Power) => r(
+            &[
+                slow(low(140.0, 0.7, 0.6), 0.2),
+                slow(tone(330.0, 660.0, 0.0, 0.35, 0.5), 0.15),
+                later(slow(band(3200.0, 4.0, 0.3, 0.3), 0.1), 0.2),
+            ],
+            0.8,
+        ),
+        PadBack(_) => r(&[slow(tone(880.0, 1320.0, 0.0, 0.25, 0.18), 0.04), slow(band(4200.0, 4.0, 0.25, 0.12), 0.03)], 0.3),
+        PowerLow => r(
+            &[
+                tone(523.0, 523.0, 0.0, 0.35, 0.08),
+                later(tone(523.0, 523.0, 0.0, 0.35, 0.08), 0.16),
+                later(tone(523.0, 523.0, 0.0, 0.35, 0.08), 0.32),
+            ],
+            0.5,
+        ),
+        PowerOut => r(&[from(tone(523.0, 196.0, 0.0, 0.4, 0.45), Src::Saw), slow(low(120.0, 0.5, 0.3), 0.05)], 0.5),
         Grab => r(&[tone(740.0, 740.0, 0.0, 0.4, 0.08), later(tone(990.0, 990.0, 0.0, 0.35, 0.1), 0.05)], 0.3),
         Switch => r(&[band(1800.0, 2.0, 0.8, 0.02), later(band(2600.0, 3.0, 0.7, 0.012), 0.09)], 0.15),
         ReloadOut => r(&[band(2200.0, 3.0, 0.8, 0.015), later(swept(band(900.0, 2.0, 0.5, 0.06), 1500.0, 0.05), 0.03)], 0.15),
@@ -958,6 +718,9 @@ pub fn place(n: &Noise, eye: Vec3, facing: [f32; 2], pitch: f32) -> Option<Shot>
             // quieter than the gun that fired it.
             let near = match n.kind {
                 Kind::Burst(r) => (r * 2.0).max(2.5),
+                // Heard across the whole country: full at a few hundred
+                // metres, a fifth of that at two kilometres.
+                Kind::Thunder(_) => 400.0,
                 Kind::Call { .. } => 2.0,
                 _ => 2.5,
             };
@@ -1053,6 +816,10 @@ pub struct Fx {
 }
 
 pub const VOICES: usize = 40;
+
+/// The `key` a menu's sound carries (`Sound::menu`), so the mixer plays it
+/// on its own voices that a menu never turns down.
+pub const MENU_KEY: u32 = u32::MAX;
 
 impl Fx {
     pub fn new() -> Fx {
@@ -1293,7 +1060,10 @@ mod tests {
         assert_eq!(of("skipjack", false), Report::Disc);
         assert_eq!(of("scrap_gun", false), Report::Scatter);
         assert_eq!(of("arc_gun", false), Report::Pulse);
-        assert_eq!(of("bore", false), Report::Bore);
+        assert_eq!(of("bore", false), Report::Pistol);
+        assert_eq!(of("flamethrower", false), Report::Flame);
         assert_eq!(of("digger", false), Report::Swing);
+        assert_eq!(of("harpoon_gun", false), Report::Twang);
+        assert_eq!(of("harpoon_gun", true), Report::Reel);
     }
 }

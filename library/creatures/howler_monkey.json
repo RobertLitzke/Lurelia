@@ -1,0 +1,196 @@
+{
+  "name": "howler_monkey",
+  "version": 2,
+  "introduced_by": "jabiru",
+  "notes": "Black-and-gold howler (Alouatta caraya), the male form: stocky and heavy, deep chest and pot belly, a big head with a short, deep, forward-jutting dog-like face of bare dark skin, the throat swollen under a thick black beard that makes the jaw huge, long strong limbs with long hands and feet, and a thick prehensile tail curled at the tip with a bare patch on the underside of the curl. Shaggy black coat. Troops live up in the crowns (the canopy movement) and come down only to cross open ground or drink, and a dawn roar carries for kilometres. The female is the golden-buff form (howler_monkey_female, drawn through forms; it spawns as this entry). Built on the monkey, redrawn at 0.025 m a voxel (20 along its 0.5 m height); v2 redraws the shapes.",
+  "voxel": 0.025,
+  "grid": [32, 34, 56],
+  "half_w": 0.14,
+  "height": 0.5,
+  "colors": {
+    "coat": [46, 38, 32],
+    "belly": [60, 50, 42],
+    "beard": [30, 24, 21],
+    "face": [66, 54, 50],
+    "dark": [24, 20, 18],
+    "eye": [84, 52, 24],
+    "skin": [92, 70, 64]
+  },
+  "forms": {"female": "howler_monkey_female"},
+  "behaviour": {
+    "displays": [{"kind": "call", "params": {"posture": "sit", "pitch": 0.6, "jaw": 0.5, "call_s": 4.0}}],
+    "movement": "canopy",
+    "sleeps_on_side": true,
+    "walk_speed": 0.9,
+    "flee_speed": 4.5,
+    "wary": 12,
+    "flightiness": 0.7,
+    "juvenile_flightiness": 0.7,
+    "flees_from": ["player"],
+    "active": "diurnal",
+    "off_hours": 0.05,
+    "group": {"size": [4, 9], "spacing": 2.2, "range": 12, "alignment": 0.9, "cohesion": 1.4},
+    "voice": {
+      "size": 1.5,
+      "calls": [
+        {"cry": "roar", "on": "display:call", "at": "jaw", "boost": 8, "chorus": 0.8, "chorus_m": 600},
+        {
+          "cry": "roar",
+          "on": "idle",
+          "hours": "dawn",
+          "sex": "male",
+          "every_s": [200, 600],
+          "boost": 8,
+          "chorus": 0.8,
+          "chorus_m": 600
+        },
+        {"cry": "grunt", "on": "idle", "hours": "day", "every_s": [60, 240]}
+      ]
+    }
+  },
+  "ops": [
+    {"op": "ellipsoid", "centre": [16, 13.3, 14], "radius": [5.8, 5.6, 6.4], "mat": "coat"},
+    {"op": "ellipsoid", "centre": [16, 12.1, 19.5], "radius": [4.8, 4.2, 5.0], "mat": "coat"},
+    {"op": "ellipsoid", "centre": [16, 12.7, 24], "radius": [4.6, 4.6, 4.4], "mat": "coat"},
+    {"op": "ellipsoid", "centre": [16, 15.3, 13], "radius": [5.6, 3.4, 5.0], "mat": "coat"},
+    {"op": "recolour_below", "y": 10, "from": "coat", "to": "belly"},
+    {"op": "segment", "points": [[16, 14.1, 12.5], [16, 15.9, 9.8]], "radius": 3.5, "mat": "coat", "part": "neck"},
+    {"op": "ellipsoid", "centre": [16, 16.7, 7.4], "radius": [3.7, 3.4, 3.7], "mat": "coat", "part": "head"},
+    {"op": "ellipsoid", "centre": [16, 13.3, 6.4], "radius": [3.7, 3.6, 3.9], "mat": "beard", "part": "head"},
+    {"op": "ellipsoid", "centre": [16, 11.9, 7.6], "radius": [3.1, 2.3, 3.0], "mat": "beard", "part": "head"},
+    {"op": "ellipsoid", "centre": [16, 15.4, 4.2], "radius": [2.7, 2.4, 3.1], "mat": "face", "part": "head"},
+    {"op": "ellipsoid", "centre": [16, 15.7, 2.6], "radius": [2.2, 1.8, 2.0], "mat": "face", "part": "head"},
+    {"op": "ellipsoid", "centre": [16, 16.9, 5.0], "radius": [3.0, 1.3, 2.0], "mat": "face", "part": "head"},
+    {"op": "ellipsoid", "centre": [16, 17.4, 5.9], "radius": [3.0, 0.9, 0.9], "mat": "dark", "part": "head"},
+    {"op": "ellipsoid", "centre": [13.1, 17.1, 4.6], "radius": [0.9, 0.9, 0.5], "mat": "eye", "part": "head"},
+    {"op": "ellipsoid", "centre": [18.9, 17.1, 4.6], "radius": [0.9, 0.9, 0.5], "mat": "eye", "part": "head"},
+    {"op": "ellipsoid", "centre": [14.8, 15.9, 0.9], "radius": [0.8, 0.6, 0.6], "mat": "dark", "part": "head"},
+    {"op": "ellipsoid", "centre": [17.2, 15.9, 0.9], "radius": [0.8, 0.6, 0.6], "mat": "dark", "part": "head"},
+    {"op": "ellipsoid", "centre": [12.1, 17.8, 9.2], "radius": [1.2, 1.5, 1.2], "mat": "coat", "part": "ear_l"},
+    {"op": "ellipsoid", "centre": [19.9, 17.8, 9.2], "radius": [1.2, 1.5, 1.2], "mat": "coat", "part": "ear_r"},
+    {
+      "op": "segment",
+      "points": [[12.6, 12.2, 12.5], [12.6, 6.8, 12.8]],
+      "radius": 2.5,
+      "mat": "coat",
+      "part": "leg_fl"
+    },
+    {
+      "op": "segment",
+      "points": [[12.6, 6.8, 12.8], [12.6, 2.4, 11.6]],
+      "radius": 1.6,
+      "mat": "coat",
+      "part": "leg_fl"
+    },
+    {"op": "ellipsoid", "centre": [12.6, 0.9, 10.4], "radius": [1.7, 0.9, 2.8], "mat": "dark", "part": "leg_fl"},
+    {
+      "op": "segment",
+      "points": [[19.4, 12.2, 12.5], [19.4, 6.8, 12.8]],
+      "radius": 2.5,
+      "mat": "coat",
+      "part": "leg_fr"
+    },
+    {
+      "op": "segment",
+      "points": [[19.4, 6.8, 12.8], [19.4, 2.4, 11.6]],
+      "radius": 1.6,
+      "mat": "coat",
+      "part": "leg_fr"
+    },
+    {"op": "ellipsoid", "centre": [19.4, 0.9, 10.4], "radius": [1.7, 0.9, 2.8], "mat": "dark", "part": "leg_fr"},
+    {"op": "segment", "points": [[12.8, 12.0, 23], [12.8, 6.4, 22.6]], "radius": 3.0, "mat": "coat", "part": "leg_hl"},
+    {
+      "op": "segment",
+      "points": [[12.8, 6.4, 22.6], [12.8, 2.4, 21.4]],
+      "radius": 1.7,
+      "mat": "coat",
+      "part": "leg_hl"
+    },
+    {"op": "ellipsoid", "centre": [12.8, 0.9, 20.0], "radius": [1.7, 0.9, 3.0], "mat": "dark", "part": "leg_hl"},
+    {"op": "segment", "points": [[19.2, 12.0, 23], [19.2, 6.4, 22.6]], "radius": 3.0, "mat": "coat", "part": "leg_hr"},
+    {
+      "op": "segment",
+      "points": [[19.2, 6.4, 22.6], [19.2, 2.4, 21.4]],
+      "radius": 1.7,
+      "mat": "coat",
+      "part": "leg_hr"
+    },
+    {"op": "ellipsoid", "centre": [19.2, 0.9, 20.0], "radius": [1.7, 0.9, 3.0], "mat": "dark", "part": "leg_hr"},
+    {"op": "segment", "points": [[16, 14, 26], [16, 14.2, 29]], "radius": 2.8, "mat": "coat", "part": "tail"},
+    {
+      "op": "segment",
+      "points": [[16, 14.2, 29], [16, 16.8, 32.5], [16, 20.3, 38.5]],
+      "radius": 2.0,
+      "mat": "coat",
+      "part": "tail"
+    },
+    {
+      "op": "segment",
+      "points": [[16, 20.3, 38.5], [16, 24.3, 43.5], [16, 28, 45]],
+      "radius": 1.5,
+      "mat": "coat",
+      "part": "tail_tip"
+    },
+    {
+      "op": "segment",
+      "points": [[16, 28, 45], [16, 30, 43], [16, 29.5, 40.5]],
+      "radius": 1.2,
+      "mat": "coat",
+      "part": "tail_tip"
+    },
+    {"op": "recolour", "at": [14, 25, 41], "until": [19, 30, 47], "from": "coat", "to": "skin"}
+  ],
+  "vary": {"size": 0.1, "shade": 0.06},
+  "rig": {
+    "plan": "quadruped",
+    "bones": [
+      {"name": "body", "role": "root"},
+      {"name": "neck", "role": "neck", "parent": "body", "joint": [16, 14.1, 12.5]},
+      {"name": "head", "role": "head", "parent": "neck", "joint": [16, 15.9, 9.6]},
+      {"name": "ear_l", "role": "ear", "parent": "head", "joint": [13, 17.5, 9.4], "side": "l"},
+      {"name": "ear_r", "role": "ear", "parent": "head", "joint": [19, 17.5, 9.4], "side": "r"},
+      {"name": "leg_fl", "role": "leg", "parent": "body", "joint": [12.6, 12.2, 12.5], "side": "l", "pair": 0},
+      {
+        "name": "leg_fl_low",
+        "role": "leg",
+        "parent": "leg_fl",
+        "joint": [12.6, 6.8, 12.8],
+        "claims": [[[9, 0, 7], [15, 5, 14]]],
+        "side": "l",
+        "pair": 0
+      },
+      {"name": "leg_fr", "role": "leg", "parent": "body", "joint": [19.4, 12.2, 12.5], "side": "r", "pair": 0},
+      {
+        "name": "leg_fr_low",
+        "role": "leg",
+        "parent": "leg_fr",
+        "joint": [19.4, 6.8, 12.8],
+        "claims": [[[16, 0, 7], [22, 5, 14]]],
+        "side": "r",
+        "pair": 0
+      },
+      {"name": "leg_hl", "role": "leg", "parent": "body", "joint": [12.8, 12.0, 23], "side": "l", "pair": 1},
+      {
+        "name": "leg_hl_low",
+        "role": "leg",
+        "parent": "leg_hl",
+        "joint": [12.8, 6.4, 22.6],
+        "claims": [[[9, 0, 17], [15, 5, 24]]],
+        "side": "l",
+        "pair": 1
+      },
+      {"name": "leg_hr", "role": "leg", "parent": "body", "joint": [19.2, 12.0, 23], "side": "r", "pair": 1},
+      {
+        "name": "leg_hr_low",
+        "role": "leg",
+        "parent": "leg_hr",
+        "joint": [19.2, 6.4, 22.6],
+        "claims": [[[16, 0, 17], [22, 5, 24]]],
+        "side": "r",
+        "pair": 1
+      },
+      {"name": "tail", "role": "tail", "parent": "body", "joint": [16, 14, 26]},
+      {"name": "tail_tip", "role": "tail", "parent": "tail", "joint": [16, 20.3, 38.5]}
+    ]
+  }
+}

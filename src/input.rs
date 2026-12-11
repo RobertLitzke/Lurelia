@@ -51,7 +51,9 @@ pub enum Action {
     Stats,
     /// The debug minimap, under the stats panel.
     Minimap,
-    /// Backslash: juice on or off for the game being played (src/juice).
+    /// Semicolon: the overhead map of the world or atlas (game/map.rs).
+    WorldMap,
+    /// Backslash: juice on or off for the game being played (juice/).
     Juice,
     /// The LOOK page: the light, the distance ramp and the grade.
     Look,
@@ -256,6 +258,11 @@ pub const BINDINGS: &[Binding] = &[
         keys: &[K::F6],
         name: "F6",
         action: Action::Minimap,
+    },
+    Binding {
+        keys: &[K::Semicolon],
+        name: ";",
+        action: Action::WorldMap,
     },
     Binding {
         keys: &[K::Backslash],
@@ -470,6 +477,7 @@ pub const HELP: &[HelpBox] = &[
                 mode: Some(ModeId::Screenshot),
             },
             row(&[Action::Stats, Action::Minimap], "STATS / DEBUG MINIMAP"),
+            row(&[Action::WorldMap], "MAP OF THE WORLD"),
             row(&[Action::Juice], "JUICE: EFFECTS AND ANNOUNCEMENTS ON OR OFF"),
             row(&[Action::FreeCamera, Action::Save, Action::Fullscreen], "FREE CAMERA / SAVE / FULLSCREEN"),
             row(&[Action::Escape], "PAUSE MENU"),
@@ -614,6 +622,22 @@ pub fn help_boxes(allowed: Allowed) -> Vec<(&'static str, Vec<(String, &'static 
         })
         .filter(|(_, rows)| !rows.is_empty())
         .collect()
+}
+
+/// What a key does on the vehicle tuning panel, if anything.
+pub fn tune_key(code: KeyCode) -> Option<crate::vehicle::tune::TuneKey> {
+    use crate::vehicle::tune::TuneKey::*;
+    Some(match code {
+        KeyCode::PageUp => Above,
+        KeyCode::PageDown => Below,
+        KeyCode::BracketLeft => Step(-1.0),
+        KeyCode::BracketRight => Step(1.0),
+        KeyCode::Minus => Step(-10.0),
+        KeyCode::Equal => Step(10.0),
+        KeyCode::Backspace => Reset,
+        KeyCode::KeyP => Save,
+        _ => return None,
+    })
 }
 
 #[cfg(test)]

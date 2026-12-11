@@ -1,0 +1,33 @@
+{
+  "name": "timber",
+  "version": 1,
+  "introduced_by": "substances",
+  "notes": "Wood: posts, planks, shingles, bark and cane. Weathering 1 is the yardstick for ruins.",
+  "hardness": 2.0,
+  "weathering": 1.0,
+  "materials": ["stone_pine_bark"],
+  "match": [
+    "wood",
+    "plank",
+    "timber",
+    "post",
+    "bark",
+    "log",
+    "deck",
+    "beam",
+    "shingle",
+    "board",
+    "culm",
+    "cane",
+    "trunk",
+    "withy",
+    "osier",
+    "door",
+    "cedar",
+    "hull",
+    "trim",
+    "siding",
+    "frame",
+    "birch"
+  ]
+}

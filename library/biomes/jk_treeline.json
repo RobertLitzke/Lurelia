@@ -1,0 +1,29 @@
+{
+  "name": "jk_treeline",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The treeline: scattered old arolla among stone pine and larch, mountain pine thickets and alpenrose, where the elders stand.",
+  "habitat": "open_pine",
+  "priority": 4,
+  "rules": {"elev": [160, 198]},
+  "surface": "alpine_turf",
+  "subsurface": "dirt",
+  "soil": 0.35,
+  "map_color": [96, 128, 74],
+  "plants": [
+    {"plant": "elder_stone_pine", "density": 0.0012, "placement": {"verb": "lone", "params": {"spacing": 22}}},
+    {"plant": "stone_pine", "density": 0.005, "placement": {"verb": "clustered", "params": {"size": 16}}},
+    {"plant": "larch", "density": 0.003, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "mountain_pine", "density": 0.01, "placement": {"verb": "clustered", "params": {"size": 14}}},
+    {"plant": "alpenrose", "density": 0.008, "placement": {"verb": "clustered", "params": {"size": 4}}},
+    {"plant": "beard_lichen", "density": 0.6},
+    {"plant": "trumpet_gentian", "density": 0.03, "placement": {"verb": "clustered", "params": {"size": 6}}},
+    {"plant": "rock_lichen", "density": 0.03}
+  ],
+  "creatures": [
+    {"creature": "ice_elk", "count": 2.2},
+    {"creature": "alpine_chough", "count": 12},
+    {"creature": "marmot", "count": 3}
+  ],
+  "sound": {"wind": 1.0}
+}

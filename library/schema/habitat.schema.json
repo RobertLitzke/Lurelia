@@ -1,4 +1,35 @@
 {
+  "$defs": {
+    "RuinDef": {
+      "additionalProperties": false,
+      "description": "A biome's or habitat's `ruin` block: how the climate there treats old\nstructures (world/ruin.rs `ruin_climate`). Keys left out are 1, 1, 0.",
+      "properties": {
+        "crumble": {
+          "default": 1.0,
+          "description": "Multiplier on how fast structures crumble with age: under 1 keeps\nstone standing (a dry desert, a jungle), over 1 wears it faster.",
+          "format": "float",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "moss": {
+          "default": 1.0,
+          "description": "Multiplier on how much moss old `stone` and `wall` parts grow.",
+          "format": "float",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "overgrowth": {
+          "default": 0.0,
+          "description": "How much plant life takes ruins here, 0 (none) to 1 (ferns and shrubs\non every ledge, trees rooted on top). Parsed and resolved; nothing\ndraws it yet.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    }
+  },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "patternProperties": {
@@ -50,6 +81,17 @@
         "number",
         "null"
       ]
+    },
+    "ruin": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RuinDef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "How ruins weather here (`RuinDef`). Read only in a world that sets\n`ruin_climate` (world/ruin.rs)."
     },
     "shade": {
       "default": null,

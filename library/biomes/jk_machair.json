@@ -1,0 +1,31 @@
+{
+  "name": "jk_machair",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The machair: treeless shell-sand grassland behind the dunes, gold-green and thick with clover, trefoil, orchids and harebells, rabbits everywhere.",
+  "habitat": "meadow",
+  "priority": 8,
+  "rules": {"region": "jk_machair"},
+  "surface": "machair_turf",
+  "subsurface": "shell_sand",
+  "rock": "montserrat_conglomerate",
+  "soil": 0.5,
+  "map_color": [150, 156, 80],
+  "plants": [
+    {"plant": "red_clover", "density": 0.08, "placement": {"verb": "clustered", "params": {"size": 10}}},
+    {"plant": "birdsfoot_trefoil", "density": 0.06, "placement": {"verb": "clustered", "params": {"size": 10}}},
+    {"plant": "harebell", "density": 0.03, "placement": {"verb": "clustered", "params": {"size": 8}}},
+    {"plant": "machair_orchid", "density": 0.02, "placement": {"verb": "clustered", "params": {"size": 8}}},
+    {"plant": "golden_sedge", "density": 0.04, "placement": {"verb": "clustered", "params": {"size": 14}}},
+    {"plant": "wild_thyme_inlay", "density": 0.04, "placement": {"verb": "clustered", "params": {"size": 8}}},
+    {"plant": "primrose_inlay", "density": 0.008, "placement": {"verb": "clustered", "params": {"size": 8}}}
+  ],
+  "creatures": [
+    {"creature": "fox", "count": 2},
+    {"creature": "rabbit", "count": 12},
+    {"creature": "badger", "count": 2},
+    {"creature": "lapwing", "count": 6},
+    {"creature": "skylark", "count": 6}
+  ],
+  "sound": {"wind": 1.2, "grass": 0.8}
+}

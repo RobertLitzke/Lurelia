@@ -1,0 +1,14 @@
+{
+  "name": "beard_lichen",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Old man's beard: pale grey-green lichen hanging in short strands from larch and stone pine.",
+  "form": "vine",
+  "height": [0.5, 1.4],
+  "trunk_radius": [0.0, 0.0],
+  "crown_radius": [0.8, 1.6],
+  "bark": "beard_lichen",
+  "leaf": "beard_lichen",
+  "max_slope": 9,
+  "hosts": ["tree"]
+}

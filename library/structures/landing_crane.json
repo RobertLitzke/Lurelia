@@ -1,0 +1,38 @@
+{
+  "name": "landing_crane",
+  "version": 1,
+  "introduced_by": "glassfall",
+  "notes": "A timber post crane on a round stone plinth for lifting skystone crates onto boats: a 5.5 m mast, a 6.5 m jib with an iron tie rod and a stone counterweight, a hand winch beside the mast and a crate slung on a rope from the jib end. Jib points to local -Z; 7 m wide.",
+  "size": [28, 32, 30],
+  "anchor": [13, 0, 13],
+  "foundation": 4,
+  "tags": ["settler", "landing"],
+  "slots": {
+    "wall": "fieldstone",
+    "timber": "timber_frame",
+    "iron": "rust_iron",
+    "rope": "straw_bound",
+    "crate": "weathered_planks"
+  },
+  "ops": [
+    {"op": "cylinder", "base": [13.5, 0, 13.5], "radius": 5, "height": 4, "mat": "wall", "part": "stone"},
+    {"op": "box", "from": [12, 4, 12], "to": [15, 26, 15], "mat": "timber", "part": "timber"},
+    {"op": "log", "base": [13.5, 24.5, 1], "radius": 1, "length": 26, "axis": "z", "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[13.5, 12, 13.5], [13.5, 22, 5]], "radius": 0.8, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[13.5, 26, 13.5], [13.5, 24.5, 1.5]], "radius": 0.6, "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [11, 21, 23], "to": [16, 24, 27], "mat": "wall", "part": "stone"},
+    {"op": "segment", "points": [[13.5, 24, 2.5], [13.5, 10, 2.5]], "radius": 0.4, "mat": "rope", "part": "cloth"},
+    {"op": "box", "from": [11, 6, 1], "to": [16, 10, 5], "mat": "crate", "part": "timber"},
+    {"op": "box", "from": [12, 10, 2], "to": [15, 11, 4], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [9, 4, 17], "to": [10, 9, 19], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [18, 4, 17], "to": [19, 9, 19], "mat": "timber", "part": "timber"},
+    {"op": "log", "base": [9, 7, 18], "radius": 1.5, "length": 10, "axis": "x", "mat": "timber", "part": "timber"},
+    {
+      "op": "segment",
+      "points": [[19, 7, 18], [21, 7, 18], [21, 10, 18]],
+      "radius": 0.6,
+      "mat": "iron",
+      "part": "metal"
+    }
+  ]
+}

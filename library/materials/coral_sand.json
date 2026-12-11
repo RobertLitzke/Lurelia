@@ -5,6 +5,7 @@
   "notes": "Pale coral-pink wind-blown sand of the dune field: finer and pinker than the red desert sand.",
   "id": 146,
   "smooth": true,
+  "scatter": [{"sprite": "shells", "share": 0.06, "shore": 2.0}],
   "texture": {
     "pattern": "noise",
     "base": [214, 136, 108],

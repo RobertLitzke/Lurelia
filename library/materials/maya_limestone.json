@@ -1,0 +1,15 @@
+{
+  "name": "maya_limestone",
+  "version": 1,
+  "introduced_by": "jabiru",
+  "notes": "Dressed limestone of the Maya ruins: grey-cream blocks gone dark grey in blotches with lichen and a thousand years of rain. The facing stone of temples, palaces and stairs.",
+  "smooth": false,
+  "texture": {
+    "pattern": "coursed",
+    "base": [132, 132, 122],
+    "alt": [92, 94, 86],
+    "scale": 4,
+    "contrast": 0.9,
+    "calm": {"base": [146, 146, 134], "alt": [104, 106, 96]}
+  }
+}

@@ -36,13 +36,20 @@ is one file plus a registry line ("Adding an event" in `reference.md`).
 
 2. **Story to events.** List the story's events and map each to a process from
    `reference.md` (terrain, drainage, glaciate, volcano, impact, river,
-   avulsion, settlement, fire, deposit, place, abandon, region, path, ...). Every event needs a `cause`
+   avulsion, town, fire, deposit, place, abandon, region, path, ...). Every event needs a `cause`
    in the story's words. If the story needs a process that doesn't exist, choose
    the nearest existing one and note the missing verb for the user.
 
 3. **Check the library before adding to it.** Read `library/README.md` (how
    to work in it) and `library/CATALOGUE.md` (every entry, its notes, which
-   worlds use it). Reuse entries where they fit. New entries go in as new files
+   worlds use it). Reuse entries where they fit. Biomes especially: give each
+   place in the story a habitat (`library/habitats/`), read that habitat's
+   section of the catalogue, and where a biome there is close, use it as it
+   is (paint its region name in your chronicle) or make yours a child of it
+   (`"like"`, with your own `rules`, colours, and `add`/`drop` for the plants
+   and animals that differ). Write a new root biome only for ground no
+   existing one is like, and say in its notes why. `--validate` reports a
+   root that nearly copies another of its habitat. New entries go in as new files
    with `"introduced_by": "<world>"` and `"version": 1`. Never edit an entry a
    previous world uses; make `name_v2` or a new name instead. New materials
    leave out `id`: the game gives each world its own ids at load, since
@@ -61,8 +68,10 @@ is one file plus a registry line ("Adding an event" in `reference.md`).
    catalogue is current. To draw several new buildings, or rework old ones,
    hand them to Sonnet subagents with the `model-rework` skill.
 
-4. **Write `world.json` and `chronicle.json`.** Generate the land, do not
-   draw it: a `terrain` sketch, then `drainage` (and `glaciate` in ice
+4. **Write `world.json` and `chronicle.json`.** A world that borders an
+   existing one (or will join the uberworld atlas) follows the `world-seams`
+   skill as well: neighbours in `world.json`, its land written to meet theirs,
+   and the `--seam` targets. Generate the land, do not draw it: a `terrain` sketch, then `drainage` (and `glaciate` in ice
    country), as Kaldvik does. Read "Layout" below first. Run `--gazetteer`
    and `--map` to see where things landed, then place what stands on the
    land from names the generator left or a `seat` found (`{"from": name,
@@ -79,7 +88,7 @@ is one file plus a registry line ("Adding an event" in `reference.md`).
 4b. **Grade it (optional).** A world may carry its own colour in
    `worlds/<name>/look.json`: a patch over whichever style it is seen in, with
    every field of a look file optional and the grade knobs under `knobs` by
-   their names in `render/grade.rs` ("A world's own grading" in GUIDE.md).
+   their names in `world/grade.rs` ("A world's own grading" in GUIDE.md).
    The distance ramp and the haze are what carry a world's climate; write it
    from the story (dust, wet air, cold sea light) and check it in a wide shot
    from 100 m up, not at head height. Leave it out and the world is drawn in
@@ -125,6 +134,21 @@ is one file plus a registry line ("Adding an event" in `reference.md`).
 8. **Record it.** Add a short section to `GUIDE.md` under "Worlds and the library" (premise,
    what's in it, its anomalies), list new library entries in the commit or
    summary, and tell the user which verbs were missing.
+
+## Towns
+
+**Every settlement is a `town` event**, from a hamlet of five houses to a
+city: the layout engine (`docs/TOWNS.md`) grows its streets from gates where
+the roads come in, cuts plots along them and stands the buildings on them.
+Never lay a town out as a handful of `place` events, and don't use the older
+`village` or `settlement` events for a new one. For a world with its own
+buildings, give the town `houses` (its cottages), `landmarks` (church,
+store, smithy, anything the story names, `near` the market, edge or high
+ground), `footprints: false`, `paths: true` and a city kit in
+`library/cities/` (`like` an existing one) for its street surfaces. Lay the
+trails or roads first and put the town's `gates` where they end. Only things
+that stand apart from the streets (a mine head at a glacier, a lighthouse, a
+lone farm) are `place` events.
 
 ## Layout
 

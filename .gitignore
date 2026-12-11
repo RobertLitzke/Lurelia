@@ -1,9 +1,11 @@
-/target
-# A cargo run from a subfolder with a relative --target-dir lands here.
-/src/target/
+# Any target folder: a cargo run from a subfolder with a relative
+# --target-dir, or a prototype built on its own, lands one beside it.
+target/
 # The packaged game Sunshine streams (docs/STREAMING.md).
 /dist/
 /saves
+# Built worlds kept between runs (lur_world world/cache.rs).
+/cache/
 /shots
 /photos
 /screenshots
@@ -23,10 +25,14 @@ __pycache__/
 # Arena map scripts; they finish through the git-ignored importer above.
 /tools/arena/
 /library/structures/ut99_*.json
+/library/structures/ut_*.json
+/worlds/ut_*/
 
 # Worlds and tools kept out of the published game (local/README.md): the city
 # worlds built from map data, their importer, the original noise island.
 /local/
+# Small test games on the shared crates (ARCHITECTURE.md), kept locally.
+/protos/
 
 # Screenshots and previews are throwaway; the sprite art is content.
 *.png
@@ -34,6 +40,8 @@ __pycache__/
 !docs/*.png
 !library/sprites/*.png
 !worlds/*/pictures/*.png
+!worlds/*/schematic.png
+!library/kart_cards/*.png
 !library/logo/*.png
 !library/fonts/*.png
 # Build reports the arena tool writes beside its worlds.

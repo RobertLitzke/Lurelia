@@ -3,7 +3,7 @@
     python library/fonts/bake_atlas.py
 
 Writes atlas.png (one channel: 0.5 is the glyph edge, brighter is inside) and
-atlas.json (metrics) next to this file; src/render/font.rs includes both at
+atlas.json (metrics) next to this file; crates/lur_scene/src/font.rs includes both at
 compile time. Rerun after changing a face, weight or the character set.
 
 Faces, all SIL Open Font License (licence texts beside the fonts):

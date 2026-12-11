@@ -1,13 +1,19 @@
 {
   "name": "roseate_spoonbill",
-  "version": 2,
+  "version": 3,
   "introduced_by": "lowmouth",
-  "notes": "wade: Roseate spoonbill: a pink wader sweeping its long spoon-ended bill through the shallows of the mouth and the flats. v2: capsule legs and neck, flattened spoon bill, ellipsoid wings.",
+  "notes": "wade: Roseate spoonbill: a pink wader sweeping its long spoon-ended bill through the shallows of the mouth and the flats. v2: capsule legs and neck, flattened spoon bill, ellipsoid wings. v3: each wing redrawn as one broad slab with a straight leading edge and a deeper red shoulder; fly_tip 0.45.",
   "voxel": 0.033,
   "grid": [58, 36, 48],
   "half_w": 0.2,
   "height": 1.0,
-  "colors": {"heron": [226, 132, 150], "white": [244, 196, 204], "beak": [196, 180, 140], "dark": [36, 28, 24]},
+  "colors": {
+    "heron": [226, 132, 150],
+    "white": [244, 196, 204],
+    "beak": [196, 180, 140],
+    "dark": [36, 28, 24],
+    "shoulder": [196, 48, 76]
+  },
   "behaviour": {
     "displays": [{"kind": "sweep"}],
     "movement": "wade",
@@ -90,18 +96,48 @@
     {"op": "ellipsoid", "centre": [29.833, 29.9, 15.0], "radius": [1.0, 0.7, 2.2], "mat": "dark", "part": "head"},
     {"op": "ellipsoid", "centre": [28.283, 29.3, 13.4], "radius": [0.55, 0.8, 0.8], "mat": "dark", "part": "head"},
     {"op": "ellipsoid", "centre": [31.383, 29.3, 13.4], "radius": [0.55, 0.8, 0.8], "mat": "dark", "part": "head"},
-    {"op": "ellipsoid", "centre": [21.6, 20.3, 24.2], "radius": [4.6, 1.1, 6.4], "mat": "heron", "part": "wing_l"},
-    {"op": "ellipsoid", "centre": [11.0, 20.3, 24.2], "radius": [6.8, 1.1, 4.4], "mat": "heron", "part": "wing_l_tip"},
-    {"op": "ellipsoid", "centre": [38.07, 20.3, 24.2], "radius": [4.6, 1.1, 6.4], "mat": "heron", "part": "wing_r"},
+    {"op": "ellipsoid", "centre": [22.0, 20.3, 24.2], "radius": [5.2, 1.3, 5.4], "mat": "heron", "part": "wing_l"},
+    {"op": "ellipsoid", "centre": [13.8, 20.3, 24.0], "radius": [4.4, 1.3, 5.2], "mat": "heron", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [8.4, 20.3, 23.2], "radius": [4.6, 1.3, 4.4], "mat": "heron", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [4.8, 20.3, 22.4], "radius": [3.0, 1.3, 3.2], "mat": "heron", "part": "wing_l_tip"},
+    {
+      "op": "segment",
+      "points": [[7, 20.3, 22.5], [2.4, 20.3, 24.5]],
+      "radius": 1.1,
+      "mat": "heron",
+      "part": "wing_l_tip"
+    },
+    {"op": "ellipsoid", "centre": [37.666, 20.3, 24.2], "radius": [5.2, 1.3, 5.4], "mat": "heron", "part": "wing_r"},
     {
       "op": "ellipsoid",
-      "centre": [48.67, 20.3, 24.2],
-      "radius": [6.8, 1.1, 4.4],
+      "centre": [45.866, 20.3, 24.0],
+      "radius": [4.4, 1.3, 5.2],
       "mat": "heron",
       "part": "wing_r_tip"
     },
-    {"op": "recolour", "at": [3, 19, 25], "until": [18, 22, 30], "from": "heron", "to": "dark"},
-    {"op": "recolour", "at": [41, 19, 25], "until": [57, 22, 30], "from": "heron", "to": "dark"}
+    {
+      "op": "ellipsoid",
+      "centre": [51.266, 20.3, 23.2],
+      "radius": [4.6, 1.3, 4.4],
+      "mat": "heron",
+      "part": "wing_r_tip"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [54.866, 20.3, 22.4],
+      "radius": [3.0, 1.3, 3.2],
+      "mat": "heron",
+      "part": "wing_r_tip"
+    },
+    {
+      "op": "segment",
+      "points": [[52.666, 20.3, 22.5], [57.266, 20.3, 24.5]],
+      "radius": 1.1,
+      "mat": "heron",
+      "part": "wing_r_tip"
+    },
+    {"op": "recolour", "at": [19, 17, 19], "until": [25, 22, 23], "from": "heron", "to": "shoulder"},
+    {"op": "recolour", "at": [35, 17, 19], "until": [41, 22, 23], "from": "heron", "to": "shoulder"}
   ],
   "scale": 0.8,
   "rig": {
@@ -117,6 +153,8 @@
       {"name": "tail", "role": "tail", "parent": "body", "joint": [29.833, 18.3, 31.3]},
       {"name": "leg_l", "role": "leg", "parent": "body", "joint": [28.167, 15.0, 26.0], "side": "l", "pair": 0},
       {"name": "leg_r", "role": "leg", "parent": "body", "joint": [31.5, 15.0, 26.0], "side": "r", "pair": 0}
-    ]
+    ],
+    "fly_tip": 0.45,
+    "fly_neck": 1.3
   }
 }

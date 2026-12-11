@@ -1,0 +1,21 @@
+{
+  "name": "jk_hazel_gully",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Damp gullies in the birch woods and under the cliffs, choked with wind-bent hazel and ferns.",
+  "habitat": "broadleaf_forest",
+  "priority": 10,
+  "rules": {"region": "jk_birch", "moist": [0.62, 1.0]},
+  "surface": "moss_grass",
+  "subsurface": "dirt",
+  "rock": "montserrat_conglomerate",
+  "soil": 0.8,
+  "map_color": [80, 120, 70],
+  "plants": [
+    {"plant": "hazel", "density": 0.03, "placement": {"verb": "clustered", "params": {"size": 14}}},
+    {"plant": "rowan", "density": 0.002, "placement": {"verb": "clustered", "params": {"size": 14}}},
+    {"plant": "fern", "density": 0.06, "placement": {"verb": "clustered", "params": {"size": 10}}},
+    {"plant": "primrose_inlay", "density": 0.03, "placement": {"verb": "clustered", "params": {"size": 8}}}
+  ],
+  "creatures": [{"creature": "badger", "count": 1}, {"creature": "squirrel", "count": 2}]
+}

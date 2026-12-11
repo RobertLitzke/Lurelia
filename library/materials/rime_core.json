@@ -1,0 +1,17 @@
+{
+  "name": "rime_core",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The blue core of a rime crystal, faintly lit from inside at dusk.",
+  "smooth": true,
+  "glow": 0.25,
+  "glints": true,
+  "texture": {
+    "pattern": "strata",
+    "base": [150, 196, 236],
+    "alt": [112, 170, 224],
+    "scale": 3,
+    "contrast": 0.7,
+    "calm": {"base": [160, 204, 238], "alt": [124, 180, 228]}
+  }
+}

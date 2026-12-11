@@ -1,0 +1,12 @@
+{
+  "name": "silver_birch",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Silver birch: slender chalk-white trunks, often two or three from one spot, under a light, fluttering crown; the brightest wood there is.",
+  "height": [9, 13],
+  "trunk_radius": [0.1, 0.15],
+  "crown_radius": [1.6, 2.2],
+  "bark": "silver_birch_bark",
+  "fill": 0.4,
+  "like": "birch"
+}

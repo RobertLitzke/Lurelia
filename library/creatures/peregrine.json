@@ -51,17 +51,13 @@
     {"op": "recolour", "at": [31, 13, 14], "until": [41, 14, 28], "from": "band", "to": "bars"},
     {"op": "recolour", "at": [32, 14, 11], "until": [35, 16, 16], "from": "head", "to": "cheek"},
     {"op": "recolour", "at": [37, 14, 11], "until": [40, 16, 16], "from": "head", "to": "cheek"},
-    {"op": "box", "from": [16, 11, 28], "to": [32, 16, 34], "mat": "air"},
-    {"op": "box", "from": [8, 11, 27], "to": [17, 16, 34], "mat": "air"},
-    {"op": "box", "from": [4, 11, 18], "to": [13, 16, 22], "mat": "air"},
-    {"op": "box", "from": [4, 11, 25], "to": [13, 16, 34], "mat": "air"},
-    {"op": "box", "from": [3, 13, 23], "to": [5, 14, 24], "mat": "wing_tip", "part": "wing_l_tip"},
-    {"op": "box", "from": [40, 11, 28], "to": [56, 16, 34], "mat": "air"},
-    {"op": "box", "from": [55, 11, 27], "to": [64, 16, 34], "mat": "air"},
-    {"op": "box", "from": [59, 11, 18], "to": [68, 16, 22], "mat": "air"},
-    {"op": "box", "from": [59, 11, 25], "to": [68, 16, 34], "mat": "air"},
-    {"op": "box", "from": [67, 13, 23], "to": [69, 14, 24], "mat": "wing_tip", "part": "wing_r_tip"},
     {"op": "box", "from": [23, 6, 31], "to": [33, 11, 40], "mat": "air"},
-    {"op": "box", "from": [39, 6, 31], "to": [49, 11, 40], "mat": "air"}
+    {"op": "box", "from": [39, 6, 31], "to": [49, 11, 40], "mat": "air"},
+    {"op": "box", "from": [16, 11, 28], "to": [33, 16, 34], "mat": "air"},
+    {"op": "box", "from": [39, 11, 28], "to": [56, 16, 34], "mat": "air"},
+    {"op": "box", "from": [0, 11, 26], "to": [17, 16, 34], "mat": "air"},
+    {"op": "box", "from": [55, 11, 26], "to": [72, 16, 34], "mat": "air"},
+    {"op": "box", "from": [0, 11, 17], "to": [12, 16, 22], "mat": "air"},
+    {"op": "box", "from": [60, 11, 17], "to": [72, 16, 22], "mat": "air"}
   ]
 }

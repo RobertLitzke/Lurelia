@@ -6,6 +6,7 @@
   "id": 181,
   "smooth": true,
   "sprites": "grass",
+  "scatter": [{"sprite": "moss", "share": 0.05}, {"sprite": "mushrooms", "share": 0.015}],
   "texture": {
     "pattern": "noise",
     "base": [76, 120, 52],

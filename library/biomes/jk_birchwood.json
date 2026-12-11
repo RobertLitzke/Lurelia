@@ -1,0 +1,39 @@
+{
+  "name": "jk_birchwood",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "The birch and rowan woods: slender chalk-white trunks under a light canopy, the brightest wood on the map, waist-high bracken, primroses and foxgloves, rowans heavy with berries.",
+  "habitat": "broadleaf_forest",
+  "priority": 9,
+  "rules": {"region": "jk_birch"},
+  "surface": "moss_grass",
+  "subsurface": "dirt",
+  "rock": "montserrat_conglomerate",
+  "soil": 0.6,
+  "map_color": [110, 150, 80],
+  "plants": [
+    {
+      "plant": "silver_birch",
+      "density": 0.04,
+      "placement": {"verb": "clustered", "params": {"size": 24, "min": 0.35, "max": 0.6}}
+    },
+    {"plant": "rowan", "density": 0.012, "placement": {"verb": "clustered", "params": {"size": 18}}},
+    {
+      "plant": "bracken",
+      "density": 0.04,
+      "placement": {"verb": "clustered", "params": {"size": 16, "min": 0.2, "max": 1}}
+    },
+    {"plant": "primrose_inlay", "density": 0.03, "placement": {"verb": "clustered", "params": {"size": 8}}},
+    {"plant": "foxglove", "density": 0.008, "placement": {"verb": "clustered", "params": {"size": 10}}},
+    {"plant": "wild_thyme_inlay", "density": 0.02, "placement": {"verb": "clustered", "params": {"size": 8}}},
+    {"plant": "bluebell_inlay", "density": 0.02, "placement": {"verb": "clustered", "params": {"size": 12}}}
+  ],
+  "creatures": [
+    {"creature": "deer", "count": 3.3},
+    {"creature": "fox", "count": 1},
+    {"creature": "badger", "count": 1},
+    {"creature": "squirrel", "count": 3},
+    {"creature": "bear", "count": 0.4}
+  ],
+  "sound": {"leaves": 1.1}
+}

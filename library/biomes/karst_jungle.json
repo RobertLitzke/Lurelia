@@ -69,5 +69,6 @@
     {"creature": "tiger", "count": 1.1}
   ],
   "sound": {"wind": 0.55, "leaves": 1.2, "notes": "Big loose leaves under a closed canopy."},
+  "ruin": {"crumble": 0.5, "moss": 0.6, "overgrowth": 0.5},
   "mist": 0.25
 }

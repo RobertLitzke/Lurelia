@@ -3,6 +3,7 @@
   "version": 2,
   "introduced_by": "kaldvik",
   "notes": "The fjord floor: cold dark water, herring in winter shoals and what follows them, the humpbacks (one in seven of them white here) and a pod of orcas.",
+  "like": "seabed",
   "soil": 0.5,
   "creatures": [
     {"creature": "herring_shoal", "count": 264},
@@ -17,6 +18,5 @@
     {"creature": "gannet", "count": 4},
     {"creature": "razorbill", "count": 5},
     {"creature": "salmon", "morph": "bright", "count": 4.4}
-  ],
-  "like": "seabed"
+  ]
 }

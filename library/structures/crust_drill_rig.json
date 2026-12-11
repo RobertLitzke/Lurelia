@@ -1,0 +1,76 @@
+{
+  "name": "crust_drill_rig",
+  "version": 1,
+  "introduced_by": "saltmirror",
+  "notes": "A salt-crust coring site 14.8 m by 11 m: a four-legged iron derrick 11.2 m to its crown over a plank platform with a winch, a red mud tank and a rack of rods, and a tin core shed (open door 1 m by 2.25 m on local -Z) with shelves of pale core trays. It carves nothing.",
+  "size": [64, 48, 64],
+  "anchor": [24, 0, 24],
+  "foundation": 2,
+  "decays": true,
+  "tags": ["array", "industry"],
+  "slots": {
+    "timber": "weathered_planks",
+    "iron": "rust_iron",
+    "yellow": "sign_yellow",
+    "red": "station_red",
+    "tin": "corrugated_tin",
+    "concrete": "concrete",
+    "glass": "window_glass",
+    "core": "chalk_white"
+  },
+  "ops": [
+    {"op": "box", "from": [10, 0, 10], "to": [38, 2, 38], "mat": "timber", "part": "floor"},
+    {"op": "box", "from": [20, 2, 20], "to": [28, 5, 28], "mat": "iron", "part": "metal"},
+    {"op": "cylinder", "base": [24, 5, 24], "radius": 2, "height": 3, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[12, 2, 12], [24, 42, 24]], "radius": 0.9, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[36, 2, 12], [24, 42, 24]], "radius": 0.9, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[12, 2, 36], [24, 42, 24]], "radius": 0.9, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[36, 2, 36], [24, 42, 24]], "radius": 0.9, "mat": "iron", "part": "metal"},
+    {
+      "op": "segment",
+      "points": [[15.6, 14, 15.6], [32.4, 14, 15.6], [32.4, 14, 32.4], [15.6, 14, 32.4], [15.6, 14, 15.6]],
+      "radius": 0.6,
+      "mat": "iron",
+      "part": "metal"
+    },
+    {
+      "op": "segment",
+      "points": [[19.2, 26, 19.2], [28.8, 26, 19.2], [28.8, 26, 28.8], [19.2, 26, 28.8], [19.2, 26, 19.2]],
+      "radius": 0.6,
+      "mat": "iron",
+      "part": "metal"
+    },
+    {"op": "box", "from": [22, 42, 22], "to": [27, 45, 27], "mat": "iron", "part": "metal"},
+    {"op": "cylinder", "base": [24, 5, 24], "radius": 1, "height": 35, "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [22, 32, 22], "to": [26, 36, 26], "mat": "yellow", "part": "metal"},
+    {"op": "box", "from": [3, 0, 14], "to": [9, 5, 24], "mat": "iron", "part": "metal"},
+    {"op": "log", "base": [6, 7, 16], "radius": 2, "length": 8, "axis": "z", "mat": "red", "part": "metal"},
+    {"op": "segment", "points": [[6, 8, 20], [23, 34, 24]], "radius": 0.5, "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [40, 0, 12], "to": [52, 5, 22], "mat": "red", "part": "metal"},
+    {"op": "box", "from": [8, 0, 49], "to": [10, 2, 54], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [24, 0, 49], "to": [26, 2, 54], "mat": "timber", "part": "timber"},
+    {"op": "log", "base": [4, 2, 50], "radius": 1, "length": 26, "axis": "x", "mat": "iron", "part": "metal"},
+    {"op": "log", "base": [4, 2, 52], "radius": 1, "length": 26, "axis": "x", "mat": "iron", "part": "metal"},
+    {"op": "log", "base": [4, 4, 51], "radius": 1, "length": 26, "axis": "x", "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [38, 0, 34], "to": [62, 1, 54], "mat": "concrete", "part": "floor"},
+    {"op": "walls", "from": [40, 1, 36], "to": [60, 11, 52], "mat": "tin", "thick": 1, "part": "wall"},
+    {"op": "box", "from": [48, 1, 36], "to": [52, 10, 37], "mat": "air"},
+    {"op": "box", "from": [47, 1, 36], "to": [48, 10, 37], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [52, 1, 36], "to": [53, 10, 37], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [47, 10, 36], "to": [53, 11, 37], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [39, 11, 35], "to": [61, 12, 53], "mat": "tin", "part": "roof"},
+    {"op": "box", "from": [41, 5, 36], "to": [45, 8, 37], "mat": "glass", "part": "glass"},
+    {"op": "box", "from": [41, 1, 38], "to": [43, 8, 50], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [57, 1, 38], "to": [59, 8, 50], "mat": "timber", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [0, 2, 0],
+      "ops": [
+        {"op": "box", "from": [43, 2, 39], "to": [44, 3, 49], "mat": "core", "part": "core"},
+        {"op": "box", "from": [56, 2, 39], "to": [57, 3, 49], "mat": "core", "part": "core"}
+      ]
+    },
+    {"op": "box", "from": [47, 1, 44], "to": [53, 4, 48], "mat": "timber", "part": "timber"}
+  ]
+}

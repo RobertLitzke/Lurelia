@@ -1,6 +1,6 @@
 {
   "name": "ochre_house",
-  "version": 2,
+  "version": 3,
   "introduced_by": "kaldvik",
   "notes": "A one-storey yellow-ochre cottage, 8 m by 7 m with its porch, on a fieldstone plinth under a turf roof, with a stone chimney and a small gabled porch off-centre on the front. Faces local -Z; door on the porch, carves nothing.",
   "size": [32, 32, 30],
@@ -24,6 +24,8 @@
     {"op": "gable", "from": [0, 13, 4], "to": [32, 13, 30], "axis": "x", "mat": "roof", "rise": 1, "part": "roof"},
     {"op": "gable", "from": [1, 13, 5], "to": [2, 13, 29], "axis": "x", "mat": "wall", "rise": 1, "part": "wall"},
     {"op": "gable", "from": [30, 13, 5], "to": [31, 13, 29], "axis": "x", "mat": "wall", "rise": 1, "part": "wall"},
+    {"op": "gable", "from": [2, 13, 5], "to": [30, 13, 29], "axis": "x", "mat": "air", "rise": 1},
+    {"op": "box", "from": [2, 13, 6], "to": [30, 14, 28], "mat": "floor", "part": "floor"},
     {"op": "box", "from": [1, 3, 5], "to": [2, 13, 6], "mat": "trim", "part": "timber"},
     {"op": "box", "from": [1, 3, 28], "to": [2, 13, 29], "mat": "trim", "part": "timber"},
     {"op": "box", "from": [30, 3, 5], "to": [31, 13, 6], "mat": "trim", "part": "timber"},

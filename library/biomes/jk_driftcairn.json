@@ -1,0 +1,19 @@
+{
+  "name": "jk_driftcairn",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Driftcairn's ground: short machair turf trodden between the blackhouses.",
+  "habitat": "settlement",
+  "priority": 10,
+  "rules": {"region": "jk_driftcairn"},
+  "surface": "machair_turf",
+  "subsurface": "shell_sand",
+  "rock": "montserrat_conglomerate",
+  "soil": 0.4,
+  "map_color": [150, 110, 90],
+  "plants": [
+    {"plant": "wild_thyme_inlay", "density": 0.02, "placement": {"verb": "clustered", "params": {"size": 8}}},
+    {"plant": "red_clover", "density": 0.03, "placement": {"verb": "clustered", "params": {"size": 8}}}
+  ],
+  "creatures": [{"creature": "rabbit", "count": 3}]
+}

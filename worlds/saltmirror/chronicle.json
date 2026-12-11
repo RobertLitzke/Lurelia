@@ -1419,6 +1419,82 @@
    "poi": "the transporter"
   },
   {
+   "year": -26,
+   "event": "place",
+   "cause": "the assembly gantry at the hub, where the dishes were bolted together before the transporter took them out",
+   "at": [
+    520,
+    800
+   ],
+   "structure": "assembly_gantry",
+   "bearing": 0,
+   "age": 10,
+   "poi": "the assembly gantry"
+  },
+  {
+   "year": -26,
+   "event": "place",
+   "cause": "a drum of cable paid out beside the hub, left on its reels",
+   "at": [
+    650,
+    935
+   ],
+   "structure": "cable_drum_yard",
+   "bearing": 15,
+   "age": 10
+  },
+  {
+   "year": -25,
+   "event": "place",
+   "cause": "the lightning mast the array put up after the first dry storm",
+   "at": [
+    665,
+    835
+   ],
+   "structure": "lightning_mast",
+   "bearing": 0,
+   "age": 10,
+   "poi": "the lightning mast"
+  },
+  {
+   "year": -27,
+   "event": "place",
+   "cause": "the open-day stand, where visitors watched the dishes turn together",
+   "at": [
+    700,
+    790
+   ],
+   "structure": "visitors_stand",
+   "bearing": 0,
+   "age": 10,
+   "poi": "the visitors' stand"
+  },
+  {
+   "year": -25,
+   "event": "place",
+   "cause": "a receiver cabin set apart from the dishes to keep its electronics quiet, home to bats now",
+   "at": [
+    440,
+    812
+   ],
+   "structure": "receiver_cabin",
+   "bearing": 180,
+   "age": 10
+  },
+  {
+   "year": -20,
+   "event": "place",
+   "cause": "a coring rig left on the crust where the geologists were sampling the salt",
+   "at": [
+    780,
+    1010
+   ],
+   "structure": "crust_drill_rig",
+   "bearing": 40,
+   "age": 10,
+   "poi": "the coring rig"
+  },
+  {
    "year": -27,
    "event": "region",
    "cause": "the hub, where the arms meet",
@@ -1670,6 +1746,69 @@
     "paint": "truck_orange"
    },
    "poi": "the last pickup"
+  },
+  {
+   "year": -28,
+   "event": "place",
+   "cause": "the camp's diesel stand, beside the motor pool",
+   "at": {
+    "from": "camp",
+    "by": [
+     -50,
+     42
+    ]
+   },
+   "structure": "camp_fuel_stand",
+   "bearing": 30,
+   "age": 10
+  },
+  {
+   "year": -27,
+   "event": "place",
+   "cause": "the solar system walk, laid out along the camp's edge by the staff",
+   "at": {
+    "from": "camp",
+    "by": [
+     42,
+     -95
+    ]
+   },
+   "structure": "solar_walk",
+   "bearing": 20,
+   "age": 10,
+   "poi": "the solar walk"
+  },
+  {
+   "year": -31,
+   "event": "place",
+   "cause": "the memorial to Ilse Varga, put up by the staff beside her dome",
+   "at": {
+    "from": "dome_top",
+    "by": [
+     12,
+     10
+    ]
+   },
+   "structure": "varga_marker",
+   "bearing": 225,
+   "age": 10,
+   "poi": "Varga's marker"
+  },
+  {
+   "year": -22,
+   "event": "place",
+   "cause": "the fire lookout the observatory built on the shoulder above the fire road",
+   "at": {
+    "from": "road_end",
+    "by": [
+     -30,
+     -25
+    ]
+   },
+   "structure": "fire_lookout_tower",
+   "bearing": 0,
+   "age": 10,
+   "poi": "the fire lookout"
   },
   {
    "year": -27,

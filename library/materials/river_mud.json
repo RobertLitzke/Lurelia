@@ -5,6 +5,7 @@
   "notes": "Damp brown silt and sand along a river's waterline.",
   "id": 253,
   "smooth": true,
+  "scatter": [{"sprite": "rushes", "share": 0.06, "shore": 0.6}, {"sprite": "horsetail", "share": 0.04, "shore": 1.0}],
   "texture": {
     "pattern": "noise",
     "base": [112, 98, 74],

@@ -1,9 +1,9 @@
 # World and library reference
 
-Everything here is checked by `--validate`. Source of truth: `src/library/` (one file per kind)
-(entry formats), `src/world/chronicle/events/` (events, one file each), `src/world/flora.rs` (tree
-forms, placement), `src/creatures/locomotion.rs` (movement verbs), `src/render/recipes.rs`
-(texture patterns), `src/world/shape.rs` (shape ops, decay). Glassfall
+Everything here is checked by `--validate`. Source of truth: `crates/lur_world/src/library/` (one file per kind)
+(entry formats), `crates/lur_world/src/world/chronicle/events/` (events, one file each), `crates/lur_world/src/world/flora.rs` (tree
+forms, placement), `crates/lur_play/src/creatures/locomotion.rs` (movement verbs), `crates/lur_voxel_render/src/render/recipes.rs`
+(texture patterns), `crates/lur_world/src/world/shape.rs` (shape ops, decay). Glassfall
 (`worlds/glassfall/`) is a complete worked example.
 
 Units: metres for world positions; voxels (0.25 m) inside structures; compass
@@ -63,6 +63,12 @@ Optional fields:
 - `weathering` (1): multiplies the age of abandoned buildings for decay. A
   desert keeps its timber: Redrock uses 0.2.
 - `moss` (1): how much moss old stonework grows; 0 in a desert.
+- `ruin_climate` (false): true makes ruins weather by their habitat's `ruin`
+  block, or one worked out from how wet the ground is and how warm the world
+  is. See biomes, "Ruin climate". `weathering` and `moss` multiply whatever
+  it gives.
+- `overgrowth` (1): multiplies how much plant life takes ruins, so a world
+  can keep a landmark in view (Lowmouth's sugar mill: 0.35).
 - `season` ("summer"): the one season a world is always in. `seasons` says
   it better; this is the older way of writing `"seasons": ["autumn"]`.
 - `water` ({"shallow": [r, g, b], "deep": [r, g, b]}, sRGB bytes): the sea's
@@ -102,11 +108,17 @@ Optional fields:
   the fjord's north wall works).
 - `diamond_dust` (0): ice crystals sparkling in the air round the player on
   clear days with the sun up (Kaldvik 1).
+- `frost_coats` (0): rime in every animal's coat all year, 0 to 1: pale blue
+  frost patching backs and tops of fur, feathers and bark, set in the model's
+  frame so it rides with the animal. Glowing parts stay clear (Jokulgil 0.5).
+- `lure_bearing` (none): the compass bearing that an fx with `lure` in its
+  def drifts toward whatever the wind (Jokulgil's lantern seeds go up the
+  valley to the ice).
 - `aurora` (0): the strength of the northern lights on the best night
   (`render/aurora.rs`). Each night draws its own share and a fifth are
   quiet. 1 is a full display; leave it 0 anywhere south of the Arctic.
 - `weather` ({}): the climate, as kind name to weight -- `sun`, `heat`,
-  `clouds`, `rain`, `snow`, `fog`, `storm` (`src/world/weather.rs`; GUIDE.md,
+  `clouds`, `rain`, `snow`, `fog`, `storm` (`crates/lur_world/src/world/weather.rs`; GUIDE.md,
   "Weather"). A kind left out of a block that has anything in it never
   happens there, so a desert gives `{"sun": 1.5, "heat": 1.0, "clouds": 0.5,
   "fog": 0.1}` and never sees snow or rain; a rainforest leans on rain and
@@ -159,7 +171,15 @@ Optional fields:
 - `fill` (0): v2 only. Plants from the world's own pool (every plant some
   biome here lists) that suit a biome's `habitat` join it at this share of
   its listed density, layer by layer, only in layers it already has.
-  `VG_FILL=0.2` tries a share without editing the file.
+  The explore worlds set 0.15. `VG_FILL=0.2` tries a share without editing
+  the file (with `VG_NO_CACHE=1`, as the build cache ignores it).
+- `realm_looks` (false): draw the look of each realm painted on the ground
+  (a biome's `realm`, the `strange` field as `strange_realm`, `realm`
+  events), but not the world's `realms` mix: the realm's `ground` swaps
+  (fae turns meadow and lawn grass to moss grass) in patches where its
+  share, read up to about 10 m off so edges come ragged, passes a bar that
+  wanders from 0.3 to 0.7, and its `mist`. The gazetteer says how much
+  ground it turned. Hemlow, Glassfall and Saurischia set it.
 - `tide` (none): `{"range": 2.5}` for a sea that goes out 2.5 m and back
   in 18 game hours; `high` (6) is the hour of the first high water and
   `period_h` (18) the hours from one high to the next.
@@ -208,6 +228,7 @@ so every other event keeps its noise (Redrock's falls, crater and oases).
 | `terrain` | base (m), hills, ridges, rough (m), vary (0.6), warp (60 m), scale (1), relief [{at, radius, height, stretch [bearing, factor]}], courses [{path, width, depth, depth_end, walls}], sea [{edge, reach, bays, rise (60), skerries}], shelf (14) | the land from a loose sketch, in place of `landmass`: rises and basins (`relief`, height above or below `base`), broad sags for water to find (`courses`; `walls` toward 1 makes one a block let down between two faults, with a level floor and a scarp each side), and sea along whichever edges are named (none: land to every horizon). A course's `width` is its half-width. A deep walled course that leaves the map at both ends and goes under the sea is a drowned river canyon with land on its far side (Redrock's Lake Corwin: width 64, depth 42 from a base of 46 over a sea at 10, walls 0.75), which reads far better than sea along an edge. Everything is read through a warp, so nothing comes out as drawn, and `vary` makes hills, ridges and knobbly ground strong in some quarters and faint in others. Follow it with `drainage`. Keep the highest ground it reports under `height_m` |
 | `drainage` | name, points (9), sinks [pos], iters (24), strength (0.25), exponent (0.45), diffuse (0.12), wander (1.6 m), source (2500 m2), inflow [{at, area}], edges (false), step (2) | running water over the land as it stands: every stream cuts toward the sea, big ones fastest, so valleys branch and wind where the water went. It cuts back from the sea: few `iters` leave gorges near the coast and plateau behind. `inflow` is a river arriving from beyond the map (`area` its catchment, 1e6 = a square kilometre), put on the edge where a `course` begins. `edges` lets water leave over the world's edge, for a country with no coast. A hollow below sea level that does not reach the edge is a lake, not sea; with no sea at the edge at all the water ends in whatever lies below sea level (an inland delta: Thornpan). `name` names the biggest river: `<name>_source`, `_1`..`_9`, `_mouth` (faces the way it arrives); give those to a `watercourse` as `via` (or to a `river` as its `path`) and it runs down the valley this cut; ask for more `points` on a long winding river or the line cuts its corners. `sinks` are places water ends above the sea, a lake with no outlet: the river that reaches one stops there (Windbarrow's Saltmere, with `edges` on for everything else). An `inflow` need not be on the edge: a spring is one |
 | `glaciate` | name ("fjord"), inflow, min_area (40000), width, depth, side (each [least, most]), rim, shape (2), ledge, floor_mat, floor_min (1), sill {top, length, inset}, cirque_above, valleys [{name, near, poi, cirque {radius, ice, ice_m, poi}}], poi | an ice age: a glacier down every valley that collects `min_area`, each cutting a `trough` sized by its ice, so the trunk goes far deeper than what joins it, tributaries hang, and where the trunk's floor is under the sea there is a fjord. Where the head of the fjord falls depends on the land before it: raise the upper `course` (less `depth`) to bring it west. A second big `inflow` gives a second arm. Names `<name>_head` (faces up the valley), `_valley`, `_mouth`, `_sill`, `_1`..`_9` down the water; and per valley `<v>_head`, `_1`..`_3`, `_above`, `_lip`, `_out` (an `icefall` runs from `_above` toward `_out`) |
+| `glacier` | name, path [...] (head first), width, width_end, top, top_end (absolute m), dome (8), ice (mat), blue (mat), moraine (mat), crevasses (0.6), snout (0 m), face (0 m), lobe (0 m), meander (6), region (name), poi | a living glacier: a tongue of ice raised along `path` with its surface falling from `top` at the head to `top_end`. With `snout` the last that many metres roll over convexly down to a toe cliff `face` m high, broken into seracs, the margins thin to nothing onto the ground beside them, and `lobe` makes the margins end that much sooner than the middle (a rounded terminus); give it a `width` wide enough to meet the valley walls. Without `snout` it ends in a sheer face where the path ends (the first version). It only raises the ground, so lay it in a `trough` or `glaciate` valley whose floor is the ice's bed. Domed across, ogive waves down it, crevasses (floors of `blue`) across the flow near the snout and splaying from the margins, a medial moraine stripe and lateral moraines of `moraine`. Every iced cell joins `region` (default `name`): give that region a biome with `rock` set to the ice, and the face, the column and any cave `network` bored at a height inside it are ice right through (Jokulgil's Gil and its mine). Names `<name>_head`, `_snout` (on the face, facing out), `_foot` (25 m out on the ground, facing the face), `_1`..`_9` down the tongue |
 | (escarpment trap) | | an `escarpment` does not lift ground that is more than a metre under the sea, so a hollow or a deep `course` in low base land stays behind as a pit in the plateau, and a lake put there fills at sea level (Hemlow's first try). Keep base land above the sea wherever a scarp will lift it |
 | `strandline` | levels [m, ...], band (4), strength (0.8) | the shore of water that stood at a height for a long time and is gone: a bench cut into every slope at each level with a low cliff behind it, following the contour round every hill, broad in places and faint in others. Thornpan's old lake. Put it before `drainage` so the streams cut through it |
 | (rivers) | `river` and `watercourse` both take rise (0 m), from_edge (false); `river` also curve (false, see `canyon`) | **A river must come from somewhere.** With neither, it starts full-grown at its first point, which reads as a river from nowhere. `rise` grows it from a trickle to full width and depth over that many metres (150 to 300 for one that rises at a spring; mark the spring with rocks, wet ground and a name, as Windbarrow does). `from_edge` carries a river that arrives from beyond the map back to the edge. A river that runs out of a lake needs neither |
@@ -222,15 +243,15 @@ so every other event keeps its noise (Redrock's falls, crater and oases).
 | `avulsion` | river, breach, path [...], old_bed (mat), silt (mat), silt_thick | river breaks out at `breach` on a new course; old bed below dries and half fills |
 | `subside` | at, radius, drop [lo, hi] or level [lo, hi], grain (60), edge (40), ragged (0.25), stretch (1), bearing, islands (0), island_size (28), island_rise (0.7), floor | land that sinks (a lobe starved of silt, a settling marsh): inside a ragged region the ground drops by `drop` m, or down to `level` m under the sea (deeper ground, an old channel, stays), varying in patches `grain` m across and easing out over `edge` m. Under the sea it floods. `islands` (0-0.6) keeps that share standing as low knolls `island_rise` m over the sea (hammocks, keys); `floor` caps the water's depth. Lowmouth's swamp, bay, flats and mouth |
 | `bayou` | path [...], width, depth, bank (5), meander (8) | a slow channel of sea water `depth` m deep through low ground, from one stretch of water to another (a crevasse, a slough). No source and no current; floods end to end. A `vale` can't do this: its floor stays above the sea |
-| `earthwork` | parts [{from, to, width, top}], arcs [{centre, radius, from, to, width, top}], slope (1.8), relative, mat, poi | earth heaped up by people: ridges along segments and arcs (bearings `from` to `to`, clockwise) with flat crests `width` m across standing `top` m over the sea (over the ground with `relative`), sides at `slope` run per rise; overlapping pieces join, the higher wins. Lowmouth's bird effigy mound (body, head, wings, tail as parts) and the Poverty Point half rings (arcs). `mat` lays everything it raises in that material instead of the biome's ground: Gannet Harbor's breakwater is a granite earthwork with the `breakwater` kit along its crest |
+| `earthwork` | parts [{from, to, width, top, top_end}], arcs [{centre, radius, from, to, width, top}], slope (1.8), relative, mat, poi | earth heaped up by people: ridges along segments and arcs (bearings `from` to `to`, clockwise) with flat crests `width` m across standing `top` m over the sea (over the ground with `relative`), sides at `slope` run per rise; overlapping pieces join, the higher wins. A part's crest runs on flat for half its width past each end, so stepping heights down a chain of flat parts makes terraces: give a part `top_end` and it slopes evenly from `top` to `top_end` and falls at `slope` past its ends instead, and chained sloping parts make one even ramp (Jokulgil's paramo tapering to its south-west corner). Lowmouth's bird effigy mound (body, head, wings, tail as parts) and the Poverty Point half rings (arcs). `mat` lays everything it raises in that material instead of the biome's ground: Gannet Harbor's breakwater is a granite earthwork with the `breakwater` kit along its crest |
 | `deposit` | at, radius, thickness, mat, shape, depth (1) | raises the ground with a layer, burying what was there (walls too). `shape: "dome"` eases it out to nothing at the rim with no step: a knoll, a low hill, an islet in a lake (run after the lake). `depth` is the deepest water it may build up out of, so a bank can stand out of a lagoon floor three metres down (Jadewater's bay hills) instead of stopping at the shore |
-| `settlement` | name, at, radius, houses, buildings [structure...], extras [{structure, count, near: centre/river/edge}], slots {slot: material}, path (mat) | picks flat dry sites, levels pads, faces buildings to the centre, paths to the centre; paints region `name` |
+| `settlement` | name, at, radius, houses, buildings [structure...], extras [{structure, count, near: centre/river/edge}], slots {slot: material}, path (mat) | picks flat dry sites, levels pads, faces buildings to the centre, paths to the centre; paints region `name`. Older than `town`; use `town` for any new settlement |
 | `place` | structure, at, bearing or face (pos), slots, age, poi, height, when (hours, far, near, moon) | one structure (landing, shrine, anomaly). `height` hangs it with its anchor voxel at that height above sea, whatever the ground (a levelled structure has its pad levelled there too: Saurischia's bridge towers stand with their floors at the deck's height): a rope bridge strung between two rock walls at mid-height, its ends buried in the rock (run a `passage` along the same line for the tunnels it lands in). On a passage floor, use the floor's height, not the passage's (see `passage`). `when` makes it stand only some of the time, the rest of the time its plot empty: `{"hours": [from, to]}` (wrapping past midnight, [23, 3]), `"far": m` (seen only from further than that: gone when you get there), `"near": m` (only within that), `"moon": true` (only while the moon is out, the sun more than 5 degrees down, so it follows dusk and dawn through the year; false: only while it is not); all given must hold. The game flips it and redraws the ground under it (Lowmouth's juke joint, the man at the crossroads, the ghost steamer, the light in Ribshore's titan's eye). Give a hung structure `base: "rim"` too, or it is dropped onto the ground with the logs and boulders |
 | `spires` | structures (list), at, radius, count, spacing (8), poi | tall landmarks picked at random from the list, turned at random, at least `spacing` m apart; base "sea" ones stand in water 1.5 to 16 m deep, the rest on dry free ground. Usually one to a few (a spire, a tower; sea stacks are `tower` events); a field of dozens (hoodoos) should be very rare, at most one per world. Library: `glass_spire`, `ruined_tower`, `hoodoo`, `hoodoo_tall`, `hoodoo_squat` |
 | `abandon` | settlement | sets that settlement's age from the event's year: decay |
 | `fire` | at, radius, wind_bearing, stretch, char (mat) | burn mask stretched downwind; sets burn year (biomes use burn age) |
 | `region` | name, at + radius, or poly [...] | paints a named region for biome rules: a ragged disc, or with `poly` exactly the inside of that outline (a walled field: give the same points to a `ribbon` with a wall kit, as Hemlow does) |
-| `escarpment` | from, to (or path [...], region), height, width (10), reach | a long rock face: ground right of the line (facing from -> to) stands `height` m higher, cliff with overhangs between, fading past the ends. Without `reach` only a circle round the line's middle (half its length + 4 widths + 40 m) rises, so the raised side ends in a circular step; for cliff lines that cross a world give `reach` (metres the raised side extends; 2000 = all of it). **Prefer `path`**: five or more points not in a row, started and ended off the map, and the face follows a curve through them with noses and bays of its own and a height that varies; the ground on its right, facing along the path, is the high side. `region` names that high side so a biome covers exactly the plateau (Windbarrow's Flint Down), which a `region` disc never does. Put `drainage` after it and streams cut combes into the face |
+| `escarpment` | from, to (or path [...], region), height, width (10), reach | a long rock face: ground right of the line (facing from -> to) stands `height` m higher, cliff with overhangs between, fading past the ends. Without `reach` only a circle round the line's middle (half its length + 4 widths + 40 m) rises, so the raised side ends in a circular step; for cliff lines that cross a world give `reach` (metres the raised side extends; 2000 = all of it). **Prefer `path`**: five or more points not in a row, started and ended off the map (an end inside the map fades out over 60 m: a cliff line that dies away), and the face follows a curve through them with noses and bays of its own and a height that varies; the ground on its right, facing along the path, is the high side. `region` names that high side so a biome covers exactly the plateau (Windbarrow's Flint Down), which a `region` disc never does. Put `drainage` after it and streams cut combes into the face |
 | `vale` | path [...] (head first), width (floor), depth, depth_end, side (m), meander (6), fall | a soft river valley: a floor `depth` m under the ground round it, falling gently downstream, and grassy sides easing up to the old ground over `side` m, no rim and no bare rock (the lowland `canyon`). `fall` caps the floor's steepness (run per metre of drop) so where it meets a scarp the floor is cut back and the combe opens out at the foot; leave it out for a river valley that goes over a fall. Run a `river` along the same path afterwards |
 | `canyon` | path [...] (head first), width (floor), depth, depth_end, wall (0.6 m run per m), bench (8 m), meander (6), floor (mat), curve (false), poi | a gorge: flat floor falling downstream, never steeper than 1 in 7 (where the ground drops at a cliff line the floor upstream is cut deeper, making a slot), walls climbing in benches at fixed heights (they line up with `strata` and between canyons). `depth_end` tapers the depth along the path. Short canyons into a cliff line break it up; a deep wide short one is an amphitheatre. Floors below sea level drown, never deeper than 3 m under the sea: a very large `depth` (300) on a short path makes a round flooded sinkhole, a cenote. Run a `river` along the same path afterwards for water. `level` cuts the floor to that height above the sea all along in place of `depth` (a pit that must meet a cave network; a canyon shorter than 30 m never reaches its `depth` otherwise). `curve` bends the path into a smooth curve through its points first: use it, on the canyon and its river both, whenever the path is a `drainage` river's named points, which otherwise give a row of straight stretches with a corner at each (Redrock's Sorrel: canyon `meander` 0 so the two keep to one line, river `meander` 2). `depth` is below the ground as it stands, so after `drainage` has cut a valley ask for less |
 | `trough` | path [...] (head first), width, width_end, floor, floor_end (absolute m), rim (absolute m), side (m), shape (2.5), ledge (0 m), meander (4), floor_mat, sill {at, top, length (40)}, poi | a glacial U valley: a flat floor at an absolute height (under the sea for a fjord) and walls that steepen as they climb toward `rim` over `side` m, with avalanche chutes notched in and snow-holding couloirs. `ledge` steps the walls in lava-flow shelves that hold snow (Kaldvik 7-9). It only lowers, so cut a tributary with a higher floor first and the main trough after: the tributary is left hanging at a lip high on the main wall (a hanging valley, where its waterfall goes). `sill` is the moraine ridge across a fjord's floor near the mouth. Lower `shape` (1.7) gives a steeper foot, as a fjord's walls go straight into deep water |
@@ -244,9 +265,11 @@ so every other event keeps its noise (Redrock's falls, crater and oases).
 | `mesa` | at, radius, height or top, warp (0.25), stretch [bearing, factor], skirt (m), talus (0.3), cap (mat), poi | a flat-topped block standing `height` m over the low fifth of the ground round it, sheer sides then a talus skirt. Small radius (4-6 m) and tall = a spire (a sea stack is a `tower`, which can be jointed, notched and holed); `stretch` [0, 8] with radius 4 = a north-south fin; radius 30, height 3, cap slickrock = a rock bench. `top` instead of `height` sets the flat top's height above sea level whatever the ground, for towers that must match (a `base: "rim"` bridge between two). Blocks packed close make a tower-karst maze whose gaps are the gorges (Jadewater's Old Wall); that avoids crossing `canyon`s, whose floors never rise again after a junction |
 | `road` | path [...], width, mat, shoulder (mat), smooth (80 m), level [{at, length, height, ease (40)}] | a graded road on a smooth curve through the points: ground cut and filled to heights averaged over `smooth` m, shoulders, cut feathered back. Where the ground is more than 3 m under the grade (a canyon) it is left alone and the gazetteer lists a "road gap to bridge" with the deck height: place a `base: "rim"` structure there (`arch_bridge`). A `level` stretch holds `length` m of road centred on `at` flat at `height` m above the sea, easing back to the grade over `ease` m: give the bridge's `place` the same `height` so the deck and the road meet at both ends (Redrock's Sorrel Canyon bridge). The path is a Catmull-Rom curve, so it only runs straight over the deck if two points each side of the bridge lie on the bridge's axis, beyond the deck's ends (Redrock: the bridge point and points 46 m and 90 m either side of it for an 88 m deck); otherwise the road bows a metre or two sideways off the deck. Use a smaller `smooth` (40) where the road climbs a wash |
 | `ribbon` | path [...], kit, closed, curve (true), meander (0), smooth (40), height, poi | one line built to a kit (`library/kits/`): a fence, a wall, a boardwalk, a skywalk, an adit. The kit holds the whole cross-section; this says only where the line goes. `closed` joins the last point back to the first (a pasture, a ring road), `height` holds it at a fixed height above sea level whatever the ground (a bored passage, a walkway strung between two towers). A deck kit held at a `height` that starts or ends on land (a wharf) has the ground under its landed stretch cut or filled to the deck, a ramp graded off its end, and the nearest road or town street within 45 m run on to it, as a bridge's ends are. Walls and fences (`follow` kits) leave a gap across the head of every bridge placed before them. Drawn per voxel column, so it takes any angle and any length: use a kit, never a `thing_20`/`thing_40`/`thing_60` family of structures |
+| `stairs` | from, to, kit (stone_steps), terms {grade (0.9), ...}, poi | a flight of stairs that finds its way like a `route`, switching back where the ground is steeper than `grade`, each corner a level landing. On gentle ground the treads sit on the land; on steep ground, along or across the line, they are cut into it (and into a cliff's rock), and it never flies or spans a gap. The kit must be graded with `steps` (its riser height) and a `deck` of a stone the mesher doesn't smooth, which is what the treads are built of. Any `route`, `network` or footpath with a stair kit is built the same way (docs/ROUTES.md) |
 | `route` | from, to, kit, terms {grade, water, wade, taken, step}, smooth (60), poi | a line that finds its own way: an A* search over the land where climbing past `grade`, open water, cliffs and ground an earlier event took all cost it distance. `wade` is the deepest water it will simply walk through: shallower than that a crossing is a ford, the track going into the water and out the far side, which across a delta in flood is what a track does. Both ends are always standable, so a route may begin or end on a landing. Where the land falls more than 3 m below the grade it builds the kit's `span` across the hole and puts piers under it, so a road over a gorge comes out as a bridge and not as a note in the gazetteer. Report lines give each gap's position, length and deck height |
 | `network` | nodes {name: pos}, links [{from, to, kit, terms}], terms, smooth (60), height, wander (6) | several routes laid together, widest first. Each line laid makes its own ground dearer, so the next joins it at a junction rather than running beside it; where two or more meet, both are trimmed back and the crossing is aproned. A link's `from`/`to` names a node or a chronicle place. **Every cave is a `network` with a `height`**: all links are laid level at that height above the sea, and with a `bore` kit (`cave_passage`, or Hemlow's paler `lantern_passage`) that is a cave system, open wherever a link leaves the rock (a mouth in a cliff, a pit). Underground the links are not searched for; each runs node to node swinging up to `wander` m, so the nodes give it its shape: join them in loops, leave a dead end or two, and put a node outside the cliff for each mouth. Chambers are a short fat `passage` at a node (`height` = the network's + 0.55 x radius, a `lining`, a `shaft` for daylight); a pit open to the sky is a `canyon` with `level`. A cave is black without a `lamp` event (use its `level`): one lamp per node and one per link's middle is enough to walk by. Keep at least 6 m of rock over the roof: a river bed or a valley floor closer than that breaks in. Hemlow's Lantern Hole is the example |
-| `village` | name, at, radius, layout, street (kit), lane (kit), houses, buildings [...], bearing, block (46), spacing (16), setback (3), plot (5), walk (mat), edge (kit), extras, slots | a settlement laid out on its own streets. `layout` is `grid`, `radial`, `organic` or `linear`, turned by `bearing` (a quarter turn suits a grid or a linear plan: the buildings then sit square to their street). Plots come off each street edge every `spacing` m, alternating sides, `setback` m back on a square of ground `plot` m either side (small on a sand island where a round house is all that fits, large for a farmstead); each building faces the street it is on and gets a `walk` path from its door to the kerb. `edge` rings the whole thing in a kit (a wall, a hedge). Prefer this to `settlement`, which scatters houses in a disc all facing the middle |
+| `village` | name, at, radius, layout, street (kit), lane (kit), houses, buildings [...], bearing, block (46), spacing (16), setback (3), plot (5), walk (mat), edge (kit), extras, slots | a settlement laid out on its own streets. `layout` is `grid`, `radial`, `organic` or `linear`, turned by `bearing` (a quarter turn suits a grid or a linear plan: the buildings then sit square to their street). Plots come off each street edge every `spacing` m, alternating sides, `setback` m back on a square of ground `plot` m either side (small on a sand island where a round house is all that fits, large for a farmstead); each building faces the street it is on and gets a `walk` path from its door to the kerb. `edge` rings the whole thing in a kit (a wall, a hedge). Older than `town`: use `town` for any new settlement (SKILL.md, "Towns"); this and `settlement`, which scatters houses in a disc all facing the middle, stay for the worlds built with them |
+| `town` | name, at, radius, core, core_frac, districts [...], gates [...], kit (city kit), region, houses [...], landmarks [{structure, near, poi}], footprints, paths, infill, market, green, churches, parks, squares, fields, jetties, waterfront, ribbon, gaps, gradient, bounds, farmland, walkways | **the way to build any settlement**, hamlet to city (`docs/TOWNS.md`, the event at its end): main roads found from the `gates` to the centre, the town's extent scored off the land, districts by style (`village`, `ribbon`, `maze`, `grid`, `radial`, `suburb`), streets, squares, plots and buildings, then fields. A world with its own buildings gives `houses` and `landmarks` with `footprints: false` and a kit in `library/cities/`. Lay the roads first and put the gates where they end |
 | `watercourse` | name, from, to, via [...], width, depth, bed (mat), bank (mat), meander (14), floor, branches [{name, to, at, width, depth, meander}], terms {downhill, max_climb, step, taken} | a channel that finds its own way down: only the rise of a step is paid for, falling is free, and a step climbing more than `max_climb` (0.4 m) is refused, so the line is one water could take. `via` points keep the geography a world is built round (the bend a village stands on) while the line between them is found. Each branch leaves the trunk `at` a fraction along it and goes to its own mouth, paying three times over for the trunk's own ground so it diverges: that is a delta in one event. A channel stops where the water is already deeper than itself, and its last quarter is cut shallower and narrower so it runs out instead of ending in a blunt trench. What it cuts is registered as a river under `name`, so `settle_water` fills it and an `avulsion` can break it out later. Prefer this to `river` for anything that branches or crosses country. `shallow` (m) sets the water in the trunk's middle to that depth instead of the swimmable 1.4 m or more every river gets: a wide knee-deep riffle (Bonebight's salmon run uses 0.5 with `depth` 0.8). `weed` {mat, share (0.4), until (1)} lays patches of a second bed over about `share` of the trunk's bed, from its head to `until` of the way to its mouth (eelgrass in Gannet's northern streams) |
 | `track` | path [...] (a closed loop), width, mat, scale (1), poi | a dirt-bike course: graded, berms banked on the outside of every turn tighter than about 28 m radius, and jumps by straight length: 46 m+ a tabletop, 30 m+ a double (kicker, gap, landing), 16 m+ rollers. Give 10-12 points, with tight corners between straights |
 | `lava_tube` | path [...], radius, depth, skylights, wall (mat) | a walkable tunnel `depth` m down along `path`, opening at both ends, with collapsed holes in its roof. `wall` turns the rock all round it to a material (basalt) |
@@ -260,7 +283,7 @@ so every other event keeps its noise (Redrock's falls, crater and oases).
 | `heightmap` | file | the ground from a height grid in the world folder (f32 little-endian, one value per 1 m cell, rows north to south, world metres), instead of `landmass` |
 | `area` | name, kind, at + radius (wobble 0.12) or poly [...], inside | names a stretch of ground: the HUD names it in the corner once you are `inside` m past its edge (a tenth of the way across by default), and holds the name that far back out again. Areas may nest; the smallest one you are properly inside wins, so a green inside a village inside a valley names the green. Name the parts worth referring to, not the whole map |
 | `sign` | at, text [lines], style, bearing or face (pos), slots, age, centre_m | a board with a line or two on it. `style` is a `library/signs/` entry: `timber_sign` and `painted_board` on posts, `carved_stone` cut into a waist-high stone, `street_blade` on a pole, `highway_board` on two legs, `iron_plate` on a post. `bearing` is the way the front looks, which is the direction a reader stands in. The board and its letters are drawn in world space, not as voxels, so small signs read; only the post is voxels. Two or three short lines beat one long one, and `--validate` says when the words come out too small. A people who don't write get `area`s and no signs |
-| `lamp` | at, points [[east, south, up], ...], level, reach (14), colour ([255,236,198]), strength (1.8), after_dark | point lights, measured from `at`, `up` being metres above the ground there. Every other light in the engine comes from the sky, so a room with a roof on it is black until lamps are hung in it (`render/lamps.rs`); outdoors they do nothing worth having. `reach` is where the light falls to nothing and `strength` is how bright it is at the lamp (1 is about open daylight on a grey day, 2 a working light in a shed). One event holds a whole building's lighting. The lamp is light only: build the fitting it hangs from into the structure, and give the fitting's voxels a material with `glow` so it looks lit. At most 64 lamps light any one frame, the nearest first. `level` measures `up` from that height above the sea instead of from the ground, for lamps in a cave. `after_dark` lights them only from dusk to dawn (street lanterns, a market's lights); pair them with `night_glow` materials on the fittings |
+| `lamp` | at, points [[east, south, up], ...], level, reach (14), colour ([255,236,198]), strength (1.8), after_dark | point lights, measured from `at`, `up` being metres above the ground there. Every other light in the engine comes from the sky, so a room with a roof on it is black until lamps are hung in it (`crates/lur_scene/src/lamps.rs`); outdoors they do nothing worth having. `reach` is where the light falls to nothing and `strength` is how bright it is at the lamp (1 is about open daylight on a grey day, 2 a working light in a shed). One event holds a whole building's lighting. The lamp is light only: build the fitting it hangs from into the structure, and give the fitting's voxels a material with `glow` so it looks lit. At most 64 lamps light any one frame, the nearest first. `level` measures `up` from that height above the sea instead of from the ground, for lamps in a cave. `after_dark` lights them only from dusk to dawn (street lanterns, a market's lights); pair them with `night_glow` materials on the fittings |
 | `city` | file, kit | a city from map data (`city.json` in the world folder; no importer ships with the game): streets, pavements and planting strips, parks/woods/commercial land as regions `city_park`/`city_wood`/`city_commercial`, buildings levelled and drawn from their footprints, bridge decks and piers, street trees, street name blades and named places. `kit` names a city kit in `library/cities/` (material roles, name swaps, ivy, more street trees); without one the city is as the importer meant it (`modern`) |
 | `flags` | lines [{from, from_up, to, to_up}], mast (structure), fan (6), fan_radius (12), fan_up (1), link [structures], within (24), per (2), below (0.3), near, radius, colours [[r,g,b]], size ([0.3, 0.4]), spacing (0.55), sag (0.05) | strings of flags in the wind (`world/cloth.rs`), drawn as plates that flutter with the day's wind, not voxels. `lines` runs point to point, `up` metres over the ground; `mast` fans `fan` lines from the top of every structure of that name down to stakes `fan_radius` m round it (a prayer-flag pole); `link` strings each structure of those names to its `per` nearest within `within` m, top to top, `below` m under each top (a town's roofs and towers). `near` and `radius` keep `mast` and `link` to one place. Colours default to the five prayer-flag colours. Run it after whatever it hangs from is placed. Kitehold |
 | `kites` | at [pos], around, radius (40), count, height ([28, 70]), size ([0.7, 1.3]), colours | kites on strings (`world/cloth.rs`): a diamond with a stripe, spars and a waving tail, riding and rocking on the wind, flown `height` m over its anchor (higher on a windy day), down at night and when the wind is under 0.35. Anchors at `at`, or `count` of them on a ring round `around`. Drawn out to 520 m: they are a skyline thing, so give them `size` 1.5 or more. `up` lifts each `at` anchor that many metres over the ground, in order, for a kite flown from a roof (Vila Azul's towers). Kitehold |
@@ -291,7 +314,7 @@ headframe, adit) in events before the `settlement`.
 
 ### Adding an event
 
-Each event kind is one file, `src/world/chronicle/events/<event>.rs`, named
+Each event kind is one file, `crates/lur_world/src/world/chronicle/events/<event>.rs`, named
 after its `event` value. The file holds a params struct (`Deserialize`, its
 doc comments describe the fields) and `impl Process` with
 `fn apply(&self, cx: &mut EventCtx) -> String`, which changes the world and
@@ -405,6 +428,8 @@ variant that should grow nothing says `"none"`. Use it for families (the
 two materials that merely look alike.
 
 `bloom` ({"flower": "red", "share": 0.4}): one wildflower through a ground's own grass, `share` of the tufts drawn as that flower in drifts instead of the meadow's mixed wildflowers. `flower` is white (daisy), blue (lupine), yellow (balsamroot), red (paintbrush) or orange (poppy). A material `like` the ground round it with a `bloom` makes a band of colour that is otherwise the same ground: Kitehold's buried stream beds.
+
+`scatter` ([{"sprite": "leaf_litter", "share": 0.3}, {"sprite": "rushes", "share": 0.06, "shore": 0.6}]): litter and low plants lying on a ground besides what its `sprites` rule grows (its grass keeps growing). `share` is the chance a 1 m square holds a spot of it on average; broad patches tens of metres across run from none to twice that. `shore` keeps it to within that many metres above the water beside it. The sprites (mesh/sprites.rs `LITTER_KINDS`) are leaf_litter, needle_litter, pebbles, cobbles, twigs, moss, lichen (only under open sky), mushrooms, clover, rushes, straw, thistle, shells, wrack, succulents, horsetail and glow_moss, all in their own colours so they suit any world. Reuse a ground that already carries the right litter before giving a new one its own list; `library/sprites/README.md` lists which grounds carry what.
 
 `grass` ({"sparse": 0.1, "dense": 0.85, "short": 1.0}): how grass grows on a
 ground material that grows grass (`sprites` a grass rule). `sparse` and `dense` are the share of
@@ -534,7 +559,43 @@ entirely as sprites, and a `stalk` of `cattail_head` stands a cattail's brown
 head over them. Sprite plants have no collision, so the kayak slides through
 them, and with `standing_water` they grow up out of the water (grass doesn't
 grow under the sea). A plant whose leaf is `palm_frond` (`sprites` "palm
-frond") gets fan sprites round its crown.
+frond") gets fan sprites round its crown. A floating herb whose marker
+material says `"sprites": "floating rosette"` (water_hyacinth) is drawn as
+mats of glossy round-leaved rosettes standing a little out of the water, with
+now and then a lilac flower spike, instead of the lily pads `floating` gives
+(older builds still draw the pads).
+
+`palm` (any form; keep `form` "umbrella", which older builds draw): a palm. A
+ringed trunk that leans a little at its foot and curves back toward upright,
+a knob of leaf bases, a crown of long fronds wound round on the golden angle
+(young ones standing up, old ones spreading level and drooping to their
+tips) and a few dead fronds hanging under the head. Fields, all optional:
+`leaf` "pinnate" (feather fronds, a strip of leaflets along the stalk:
+coconut, acai; default) or "palmate" (a fan of drooping segments on a long
+bare stalk: buriti, cabbage palm); `fronds` [lo, hi] (14-20); `frond_length`
+[lo, hi] metres with the stalk (1.2-1.6 x `crown_radius`); `droop` 0-1 (0.5);
+`dead` [lo, hi] (1-4, drawn in the bark); `lean` radians (0.06); `rachis` the
+stalk material (default the bark; give it `tube: true`, as `palm_petiole`);
+`fan` the fan's radius as a share of the frond (0.4). `height` is to the top
+of the young fronds; the trunk stops half a frond below it. The leaf should
+be leaf-block foliage (`palm_frond`): fronds and fans are drawn about 0.6 m
+thick, which the leaf mesher keeps. Cost: a 15-22 m buriti with 14-20 fans is
+about 2,200 quads resident (an umbrella palm about 570), so 300 palms are
+about 650k. See buriti_palm.
+
+`paddles` (form "canes"): a clump of upright stalks (the canes: `stems`,
+`cane_lean`, `trunk_radius`, `bark`) with long oval paddle leaves on petioles
+in two ranks up their upper halves, steep young leaves at the top and older
+ones leaning out below, some split from edge to midrib: heliconia, banana,
+bird of paradise. `leaves` [lo, hi] per stalk (2-4), `length` [lo, hi] of a
+blade in metres (0.9-1.6), `width` as a share of the length (0.28; banana
+0.35), `petiole` as a share of the blade (0.35; long for bird of paradise),
+`torn` the share of older leaves split (0.35). With a `flower`, most stalks
+end in a zig-zag column of boat-shaped bracts, `bracts` "upright" (default)
+or "hanging" (lobster claw), `bract_count` [lo, hi] (5-8). The blades are a
+voxel thick, so give the leaf material `"foliage": false` (or the leaf
+mesher's 0.5 m cells swallow them) and `"sprites": "none"`, and the leaf,
+bract and stalk materials `passable`. See heliconia.
 
 `crust` (form "crust"): a plant that grows on something else rather than in
 the ground. `hosts` is "tree" (trunks) and/or "rock" (steep faces of bare
@@ -549,6 +610,20 @@ host carries a colony: each tree, and each 4 m cell of steep ground. Like
 vines, crusts are placed after their hosts. Give the material `passable` so
 you walk through the moss instead of into it (`shelf_fungus`, `tree_moss`,
 `rock_moss`, `rock_lichen`).
+
+Ruins in a wet, warm climate are taken by plants (world/overgrow.rs): the
+`overgrowth` of the `ruin` climate where a ruin stands (0 by default, so
+nothing changes unless a biome or habitat sets it), grown with the ruin's
+`age` (full after 60 years, big trees from 50), lays patches of
+the biome's `surface` and `subsurface` on its ledges, plants the biome's
+own herbs, shrubs and small trees on them (tall trees as seedlings), stands
+one or two big trees on its widest flat (a plant whose name has `fig` or
+`kapok` first) with roots down over the steps, and hangs the biome's vines
+and crusts on its faces. So a biome that should overgrow its ruins wants a
+vine, a moss or lichen crust and a few herbs in its list, even at a tiny
+density. Stairs (top voxel `floor`) get only a thin skin and herbs, and the
+ground in front of a doorway stays clear. Only decaying, abandoned
+structures take any. `VG_OVERGROWTH=0.8` forces it everywhere for a look.
 
 Conifers and columnar trees can be very tall
 (giant_fir is 22-28 m, redwood 34-46 m: mind the world's `height_m`).
@@ -576,7 +651,7 @@ plant is listed in, and after, how well the plants placed fit their ranges.
 
 The complete format (every key and op, types, defaults, the allowed `base`
 and `axis` values) is the JSON Schema `library/schema/structure.schema.json`.
-It is generated from the loader's own types in `src/library/shape.rs`, and a
+It is generated from the loader's own types in `crates/lur_world/src/library/shape.rs`, and a
 test fails when it falls behind them, so trust it over this summary.
 `library/schema/structure.md` is a checklist for reviewing a structure file.
 
@@ -616,6 +691,16 @@ stripes, collars).
 
 Parts (for decay): roof, cloth, glass (fail in whole sections), timber, frame,
 wall, stone, metal (crumble from the top of each column), floor (stays).
+`weathering` (1) multiplies the age the decay sees, on top of the world's
+`weathering` and the climate's `crumble`; wear is 1 - exp(-age / 45), so at
+age 1000 a solid stone pyramid wants about 0.01 to 0.03 (Maya ruins:
+0.02-0.03 with a jungle crumble of 0.5, leaving them a fifth to a quarter
+worn). Moss ignores it and still grows with the plain age. `massive: true`
+(false) is for solid masonry: its `stone` parts lose their facing in patches
+a few metres across, deeper at corners, arrises and the upper stages, and
+keep their core (`gen::massive_lost`), instead of crumbling from the top of
+each column. Other parts on it decay as usual; keep thin carved work (a stela)
+off `massive`.
 After decay, `gen::standing_map` applies gravity per placed structure: a voxel
 stands if it joins (face or edge) its lowest row or the terrain. Loose pieces
 first get the intact voxels straight under them back, then the cheapest path
@@ -646,7 +731,10 @@ fence, a wall, a bridge, a boardwalk, a walkway, a bored passage.
   alone and sits the members on it (fences, walls); `bore` hollows a passage
   out of rock at the line's own height; `none` draws nothing on the ground.
 - `width`/`mat`/`shoulder`/`margin`: the surface and how far beside it a
-  graded cut is feathered back. `width: 0` makes a line with no surface.
+  graded cut is feathered back. `width: 0` makes a line with no surface. On a
+  `bore` kit a `shoulder` lines the passage's walls and roof with one voxel
+  of that material (Jokulgil's `ice_gallery`: ice all round, whatever the
+  column above holds); without it only the floor is laid.
 - `walk {width, gap, mat, kerb, side}`: a footway each side, past a planting
   gap, with a raised kerb.
 - `rails [{side, out, from, to, thick, mat}]`: members running the whole
@@ -674,9 +762,16 @@ fence, a wall, a bridge, a boardwalk, a walkway, a bored passage.
 ```
 
 The model grid is 32 voxels a side, the model faces -Z, feet at y = 0. A fourth
-colour value is emissive strength. Movement: graze, hop, splash (hops and keeps
+colour value is emissive strength. A fifth value under 1 is the colour's
+opacity, for see-through parts (a glasswing's clear wing panels:
+`"glass": [196, 214, 226, 0, 0.2]`); it is drawn as a fine screen door, the
+fourth value must then be 0 (a see-through colour cannot glow), and older
+builds draw it opaque. Movement: graze, hop, splash (hops and keeps
 to the water's edge: frogs and toads), skulk, wade (keeps near
-water), circle (flies circles: gulls, crows), flutter (small low circles: moths),
+water), circle (flies circles: gulls, crows), flutter (small low circles: moths;
+with a `settle` block it comes down now and then and rests with its wings shut
+up over its back, flying up again when it is time or when startled:
+butterflies; see below),
 flock (a flying flock that wheels, lands together and flushes: starlings), soar
 (a lone bird circling wide and high: an eagle), glide (a few big seabirds
 sweeping wide and low, roosting together on the highest dry ground near:
@@ -685,7 +780,14 @@ its shell instead of running: tortoises), bask (plod on a beach, and now and
 then crawls back to the sea to swim as its `school` child: sea turtles), burrow (keeps within a few metres of its own `burrow`-tagged structure, or the spot it was first seen, bolts back there when startled and goes underground until the danger has passed: prairie dogs), undulate (slow wide circles a few
 metres up, wings rippling: flying rays, rig plan `ray`), school, breach,
 haulout (seals: lie by the sea, dive when startled), paddle (waterfowl on the
-sea near shore or on rivers, ashore to graze, off in a V when startled), cling (woodpeckers on trunks), creep (an octopus on the sea floor, its arms
+sea near shore or on rivers, ashore to graze, off in a V when startled), cling (woodpeckers on trunks), canopy (a troop of monkeys living in the crowns of
+placed trees 5 m or more with a trunk, moving crown to crown along limbs or with a
+short leap, down a trunk only to cross open ground or drink, up and away through
+the crowns when startled; needs such trees in its biome: howler monkey; with
+`behaviour.ground` 0 to 1 it forages on the ground round its tree that share of the
+day and a troop comes down after its leader: langur), scamper (squirrels: canopy
+one to a tree, quick, with a `ground` share, and startled on the ground up the far
+side of the nearest trunk to cling there out of sight), creep (an octopus on the sea floor, its arms
 draped over what is under it; rig plan `octopus`), buzz (bees
 at plants that afford `nectar`), dart (dragonflies over water). A
 `wade` creature with a winged rig and `fly_height` takes off and flies a short
@@ -701,6 +803,19 @@ juvenile's relative to an adult's, below 1 where the young stand and stare
 Travel mode, approach speed, which way the animal faces and cover at close
 range all move the likelihood too; see docs/CREATURES.md, "Running from the
 player".
+
+`settle` (flutter only; off unless given) makes it land: `on` lists where,
+any of "flower" (plants that afford `nectar` or have a `flower` material, or
+meadow wildflowers), "leaf" (the tops of shrubs and trees), "ground" and
+"puddle" (bare sand or mud a little above a river or the sea), default
+["flower", "leaf"]; `fly` and `rest` are [least, most] seconds aloft and down
+(default [8, 25] and [6, 30]); `opens` is slow wing opens a minute at rest
+(default 2, 0 keeps them shut: the owl butterfly, so its underside eyespot
+shows); `shade: true` lands only under trees; `sleeps: true` rests through
+the hours it does not keep (`active`) instead of leaving. A settler with a
+`group` comes as the group round one centre and they find the same puddle
+(sulphur butterflies). Example: `"settle": {"on": ["puddle", "flower"],
+"rest": [10, 40]}`.
 
 `blink` (flashes per second) in a behaviour makes its glowing colours flash on and off, each one on its own rhythm (firefly 0.45, marsh_light a slow 0.12 pulse); `spawn_chance` below 1 makes a species rare (great_horned_owl 0.08).
 
@@ -726,7 +841,7 @@ says the older way, and then nothing is generated.
 A **plant's** coat is a material of its own, generated at load from the
 plant's own one (`<plant>_<slot>@<coat>`, plus `.0`, `.1` for shades), so it
 can be any colour at all, and a glow. It costs a voxel id and a texture layer
-per shade, and a world has 238 ids, so keep `shades` small: wisteria's 3+2+2
+per shade, and texture layers top out at 2048, so keep `shades` small: wisteria's 3+2+2
 is seven materials where it had one. One coat per patch of ground, not per
 plant: `morph_blob_m` (60 m by default) sets how wide a patch is, so a cluster
 of wisteria is one colour and the next along another, and a downland's
@@ -841,12 +956,27 @@ standing in water). Features whose structure has `base: "sea"` (cypress knees,
 a floating mat) are placed in 0.2 to 2.5 m of water instead of on land. Boundaries are warped by noise automatically.
 
 `like` makes a biome a variant of another: it keeps the parent's rules,
-priority and everything else it does not give. Lists (`plants`, `features`,
-`creatures`, `collectibles`) are replaced whole, so a child that changes one
-gives all of it. The faerie city's biomes are the city's with other ground,
-plants and creatures (`"like": "city_park"`), and Kaldvik's fjord is the
-seabed with its own whales. A parent still competes only where a world lists
-it.
+priority and everything else it does not give. A list (`plants`, `features`,
+`creatures`, `cave_creatures`, `collectibles`) the child gives replaces the
+parent's whole. To change a few entries instead, `add` and `drop` edit the
+parent's lists: `"add": {"creatures": [{"creature": "zebra", "count": 7}]}`
+puts the entry in place of the parent's zebra (or at the end, if it has
+none), and `"drop": {"features": ["granite_stack"]}` takes entries out by
+name. Give a list whole or edit it, not both. Builds from before 2026-12-06
+ignore `add` and `drop` and show the parent's lists. The faerie city's biomes
+are the city's with other ground, plants and creatures
+(`"like": "city_park"`), and Kaldvik's fjord is the seabed with its own
+whales. A parent still competes only where a world lists it.
+`"abstract": true` marks a biome that is only ever a parent: it is never
+placed, even in a world without a `biomes` list, and is not inherited.
+
+Before writing a biome, look under its habitat in `library/CATALOGUE.md`
+(biomes are grouped by habitat there, children under their parents). If a
+biome there fits, paint its region name in your chronicle and list it; a
+region name can be painted by several `region` events, so one biome covers
+several places. If one is close, make yours its child. `--validate` reports
+two roots of one habitat that share three quarters of their plants and of
+their creatures.
 
 Edges also feather: a biome's ground reaches `fringe` metres (default 3) across
 its boundary, so two shades of grass break into interlocking patches instead of
@@ -865,6 +995,23 @@ side of the biome's borders, which plants' `site` blocks read. `habitat`
 names the kind of ground the biome is (`library/habitats/`: `marsh`,
 `heath_moor`, `conifer_forest`...); `--validate` reports a biome without one, and fill
 (world.json `fill`) reads it to decide which pool plants may join.
+
+Ruin climate: a biome or a habitat may carry `"ruin": {"crumble": 0.5,
+"moss": 1.3, "overgrowth": 0.8}` (keys left out are 1, 1, 0). `crumble`
+multiplies how fast structures there decay, `moss` how much moss their stone
+grows, and `overgrowth` (0 to 1) is how much plant life takes ruins (see the
+plants section). A structure takes the block of the biome at the middle of its
+footprint, in any world. In a world with `ruin_climate: true` it falls back to
+its habitat's block, then to one worked out from the ground's wetness (half
+the habitat's `wet`, half the land's moisture there, scaled down in a world
+with little rain, storm or fog in its `weather`) and the world's warmth
+(latitude and its share of `heat` days): dry ground keeps stone, grows little
+moss and no plants at all, cold wet ground crumbles faster and mosses, hot wet
+ground keeps stone standing under heavy moss and plants. Without either,
+nothing changes. The world's `weathering`, `moss` and `overgrowth` multiply
+the result (`world/ruin.rs` `ruin_climate`; `VG_OVERGROWTH_LOG=1` prints what
+each ruin got). `tropical_forest` and `salt_flat` (no plants on a salt pan)
+have blocks; `jabiru_bench` and Jadewater's `karst_jungle` too.
 
 Placement verbs: scatter; clustered (size, min, max: patchy groves); edge
 (width, inner: near other biomes; `field` "a,b" only near those biomes, as a
@@ -904,6 +1051,6 @@ keyline that far in from the edge; `letters` is "caps" (Cinzel) or "italic"
 drops the board altogether and cuts the letters into whatever holds them, for
 a name stone or a wall.
 
-The board and its lettering are plates in world space (`src/render/plates.rs`),
+The board and its lettering are plates in world space (`crates/lur_world/src/world/plates.rs`),
 not voxels: they are lit, fogged and hidden by what is in front of them, and
 they cast no shadow. Boards stop drawing past 140 m and lettering past 64 m.

@@ -5,6 +5,7 @@
   "notes": "Black-brown peat under the mere and the bog pools.",
   "id": 66,
   "smooth": true,
+  "scatter": [{"sprite": "moss", "share": 0.06}, {"sprite": "rushes", "share": 0.03}],
   "texture": {
     "pattern": "noise",
     "base": [52, 40, 30],

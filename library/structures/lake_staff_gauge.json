@@ -1,0 +1,30 @@
+{
+  "name": "lake_staff_gauge",
+  "version": 1,
+  "introduced_by": "redrock",
+  "notes": "A lake level staff, 6.5 m tall: a 0.5 m post banded red and white every metre, braced to a 2.5 m concrete footing, with a yellow plate near the top facing -Z. Carves nothing.",
+  "size": [14, 28, 14],
+  "anchor": [7, 0, 7],
+  "foundation": 2,
+  "level": false,
+  "tags": ["lake", "marker"],
+  "slots": {"slab": "concrete", "red": "station_red", "white": "trim_white", "plate": "sign_yellow", "iron": "rust_iron"},
+  "ops": [
+    {"op": "box", "from": [2, 0, 2], "to": [12, 2, 12], "mat": "slab", "part": "floor"},
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [0, 8, 0],
+      "ops": [
+        {"op": "box", "from": [6, 2, 6], "to": [8, 6, 8], "mat": "red", "part": "frame"},
+        {"op": "box", "from": [6, 6, 6], "to": [8, 10, 8], "mat": "white", "part": "frame"}
+      ]
+    },
+    {"op": "box", "from": [5, 26, 5], "to": [9, 27, 9], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [4, 21, 4], "to": [10, 26, 6], "mat": "plate", "part": "frame"},
+    {"op": "segment", "points": [[3, 2, 3], [6, 14, 6]], "radius": 0.8, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[11, 2, 11], [8, 14, 8]], "radius": 0.8, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[11, 2, 3], [8, 14, 6]], "radius": 0.8, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[3, 2, 11], [6, 14, 8]], "radius": 0.8, "mat": "iron", "part": "metal"}
+  ]
+}

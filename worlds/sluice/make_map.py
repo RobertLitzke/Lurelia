@@ -79,18 +79,21 @@ for i in range(8):
     box(x, x + 0.75, DECK - 0.25 * (i + 1) - 0.25, DECK - 0.25 * (i + 1), 14, 30, "deck_floor", "floor")
 
 # ---- the outer wall ------------------------------------------------------
-box(0, MID, DECK, WALL_TOP, 0, 1, "works_panel_pale", "wall")
-box(0, MID, DECK, WALL_TOP, W - 1, W, "works_panel_pale", "wall")
-box(0, 1, DECK, WALL_TOP, 0, W, "works_panel_pale", "wall")
+# The outer walls, the yard walls and the stands are materials nothing cuts
+# (`unbreakable`), so the bore can be issued: it opens the channel and the
+# culvert, never a way round the yards or out of the map.
+box(0, MID, DECK, WALL_TOP, 0, 1, "ctf_wall", "wall")
+box(0, MID, DECK, WALL_TOP, W - 1, W, "ctf_wall", "wall")
+box(0, 1, DECK, WALL_TOP, 0, W, "ctf_wall", "wall")
 
 # ---- each yard: a wall across it with three doors, two crates ------------
 YARD = 20.0
 for z0, z1 in ((1, 4), (11, 18), (26, 34), (40, W - 1)):
-    box(YARD, YARD + 1, DECK, DECK + 4.5, z0, z1, "works_panel_pale", "wall")
+    box(YARD, YARD + 1, DECK, DECK + 4.5, z0, z1, "ctf_wall", "wall")
 for cx, cz in ((13, 13), (13, 31)):
     box(cx - 1, cx + 1, DECK, DECK + 1.5, cz - 1, cz + 1, "corrugated_tin", "crate")
 # The stand's own floor, painted, so the base reads from the far end.
-box(6, 10, DECK - 0.25, DECK, 20, 24, "hazard_stripe", "floor")
+box(6, 10, DECK - 0.25, DECK, 20, 24, "ctf_stand", "floor")
 
 # ---- the gantry ----------------------------------------------------------
 box(28, MID, DECK, HIGH, 3, 10, "works_panel_pale", "stone")

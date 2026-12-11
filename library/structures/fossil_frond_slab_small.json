@@ -1,0 +1,32 @@
+{
+  "name": "fossil_frond_slab_small",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "A single print-faced flag of black shale 1.5 m long and 1.25 m wide, half buried and tilted 30 degrees, with fossil fern fronds on its upper face and a few flakes; the print faces local -Z and rises toward +Z. Natural; carves nothing.",
+  "size": [13, 8, 15],
+  "anchor": [6, 0, 7],
+  "foundation": 2,
+  "level": false,
+  "decays": false,
+  "tags": ["natural"],
+  "slots": {"shale": "black_shale", "print": "fossil_print"},
+  "ops": [
+    {"op": "box", "from": [4, 0, 3], "to": [9, 2, 4], "mat": "shale", "part": "stone"},
+    {"op": "box", "from": [4, 1, 3], "to": [9, 2, 4], "mat": "print", "part": "stone"},
+    {"op": "box", "from": [4, 1, 4], "to": [9, 3, 5], "mat": "shale", "part": "stone"},
+    {"op": "box", "from": [4, 2, 4], "to": [9, 3, 5], "mat": "print", "part": "stone"},
+    {"op": "box", "from": [4, 1, 5], "to": [8, 3, 6], "mat": "shale", "part": "stone"},
+    {"op": "box", "from": [4, 2, 5], "to": [8, 3, 6], "mat": "print", "part": "stone"},
+    {"op": "box", "from": [4, 2, 6], "to": [5, 4, 7], "mat": "shale", "part": "stone"},
+    {"op": "box", "from": [4, 3, 6], "to": [5, 4, 7], "mat": "print", "part": "stone"},
+    {"op": "box", "from": [4, 2, 7], "to": [5, 4, 8], "mat": "shale", "part": "stone"},
+    {"op": "box", "from": [4, 3, 7], "to": [5, 4, 8], "mat": "print", "part": "stone"},
+    {"op": "box", "from": [6, 0, 5], "to": [7, 1, 6], "mat": "shale", "part": "stone"},
+    {"op": "box", "from": [7, 1, 5], "to": [6, 6, 8], "mat": "air"},
+    {"op": "box", "from": [4, 1, 5], "to": [9, 6, 8], "mat": "air"},
+    {"op": "box", "from": [7, 1, 5], "to": [6, 6, 8], "mat": "air"},
+    {"op": "box", "from": [2, 0, 4], "to": [3, 1, 5], "mat": "shale", "part": "stone"},
+    {"op": "box", "from": [5, 0, 12], "to": [7, 1, 13], "mat": "shale", "part": "stone"},
+    {"op": "box", "from": [3, 0, 1], "to": [5, 1, 2], "mat": "shale", "part": "stone"}
+  ]
+}

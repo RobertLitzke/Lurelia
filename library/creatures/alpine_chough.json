@@ -1,0 +1,26 @@
+{
+  "name": "alpine_chough",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "Alpine chough: glossy black crows with yellow bills and red legs, in tumbling flocks round the ridges and huts.",
+  "colors": {
+    "body": [22, 22, 26],
+    "head": [22, 22, 26],
+    "wing": [20, 20, 24],
+    "tail": [20, 20, 24],
+    "beak": [236, 206, 60],
+    "legs": [210, 56, 44]
+  },
+  "behaviour": {
+    "movement": "flock",
+    "displays": [],
+    "group": {"size": [8, 30], "spacing": 1.6, "range": 10, "separation": 1.0, "alignment": 1.0, "cohesion": 1.0},
+    "walk_speed": 7.0,
+    "flee_speed": 12.0,
+    "fly_height": 10,
+    "wary": 6,
+    "flightiness": 1.0
+  },
+  "like": "crow",
+  "scale": 0.7
+}

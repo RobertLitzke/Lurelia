@@ -1,0 +1,8 @@
+{
+  "name": "ctf_wall",
+  "version": 1,
+  "introduced_by": "sluice",
+  "notes": "A capture-the-flag map's outer and base walls: the works panel in a blued, heavier plate, so a wall nothing cuts (substance unbreakable) looks unlike the ones the bore goes through.",
+  "like": "works_panel",
+  "texture": {"calm": {"base": [104, 114, 126]}, "base": [92, 102, 114]}
+}

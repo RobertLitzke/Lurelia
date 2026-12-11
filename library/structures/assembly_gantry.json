@@ -1,0 +1,117 @@
+{
+  "name": "assembly_gantry",
+  "version": 1,
+  "introduced_by": "saltmirror",
+  "notes": "The hub's assembly gantry: a 24 m wide portal of iron legs and twin lattice girders 21 m up, running on two rails along a 40 m runway, with a hoist trolley and yellow hook block, a railed catwalk and ladder, a 5 m by 5 m tin control hut (open door on local -Z) and a stack of bowl panels. It carves nothing.",
+  "size": [108, 94, 160],
+  "anchor": [54, 0, 80],
+  "foundation": 2,
+  "decays": true,
+  "tags": ["array", "landmark", "industry"],
+  "slots": {
+    "concrete": "concrete",
+    "iron": "rust_iron",
+    "hazard": "hazard_stripe",
+    "grate": "works_grate",
+    "rail": "trim_white",
+    "yellow": "sign_yellow",
+    "tin": "corrugated_tin",
+    "glass": "window_glass",
+    "lamp": "works_lamp",
+    "panel": "dish_panel"
+  },
+  "ops": [
+    {"op": "box", "from": [4, 0, 0], "to": [12, 3, 160], "mat": "concrete", "part": "floor"},
+    {"op": "box", "from": [96, 0, 0], "to": [104, 3, 160], "mat": "concrete", "part": "floor"},
+    {"op": "box", "from": [7, 3, 0], "to": [9, 4, 160], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [99, 3, 0], "to": [101, 4, 160], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [5, 4, 66], "to": [11, 8, 94], "mat": "hazard", "part": "metal"},
+    {"op": "box", "from": [6, 8, 68], "to": [10, 76, 72], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [6, 8, 88], "to": [10, 76, 92], "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[8, 8, 70], [8, 76, 90]], "radius": 1, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[8, 8, 90], [8, 76, 70]], "radius": 1, "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [97, 4, 66], "to": [103, 8, 94], "mat": "hazard", "part": "metal"},
+    {"op": "box", "from": [98, 8, 68], "to": [102, 76, 72], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [98, 8, 88], "to": [102, 76, 92], "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[100, 8, 70], [100, 76, 90]], "radius": 1, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[100, 8, 90], [100, 76, 70]], "radius": 1, "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [6, 82, 68], "to": [102, 84, 72], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [6, 76, 68], "to": [102, 78, 72], "mat": "iron", "part": "metal"},
+    {
+      "op": "repeat",
+      "count": 8,
+      "step": [12, 0, 0],
+      "ops": [
+        {
+          "op": "segment",
+          "points": [[6, 78, 70], [12, 82, 70], [18, 78, 70]],
+          "radius": 0.9,
+          "mat": "iron",
+          "part": "metal"
+        }
+      ]
+    },
+    {"op": "box", "from": [6, 82, 88], "to": [102, 84, 92], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [6, 76, 88], "to": [102, 78, 92], "mat": "iron", "part": "metal"},
+    {
+      "op": "repeat",
+      "count": 8,
+      "step": [12, 0, 0],
+      "ops": [
+        {
+          "op": "segment",
+          "points": [[6, 78, 90], [12, 82, 90], [18, 78, 90]],
+          "radius": 0.9,
+          "mat": "iron",
+          "part": "metal"
+        }
+      ]
+    },
+    {"op": "box", "from": [6, 80, 70], "to": [10, 84, 90], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [98, 80, 70], "to": [102, 84, 90], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [6, 84, 64], "to": [102, 85, 68], "mat": "grate", "part": "metal"},
+    {"op": "box", "from": [6, 89, 64], "to": [102, 90, 65], "mat": "rail", "part": "wall"},
+    {
+      "op": "repeat",
+      "count": 9,
+      "step": [12, 0, 0],
+      "ops": [{"op": "box", "from": [6, 85, 64], "to": [7, 89, 65], "mat": "rail", "part": "wall"}]
+    },
+    {"op": "box", "from": [5, 8, 68], "to": [6, 84, 69], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [5, 8, 71], "to": [6, 84, 72], "mat": "iron", "part": "metal"},
+    {
+      "op": "repeat",
+      "count": 19,
+      "step": [0, 4, 0],
+      "ops": [{"op": "box", "from": [5, 10, 69], "to": [6, 11, 71], "mat": "iron", "part": "metal"}]
+    },
+    {"op": "box", "from": [40, 84, 68], "to": [52, 88, 92], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [42, 88, 72], "to": [50, 92, 88], "mat": "hazard", "part": "metal"},
+    {"op": "segment", "points": [[46, 84, 76], [46, 40, 76]], "radius": 0.5, "mat": "iron", "part": "metal"},
+    {"op": "segment", "points": [[46, 84, 84], [46, 40, 84]], "radius": 0.5, "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [43, 34, 74], "to": [49, 40, 86], "mat": "yellow", "part": "metal"},
+    {
+      "op": "segment",
+      "points": [[46, 34, 80], [46, 28, 80], [48, 24, 80]],
+      "radius": 1,
+      "mat": "iron",
+      "part": "metal"
+    },
+    {"op": "box", "from": [14, 0, 18], "to": [38, 1, 40], "mat": "concrete", "part": "floor"},
+    {"op": "walls", "from": [16, 1, 20], "to": [36, 11, 38], "mat": "tin", "thick": 1, "part": "wall"},
+    {"op": "box", "from": [24, 1, 20], "to": [28, 10, 21], "mat": "air"},
+    {"op": "box", "from": [23, 1, 20], "to": [24, 10, 21], "mat": "rail", "part": "wall"},
+    {"op": "box", "from": [28, 1, 20], "to": [29, 10, 21], "mat": "rail", "part": "wall"},
+    {"op": "box", "from": [23, 10, 20], "to": [29, 11, 21], "mat": "rail", "part": "wall"},
+    {"op": "box", "from": [15, 11, 19], "to": [37, 12, 39], "mat": "tin", "part": "roof"},
+    {"op": "box", "from": [18, 1, 32], "to": [22, 9, 36], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [19, 6, 31], "to": [21, 8, 32], "mat": "lamp", "part": "metal"},
+    {"op": "box", "from": [17, 5, 20], "to": [21, 8, 21], "mat": "glass", "part": "glass"},
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [0, 3, 0],
+      "ops": [{"op": "dish", "vertex": [76, 1, 30], "radius": 16, "depth": 4, "thick": 1.5, "mat": "panel", "part": "metal"}]
+    }
+  ]
+}

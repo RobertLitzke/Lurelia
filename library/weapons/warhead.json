@@ -1,0 +1,38 @@
+{
+  "name": "warhead",
+  "version": 1,
+  "introduced_by": "porch",
+  "notes": "The arena's super weapon, the one gun past the digits: a single slow rocket with a warhead on it that clears a room and takes a crater out of the floor. It lies on a slow pad worth fighting over, comes with one round and no more, and is drawn the moment it is picked up. It hurts whoever fired it as much as anyone, so it wants a long hall. The right button fires it guided: it turns hard after the crosshair, so it can be flown round a corner into a room you cannot see.",
+  "display": "WARHEAD",
+  "slot": 11,
+  "ammo_max": 1,
+  "ammo_start": 1,
+  "fire": {
+    "kind": "shell",
+    "rpm": 30.0,
+    "damage": 250.0,
+    "speed": 15.0,
+    "fuse_s": 20.0,
+    "kick": 3.0,
+    "splash": {"damage": 400.0, "radius": 11.0, "push": 26.0, "self_damage": 1.0, "self_push": 1.0, "crater": 1.4, "curve": 0.8},
+    "tracer": [1.0, 0.4, 0.2],
+    "tracer_s": 0.12,
+    "look": "rocket"
+  },
+  "alt": {
+    "kind": "shell",
+    "rpm": 30.0,
+    "damage": 250.0,
+    "speed": 12.0,
+    "fuse_s": 20.0,
+    "guide": 3.2,
+    "kick": 3.0,
+    "splash": {"damage": 400.0, "radius": 11.0, "push": 26.0, "self_damage": 1.0, "self_push": 1.0, "crater": 1.4, "curve": 0.8},
+    "tracer": [1.0, 0.3, 0.45],
+    "tracer_s": 0.12,
+    "look": "rocket"
+  },
+  "view": "warhead",
+  "tint": [0.85, 0.85, 0.8],
+  "role": "super"
+}

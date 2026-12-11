@@ -1,0 +1,100 @@
+{
+  "name": "hyacinth_macaw",
+  "version": 2,
+  "introduced_by": "jabiru",
+  "notes": "flock: Hyacinth macaw: a metre long counting its long pointed tail, all cobalt blue, darker on the wings and tail, with a huge deep black hooked bill, a bare yellow ring round the eye and a yellow crescent at the base of the lower bill. Drawn perched, body slanted and tail trailing; fly_tip levels it in flight. Noisy pairs and small flocks that fly over the forest and drop into the palms.",
+  "voxel": 0.0225,
+  "grid": [56, 32, 58],
+  "half_w": 0.2,
+  "height": 0.45,
+  "colors": {
+    "blue": [36, 60, 190],
+    "dark": [26, 40, 150],
+    "beak": [30, 28, 32],
+    "yellow": [245, 205, 40],
+    "eye": [20, 16, 16],
+    "legs": [96, 88, 88],
+    "soot": [52, 54, 70]
+  },
+  "behaviour": {
+    "displays": [{"kind": "wheel", "params": {"time": [4, 8]}}],
+    "movement": "flock",
+    "walk_speed": 8,
+    "flee_speed": 12,
+    "wary": 14,
+    "flightiness": 1.3,
+    "fly_height": 14,
+    "flees_from": ["player"],
+    "group": {"size": [2, 8], "spacing": 2.2, "range": 14, "separation": 1.2, "alignment": 1.2, "cohesion": 1.2},
+    "voice": {
+      "calls": [
+        {
+          "cry": "screech",
+          "on": "idle",
+          "hours": "day",
+          "size": 1.6,
+          "every_s": [8, 30],
+          "chorus": 0.5,
+          "chorus_m": 80
+        },
+        {"cry": "screech", "on": "takeoff", "size": 1.4}
+      ]
+    }
+  },
+  "ops": [
+    {"op": "segment", "points": [[28, 17.5, 17.5], [28, 13.5, 26.5]], "radius": 4.8, "mat": "blue"},
+    {"op": "ellipsoid", "centre": [28, 14.6, 25.5], "radius": [3.8, 3.3, 4.2], "mat": "blue"},
+    {"op": "ellipsoid", "centre": [28, 22.2, 13.6], "radius": [4.0, 3.9, 4.0], "mat": "blue", "part": "head"},
+    {"op": "segment", "points": [[28, 19.5, 16.5], [28, 22, 13.8]], "radius": 3.0, "mat": "blue", "part": "head"},
+    {"op": "ellipsoid", "centre": [28, 20.8, 9.6], "radius": [2.3, 2.9, 3.0], "mat": "beak", "part": "head"},
+    {"op": "ellipsoid", "centre": [28, 18.6, 8.4], "radius": [1.7, 2.6, 1.5], "mat": "beak", "part": "head"},
+    {"op": "ellipsoid", "centre": [28, 17.2, 10.4], "radius": [1.8, 1.2, 2.4], "mat": "beak", "part": "head"},
+    {"op": "ellipsoid", "centre": [28, 17.3, 12.2], "radius": [2.4, 0.9, 1.4], "mat": "yellow", "part": "head"},
+    {"op": "ellipsoid", "centre": [24.7, 22.4, 11.6], "radius": [1.0, 1.9, 1.9], "mat": "yellow", "part": "head"},
+    {"op": "ellipsoid", "centre": [24.2, 22.7, 11.2], "radius": [0.7, 1.0, 1.0], "mat": "eye", "part": "head"},
+    {"op": "ellipsoid", "centre": [31.3, 22.4, 11.6], "radius": [1.0, 1.9, 1.9], "mat": "yellow", "part": "head"},
+    {"op": "ellipsoid", "centre": [31.8, 22.7, 11.2], "radius": [0.7, 1.0, 1.0], "mat": "eye", "part": "head"},
+    {"op": "segment", "points": [[25, 11.5, 21.5], [25, 6.6, 21.0]], "radius": 1.3, "mat": "legs", "part": "leg_l"},
+    {"op": "ellipsoid", "centre": [25, 5.6, 19.6], "radius": [1.7, 0.9, 3.0], "mat": "legs", "part": "leg_l"},
+    {"op": "segment", "points": [[31, 11.5, 21.5], [31, 6.6, 21.0]], "radius": 1.3, "mat": "legs", "part": "leg_r"},
+    {"op": "ellipsoid", "centre": [31, 5.6, 19.6], "radius": [1.7, 0.9, 3.0], "mat": "legs", "part": "leg_r"},
+    {"op": "segment", "points": [[28, 13.2, 27], [28, 11, 37]], "radius": 2.3, "mat": "dark", "part": "tail"},
+    {"op": "segment", "points": [[28, 11, 37], [28, 7.8, 49]], "radius": 1.7, "mat": "dark", "part": "tail2"},
+    {"op": "ellipsoid", "centre": [28, 7.4, 50], "radius": [1.3, 1.0, 3.2], "mat": "dark", "part": "tail2"},
+    {"op": "ellipsoid", "centre": [13.5, 17.5, 24], "radius": [12, 1.5, 6.5], "mat": "dark", "part": "wing_l_tip"},
+    {
+      "op": "segment",
+      "points": [[7, 17.5, 25], [1.5, 17.5, 30.5]],
+      "radius": 1.5,
+      "mat": "dark",
+      "part": "wing_l_tip"
+    },
+    {"op": "box", "from": [15, 16, 17], "to": [26, 18, 30], "mat": "blue", "part": "wing_l"},
+    {"op": "ellipsoid", "centre": [42.5, 17.5, 24], "radius": [12, 1.5, 6.5], "mat": "dark", "part": "wing_r_tip"},
+    {
+      "op": "segment",
+      "points": [[49, 17.5, 25], [54.5, 17.5, 30.5]],
+      "radius": 1.5,
+      "mat": "dark",
+      "part": "wing_r_tip"
+    },
+    {"op": "box", "from": [30, 16, 17], "to": [41, 18, 30], "mat": "blue", "part": "wing_r"}
+  ],
+  "rig": {
+    "plan": "bird",
+    "bones": [
+      {"name": "body", "role": "root"},
+      {"name": "head", "role": "head", "parent": "body", "joint": [28, 19.5, 16.5]},
+      {"name": "wing_l", "role": "wing", "parent": "body", "joint": [25.5, 17.5, 23.5], "side": "l"},
+      {"name": "wing_l_tip", "role": "wing", "parent": "wing_l", "joint": [14.5, 17.5, 23.5], "side": "l"},
+      {"name": "wing_r", "role": "wing", "parent": "body", "joint": [30.5, 17.5, 23.5], "side": "r"},
+      {"name": "wing_r_tip", "role": "wing", "parent": "wing_r", "joint": [41.5, 17.5, 23.5], "side": "r"},
+      {"name": "tail", "role": "tail", "parent": "body", "joint": [28, 13.2, 27]},
+      {"name": "tail2", "role": "tail", "parent": "tail", "joint": [28, 11, 37]},
+      {"name": "leg_l", "role": "leg", "parent": "body", "joint": [25, 11.5, 21.5], "side": "l", "pair": 0},
+      {"name": "leg_r", "role": "leg", "parent": "body", "joint": [31, 11.5, 21.5], "side": "r", "pair": 0}
+    ],
+    "fly_tip": 0.45
+  },
+  "vary": {"size": 0.05, "shade": 0.04}
+}

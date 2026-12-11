@@ -5,6 +5,7 @@
   "notes": "The wet beach below the last tide line: grey-brown and dark, holding the sky.",
   "smooth": true,
   "surface": "sand_wet",
+  "scatter": [{"sprite": "shells", "share": 0.06, "shore": 1.5}, {"sprite": "wrack", "share": 0.05, "shore": 1.5}],
   "texture": {
     "pattern": "noise",
     "base": [110, 110, 106],

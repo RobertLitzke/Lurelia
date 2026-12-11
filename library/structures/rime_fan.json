@@ -1,0 +1,310 @@
+{
+  "name": "rime_fan",
+  "version": 1,
+  "introduced_by": "jokulgil",
+  "notes": "A rime fan 2.7 m tall and 3.7 m across: crystal plates radiating from a low blue core base, cupped toward local -Z (the wind side). Natural; face -Z into the wind.",
+  "size": [26, 14, 24],
+  "anchor": [12, 0, 12],
+  "level": false,
+  "decays": false,
+  "tags": ["natural"],
+  "ops": [
+    {"op": "ellipsoid", "centre": [12, 1, 12], "radius": [3, 1.5, 3], "mat": "rime_core", "part": "stone"},
+    {"op": "segment", "points": [[12, 1, 12], [8.72, 2.38, 9.85]], "radius": 0.9, "mat": "rime_core", "part": "stone"},
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [8.72, 2.38, 9.85], [5.45, 3.17, 10.07]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 13], [8.72, 2.38, 10.85], [5.45, 3.17, 11.07]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[8.72, 2.38, 9.85], [9.37, 5.79, 7.85]],
+      "radius": 0.5,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [8.87, 3.31, 10.04]],
+      "radius": 0.9,
+      "mat": "rime_core",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [8.87, 3.31, 10.04], [5.74, 4.93, 10.24]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 13], [8.87, 3.31, 11.04], [5.74, 4.93, 11.24]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[8.87, 3.31, 10.04], [10.12, 6.47, 8.04]],
+      "radius": 0.5,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [9.29, 4.21, 10.53]],
+      "radius": 0.9,
+      "mat": "rime_core",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [9.29, 4.21, 10.53], [6.58, 6.65, 10.68]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 13], [9.29, 4.21, 11.53], [6.58, 6.65, 11.68]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[9.29, 4.21, 10.53], [11.06, 6.98, 8.53]],
+      "radius": 0.5,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [9.97, 5.01, 11.18]],
+      "radius": 0.9,
+      "mat": "rime_core",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [9.97, 5.01, 11.18], [7.94, 8.18, 11.26]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 13], [9.97, 5.01, 12.18], [7.94, 8.18, 12.26]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[9.97, 5.01, 11.18], [12.14, 7.26, 9.18]],
+      "radius": 0.5,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [10.89, 5.63, 11.75]],
+      "radius": 0.9,
+      "mat": "rime_core",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [10.89, 5.63, 11.75], [9.79, 9.35, 11.78]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 13], [10.89, 5.63, 12.75], [9.79, 9.35, 12.78]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[10.89, 5.63, 11.75], [13.31, 7.28, 9.75]],
+      "radius": 0.5,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {"op": "segment", "points": [[12, 1, 12], [12.0, 6.0, 12.0]], "radius": 0.9, "mat": "rime_core", "part": "stone"},
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [12.0, 6.0, 12.0], [12.0, 10.05, 12.0]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 13], [12.0, 6.0, 13.0], [12.0, 10.05, 13.0]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12.0, 6.0, 12.0], [14.5, 7.0, 10.0]],
+      "radius": 0.5,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [13.11, 5.63, 11.75]],
+      "radius": 0.9,
+      "mat": "rime_core",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [13.11, 5.63, 11.75], [14.21, 9.35, 11.78]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 13], [13.11, 5.63, 12.75], [14.21, 9.35, 12.78]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[13.11, 5.63, 11.75], [15.52, 5.99, 9.75]],
+      "radius": 0.5,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [14.03, 5.01, 11.18]],
+      "radius": 0.9,
+      "mat": "rime_core",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [14.03, 5.01, 11.18], [16.06, 8.18, 11.26]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 13], [14.03, 5.01, 12.18], [16.06, 8.18, 12.26]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[14.03, 5.01, 11.18], [16.19, 4.76, 9.18]],
+      "radius": 0.5,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [14.71, 4.21, 10.53]],
+      "radius": 0.9,
+      "mat": "rime_core",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [14.71, 4.21, 10.53], [17.42, 6.65, 10.68]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 13], [14.71, 4.21, 11.53], [17.42, 6.65, 11.68]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[14.71, 4.21, 10.53], [16.48, 3.44, 8.53]],
+      "radius": 0.5,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [15.13, 3.31, 10.04]],
+      "radius": 0.9,
+      "mat": "rime_core",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [15.13, 3.31, 10.04], [18.26, 4.93, 10.24]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 13], [15.13, 3.31, 11.04], [18.26, 4.93, 11.24]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[15.13, 3.31, 10.04], [16.38, 2.14, 8.04]],
+      "radius": 0.5,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [15.28, 2.38, 9.85]],
+      "radius": 0.9,
+      "mat": "rime_core",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 12], [15.28, 2.38, 9.85], [18.55, 3.17, 10.07]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[12, 1, 13], [15.28, 2.38, 10.85], [18.55, 3.17, 11.07]],
+      "radius": 0.85,
+      "mat": "rime_crystal",
+      "part": "stone"
+    },
+    {
+      "op": "segment",
+      "points": [[15.28, 2.38, 9.85], [15.92, 0.96, 7.85]],
+      "radius": 0.5,
+      "mat": "rime_crystal",
+      "part": "stone"
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "name": "drag_sledge_rollers",
+  "version": 1,
+  "introduced_by": "windbarrow",
+  "notes": "The gear left on the slope after hauling a pillar, 11 m by 21 m: an oak sledge 13.5 m long on two runners with a plank bed and lashed cross-bars, resting on three rollers with two spares lying ahead and behind, two pry poles propped against it and two driven hauling stakes with hide ropes to the front (local -Z). It carves nothing.",
+  "size": [48, 16, 88],
+  "anchor": [20, 0, 40],
+  "foundation": 2,
+  "level": false,
+  "tags": ["windbarrow", "workings"],
+  "slots": {"timber": "oak_post", "rope": "rawhide", "roller": "hazel_bark", "stone": "chalk_block"},
+  "ops": [
+    {"op": "box", "from": [6, 4, 12], "to": [10, 7, 66], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [30, 4, 12], "to": [34, 7, 66], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [10, 6, 12], "to": [30, 7, 66], "mat": "timber", "part": "timber"},
+    {
+      "op": "repeat",
+      "count": 5,
+      "step": [0, 0, 11],
+      "ops": [{"op": "box", "from": [6, 7, 14], "to": [34, 9, 17], "mat": "timber", "part": "timber"}]
+    },
+    {
+      "op": "repeat",
+      "count": 5,
+      "step": [0, 0, 11],
+      "ops": [{"op": "box", "from": [5, 9, 15], "to": [35, 10, 16], "mat": "rope", "part": "cloth"}]
+    },
+    {
+      "op": "repeat",
+      "count": 3,
+      "step": [0, 0, 16],
+      "ops": [
+        {
+          "op": "log",
+          "base": [4, 2, 22],
+          "radius": 2,
+          "length": 32,
+          "axis": "x",
+          "yaw": 0,
+          "mat": "roller",
+          "part": "timber"
+        }
+      ]
+    },
+    {
+      "op": "log",
+      "base": [4, 2, 6],
+      "radius": 2,
+      "length": 32,
+      "axis": "x",
+      "yaw": 0,
+      "mat": "roller",
+      "part": "timber"
+    },
+    {
+      "op": "log",
+      "base": [4, 2, 76],
+      "radius": 2,
+      "length": 32,
+      "axis": "x",
+      "yaw": 0,
+      "mat": "roller",
+      "part": "timber"
+    },
+    {"op": "segment", "points": [[44, 0, 26], [28, 11, 32]], "radius": 1.0, "mat": "timber", "part": "timber"},
+    {"op": "segment", "points": [[46, 0, 40], [34, 12, 44]], "radius": 1.0, "mat": "timber", "part": "timber"},
+    {"op": "cylinder", "base": [14, 0, 5], "radius": 1.6, "height": 10, "mat": "timber", "part": "timber"},
+    {"op": "cylinder", "base": [26, 0, 5], "radius": 1.6, "height": 10, "mat": "timber", "part": "timber"},
+    {"op": "ellipsoid", "centre": [14, 0, 5], "radius": [3.5, 1, 3.5], "mat": "stone", "part": "stone"},
+    {"op": "ellipsoid", "centre": [26, 0, 5], "radius": [3.5, 1, 3.5], "mat": "stone", "part": "stone"},
+    {"op": "segment", "points": [[14, 8, 5], [12, 6, 13]], "radius": 0.6, "mat": "rope", "part": "cloth"},
+    {"op": "segment", "points": [[26, 8, 5], [28, 6, 13]], "radius": 0.6, "mat": "rope", "part": "cloth"},
+    {"op": "segment", "points": [[12, 6, 13], [28, 6, 13]], "radius": 0.6, "mat": "rope", "part": "cloth"},
+    {"op": "ellipsoid", "centre": [36, 0, 78], "radius": [3, 1.5, 3], "mat": "stone", "part": "stone"}
+  ]
+}

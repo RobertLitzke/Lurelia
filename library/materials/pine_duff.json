@@ -7,6 +7,12 @@
   "smooth": true,
   "surface": "hardpack",
   "sprites": "pine duff",
+  "scatter": [
+    {"sprite": "needle_litter", "share": 0.25},
+    {"sprite": "twigs", "share": 0.04},
+    {"sprite": "pebbles", "share": 0.03},
+    {"sprite": "mushrooms", "share": 0.01}
+  ],
   "texture": {
     "pattern": "noise",
     "base": [106, 76, 52],

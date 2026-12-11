@@ -1,0 +1,88 @@
+{
+  "name": "railway_winch_house",
+  "version": 1,
+  "introduced_by": "gannet",
+  "notes": "A plank winch shed, 6 m by 6 m, at the head of the marine railway: a 4 m open front (local -Z) on a pair of iron rails that run 9 m down to the water, a capstan and a cable drum inside, casks, coiled rope and a brick stove. It carves nothing.",
+  "size": [36, 30, 64],
+  "anchor": [18, 0, 30],
+  "foundation": 3,
+  "decays": true,
+  "tags": ["gannet", "waterfront", "railway"],
+  "slots": {
+    "wall": "weathered_planks",
+    "roof": "shingle_dark",
+    "trim": "trim_white",
+    "floor": "weathered_planks",
+    "glass": "window_glass",
+    "timber": "timber_frame",
+    "iron": "rust_iron",
+    "brick": "brick_brown",
+    "rope": "ship_rigging",
+    "cask": "oak_post"
+  },
+  "ops": [
+    {
+      "op": "repeat",
+      "count": 12,
+      "step": [0, 0, 3],
+      "ops": [{"op": "box", "from": [9, 0, 1], "to": [27, 1, 2], "mat": "timber", "part": "timber"}]
+    },
+    {"op": "box", "from": [11, 1, 0], "to": [12, 2, 36], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [24, 1, 0], "to": [25, 2, 36], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [6, 0, 36], "to": [30, 1, 60], "mat": "floor", "part": "floor"},
+    {"op": "walls", "from": [6, 1, 36], "to": [30, 12, 60], "thick": 1, "mat": "wall", "part": "wall"},
+    {"op": "box", "from": [10, 1, 36], "to": [26, 11, 37], "mat": "air", "part": "wall"},
+    {"op": "box", "from": [9, 1, 35], "to": [10, 11, 36], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [26, 1, 35], "to": [27, 11, 36], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [9, 11, 35], "to": [27, 12, 37], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [6, 1, 36], "to": [7, 12, 37], "mat": "trim", "part": "wall"},
+    {"op": "box", "from": [29, 1, 36], "to": [30, 12, 37], "mat": "trim", "part": "wall"},
+    {"op": "box", "from": [6, 1, 59], "to": [7, 12, 60], "mat": "trim", "part": "wall"},
+    {"op": "box", "from": [29, 1, 59], "to": [30, 12, 60], "mat": "trim", "part": "wall"},
+    {"op": "gable", "from": [5, 12, 35], "to": [31, 12, 61], "axis": "z", "rise": 1, "mat": "roof", "part": "roof"},
+    {
+      "op": "repeat",
+      "count": 2,
+      "step": [0, 0, 10],
+      "ops": [
+        {"op": "box", "from": [6, 5, 44], "to": [7, 9, 48], "mat": "air", "part": "wall"},
+        {"op": "box", "from": [6, 5, 44], "to": [7, 9, 48], "mat": "glass", "part": "glass"},
+        {"op": "box", "from": [29, 5, 44], "to": [30, 9, 48], "mat": "air", "part": "wall"},
+        {"op": "box", "from": [29, 5, 44], "to": [30, 9, 48], "mat": "glass", "part": "glass"}
+      ]
+    },
+    {"op": "box", "from": [25, 1, 56], "to": [29, 3, 59], "mat": "brick", "part": "stone"},
+    {"op": "box", "from": [26, 3, 57], "to": [28, 27, 58], "mat": "brick", "part": "stone"},
+    {"op": "box", "from": [9, 1, 41], "to": [11, 8, 43], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [27, 1, 41], "to": [29, 8, 43], "mat": "timber", "part": "timber"},
+    {
+      "op": "log",
+      "base": [11, 7, 42],
+      "radius": 3,
+      "length": 16,
+      "axis": "x",
+      "yaw": 0,
+      "mat": "cask",
+      "part": "timber"
+    },
+    {"op": "cylinder", "base": [14.5, 1, 50.5], "radius": 2.5, "height": 8, "mat": "iron", "part": "metal"},
+    {"op": "cylinder", "base": [14.5, 9, 50.5], "radius": 3, "height": 1, "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [7, 10, 50], "to": [22, 11, 51], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [14, 10, 43], "to": [15, 11, 58], "mat": "timber", "part": "timber"},
+    {
+      "op": "segment",
+      "points": [[19, 7, 42], [18, 3, 37], [18, 2.3, 20], [18, 2.3, 1]],
+      "radius": 0.7,
+      "mat": "rope",
+      "part": "rope"
+    },
+    {"op": "ellipsoid", "centre": [10, 2, 55], "radius": [2, 1, 2], "mat": "rope", "part": "rope"},
+    {
+      "op": "repeat",
+      "count": 2,
+      "step": [0, 0, 5],
+      "ops": [{"op": "cylinder", "base": [24, 1, 41], "radius": 2, "height": 4, "mat": "cask", "part": "timber"}]
+    },
+    {"op": "box", "from": [7, 5, 56], "to": [12, 6, 59], "mat": "timber", "part": "timber"}
+  ]
+}

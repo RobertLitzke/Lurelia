@@ -1,0 +1,27 @@
+{
+  "name": "trig_pillar",
+  "version": 1,
+  "introduced_by": "glassfall",
+  "notes": "A whitewashed stone survey pillar 1 m square on a ring of fieldstone 2.8 m across, with a granite cap, an iron bench-mark plate on top and a timber witness pole with a canvas flag beside it, 3.5 m to the pole top.",
+  "size": [12, 15, 12],
+  "anchor": [6, 0, 6],
+  "foundation": 2,
+  "tags": ["marker", "surveyor"],
+  "slots": {
+    "stone": "fieldstone",
+    "wash": "chalk_white",
+    "cap": "granite",
+    "iron": "rust_iron",
+    "timber": "timber_frame",
+    "cloth": "canvas"
+  },
+  "ops": [
+    {"op": "cylinder", "base": [6, 0, 6], "radius": 5.5, "height": 1, "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [6, 1, 6], "radius": 4.5, "height": 1, "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [4, 0, 4], "to": [8, 8, 8], "mat": "wash", "part": "wall"},
+    {"op": "box", "from": [3, 8, 3], "to": [9, 9, 9], "mat": "cap", "part": "stone"},
+    {"op": "box", "from": [5, 9, 5], "to": [7, 10, 7], "mat": "iron", "part": "metal"},
+    {"op": "box", "from": [9, 0, 2], "to": [11, 14, 4], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [6, 10, 2], "to": [9, 13, 3], "mat": "cloth", "part": "cloth"}
+  ]
+}
