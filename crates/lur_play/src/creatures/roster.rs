@@ -392,7 +392,7 @@ impl Roster {
                 // choice (walk.rs `Sleep`) rather than graze first.
                 let fed = roam.fed_left(self.herds[i].id, now);
                 let night = roam.sleep_of(self.herds[i].id);
-                for (r, crit, hunter) in world.query_mut::<(&Recorded, &mut Critter, Option<&mut super::walk::Hunter>)>() {
+                for (r, crit, hunter) in world.query_mut::<(&Recorded, &mut Critter, Option<&mut super::carry::Hunter>)>() {
                     if r.0 == self.herds[i].id {
                         if let Some(h) = hunter {
                             h.fed = h.fed.max(fed);

@@ -202,6 +202,36 @@ const VIEW_M: f32 = 90.0;
 /// How far either side of where the player faces a display may start: the
 /// cosine of the half-angle, about 60 degrees.
 const VIEW_COS: f32 = 0.5;
+/// With LUR_DISPLAY_ANYWHERE: displays start this far off, watched or not;
+/// this many run at once; and one the player is looking at is this much
+/// likelier to start than one they aren't.
+const ANYWHERE_M: f32 = 150.0;
+const ANYWHERE_RUNNING: usize = 4;
+const IN_VIEW_LEAN: f32 = 1.5;
+
+/// Whether displays start on their own conditions anywhere near
+/// (LUR_DISPLAY_ANYWHERE) rather than only where the player looks.
+fn anywhere() -> bool {
+    lur_base::knob::LUR_DISPLAY_ANYWHERE.on()
+}
+
+/// How far off a display starts, and how many run at once.
+fn view_m() -> f32 {
+    if anywhere() {
+        ANYWHERE_M
+    } else {
+        VIEW_M
+    }
+}
+
+fn max_running() -> usize {
+    if anywhere() {
+        ANYWHERE_RUNNING
+    } else {
+        MAX_RUNNING
+    }
+}
+
 /// The drowsiest a creature may be (creatures/diel.rs) and still start a
 /// display.
 const AWAKE: f32 = 0.6;
@@ -293,6 +323,18 @@ impl Default for Drive {
     }
 }
 
+impl Drive {
+    /// Where a mover that is put at a point (anything but a walker) is put,
+    /// and facing which way: `Place` and `Sit` alike. The one reading of the
+    /// two for the movers that don't tell flying from perched.
+    pub fn placed(&self) -> Option<(Vec3, f32)> {
+        match *self {
+            Drive::Place { pos, yaw } | Drive::Sit { pos, yaw } => Some((pos, yaw)),
+            _ => None,
+        }
+    }
+}
+
 /// Laid over the pose the mover composes, by bone role, so one display fits
 /// every rig with the roles it uses. Angles in radians.
 #[derive(Clone, Copy, Debug, Default)]
@@ -370,6 +412,14 @@ pub struct Member {
     pub slow: f32,
     pub fast: f32,
     pub wary: f32,
+    /// The first species of its `like` line: the same for a rufous and an
+    /// Anna's hummingbird (`From::Related`).
+    pub line: usize,
+    /// How far outside its own hours it is, 0 awake to 1 asleep (diel.rs).
+    pub drowsy: f32,
+    /// A hunter ready to hunt (carry.rs `Hunter`): out hunting, not
+    /// displaying.
+    pub hungry: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -534,6 +584,8 @@ pub enum From {
     Solo,
     Same,
     Family,
+    /// Any species of its `like` line (`Member::line`).
+    Related,
 }
 
 impl Cast {
@@ -572,6 +624,7 @@ fn parse_from(s: &str) -> Option<From> {
         "solo" => Some(From::Solo),
         "same" => Some(From::Same),
         "family" => Some(From::Family),
+        "related" => Some(From::Related),
         _ => None,
     }
 }
@@ -805,7 +858,29 @@ fn member(world: &hecs::World, e: hecs::Entity, w: &World) -> Option<Member> {
         slow: sp.beh.walk_speed * speed,
         fast: sp.beh.flee_speed * speed,
         wary: sp.beh.wary,
+        line: line_of(w.species, me.species),
+        drowsy: super::diel::drowsy_now(sp.beh.period(), w.hour, w.sky.sheltering()),
+        hungry: ent.get::<&super::carry::Hunter>().is_some_and(|h| h.hungry()),
     })
+}
+
+/// The first species of `s`'s `like` line, followed by name.
+fn line_of(species: &[Species], s: usize) -> usize {
+    let mut at = s;
+    for _ in 0..8 {
+        match species[at].like.as_deref().and_then(|n| species.iter().position(|o| o.name == n)) {
+            Some(up) if up != at => at = up,
+            _ => break,
+        }
+    }
+    at
+}
+
+/// With LUR_DISPLAY_ANYWHERE: whether `m` is in a state to take part at
+/// all, whatever the display. Awake, and not a hunter that ought to be out
+/// hunting.
+fn free_to(m: &Member) -> bool {
+    m.drowsy <= AWAKE && !m.hungry
 }
 
 /// Does this rig have what the display needs?
@@ -831,7 +906,7 @@ impl Shows {
             }
             return;
         }
-        if self.running.len() >= MAX_RUNNING || (self.gap > 0.0 && pushed().is_none()) {
+        if self.running.len() >= max_running() || (self.gap > 0.0 && pushed().is_none()) {
             return;
         }
         self.maybe_start(world, w, dt);
@@ -897,7 +972,7 @@ impl Shows {
     /// The zoo's animals (creatures/zoo.rs) are left out, except that a
     /// zoo stage (`stage`) draws on its own cast and nothing else.
     fn pool(world: &hecs::World, w: &World, stage: Option<u32>) -> Vec<Member> {
-        let reach = VIEW_M + 40.0;
+        let reach = view_m() + 40.0;
         let ids: Vec<hecs::Entity> = world
             .query::<(hecs::Entity, &Creature, &Look, Option<&Show>, Option<&super::zoo::Kept>)>()
             .iter()
@@ -918,25 +993,29 @@ impl Shows {
         // A cheap pass on position and species. The full cast list (`pool`)
         // is made only once a roll comes up, which is seldom: making it
         // every step cost a lookup of every component of every animal near.
-        let near: Vec<(hecs::Entity, usize, Vec3)> = world
+        // With LUR_DISPLAY_ANYWHERE: watched or not, with a lean toward
+        // what the player is looking at.
+        let (anywhere, reach) = (anywhere(), view_m());
+        let near: Vec<(hecs::Entity, usize, Vec3, f32)> = world
             .query::<(hecs::Entity, &Creature, &Look, Option<&Show>, Option<&super::zoo::Kept>)>()
             .iter()
-            .filter(|(_, c, l, s, k)| {
+            .filter_map(|(e, c, l, s, k)| {
                 let flat = (l.pos - w.player).with_y(0.0);
-                s.is_none()
+                let seen = flat.normalize_or_zero().dot(w.facing) >= VIEW_COS;
+                let ok = s.is_none()
                     && k.is_none()
                     && w.species.get(c.species).is_some_and(|sp| !sp.beh.displays.is_empty())
-                    && flat.length() <= VIEW_M
-                    && (push_any || flat.normalize_or_zero().dot(w.facing) >= VIEW_COS)
+                    && flat.length() <= reach
+                    && (push_any || anywhere || seen);
+                ok.then_some((e, c.species, l.pos, if anywhere && seen { IN_VIEW_LEAN } else { 1.0 }))
             })
-            .map(|(e, c, l, ..)| (e, c.species, l.pos))
             .collect();
         let mut pool: Option<Vec<Member>> = None;
-        for (e, s, pos) in near {
+        for (e, s, pos, lean) in near {
             let sp = &w.species[s];
             // Awake enough: a deer at midday nurses its fawn, one bedded
             // at midnight doesn't.
-            if super::diel::drowsy(sp.beh.period(), w.hour).max(w.sky.sheltering()) > AWAKE {
+            if super::diel::drowsy_now(sp.beh.period(), w.hour, w.sky.sheltering()) > AWAKE {
                 continue;
             }
             for def in &sp.beh.displays {
@@ -948,7 +1027,7 @@ impl Shows {
                 if !def.season.is_empty() && !def.season.iter().any(|s| s.name() == w.season) && !push {
                     continue;
                 }
-                let p = if push { 1.0 } else { def.rate.unwrap_or(k.rate) * dial / 3600.0 * dt };
+                let p = if push { 1.0 } else { def.rate.unwrap_or(k.rate) * dial / 3600.0 * dt * lean };
                 if self.rng.unit() >= p {
                     continue;
                 }
@@ -1033,7 +1112,11 @@ impl Shows {
             return false;
         }
         let cast = (k.cast)().over(def.cast.as_ref());
-        if !(k.ready)(first) || !fits(first, cast.filter(0)) {
+        // With LUR_DISPLAY_ANYWHERE every member must be free to, not only
+        // the first to be awake (`maybe_start`).
+        let anywhere = anywhere();
+        let free = |m: &Member| !anywhere || free_to(m);
+        if !(k.ready)(first) || !fits(first, cast.filter(0)) || !free(first) {
             return false;
         }
         let mut members = vec![*first];
@@ -1047,8 +1130,10 @@ impl Shows {
                     From::Solo => false,
                     From::Same => o.kind_of == first.kind_of,
                     From::Family => o.kind_of == first.kind_of && o.kin.is_some() && o.kin == first.kin,
+                    From::Related if anywhere => o.line == first.line,
+                    From::Related => o.kind_of == first.kind_of,
                 })
-                .filter(|o| (o.pos - first.pos).length() < cast.range && (k.ready)(o) && fits(o, cast.filter(slot)))
+                .filter(|o| (o.pos - first.pos).length() < cast.range && (k.ready)(o) && fits(o, cast.filter(slot)) && free(o))
                 .min_by(|a, b| (a.pos - first.pos).length().total_cmp(&(b.pos - first.pos).length()));
             match next {
                 Some(o) => members.push(*o),
@@ -1273,7 +1358,7 @@ pub fn validate(name: &str, defs: &[DisplayDef], movement: Movement, roles: &[Ro
         }
         if let Some(c) = &d.cast {
             if c.from.as_deref().is_some_and(|f| parse_from(f).is_none()) {
-                out.push(format!("creature {name}: display {}: cast from must be solo, same or family", k.name));
+                out.push(format!("creature {name}: display {}: cast from must be solo, same, family or related", k.name));
             }
             if c.count.is_some_and(|[lo, hi]| lo == 0 || lo > hi) {
                 out.push(format!("creature {name}: display {}: cast count must be [least, most] with 1 <= least <= most", k.name));
@@ -1288,6 +1373,22 @@ pub fn validate(name: &str, defs: &[DisplayDef], movement: Movement, roles: &[Ro
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A rufous hummingbird and an Anna's share a line through `like`;
+    /// a heron is of its own. A sleeping or hungry member is not free.
+    #[test]
+    fn kindred_share_a_line_and_the_drowsy_and_hungry_stay_out() {
+        use super::super::tests::sp;
+        let species = vec![sp("hummingbird", None, vec![], vec![]), sp("annas", Some("hummingbird"), vec![], vec![]), sp("rufous", Some("annas"), vec![], vec![]), sp("heron", None, vec![], vec![])];
+        assert_eq!(line_of(&species, 2), 0);
+        assert_eq!(line_of(&species, 1), line_of(&species, 2));
+        assert_eq!(line_of(&species, 3), 3);
+        assert_eq!(parse_from("related"), Some(From::Related));
+        let m = stub(&Cast::solo(), 0, Mover::Walker { busy: false });
+        assert!(free_to(&m));
+        assert!(!free_to(&Member { drowsy: 0.9, ..m }));
+        assert!(!free_to(&Member { hungry: true, ..m }));
+    }
 
     /// Flat solid ground 1 m thick, 40 m on a side, with its chunks loaded.
     fn flat_store() -> crate::world::store::Store {
@@ -1354,6 +1455,9 @@ mod tests {
             slow: 1.5,
             fast: 6.0,
             wary: 10.0,
+            line: 0,
+            drowsy: 0.0,
+            hungry: false,
         }
     }
 

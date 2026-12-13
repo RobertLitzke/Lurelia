@@ -41,6 +41,26 @@ pub const FULL_S: f32 = 180.0;
 /// How far in front of the head joint the mouth is, in carrier heights.
 const MUZZLE: f32 = 0.35;
 
+/// An animal with prey on its list, of any mover: a walker, a running bird
+/// or a soaring flock (whose `Hunter` is on the flock, which hunts as one).
+/// The one place its hunger is kept, so whatever plans its day reads it
+/// the same way for all of them.
+#[derive(Default)]
+pub struct Hunter {
+    /// Seconds before this one will hunt again: counting down while it
+    /// carries a kill, then a long wait with a full belly.
+    pub fed: f32,
+    /// The carcass it is carrying, making for or eating (walkers).
+    pub meal: Option<hecs::Entity>,
+}
+
+impl Hunter {
+    /// Hungry: ready to hunt.
+    pub fn hungry(&self) -> bool {
+        self.fed <= 0.0
+    }
+}
+
 /// A bird of prey with a kill in its talons, until clock time `until`.
 pub struct Talons {
     pub until: f32,
@@ -79,20 +99,9 @@ pub fn take(world: &mut hecs::World, species: &[Species], models: &[Model], kill
         // A bird of prey carries what it takes in its talons, whatever its
         // size, and lets go of it after a while.
         let flier = world.get::<&super::flock::Flyer>(hunter).is_ok();
-        // It is a body now: no mover, no collision box, no family, and none
-        // of the other movers -- it is not flying, floating, swimming or
-        // hopping any more.
-        let _ = world.remove_one::<Critter>(victim);
-        let _ = world.remove_one::<crate::physics::Body>(victim);
-        let _ = world.remove_one::<super::herd::Kin>(victim);
-        let _ = world.remove_one::<super::flock::Flyer>(victim);
-        let _ = world.remove_one::<super::circle::Gull>(victim);
-        let _ = world.remove_one::<super::fowl::Paddler>(victim);
-        let _ = world.remove_one::<super::swim::Fish>(victim);
-        let _ = world.remove_one::<super::flit::Flit>(victim);
-        let _ = world.remove_one::<super::runner::Runner>(victim);
-        let _ = world.remove_one::<super::hummer::Hummer>(victim);
-        let _ = world.remove_one::<super::snake::Serpent>(victim);
+        // It is a body now: no mover, no collision box, no family. Each
+        // mover's row says what of its own to take off (movers.rs `strip`).
+        super::movers::strip(world, victim);
         if !carcass::go_limp(world, victim, models) {
             continue;
         }

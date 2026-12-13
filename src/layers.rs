@@ -62,6 +62,8 @@ const LAYERS: &[(&str, &[&str])] = &[
             "tools",
             "sound",
             "libcheck",
+            "adventure",
+            "missions",
         ],
     ),
 ];
@@ -746,4 +748,66 @@ fn every_switch_is_read_through_the_knob_table() {
 
     let sample = "let a = std::env::var(\"VG_X\").is_ok();\n// std::env::var(\"VG_Y\")\nlet b = env::var_os(\"HOME\");";
     assert_eq!(direct_reads(sample), vec![(1, "VG_X".to_string()), (3, "HOME".to_string())]);
+}
+
+/// The shaders, written `lur_voxel_render/shaders/scene.wgsl`, for the facts
+/// test: WGSL lexes well enough as Rust for names and dots.
+fn read_shaders() -> Vec<(String, String)> {
+    let top = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(top.join("crates")).expect("read crates/") {
+        let entry = entry.expect("read crates/");
+        let dir = entry.path().join("src").join("shaders");
+        let Ok(list) = std::fs::read_dir(&dir) else { continue };
+        for f in list.flatten() {
+            let path = f.path();
+            if path.extension().is_some_and(|e| e == "wgsl") {
+                let name = format!("{}/shaders/{}", entry.file_name().to_string_lossy(), f.file_name().to_string_lossy());
+                files.push((name, std::fs::read_to_string(&path).expect("read a shader")));
+            }
+        }
+    }
+    files.sort();
+    files
+}
+
+/// Every file that uses a fact (lur_world world/facts.rs) by one of its
+/// tokens is its owner or a declared reader, and every declared reader uses
+/// it. Prints the graph when either fails.
+#[test]
+fn every_fact_read_is_declared() {
+    use lur_world::world::facts::FACTS;
+    let files: Vec<(String, Vec<String>)> = read_source()
+        .into_iter()
+        .map(|(f, src)| (f, drop_tests(lex(&src)).0.into_iter().map(|t| t.text).collect()))
+        .chain(read_shaders().into_iter().map(|(f, src)| (f, lex(&src).into_iter().map(|t| t.text).collect())))
+        .collect();
+    let uses = |toks: &[String], fact: &lur_world::world::facts::Fact| {
+        fact.tokens.iter().any(|t| {
+            let want: Vec<String> = lex(t).into_iter().map(|t| t.text).collect();
+            toks.windows(want.len()).any(|w| w == want.as_slice())
+        })
+    };
+    let mut wrong = Vec::new();
+    for fact in FACTS {
+        for (file, toks) in &files {
+            if file == "lur_world/world/facts.rs" || file == "layers.rs" {
+                continue;
+            }
+            let declared = file == fact.owner || fact.readers.contains(&file.as_str());
+            let used = uses(toks, fact);
+            if used && !declared {
+                wrong.push(format!("{file} reads {} and is not one of its readers", fact.name));
+            }
+            if !used && declared && file != fact.owner {
+                wrong.push(format!("{file} is declared a reader of {} and does not read it", fact.name));
+            }
+        }
+        for r in fact.readers.iter().chain([&fact.owner]) {
+            if !files.iter().any(|(f, _)| f == r) {
+                wrong.push(format!("{} names {r}, which is not a source file", fact.name));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "fix the table in crates/lur_world/src/world/facts.rs:\n  {}\n\nthe facts as declared:\n{}", wrong.join("\n  "), lur_world::world::facts::listing());
 }

@@ -215,6 +215,11 @@ pub struct PlantDef {
     /// on the shaded face) and false for brackets.
     #[serde(default)]
     pub shaded: Option<bool>,
+    /// A big tree that takes a ruin's widest terrace before anything else
+    /// (world/overgrow.rs). Default: a strangler fig or a kapok by name
+    /// (world/named.rs).
+    #[serde(default)]
+    pub ruin_giant: Option<bool>,
     /// Forms "canes", "kelp" and "bamboo": how many canes, fronds or culms, [lo, hi].
     #[serde(default)]
     pub stems: Option<[f32; 2]>,

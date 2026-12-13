@@ -134,7 +134,18 @@ pub(super) fn draw_structures(w: &super::fields::World, list: &[u32], v: &mut [M
                         if moss > 0.0 && (part == PART_STONE || part == PART_WALL) {
                             let n = perlin3(wx as f32 * 0.13, wy as f32 * 0.2, wz as f32 * 0.13, mseed) * 0.5 + 0.5;
                             let low = 1.0 - ly as f32 / col_top;
-                            if n + low * 0.35 > 1.1 - moss {
+                            // The way this voxel's open sides face, for
+                            // moss that keeps to the shade (LUR_MOSS_ASPECT).
+                            let mut open = glam::Vec2::ZERO;
+                            if lur_base::knob::LUR_MOSS_ASPECT.is_set() {
+                                for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                                    let (ax, az) = unrotate(wx + dx - x0, wz + dz - z0, s.size, p.rot);
+                                    if s.get(ax, ly, az).0 == AIR {
+                                        open += glam::Vec2::new(dx as f32, dz as f32);
+                                    }
+                                }
+                            }
+                            if n + low * 0.35 + super::super::site::moss_aspect(w, open) > 1.1 - moss {
                                 m = mm;
                             }
                         }

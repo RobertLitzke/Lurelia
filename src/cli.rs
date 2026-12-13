@@ -976,6 +976,10 @@ pub fn parse_args() -> Args {
                 print!("{}", lur_base::knob::listing());
                 std::process::exit(0);
             }
+            "--facts" => {
+                print!("{}", crate::world::facts::listing());
+                std::process::exit(0);
+            }
             other => {
                 eprintln!("unknown option {other}\n\n{HELP}");
                 std::process::exit(2);

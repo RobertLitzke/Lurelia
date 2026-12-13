@@ -601,7 +601,8 @@ impl Generator {
                                             let under = t.inside(p + Vec3::Y * 2.5) && !t.inside(p + glam::Vec3::new(0.0, 2.5, 0.0) + (p - Vec3::new(t.c.x, p.y, t.c.y)).normalize_or_zero() * 0.6);
                                             let n = (perlin3(xm * 0.08, ym * 0.05, zm * 0.08, ss + 18) * 0.55 + perlin3(xm * 0.5, ym * 0.09, zm * 0.5, ss + 8) * 0.45) * 0.5
                                                 + 0.5
-                                                + if under { 0.2 } else { 0.0 };
+                                                + if under { 0.2 } else { 0.0 }
+                                                + crate::world::site::moss_aspect(w, Vec2::new(xm - t.c.x, zm - t.c.y));
                                             if n > 1.0 - t.moss_share {
                                                 m = t.moss;
                                             }

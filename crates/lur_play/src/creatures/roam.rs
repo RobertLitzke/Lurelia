@@ -235,6 +235,10 @@ pub struct Roam {
     /// Trips planned for herds not drawn at this clock (`unseen`), against
     /// `UNSEEN_PLANS`.
     planned: (f32, u32),
+    /// How hard the weather puts animals down now (world/weather.rs
+    /// `Sky::sheltering`), set by the caller each step: a downpour beds a
+    /// herd down as the wrong hour does (diel.rs `drowsy_now`).
+    pub shelter: f32,
 }
 
 /// At most this many trips planned for herds not drawn in one call. A tile
@@ -366,6 +370,7 @@ pub fn update(roam: &mut Roam, world: &mut hecs::World, species: &[Species], gra
         return;
     };
     roam.links_for(graph);
+    let shelter = roam.shelter;
 
     // The herds as they stand: middle, size, species, whether one of them
     // is running, and whether one of them has just eaten.
@@ -440,7 +445,7 @@ pub fn update(roam: &mut Roam, world: &mut hecs::World, species: &[Species], gra
         }
         // A drawn herd plans whenever it needs to.
         let mut plans = u32::MAX;
-        if let Some(note) = think(m, g, &species[sp], centre, graph, adj, live, prey, dens, hour, clock, &mut plans) {
+        if let Some(note) = think(m, g, &species[sp], centre, graph, adj, live, prey, dens, hour, shelter, clock, &mut plans) {
             log(g, clock, &note);
             notes.push((g, note));
         }
@@ -471,7 +476,7 @@ pub fn update(roam: &mut Roam, world: &mut hecs::World, species: &[Species], gra
     let nights: HashMap<u32, Sleep> = roam.herds.iter().map(|(g, m)| (*g, sleep_state(m))).collect();
     let wariness: HashMap<u32, f32> = roam.herds.iter().map(|(g, m)| (*g, m.wary)).collect();
     for (kin, crit, look, anim, insp, hunter) in world
-        .query_mut::<(&super::herd::Kin, &mut Critter, &Look, Option<&mut crate::anim::Anim>, Option<&mut super::inspect::Inspect>, Option<&mut super::walk::Hunter>)>()
+        .query_mut::<(&super::herd::Kin, &mut Critter, &Look, Option<&mut crate::anim::Anim>, Option<&mut super::inspect::Inspect>, Option<&mut super::carry::Hunter>)>()
         .without::<&super::zoo::Kept>()
     {
         if let (Some(i), Some((_, l))) = (insp, notes.iter().find(|n| n.0 == kin.group)) {
@@ -514,6 +519,7 @@ fn think(
     prey: &[(u32, Vec3, usize)],
     dens: &[(u32, Vec3, usize)],
     hour: f32,
+    shelter: f32,
     clock: f32,
     plans: &mut u32,
 ) -> Option<String> {
@@ -523,7 +529,7 @@ fn think(
     m.wary *= (-since / WARY_FADE_S).exp();
     m.trouble.retain(|t| clock - t.1 < TROUBLE_S);
     let thirst = super::walk::thirst(hour);
-    let drowsy = super::diel::drowsy(s.beh.period(), hour);
+    let drowsy = super::diel::drowsy_now(s.beh.period(), hour, shelter);
     let shaken = m.bolted.is_some_and(|t| clock - t < SHAKEN_S);
     let slaked = m.drank.is_some_and(|t| clock - t < SLAKED_S);
     let fed = m.ate.is_some_and(|t| clock - t < FED_S);
@@ -748,7 +754,7 @@ impl Roam {
         }
         let mut plans = UNSEEN_PLANS.saturating_sub(self.planned.1);
         let had = plans;
-        let note = think(m, g, &species[s], *centre, graph, &self.adj, live, &self.prey, &self.dens, hour, clock, &mut plans);
+        let note = think(m, g, &species[s], *centre, graph, &self.adj, live, &self.prey, &self.dens, hour, self.shelter, clock, &mut plans);
         self.planned.1 += had - plans;
         if let Some(note) = note {
             log(g, clock, &note);

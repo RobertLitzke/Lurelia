@@ -471,8 +471,10 @@ impl DisplayDef {
 #[derive(Deserialize, Clone, Debug, Default, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CastDef {
-    /// "solo", "same" (any of its own species near it) or "family" (members
-    /// of its own family group only, creatures/herd.rs).
+    /// "solo", "same" (any of its own species near it), "family" (members
+    /// of its own family group only, creatures/herd.rs) or "related" (any
+    /// species that shares its `like` line, so a rufous hummingbird drives
+    /// off an Anna's; only with LUR_DISPLAY_ANYWHERE, else as "same").
     #[serde(default)]
     pub from: Option<String>,
     /// How many take part, all told: [least, most].

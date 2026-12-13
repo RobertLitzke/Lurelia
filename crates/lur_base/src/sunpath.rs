@@ -130,3 +130,127 @@ impl SunPath {
         ((12.0 + r * x.signum()).rem_euclid(24.0), slope)
     }
 }
+
+/// The compass facings `SunByFacing` counts, in order: north, north-east,
+/// east, and on round to north-west. North is -z (the noon sun of a northern
+/// world stands over +z), east +x (where it rises).
+pub const COMPASS: usize = 8;
+/// `SunByFacing`'s rows: the eight compass facings of an upright face, then
+/// open ground facing the sky.
+pub const FACINGS: usize = COMPASS + 1;
+/// The row for ground facing straight up.
+pub const UP: usize = COMPASS;
+
+/// The angle (radians, from +x toward +z) an upright face at compass facing
+/// `i` looks along. North is exactly -pi/2, as moss's old fixed side was.
+pub fn facing_angle(i: usize) -> f32 {
+    -std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::FRAC_PI_4
+}
+
+/// The way an upright face at compass facing `i` looks, in (x, z).
+pub fn facing_dir(i: usize) -> glam::Vec2 {
+    glam::Vec2::from_angle(facing_angle(i))
+}
+
+/// The seasons `SunByFacing` keeps, in the calendar's order.
+pub const SEASONS: usize = 4;
+/// The declination of each, as the season's phase has it at its height
+/// (lur_world season.rs `Season::phase`): the game's sun swings 14 degrees
+/// either side of the equinox.
+pub const SEASON_DECLINATION: [f32; SEASONS] = [4.0, 14.0, -4.0, -14.0];
+
+/// How much direct sun each facing gets in a day, for each season: the one
+/// fact moss, crusts, frost and lingering snow read for which side of a thing
+/// is the shaded one (notes/INTERACTIONS_PLAN.md phase 2). Each number is
+/// hours of sun weighted by how squarely it strikes: an hour of sun straight
+/// onto the face counts 1, an hour at 60 degrees off counts a half. The
+/// land's own shade (a ridge to the south) is not in it: that is per place
+/// (site.rs `land_shade`, render/horizon.rs), and this is per world.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SunByFacing {
+    pub seasons: [[f32; FACINGS]; SEASONS],
+}
+
+impl SunByFacing {
+    /// Worked out for a world's sun path at its latitude; the path's own
+    /// declination is ignored, since every season is kept.
+    pub fn of(path: &SunPath) -> SunByFacing {
+        let mut seasons = [[0.0; FACINGS]; SEASONS];
+        const STEP: f32 = 0.25;
+        for (s, row) in seasons.iter_mut().enumerate() {
+            let p = SunPath { declination: SEASON_DECLINATION[s], ..*path };
+            let normals: [Vec3; FACINGS] = std::array::from_fn(|i| if i == UP { Vec3::Y } else { let d = facing_dir(i); Vec3::new(d.x, 0.0, d.y) });
+            let mut hour = STEP * 0.5;
+            while hour < 24.0 {
+                let d = p.dir(hour);
+                if d.y > 0.0 {
+                    for (v, n) in row.iter_mut().zip(&normals) {
+                        *v += n.dot(d).max(0.0) * STEP;
+                    }
+                }
+                hour += STEP;
+            }
+        }
+        SunByFacing { seasons }
+    }
+
+    /// The year's mean for each facing.
+    pub fn year(&self) -> [f32; FACINGS] {
+        std::array::from_fn(|i| self.seasons.iter().map(|r| r[i]).sum::<f32>() / SEASONS as f32)
+    }
+
+    /// The compass facing with the least sun over the year: north in every
+    /// northern world, south in a southern one. Ties go to the first, so a
+    /// world on the equator keeps north.
+    pub fn shadiest(&self) -> usize {
+        let y = self.year();
+        (0..COMPASS).fold(0, |best, i| if y[i] < y[best] - 1e-4 { i } else { best })
+    }
+
+    /// How shaded an upright face looking along `dir` (x, z) is over the
+    /// year, 0 (the sunniest facing) to 1 (the shadiest), between the two
+    /// facings either side of it. 0.5 for a zero `dir`.
+    pub fn shade(&self, dir: glam::Vec2) -> f32 {
+        if dir.length_squared() < 1e-8 {
+            return 0.5;
+        }
+        let y = self.year();
+        let (lo, hi) = y[..COMPASS].iter().fold((f32::MAX, f32::MIN), |(a, b), &v| (a.min(v), b.max(v)));
+        if hi - lo < 1e-4 {
+            return 0.5;
+        }
+        let a = (dir.y.atan2(dir.x) - facing_angle(0)).rem_euclid(std::f32::consts::TAU) / std::f32::consts::FRAC_PI_4;
+        let i = a.floor() as usize % COMPASS;
+        let t = a - a.floor();
+        let sun = y[i] + (y[(i + 1) % COMPASS] - y[i]) * t;
+        (hi - sun) / (hi - lo)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn north_is_shadiest_in_the_north_and_south_in_the_south() {
+        let north = SunByFacing::of(&SunPath { latitude: 42.0, ..SunPath::DEFAULT });
+        assert_eq!(north.shadiest(), 0);
+        assert_eq!(facing_angle(north.shadiest()), -std::f32::consts::FRAC_PI_2);
+        let south = SunByFacing::of(&SunPath { latitude: -35.0, ..SunPath::DEFAULT });
+        assert_eq!(south.shadiest(), 4);
+    }
+
+    #[test]
+    fn summer_sun_outlasts_winter_and_south_faces_get_most() {
+        let s = SunByFacing::of(&SunPath { latitude: 50.0, ..SunPath::DEFAULT });
+        assert!(s.seasons[1][UP] > s.seasons[3][UP] * 1.5, "{:?}", s.seasons);
+        let y = s.year();
+        assert!(y[4] > y[2] && y[2] > y[0], "{y:?}");
+        // East and west mirror each other.
+        assert!((y[2] - y[6]).abs() < 0.05, "{y:?}");
+        assert!((s.shade(facing_dir(0)) - 1.0).abs() < 1e-4);
+        assert!(s.shade(facing_dir(4)) < 1e-4);
+        let ne = s.shade(glam::Vec2::new(1.0, -1.0));
+        assert!(ne > 0.4 && ne < 1.0, "{ne}");
+    }
+}

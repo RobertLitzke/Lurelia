@@ -38,8 +38,8 @@ struct SpriteOut {
     // 1 for grass cards, whose bases shade toward the understory colour.
     @location(6) @interpolate(flat) grass: f32,
     // What the weather has left on it (world/damp.rs): x = frost here, held
-    // on in the shade; y = how wet it is.
-    @location(7) @interpolate(flat) damp: vec2<f32>,
+    // on in the shade; y = how wet it is; z = snow lying at its root.
+    @location(7) @interpolate(flat) damp: vec3<f32>,
 };
 
 // Thinning with distance: past about 15 m (25 m for leaves) half the grass
@@ -85,28 +85,13 @@ fn sprite_light(world: vec3<f32>, n: vec3<f32>, leaf: bool) -> vec3<f32> {
     let direct = g.sun_color.rgb * g.sun_color.w * ndl * sh;
     let view = normalize(world - g.cam_pos.xyz);
     let back = pow(max(dot(view, sun), 0.0), 4.0);
-    return direct + hemi_ambient(n) + g.sun_color.rgb * g.sun_color.w * back * 0.35;
-}
-
-// The wind blows one way everywhere; gusts are a slow noise field carried
-// downwind, so patches of meadow bow together as a gust passes. Gusts come
-// and go: a slow swell over tens of seconds decides whether any are blowing,
-// so there are calm spells between them.
-// WIND comes from the prelude (render/shaders.rs).
-
-fn gust(p: vec2<f32>, t: f32) -> f32 {
-    let q = (p - WIND * t * 3.5) * 0.06;
-    let n = vnoise2(q) * 0.7 + vnoise2(q * 2.7 + vec2<f32>(5.2, 1.3)) * 0.3;
-    var swell = vnoise2(vec2<f32>(t * 0.045, 3.7)) * 0.7 + vnoise2(vec2<f32>(t * 0.13, 9.1)) * 0.3;
-    return smoothstep(0.42, 0.8, n) * smoothstep(0.4, 0.7, swell) * wind_scale();
-}
-
-// How hard the wind blows, from the weather (world/weather.rs): 1 on a fair
-// day, 0 in the dead still of the heat, about 1.5 in a squall. It scales the
-// gusts and the steady lean alike, so a still day is still and a gusty one
-// bends everything further rather than faster.
-fn wind_scale() -> f32 {
-    return max(g.weather.w, 0.0);
+    var ambient = hemi_ambient(n);
+    if (exp_on(EXP_SPRITE_SKY)) {
+        // The sky a valley floor or a cliff foot sees less of, as the
+        // ground under the card has it (scene.wgsl light).
+        ambient *= sky_openness(world);
+    }
+    return direct + ambient + g.sun_color.rgb * g.sun_color.w * back * 0.35;
 }
 
 // Grass and leaf colour patches, as fs_terrain draws them, so tufts match the
@@ -550,6 +535,11 @@ fn vs_sprite(@builtin(vertex_index) vi: u32) -> SpriteOut {
         // tint (scene.wgsl), the same fields the voxels behind the cards take.
         out.light *= canopy_dapple(root) * crown_tint(root);
     }
+    if (exp_on(EXP_SPRITE_LAMPS)) {
+        // Lamps light the cards as they light the ground (common.wgsl
+        // lamp_light): unshadowed, not dappled.
+        out.light += lamp_light(lit_at, normal) * fog.a;
+    }
     if (layer == L_GLOW_THREADS || layer == L_GLOW_MOSS) {
         // Glow-worm threads and glowing moss give their own light.
         out.light = max(out.light, vec3<f32>(0.9) * fog.a);
@@ -574,7 +564,20 @@ fn vs_sprite(@builtin(vertex_index) vi: u32) -> SpriteOut {
         }
         rime = mix(g.damp.z, g.damp.w, lit);
     }
-    out.damp = vec2<f32>(rime, g.damp.x);
+    // Snow lying at the root (scene.wgsl terrain_shade): patchy as on the
+    // ground, and only where the land is near level, off the trees.
+    var snow = 0.0;
+    if (exp_on(EXP_SPRITE_SNOW)) {
+        let cover = snow_cover(root.xz);
+        if (cover > 0.01) {
+            let lie = vnoise2(root.xz * 1.7 + vec2<f32>(root.y * 0.9, 0.0)) * 0.55 + vnoise2(root.xz * 6.0) * 0.25;
+            snow = smoothstep(1.05 - cover, 1.25 - cover, lie + 0.35);
+            if (!leaf_card) {
+                snow *= smoothstep(0.82, 0.95, land_normal(root.xz).y);
+            }
+        }
+    }
+    out.damp = vec3<f32>(rime, g.damp.x, snow);
     return out;
 }
 
@@ -593,11 +596,18 @@ fn sprite_shade(in: SpriteOut, tx: vec4<f32>) -> vec3<f32> {
         // Wet blades and leaves go a little darker and deeper; frost greys
         // a blade from its tip down (uv.y is 0 at the tip).
         // Dry and frost-free, which is most of the time, both leave it alone.
-        if (in.damp.x > 0.0 || in.damp.y > 0.0) {
-            let w = in.damp.y;
-            c = pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 + 0.3 * w)) * (1.0 - 0.12 * w);
+        if (in.damp.x > 0.0 || in.damp.y > 0.0 || in.damp.z > 0.0) {
+            var srf = no_surface();
+            var look = SurfaceLook(vec2<f32>(0.3, 0.12), vec3<f32>(0.84, 0.88, 0.95), SNOW);
+            srf.wet = in.damp.y;
+            if (exp_on(EXP_SURFACE_ONE)) {
+                look = SurfaceLook(WET * SOAK_PLANT, RIME, SNOW);
+            }
             let tip = 1.0 - in.uv.y;
-            c = mix(c, vec3<f32>(0.84, 0.88, 0.95), smoothstep(0.0, 1.0, in.damp.x) * mix(0.35, 0.95, tip) * mix(0.5, 1.0, max(in.grass, 0.0)));
+            srf.frost = smoothstep(0.0, 1.0, in.damp.x) * mix(0.35, 0.95, tip) * mix(0.5, 1.0, max(in.grass, 0.0));
+            // Snow catches on the tips first; litter lying flat is covered.
+            srf.snow = in.damp.z * select(mix(0.4, 1.0, tip), 1.0, in.grass < -0.5);
+            c = surface_colour(c, srf, look);
         }
     }
     return c * base * (1.0 + in.sheen * 0.28) * in.light + in.fog_add;

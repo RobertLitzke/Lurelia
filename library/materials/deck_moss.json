@@ -1,6 +1,7 @@
 {
   "name": "deck_moss",
   "version": 1,
+  "holds": 2.0,
   "introduced_by": "faedeck",
   "notes": "The moss-and-grass floor of a fae arena: moss_grass's colours, but grown like steppe_grass, in even tufts with no meadow stands of long grass. moss_grass grows stands up to 1.6 m, which in a fight hide the floor and anyone lying on it.",
   "like": "moss_grass",

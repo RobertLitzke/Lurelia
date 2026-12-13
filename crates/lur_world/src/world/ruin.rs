@@ -53,15 +53,7 @@ pub fn rainy(w: &World) -> f32 {
     ((wet - 0.03) / 0.17).clamp(0.0, 1.0)
 }
 
-/// Ground water for a ruin at a cell: half the habitat's nominal `wet`,
-/// half the land's own moisture there (rivers, deltas, springs), all
-/// scaled down in a dry world so a desert town is dry whatever its
-/// habitat says, while a river bank there keeps some of its water.
-pub fn ground_wet(habitat_wet: f32, moist: f32, rainy: f32) -> f32 {
-    (0.5 * habitat_wet + 0.5 * moist.clamp(0.0, 1.0)) * (0.25 + 0.75 * rainy)
-}
-
-/// A `ruin` block worked out from ground water (`wet`, 0 to 1) and warmth:
+/// A `ruin` block worked out from climate wet (wet.rs, 0 to 1) and warmth:
 /// dry ground keeps stone and grows little moss; cold wet ground crumbles
 /// it (frost) and grows moss; hot wet ground keeps it standing under moss
 /// and plants.
@@ -88,11 +80,7 @@ pub fn ruin_climate(w: &World, x: f32, z: f32) -> RuinClimate {
             let h = bi.and_then(|bi| w.lib.habitat_of(bi));
             match h.and_then(|h| h.ruin) {
                 Some(r) => r,
-                None => {
-                    let moist = if inside { f.moist.get(f.idx(x, z)).copied().unwrap_or(0.5) } else { 0.5 };
-                    let wet = ground_wet(h.and_then(|h| h.wet).unwrap_or(0.5), moist, rainy(w));
-                    derived(wet, warmth(w))
-                }
+                None => derived(super::wet::climate_wet(w, x, z, bi), warmth(w)),
             }
         }
         None => PLAIN,

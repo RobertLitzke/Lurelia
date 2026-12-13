@@ -1,6 +1,7 @@
 {
   "name": "karst_moss",
   "version": 1,
+  "holds": 2.0,
   "introduced_by": "jadewater",
   "notes": "Thick green moss streaking down the karst walls where water runs, and on the shady sides of ledges. Faceted with the rock.",
   "smooth": false,

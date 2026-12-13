@@ -3224,10 +3224,12 @@ fn place_vines(w: &World, trees: &mut Vec<super::gen::Tree>, bi: usize, ui: usiz
     trees.extend(add);
 }
 
-/// The side of a host that faces away from the midday sun: north, give or
-/// take, which is the side moss and lichen grow on.
-fn shaded_dir(r: f32) -> Vec2 {
-    let a = -std::f32::consts::FRAC_PI_2 + (r - 0.5) * 1.8;
+/// The side of a host that faces away from the midday sun, give or take,
+/// which is the side moss and lichen grow on: `base` is the world's shadiest
+/// compass facing (sunpath.rs `SunByFacing::shadiest`), north in every
+/// northern world.
+fn shaded_dir(r: f32, base: f32) -> Vec2 {
+    let a = base + (r - 0.5) * 1.8;
     Vec2::new(a.cos(), a.sin())
 }
 
@@ -3247,6 +3249,7 @@ fn place_crusts(w: &World, trees: &mut Vec<super::gen::Tree>, bi: usize, ui: usi
     let slot = if p.leaf.is_some() { "leaf" } else { "bark" };
     let bracket = p.crust.as_deref() == Some("bracket");
     let shaded = p.shaded.unwrap_or(!bracket);
+    let shady = crate::sunpath::facing_angle(crate::sunpath::SunByFacing::of(&super::site::sun_path(w)).shadiest());
     let host = |h: &str| p.hosts.is_empty() || p.hosts.iter().any(|x| x == h);
     let seed = hash32(w.def.seed ^ name_key(&w.lib.biomes[bi].name) ^ use_key(w.def.seeds_v1(), ui, &u.plant, 0x27d4_eb2d) ^ 0x6372_7573);
     let f = &w.f;
@@ -3313,7 +3316,7 @@ fn place_crusts(w: &World, trees: &mut Vec<super::gen::Tree>, bi: usize, ui: usi
             // One side of the trunk per colony: brackets shelve up a single
             // face, and moss keeps to the one that faces away from the sun.
             let base = if shaded {
-                shaded_dir(rnd())
+                shaded_dir(rnd(), shady)
             } else {
                 let a = rnd() * TAU;
                 Vec2::new(a.cos(), a.sin())

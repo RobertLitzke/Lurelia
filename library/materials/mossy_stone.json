@@ -1,6 +1,7 @@
 {
   "name": "mossy_stone",
   "version": 1,
+  "holds": 2.0,
   "introduced_by": "glassfall",
   "id": 32,
   "smooth": false,

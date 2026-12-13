@@ -39,6 +39,9 @@ pub enum Layer {
     Realm,
     /// A channel of the live grid (world/live.rs): what is happening now.
     Live(LiveChan),
+    /// Climate wet (world/wet.rs): how wet each place is to weather in,
+    /// which ruins read for crumble, moss and overgrowth.
+    ClimateWet,
     /// The survey's graph (world/survey/graph.rs): its zones, its anchors and
     /// the links for one kind of body.
     Graph(Class),
@@ -51,6 +54,7 @@ impl Layer {
             "fit" => Some(Layer::Fit),
             "border" => Some(Layer::Border),
             "realm" => Some(Layer::Realm),
+            "climate_wet" => Some(Layer::ClimateWet),
             _ => Chan::parse(s)
                 .map(Layer::Survey)
                 .or_else(|| SiteChan::parse(s).map(Layer::Site))
@@ -67,6 +71,7 @@ impl Layer {
             Layer::Fit => "fit",
             Layer::Border => "border",
             Layer::Realm => "realm",
+            Layer::ClimateWet => "climate_wet",
             Layer::Live(c) => c.name(),
             Layer::Graph(Class::Person) => "links_person",
             Layer::Graph(Class::Large) => "links_large",
@@ -80,7 +85,7 @@ impl Layer {
             .chain(Chan::ALL.iter().map(|&c| Layer::Survey(c)))
             .chain(Class::ALL.into_iter().map(Layer::Graph))
             .chain(SiteChan::ALL.iter().map(|&c| Layer::Site(c)))
-            .chain([Layer::Fit, Layer::Border, Layer::Realm])
+            .chain([Layer::Fit, Layer::Border, Layer::Realm, Layer::ClimateWet])
             .chain(LiveChan::ALL.iter().map(|&c| Layer::Live(c)))
             .collect()
     }
@@ -274,6 +279,46 @@ fn site_image(ground: &[u8], s: &Site, c: SiteChan, win: Win, px: usize) -> Vec<
         }
     }
     img
+}
+
+/// Climate wet (world/wet.rs) over the map's ground image, on the site
+/// fields' ramp.
+fn climate_wet_image(ground: &[u8], w: &crate::world::fields::World, win: Win, px: usize) -> Vec<u8> {
+    let mut img = ground.to_vec();
+    let step = win.2 / px as f32;
+    let f = &w.f;
+    for y in 0..px {
+        for x in 0..px {
+            let (wx, wz) = (win.0 + (x as f32 + 0.5) * step, win.1 + (y as f32 + 0.5) * step);
+            if wx < 0.0 || wz < 0.0 || wx >= f.size || wz >= f.size {
+                continue;
+            }
+            let bi = Some(f.biome[f.idx(wx, wz)] as usize);
+            let col = ramp(crate::world::wet::climate_wet(w, wx, wz, bi));
+            let k = (y * px + x) * 4;
+            for j in 0..3 {
+                let under = img[k + j] as f32 * 0.55 + 20.0;
+                img[k + j] = (under * 0.15 + col[j] * 0.85).clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+    img
+}
+
+/// The fact a site channel is (world/facts.rs), for the legend's READ BY.
+fn site_fact(c: SiteChan) -> Option<&'static crate::world::facts::Fact> {
+    let name = match c {
+        SiteChan::Wet => "ground_water",
+        SiteChan::Soil => "soil",
+        SiteChan::Sun => "sun_on_ground",
+        SiteChan::Exposure => "exposure",
+        SiteChan::Cold => "cold",
+        SiteChan::Rock => "rock",
+        SiteChan::Disturbed => "disturbed",
+        SiteChan::Shade => "land_shade",
+        SiteChan::WetTable | SiteChan::WetFlow | SiteChan::WetHollow => return None,
+    };
+    crate::world::facts::find(name)
 }
 
 /// Red (0) through yellow to green (1): how well a plant's ground suits it.
@@ -620,6 +665,7 @@ impl Game {
             (Layer::Fit, _) => Some(fit_image(ground, &w, win, px)),
             (Layer::Border, _) => Some(border_image(ground, &w, win, px)),
             (Layer::Realm, _) if w.site.is_some() => Some(realm_image(ground, w.site.as_ref()?, win, px)),
+            (Layer::ClimateWet, _) => Some(climate_wet_image(ground, &w, win, px)),
             // The live grid lies over the whole atlas.
             (Layer::Live(c), _) => Some(live_image(ground, &self.ents.live, c, (win.0 + corner.x, win.1 + corner.y, win.2), px)),
             (Layer::Graph(c), Some(s)) => Some(graph_image(ground, s, c, win, px)),
@@ -1167,6 +1213,12 @@ impl Game {
             Layer::Live(c) => {
                 lines.push((format!("{}: {:.2}", c.name().to_uppercase(), self.ents.live.value(c, ax, az)), [1.0, 0.9, 0.5, 1.0]));
             }
+            Layer::ClimateWet => {
+                let bi = Some(f.biome[i] as usize);
+                let r = crate::world::ruin::ruin_climate(world, wx, wz);
+                lines.push((format!("CLIMATE WET: {:.2}", crate::world::wet::climate_wet(world, wx, wz, bi)), [1.0, 0.9, 0.5, 1.0]));
+                lines.push((format!("  RUINS HERE: CRUMBLE {:.2}  MOSS {:.2}  OVERGROWTH {:.2}", r.crumble, r.moss, r.overgrowth), dim));
+            }
             Layer::Fit => {
                 // The plant nearest the cursor, and how its ground suits it,
                 // field by field.
@@ -1449,7 +1501,14 @@ impl Game {
             y += line;
         }
         hud.label(lx, y, s * 0.85, dim, &format!("SITE {} M CELLS, BUILT IN {:.0} MS", survey::CELL_M, site.ms()));
-        y += line * 1.3;
+        y += line;
+        // Why it matters: what reads this field (world/facts.rs).
+        if let Some(f) = site_fact(c) {
+            let readers: Vec<String> = f.readers.iter().map(|r| r.rsplit('/').next().unwrap_or(r).trim_end_matches(".rs").to_uppercase()).collect();
+            hud.label(lx, y, s * 0.85, dim, &format!("READ BY {}", if readers.is_empty() { "NOTHING YET".to_string() } else { readers.join(", ") }));
+            y += line;
+        }
+        y += line * 0.3;
         let sw = 6.0 * s;
         for v in [1.0f32, 0.75, 0.5, 0.25, 0.0] {
             let col = ramp(v);

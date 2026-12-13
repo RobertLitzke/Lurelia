@@ -214,6 +214,18 @@ pub fn check_world(args: &Args) -> i32 {
     let mut problems: Vec<String> = errors;
     problems.extend(seam_problems);
     problems.extend(crate::libcheck::validate(&lib));
+    for m in &lib.materials {
+        if let Some(t) = m.tread.as_deref().filter(|t| !world::named::TREADS.contains(t)) {
+            problems.push(format!("material {}: no tread class called {t} ({})", m.name, world::named::TREADS.join(", ")));
+        }
+    }
+    // Values the library takes from entries' names (world/named.rs): each
+    // is a field the entry could set instead.
+    for (prop, names) in world::named::report(&lib) {
+        let shown: Vec<&str> = names.iter().take(12).map(String::as_str).collect();
+        let more = if names.len() > shown.len() { format!(" and {} more", names.len() - shown.len()) } else { String::new() };
+        println!("from names: {prop} for {}: {}{more}", names.len(), shown.join(", "));
+    }
     let summary = lib.summary();
     if let Some(mine) = worldload::held_biomes(&files) {
         lib.keep_biomes(&mine);

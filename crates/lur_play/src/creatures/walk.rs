@@ -11,6 +11,7 @@ use crate::anim::life::Act;
 use crate::anim::Role;
 use crate::models::Model;
 use crate::physics::{drawn_ground_lift, move_body, Body};
+use crate::world::live::{Live, LiveChan};
 use crate::world::noise::Rng;
 use glam::Vec3;
 
@@ -46,6 +47,18 @@ const BEDDED_S: [f32; 2] = [240.0, 720.0];
 /// How much a fully wary herd's flee distance grows (roam.rs): 1.8 times at
 /// wariness 1, 0.76 times at its least, -0.3.
 const WARY_REACH: f32 = 0.8;
+/// With LUR_LIVE_SENSES: how much further out a prey animal minds things
+/// where the live grid holds noise and scent, at full.
+const LIVE_WARY: f32 = 0.6;
+/// How far out a hungry hunter smells carrion, read on the live grid in
+/// eight directions at each of these distances, metres.
+const SMELL_RINGS_M: [f32; 3] = [24.0, 48.0, 72.0];
+/// The least carrion it follows.
+const SMELL_LEAST: f32 = 0.1;
+/// A browser keeps this far from a kill, metres, where the carrion is at
+/// least `SKIRT_LEAST`.
+const SKIRT_M: f32 = 16.0;
+const SKIRT_LEAST: f32 = 0.3;
 
 /// Where a member of a herd or pack is in its night (roam.rs sets it each
 /// think): going to bed, it does not lie down on the way; bedded, it lies
@@ -160,15 +173,7 @@ pub struct Burrow {
     pub under: f32,
 }
 
-/// A walker with prey on its list.
-#[derive(Default)]
-pub struct Hunter {
-    /// Seconds before this one will hunt again: counting down while it
-    /// carries a kill, then a long wait with a full belly.
-    pub fed: f32,
-    /// The carcass it is carrying, making for or eating.
-    pub meal: Option<hecs::Entity>,
-}
+pub use super::carry::Hunter;
 
 /// A walker that dives into the sea (a seal, a sea turtle).
 #[derive(Default)]
@@ -565,13 +570,14 @@ pub fn attach_life(world: &mut hecs::World, species: &[Species], models: &[Model
 /// Step every walker: each one reads the world (`sense`), chooses what to
 /// do (`decide`) and moves its body (`locomote`), in that order.
 pub fn update(cx: &mut super::movers::StepCtx) {
-    let (near, species, plants, terrain, threat, models, sky) = (cx.near, cx.species, cx.flora, cx.terrain, cx.threat, cx.models, cx.sky);
+    let (near, live, species, plants, terrain, threat, models, sky) = (cx.near, cx.live, cx.species, cx.flora, cx.terrain, cx.threat, cx.models, cx.sky);
     let (dt, slopes, hour, now) = (cx.dt, cx.slopes, cx.hour, cx.now);
     let (world, stats, cues, steps, crush) = (&mut *cx.world, &mut *cx.stats, &mut *cx.cues, &mut *cx.steps, &mut *cx.crush);
     let player = threat.pos;
     let sea = terrain.sea;
     let step = Step {
         terrain,
+        live,
         plants,
         threat,
         models,
@@ -684,6 +690,8 @@ pub fn update(cx: &mut super::movers::StepCtx) {
 /// What every walker's step shares.
 struct Step<'a> {
     terrain: &'a Terrain<'a>,
+    /// The live grid (world/live.rs), read with LUR_LIVE_SENSES.
+    live: &'a crate::world::live::Live,
     plants: &'a super::plants::Flora,
     threat: &'a super::startle::Threat,
     models: &'a [Model],
@@ -835,6 +843,11 @@ pub struct Percept<'a> {
     pub water: Option<f32>,
     /// What the display it is cast in asks of it this step (creatures/display).
     pub show: Option<super::display::Out>,
+    /// Where the carrion it smells is, if it is a hungry hunter with
+    /// nothing in sight (LUR_LIVE_SENSES).
+    pub smell_to: Option<Vec3>,
+    /// The way away from a kill near it, for a browser (LUR_LIVE_SENSES).
+    pub skirt: Option<Vec3>,
     /// The land round it, for the questions a choice turns on.
     pub land: Outlook<'a>,
 }
@@ -861,6 +874,46 @@ pub enum Move {
     Under,
     /// Dive into the sea at `at` and swim on.
     Dive { at: Vec3 },
+}
+
+/// The strongest carrion a hungry hunter of species `s` at `at` smells on
+/// the live grid, nearest ring first, where a carcass of something it eats
+/// still lies: the smell of a kill that has gone lingers (world/live.rs
+/// `Keep::Lingers`), and a hunter that followed it would circle there.
+fn smell_carrion(live: &Live, near: &super::near::Nearby, found: &mut Vec<u32>, s: &Species, at: Vec3) -> Option<Vec3> {
+    let mut best: Option<(f32, Vec3)> = None;
+    for r in SMELL_RINGS_M {
+        for k in 0..8 {
+            let a = k as f32 * std::f32::consts::FRAC_PI_4;
+            let p = at + Vec3::new(a.sin(), 0.0, a.cos()) * r;
+            let v = live.value(LiveChan::Carrion, p.x, p.z);
+            if v >= SMELL_LEAST && best.is_none_or(|b| v > b.0) {
+                best = Some((v, p));
+            }
+        }
+    }
+    let (_, p) = best?;
+    let reach = crate::world::live::CELL_M * 1.5;
+    near.carcasses.near(p, reach, found).find(|&&(c, (cs, _, held))| !held && s.hunts.contains(&cs) && (c - p).with_y(0.0).length() < reach).map(|&(c, _)| c)
+}
+
+/// The way away from the strongest carrion round `at` within `SKIRT_M`, if
+/// any is strong enough to be a kill.
+fn skirt_kill(live: &Live, at: Vec3) -> Option<Vec3> {
+    let mut best: Option<(f32, Vec3)> = None;
+    // Its own cell, and eight ways at one and two cells out, so no cell
+    // within `SKIRT_M` is stepped over.
+    for k in 0..17 {
+        let a = (k % 8) as f32 * std::f32::consts::FRAC_PI_4;
+        let r = if k == 16 { 0.0 } else if k < 8 { SKIRT_M * 0.5 } else { SKIRT_M };
+        let p = at + Vec3::new(a.sin(), 0.0, a.cos()) * r;
+        let v = live.value(LiveChan::Carrion, p.x, p.z);
+        if v >= SKIRT_LEAST && best.is_none_or(|b| v > b.0) {
+            best = Some((v, p));
+        }
+    }
+    // Standing on the kill itself: any way out will do, so it goes on as it was.
+    best.map(|(_, p)| (at - p).with_y(0.0).normalize_or_zero()).filter(|d| *d != Vec3::ZERO)
 }
 
 /// Everything walker `ent` reads about the world this step: what it is and
@@ -908,7 +961,7 @@ fn sense<'a>(
     // stand out a shower, but a downpour or driving snow has them lying
     // under the trees in the middle of the afternoon (world/weather.rs
     // `sheltering`).
-    let drowsy = sp.map_or(0.0, |s| super::diel::drowsy(s.beh.period(), w.hour)).max(w.sky.sheltering());
+    let drowsy = sp.map_or(w.sky.sheltering(), |s| super::diel::drowsy_now(s.beh.period(), w.hour, w.sky.sheltering()));
     // In the zoo (zoo.rs) only a free one keeps its hours; the rest are
     // held at what their row says.
     let drowsy = if kept.is_some_and(|k| k.lock != super::zoo::Lock::Free) { 0.0 } else { drowsy };
@@ -926,6 +979,19 @@ fn sense<'a>(
         let mut n = nerve;
         n.dist *= (1.0 + WARY_REACH * crit.wary).max(0.5);
         n
+    };
+    // With LUR_LIVE_SENSES, a prey animal where the live grid holds noise
+    // or scent (an alarm call of any species, footsteps, an engine, the
+    // smell of a predator or the player) minds things from further off.
+    let live_senses = lur_base::knob::LUR_LIVE_SENSES.on() && kept.is_none();
+    let nerve = match sp {
+        Some(s) if live_senses && s.hunts.is_empty() => {
+            let (l, x, z) = (w.live, look.pos.x, look.pos.z);
+            let mut n = nerve;
+            n.dist *= 1.0 + LIVE_WARY * (l.value(LiveChan::Noise, x, z) + l.value(LiveChan::Scent, x, z)).min(1.0);
+            n
+        }
+        _ => nerve,
     };
     let wary = nerve.dist;
     let verb = sp.map(|s| s.verb());
@@ -981,6 +1047,15 @@ fn sense<'a>(
             }
         }
     }
+    // Hungry with nothing in sight, a hunter follows the smell of carrion
+    // on the live grid toward a kill it can't yet see (LUR_LIVE_SENSES).
+    let smell_to = match sp {
+        Some(s) if live_senses && food.is_none() && prey.is_none() && own.hunter.is_some() && own.fed() <= 0.0 => smell_carrion(w.live, near, found, s, look.pos),
+        _ => None,
+    };
+    // A browser keeps clear of a kill: the way away from the strongest
+    // carrion within `SKIRT_M`.
+    let skirt = if live_senses && browses { skirt_kill(w.live, look.pos) } else { None };
     // The carcass it is at, while there is meat on it.
     let meal = own.meal().and_then(|m| near.carcasses.all().iter().find(|c| c.1 .1 == m)).map(|&(at, (_, m, _))| (at, m));
     let hiding = hides && dist < wary;
@@ -1090,6 +1165,8 @@ fn sense<'a>(
         senses,
         water: terrain.shore_dist(look.pos.x, look.pos.z),
         show: show.map(|s| s.out),
+        smell_to,
+        skirt,
         land: Outlook { terrain, plants: w.plants },
     }
 }
@@ -1175,6 +1252,10 @@ fn decide(
     }
     if p.sp.is_some() {
         hunt_and_feed(p, crit, own, insp.as_deref_mut(), &mut intent);
+        // Walking near a kill, a browser bears away from it.
+        if let Some(away) = p.skirt.filter(|_| crit.mood == Mood::Walk) {
+            crit.heading = away.x.atan2(away.z);
+        }
         if p.wades {
             keep_to_the_edge(p, crit, stats);
         }
@@ -1905,6 +1986,19 @@ fn hunt_and_feed(p: &Percept, crit: &mut Critter, own: &mut Own, mut insp: Optio
                 crit.timer = super::carry::CARRY_S + 1.0;
             }
         }
+    } else if let Some(at) = p.smell_to.filter(|_| matches!(crit.mood, Mood::Walk | Mood::Idle) && p.drowsy < super::diel::ABOUT) {
+        // The smell of a kill out of sight: up and toward it at a walk,
+        // until it can see it (`food`).
+        let to = at - p.pos;
+        crit.heading = to.x.atan2(to.z);
+        if let Some(i) = insp.as_deref_mut() {
+            i.target = Some(format!("carrion smell {:.0} m", to.with_y(0.0).length()));
+            if crit.mood != Mood::Walk {
+                i.why("walk: smells carrion".into());
+            }
+        }
+        crit.mood = Mood::Walk;
+        crit.timer = crit.timer.max(0.6);
     } else if let Some((d, at, ce)) = p.food {
         // A kill lying on the ground: it makes for it at a walk and
         // eats when its mouth is over it.
@@ -2247,6 +2341,34 @@ mod tests {
     use crate::creatures::movers::Bench;
     use crate::creatures::startle::Threat;
     use crate::ride::Mode;
+
+    /// A hungry fox smells a kill 48 m off on the live grid and is pointed
+    /// at the carcass itself; where the smell lingers with the carcass gone
+    /// it is not; a deer beside the kill is turned away from it.
+    #[test]
+    fn carrion_is_smelt_where_a_kill_lies_and_skirted() {
+        use super::super::carcass::Carcass;
+        use super::super::tests::sp;
+        // 0 rabbit, 1 fox hunting rabbits.
+        let species = vec![sp("rabbit", None, vec![], vec![]), sp("fox", None, vec![0], vec![])];
+        let kill = Vec3::new(148.0, 0.0, 100.0);
+        let mut live = Live::new(300.0);
+        live.count(LiveChan::Carrion, kill, 1.0);
+        let _ = live.due(crate::world::live::TICK_S);
+        live.tick(glam::Vec2::ZERO);
+        let mut world = hecs::World::new();
+        let c = world.spawn((Creature::of(0), Carcass { meat: 10.0, at: kill, bones: false }));
+        let mut found = Vec::new();
+        let fox_at = Vec3::new(100.0, 0.0, 100.0);
+        let near = super::super::near::Nearby::of(&world, 1.0 / 60.0);
+        assert_eq!(smell_carrion(&live, &near, &mut found, &species[1], fox_at), Some(kill), "follows the smell to the kill");
+        let _ = world.despawn(c);
+        let near = super::super::near::Nearby::of(&world, 1.0 / 60.0);
+        assert_eq!(smell_carrion(&live, &near, &mut found, &species[1], fox_at), None, "the smell of a kill that is gone");
+        let away = skirt_kill(&live, kill + Vec3::new(-12.0, 0.0, 0.0)).expect("beside the kill");
+        assert!(away.x < -0.9, "turned away from the kill: {away}");
+        assert!(skirt_kill(&live, kill + Vec3::new(-60.0, 0.0, 0.0)).is_none(), "far from it");
+    }
 
     /// A flat world of solid ground 1 m thick, 40 m on a side. Its chunks
     /// are loaded first: `Store::set` drops a voxel in a chunk that is not,

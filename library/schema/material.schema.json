@@ -535,6 +535,15 @@
       ],
       "description": "How thick and how long the grass tufts on this ground grow\n(mesh/sprites.rs). Without it a material whose name holds GRASS takes\nthe defaults below: a thin steppe and a hay meadow grew alike. Any\nother ground that has one grows short dry tufts in its own colour."
     },
+    "holds": {
+      "default": null,
+      "description": "How long it holds the wet after rain, against ordinary ground at 1:\nmoss, peat and thatch hold it (2 or so) and stay dark for hours after\nthe rest has dried; glass, metal and glazed tile shed it (0.3). The\none number the surface wet (world/damp.rs) is read through on this\nmaterial (scene.wgsl `damp_ground`, under the WET HOLDS experiment).",
+      "format": "float",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
     "hue": {
       "description": "With `like`: warms (above 0) or cools (below) every colour taken from the parent.",
       "type": "number"
@@ -580,6 +589,14 @@
       "default": false,
       "description": "Thin growth that bodies pass through (hanging vines): drawn like any\nvoxel, but physics never collides with it.",
       "type": "boolean"
+    },
+    "rock": {
+      "default": null,
+      "description": "Bare rock to the site fields (site.rs: what grows where), as a\ngranite dome or a basalt flow is and paving is not. Default: the\nname says a rock and no built thing (world/named.rs).",
+      "type": [
+        "boolean",
+        "null"
+      ]
     },
     "round": {
       "default": false,
@@ -668,9 +685,25 @@
         }
       ]
     },
+    "tread": {
+      "default": null,
+      "description": "How a foot meets it, for prints and footstep sounds\n(creatures/sign.rs): snow, mud, sand, litter, needles, moss, wood,\ngravel, grass, stone or soil. Default: read from the name.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "tube": {
       "default": null,
       "description": "A thin stem the mesher draws as an octagon instead of a square\n(vines, culms, canes, poles): the edges along the stem are bevelled.\nDefault: the leaf of a vine and the stem of bamboo, canes or kelp.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "understory": {
+      "default": null,
+      "description": "Grows the grass understory on its top faces (scene.wgsl\n`understory`). Default: the name says grass (world/named.rs).",
       "type": [
         "boolean",
         "null"
@@ -686,6 +719,14 @@
       "format": "uint32",
       "minimum": 0,
       "type": "integer"
+    },
+    "volcanic": {
+      "default": null,
+      "description": "Volcanic ground (cinders, ash, lava crust), which pioneers take\nafter an eruption as after a fire. Default: the name says so\n(world/named.rs).",
+      "type": [
+        "boolean",
+        "null"
+      ]
     },
     "was": {
       "default": [],

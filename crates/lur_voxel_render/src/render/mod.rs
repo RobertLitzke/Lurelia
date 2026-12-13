@@ -2507,10 +2507,20 @@ impl Renderer {
     /// How lush the ground grows across the world (world/site.rs
     /// `Site::lush_grid`, `n` square, 128 ordinary), which tilts the colour
     /// of grassy ground toward green or ochre; None for a world without site
-    /// fields, which leaves every colour as it was.
-    pub fn set_site(&mut self, lush: Option<&[u8]>, n: usize) {
+    /// fields, which leaves every colour as it was. `shade`, the land's shade
+    /// (`GenWorld::shade_grid`, 0 for unknown), goes in b for lingering snow.
+    pub fn set_site(&mut self, lush: Option<&[u8]>, shade: Option<&[u8]>, n: usize) {
         let m = self.site_tex.width() as usize;
         let mut px = vec![0u8; m * m * 4];
+        if let Some(s) = shade.filter(|s| s.len() == n * n && n > 0) {
+            for z in 0..m {
+                for x in 0..m {
+                    let sx = ((x as f32 + 0.5) / m as f32 * n as f32) as usize;
+                    let sz = ((z as f32 + 0.5) / m as f32 * n as f32) as usize;
+                    px[(z * m + x) * 4 + 2] = s[sz.min(n - 1) * n + sx.min(n - 1)];
+                }
+            }
+        }
         if let Some(l) = lush.filter(|l| l.len() == n * n && n > 0) {
             for z in 0..m {
                 for x in 0..m {
@@ -3694,7 +3704,9 @@ fn material_rows() -> Vec<[u32; 4]> {
     // (`drift`) for the calm and classic styles, as the multiply that takes
     // its own texture to each end: x and y the two ends packed as three
     // bytes, z non-zero where one was declared. They ride the same buffer
-    // rather than taking a binding of their own.
+    // rather than taking a binding of their own. The calm row's w is how
+    // long the material holds the wet (`matlib::holds`), 64 to the unit
+    // (common.wgsl `mat_holds`).
     let faces = (0..IDS).map(|m| {
         let m = m as Mat;
         let f = material::faces(m);
@@ -3714,9 +3726,12 @@ fn material_rows() -> Vec<[u32; 4]> {
         ]
     });
     let drifts = (0..2usize).flat_map(|style| {
-        (0..IDS).map(move |m| match crate::world::matlib::drift(m as Mat, style) {
-            Some([lo, hi]) => [pack_mul(lo), pack_mul(hi), 1, 0],
-            None => [0; 4],
+        (0..IDS).map(move |m| {
+            let holds = if style == 0 { (crate::world::matlib::holds(m as Mat) * 64.0).round() as u32 } else { 0 };
+            match crate::world::matlib::drift(m as Mat, style) {
+                Some([lo, hi]) => [pack_mul(lo), pack_mul(hi), 1, holds],
+                None => [0, 0, 0, holds],
+            }
         })
     });
     faces.chain(drifts).collect()

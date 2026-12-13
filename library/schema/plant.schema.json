@@ -843,6 +843,14 @@
       },
       "type": "array"
     },
+    "ruin_giant": {
+      "default": null,
+      "description": "A big tree that takes a ruin's widest terrace before anything else\n(world/overgrow.rs). Default: a strangler fig or a kapok by name\n(world/named.rs).",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
     "scale": {
       "description": "With `like`: multiplies the parent's sizes; sizes this entry gives are taken as written.",
       "type": "number"

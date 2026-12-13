@@ -180,6 +180,13 @@ fn drift_of(mat: u32, style: u32) -> Drift {
     return d;
 }
 
+// How long material `mat` holds the wet after rain, 1 for ordinary ground
+// (world/matlib.rs `holds`, in the calm drift row's w: render/mod.rs
+// `material_rows`).
+fn mat_holds(mat: u32) -> f32 {
+    return f32(mats[MAT_IDS + mat].w) / 64.0;
+}
+
 // The material id at index `l` of chunk `slot`'s palette (mesh.rs
 // `Palette`). A terrain quad's material fields and a sprite's tint are such
 // indices. The palette is stored as quads just before the chunk's own, eight
@@ -1094,6 +1101,123 @@ fn hemi_ambient(n: vec3<f32>) -> vec3<f32> {
     let t = n.y * 0.5 + 0.5;
     let sky_amb = g.sky_ambient.rgb * 0.55;
     return mix(g.ground_color.rgb, sky_amb, t);
+}
+
+// ---- noise and wind ----------------------------------------------------------
+
+// Smooth value noise in two dimensions, 0 to 1.
+fn vnoise2(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let f = p - i;
+    let u = f * f * (3.0 - 2.0 * f);
+    let ii = vec2<i32>(i);
+    let a = f32(hash3u(vec3<i32>(ii.x, ii.y, 7)) & 1023u) / 1023.0;
+    let b = f32(hash3u(vec3<i32>(ii.x + 1, ii.y, 7)) & 1023u) / 1023.0;
+    let c = f32(hash3u(vec3<i32>(ii.x, ii.y + 1, 7)) & 1023u) / 1023.0;
+    let d = f32(hash3u(vec3<i32>(ii.x + 1, ii.y + 1, 7)) & 1023u) / 1023.0;
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// The wind blows one way everywhere; gusts are a slow noise field carried
+// downwind, so patches of meadow bow together as a gust passes. Gusts come
+// and go: a slow swell over tens of seconds decides whether any are blowing,
+// so there are calm spells between them.
+// WIND comes from the prelude (render/shaders.rs).
+
+fn gust(p: vec2<f32>, t: f32) -> f32 {
+    let q = (p - WIND * t * 3.5) * 0.06;
+    let n = vnoise2(q) * 0.7 + vnoise2(q * 2.7 + vec2<f32>(5.2, 1.3)) * 0.3;
+    var swell = vnoise2(vec2<f32>(t * 0.045, 3.7)) * 0.7 + vnoise2(vec2<f32>(t * 0.13, 9.1)) * 0.3;
+    return smoothstep(0.42, 0.8, n) * smoothstep(0.4, 0.7, swell) * wind_scale();
+}
+
+// How hard the wind blows, from the weather (world/weather.rs): 1 on a fair
+// day, 0 in the dead still of the heat, about 1.5 in a squall. It scales the
+// gusts and the steady lean alike, so a still day is still and a gusty one
+// bends everything further rather than faster.
+fn wind_scale() -> f32 {
+    return max(g.weather.w, 0.0);
+}
+
+// ---- surfaces ------------------------------------------------------------------
+// What the weather has left on a surface, as amounts, and the one place the
+// amounts become colour. Terrain (scene.wgsl terrain_shade), sprites
+// (foliage.wgsl sprite_shade) and creatures (scene.wgsl entity_colour) each
+// work out their own amounts and call surface_colour. The order is the
+// precedence, bottom up: wet, the soaked rim of a pool, frost, the surf's
+// soak and foam, snow. Snow over standing water over wet: where snow lies a
+// pool does not show (terrain_shade, under the snow_hides_pool experiment).
+struct Surface {
+    // A film of water: darker and deeper in colour, the darks most.
+    wet: f32,
+    // The ground soaked round a standing pool: darker again.
+    rim: f32,
+    // A coat's rime: the whole coat a little cooler.
+    chill: f32,
+    // Rime cover.
+    frost: f32,
+    // The surf's soak behind the swash (below 0: no swash here).
+    soak: f32,
+    // The swash's foam.
+    foam: f32,
+    // Lying snow.
+    snow: f32,
+};
+
+fn no_surface() -> Surface {
+    return Surface(0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0);
+}
+
+// How each kind of surface takes it. `wet` is the darkening's power and dim
+// at full wet: one pair, (0.5, 0.25), times how much the surface soaks up
+// (WET_SOAK), under the surface_one experiment.
+struct SurfaceLook {
+    wet: vec2<f32>,
+    rime: vec3<f32>,
+    snow: vec3<f32>,
+};
+
+const WET: vec2<f32> = vec2<f32>(0.5, 0.25);
+// How much of WET each kind of surface takes: bare ground and walls, plants
+// (grass, leaves, the cards over them), and fur and feathers.
+const SOAK_GROUND: f32 = 1.0;
+const SOAK_PLANT: f32 = 0.55;
+const SOAK_COAT: f32 = 0.8;
+// Frost's own colour: the pale grey-blue of rime, not snow's white.
+const RIME: vec3<f32> = vec3<f32>(0.78, 0.83, 0.9);
+const SNOW: vec3<f32> = vec3<f32>(0.86, 0.89, 0.94);
+const SNOW_CALM: vec3<f32> = vec3<f32>(0.9, 0.92, 0.96);
+const FOAM: vec3<f32> = vec3<f32>(0.88, 0.91, 0.92);
+const COAT_CHILL: vec3<f32> = vec3<f32>(0.9, 0.96, 1.08);
+
+fn wet_dark(c: vec3<f32>, wet: f32, k: vec2<f32>) -> vec3<f32> {
+    return pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 + k.x * wet)) * (1.0 - k.y * wet);
+}
+
+fn surface_colour(albedo: vec3<f32>, s: Surface, look: SurfaceLook) -> vec3<f32> {
+    var c = albedo;
+    if (s.wet > 0.0) {
+        c = wet_dark(c, s.wet, look.wet);
+    }
+    if (s.rim > 0.0) {
+        c *= 1.0 - 0.35 * s.rim;
+    }
+    if (s.chill > 0.0) {
+        c = mix(c, c * COAT_CHILL, s.chill);
+    }
+    if (s.frost > 0.0) {
+        c = mix(c, look.rime, s.frost);
+    }
+    if (s.soak >= 0.0) {
+        c = wet_dark(c, s.soak, look.wet);
+    }
+    if (s.foam > 0.0) {
+        c = mix(c, FOAM, s.foam);
+    }
+    if (s.snow > 0.0) {
+        c = mix(c, look.snow, s.snow);
+    }
+    return c;
 }
 
 // ---- billboards ---------------------------------------------------------------

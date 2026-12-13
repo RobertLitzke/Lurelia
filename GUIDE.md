@@ -4332,6 +4332,20 @@ cargo run --release -- --headless --screenshot shot.png --stats stats.json
 on what each is for, and marks the ones set in the current shell. They are all
 rows of one table, `crates/lur_base/src/knob.rs`, and a new one goes there.
 
+`lurelia --facts` lists the facts the world keeps about itself (ground water,
+land shade, climate wet, the sun on each facing, what the weather has left,
+lying snow, the tide and the rest): each one's range, where it is kept, how
+often it changes, the file that owns it and the files that read it. The table
+is `crates/lur_world/src/world/facts.rs`, and a test beside the layer test
+fails when a file reads a fact without being listed as a reader. The eco map
+shows each site field's readers in its legend, and has a `climate_wet` layer.
+
+`--validate` also lists every value the library takes from an entry's name
+(a ground is grass if it says "grass", bare rock if it says "granite"), one
+line a property: `understory`, `glints`, `foliage`, `rock`, `volcanic`,
+`surface`, `tread`, `sprites` and a plant's `ruin_giant`. Each is an optional
+field the entry can set instead (`crates/lur_world/src/world/named.rs`).
+
 Environment switches that the sections above do not mention, all for
 comparisons and debugging:
 

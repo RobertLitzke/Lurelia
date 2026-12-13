@@ -58,14 +58,12 @@ pub struct Why {
     pub wet: f32,
 }
 
-/// The listener's state between surveys: the last answer, the biome table
-/// for the world it is in, and how wet the leaves are, which outlasts the
-/// rain that wet them.
+/// The listener's state between surveys: the last answer and the biome
+/// table for the world it is in.
 #[derive(Default)]
 pub struct Ear {
     since: f32,
     last: Heard,
-    wet: f32,
     places: Vec<Place>,
     /// Which world `places` was made for.
     world: usize,
@@ -80,9 +78,8 @@ impl Ear {
         if self.since < EVERY && self.since >= 0.0 {
             return self.last;
         }
-        let elapsed = self.since.max(EVERY);
         self.since = 0.0;
-        self.last = self.survey(game, elapsed);
+        self.last = self.survey(game);
         self.last
     }
 
@@ -101,7 +98,7 @@ impl Ear {
         self.places = w.lib.biomes.iter().map(|b| place(b, &w.lib)).collect();
     }
 
-    fn survey(&mut self, game: &Game, dt: f32) -> Heard {
+    fn survey(&mut self, game: &Game) -> Heard {
         let (eye, fwd) = game.listener();
         let _ = fwd;
         let sky = game.sky();
@@ -190,12 +187,11 @@ impl Ear {
 
         // Rain, and the leaves that hold it.
         let over = (probe.leaf_over as f32 / 18.0).min(1.0);
-        if sky.rain > 0.2 {
-            self.wet = (self.wet + dt * sky.rain / 40.0).min(1.0);
-        } else {
-            self.wet = (self.wet - dt / 150.0).max(0.0);
-        }
-        let drip = self.wet.max(sky.rain * 0.6) * over;
+        // How wet the leaves are, which outlasts the rain that wet them: the
+        // ground's wet (world/damp.rs), the one record of how long ago it
+        // rained, so the drip stops as the ground dries.
+        let wet = (game.damp.wet / crate::world::damp::SOAKED).clamp(0.0, 1.0);
+        let drip = wet.max(sky.rain * 0.6) * over;
         let ground = if under > 0.0 || game.water_at(eye - Vec3::Y * 1.6).0 > eye.y - 1.6 {
             Ground::Water
         } else if over > 0.4 {
@@ -225,7 +221,7 @@ impl Ear {
             leaf_cells: probe.leaf_cells,
             leaf_over: probe.leaf_over,
             rise,
-            wet: self.wet,
+            wet,
         };
         Heard {
             wind,

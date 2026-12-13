@@ -3165,7 +3165,7 @@ pub(crate) fn show_world(renderer: &mut Renderer, game: &Game) {
     let mist_n = side(render::MIST_N);
     renderer.set_mist(&gen.mist_grid(mist_n), mist_n, gen.water_grid(mist_n));
     let lush = gen.lush_grid(side(render::SITE_N)).filter(|_| world::site::lush_on());
-    renderer.set_site(lush.as_deref(), side(render::SITE_N));
+    renderer.set_site(lush.as_deref(), gen.shade_grid(side(render::SITE_N)).as_deref(), side(render::SITE_N));
     renderer.set_underwater(gen.world.as_ref().map(|w| w.def.underwater).unwrap_or_default());
     let (water, sheets, spots) = gen.river_buffers();
     renderer.set_rivers(&water, &sheets, &spots);

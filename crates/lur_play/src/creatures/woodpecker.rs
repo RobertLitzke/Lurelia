@@ -123,7 +123,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
     for (c, look, me, morph, show) in world.query_mut::<(&mut Clinger, &mut Look, &Creature, Option<&crate::variety::Morph>, Option<&super::display::Show>)>() {
         look.begin_step();
         if let Some(s) = show {
-            if let super::display::Drive::Place { pos, yaw } | super::display::Drive::Sit { pos, yaw } = s.out.drive {
+            if let Some((pos, yaw)) = s.out.drive.placed() {
                 (look.pos, look.yaw) = (pos, yaw);
             }
             continue;

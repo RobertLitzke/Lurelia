@@ -174,6 +174,8 @@ pub fn key(files: &WorldFiles) -> u64 {
     let mut h = Hash::new();
     h.str(env!("LUR_WORLD_SRC"));
     h.u64(library_key());
+    // Build switches that change what is built.
+    h.str(lur_base::knob::LUR_MOSS_ASPECT.get().unwrap_or(""));
     // The world and, recursively, the neighbours whose edges it meets; each
     // world is hashed once even where links form a loop.
     let mut seen = std::collections::BTreeSet::new();

@@ -460,18 +460,6 @@ fn vs_terrain(@builtin(vertex_index) vi: u32) -> TerrainOut {
     return out;
 }
 
-fn vnoise2(p: vec2<f32>) -> f32 {
-    let i = floor(p);
-    let f = p - i;
-    let u = f * f * (3.0 - 2.0 * f);
-    let ii = vec2<i32>(i);
-    let a = f32(hash3u(vec3<i32>(ii.x, ii.y, 7)) & 1023u) / 1023.0;
-    let b = f32(hash3u(vec3<i32>(ii.x + 1, ii.y, 7)) & 1023u) / 1023.0;
-    let c = f32(hash3u(vec3<i32>(ii.x, ii.y + 1, 7)) & 1023u) / 1023.0;
-    let d = f32(hash3u(vec3<i32>(ii.x + 1, ii.y + 1, 7)) & 1023u) / 1023.0;
-    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
-
 // Broad clumps of sun and shade over a canopy, from a point in the world. A
 // crown is lit in patches, not as one even green; without this every tree past
 // the leaf cards' fade distance (LEAF_FADE) read as a smooth mound, and near
@@ -543,9 +531,28 @@ fn site_lean(xz: vec2<f32>) -> f32 {
 // Snow on upward faces at `xz`, 0 to 1: the frame's, or in an atlas the site
 // map's g, where each tile's snow crosses the seams (Renderer::set_tile_snow).
 fn snow_cover(xz: vec2<f32>) -> f32 {
-    if (g.snow.w < 0.5) {
-        return g.snow.x;
+    var cover = g.snow.x;
+    if (g.snow.w > 0.5) {
+        cover = tile_snow(xz);
     }
+    if (exp_on(EXP_SNOW_LINGERS) && cover > 0.01) {
+        // The land's shade (site.rs land_shade, in the site map's b; 0 where
+        // a world has no site fields): snow lies on where the sun reaches
+        // least, most of all while there is little of it.
+        let dims = vec2<i32>(textureDimensions(sitemap));
+        let c = clamp(vec2<i32>(floor(xz / g.fog.w * vec2<f32>(dims))), vec2<i32>(0), dims - 1);
+        let b = textureLoad(sitemap, c, 0).b;
+        if (b > 0.0) {
+            let shade = (b * 255.0 - 1.0) / 254.0;
+            cover += 0.6 * shade * clamp(cover * 3.0, 0.0, 1.0);
+        }
+    }
+    return cover;
+}
+
+// The snow on each atlas tile (render/mod.rs `set_tile_snow`), read
+// bilinearly from the site map's g.
+fn tile_snow(xz: vec2<f32>) -> f32 {
     let dims = vec2<f32>(textureDimensions(sitemap));
     let p = clamp(xz / g.fog.w * dims - 0.5, vec2<f32>(0.0), dims - 1.0);
     let i = vec2<i32>(floor(p));
@@ -737,7 +744,13 @@ fn face_axes(face: u32) -> mat2x3<f32> {
 // ---- what the weather leaves on the ground (world/damp.rs) -----------------
 
 struct Damp {
-    albedo: vec3<f32>,
+    // The darkening of a film of water, already scaled by how much the
+    // surface soaks (common.wgsl Surface).
+    wet: f32,
+    // The soaked ground round a pool.
+    rim: f32,
+    // Rime cover.
+    rime: f32,
     // How much the surface shines with a film of water, 0 to 1.
     sheen: f32,
     // Standing water over this point, 0 to 1.
@@ -749,18 +762,16 @@ struct Damp {
     sheet: f32,
 };
 
-// Frost's own colour: the pale grey-blue of rime, not snow's white.
-const RIME: vec3<f32> = vec3<f32>(0.78, 0.83, 0.9);
-
-// Wet, standing water and frost on one terrain fragment, before it is lit.
+// Wet, standing water and frost on one terrain fragment, as amounts
+// (terrain_shade turns them into colour with surface_colour).
 // Wet darkens most what faces the sky. Puddles need ground that is level over
 // several metres, lie a little thicker in hollows, and are shaped by a noise
 // that grows them outward as the pools fill. Frost holds on where the sun has
 // not reached since it rose: two amounts from the CPU, picked between by this
 // point's own shadow, so a white edge retreats behind every shadow as the
 // morning goes on. Nothing lies under the land (a cave, a cellar).
-fn damp_ground(albedo: vec3<f32>, world: vec3<f32>, n: vec3<f32>, plant: bool, grassy: bool, floods: bool) -> Damp {
-    var d = Damp(albedo, 0.0, 0.0, 0.0, 0.0);
+fn damp_ground(world: vec3<f32>, n: vec3<f32>, plant: bool, grassy: bool, floods: bool, holds: f32) -> Damp {
+    var d = no_damp();
     let open = under_land(world);
     if (open < 0.01) {
         return d;
@@ -769,7 +780,7 @@ fn damp_ground(albedo: vec3<f32>, world: vec3<f32>, n: vec3<f32>, plant: bool, g
     // Rain runs down a rock face or a trunk and wets it nearly as much as
     // the ground, in streaks; an overhang's underside stays drier. Leaves
     // and grass shed it, so their sides stay as they were.
-    var wet = g.damp.x * open * mix(select(0.85, 0.4, plant), 1.0, up);
+    var wet = surface_wet(world, n, holds) * open * mix(select(0.85, 0.4, plant), 1.0, up);
     // What the tide has left wet on its way out (world/tide.rs): every face,
     // a harbour wall's as much as the sand, up to the high-water line.
     wet = max(wet, tide_wet(world.y) * open * select(1.0, 0.6, plant));
@@ -781,8 +792,7 @@ fn damp_ground(albedo: vec3<f32>, world: vec3<f32>, n: vec3<f32>, plant: bool, g
     if (wet > 0.005) {
         // A film of water stops the surface scattering white light back, so
         // it goes darker and deeper in colour, the darks most of all.
-        let k = select(1.0, 0.55, plant);
-        d.albedo = pow(max(albedo, vec3<f32>(0.0)), vec3<f32>(1.0 + 0.5 * wet * k)) * (1.0 - 0.25 * wet * k);
+        d.wet = wet * select(SOAK_GROUND, SOAK_PLANT, plant);
         d.sheen = wet * select(select(1.0, 0.2, plant), 0.0, leafy);
     }
     if (g.damp.y > 0.005 && !plant && n.y > 0.9) {
@@ -805,8 +815,7 @@ fn damp_ground(albedo: vec3<f32>, world: vec3<f32>, n: vec3<f32>, plant: bool, g
         d.pool = level * open * smoothstep(edge, edge + 0.025, shape);
         // The ground round a pool is soaked darker than the rest, which is
         // what makes the water read as lying in it rather than painted on.
-        let rim = level * open * smoothstep(edge - 0.07, edge, shape) * (1.0 - d.pool);
-        d.albedo *= 1.0 - 0.35 * rim;
+        d.rim = level * open * smoothstep(edge - 0.07, edge, shape) * (1.0 - d.pool);
         if (floods) {
             // A pan floods from edge to edge on the first standing water and
             // stays a sheet until it is nearly gone, breaking up into
@@ -826,10 +835,32 @@ fn damp_ground(albedo: vec3<f32>, world: vec3<f32>, n: vec3<f32>, plant: bool, g
         let f = mix(g.damp.z, g.damp.w, lit) * open;
         let lie = vnoise2(world.xz * 3.1) * 0.6 + vnoise2(world.xz * 11.0 + vec2<f32>(2.7, 9.4)) * 0.4;
         let s = smoothstep(0.2, 0.8, n.y) * smoothstep(0.35, 0.7, lie + f * 0.6) * f * select(0.55, 0.85, grassy) * (1.0 - d.pool);
-        d.albedo = mix(d.albedo, RIME, s);
+        d.rime = s;
         d.frost = s * lit;
     }
     return d;
+}
+
+// The surface wet (world/damp.rs, one number for the world) as it lies at
+// one place. While it rains everything is as wet as the world; after, what
+// holds the wet (`holds`: moss, peat), lies in the shade or in a closed-in
+// hollow dries slower, and glass and metal faster. Under the WET HOLDS
+// experiment; off, the world's number as it is.
+fn surface_wet(world: vec3<f32>, n: vec3<f32>, holds: f32) -> f32 {
+    let w = g.damp.x;
+    if (!exp_on(EXP_WET_HOLDS) || g.weather.y > 0.02 || w <= 0.0 || w >= 1.0) {
+        return w;
+    }
+    var lit = 0.0;
+    if (g.air_sun.w < 0.5 && dot(n, g.sun_dir.xyz) > 0.0) {
+        lit = shadow_factor(world, n);
+    }
+    let slow = holds * (1.0 + 0.6 * (1.0 - sky_openness(world))) * mix(1.3, 1.0, lit);
+    return 1.0 - pow(1.0 - w, max(slow, 0.05));
+}
+
+fn no_damp() -> Damp {
+    return Damp(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
 }
 
 // The shine on wet ground and standing water, and the glitter of frost in
@@ -1131,21 +1162,24 @@ fn terrain_shade(in: TerrainOut) -> vec4<f32> {
     // standing water lies on level bare ground. Plants and leaves darken
     // less and never hold a puddle.
     let plant = leafy || (m.w & (M_GROWS | M_CALM_LEAF | M_UNDERSTORY | M_CALM_MEADOW)) != 0u;
-    var dmp = Damp(albedo, 0.0, 0.0, 0.0, 0.0);
+    var dmp = no_damp();
+    var srf = no_surface();
     let tidal = g.tide.w > 0.5 && in.world.y < g.tide.z + 0.15 && in.world.y > g.fog.y - 0.3;
     if (glow == 0.0 && (g.damp.x > 0.005 || g.damp.y > 0.003 || g.damp.z > 0.01 || tidal)) {
-        dmp = damp_ground(albedo, in.world, n_light, plant, (m.w & (M_UNDERSTORY | M_CALM_MEADOW)) != 0u, (m.w & M_FLOODS) != 0u);
-        albedo = dmp.albedo;
+        dmp = damp_ground(in.world, n_light, plant, (m.w & (M_UNDERSTORY | M_CALM_MEADOW)) != 0u, (m.w & M_FLOODS) != 0u, mat_holds(mat));
+        srf.wet = dmp.wet;
+        srf.rim = dmp.rim;
+        srf.frost = dmp.rime;
     }
     // The swash of the surf running up the beach (world/surf.rs): a sheet of
     // water over the sand, and the sand it leaves dark behind it.
     if (g.surf.w > 0.5 && glow == 0.0 && !plant && in.world.y > g.fog.y - 0.1 && in.world.y < g.fog.y + g.surf.x * 1.2 + 0.1) {
         let sw = swash(in.world, g.cam_pos.w);
         let soak = smoothstep(g.fog.y + g.surf.x * 0.5, g.fog.y, in.world.y);
-        albedo = pow(max(albedo, vec3<f32>(0.0)), vec3<f32>(1.0 + 0.5 * soak)) * (1.0 - 0.25 * soak);
+        srf.soak = soak;
         dmp.sheen = max(dmp.sheen, max(soak * 0.6, sw.x));
         dmp.pool = max(dmp.pool, sw.x * 0.6 * step(0.9, n_light.y));
-        albedo = mix(albedo, vec3<f32>(0.88, 0.91, 0.92), sw.y * 0.85);
+        srf.foam = sw.y * 0.85;
     }
     // Snow lying on whatever faces up: the tops of the leaf blocks in a
     // spruce, ledges, roofs, a log. Patchy, thickest on the flattest faces,
@@ -1161,9 +1195,18 @@ fn terrain_shade(in: TerrainOut) -> vec4<f32> {
         if (!leafy) {
             s *= smoothstep(0.82, 0.95, land_normal(in.world.xz).y);
         }
-        let snow = select(vec3<f32>(0.86, 0.89, 0.94), vec3<f32>(0.9, 0.92, 0.96), calm);
-        albedo = mix(albedo, snow, s);
+        srf.snow = s;
+        if (exp_on(EXP_SNOW_HIDES_POOL)) {
+            // Snow over standing water: what lies on a pool hides it, its
+            // shine and the soaked rim round it.
+            let bare = 1.0 - s;
+            dmp.pool *= bare;
+            dmp.sheet *= bare;
+            dmp.sheen *= bare;
+            srf.rim *= bare;
+        }
     }
+    albedo = surface_colour(albedo, srf, SurfaceLook(WET, RIME, select(SNOW, SNOW_CALM, calm)));
     var col = light(albedo, in.world, n_light, in_ao, glow);
     if (dmp.sheen > 0.0 || dmp.pool > 0.0 || dmp.frost > 0.0) {
         col = damp_light(col, in.world, n_light, dmp, max(length(dw_x), length(dw_y)));
@@ -1323,23 +1366,37 @@ fn entity_colour(in: EntityOut) -> vec3<f32> {
     // Out in the wet (world/damp.rs), fur, feathers and anything else left
     // outside go darker like the ground, less so underneath. Not under the
     // sea, and not anything under the land.
+    var srf = no_surface();
     if (glow == 0.0 && g.damp.x > 0.005 && in.world.y > g.fog.y) {
-        let wet = g.damp.x * under_land(in.world) * mix(0.5, 1.0, smoothstep(-0.2, 0.9, n.y));
-        albedo = pow(albedo, vec3<f32>(1.0 + 0.4 * wet)) * (1.0 - 0.2 * wet);
+        srf.wet = g.damp.x * under_land(in.world) * mix(0.5, 1.0, smoothstep(-0.2, 0.9, n.y));
     }
     // Rime in the coat (world.json `frost_coats`): a world where the cold
     // never leaves the living. Patches of pale blue frost, set in the
     // model's own frame so they ride with the animal, thickest on what faces
     // up (back, crown, the tops of the antlers), and the whole coat a
     // little cooler. Glowing parts stay clear.
-    let frost = g.snow.z;
+    var frost = g.snow.z;
+    if (exp_on(EXP_COAT_FROST) && g.damp.z > 0.01) {
+        // The morning's frost (world/damp.rs) on a coat as on the ground:
+        // held on in the shade, gone where the sun has reached. Half the
+        // ground's, since an animal is warm and moves.
+        var lit = 0.0;
+        if (g.air_sun.w < 0.5 && dot(n, g.sun_dir.xyz) > 0.0) {
+            lit = shadow_factor(in.world, n);
+        }
+        frost = max(frost, 0.5 * mix(g.damp.z, g.damp.w, lit) * under_land(in.world));
+    }
     if (frost > 0.005 && glow == 0.0) {
         let up = smoothstep(-0.35, 0.85, n.y);
         let speck = vnoise2(in.local.xz * 0.33 + vec2<f32>(in.local.y * 0.21, 0.0)) * 0.7 + vnoise2(in.local.xz * 1.1 + in.local.yy * 0.7) * 0.3;
-        let s = frost * mix(0.12, 0.85, up) * smoothstep(0.62 - 0.35 * frost, 0.8 - 0.3 * frost, speck + 0.25 * up);
-        albedo = mix(albedo, albedo * vec3<f32>(0.9, 0.96, 1.08), 0.6 * frost);
-        albedo = mix(albedo, vec3<f32>(0.82, 0.87, 0.94), s);
+        srf.chill = 0.6 * frost;
+        srf.frost = frost * mix(0.12, 0.85, up) * smoothstep(0.62 - 0.35 * frost, 0.8 - 0.3 * frost, speck + 0.25 * up);
     }
+    var coat = SurfaceLook(WET * SOAK_COAT, vec3<f32>(0.82, 0.87, 0.94), SNOW);
+    if (exp_on(EXP_SURFACE_ONE)) {
+        coat.rime = RIME;
+    }
+    albedo = surface_colour(albedo, srf, coat);
     // fade.y: chrome, 0 to 1 (a kart in overdrive: race/arms.rs
     // `Harm::chrome`). Polished steel: almost no colour of its own, a mirror
     // of bright sky above and dark ground below with a hard horizon between

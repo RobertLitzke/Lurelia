@@ -108,8 +108,8 @@ pub struct Flock {
     soar: bool,
     /// A hunter's prey while it stoops.
     prey: Option<hecs::Entity>,
-    /// Seconds until a hunter is hungry again, and until it next looks.
-    full: f32,
+    /// Seconds until a hunter next looks. How long until it is hungry is
+    /// its `Hunter`, on this entity.
     look_t: f32,
     /// Seconds it has left carrying a kill.
     hold: f32,
@@ -149,14 +149,13 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, at: Vec3, n: u32, 
         glide,
         soar,
         prey: None,
-        full: 0.0,
         look_t: 0.0,
         hold: 0.0,
         rng: Rng::new(seed | 1),
     };
     f.timer = 20.0 + f.rng.unit() * 30.0;
     f.phase = f.rng.unit() * std::f32::consts::TAU;
-    f.full = 20.0 + f.rng.unit() * 60.0;
+    let full = 20.0 + f.rng.unit() * 60.0;
     let height = sp.beh.fly_height.max(3.0);
     let mut members = Vec::new();
     for _ in 0..n.max(1) {
@@ -167,6 +166,9 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, at: Vec3, n: u32, 
         members.push((pos, vel));
     }
     let fe = world.spawn((f,));
+    if !sp.hunts.is_empty() {
+        let _ = world.insert_one(fe, super::carry::Hunter { fed: full, meal: None });
+    }
     for (pos, vel) in members {
         let yaw = vel.x.atan2(vel.z) + std::f32::consts::PI;
         world.spawn((Flyer { flock: fe, vel, perched: false, shown: false }, Creature::of(s), Look::new(sp.model, pos, yaw)));
@@ -178,16 +180,20 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, at: Vec3, n: u32, 
 /// they can perch in them) and never come down where `terrain.wet`.
 /// The kills made this step, (hunter, prey), go to carry::take.
 pub fn update(cx: &mut super::movers::StepCtx) {
-    let (species, flora, dt, threat, terrain) = (cx.species, cx.flora, cx.dt, cx.threat, cx.terrain);
+    let (species, flora, dt, threat, terrain, near_by) = (cx.species, cx.flora, cx.dt, cx.threat, cx.terrain, cx.near);
     let world = &mut *cx.world;
     let player = threat.pos;
     let ground = |x: f32, z: f32| terrain.surface(x, z);
     let wet = |x: f32, z: f32| terrain.wet(x, z);
     // Members by flock.
-    let mut by_flock: crate::util::FxHashMap<hecs::Entity, Vec<(Vec3, Vec3, bool)>> = Default::default();
-    for (fl, look) in world.query::<(&Flyer, &Look)>().iter() {
-        by_flock.entry(fl.flock).or_default().push((look.pos, fl.vel, fl.perched));
+    let mut by_flock: crate::util::FxHashMap<hecs::Entity, Vec<(Vec3, Vec3, bool, hecs::Entity)>> = Default::default();
+    for (e, fl, look) in world.query::<(hecs::Entity, &Flyer, &Look)>().iter() {
+        by_flock.entry(fl.flock).or_default().push((look.pos, fl.vel, fl.perched, e));
     }
+    // What each flock is running from: the player, or a predator a perched
+    // or landing bird can see closer in (near.rs `predator`).
+    let mut from_of: crate::util::FxHashMap<hecs::Entity, Vec3> = Default::default();
+    let mut found = Vec::new();
     // Flocks with no members left are gone.
     let empty: Vec<hecs::Entity> = world.query::<(hecs::Entity, &Flock)>().iter().map(|(e, _)| e).filter(|e| !by_flock.contains_key(e)).collect();
     for e in empty {
@@ -211,7 +217,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
     let quarry_at = |e: hecs::Entity| quarry.iter().find(|q| q.0 == e);
     // Flock decisions: wander, land, flush, hunt.
     let mut flushed: Vec<hecs::Entity> = Vec::new();
-    for (fe, f) in world.query_mut::<(hecs::Entity, &mut Flock)>() {
+    for (fe, f, mut hunter) in world.query_mut::<(hecs::Entity, &mut Flock, Option<&mut super::carry::Hunter>)>() {
         let Some(m) = by_flock.get(&fe) else { continue };
         let sp = &species[f.species];
         let n = m.len() as f32;
@@ -219,9 +225,23 @@ pub fn update(cx: &mut super::movers::StepCtx) {
         // The whole flock bursts together, so its flightiness moves the
         // radius rather than building alarm in each bird.
         let near_player = m.iter().any(|x| (x.0 - player).length() < super::startle::sense(sp, None, None, threat, x.0, 6.0));
+        // Down on a tree or the ground, a bird that sees something hunting
+        // it sets the whole flock off, as the player does.
+        let hunted = if !near_player && matches!(f.mode, Mode::Land | Mode::Perch) {
+            m.iter().find_map(|x| near_by.predator(species, f.species, x.3, x.0, sp.beh.wary, &mut found)).map(|(_, at)| at)
+        } else {
+            None
+        };
+        if let Some(at) = hunted {
+            from_of.insert(fe, at);
+        }
+        let near_player = near_player || hunted.is_some();
+        let from = hunted.unwrap_or(player);
         f.timer -= dt;
         f.phase += dt * if f.mode == Mode::Soar || f.glide { 0.12 } else { 0.18 };
-        f.full -= dt;
+        if let Some(h) = hunter.as_deref_mut() {
+            h.fed -= dt;
+        }
         f.hold = (f.hold - dt).max(0.0);
         f.look_t -= dt;
         match f.mode {
@@ -229,7 +249,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                 // Wide, slow circles round a home that drifts.
                 let r = 45.0;
                 f.goal = f.home + Vec3::new(f.phase.cos() * r, 0.0, f.phase.sin() * r);
-                if hunters[f.species] && f.full <= 0.0 && f.hold <= 0.0 && f.look_t <= 0.0 && !near_player {
+                if hunter.as_deref().is_some_and(|h| h.hungry()) && f.hold <= 0.0 && f.look_t <= 0.0 && !near_player {
                     f.look_t = 3.0 + f.rng.unit() * 3.0;
                     // The nearest thing it eats in reach and below it.
                     let mut best: Option<(f32, hecs::Entity)> = None;
@@ -297,7 +317,10 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                         // Gone, out of the open, or taken too long.
                         f.prey = None;
                         f.mode = Mode::Soar;
-                        f.full = 10.0 + f.rng.unit() * 20.0;
+                        let full = 10.0 + f.rng.unit() * 20.0;
+                        if let Some(h) = hunter.as_deref_mut() {
+                            h.fed = full;
+                        }
                         f.home = centre;
                         f.timer = 20.0 + f.rng.unit() * 20.0;
                     }
@@ -366,8 +389,9 @@ pub fn update(cx: &mut super::movers::StepCtx) {
             }
         }
         if flushed.last() == Some(&fe) {
-            // Off and away from the player, then wheel round somewhere new.
-            let away = Vec3::new(centre.x - player.x, 0.0, centre.z - player.z).normalize_or_zero();
+            // Off and away from the player (or what hunts it), then wheel
+            // round somewhere new.
+            let away = Vec3::new(centre.x - from.x, 0.0, centre.z - from.z).normalize_or_zero();
             f.home = centre + away * 40.0;
             f.goal = f.home;
             f.mode = if f.soar { Mode::Soar } else { Mode::Fly };
@@ -418,7 +442,8 @@ pub fn update(cx: &mut super::movers::StepCtx) {
         let p = look.pos;
         if flushed.contains(&fl.flock) && fl.perched {
             fl.perched = false;
-            let away = Vec3::new(p.x - player.x, 0.0, p.z - player.z).normalize_or_zero();
+            let from = from_of.get(&fl.flock).copied().unwrap_or(player);
+            let away = Vec3::new(p.x - from.x, 0.0, p.z - from.z).normalize_or_zero();
             let h = crate::world::noise::hash3(p.x as i32 * 13, p.z as i32 * 7, (p.y * 10.0) as i32, 5);
             let jitter = Vec3::new(crate::world::noise::unit(h) - 0.5, 0.0, crate::world::noise::unit(h >> 8) - 0.5);
             fl.vel = (away + jitter + Vec3::Y * 1.2).normalize_or_zero() * top;
@@ -515,6 +540,12 @@ pub fn update(cx: &mut super::movers::StepCtx) {
         let Ok(mut f) = world.get::<&mut Flock>(fe) else {
             continue;
         };
+        let mut fed = world.get::<&mut super::carry::Hunter>(fe).ok();
+        let mut set_fed = |s: f32| {
+            if let Some(h) = fed.as_deref_mut() {
+                h.fed = s;
+            }
+        };
         if f.mode != Mode::Stoop {
             continue;
         }
@@ -529,12 +560,12 @@ pub fn update(cx: &mut super::movers::StepCtx) {
         f.home = goal_after_strike(&f);
         if took {
             kills.push((hunter, victim));
-            f.full = super::carry::FULL_S;
+            set_fed(super::carry::FULL_S);
             f.hold = super::carry::CARRY_S * 2.0;
             // Off to a tree with it soon.
             f.timer = 2.0;
         } else {
-            f.full = 8.0 + f.rng.unit() * 20.0;
+            set_fed(8.0 + f.rng.unit() * 20.0);
             f.timer = 20.0 + f.rng.unit() * 20.0;
         }
         if lur_base::knob::VG_CATCH_M.is_set() {

@@ -246,6 +246,7 @@ impl Entities {
             done += (h2 - self.hour).rem_euclid(24.0);
             self.hour = h2;
             self.clock += dt;
+            self.roam.shelter = self.sky.sheltering();
             crate::creatures::roam::update(&mut self.roam, &mut world, &self.species, graph, &self.live, far, self.hour, self.clock, dt);
             // Off the map's corner looking away from it: nothing is drawn
             // and nowhere on the map is in view.
@@ -406,6 +407,7 @@ impl Entities {
             flora: &self.plants,
             terrain: &terrain,
             near: &near,
+            live: &self.live,
             threat,
             sky: &self.sky,
             hour: self.hour,
@@ -427,6 +429,7 @@ impl Entities {
         // Herds pick where to go on the survey's graph (roam.rs) and steer
         // toward their next waypoint among themselves (herd.rs).
         let graph = self.graph.as_ref().or_else(|| land.as_deref().and_then(|l| l.main().survey.as_ref()).map(|s| &s.graph));
+        self.roam.shelter = self.sky.sheltering();
         crate::creatures::roam::update(&mut self.roam, cx.world, species, graph, &self.live, player, self.hour, self.clock, dt);
         lur_base::trace::end("c.roam", tr);
         let tr = lur_base::trace::start();
@@ -465,6 +468,7 @@ impl Entities {
         let now = crate::creatures::voice::Now {
             hour: self.hour,
             rain: self.sky.rain,
+            shelter: self.sky.sheltering(),
             season: &self.season,
             player,
         };

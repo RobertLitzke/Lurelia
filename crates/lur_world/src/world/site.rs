@@ -180,8 +180,8 @@ impl Site {
         // Each 4 m cell gathered from its 1 m cells.
         let hollow1 = hollow_1m(&f.h, n1);
         // Surface materials that are bare stone (a granite dome, a pavement).
-        let stone: Vec<bool> = (0..crate::world::material::IDS).map(|m| bare_stone(m as Mat)).collect();
-        let volcanic: Vec<bool> = (0..crate::world::material::IDS).map(|m| volcanic_ground(m as Mat)).collect();
+        let stone: Vec<bool> = (0..crate::world::material::IDS).map(|m| super::matlib::rock(m as Mat)).collect();
+        let volcanic: Vec<bool> = (0..crate::world::material::IDS).map(|m| super::matlib::volcanic(m as Mat)).collect();
         let mut cells = vec![Gather { level: f32::MIN, ..Gather::default() }; n * n];
         rows(n, &mut cells, |cx, cz, g| {
             let mut cnt = 0.0f32;
@@ -660,23 +660,6 @@ struct Gather {
     biome: u8,
 }
 
-/// Whether material `m` is bare rock by its name: a granite dome, a basalt
-/// flow. Built surfaces (paving, cobbles) are not counted.
-fn bare_stone(m: Mat) -> bool {
-    const ROCK: [&str; 14] = ["granite", "basalt", "bedrock", "slate", "marble", "limestone", "sandstone", "obsidian", "tuff", "gneiss", "schist", "lava", "rock", "stone"];
-    const BUILT: [&str; 11] = ["cobble", "brick", "pav", "flag", "block", "carved", "tile", "temple", "weapon", "wall", "field"];
-    let Some(n) = super::matlib::key(m).or(super::matlib::name(m)) else { return false };
-    ROCK.iter().any(|w| n.contains(w)) && !BUILT.iter().any(|w| n.contains(w))
-}
-
-/// Whether material `m` is volcanic ground by its name: cinders, ash,
-/// lava crust, pahoehoe, scoria.
-fn volcanic_ground(m: Mat) -> bool {
-    const WORDS: [&str; 7] = ["cinder", "cinders", "ash", "lava", "pahoehoe", "scoria", "tephra"];
-    let Some(n) = super::matlib::key(m).or(super::matlib::name(m)) else { return false };
-    n.split(|c: char| c == '_' || c == '-').any(|w| WORDS.contains(&w))
-}
-
 fn soft_or(v: &[f32]) -> f32 {
     1.0 - v.iter().fold(1.0, |a, &x| a * (1.0 - x.clamp(0.0, 1.0)))
 }
@@ -1022,6 +1005,38 @@ pub(crate) fn sun_path(w: &World) -> crate::sunpath::SunPath {
     let mut p = w.def.sun.as_ref().map_or(crate::sunpath::SunPath::DEFAULT, |s| s.path());
     p.declination = 0.0;
     p
+}
+
+/// The world's sun by facing (sunpath.rs `SunByFacing`): which side of a
+/// wall, a trunk or a ledge the sun reaches least, through the year. Worked
+/// out once for each latitude a thread meets, since the generator asks for
+/// it chunk by chunk.
+pub(crate) fn sun_by_facing(w: &World) -> crate::sunpath::SunByFacing {
+    use std::cell::Cell;
+    thread_local!(static LAST: Cell<Option<(u32, crate::sunpath::SunByFacing)>> = const { Cell::new(None) });
+    let path = sun_path(w);
+    let key = path.latitude.to_bits();
+    LAST.with(|c| match c.get() {
+        Some((k, s)) if k == key => s,
+        _ => {
+            let s = crate::sunpath::SunByFacing::of(&path);
+            c.set(Some((key, s)));
+            s
+        }
+    })
+}
+
+/// How much more readily moss takes on a face looking along `dir` (x, z)
+/// than on the world's average face: up to half of `LUR_MOSS_ASPECT` on the
+/// shadiest side, as much less on the sunniest, and nothing with the knob
+/// unset. Added to each moss rule's own noise, so the total stays about the
+/// same and moves round to the shade.
+pub(crate) fn moss_aspect(w: &World, dir: Vec2) -> f32 {
+    let k = lur_base::knob::LUR_MOSS_ASPECT.or(0.0f32);
+    if k == 0.0 || dir.length_squared() < 1e-6 {
+        return 0.0;
+    }
+    k * (sun_by_facing(w).shade(dir) - 0.5)
 }
 
 /// Directions toward the sun every `step` hours while it is up.

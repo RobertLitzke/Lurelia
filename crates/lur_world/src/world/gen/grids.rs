@@ -73,6 +73,26 @@ impl Generator {
         out
     }
 
+    /// The land's shade (site.rs `SiteChan::Shade`) over the whole world,
+    /// `n` square, 1 (full sun) to 255 (none); 0 where no tile has site
+    /// fields. Lingering snow reads it (scene.wgsl `snow_cover`).
+    pub fn shade_grid(&self, n: usize) -> Option<Vec<u8>> {
+        let tiles = self.worlds();
+        if !tiles.iter().any(|(w, _)| w.site.is_some()) {
+            return None;
+        }
+        let cell = self.spec.size_m / n as f32;
+        Some(
+            (0..n * n)
+                .map(|k| {
+                    let (px, pz) = (((k % n) as f32 + 0.5) * cell, ((k / n) as f32 + 0.5) * cell);
+                    let Some((w, at)) = self.world_at(px, pz) else { return 0 };
+                    w.site.as_ref().map_or(0, |s| (s.value(crate::world::site::SiteChan::Shade, px - at.x, pz - at.y) * 254.0).round() as u8 + 1)
+                })
+                .collect(),
+        )
+    }
+
     /// `site::lush_grid` over the whole map: None when no tile has a site.
     /// A tile without one is 128, which leans the grass neither way.
     pub fn lush_grid(&self, n: usize) -> Option<Vec<u8>> {

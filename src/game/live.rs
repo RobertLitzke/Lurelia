@@ -2,7 +2,8 @@
 //! the trampled ground goes down as it happens; every tick (`live::TICK_S`)
 //! the state of things is read once: the player (danger by how they move,
 //! their footsteps, their scent), every walker (counted as grazer or
-//! predator, danger where one bolts or hunts, a predator's scent), every
+//! predator, danger where one bolts or hunts, a predator's scent, an alarm
+//! call where one with a flee call bolts), every
 //! carcass, and any shot fired since the last tick. What goes on (the
 //! player about, an animal running) is held at a level (`Live::hold`); what
 //! happens once (a shot) is stamped and fades.
@@ -17,6 +18,9 @@ use crate::world::live::LiveChan as L;
 /// Metres a second the scent drifts per unit of wind carry (`Threat::scent`
 /// is the wind's direction times how far it carries, about 1 on a breeze).
 const SCENT_DRIFT: f32 = 2.0;
+/// An alarm call on the noise channel, and how far it carries, metres.
+const ALARM: f32 = 0.8;
+const ALARM_M: f32 = 48.0;
 
 impl Game {
     /// After the animals ran for `dt` seconds: lay what happened, and tick the
@@ -57,12 +61,20 @@ impl Game {
         }
 
         let species = &self.ents.species;
+        let alarms = lur_base::knob::LUR_LIVE_SENSES.on();
         for (look, c, crit) in self.ents.world.query::<(&Look, &Creature, &Critter)>().iter() {
             let hunter = species.get(c.species).is_some_and(|s| !s.hunts.is_empty());
             live.count(if hunter { L::Predators } else { L::Grazers }, look.pos, 1.0);
             match crit.mood {
                 // A bolt or a chase lasts seconds: stamped each tick it goes on.
-                Mood::Flee => live.stamp(L::Threat, look.pos, 0.25, 16.0),
+                // One whose species calls as it bolts is heard by any
+                // animal round it (LUR_LIVE_SENSES; creatures/walk.rs).
+                Mood::Flee => {
+                    live.stamp(L::Threat, look.pos, 0.25, 16.0);
+                    if alarms && species.get(c.species).and_then(|s| s.beh.voice.as_ref()).is_some_and(|v| v.calls.iter().any(|k| k.on == "flee")) {
+                        live.stamp(L::Noise, look.pos, ALARM, ALARM_M);
+                    }
+                }
                 Mood::Chase => {
                     live.stamp(L::Threat, look.pos, 0.5, 24.0);
                     live.hold(L::Scent, look.pos, 0.6, 8.0);

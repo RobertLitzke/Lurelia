@@ -156,6 +156,7 @@ fn plunge_y(from_y: f32, t: f32) -> f32 {
 /// Step every circler. Legacy gulls have no `Creature` and never float.
 pub fn update(cx: &mut super::movers::StepCtx) {
     let (species, terrain, flora, hour, dt, threat) = (cx.species, cx.terrain, cx.flora, cx.hour, cx.dt, cx.threat);
+    let shelter = cx.sky.sheltering();
     let (world, stats, cues) = (&mut *cx.world, &mut *cx.stats, &mut *cx.cues);
     let player = threat.pos;
     let sea = terrain.sea;
@@ -165,9 +166,9 @@ pub fn update(cx: &mut super::movers::StepCtx) {
         // In a display: where it says. Afterwards, back up to the circle.
         // Only a display that puts it somewhere takes it over; one that
         // only sets its glow (fireflies flashing together) leaves it flying.
-        let show = show.filter(|s| matches!(s.out.drive, super::display::Drive::Place { .. } | super::display::Drive::Sit { .. }));
+        let show = show.filter(|s| s.out.drive.placed().is_some());
         if let Some(s) = show {
-            if let super::display::Drive::Place { pos, yaw } | super::display::Drive::Sit { pos, yaw } = s.out.drive {
+            if let Some((pos, yaw)) = s.out.drive.placed() {
                 look.pos = pos;
                 look.yaw = yaw;
             }
@@ -196,7 +197,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
         // Butterflies that come down to rest, and whether it is the part of
         // the day one that `sleeps` spends resting.
         let settle = sp.and_then(|s| s.beh.settle.as_ref());
-        let sleepy = settle.is_some_and(|st| st.sleeps) && sp.is_some_and(|s| crate::creatures::diel::drowsy(s.beh.period(), hour) > 0.4);
+        let sleepy = settle.is_some_and(|st| st.sleeps) && sp.is_some_and(|s| crate::creatures::diel::drowsy_now(s.beh.period(), hour, shelter) > 0.4);
         // A draw from 0 to 1 of its own, fresh at each call.
         let r0 = hash32(gull.looks.wrapping_mul(0x9e37_79b9) ^ (h * 1000.0) as u32);
         let roll = |k: u32| crate::world::noise::unit(hash32(r0 ^ k.wrapping_mul(0x85eb_ca6b)));

@@ -108,6 +108,20 @@ pub fn drowsy(p: Period, hour: f32) -> f32 {
     1.0 - p.activity(hour)
 }
 
+/// How far from awake an animal is now, 0 wide awake to 1 fast asleep:
+/// outside its own hours (`drowsy`), or put down by the weather
+/// (`sheltering`, world/weather.rs `Sky::sheltering`: cattle stand out a
+/// shower, but a downpour has them lying up under the trees). The one test
+/// every mover asks (notes/INTERACTIONS_PLAN.md 6a); each compares it with
+/// its own threshold.
+pub fn drowsy_now(p: Period, hour: f32, sheltering: f32) -> f32 {
+    drowsy(p, hour).max(sheltering)
+}
+
+/// The drowsiest an animal may be and still go about its business: a troop
+/// foraging, a bird calling.
+pub const ABOUT: f32 = 0.7;
+
 /// How many of `want` are abroad at `hour`, for the spawner. Never rounds a
 /// species the biome wants away entirely while it is in its own hours.
 pub fn quota(want: u32, share: f32) -> u32 {

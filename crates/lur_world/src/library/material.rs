@@ -317,6 +317,32 @@ pub struct MaterialDef {
     /// whole flat into a mirror of the sky (scene.wgsl `damp_ground`).
     #[serde(default)]
     pub floods: bool,
+    /// How long it holds the wet after rain, against ordinary ground at 1:
+    /// moss, peat and thatch hold it (2 or so) and stay dark for hours after
+    /// the rest has dried; glass, metal and glazed tile shed it (0.3). The
+    /// one number the surface wet (world/damp.rs) is read through on this
+    /// material (scene.wgsl `damp_ground`, under the WET HOLDS experiment).
+    #[serde(default)]
+    pub holds: Option<f32>,
+    /// Grows the grass understory on its top faces (scene.wgsl
+    /// `understory`). Default: the name says grass (world/named.rs).
+    #[serde(default)]
+    pub understory: Option<bool>,
+    /// Bare rock to the site fields (site.rs: what grows where), as a
+    /// granite dome or a basalt flow is and paving is not. Default: the
+    /// name says a rock and no built thing (world/named.rs).
+    #[serde(default)]
+    pub rock: Option<bool>,
+    /// Volcanic ground (cinders, ash, lava crust), which pioneers take
+    /// after an eruption as after a fire. Default: the name says so
+    /// (world/named.rs).
+    #[serde(default)]
+    pub volcanic: Option<bool>,
+    /// How a foot meets it, for prints and footstep sounds
+    /// (creatures/sign.rs): snow, mud, sand, litter, needles, moss, wood,
+    /// gravel, grass, stone or soil. Default: read from the name.
+    #[serde(default)]
+    pub tread: Option<String>,
     /// See-through, like clear window glass: drawn over what stands behind
     /// it, which shows through, and lets the sun in. Still solid to walk
     /// into and to shoot. Inherited through `like`, so dark glass built on

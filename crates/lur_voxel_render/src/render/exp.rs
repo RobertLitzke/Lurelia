@@ -41,6 +41,14 @@ const fn mesh_switch(name: &'static str, label: &'static str, help: &'static str
 pub const FAR_COVER_MATCH: usize = 0;
 pub const FILL_REACH: usize = 1;
 pub const COVER_BLEND: usize = 2;
+pub const SURFACE_ONE: usize = 3;
+pub const SNOW_HIDES_POOL: usize = 4;
+pub const SPRITE_SNOW: usize = 5;
+pub const SPRITE_LAMPS: usize = 6;
+pub const SPRITE_SKY: usize = 7;
+pub const COAT_FROST: usize = 8;
+pub const SNOW_LINGERS: usize = 9;
+pub const WET_HOLDS: usize = 10;
 
 pub const DEFS: &[Def] = &[
     mesh_switch(
@@ -62,6 +70,50 @@ pub const DEFS: &[Def] = &[
         "cover_blend",
         "COVER BLEND",
         "The far grass cover gets four times sparser and twice as big at each level swap (128 m, then 224 m at view 256). With this on, over the last quarter before each swap three cards in four shrink away and the fourth grows to the next level's size, so nothing changes at the swap itself. Best with FAR COVER MATCH. Fly the wingsuit over grassland.",
+    ),
+    // The surface step (common.wgsl surface_colour), notes/INTERACTIONS_PLAN.md
+    // phase 1: each change it makes to the picture, on its own switch.
+    switch(
+        "surface_one",
+        "ONE WET LOOK",
+        "Wet grass cards and leaves darken by the same rule as wet ground (the plant share of it), and frost on grass cards and in coats takes the ground's rime colour, so the three stop disagreeing. Stand in a meadow after rain, and on a frosty morning.",
+    ),
+    switch(
+        "snow_hides_pool",
+        "SNOW HIDES PUDDLES",
+        "Lying snow covers standing water and the soaked rim round it, where before a puddle still showed and reflected the sky through the snow. Find level ground in winter after a wet spell.",
+    ),
+    switch(
+        "sprite_snow",
+        "SNOW ON GRASS",
+        "Grass, flowers and leaf cards take the lying snow the ground under them has: tips first, litter covered. Before, green tufts stood out of white ground. Walk a meadow in winter.",
+    ),
+    switch(
+        "sprite_lamps",
+        "LAMPS ON GRASS",
+        "Lamps light the grass and leaf cards near them, as they light the ground. Before, the tufts under a street lamp stayed dark against lit ground. Walk through a town at night.",
+    ),
+    switch(
+        "sprite_sky",
+        "SKY ON GRASS",
+        "Grass and leaf cards in a deep valley or under a cliff take less of the sky's light, as the ground they stand on does. Before, they glowed against the darker ground. Look along a gully floor.",
+    ),
+    switch(
+        "coat_frost",
+        "FROST IN COATS",
+        "On a frosty morning, animals' backs carry the rime the ground has, more of it in the shade, gone once the sun is on them. Before, only worlds with frost_coats set showed any. Find a herd at dawn after a clear night.",
+    ),
+    // The sun fact (sunpath.rs SunByFacing, site.rs land_shade), phase 2.
+    switch(
+        "snow_lingers",
+        "SNOW LINGERS IN SHADE",
+        "Lying snow stays longer and thicker on ground the sun reaches least (the site's land shade: north slopes, the foot of a cliff, a deep valley), so a thaw leaves white on the shaded side first. Before, snow lay the same on every slope. Look across a valley in winter or early spring.",
+    ),
+    // One wet vocabulary (world/damp.rs, materials' `holds`), phase 3.
+    switch(
+        "wet_holds",
+        "WET HOLDS",
+        "After rain, ground dries at its own pace: moss and peat (a material's holds) stay dark for hours, shaded ground and closed-in hollows dry slower than open sunlit slopes, and glass and metal dry first. Before, everything dried at once. Watch a mossy ruin and an open path the hour after a shower.",
     ),
 ];
 

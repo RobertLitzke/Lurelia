@@ -1,6 +1,7 @@
 {
   "name": "grim_moss",
   "version": 1,
+  "holds": 2.0,
   "introduced_by": "hemlow",
   "notes": "The Grimwold's floor: deep cold moss and old litter, dark grey-green, with low tufts.",
   "smooth": true,

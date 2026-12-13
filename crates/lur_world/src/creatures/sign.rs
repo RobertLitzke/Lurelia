@@ -102,9 +102,16 @@ pub fn tread_of(m: Mat) -> Tread {
     let water = matlib::has(m, flag::WATER);
     let grass = matlib::has(m, flag::UNDERSTORY) || matlib::grass(m).is_some();
     let hard = crate::world::ground::ground_of(m) == crate::noises::Ground::Stone;
-    // The stable key first: built-in materials (SNOW, GRAVEL) have no
-    // library name.
-    tread_of_name(matlib::key(m).or(matlib::name(m)).unwrap_or(""), water, grass, hard)
+    // A class the material declares (`tread`) reads as the word it is;
+    // otherwise its name, the stable key first: built-in materials (SNOW,
+    // GRAVEL) have no library name.
+    match matlib::tread(m) {
+        Some("stone") => tread_of_name("", water, false, true),
+        Some("soil") => tread_of_name("", water, false, false),
+        Some("grass") => tread_of_name("", water, true, false),
+        Some(class) => tread_of_name(class, water, false, false),
+        None => tread_of_name(matlib::key(m).or(matlib::name(m)).unwrap_or(""), water, grass, hard),
+    }
 }
 
 impl Tread {

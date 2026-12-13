@@ -118,9 +118,9 @@ pub fn update(cx: &mut super::movers::StepCtx) {
         look.begin_step();
         // Only a display that puts it somewhere takes it over; one that
         // only sets its glow (fireflies flashing together) leaves it flying.
-        let show = show.filter(|s| matches!(s.out.drive, super::display::Drive::Place { .. } | super::display::Drive::Sit { .. }));
+        let show = show.filter(|s| s.out.drive.placed().is_some());
         if let Some(s) = show {
-            if let super::display::Drive::Place { pos, yaw } | super::display::Drive::Sit { pos, yaw } = s.out.drive {
+            if let Some((pos, yaw)) = s.out.drive.placed() {
                 (look.pos, look.yaw) = (pos, yaw);
             }
             b.shown = true;

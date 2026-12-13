@@ -35,6 +35,9 @@ pub struct StepCtx<'a> {
     pub terrain: &'a Terrain<'a>,
     /// Who is near whom, as they stood before anyone moved this step.
     pub near: &'a Nearby,
+    /// What is happening on the land: noise, scent, carrion (world/live.rs),
+    /// as of its last tick.
+    pub live: &'a crate::world::live::Live,
     /// The player as the animals mind them: where (`Threat::pos`), how fast
     /// and how.
     pub threat: &'a Threat,
@@ -75,6 +78,16 @@ pub struct MoverDef {
     pub build: Build,
     /// Step every animal this mover runs.
     pub update: fn(&mut StepCtx),
+    /// Take this mover's components off an animal that has been caught, so
+    /// no mover steps the body (creatures/carry.rs `take`).
+    pub strip: fn(&mut hecs::World, hecs::Entity),
+}
+
+/// Take every mover's components off `e`: what is left is a body.
+pub fn strip(world: &mut hecs::World, e: hecs::Entity) {
+    for row in &MOVERS {
+        (row.strip)(world, e);
+    }
 }
 
 /// Every mover, in the order they are stepped. What is not a mover and
@@ -88,6 +101,11 @@ pub static MOVERS: [MoverDef; 13] = [
         indoors: true,
         build: Build::Ground,
         update: super::walk::update,
+        strip: |w, e| {
+            let _ = w.remove_one::<super::walk::Critter>(e);
+            let _ = w.remove_one::<crate::physics::Body>(e);
+            let _ = w.remove_one::<super::herd::Kin>(e);
+        },
     },
     MoverDef {
         name: "flock",
@@ -96,6 +114,7 @@ pub static MOVERS: [MoverDef; 13] = [
         indoors: false,
         build: Build::Flier,
         update: super::flock::update,
+        strip: |w, e| drop(w.remove_one::<super::flock::Flyer>(e)),
     },
     MoverDef {
         name: "flit",
@@ -104,6 +123,7 @@ pub static MOVERS: [MoverDef; 13] = [
         indoors: true,
         build: Build::Flier,
         update: super::flit::update,
+        strip: |w, e| drop(w.remove_one::<super::flit::Flit>(e)),
     },
     MoverDef {
         name: "fowl",
@@ -112,6 +132,7 @@ pub static MOVERS: [MoverDef; 13] = [
         indoors: false,
         build: Build::Flier,
         update: super::fowl::update,
+        strip: |w, e| drop(w.remove_one::<super::fowl::Paddler>(e)),
     },
     MoverDef {
         name: "woodpecker",
@@ -120,6 +141,7 @@ pub static MOVERS: [MoverDef; 13] = [
         indoors: false,
         build: Build::Flier,
         update: super::woodpecker::update,
+        strip: |w, e| drop(w.remove_one::<super::woodpecker::Clinger>(e)),
     },
     MoverDef {
         name: "snake",
@@ -128,6 +150,7 @@ pub static MOVERS: [MoverDef; 13] = [
         indoors: false,
         build: Build::Ground,
         update: super::snake::update,
+        strip: |w, e| drop(w.remove_one::<super::snake::Serpent>(e)),
     },
     MoverDef {
         name: "octopus",
@@ -136,6 +159,7 @@ pub static MOVERS: [MoverDef; 13] = [
         indoors: false,
         build: Build::Swimmer,
         update: super::octopus::update,
+        strip: |w, e| drop(w.remove_one::<super::octopus::Octopus>(e)),
     },
     MoverDef {
         name: "insects",
@@ -144,6 +168,7 @@ pub static MOVERS: [MoverDef; 13] = [
         indoors: false,
         build: Build::Insect,
         update: super::insects::update,
+        strip: |_, _| {},
     },
     // A shorebird or a roadrunner makes its living on its feet.
     MoverDef {
@@ -153,6 +178,7 @@ pub static MOVERS: [MoverDef; 13] = [
         indoors: false,
         build: Build::Ground,
         update: super::runner::update,
+        strip: |w, e| drop(w.remove_one::<super::runner::Runner>(e)),
     },
     MoverDef {
         name: "hummer",
@@ -161,6 +187,7 @@ pub static MOVERS: [MoverDef; 13] = [
         indoors: false,
         build: Build::Flier,
         update: super::hummer::update,
+        strip: |w, e| drop(w.remove_one::<super::hummer::Hummer>(e)),
     },
     MoverDef {
         name: "canopy",
@@ -169,6 +196,7 @@ pub static MOVERS: [MoverDef; 13] = [
         indoors: false,
         build: Build::Ground,
         update: super::canopy::update,
+        strip: |w, e| drop(w.remove_one::<super::canopy::Canopy>(e)),
     },
     // Fish and whales are two verbs' movers stepped by one function, so
     // they share a row.
@@ -179,6 +207,10 @@ pub static MOVERS: [MoverDef; 13] = [
         indoors: true,
         build: Build::Swimmer,
         update: super::swim::update,
+        strip: |w, e| {
+            let _ = w.remove_one::<super::swim::Fish>(e);
+            let _ = w.remove_one::<super::swim::Whale>(e);
+        },
     },
     MoverDef {
         name: "circle",
@@ -187,6 +219,7 @@ pub static MOVERS: [MoverDef; 13] = [
         indoors: false,
         build: Build::Flier,
         update: super::circle::update,
+        strip: |w, e| drop(w.remove_one::<super::circle::Gull>(e)),
     },
 ];
 
@@ -221,6 +254,7 @@ pub struct Bench {
     pub cues: Vec<crate::fx::Cue>,
     pub steps: Vec<super::sign::Step>,
     pub crush: Vec<Vec3>,
+    pub live: crate::world::live::Live,
     near: Option<Nearby>,
 }
 
@@ -242,6 +276,7 @@ impl Bench {
             flora: &self.flora,
             terrain,
             near,
+            live: &self.live,
             threat,
             sky: &self.sky,
             hour: self.hour,

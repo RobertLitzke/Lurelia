@@ -543,10 +543,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
     for (fe, f, l, me, anim, morph, show) in world.query_mut::<(hecs::Entity, &mut Fish, &mut Look, &Creature, Option<&mut crate::anim::Anim>, Option<&crate::variety::Morph>, Option<&super::display::Show>)>() {
         l.begin_step();
         // A display's place for it this step, if it gives one.
-        let placed = show.and_then(|s| match s.out.drive {
-            super::display::Drive::Place { pos, yaw } | super::display::Drive::Sit { pos, yaw } => Some((pos, yaw)),
-            _ => None,
-        });
+        let placed = show.and_then(|s| s.out.drive.placed());
         let faced = show.and_then(|s| match s.out.drive {
             super::display::Drive::Stay { face } => face,
             _ => None,
@@ -853,7 +850,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
         // says, its body pitched and rolled by the overlay; it goes back to
         // lying at the surface after.
         if let Some(s) = show {
-            if let super::display::Drive::Place { pos, yaw } | super::display::Drive::Sit { pos, yaw } = s.out.drive {
+            if let Some((pos, yaw)) = s.out.drive.placed() {
                 (l.pos, l.yaw) = (pos, yaw);
                 w.heading = yaw - PI;
             }

@@ -86,8 +86,6 @@ pub struct Runner {
     along_timer: f32,
     /// Surf: the way down the beach to the sea, smoothed (unit, flat).
     down: Vec3,
-    /// Seconds before it hunts again (dash).
-    pub fed: f32,
     /// In a display last step.
     shown: bool,
     /// Seconds it has been blocked on the way to its goal.
@@ -325,7 +323,6 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, style: Style, t: &
             along,
             along_timer,
             down,
-            fed: 0.0,
             shown: false,
             stuck: 0.0,
             rng: Rng::new(hash32(seed ^ k.wrapping_mul(0x9e37_79b9)) | 1),
@@ -340,7 +337,10 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, style: Style, t: &
         let pos = Vec3::new(p.x, y, p.z);
         r.goal = pos;
         let yaw = r.rng.unit() * TAU;
-        world.spawn((r, Creature::of(s), Look::new(sp.model, pos, yaw)));
+        let e = world.spawn((r, Creature::of(s), Look::new(sp.model, pos, yaw)));
+        if !sp.hunts.is_empty() {
+            let _ = world.insert_one(e, super::carry::Hunter::default());
+        }
     }
     true
 }
@@ -383,15 +383,27 @@ struct Plan {
 /// carry::take, and the hunter holds it in its beak.
 pub fn update(cx: &mut super::movers::StepCtx) {
     let mut caught: Vec<(hecs::Entity, hecs::Entity)> = Vec::new();
-    run(cx.world, cx.species, cx.dt, cx.threat, cx.terrain, &mut caught);
+    run(cx.world, cx.species, cx.dt, cx.threat, cx.near, cx.terrain, &mut caught);
     super::carry::take(cx.world, cx.species, cx.models, &caught, cx.now);
     for &(hunter, _) in &caught {
         let _ = cx.world.insert_one(hunter, super::carry::Beak { until: cx.now + super::carry::CARRY_S });
     }
 }
 
-fn run(world: &mut hecs::World, species: &[Species], dt: f32, threat: &super::startle::Threat, t: &Terrain, kills: &mut Vec<(hecs::Entity, hecs::Entity)>) {
+#[allow(clippy::too_many_arguments)]
+fn run(world: &mut hecs::World, species: &[Species], dt: f32, threat: &super::startle::Threat, near_by: &super::near::Nearby, t: &Terrain, kills: &mut Vec<(hecs::Entity, hecs::Entity)>) {
     let player = threat.pos;
+    let mut found = Vec::new();
+    // What each band is running from: the player, or a predator closer in
+    // than the player is (near.rs `predator`), by its first member to see one.
+    let mut from_of: HashMap<u32, Vec3> = HashMap::default();
+    // Each bird's nearest predator inside its own distance, before anyone moves.
+    let hunted: HashMap<hecs::Entity, Vec3> = world
+        .query::<(hecs::Entity, &Runner, &Look, &Creature)>()
+        .iter()
+        .filter(|(_, r, ..)| r.grounded() || matches!(r.state, State::Perch { .. }))
+        .filter_map(|(e, _, l, c)| near_by.predator(species, c.species, e, l.pos, species[c.species].beh.wary, &mut found).map(|(_, at)| (e, at)))
+        .collect();
     // Where each band is and whether it is going up, before anyone moves.
     let mut bands: HashMap<u32, (Vec3, u32, bool, Style, f32)> = HashMap::default();
     // The way each band drifts along the beach: its first member's.
@@ -399,10 +411,16 @@ fn run(world: &mut hecs::World, species: &[Species], dt: f32, threat: &super::st
     let mut members: Vec<(u32, Vec3)> = Vec::new();
     // Coveys being pressed, and the way away from you: they run first.
     let mut pressed: HashMap<u32, Vec3> = HashMap::default();
-    for (r, look, me, morph) in world.query_mut::<(&mut Runner, &Look, &Creature, Option<&crate::variety::Morph>)>() {
+    for (e, r, look, me, morph) in world.query_mut::<(hecs::Entity, &mut Runner, &Look, &Creature, Option<&crate::variety::Morph>)>() {
         let sp = &species[me.species];
-        let reach = super::startle::sense(sp, morph, None, threat, look.pos, 2.0);
-        let flat = Vec3::new(look.pos.x - player.x, 0.0, look.pos.z - player.z);
+        let mut reach = super::startle::sense(sp, morph, None, threat, look.pos, 2.0);
+        let mut from = player;
+        // A predator it can see, with the player not pressing it, sets it
+        // off the same way (near.rs `predator`).
+        if let Some(&at) = hunted.get(&e).filter(|_| Vec3::new(look.pos.x - player.x, 0.0, look.pos.z - player.z).length() >= reach) {
+            (from, reach) = (at, sp.beh.wary);
+        }
+        let flat = Vec3::new(look.pos.x - from.x, 0.0, look.pos.z - from.z);
         let mut near = r.grounded() && flat.length() < reach;
         // A roadrunner already sprinting off doesn't flush again.
         near &= !(r.style == Style::Dash && r.hurry);
@@ -420,6 +438,9 @@ fn run(world: &mut hecs::World, species: &[Species], dt: f32, threat: &super::st
         let e = bands.entry(r.band).or_insert((Vec3::ZERO, 0, false, r.style, 0.0));
         e.0 += look.pos;
         e.1 += 1;
+        if near {
+            from_of.entry(r.band).or_insert(from);
+        }
         if near || restless {
             e.2 = true;
             e.4 = e.4.max(if near { 1.0 } else { 0.5 });
@@ -432,7 +453,8 @@ fn run(world: &mut hecs::World, species: &[Species], dt: f32, threat: &super::st
             continue;
         }
         let centre = sum / n.max(1) as f32;
-        let away = Vec3::new(centre.x - player.x, 0.0, centre.z - player.z).normalize_or_zero();
+        let from = from_of.get(&band).copied().unwrap_or(player);
+        let away = Vec3::new(centre.x - from.x, 0.0, centre.z - from.z).normalize_or_zero();
         let mut rng = Rng::new(hash32(band ^ (centre.x * 7.0) as u32 ^ (centre.z * 13.0) as u32) | 1);
         let flushed = why >= 1.0;
         let plan = match style {
@@ -492,10 +514,10 @@ fn run(world: &mut hecs::World, species: &[Species], dt: f32, threat: &super::st
         .collect();
     prey.extend(world.query::<(hecs::Entity, &Look, &Creature, &super::snake::Serpent)>().iter().map(|(e, l, c, _)| (e, c.species, l.pos)));
 
-    for (ent, r, look, me, morph, show) in world.query_mut::<(hecs::Entity, &mut Runner, &mut Look, &Creature, Option<&crate::variety::Morph>, Option<&super::display::Show>)>() {
+    for (ent, r, look, me, morph, show, mut hunter) in world.query_mut::<(hecs::Entity, &mut Runner, &mut Look, &Creature, Option<&crate::variety::Morph>, Option<&super::display::Show>, Option<&mut super::carry::Hunter>)>() {
         look.begin_step();
         if let Some(s) = show {
-            if let super::display::Drive::Place { pos, yaw } | super::display::Drive::Sit { pos, yaw } = s.out.drive {
+            if let Some((pos, yaw)) = s.out.drive.placed() {
                 (look.pos, look.yaw) = (pos, yaw);
             }
             r.shown = true;
@@ -515,7 +537,9 @@ fn run(world: &mut hecs::World, species: &[Species], dt: f32, threat: &super::st
         let (pace, _) = crate::variety::pace(morph);
         let walk = sp.beh.walk_speed.max(0.3) * pace;
         let fly_speed = sp.beh.flee_speed.max(walk * 2.0) * pace;
-        r.fed = (r.fed - dt).max(0.0);
+        if let Some(h) = hunter.as_deref_mut() {
+            h.fed = (h.fed - dt).max(0.0);
+        }
         if r.grounded() {
             if let Some(plan) = plans.get(&r.band) {
                 // Each keeps its place in the band, a little closer up.
@@ -562,10 +586,11 @@ fn run(world: &mut hecs::World, species: &[Species], dt: f32, threat: &super::st
             }
             State::Perch { timer } => {
                 let timer = timer - dt;
-                let near = Vec3::new(look.pos.x - player.x, 0.0, look.pos.z - player.z).length() < sp.beh.wary;
+                let from = hunted.get(&ent).copied().filter(|_| Vec3::new(look.pos.x - player.x, 0.0, look.pos.z - player.z).length() >= sp.beh.wary).unwrap_or(player);
+                let near = Vec3::new(look.pos.x - from.x, 0.0, look.pos.z - from.z).length() < sp.beh.wary;
                 if timer <= 0.0 || near {
                     // Down again, a hop off the far side.
-                    let away = if near { Vec3::new(look.pos.x - player.x, 0.0, look.pos.z - player.z).normalize_or_zero() } else { Vec3::ZERO };
+                    let away = if near { Vec3::new(look.pos.x - from.x, 0.0, look.pos.z - from.z).normalize_or_zero() } else { Vec3::ZERO };
                     let to = run_spot(r, t, look.pos, near.then_some(away), 2.0, 4.0).unwrap_or(look.pos);
                     let to = Vec3::new(to.x, t.height(to.x, to.z).map_or(to.y, |h| t.drawn(to.x, to.z, h + 0.5).unwrap_or(h)), to.z);
                     r.state = State::Fly {
@@ -656,7 +681,7 @@ fn run(world: &mut hecs::World, species: &[Species], dt: f32, threat: &super::st
                 let at_goal = (r.goal - look.pos).with_y(0.0).length() < 0.15;
                 // A roadrunner after something it eats.
                 let mut chasing = false;
-                if dash && r.fed <= 0.0 && !sp.hunts.is_empty() {
+                if dash && hunter.as_deref().is_some_and(|h| h.hungry()) {
                     let mut best: Option<(f32, hecs::Entity, Vec3)> = None;
                     for &(pe, ps, pp) in &prey {
                         let d = (pp - look.pos).with_y(0.0).length();
@@ -670,17 +695,20 @@ fn run(world: &mut hecs::World, species: &[Species], dt: f32, threat: &super::st
                         r.hurry = true;
                         if d < super::carry::catch_m().max(0.35) {
                             kills.push((ent, pe));
-                            r.fed = super::carry::FULL_S;
+                            if let Some(h) = hunter.as_deref_mut() {
+                                h.fed = super::carry::FULL_S;
+                            }
                             r.hurry = false;
                             r.goal = look.pos;
                             r.timer = 3.0 + r.rng.unit() * 3.0;
                         }
                     }
                 }
-                let near = Vec3::new(look.pos.x - player.x, 0.0, look.pos.z - player.z).length() < sp.beh.wary;
+                let from = hunted.get(&ent).copied().filter(|_| Vec3::new(look.pos.x - player.x, 0.0, look.pos.z - player.z).length() >= sp.beh.wary).unwrap_or(player);
+                let near = Vec3::new(look.pos.x - from.x, 0.0, look.pos.z - from.z).length() < sp.beh.wary;
                 if dash && near && !r.hurry && !chasing {
-                    // Off on foot, flat out, away from you.
-                    let away = Vec3::new(look.pos.x - player.x, 0.0, look.pos.z - player.z).normalize_or_zero();
+                    // Off on foot, flat out, away from you or what hunts it.
+                    let away = Vec3::new(look.pos.x - from.x, 0.0, look.pos.z - from.z).normalize_or_zero();
                     if let Some(to) = run_spot(r, t, look.pos, Some(away), 14.0, 26.0) {
                         r.goal = to;
                         r.hurry = true;

@@ -232,25 +232,33 @@ fn p_yaw(heading: f32) -> f32 {
 
 /// Step every paddling bird.
 pub fn update(cx: &mut super::movers::StepCtx) {
-    let (species, models, dt, threat, t) = (cx.species, cx.models, cx.dt, cx.threat, cx.terrain);
+    let (species, models, dt, threat, t, near_by) = (cx.species, cx.models, cx.dt, cx.threat, cx.terrain, cx.near);
     let world = &mut *cx.world;
     let player = threat.pos;
-    // Where each species' birds are, for flushing together.
-    let flushed: Vec<Vec3> = world
-        .query::<(&Paddler, &Look, &Creature)>()
+    let mut found = Vec::new();
+    // The birds that are startled, for flushing together: where each is and
+    // what it is off from, the player or something that hunts it closer in
+    // than its own distance (near.rs `predator`).
+    let flushed: Vec<(Vec3, Vec3)> = world
+        .query::<(hecs::Entity, &Paddler, &Look, &Creature)>()
         .iter()
-        .filter(|(p, l, c)| {
-            !matches!(p.state, State::Fly { .. }) && Vec3::new(l.pos.x - player.x, 0.0, l.pos.z - player.z).length() < super::startle::sense(&species[c.species], None, None, threat, l.pos, 4.0)
+        .filter(|(_, p, ..)| !matches!(p.state, State::Fly { .. }))
+        .filter_map(|(e, _, l, c)| {
+            if Vec3::new(l.pos.x - player.x, 0.0, l.pos.z - player.z).length() < super::startle::sense(&species[c.species], None, None, threat, l.pos, 4.0) {
+                return Some((l.pos, player));
+            }
+            near_by.predator(species, c.species, e, l.pos, species[c.species].beh.wary, &mut found).map(|(_, at)| (l.pos, at))
         })
-        .map(|(_, l, _)| l.pos)
         .collect();
+    // The way from whatever startled the nearest flushed bird within 6 m.
+    let flush_from = |at: Vec3| flushed.iter().filter(|f| (f.0 - at).with_y(0.0).length() < 6.0).min_by(|a, b| a.0.distance(at).total_cmp(&b.0.distance(at))).map(|f| f.1);
     let mut parties: Vec<Party> = Vec::new();
     for (p, look, me, morph, show) in world.query_mut::<(&mut Paddler, &mut Look, &Creature, Option<&crate::variety::Morph>, Option<&super::display::Show>)>() {
         look.begin_step();
         // In a display: put where it says, on the water; afterwards it
         // floats on from there.
         if let Some(s) = show {
-            if let super::display::Drive::Place { pos, yaw } | super::display::Drive::Sit { pos, yaw } = s.out.drive {
+            if let Some((pos, yaw)) = s.out.drive.placed() {
                 (look.pos, look.yaw) = (pos, yaw);
             }
             p.shown = true;
@@ -272,9 +280,11 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                 p.timer -= dt;
                 p.bob += dt * 1.7;
                 // Startled, or a flock-mate within 6 m was: off together.
-                let near = flushed.iter().any(|f| (*f - look.pos).with_y(0.0).length() < 6.0);
+                let from = flush_from(look.pos);
+                let near = from.is_some();
+                let from = from.unwrap_or(player);
                 if near || p.timer <= 0.0 {
-                    let away = Vec3::new(look.pos.x - player.x, 0.0, look.pos.z - player.z).normalize_or_zero();
+                    let away = Vec3::new(look.pos.x - from.x, 0.0, look.pos.z - from.z).normalize_or_zero();
                     let (range, dir) = if near { ((40.0, 90.0), Some(away)) } else { ((25.0, 60.0), None) };
                     if take_off(&mut parties, me.species, p, look.pos, dir, range, t, speed, sink_m, spacing) {
                         continue;
@@ -334,10 +344,12 @@ pub fn update(cx: &mut super::movers::StepCtx) {
             }
             State::Ashore { timer, back } => {
                 let timer = timer - dt;
-                let near = flushed.iter().any(|f| (*f - look.pos).with_y(0.0).length() < 6.0);
+                let from = flush_from(look.pos);
+                let near = from.is_some();
+                let from = from.unwrap_or(player);
                 if near {
                     // Startled on land: straight up and off to water.
-                    let away = Vec3::new(look.pos.x - player.x, 0.0, look.pos.z - player.z).normalize_or_zero();
+                    let away = Vec3::new(look.pos.x - from.x, 0.0, look.pos.z - from.z).normalize_or_zero();
                     if take_off(&mut parties, me.species, p, look.pos, Some(away), (30.0, 80.0), t, speed, sink_m, spacing) {
                         continue;
                     }

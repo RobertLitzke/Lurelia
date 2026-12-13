@@ -1,6 +1,9 @@
-//! Who is near a walker, as everyone stood before this step: a hash of the
+//! Who is near whom, as everyone stood before this step: a hash of the
 //! flat into square cells, built once a step (entities.rs) and asked by
-//! walk.rs in place of reading down the whole list for every walker.
+//! the movers in place of reading down the whole list for every animal.
+//! Every mover is in it, so a walker can run from a snake or a soaring
+//! eagle, and runners, flock birds and fowl run from what hunts them
+//! (`Nearby::predator`).
 //!
 //! A query gives the same answers a full scan would, in the same order: each
 //! cell keeps its entries in the order they were listed, and what a query
@@ -79,7 +82,7 @@ impl<T> Grid<T> {
     }
 }
 
-/// What the walkers ask about each other and about what lies on the ground,
+/// What the animals ask about each other and about what lies on the ground,
 /// as it all stood before anyone moved this step.
 pub struct Nearby {
     /// Where everyone is and how fast, for fleeing and hunting: (species,
@@ -113,6 +116,17 @@ impl Nearby {
                 .iter()
                 .map(|(e, _, l, c)| (l.pos, (Some(c.species), (l.pos - l.prev_pos) / dt.max(1e-3), e))),
         );
+        // Every other mover after them (fowl, flock birds, snakes, gulls,
+        // fish, monkeys...), so a walker's scan meets the ones it always
+        // met in the order it always met them. Their velocity is how far
+        // they moved last step. The dead and the carried are carcasses.
+        movers.extend(
+            world
+                .query::<(hecs::Entity, &Look, &Creature)>()
+                .without::<(&Critter, &Runner, &Carcass, &Carried)>()
+                .iter()
+                .map(|(e, l, c)| (l.pos, (Some(c.species), (l.pos - l.prev_pos) / dt.max(1e-3), e))),
+        );
         let bolting: Vec<(Vec3, (Vec3, hecs::Entity))> = world
             .query::<(hecs::Entity, &Critter, &Look, &Body, Option<&super::walk::Flusher>)>()
             .iter()
@@ -133,10 +147,59 @@ impl Nearby {
     }
 }
 
+impl Nearby {
+    /// The nearest mover within `r` metres (straight-line, so a hawk high
+    /// overhead is out of reach while one stooping is not) that animal
+    /// `me` of species `sp` should run from: one of a kind it flees, or
+    /// one of a kind that hunts it. Where it is, and how far. Walkers keep
+    /// their own scan in walk.rs `sense`, which reads `flees` alone.
+    pub fn predator(&self, species: &[super::Species], sp: usize, me: hecs::Entity, at: Vec3, r: f32, found: &mut Vec<u32>) -> Option<(f32, Vec3)> {
+        let mut best: Option<(f32, Vec3)> = None;
+        for &(p, (os, _, oe)) in self.movers.near(at, r, found) {
+            let Some(os) = os else { continue };
+            if oe == me {
+                continue;
+            }
+            let d = p.distance(at);
+            if d < r && best.is_none_or(|b| d < b.0) && (species[sp].flees.contains(&os) || species[os].hunts.contains(&sp)) {
+                best = Some((d, p));
+            }
+        }
+        best
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::world::noise::Rng;
+    use super::super::{Creature, Look};
+
+    /// A duck sees the fox that hunts it and the eagle stooping on it, but
+    /// not the eagle soaring high over it, and not a deer.
+    #[test]
+    fn a_predator_is_what_hunts_it_or_what_it_flees_in_reach() {
+        use super::super::tests::sp;
+        // 0 duck, 1 fox hunting ducks, 2 eagle hunting ducks, 3 deer, 4 stoat the duck flees.
+        let species = vec![sp("duck", None, vec![], vec![4]), sp("fox", None, vec![0], vec![]), sp("eagle", None, vec![0], vec![]), sp("deer", None, vec![], vec![]), sp("stoat", None, vec![], vec![])];
+        let duck_at = Vec3::new(0.0, 10.0, 0.0);
+        let near_with = |others: &[(usize, Vec3)]| {
+            let mut world = hecs::World::new();
+            let duck = world.spawn((Creature::of(0), Look::new(0, duck_at, 0.0)));
+            for &(s, at) in others {
+                world.spawn((Creature::of(s), Look::new(0, at, 0.0)));
+            }
+            let mut found = Vec::new();
+            Nearby::of(&world, 1.0 / 60.0).predator(&species, 0, duck, duck_at, 12.0, &mut found)
+        };
+        assert!(near_with(&[(3, duck_at + Vec3::X * 3.0)]).is_none(), "a deer is no danger");
+        assert!(near_with(&[(1, duck_at + Vec3::X * 8.0)]).is_some(), "the fox hunts it");
+        assert!(near_with(&[(4, duck_at + Vec3::Z * 8.0)]).is_some(), "it flees stoats");
+        assert!(near_with(&[(2, duck_at + Vec3::Y * 40.0)]).is_none(), "the eagle is high overhead");
+        assert!(near_with(&[(2, duck_at + Vec3::new(3.0, 6.0, 0.0))]).is_some(), "the eagle is stooping");
+        let (d, at) = near_with(&[(1, duck_at + Vec3::X * 10.0), (4, duck_at + Vec3::Z * 5.0)]).unwrap();
+        assert!((d - 5.0).abs() < 1e-3 && at.z > 4.0, "the nearest of two");
+    }
 
     /// For points scattered over a few hundred metres and reaches from
     /// nothing to wider than the whole field, a query never misses an entry

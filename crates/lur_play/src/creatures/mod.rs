@@ -354,7 +354,7 @@ pub struct Pathing {
 mod tests {
     use super::*;
 
-    fn sp(name: &str, like: Option<&str>, hunts: Vec<usize>, flees: Vec<usize>) -> Species {
+    pub(super) fn sp(name: &str, like: Option<&str>, hunts: Vec<usize>, flees: Vec<usize>) -> Species {
         let beh: Behaviour = serde_json::from_value(serde_json::json!({ "movement": "graze" })).unwrap();
         Species {
             name: name.into(),

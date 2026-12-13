@@ -495,7 +495,7 @@ fn one(w: &World, k: usize, bi: usize, og: f32, trees: &mut Vec<Tree>) -> [usize
                 picks.push(Pick { pi, ui, size: (2.5 / mean).min(1.0), weight: 0.6 });
                 // A big tree for a wide terrace: a strangler fig or a kapok
                 // before anything else.
-                let rank = if u.plant.contains("fig") || u.plant.contains("kapok") {
+                let rank = if p.ruin_giant.unwrap_or_else(|| super::named::ruin_giant(&u.plant)) {
                     2.0
                 } else if matches!(p.form, Form::Branching | Form::Broad) {
                     1.0
@@ -718,7 +718,10 @@ fn one(w: &World, k: usize, bi: usize, og: f32, trees: &mut Vec<Tree>) -> [usize
                 let hl = hash2(gx * 4 + d.0, gz * 4 + d.1, ps);
                 // Moss nearly all over a face at full overgrowth; a
                 // bromeliad or a shelf now and then.
-                if unit(hl) >= if bracket { 0.06 * og } else { (1.1 * og).min(0.9) } {
+                // Moss keeps to the faces the sun reaches least
+                // (LUR_MOSS_ASPECT), as much more there as less on the sunny side.
+                let shade = 1.0 + 2.0 * super::site::moss_aspect(w, Vec2::new(d.0 as f32, d.1 as f32));
+                if unit(hl) >= if bracket { 0.06 * og } else { ((1.1 * og).min(0.9) * shade).min(0.97) } {
                     continue;
                 }
                 let top = t.h(gx, gz);

@@ -56,6 +56,15 @@ pub struct MatTable {
     /// What the ground is like to drive on, where the material says
     /// (`surface` in its file; world/surface.rs guesses the rest).
     surface: Vec<Option<crate::world::surface::Surface>>,
+    /// How long it holds the wet after rain, 1 for ordinary ground
+    /// (`MaterialDef::holds`).
+    holds: Vec<f32>,
+    /// Bare rock and volcanic ground to the site fields, as declared or by
+    /// name (world/named.rs).
+    rock: Vec<bool>,
+    volcanic: Vec<bool>,
+    /// The tread class a material declares (creatures/sign.rs), if it does.
+    tread: Vec<Option<&'static str>>,
     /// Kelp drawn as loose strands, keyed by the plant's marker voxel
     /// (`kelp`).
     kelp: Vec<Option<Kelp>>,
@@ -424,6 +433,11 @@ pub fn engine() -> EngineMats {
 }
 
 /// Built-in material ids by library-style name.
+/// The key of built-in material `i`, if it is one.
+fn builtin_name(i: usize) -> Option<&'static str> {
+    BUILTIN.iter().find(|b| b.1 as usize == i).map(|b| b.0)
+}
+
 pub fn builtin_id(key: &str) -> Option<Mat> {
     BUILTIN.iter().find(|b| b.0 == key).map(|b| b.1)
 }
@@ -479,6 +493,10 @@ pub fn install(lib: &Library) {
         bloom: vec![None; IDS],
         scatter: vec![&[]; IDS],
         surface: vec![None; IDS],
+        holds: vec![1.0; IDS],
+        rock: (0..IDS).map(|i| builtin_name(i).is_some_and(super::named::rock)).collect(),
+        volcanic: (0..IDS).map(|i| builtin_name(i).is_some_and(super::named::volcanic)).collect(),
+        tread: vec![None; IDS],
         kelp: vec![None; IDS],
         substance: vec![NONE_SUB; IDS],
         substances: lib.substances.iter().map(crate::world::substance::Substance::of).collect(),
@@ -537,6 +555,10 @@ pub fn install(lib: &Library) {
             t.scatter[i] = Box::leak(litter.into_boxed_slice());
         }
         t.surface[i] = m.surface;
+        t.holds[i] = m.holds.unwrap_or(1.0).clamp(0.0, 3.9);
+        t.rock[i] = m.rock.unwrap_or_else(|| super::named::rock(&m.name));
+        t.volcanic[i] = m.volcanic.unwrap_or_else(|| super::named::volcanic(&m.name));
+        t.tread[i] = m.tread.as_deref().filter(|c| super::named::TREADS.contains(c)).map(|c| -> &'static str { Box::leak(c.to_string().into_boxed_str()) });
         if let Some(d) = &m.drift {
             // Against the texture the style actually draws: the top face
             // where the material has one (ground is seen from above), and
@@ -566,9 +588,9 @@ pub fn install(lib: &Library) {
             (leak(s.rule()), s.shape().map(leak))
         });
         let lname = named.to_ascii_lowercase();
-        let glinty = m.glints.unwrap_or(lname.contains("glass"));
+        let glinty = m.glints.unwrap_or_else(|| super::named::glints(&lname));
         // Only glass flashes facet by facet; frost and ice get the soft sheen.
-        let hard = lname.contains("glass");
+        let hard = super::named::glints(&lname);
         t.flags[i] = if glinty { flag::GLINTS } else { 0 }
             | if glinty && !hard { flag::GLINTS_SOFT } else { 0 }
             | m.tint.map_or(0, tint_flags)
@@ -576,7 +598,7 @@ pub fn install(lib: &Library) {
             | if m.facet { flag::FACET } else { 0 }
             | if m.glow_specks { flag::GLOW_SPECKS } else { 0 }
             | if m.night_glow { flag::NIGHT_GLOW } else { 0 }
-            | if lname.contains("grass") { flag::UNDERSTORY } else { 0 }
+            | if m.understory.unwrap_or_else(|| super::named::understory(&lname)) { flag::UNDERSTORY } else { 0 }
             | if m.underwater { flag::UNDERWATER } else { 0 }
             | if m.floating { flag::FLOATING } else { 0 }
             | if m.slab { flag::SLAB } else { 0 }
@@ -666,8 +688,7 @@ pub fn install(lib: &Library) {
         if !LIB_IDS.contains(&i) {
             continue;
         }
-        let lname = m.coat_of.as_ref().unwrap_or(&m.name).to_ascii_lowercase();
-        let leafy = t.rounds[i] && ["leaf", "leaves", "needle", "frond", "canopy", "bush", "shrub"].iter().any(|k| lname.contains(k));
+        let leafy = t.rounds[i] && super::named::leafy(m.coat_of.as_ref().unwrap_or(&m.name));
         if m.foliage.unwrap_or(leafy) {
             t.flags[i] |= flag::FOLIAGE;
         }
@@ -896,6 +917,27 @@ pub fn hardness(m: Mat) -> f32 {
 /// How fast material `m` weathers in a ruin, timber 1.
 pub fn weathering(m: Mat) -> f32 {
     substance(m).map_or(1.0, |s| s.weathering)
+}
+
+/// Whether material `m` is bare rock to the site fields (world/named.rs).
+pub fn rock(m: Mat) -> bool {
+    tab().is_some_and(|t| t.rock.get(m as usize).copied().unwrap_or(false))
+}
+
+/// Whether material `m` is volcanic ground to the site fields.
+pub fn volcanic(m: Mat) -> bool {
+    tab().is_some_and(|t| t.volcanic.get(m as usize).copied().unwrap_or(false))
+}
+
+/// The tread class material `m` declares (creatures/sign.rs), if it does.
+pub fn tread(m: Mat) -> Option<&'static str> {
+    tab().and_then(|t| t.tread.get(m as usize).copied().flatten())
+}
+
+/// How long material `m` holds the wet after rain, 1 for ordinary ground
+/// (`MaterialDef::holds`).
+pub fn holds(m: Mat) -> f32 {
+    tab().and_then(|t| t.holds.get(m as usize).copied()).unwrap_or(1.0)
 }
 
 /// The driving surface material `m` declares, if it does.

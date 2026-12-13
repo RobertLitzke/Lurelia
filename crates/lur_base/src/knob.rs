@@ -160,6 +160,12 @@ knobs! {
     Switch VOXEL_CROWN_TINT;
     /// Set how a sprite card's growing-in is spread over its fade (default 0.4; 1 is a straight ramp).
     Number VOXEL_GROW_CURVE;
+    /// Move moss on walls, towers and ledges to the side the sun reaches least, by this much (0.3 suggested; unset or 0 leaves it where it was).
+    Number LUR_MOSS_ASPECT;
+    /// Let walkers read the live grid: noise and scent where a prey animal stands make it warier, a hungry hunter follows the smell of carrion, a browser keeps clear of a kill, and a bolting animal with a flee call is heard by any species.
+    Flag LUR_LIVE_SENSES;
+    /// Start displays on their own conditions (every member awake and fed, a free slot) anywhere within 150 m of the player, watched or not, with a small lean toward what the player is looking at; and let a cast with `from: related` take in kindred species.
+    Flag LUR_DISPLAY_ANYWHERE;
     /// Set to legacy to bring back the old fixed shadow depth bias.
     Text VOXEL_SHADOW_BIAS;
     /// Set renderer experiments at start, as name,name=0.5 (a bare name means 1).

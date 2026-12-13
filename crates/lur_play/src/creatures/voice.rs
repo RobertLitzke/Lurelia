@@ -137,6 +137,9 @@ pub struct Voices {
 pub struct Now<'a> {
     pub hour: f32,
     pub rain: f32,
+    /// How hard the weather puts animals down (world/weather.rs
+    /// `Sky::sheltering`), for whether a caller is awake.
+    pub shelter: f32,
     pub season: &'a str,
     pub player: Vec3,
 }
@@ -199,7 +202,7 @@ impl Voices {
             });
             caller.seen = true;
             let running = matches!(mood, Some(Mood::Flee | Mood::Chase));
-            let awake = sp.beh.period().activity(now.hour) > 0.3;
+            let awake = super::diel::drowsy_now(sp.beh.period(), now.hour, now.shelter) < super::diel::ABOUT;
             for (i, (c, read)) in voice.calls.iter().zip(&self.parsed[cr.species]).enumerate() {
                 let event = match &read.on {
                     On::Idle => {

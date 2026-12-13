@@ -759,6 +759,7 @@ struct Troop {
 /// Step every monkey.
 pub fn update(cx: &mut super::movers::StepCtx) {
     let (species, models, flora, dt, threat, t, hour) = (cx.species, cx.models, cx.flora, cx.dt, cx.threat, cx.terrain, cx.hour);
+    let shelter = cx.sky.sheltering();
     let world = &mut *cx.world;
     // VG_CANOPY_SCARE=x,z: a threat standing there, for every one within
     // 25 m, to watch them flee from it.
@@ -828,7 +829,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
         tr.alarm |= tr.seen.is_some();
     }
 
-    chases(world, species, flora, t, dt, hour);
+    chases(world, species, flora, t, dt, hour, shelter);
 
     let log = lur_base::knob::VG_CANOPY.is_set();
     for (look, c, me, morph, anim, show) in world.query_mut::<(&mut Look, &mut Canopy, &Creature, Option<&crate::variety::Morph>, Option<&mut Anim>, Option<&super::display::Show>)>() {
@@ -844,7 +845,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
             }
         }
         let alarmed = tr.alarm || (c.lead && c.alarm > 0.0);
-        let awake = sp.beh.period().activity(hour) > 0.3;
+        let awake = super::diel::drowsy_now(sp.beh.period(), hour, shelter) < super::diel::ABOUT;
         let away = flat(look.pos - player).normalize_or_zero();
         let level = anim.as_ref().and_then(|a| a.life.as_ref()).map_or(0.0, |l| l.level);
 
@@ -1074,14 +1075,14 @@ pub fn update(cx: &mut super::movers::StepCtx) {
 /// now and then (about every `CHASE_EVERY_S`) goes for another of its kind
 /// sitting within 8 m, and the two race round and up the nearest trunk
 /// (`chase_up`). `VG_CANOPY_CHASE=1` makes it every few seconds.
-fn chases(world: &mut hecs::World, species: &[Species], flora: &Flora, t: &Terrain, dt: f32, hour: f32) {
+fn chases(world: &mut hecs::World, species: &[Species], flora: &Flora, t: &Terrain, dt: f32, hour: f32, shelter: f32) {
     let every = if lur_base::knob::VG_CANOPY_CHASE.is_set() { 5.0 } else { CHASE_EVERY_S };
     let mut free: Vec<(hecs::Entity, usize, Vec3, bool)> = Vec::new();
     for (e, c, look, me) in world.query_mut::<(hecs::Entity, &mut Canopy, &Look, &Creature)>() {
         if !c.solo || c.drops || !c.down || c.alarm > 0.0 || !matches!(c.state, State::Sit { act, .. } if act != Act::Look) {
             continue;
         }
-        if species[me.species].beh.period().activity(hour) <= 0.3 {
+        if super::diel::drowsy_now(species[me.species].beh.period(), hour, shelter) >= super::diel::ABOUT {
             continue;
         }
         let starts = c.rng.unit() < dt / every;
