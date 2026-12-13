@@ -20,7 +20,8 @@
 //    edges, the edges darkened, and the view warmed.
 // o: xy = where the view's corner is in the window, in pixels: a view drawn
 //    beside another (split screen) is given its part of the window as the
-//    viewport, and its own targets start at its corner.
+//    viewport, and its own targets start at its corner. z = 1 to draw the
+//    view mirrored left to right, w = the view's width in pixels.
 struct Post {
     s: vec4<f32>,
     x: vec4<f32>,
@@ -64,9 +65,12 @@ struct GradeU {
     b: vec4<f32>, // sky from ramp, sky reach, shade from ramp, sun-side warmth
     c: vec4<f32>, // sun glow, crown shading, exposure, tint strength
     d: vec4<f32>, // gradient map, saturation, contrast, vignette
-    e: vec4<f32>, // time-of-day tint, ramp curve, distance slabs, spare
+    e: vec4<f32>, // time-of-day tint, ramp curve, distance slabs, haze height
+    f: vec4<f32>, // site lushness, bloom, spare x2
 };
 @group(0) @binding(8) var<uniform> gd: GradeU;
+// The glow of what is bright, at half size (lur_render bloom.wgsl).
+@group(0) @binding(9) var bloom_tex: texture_2d<f32>;
 
 // A hash of one cell of a precipitation layer. post.wgsl is the one module
 // built without common.wgsl, so it carries its own.
@@ -107,6 +111,9 @@ fn far_weight(p: vec2<i32>) -> f32 {
 // neighbours are gathered, so a near trunk never bleeds onto the hills behind
 // it; the sky itself is left alone, but distant ridges soften against it.
 fn soften_distance(p: vec2<i32>, c: vec3<f32>) -> vec3<f32> {
+    if (!SOFTEN_ON) {
+        return c;
+    }
     let d = textureLoad(depth_tex, p, 0);
     if (d <= 0.0) {
         return c;
@@ -359,6 +366,12 @@ fn fs_post(at: FsTri) -> @location(0) vec4<f32> {
     // The pixel in the view's own targets, wherever the view is.
     var in = at;
     in.clip = vec4<f32>(at.clip.xy - post.o.xy, at.clip.zw);
+    // Mirrored: every pixel reads the one across the view from it, so the
+    // whole 3D image, and every effect worked out from it, turns over.
+    if (post.o.z > 0.5) {
+        in.clip.x = post.o.w - in.clip.x;
+        in.uv.x = 1.0 - in.uv.x;
+    }
     var c = graded(in);
     let dims = vec2<f32>(textureDimensions(hdr));
     c = c + precipitation(in.uv, in.clip.xy, dims.x / max(dims.y, 1.0));
@@ -633,6 +646,9 @@ fn graded(in: FsTri) -> vec3<f32> {
     }
     if (shafts.z > 0.001) {
         c += textureSampleLevel(rays_tex, lin, in.uv, 0.0).rgb;
+    }
+    if (gd.f.y > 0.0) {
+        c += textureSampleLevel(bloom_tex, lin, in.uv, 0.0).rgb * gd.f.y;
     }
     // The grade. Every amount comes from the look's knobs (world/grade.rs),
     // so the LOOK page changes it while the game runs; both styles take the

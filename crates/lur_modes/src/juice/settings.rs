@@ -17,12 +17,7 @@ impl Context {
     pub const ALL: [Context; 4] = [Context::Arena, Context::Race, Context::Zombies, Context::Explore];
 
     pub fn title(self) -> &'static str {
-        match self {
-            Context::Arena => "ARENA",
-            Context::Race => "RACING",
-            Context::Zombies => "ZOMBIES",
-            Context::Explore => "EXPLORING",
-        }
+        super::way(self).title
     }
 }
 

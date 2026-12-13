@@ -10,7 +10,7 @@ pub struct Abandon {
 }
 
 impl Process for Abandon {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let settlement = &self.settlement;
         let years = (-cx.year) as f32;
         match cx.state.get::<Settlements>().0.get(settlement) {
@@ -18,11 +18,11 @@ impl Process for Abandon {
                 for &k in list {
                     cx.placed[k].age = years;
                 }
-                format!("{settlement} left {years} years ago ({} buildings decay)", list.len())
+                Ok(format!("{settlement} left {years} years ago ({} buildings decay)", list.len()))
             }
             None => {
                 cx.warnings.push(format!("abandon: unknown settlement {settlement}"));
-                "skipped".into()
+                Ok("skipped".into())
             }
         }
     }

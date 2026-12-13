@@ -1,0 +1,16 @@
+{
+  "name": "arena_giant",
+  "version": 1,
+  "introduced_by": "mutators",
+  "notes": "The juggernaut: acid green into hot magenta, thick and slammed in, the biggest letters in the arena.",
+  "face": "arena",
+  "fill": [[170, 255, 70], [255, 30, 190]],
+  "outline": [40, 0, 50],
+  "width": 0.09,
+  "shadow": [20, 90, 230],
+  "depth": [0.065, 0.09],
+  "slant": 0.08,
+  "enter": "slam",
+  "idle": "pulse",
+  "shine_s": 0.9
+}

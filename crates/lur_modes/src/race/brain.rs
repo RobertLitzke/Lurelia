@@ -337,7 +337,7 @@ impl Lineup {
     /// `default`, `easy`, `medium` or `hard` that the file doesn't define is
     /// the built-in one (`Brain::level`).
     pub fn from_env() -> Option<Lineup> {
-        let path = std::env::var("KART_BRAINS").ok()?;
+        let path = lur_base::knob::KART_BRAINS.get()?;
         let text = std::fs::read_to_string(&path).map_err(|e| eprintln!("KART_BRAINS {path}: {e}")).ok()?;
         let f: LineupFile = serde_json::from_str(&text).map_err(|e| eprintln!("KART_BRAINS {path}: {e}")).ok()?;
         let brains = f

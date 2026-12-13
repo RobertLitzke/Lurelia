@@ -38,11 +38,48 @@ pub struct Pacer {
     pub refresh: Option<f32>,
     /// `VOXEL_PACING=0`: hand out the raw interval, for comparisons.
     pub off: bool,
+    /// Seconds of work in the last frame, the wait for the display left out.
+    pub work: f32,
+}
+
+/// Under vsync, the time kept clear before the refresh when sizing the
+/// accept budget: the GPU has the uploads to take in as well.
+const ACCEPT_MARGIN: f32 = 0.003;
+/// The accept budget's bounds under vsync, seconds.
+const ACCEPT_VSYNC: (f32, f32) = (0.001, 0.008);
+/// Without vsync the budget is this share of the rest of the frame's work,
+/// within these bounds.
+const ACCEPT_SHARE: f32 = 0.25;
+const ACCEPT_FREE: (f32, f32) = (0.0005, 0.003);
+
+/// How long a frame may spend taking finished chunks from the workers
+/// (`Streamer::update`), from the last frame: `work` seconds of work, of
+/// which `accept` went on accepting. Under vsync (`refresh` is the interval)
+/// it is what the rest of the work leaves of the refresh, so a 6 ms frame at
+/// 60 Hz takes chunks for up to 8 ms and a frame already late takes 1 ms.
+/// Without vsync nothing is spare, and it is a quarter of the rest of the
+/// work: under 1 ms at 300 fps, where a fixed 3 ms doubled the frame.
+pub fn accept_budget(work: f32, accept: f32, refresh: Option<f32>) -> std::time::Duration {
+    let other = (work - accept).max(0.0);
+    let s = match refresh {
+        Some(r) => (r - other - ACCEPT_MARGIN).clamp(ACCEPT_VSYNC.0, ACCEPT_VSYNC.1),
+        None => (other * ACCEPT_SHARE).clamp(ACCEPT_FREE.0, ACCEPT_FREE.1),
+    };
+    std::time::Duration::from_secs_f32(s)
 }
 
 impl Pacer {
     pub fn new(refresh: Option<f32>, off: bool) -> Self {
         Self { refresh, off, ..Default::default() }
+    }
+
+    /// This frame's accept budget (`accept_budget`); `accept_ms` is what the
+    /// streamer spent accepting last frame. `LUR_ACCEPT_MS` fixes it.
+    pub fn accept_budget(&self, accept_ms: f32, vsync: bool) -> std::time::Duration {
+        if let Some(ms) = crate::knob::LUR_ACCEPT_MS.parse::<f32>() {
+            return std::time::Duration::from_secs_f32(ms.clamp(0.0, 100.0) / 1000.0);
+        }
+        accept_budget(self.work, accept_ms / 1000.0, vsync.then(|| self.refresh.filter(|&r| r > 0.0).unwrap_or(1.0 / 60.0)))
     }
 
     /// Forget the recent intervals: after a stall or a change of present mode.
@@ -97,6 +134,22 @@ mod tests {
     /// two quick frames then a long wait, averaging one refresh.
     fn bunched(i: usize) -> f32 {
         [0.007, 0.007, 3.0 * R - 0.014][i % 3]
+    }
+
+    #[test]
+    fn accept_budget_follows_the_spare_time() {
+        let ms = |work: f32, accept: f32, refresh: Option<f32>| accept_budget(work / 1000.0, accept / 1000.0, refresh).as_secs_f32() * 1000.0;
+        // 60 Hz, a 6 ms frame: the cap. The same frame with 3 ms of it
+        // spent accepting has more spare, not less.
+        assert!((ms(6.0, 0.0, Some(R)) - 7.67).abs() < 0.05);
+        assert!((ms(9.0, 3.0, Some(R)) - 7.67).abs() < 0.05);
+        assert!((ms(3.0, 0.0, Some(R)) - 8.0).abs() < 0.01);
+        // A frame that is already late still takes a little.
+        assert!((ms(20.0, 0.0, Some(R)) - 1.0).abs() < 0.01);
+        // No vsync: a share of the work, never the old fixed 3 ms at 300 fps.
+        assert!((ms(3.3, 0.0, None) - 0.825).abs() < 0.01);
+        assert!((ms(40.0, 0.0, None) - 3.0).abs() < 0.01);
+        assert!((ms(0.5, 0.0, None) - 0.5).abs() < 0.01);
     }
 
     #[test]

@@ -58,6 +58,7 @@ pub fn slot(role: &str) -> Option<u32> {
 #[serde(deny_unknown_fields)]
 pub struct KitDef {
     pub name: String,
+    // Read so `deny_unknown_fields` takes them; they are for people.
     #[serde(default)]
     #[allow(dead_code)]
     version: Option<u32>,

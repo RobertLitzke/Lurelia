@@ -14682,27 +14682,27 @@
     },
     "bots": [
       {
-        "name": "Bot1",
+        "name": "Cairn",
         "skill": "average",
         "team": 0
       },
       {
-        "name": "Bot2",
+        "name": "Dolmen",
         "skill": "average",
         "team": 1
       },
       {
-        "name": "Bot3",
+        "name": "Lintel",
         "skill": "average",
         "team": 0
       },
       {
-        "name": "Bot4",
+        "name": "Menhir",
         "skill": "average",
         "team": 1
       },
       {
-        "name": "Bot5",
+        "name": "Barrow",
         "skill": "average",
         "team": 0
       }

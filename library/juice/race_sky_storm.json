@@ -1,0 +1,11 @@
+{
+  "name": "race_sky_storm",
+  "version": 1,
+  "introduced_by": "opal_cup",
+  "notes": "The cup's sky turning to a storm as the field starts a lap: a deep rumble and a dark flash.",
+  "color": [170, 140, 255],
+  "say": {"lane": "banner", "size": 3.0, "hold_s": 2.4, "priority": 4, "style": "race_alert"},
+  "tint": {"alpha": 0.3, "secs": 1.4},
+  "sound": {"chime": "deep", "gain": 0.7},
+  "rumble": 0.35
+}

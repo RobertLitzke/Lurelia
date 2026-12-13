@@ -5,9 +5,6 @@
 
 use serde::Deserialize;
 
-fn one() -> f32 {
-    1.0
-}
 fn attack() -> f32 {
     0.04
 }
@@ -170,9 +167,9 @@ pub struct SlowDef {
 #[derive(Deserialize, Debug, Clone)]
 pub struct SoundDef {
     pub chime: crate::noises::Chime,
-    #[serde(default = "one")]
+    #[serde(default = "crate::defaults::one")]
     pub gain: f32,
-    #[serde(default = "one")]
+    #[serde(default = "crate::defaults::one")]
     pub pitch: f32,
 }
 

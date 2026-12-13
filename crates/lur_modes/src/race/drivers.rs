@@ -1,5 +1,5 @@
-//! The drivers' perks: each bot build that can drive a kart (launch.rs
-//! `DRIVERS`) brings one strength and pays for it with one weakness, so
+//! The drivers' perks: each bot build that can drive a kart (the `driver`
+//! list of library/bot_roles.json, avatar.rs `drivers`) brings one strength and pays for it with one weakness, so
 //! the choice of driver is a choice of how to race, on top of the kart's
 //! handling. Rivals have their driver's perk too, and drive to it.
 //!
@@ -113,15 +113,10 @@ impl Perk {
     }
 
     /// The perk of the bot build called `build` (library/creatures); a
-    /// build this doesn't know drives as the racer.
+    /// build with no part of its own (`Driver::of_build`) drives as the
+    /// racer.
     pub fn of_build(build: &str) -> Perk {
-        Perk::of(match build {
-            "bot_armour" => Driver::Armour,
-            "bot_screen" => Driver::Screen,
-            "bot_courier" => Driver::Courier,
-            "bot_hardsuit" => Driver::Hardsuit,
-            _ => Driver::Racer,
-        })
+        Perk::of(Driver::of_build(build).unwrap_or_default())
     }
 
     /// Whether it has a ram dash at all.
@@ -158,6 +153,21 @@ impl Default for Perk {
 }
 
 impl Driver {
+    /// The part the bot build called `build` plays, where it has one of its
+    /// own. This is the one row a new build with the `driver` role
+    /// (library/bot_roles.json) adds in Rust; without it the build is None
+    /// here and drives as the racer.
+    pub fn of_build(build: &str) -> Option<Driver> {
+        Some(match build {
+            "bot_racer" => Driver::Racer,
+            "bot_armour" => Driver::Armour,
+            "bot_screen" => Driver::Screen,
+            "bot_courier" => Driver::Courier,
+            "bot_hardsuit" => Driver::Hardsuit,
+            _ => return None,
+        })
+    }
+
     /// The name the tallies and logs give it.
     pub fn name(self) -> &'static str {
         match self {
@@ -185,5 +195,19 @@ mod tests {
         }
         assert!(!Perk::of(Driver::Screen).rams());
         assert!(Perk::of(Driver::Armour).rams());
+    }
+
+    /// Which of the library's drivers (library/bot_roles.json) have no perk
+    /// of their own and so drive as the racer: none today. A build added to
+    /// the drivers without a row in `Driver::of_build` belongs in this list,
+    /// so that sharing the racer's perk is a choice and not an oversight.
+    #[test]
+    fn the_drivers_with_no_perk_of_their_own() {
+        let drivers = crate::brain::avatar::drivers();
+        assert!(!drivers.is_empty(), "the library lists no drivers");
+        let none: Vec<&str> = drivers.iter().map(|(b, _)| *b).filter(|b| Driver::of_build(b).is_none()).collect();
+        assert_eq!(none, Vec::<&str>::new());
+        // And one with none does drive as the racer.
+        assert_eq!(Perk::of_build("bot_not_made_yet"), Perk::of(Driver::Racer));
     }
 }

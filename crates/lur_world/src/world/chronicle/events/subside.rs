@@ -33,7 +33,7 @@ pub struct Subside {
     #[serde(default = "ragged")]
     ragged: f32,
     /// The region is this many times longer than wide along `bearing`.
-    #[serde(default = "one")]
+    #[serde(default = "crate::defaults::one")]
     stretch: f32,
     #[serde(default)]
     bearing: f32,
@@ -60,9 +60,6 @@ fn edge() -> f32 {
 fn ragged() -> f32 {
     0.25
 }
-fn one() -> f32 {
-    1.0
-}
 fn island_size() -> f32 {
     28.0
 }
@@ -71,9 +68,9 @@ fn island_rise() -> f32 {
 }
 
 impl Process for Subside {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let (seed, cause) = (cx.seed, cx.cause);
-        let c = cx.pos(&self.at);
+        let c = cx.pos(&self.at)?;
         let b = self.bearing.to_radians();
         let axis = Vec2::new(b.sin(), -b.cos());
         let side = Vec2::new(-axis.y, axis.x);
@@ -129,6 +126,6 @@ impl Process for Subside {
             }
         });
         let how = if to_level { "to" } else { "by" };
-        format!("{sunk} m² sank {how} {lo}-{hi} m round {:.0},{:.0}, {wet} m² now under the sea", c.x, c.y)
+        Ok(format!("{sunk} m² sank {how} {lo}-{hi} m round {:.0},{:.0}, {wet} m² now under the sea", c.x, c.y))
     }
 }

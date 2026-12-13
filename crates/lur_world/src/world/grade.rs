@@ -64,6 +64,9 @@ fn map_default() -> Vec<Stop> {
     ]
 }
 
+/// How much glow a style has unless its look file says (`Grade::bloom`).
+pub const BLOOM: f32 = 0.12;
+
 /// The knobs and the strips, as one style's grade.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -126,6 +129,9 @@ pub struct Grade {
     /// ground: its colour toward green or ochre and the grass's height. 1 as
     /// tuned, 0 off.
     pub site_lush: f32,
+    /// How much of the glow round bright things is added (0 = none): the
+    /// sun's disc, glints on water, lit windows, lamps, the aurora.
+    pub bloom: f32,
 }
 
 impl Default for Grade {
@@ -155,6 +161,7 @@ impl Default for Grade {
             vignette: 0.22,
             time_tint: 1.0,
             site_lush: 1.0,
+            bloom: BLOOM,
         }
     }
 }
@@ -206,6 +213,7 @@ grade_fields!(
     vignette,
     time_tint,
     site_lush,
+    bloom,
 );
 
 impl Grade {
@@ -317,7 +325,7 @@ impl Grade {
 
     /// The knobs, as the shaders' Grade uniform: five vec4s and the first
     /// of a sixth (the buffer holds the rest as zero).
-    pub fn uniform(&self) -> [f32; 21] {
+    pub fn uniform(&self) -> [f32; 22] {
         [
             self.ramp_reach,
             self.ramp_value,
@@ -340,6 +348,7 @@ impl Grade {
             self.ramp_bands,
             self.haze_height,
             self.site_lush,
+            self.bloom,
         ]
     }
 

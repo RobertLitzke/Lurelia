@@ -31,7 +31,7 @@ fn default_strength() -> f32 {
 }
 
 impl Process for Strandline {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let (seed, cause) = (cx.seed, cx.cause);
         let band = self.band.max(0.5);
         let noise_at = cx.noise_at;
@@ -64,6 +64,6 @@ impl Process for Strandline {
                 break;
             }
         }
-        format!("{} old shorelines, {cut} m2 benched", self.levels.len())
+        Ok(format!("{} old shorelines, {cut} m2 benched", self.levels.len()))
     }
 }

@@ -57,14 +57,17 @@ impl Occlusion {
             source: wgpu::ShaderSource::Wgsl(crate::shaders::occlusion(msaa).into()),
         });
         let pipe = |entry: &str| {
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            let t = std::time::Instant::now();
+            let made = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(entry),
                 layout: None,
                 module: &module,
                 entry_point: Some(entry),
                 compilation_options: Default::default(),
-                cache: None,
-            })
+                cache: crate::gpu::pipeline_cache(device).as_ref(),
+            });
+            crate::gpu::pipelines_since(t);
+            made
         };
         let buf = |label: &str, size: u64, usage: wgpu::BufferUsages| {
             device.create_buffer(&wgpu::BufferDescriptor {
@@ -76,7 +79,7 @@ impl Occlusion {
         };
         let st = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST;
         Self {
-            on: std::env::var("VOXEL_OCCLUSION").map(|v| v != "0").unwrap_or(true),
+            on: !lur_base::knob::VOXEL_OCCLUSION.off(),
             first: pipe("cs_first"),
             down: pipe("cs_down"),
             cull: pipe("cs_cull"),

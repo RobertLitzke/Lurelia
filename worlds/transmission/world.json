@@ -9061,15 +9061,15 @@
     },
     "bots": [
       {
-        "name": "Bot1",
+        "name": "Static",
         "skill": "average"
       },
       {
-        "name": "Bot2",
+        "name": "Relay",
         "skill": "average"
       },
       {
-        "name": "Bot3",
+        "name": "Hertz",
         "skill": "average"
       }
     ]

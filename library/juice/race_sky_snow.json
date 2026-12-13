@@ -1,0 +1,10 @@
+{
+  "name": "race_sky_snow",
+  "version": 1,
+  "introduced_by": "opal_cup",
+  "notes": "The cup's sky turning to snow as the field starts a lap: the road is at its slipperiest.",
+  "color": [220, 240, 255],
+  "say": {"lane": "banner", "size": 3.0, "hold_s": 2.4, "priority": 4, "style": "race"},
+  "tint": {"alpha": 0.22, "secs": 1.4},
+  "sound": {"chime": "ring", "gain": 0.5}
+}

@@ -144,6 +144,8 @@ pub struct Watch {
     bots: Vec<Bot>,
     groans: Vec<Groan>,
     flags: usize,
+    /// How much of the relic's log has been heard (shooter/relic.rs).
+    relics: usize,
     /// Which pads were standing last frame, so one coming back is heard.
     pads: Vec<bool>,
     /// The player's hurt: seconds before the next sound may play, and the
@@ -162,7 +164,7 @@ impl Watch {
                 self.match_(sh, &g.store, dt, ear);
                 // The zombie round's zombies are bots, which the creature
                 // voices never see: their calls are the library zombie's.
-                if sh.zed.is_some() {
+                if sh.zombie_round().is_some() {
                     let lib = g.library();
                     let zombie = lib.and_then(|l| l.creature("zombie").map(|i| (i, &l.creatures[i])));
                     if let Some((who, v)) = zombie.and_then(|(i, c)| c.behaviour.voice.as_ref().map(|v| (i as u16, v))) {
@@ -255,7 +257,7 @@ impl Watch {
             }
             if now.kill > was.kill + 1e-4 {
                 // Quieter among zombies, where there are so many of them.
-                emit(Noise::ear(Kind::Kill, if sh.zed.is_some() { 0.3 } else { 0.8 }));
+                emit(Noise::ear(Kind::Kill, if sh.zombie_round().is_some() { 0.3 } else { 0.8 }));
             }
         }
         self.me = Some(now);
@@ -322,7 +324,7 @@ impl Watch {
         }
 
         // Flags: whatever the log gained since last frame.
-        let log = &sh.flag_log;
+        let log = sh.flag_log();
         if log.len() < self.flags {
             self.flags = 0;
         }
@@ -340,6 +342,25 @@ impl Watch {
             emit(Noise::ear(k, 0.8));
         }
         self.flags = log.len();
+
+        // The relic: the flag's sounds. Taken by the player or their side
+        // sounds as the enemy's flag taken by us (good news); by anybody
+        // else, as our own flag taken.
+        let log = sh.relic_log();
+        if log.len() < self.relics {
+            self.relics = 0;
+        }
+        for (_, e) in &log[self.relics..] {
+            use crate::shooter::relic::Event;
+            let k = match *e {
+                Event::Taken { by } => Kind::FlagTaken(!(by == 0 || (mine.is_some() && sh.bots.get(by.wrapping_sub(1)).is_some_and(|b| b.fighter.team == mine)))),
+                Event::Dropped { .. } => Kind::FlagDropped,
+                Event::Returned { .. } => Kind::FlagReturned,
+                _ => continue,
+            };
+            emit(Noise::ear(k, 0.8));
+        }
+        self.relics = log.len();
 
         // Rockets in the air: a held roar that goes where they go. The same
         // test as `Report::of`'s for a rocket, read off the shell: a big

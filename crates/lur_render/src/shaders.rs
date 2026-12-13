@@ -36,7 +36,7 @@ pub fn prelude() -> String {
         // The shadow maps' depth bias (shadow_map.wgsl cascade_shadow):
         // VOXEL_SHADOW_BIAS=legacy brings back the fixed 0.24 m (0.54 m
         // soft) bias it replaced, for comparisons.
-        format!("const SHADOW_BIAS_LEGACY: bool = {};", std::env::var("VOXEL_SHADOW_BIAS").is_ok_and(|v| v == "legacy")),
+        format!("const SHADOW_BIAS_LEGACY: bool = {};", lur_base::knob::VOXEL_SHADOW_BIAS.is("legacy")),
         format!("const MAP_GLYPH: u32 = {}u;", hud::MAP),
         format!("const BACKDROP_GLYPH: u32 = {}u;", hud::BACKDROP),
         format!("const LOGO_GLYPH: u32 = {}u;", hud::LOGO),

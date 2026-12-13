@@ -3,8 +3,6 @@
 //! play what the tournament made against what it started from. Do not tune
 //! this file; it is a fixed point.
 
-#![allow(dead_code)]
-
 use super::team::{Coach, Member, Seen, TeamCtx};
 use super::{Goal, Order, Role, Sighting};
 use glam::Vec3;

@@ -1,0 +1,9 @@
+{
+  "name": "low_gravity",
+  "version": 1,
+  "introduced_by": "mutators",
+  "title": "LOW GRAVITY",
+  "notes": "A share of the map's own gravity. Rocket jumps go a long way and falls are slow, so the high ground is easy to take.",
+  "help": "Everything falls at four tenths of the map's gravity: long jumps, slow falls.",
+  "rules": {"gravity": 0.4}
+}

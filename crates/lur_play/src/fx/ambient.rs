@@ -51,7 +51,8 @@ fn rate(s: Season) -> f32 {
 pub struct State {
     /// Some plant's autumn leaf.
     autumn: Vec<bool>,
-    /// Some plant's blossom (`leaf_alt`).
+    /// Some plant's blossom: a leaf material, its own or a coat's, named for
+    /// blossom (the cherry's `blossom_leaves`, the ipe's `ipe_blossom`).
     blossom: Vec<bool>,
     /// What a material sheds after dark (`MaterialDef::sheds`), by id.
     sheds: Vec<Option<String>>,
@@ -116,8 +117,15 @@ impl State {
                         s.autumn[m as usize] = true;
                     }
                 }
+                for (slot, paint) in &c.paint {
+                    if let (true, crate::library::Paint::Material(n)) = (slot == "leaf", paint) {
+                        if let Some(m) = lib.material(n).filter(|_| n.contains("blossom")) {
+                            s.blossom[m as usize] = true;
+                        }
+                    }
+                }
             }
-            if let Some(m) = p.leaf_alt.as_ref().and_then(|(n, _)| lib.material(n)) {
+            if let Some(m) = p.leaf.as_deref().filter(|n| n.contains("blossom")).and_then(|n| lib.material(n)) {
                 s.blossom[m as usize] = true;
             }
         }
@@ -266,8 +274,7 @@ fn dusty(m: crate::world::material::Mat) -> bool {
 /// `VG_FX_TRACE=1`: print what the far-wind passes tried and let go, every
 /// few hundred tries, to see why a place has none.
 fn trace() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("VG_FX_TRACE").is_some())
+    lur_base::knob::VG_FX_TRACE.is_set()
 }
 
 static TRACE: [std::sync::atomic::AtomicU32; 6] = [const { std::sync::atomic::AtomicU32::new(0) }; 6];

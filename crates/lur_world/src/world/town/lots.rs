@@ -7,7 +7,9 @@
 //! ground stops being its street's, and a house stands in it (`frontage`).
 
 use super::graph::seg_foot;
-use super::{rank, Boundary, Building, Districts, Edge, Ground, Kind, Plan, Rng, Roof, Spec, Style, Tree, Way};
+use super::metrics::{min_width, THIN};
+use super::{rank, Boundary, Building, Centre, Districts, Edge, Ground, Kind, Plan, Rng, Roof, Spec, Style, Tree, Way};
+use crate::world::noise::{hash32, unit};
 use glam::Vec2;
 
 const FREE: u8 = 0;
@@ -148,7 +150,7 @@ pub fn build(plan: &mut Plan, dist: &Districts, spec: &Spec, ground: &dyn Ground
     };
     for i in 0..w * h {
         let p = r.centre(i);
-        if ground.wet(p) {
+        if ground.near_wet(p) {
             r.used[i] = WET;
         } else if ground.taken(p) {
             r.used[i] = TAKEN;
@@ -219,6 +221,39 @@ pub fn build(plan: &mut Plan, dist: &Districts, spec: &Spec, ground: &dyn Ground
     for &p in &plan.turnings.clone() {
         mark_disc(&mut r, p, 8.0, STREET);
     }
+    // Plan 2: nothing is built within 4 m of a bridge's end on the bank,
+    // across the deck's width and a metre more each side. A stream under
+    // `CULVERT` m wide is a culvert, flush with the street: no head to keep.
+    if spec.plan >= 2 {
+        for way in plan.ways.iter().filter(|w| w.drawn) {
+            for c in super::crossings(&way.pts, &way.wet, way.half, &|p| ground.wet(p)) {
+                if c.wb - c.wa < super::CULVERT && !c.open[0] && !c.open[1] {
+                    continue;
+                }
+                for (open, s, back) in [(c.open[0], c.a, -1.0f32), (c.open[1], c.b, 1.0)] {
+                    if open {
+                        continue;
+                    }
+                    let (at, u) = point_at(&way.pts, s);
+                    let out = u * back;
+                    let side = Vec2::new(-out.y, out.x);
+                    let reach = way.half + 0.5 + 0.6 + 1.0;
+                    let (lo, hi) = (at - Vec2::splat(reach + 6.0), at + Vec2::splat(reach + 6.0));
+                    for z in (lo.y.floor() as i32)..=(hi.y.ceil() as i32) {
+                        for x in (lo.x.floor() as i32)..=(hi.x.ceil() as i32) {
+                            let q = Vec2::new(x as f32 + 0.5, z as f32 + 0.5);
+                            let Some(i) = r.idx(q) else { continue };
+                            let v = q - at;
+                            let along = v.dot(out);
+                            if r.used[i] == FREE && (-(super::ABUTMENT + 0.5)..=4.0).contains(&along) && v.dot(side).abs() <= reach {
+                                r.used[i] = TAKEN;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     // The market and the squares at the busiest junctions of the dense
     // districts.
     for sq in plan.plazas.clone() {
@@ -231,6 +266,15 @@ pub fn build(plan: &mut Plan, dist: &Districts, spec: &Spec, ground: &dyn Ground
             mark_disc(&mut r, p, 3.2, OPEN);
         }
     }
+    // Plan 2: each court's widening, kept like a street, and the narrow
+    // ground between streets that meet sharply, left unbuilt.
+    let pieces = if spec.plan >= 2 {
+        let pieces = widen_courts(plan, &mut r, dist, spec, ground);
+        wedges(plan, &mut r);
+        pieces
+    } else {
+        Vec::new()
+    };
 
     // Churches on the squares, facing into them, the market's first.
     let squares: Vec<super::Square> = plan.plazas.clone();
@@ -281,7 +325,20 @@ pub fn build(plan: &mut Plan, dist: &Districts, spec: &Spec, ground: &dyn Ground
 
     // Towers along the town wall, and a pair at every gap a road goes
     // through.
-    towers(plan, &mut r, dist, rng);
+    towers(plan, &mut r, dist, ground, rng);
+
+    // A building across the end of each court, and more round its widening.
+    let closers = if spec.plan >= 2 { court_plots(plan, &mut r, dist, spec, ground, rng) } else { Vec::new() };
+    // A court with no widening and no building across its end still has a
+    // tree at the end of its lane.
+    let mut pieces = pieces;
+    if spec.plan >= 2 {
+        for k in 0..plan.courts.len() {
+            if plan.courts[k].r <= 0.0 && !closers.iter().any(|c| c.0 == k) && lane_end_tree(plan, &mut r, dist, k) {
+                pieces[k] = Some(Centre::Tree);
+            }
+        }
+    }
 
     // The dense districts as closed blocks.
     perimeter(plan, &mut r, dist, spec, ground, rng);
@@ -321,6 +378,27 @@ pub fn build(plan: &mut Plan, dist: &Districts, spec: &Spec, ground: &dyn Ground
             plan.buildings.clear();
         }
         infill(plan, &mut r, dist, spec, ground, rng);
+    }
+
+    // What stands in each court, now the plots are cut and the landmarks
+    // named; and whether the building across its end is still there
+    // (`infill` can clear the footprint houses).
+    if spec.plan >= 2 {
+        for (k, piece) in pieces.into_iter().enumerate() {
+            let ct = plan.courts[k];
+            match piece {
+                Some(Centre::Tree) => plan.trees.push((ct.c, Tree::Park)),
+                Some(Centre::Structure(lm)) => {
+                    let turns = super::quarter_turns(-ct.dir);
+                    let size = if turns % 2 == 1 { Vec2::new(lm.size.y, lm.size.x) } else { lm.size };
+                    plan.sites.push(super::Site { id: lm.id, at: ct.c, turns, size });
+                }
+                None => {}
+            }
+        }
+        for (k, p) in closers {
+            plan.courts[k].closed = plan.buildings.iter().any(|b| b.poly[0] == p);
+        }
     }
 
     // A turning circle with no houses round it was a close nobody built.
@@ -558,7 +636,8 @@ fn frontage(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, way:
         }
         let bd = depth.min(rng.range(ls.depth.0, ls.depth.1));
         let (a0, a1) = (f0 + t * gap, f1 - t * gap);
-        if a0.distance(a1) < 4.5 {
+        // Plan 2 builds nothing under 5 m wide.
+        if a0.distance(a1) < if spec.plan >= 2 { THIN } else { 4.5 } {
             s += 1.0;
             continue;
         }
@@ -608,21 +687,25 @@ fn frontage(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, way:
                 let gw = 6.0;
                 let right = rng.f() < 0.5;
                 let (h0, h1, g0) = if right { (a0, a1 - t * gw, a1 - t * gw) } else { (a0 + t * gw, a1, a0) };
-                poly = vec![h0, h1, h1 + n * bd, h0 + n * bd];
                 let gq = vec![g0 + n * 1.2, g0 + t * gw + n * 1.2, g0 + t * gw + n * 7.6, g0 + n * 7.6];
-                let gf = g0 + t * (gw * 0.5) + n * 1.2;
-                plan.drives.push((gf - n * (o - way.half + 1.6), gf));
-                plan.buildings.push(Building {
-                    poly: gq,
-                    front: 0,
-                    kind: Kind::House,
-                    roof: Roof::Gable,
-                    floors: 1,
-                    style,
-                    seed: (rng.f() * 4e9) as u32,
-                    ridge: Some(n),
-                    tone: rng.f().to_bits(),
-                });
+                // The garage runs deeper than the house: on plan 2 it keeps
+                // off a court's widening, or there is none.
+                if !(spec.plan >= 2 && over_court(&plan.courts, &gq)) {
+                    poly = vec![h0, h1, h1 + n * bd, h0 + n * bd];
+                    let gf = g0 + t * (gw * 0.5) + n * 1.2;
+                    plan.drives.push((gf - n * (o - way.half + 1.6), gf));
+                    plan.buildings.push(Building {
+                        poly: gq,
+                        front: 0,
+                        kind: Kind::House,
+                        roof: Roof::Gable,
+                        floors: 1,
+                        style,
+                        seed: (rng.f() * 4e9) as u32,
+                        ridge: Some(n),
+                        tone: rng.f().to_bits(),
+                    });
+                }
             }
             // A tree on most front lawns.
             if rng.f() < 0.6 && setback > 4.5 {
@@ -754,7 +837,7 @@ pub fn town_wall(dist: &Districts, ways: &[Way], ground: &dyn Ground) -> Vec<Bou
 
 /// Square towers on the town wall: every 40 m or so, and one each side of
 /// every gap.
-fn towers(plan: &mut Plan, r: &mut Raster, dist: &Districts, rng: &mut Rng) {
+fn towers(plan: &mut Plan, r: &mut Raster, dist: &Districts, ground: &dyn Ground, rng: &mut Rng) {
     let walls: Vec<Vec<Vec2>> = plan.boundaries.iter().filter(|b| b.edge == Edge::TownWall).map(|b| b.pts.clone()).collect();
     for pts in walls {
         let len: f32 = pts.windows(2).map(|s| s[0].distance(s[1])).sum();
@@ -766,6 +849,11 @@ fn towers(plan: &mut Plan, r: &mut Raster, dist: &Districts, rng: &mut Rng) {
             let gate = k == 0 || k == n;
             let h = if gate { 4.4 } else { 2.9 };
             let quad = [p - t * h - nn * h, p + t * h - nn * h, p + t * h + nn * h, p - t * h + nn * h];
+            // On settled water no tower stands in a stream the wall crosses.
+            let n = (2.0 * h).ceil() as i32;
+            if ground.settled() && (0..=n).any(|a| (0..=n).any(|b| ground.wet(p + t * h * (2.0 * a as f32 / n as f32 - 1.0) + nn * h * (2.0 * b as f32 / n as f32 - 1.0)))) {
+                continue;
+            }
             if let Some(cells) = quad_cells(r, &quad) {
                 for &i in &cells {
                     r.used[i] = BUILT;
@@ -922,12 +1010,20 @@ fn perimeter(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, gro
         let style = dist.at(mid).map(|d| dist.style(d)).unwrap_or(Style::Village);
         let far = dist.far(mid);
         let ls = lot_style(style, way.rank, far);
+        // Plan 2 cuts plots wide enough that none, less its gaps, is
+        // under 5 m.
+        let width = if spec.plan >= 2 {
+            let lo = ls.width.0.max(THIN + spec.gaps + 0.5);
+            (lo, ls.width.1.max(lo + 1.0))
+        } else {
+            ls.width
+        };
         let mut sides: [Vec<f32>; 2] = [Vec::new(), Vec::new()];
         for side in sides.iter_mut() {
             let mut s = 0.0;
             side.push(s);
             while s < len {
-                s += rng.range(ls.width.0, ls.width.1);
+                s += rng.range(width.0, width.1);
                 side.push(s);
             }
         }
@@ -989,7 +1085,10 @@ fn perimeter(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, gro
     let mut corner: std::collections::HashSet<(u32, u32)> = std::collections::HashSet::new();
     for k in by_size {
         let Some(cells) = groups.get(&k) else { continue };
-        if cells.len() >= 28 {
+        // Plan 2 also joins a strip too narrow to build (one squeezed at an
+        // acute corner) to its neighbour.
+        let thin = spec.plan >= 2 && cells.len() >= 28 && min_width(&cell_hull(r, cells)) < THIN;
+        if cells.len() >= 28 && !thin {
             continue;
         }
         let mut count: HashMap<(u32, u32), usize> = HashMap::default();
@@ -1003,8 +1102,10 @@ fn perimeter(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, gro
             }
         }
         // Never into a neighbour already a full plot or more: a chain of
-        // joins would make one building of half a block.
-        let room = |g: &(u32, u32)| groups.get(g).map_or(0, |c| c.len()) + cells.len() <= 230;
+        // joins would make one building of half a block. A sliver may
+        // join a bigger one than a scrap may.
+        let most = if thin { 320 } else { 230 };
+        let room = |g: &(u32, u32)| groups.get(g).map_or(0, |c| c.len()) + cells.len() <= most;
         let best = count.into_iter().filter(|(g, _)| room(g)).max_by_key(|(g, n)| (*n, std::cmp::Reverse(*g)));
         let cells = groups.remove(&k).unwrap();
         match best {
@@ -1046,7 +1147,9 @@ fn perimeter(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, gro
         // And a hull of many corners is a blob or a drum from a curving
         // lane: square that off too.
         let round = poly.len() > 8;
-        if (fill < 0.82 && !spec.irregular) || fill < 0.72 || round {
+        // A hull that wraps round a court's widening reaches over it.
+        let on_court = |poly: &[Vec2]| spec.plan >= 2 && over_court(&plan.courts, poly);
+        if (fill < 0.82 && !spec.irregular) || fill < 0.72 || round || on_court(&poly) {
             // Square to the street: the cells' extent along and across it,
             // shrunk from whichever end is emptiest until it is nearly full.
             let mean = cells.iter().map(|&i| r.along[i]).sum::<f32>() / cells.len() as f32;
@@ -1093,6 +1196,10 @@ fn perimeter(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, gro
             }
         }
         if poly.len() < 3 || area(&poly) < 22.0 {
+            continue;
+        }
+        // A sliver that found no neighbour to join is left as yard.
+        if spec.plan >= 2 && (min_width(&poly) < THIN || on_court(&poly)) {
             continue;
         }
         if super::fall(ground, &poly) > ls.fall {
@@ -1195,7 +1302,7 @@ fn perimeter(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, gro
         let p0 = r.centre(cells[0]);
         let Some((style, _)) = dense_cell(dist, r, p0) else { continue };
         let poly = cell_hull(r, &cells);
-        if poly.len() < 3 || area(&poly) < 18.0 || (cells.len() as f32) < area(&poly) * 0.75 {
+        if poly.len() < 3 || area(&poly) < 18.0 || (cells.len() as f32) < area(&poly) * 0.75 || (spec.plan >= 2 && (min_width(&poly) < THIN || over_court(&plan.courts, &poly))) {
             continue;
         }
         for &i in &cells {
@@ -1644,5 +1751,393 @@ fn infill(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, ground
     }
     if added < spec.features.infill {
         plan.notes_quiet.push(format!("infill: {added} of {} houses found room", spec.features.infill));
+    }
+}
+
+// ---------------------------------------------------------------------
+// Plan 2: courts and sharp corners
+
+/// The radius of the unpaved bed a court's tree stands in, metres (2 m
+/// across), and the least it may be (1.5 m across).
+const BED: f32 = 1.0;
+const BED_LEAST: f32 = 0.75;
+/// The least radius of a court's widening: 7 m across.
+const COURT_LEAST: f32 = 3.5;
+
+/// Does an outline reach over any court's widening?
+fn over_court(courts: &[super::tidy::Court], poly: &[Vec2]) -> bool {
+    let n = poly.len();
+    courts.iter().filter(|c| c.r > 0.0).any(|c| {
+        super::extent::in_poly(poly, c.c) || (0..n).any(|k| seg_foot(poly[k], poly[(k + 1) % n], c.c).0 < c.r + 0.3)
+    })
+}
+
+/// The drawn way with an end at `p`.
+fn way_ending_at(plan: &Plan, p: Vec2) -> Option<usize> {
+    plan.ways.iter().position(|w| w.drawn && w.pts.len() >= 2 && (w.pts[0].distance(p) < 0.5 || w.pts[w.pts.len() - 1].distance(p) < 0.5))
+}
+
+/// A vector turned by `a` radians.
+fn turned(v: Vec2, a: f32) -> Vec2 {
+    let (s, c) = a.sin_cos();
+    Vec2::new(v.x * c - v.y * s, v.x * s + v.y * c)
+}
+
+/// Lay out each court's widening at the end of its lane: about 14 m
+/// across in a suburb (a turning circle), 9 to 11 m elsewhere (a yard),
+/// shrunk until it keeps off water, other streets, squares, the town wall
+/// and steep ground, and left out under 7 m. Its ground is kept like a
+/// street's. What stands in its middle is chosen here and placed once the
+/// plots are cut; one per court, None where nothing fits.
+fn widen_courts(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, ground: &dyn Ground) -> Vec<Option<Centre>> {
+    let list: Vec<Centre> = if spec.features.court.is_empty() { vec![Centre::Tree] } else { spec.features.court.clone() };
+    let mut out = Vec::with_capacity(plan.courts.len());
+    for k in 0..plan.courts.len() {
+        let (at, dir) = (plan.courts[k].at, plan.courts[k].dir);
+        let own = way_ending_at(plan, at);
+        let (style, half) = match own {
+            Some(i) => (plan.ways[i].style, plan.ways[i].half + plan.ways[i].walk),
+            None => (dist.at(at).map_or(Style::Village, |d| dist.style(d)), 2.0),
+        };
+        let h = hash32((at.x as i32 as u32).wrapping_mul(73) ^ (at.y as i32 as u32).wrapping_mul(9301) ^ spec.seed);
+        let suburb = style == Style::Suburb;
+        let mut rad = if suburb { 7.0 } else { 4.5 + unit(h) };
+        let mut found = None;
+        let mut why = "";
+        while rad >= COURT_LEAST - 1e-3 {
+            // The lane runs a little way in, and stops short of a tree's
+            // bed in the middle.
+            let d0 = (BED + half + 0.5).min(rad - 0.3);
+            let c = at + dir * d0;
+            match widening_fits(plan, r, dist, ground, own, c, rad) {
+                Ok(()) => {
+                    found = Some((c, d0));
+                    break;
+                }
+                Err(e) => why = e,
+            }
+            rad -= 0.5;
+        }
+        let Some((c, d0)) = found else {
+            plan.notes_quiet.push(format!("no widening for the court at {:.0},{:.0} ({why})", at.x, at.y));
+            out.push(None);
+            continue;
+        };
+        // Every cell whose middle is within a metre of it, so no plot's
+        // hull of cells reaches over its edge.
+        let m = (rad + 2.0).ceil() as i32;
+        for dz in -m..=m {
+            for dx in -m..=m {
+                let q = (c + Vec2::new(dx as f32, dz as f32)).floor() + Vec2::splat(0.5);
+                if q.distance(c) <= rad + 1.0 {
+                    if let Some(i) = r.idx(q) {
+                        if r.used[i] != WET && r.used[i] != TAKEN {
+                            r.used[i] = STREET;
+                        }
+                    }
+                }
+            }
+        }
+        // A tree needs its bed clear of the lane's end; a structure needs
+        // room to walk round it on every side.
+        let bed = (d0 - half - 0.5).min(BED);
+        let fits = |p: &Centre| match p {
+            Centre::Tree => bed >= BED_LEAST,
+            Centre::Structure(lm) => lm.size.max_element() <= 2.0 * rad - 4.0,
+        };
+        // A suburb's turning circle is a planted island where the list
+        // allows; elsewhere the pick is by place, so it is stable.
+        let start = match list.iter().position(|p| matches!(p, Centre::Tree)) {
+            Some(t) if suburb => t,
+            _ => hash32(h ^ 0x5bd1) as usize % list.len(),
+        };
+        let piece = (0..list.len()).map(|j| &list[(start + j) % list.len()]).find(|p| fits(p)).cloned().or_else(|| (bed >= BED_LEAST).then_some(Centre::Tree));
+        let ct = &mut plan.courts[k];
+        ct.c = c;
+        ct.r = rad;
+        ct.bed = if matches!(piece, Some(Centre::Tree)) { bed } else { 0.0 };
+        ct.piece = piece.is_some();
+        out.push(piece);
+    }
+    out
+}
+
+/// Is the ground within `rad` of `c` (and a metre more) free for a
+/// court's widening: in the town, dry, not held by anything but the
+/// court's own lane or a square, and falling no more than 2 m across? If
+/// not, why.
+fn widening_fits(plan: &Plan, r: &Raster, dist: &Districts, ground: &dyn Ground, own: Option<usize>, c: Vec2, rad: f32) -> Result<(), &'static str> {
+    let reach = rad + 1.0;
+    let n = reach.ceil() as i32 + 1;
+    let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+    for dz in -n..=n {
+        for dx in -n..=n {
+            let q = (c + Vec2::new(dx as f32, dz as f32)).floor() + Vec2::splat(0.5);
+            if q.distance(c) > reach {
+                continue;
+            }
+            let Some(i) = r.idx(q) else { return Err("off the edge") };
+            match r.used[i] {
+                FREE | PATH => {}
+                STREET => {
+                    let mine = own.is_some_and(|k| {
+                        let w = &plan.ways[k];
+                        w.pts.windows(2).any(|s| seg_foot(s[0], s[1], q).0 <= w.half + w.walk + 1.0)
+                    });
+                    if !mine {
+                        return Err("another street");
+                    }
+                }
+                WET => return Err("water"),
+                TAKEN => return Err("taken"),
+                // A square's edge it may overlap (both are paved), but not
+                // a park or the strip along the town wall.
+                OPEN => {
+                    if plan.parks.iter().any(|&(p, pr)| q.distance(p) <= pr + 1.0) {
+                        return Err("a park");
+                    }
+                    if plan.boundaries.iter().any(|b| b.edge == Edge::TownWall && b.pts.iter().any(|&p| p.distance(q) < 4.5)) {
+                        return Err("the town wall");
+                    }
+                }
+                _ => return Err("built"),
+            }
+            if dist.at(q).is_none() {
+                return Err("outside the town");
+            }
+            let hq = ground.height(q);
+            lo = lo.min(hq);
+            hi = hi.max(hq);
+        }
+    }
+    if hi - lo > 2.0 {
+        return Err("steep");
+    }
+    Ok(())
+}
+
+/// Where a court has no widening and no building across its end, a tree
+/// stands just past the lane's end, if the ground there is free.
+fn lane_end_tree(plan: &mut Plan, r: &mut Raster, dist: &Districts, k: usize) -> bool {
+    let ct = plan.courts[k];
+    let half = way_ending_at(plan, ct.at).map_or(2.0, |i| plan.ways[i].half + plan.ways[i].walk);
+    let p = ct.at + ct.dir * (half + 1.6);
+    let mut cells = Vec::new();
+    for dz in -2..=2 {
+        for dx in -2..=2 {
+            let q = (p + Vec2::new(dx as f32, dz as f32)).floor() + Vec2::splat(0.5);
+            if q.distance(p) > BED + 0.3 {
+                continue;
+            }
+            match r.idx(q) {
+                Some(i) if r.used[i] == FREE && dist.at(q).is_some() => cells.push(i),
+                _ => return false,
+            }
+        }
+    }
+    for i in cells {
+        r.used[i] = OPEN;
+    }
+    let ct = &mut plan.courts[k];
+    ct.c = p;
+    ct.bed = BED;
+    ct.piece = true;
+    true
+}
+
+/// A building across the end of each court, its front facing back down the
+/// lane so the view along it ends on a front, and more round the widening
+/// facing its middle where there is room. Each closing building's court
+/// and first corner.
+fn court_plots(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, ground: &dyn Ground, rng: &mut Rng) -> Vec<(usize, Vec2)> {
+    let mut out = Vec::new();
+    // A town of library structures only draws no footprints.
+    if !spec.features.footprints {
+        return out;
+    }
+    let mid = |a: (f32, f32)| (a.0 + a.1) * 0.5;
+    for k in 0..plan.courts.len() {
+        let ct = plan.courts[k];
+        let half = way_ending_at(plan, ct.at).map_or(2.0, |i| plan.ways[i].half + plan.ways[i].walk);
+        let (c, rho) = if ct.r > 0.0 { (ct.c, ct.r + 0.5) } else { (ct.at, half + 0.5) };
+        let Some(d) = dist.at(c) else { continue };
+        let style = dist.style(d);
+        let far = dist.far(c);
+        let ls = lot_style(style, rank::LANE, far);
+        // A house in its garden, set back with a gap each side, or a
+        // terrace front a little wider than its neighbours.
+        let (w, depth, setback, gap) = if matches!(style, Style::Suburb | Style::Village | Style::Ribbon) {
+            ((mid(ls.width) - 2.0 * mid(ls.side)).max(THIN + 1.0), mid(ls.depth), mid(ls.setback) + 0.4, 2.0 * mid(ls.side).max(1.0))
+        } else {
+            (ls.width.1 + 1.0, mid(ls.depth), 0.4, 0.3)
+        };
+        let plot = Plot { style, far, depth, c };
+        // Across the end: narrower, further back or turned a little if it
+        // won't go square on.
+        let mut end: Option<(f32, f32)> = None;
+        'end: for scale in [1.0f32, 0.85, 0.7] {
+            let ww = (w * scale).max(THIN + 0.5);
+            for extra in [0.0f32, 1.5] {
+                let front = rho + setback + extra;
+                for turn in [0.0f32, 12.0, -12.0] {
+                    let turn = turn.to_radians();
+                    if let Some(p) = ring_plot(plan, r, dist, spec, ground, rng, &plot, turned(ct.dir, turn), front, ww) {
+                        out.push((k, p));
+                        end = Some((turn, (ww * 0.5 / front).atan()));
+                        break 'end;
+                    }
+                }
+            }
+        }
+        if ct.r <= 0.0 {
+            continue;
+        }
+        // Round the widening each side, to where the lane comes in.
+        let front = rho + setback;
+        let phi = (w * 0.5 / front).atan();
+        let step = (gap / front).atan();
+        for side in [1.0f32, -1.0] {
+            let mut a = end.map_or(0.0, |(turn, half)| half + side * turn) + step + phi;
+            while a < 140f32.to_radians() {
+                if ring_plot(plan, r, dist, spec, ground, rng, &plot, turned(ct.dir, side * a), front, w).is_some() {
+                    a += 2.0 * phi + step;
+                } else {
+                    a += 10f32.to_radians();
+                }
+            }
+        }
+    }
+    out
+}
+
+/// What the plots round one court share.
+struct Plot {
+    style: Style,
+    far: f32,
+    depth: f32,
+    /// The middle they face.
+    c: Vec2,
+}
+
+/// A building `w` m wide and the plot's depth deep, its front `front` m
+/// out from the court's middle along `u` and facing it, if the ground is
+/// free, in the town and not too steep. Its first corner when built.
+#[allow(clippy::too_many_arguments)]
+fn ring_plot(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, ground: &dyn Ground, rng: &mut Rng, plot: &Plot, u: Vec2, front: f32, w: f32) -> Option<Vec2> {
+    let ls = lot_style(plot.style, rank::LANE, plot.far);
+    let t = Vec2::new(-u.y, u.x);
+    let f = plot.c + u * front;
+    let quad = [f - t * (w * 0.5), f + t * (w * 0.5), f + t * (w * 0.5) + u * plot.depth, f - t * (w * 0.5) + u * plot.depth];
+    if quad.iter().any(|&q| dist.at(q).is_none() || ground.wet(q)) {
+        return None;
+    }
+    let cells = quad_cells(r, &quad)?;
+    if cells.is_empty() || cells.iter().any(|&i| r.used[i] != FREE) || super::fall(ground, &quad) > ls.fall {
+        return None;
+    }
+    for &i in &cells {
+        r.used[i] = BUILT;
+    }
+    let detached = matches!(plot.style, Style::Suburb | Style::Village | Style::Ribbon);
+    let floors = if !detached && spec.radius < 200.0 { 2 } else { ls.floors.0 + (rng.f() * (ls.floors.1 - ls.floors.0 + 1) as f32) as u8 };
+    plan.buildings.push(Building {
+        poly: quad.to_vec(),
+        front: 0,
+        kind: if detached { Kind::House } else { Kind::Row },
+        roof: roof_for(plot.style, plot.far, rng),
+        floors: floors.min(ls.floors.1.max(2)),
+        style: plot.style,
+        seed: (rng.f() * 4e9) as u32,
+        // A terrace's ridge runs along its front.
+        ridge: (!detached).then_some(t),
+        tone: rng.f().to_bits(),
+    });
+    plan.stats.built += 1;
+    Some(quad[0])
+}
+
+/// Where two streets meet at under 50 degrees, the ground in the point
+/// between them is left unbuilt until it is 6 m wide, so nothing built
+/// there is a sliver. The small ones (under 60 m2) go on `plan.wedges`, for
+/// the event to pave as a little place.
+fn wedges(plan: &mut Plan, r: &mut Raster) {
+    const WIDE: f32 = 6.0;
+    const SMALL: usize = 60;
+    const REACH: f32 = 40.0;
+    // Where the drawn ways end, with the way each leaves over its first 7 m.
+    let mut nodes: Vec<(Vec2, Vec<(Vec2, usize)>)> = Vec::new();
+    for (wi, w) in plan.ways.iter().enumerate() {
+        if !w.drawn || w.pts.len() < 2 {
+            continue;
+        }
+        let len: f32 = w.pts.windows(2).map(|s| s[0].distance(s[1])).sum();
+        for fwd in [true, false] {
+            let pts: Vec<Vec2> = if fwd { w.pts.clone() } else { w.pts.iter().rev().copied().collect() };
+            let p = pts[0];
+            let dir = (point_at(&pts, len.min(7.0)).0 - p).normalize_or_zero();
+            if dir == Vec2::ZERO {
+                continue;
+            }
+            match nodes.iter_mut().find(|(q, _)| q.distance(p) < 0.75) {
+                Some((_, arms)) => arms.push((dir, wi)),
+                None => nodes.push((p, vec![(dir, wi)])),
+            }
+        }
+    }
+    let bearing = |d: Vec2| d.y.atan2(d.x);
+    for (p, mut arms) in nodes {
+        if arms.len() < 3 {
+            continue;
+        }
+        arms.sort_by(|a, b| bearing(a.0).total_cmp(&bearing(b.0)).then(a.1.cmp(&b.1)));
+        let n = arms.len();
+        for i in 0..n {
+            let ((da, wa), (db, wb)) = (arms[i], arms[(i + 1) % n]);
+            let a0 = bearing(da);
+            let gap = (bearing(db) - a0).rem_euclid(std::f32::consts::TAU);
+            if gap >= 50f32.to_radians() || gap < 1e-3 {
+                continue;
+            }
+            // Each street's pieces near the point, and its kerb.
+            let near = |wi: usize| -> (Vec<(Vec2, Vec2)>, f32) {
+                let w = &plan.ways[wi];
+                let segs = w.pts.windows(2).filter(|s| s[0].min(s[1]).cmplt(p + Vec2::splat(REACH + 5.0)).all() && s[0].max(s[1]).cmpgt(p - Vec2::splat(REACH + 5.0)).all()).map(|s| (s[0], s[1])).collect();
+                (segs, w.half + w.walk)
+            };
+            let (sa, ea) = near(wa);
+            let (sb, eb) = near(wb);
+            let off = |segs: &[(Vec2, Vec2)], e: f32, q: Vec2| segs.iter().map(|&(a, b)| seg_foot(a, b, q).0).fold(f32::MAX, f32::min) - e;
+            let mut cells = Vec::new();
+            let m = REACH as i32;
+            for dz in -m..=m {
+                for dx in -m..=m {
+                    let q = (p + Vec2::new(dx as f32, dz as f32)).floor() + Vec2::splat(0.5);
+                    let v = q - p;
+                    if v.length() > REACH || v.length() < 0.5 {
+                        continue;
+                    }
+                    let a = (bearing(v) - a0).rem_euclid(std::f32::consts::TAU);
+                    if a >= gap {
+                        continue;
+                    }
+                    let Some(i) = r.idx(q) else { continue };
+                    if r.used[i] != FREE {
+                        continue;
+                    }
+                    let (ka, kb) = (off(&sa, ea, q), off(&sb, eb, q));
+                    if ka > 0.0 && kb > 0.0 && ka + kb < WIDE {
+                        cells.push(i);
+                    }
+                }
+            }
+            cells.sort_unstable();
+            cells.dedup();
+            for &i in &cells {
+                r.used[i] = OPEN;
+            }
+            if !cells.is_empty() && cells.len() < SMALL {
+                plan.wedges.push(cell_hull(r, &cells));
+            }
+        }
     }
 }

@@ -1,0 +1,10 @@
+{
+  "name": "race_sky_clear",
+  "version": 1,
+  "introduced_by": "opal_cup",
+  "notes": "The cup's sky clearing as the field starts a lap: cloud breaking, fog lifting, the sun out.",
+  "color": [255, 215, 110],
+  "say": {"lane": "banner", "size": 3.0, "hold_s": 2.4, "priority": 4, "style": "race_gold"},
+  "tint": {"alpha": 0.15, "secs": 1.0},
+  "sound": {"chime": "up", "gain": 0.5}
+}

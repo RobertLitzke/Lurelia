@@ -29,7 +29,7 @@ pub struct Fell {
     #[serde(default)]
     scour: f32,
     #[serde(default)]
-    rock: Option<String>,
+    rock: Option<crate::library::MatName>,
     #[serde(default)]
     tors: f32,
     #[serde(default = "default_tor_height")]
@@ -37,7 +37,7 @@ pub struct Fell {
     #[serde(default)]
     polygons: f32,
     #[serde(default)]
-    gravel: Option<String>,
+    gravel: Option<crate::library::MatName>,
     #[serde(default)]
     drifts: f32,
 }
@@ -52,10 +52,10 @@ const TOR_CELL: f32 = 22.0;
 const POLY_CELL: f32 = 8.0;
 
 impl Process for Fell {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let centre = self.at.as_ref().map(|p| cx.pos(p));
-        let rock = self.rock.as_ref().map(|m| cx.mat(m));
-        let gravel = self.gravel.as_ref().map(|m| cx.mat(m));
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let centre = self.at.as_ref().map(|p| cx.pos(p)).transpose()?;
+        let rock = self.rock.as_ref().map(|m| cx.mat(m)).transpose()?;
+        let gravel = self.gravel.as_ref().map(|m| cx.mat(m)).transpose()?;
         let (seed, cause) = (cx.seed, cx.cause);
         let b = self.wind.to_radians();
         let wind = Vec2::new(b.sin(), -b.cos());
@@ -147,7 +147,7 @@ impl Process for Fell {
                 }
             }
         }
-        format!("fell: {bare} m2 scoured bare, {tor_cells} m2 of tors, {cracks} m2 of frost cracks, {ridged} m2 of sastrugi")
+        Ok(format!("fell: {bare} m2 scoured bare, {tor_cells} m2 of tors, {cracks} m2 of frost cracks, {ridged} m2 of sastrugi"))
     }
 }
 

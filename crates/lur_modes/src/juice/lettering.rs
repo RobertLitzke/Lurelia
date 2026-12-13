@@ -5,6 +5,7 @@
 //!
 //! With juice off none of this is used: needed lines are plain text.
 
+use crate::util::mix3;
 use lur_ui::font::Face;
 use lur_ui::hud::{Fancy, Hud, Letter, Type};
 use std::f32::consts::TAU;
@@ -24,10 +25,6 @@ const STEPS: usize = 4;
 fn linear(c: [u8; 3]) -> [f32; 3] {
     let [r, g, b, _] = lur_ui::font::hex((c[0] as u32) << 16 | (c[1] as u32) << 8 | c[2] as u32, 1.0);
     [r, g, b]
-}
-
-fn mix(a: [f32; 3], b: [f32; 3], k: f32) -> [f32; 3] {
-    std::array::from_fn(|i| a[i] + (b[i] - a[i]) * k)
 }
 
 /// A bright colour `h` of the way round the rainbow.
@@ -106,7 +103,7 @@ impl Words for Lettering {
             // pale: deepened here, with the top lit.
             Some(c) => {
                 let deep = c.map(|v| v.max(0.0).powf(1.8));
-                (mix(deep, [1.0; 3], 0.5), deep)
+                (mix3(deep, [1.0; 3], 0.5), deep)
             }
             None => (linear(self.fill[0]), linear(self.fill[1])),
         };
@@ -124,7 +121,7 @@ impl Words for Lettering {
             let shadow = linear(self.shadow);
             for k in (1..=STEPS).rev() {
                 let u = k as f32 / STEPS as f32;
-                let c = mix(shadow, [0.0; 3], 0.45 * u);
+                let c = mix3(shadow, [0.0; 3], 0.45 * u);
                 hud.fancy(fancy(width), x, baseline, text, |i| {
                     let p = pose(i);
                     let (a, b) = solid(c, alpha * p.alpha);
@@ -144,15 +141,15 @@ impl Words for Lettering {
             let (mut hi, mut lo) = (top, bottom);
             if self.rainbow {
                 lo = hue(i as f32 * 0.07 - when.age.min(99.0) * 0.35);
-                hi = mix(lo, [1.0; 3], 0.55);
+                hi = mix3(lo, [1.0; 3], 0.55);
             }
             if self.shine_s > 0.0 && when.motion > 0.0 {
                 // Across the line in under half its time, then a rest.
                 let band = (when.age / self.shine_s).fract() * 2.6 * 1.3 - 0.15;
                 let off = (i as f32 + 0.5) / n as f32 - band;
                 let lit = (-off * off * 90.0).exp() * 0.85 * when.motion;
-                hi = mix(hi, [1.0; 3], lit);
-                lo = mix(lo, [1.0; 3], lit);
+                hi = mix3(hi, [1.0; 3], lit);
+                lo = mix3(lo, [1.0; 3], lit);
             }
             let a = alpha * p.alpha;
             Letter { top: [hi[0], hi[1], hi[2], a], bottom: [lo[0], lo[1], lo[2], a], ..p }

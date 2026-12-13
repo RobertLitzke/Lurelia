@@ -1,3 +1,4 @@
+use crate::world::fields::Water;
 use crate::util::FxHashMap as HashMap;
 use crate::world::chronicle::geom::{each_near, stamp_path};
 use crate::world::chronicle::{EventCtx, Process};
@@ -18,26 +19,23 @@ pub struct Settlement {
     buildings: Vec<String>,
     #[serde(default)]
     extras: Vec<Extra>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::library::record_mats")]
     slots: HashMap<String, String>,
     /// Material for paths from each house to the centre.
     #[serde(default)]
-    path: Option<String>,
+    path: Option<crate::library::MatName>,
 }
 
 #[derive(Deserialize, Debug)]
 pub struct Extra {
     pub structure: String,
-    #[serde(default = "one")]
+    #[serde(default = "crate::defaults::one_u")]
     pub count: u32,
     /// centre, river, edge.
     #[serde(default = "centre")]
     pub near: String,
 }
 
-fn one() -> u32 {
-    1
-}
 fn centre() -> String {
     "centre".into()
 }
@@ -48,11 +46,11 @@ fn centre() -> String {
 pub struct Settlements(pub HashMap<String, Vec<usize>>);
 
 impl Process for Settlement {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let Settlement { name, at, radius, houses, buildings, extras, slots, path } = self;
         let (seed, cause) = (cx.seed, cx.cause);
-        let c = cx.pos(at);
-        let path_m = path.as_ref().map(|p| cx.mat(p));
+        let c = cx.pos(at)?;
+        let path_m = path.as_ref().map(|p| cx.mat(p)).transpose()?;
         let mut members = Vec::new();
         let mut sites: Vec<Vec2> = Vec::new();
         let defs: Vec<usize> = buildings
@@ -103,7 +101,7 @@ impl Process for Settlement {
                         // The dry bank nearest the centre beside flowing water.
                         let mut best: Option<(f32, Vec2)> = None;
                         each_near(&mut cx.f, c, radius * 1.5, |f: &mut Fields, i, d, p| {
-                            if f.water[i] == 1 {
+                            if f.open_water(i) {
                                 for off in [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y] {
                                     let q = p + off * 9.0;
                                     if site_ok(f, q, 5.0) && sites.iter().all(|s| s.distance(q) > 12.0) && best.is_none_or(|b| d < b.0) {
@@ -137,7 +135,7 @@ impl Process for Settlement {
         let count = members.len();
         cx.state.get::<Settlements>().0.insert(name.clone(), members);
         cx.pois.push(Poi { name: name.clone(), pos: c, cause });
-        format!("{name}: {count} buildings within {radius} m of {:.0},{:.0}", c.x, c.y)
+        Ok(format!("{name}: {count} buildings within {radius} m of {:.0},{:.0}", c.x, c.y))
     }
 }
 
@@ -151,7 +149,7 @@ fn site_ok(f: &Fields, p: Vec2, half: f32) -> bool {
     for dz in [-half, 0.0, half] {
         for dx in [-half, 0.0, half] {
             let i = f.idx(p.x + dx, p.y + dz);
-            if f.water[i] != 0 || f.occupied[i] {
+            if f.water[i] != Water::None || f.occupied[i] {
                 return false;
             }
             lo = lo.min(f.h[i]);
@@ -160,3 +158,5 @@ fn site_ok(f: &Fields, p: Vec2, half: f32) -> bool {
     }
     lo > f.sea + 1.2 && hi - lo < half * 0.45
 }
+
+impl crate::world::chronicle::EventState for Settlements {}

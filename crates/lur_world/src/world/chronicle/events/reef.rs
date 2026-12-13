@@ -40,7 +40,7 @@ pub struct Reef {
     taper: f32,
     /// Surface material on the crack floors (a sandy wash).
     #[serde(default)]
-    floor: Option<String>,
+    floor: Option<crate::library::MatName>,
     #[serde(default)]
     poi: Option<String>,
 }
@@ -65,10 +65,10 @@ fn default_taper() -> f32 {
 }
 
 impl Process for Reef {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let (seed, cause) = (cx.seed, cx.cause);
-        let (a, b) = (cx.pos(&self.from), cx.pos(&self.to));
-        let floor_m = self.floor.as_ref().map(|m| cx.mat(m));
+        let (a, b) = (cx.pos(&self.from)?, cx.pos(&self.to)?);
+        let floor_m = self.floor.as_ref().map(|m| cx.mat(m)).transpose()?;
         let f = &mut cx.f;
         let len = a.distance(b).max(1.0);
         let d = (b - a) / len;
@@ -162,6 +162,6 @@ impl Process for Reef {
         if let Some(name) = &self.poi {
             cx.pois.push(Poi { name: name.clone(), pos: mid, cause });
         }
-        format!("reef {len:.0} m long, crest up to {crest_top:.0} m, {} cracks ({cut} m2), {cells} m2 raised", self.cracks)
+        Ok(format!("reef {len:.0} m long, crest up to {crest_top:.0} m, {} cracks ({cut} m2), {cells} m2 raised", self.cracks))
     }
 }

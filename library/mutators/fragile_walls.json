@@ -1,0 +1,9 @@
+{
+  "name": "fragile_walls",
+  "version": 1,
+  "introduced_by": "mutators",
+  "title": "FRAGILE WALLS",
+  "notes": "Every blast cuts four times the crater it would. What is unbreakable stays so.",
+  "help": "Blasts dig four times as deep: cover does not last.",
+  "rules": {"weapon_tune": {"*": {"fire": {"splash": {"crater": {"times": 4}}}, "alt": {"splash": {"crater": {"times": 4}}}}}}
+}

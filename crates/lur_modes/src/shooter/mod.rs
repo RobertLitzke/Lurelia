@@ -1,27 +1,45 @@
-//! The rules of a shooter: health, dying, coming back, who killed whom.
+//! The shooter's arena: health, dying, coming back, who killed whom.
 //! One `modes::Activity`, started by `Game` on any world whose `world.json`
 //! carries a `"shooter"` block.
+//!
+//! `Shooter` is two parts. The `Arena` here runs what every match shares:
+//! the fighters and bots, the guns, the pads, the dead, the seats, the
+//! cameras and the HUD. The `Rules` (`rules.rs`) say which game it is, and
+//! the arena calls them wherever the games differ: deathmatch (`rules.rs`),
+//! team deathmatch (`teams.rs`), capture the flag (`ctf.rs`) and the zombie
+//! round (`zombies.rs`). Nothing in this file asks which of them is playing.
 //!
 //! Everything about the guns themselves is `combat/`, which this calls and
 //! never reaches inside; everything about what a bot decides is `brain/`,
 //! likewise; where a gun sits in the player's hands is `hold.rs` and the HUD
 //! is `hud.rs`. A different kind of shooter -- one life, no respawn, a rifle
-//! and a long valley -- is a second set of rules written here against the
-//! same parts (docs/SHOOTER.md, docs/BOTS.md).
+//! and a long valley -- is one more type with the `Rules` trait, in a file
+//! of its own (docs/SHOOTER.md, docs/BOTS.md).
 //!
 //! The player is fighter 0 and the bots are 1.., in one list. Nothing below
 //! this file knows which one is the human, so the match would run with no
 //! player in it at all.
 
 pub mod corpse;
+pub mod ctf;
 mod feats;
 pub mod flag;
+mod killcam;
 pub mod gibs;
 pub(crate) mod hold;
 mod hud;
+pub mod juggernaut;
+pub mod mutators;
+pub mod relic;
+pub mod rivals;
+pub mod rules;
 mod seats;
 pub mod series;
+mod sheet;
 mod show;
+mod start;
+mod tape;
+pub use start::{start, Entry, NoStart};
 pub mod pickup;
 pub mod round;
 pub mod teams;
@@ -36,7 +54,7 @@ use crate::modes::Actions;
 use crate::world::clock::STEP;
 use crate::library::Library;
 use crate::models::{Instance, Model};
-use crate::modes::{Activity, ActivityCtx, ModeId};
+use crate::modes::{Activity, ActivityCtx, Binding, Controls, Input, ModeId};
 use crate::player::{MoveInput, Player};
 use lur_ui::hud::Hud;
 use crate::world::fields::{ShooterDef, SpawnPoint};
@@ -44,12 +62,14 @@ use crate::world::noise::Rng;
 use crate::world::store::Store;
 use glam::{Quat, Vec3};
 use hold::Hold;
+use rules::Rules;
 
 /// How much narrower each wheel step makes the view down a sight, and how
 /// many steps there are: the sniper rifle's 0.3 goes down to about 0.07.
 const SIGHT_STEP: f32 = 0.7;
-/// How much of a hit's flash a zombie shows: it bleeds instead (`Cue::Flesh`).
-const ZOMBIE_FLASH: f32 = 0.25;
+/// How much of a hit's flash a fighter that bleeds shows: the blood says it
+/// instead (`Cue::Flesh`).
+const BLEED_FLASH: f32 = 0.25;
 const SIGHT_STEPS: u8 = 4;
 /// How fast the view settles back after recoil, degrees a second.
 /// Damage a corpse takes for each piece shot off it: about a fifth of a
@@ -60,9 +80,6 @@ const CHIP_REACH: f32 = 0.4;
 /// What a round that chips a piece off puts into it, as a blast's `fling`
 /// (`gibs::burst` gives a chunk about a quarter of this).
 const CHIP_FLING: f32 = 16.0;
-/// How long the dead lie about, in respawn waits: they are cleared away
-/// this long after going down, whether or not the bot is back.
-const CORPSE_LIFE: f32 = 2.0;
 const RECOVER: f32 = 34.0;
 /// The most recoil may hold the view up, degrees.
 const CLIMB_MAX: f32 = 14.0;
@@ -110,8 +127,35 @@ const SHOT_REACH_M: f32 = 40.0;
 /// now: a little over the interval a bot looks at (`senses::LOOK_EVERY`).
 const SEEN_FRESH_S: f32 = 0.35;
 
+/// A match: the arena, and the rules it is being played by. This is the
+/// `Activity` the app holds. It reads as the arena (`Deref`), so `sh.me`,
+/// `sh.bots` and the arena's own methods are reached through it; what the
+/// rules own is asked for by name (`Shooter::ctf`, `Shooter::zombie_round`).
 pub struct Shooter {
-    rules: ShooterDef,
+    arena: Arena,
+    rules: Box<dyn Rules>,
+}
+
+impl std::ops::Deref for Shooter {
+    type Target = Arena;
+    fn deref(&self) -> &Arena {
+        &self.arena
+    }
+}
+
+impl std::ops::DerefMut for Shooter {
+    fn deref_mut(&mut self) -> &mut Arena {
+        &mut self.arena
+    }
+}
+
+/// What every ruleset shares: the fighters and the bots, the guns, the pads,
+/// the dead, the other seats, the cameras, the scoreboard and the HUD's own
+/// parts. It knows nothing of which game is being played; where that
+/// matters it is handed the rules (rules.rs) and asks.
+pub struct Arena {
+    /// The map's `"shooter"` block as this match plays it.
+    pub(crate) def: ShooterDef,
     pub combat: Combat,
     /// Where bots may walk (brain/nav.rs). Built from the world rather
     /// than at load: see `settle_nav`.
@@ -215,24 +259,9 @@ pub struct Shooter {
     /// that spotted it stopped exploring and fought it for the rest of the
     /// round, on the deck floor, which is where the spawn is.
     bench: bool,
-    /// What each bot's side has asked of it, bot order (`brain::team`).
-    /// All None in a deathmatch.
-    orders: Vec<Option<brain::Order>>,
-    /// Capture the flag (flag.rs): both flags, and what they did this step,
-    /// which the team brain and the alerts read.
-    pub(crate) flags: flag::Flags,
-    pub(crate) flag_news: Vec<flag::Event>,
-    /// Every flag event of the match, for the headless report.
-    pub flag_log: Vec<(f32, flag::Event)>,
-    /// Each side's planner (`brain::team`), which fills `orders`.
-    pub(crate) team_brains: [brain::team::TeamBrain; 2],
-    /// Role changes under test, per side (`brain::Order::tweaks`).
-    tweaks: [u32; 2],
-    /// When each fighter last died (0 the player, then the bots), for the
-    /// team brain's count of enemies just killed.
-    died_at: Vec<f32>,
-    /// The zombie round (zombies.rs), when this match is one.
-    pub zed: Option<Box<zombies::Run>>,
+    /// What the rules have asked of each bot this step, bot order
+    /// (`Rules::plan`). All None in a deathmatch.
+    pub(crate) orders: Vec<Option<brain::Order>>,
     /// The terrain class the player last stood on, where the game paces by
     /// terrain (`pace_over_ground`); for the headless report.
     pub(crate) me_ground: &'static str,
@@ -249,6 +278,42 @@ pub struct Shooter {
     /// (seats.rs), and how the first seat's body looks to them.
     pub(crate) guests: Vec<seats::Guest>,
     me_body: Option<seats::Body>,
+    /// Each bot's skill, bot order, for the record against it.
+    skills: Vec<String>,
+    /// The player's record against the bots (rivals.rs), once the save
+    /// folder is known; None where it is not kept.
+    book: Option<Book>,
+    /// Whether this run keeps the record at all: a headless run with the
+    /// default save folder does not, so tests never touch the real one.
+    pub keep_records: bool,
+    /// The last few seconds, for the kill camera (tape.rs, killcam.rs).
+    tape: crate::replay::Ring<tape::Sample>,
+    killcam: Option<killcam::KillCam>,
+    /// The KILL CAMERA setting, handed down by the game each frame.
+    pub kill_camera: bool,
+    /// The stats sheet is up (sheet.rs): Tab during a match, and the final
+    /// board's second page after it.
+    pub(crate) sheet: bool,
+    /// Asked for from the pause menu: start the match again next step.
+    restart_asked: bool,
+    /// The final board has had its extras and head-to-head put on it.
+    dressed: bool,
+    /// Fire and jump as they were last step, so a press (not a hold)
+    /// finishes the final board's reveal.
+    skip_keys: (bool, bool),
+    /// A debug view (`--watch`): the camera over the shoulder of this bot,
+    /// by fighter index, instead of the player's eyes.
+    pub watch: Option<usize>,
+}
+
+/// The record against the bots, and what it said when the match began.
+struct Book {
+    dir: std::path::PathBuf,
+    rivals: rivals::Rivals,
+    /// Each bot's all-time line at the start of the match, bot order.
+    before: Vec<rivals::Line>,
+    /// This match has been counted as played.
+    counted: bool,
 }
 
 /// How tall a pickup's column of light stands on a pad of the middle size,
@@ -332,10 +397,157 @@ impl Shooter {
     }
 
     fn make(lib: &Library, rules: &ShooterDef, home: (Vec3, f32), store: &Store, seed: u32, spawns: u32) -> Shooter {
+        let game = rules::for_def(rules);
+        // The mutators may change the map's guns and pads before anybody is
+        // armed from them.
+        let mut def = rules.clone();
+        game.shape(&mut def);
+        let arena = Arena::make(lib, &def, &*game, home, store, seed, spawns);
+        Shooter { arena, rules: game }
+    }
+
+    /// The relic, when the match is played under it (relic.rs).
+    pub fn relic(&self) -> Option<&relic::Relic> {
+        self.rules.hook(relic::NAME).and_then(|h| h.as_any().downcast_ref())
+    }
+
+    /// Every relic event of the match so far, with when it happened.
+    pub fn relic_log(&self) -> &[(f32, relic::Event)] {
+        self.relic().map_or(&[], |r| &r.log)
+    }
+
+    /// Who won the match, once it is over: the top row of the board.
+    pub fn winner(&self) -> Option<String> {
+        self.round.winner().map(str::to_string)
+    }
+
+    /// How the relic went, for the headless report: its point, each event
+    /// with its time, and how often it changed hands. None without it.
+    pub fn relic_report(&self) -> Option<serde_json::Value> {
+        let r = self.relic()?;
+        let line = |t: f32, e: &relic::Event| {
+            let what = match *e {
+                relic::Event::Taken { by } => format!("taken by {}", self.name_of(by)),
+                relic::Event::Dropped { by, at } => format!("dropped by {} at {:.0},{:.0},{:.0}", self.name_of(by), at.x, at.y, at.z),
+                relic::Event::Returned { lost } => format!("back to its point{}", if lost { " (lost)" } else { "" }),
+                relic::Event::Worth(n) => format!("worth {n} a second"),
+                relic::Event::Bounty { by, who, points } => format!("{} killed the holder {} for {points}", self.name_of(by), self.name_of(who)),
+                relic::Event::Closing => "last 30 seconds".to_string(),
+            };
+            format!("{:>6.1}s {what}", t)
+        };
+        let taken: Vec<usize> = r.log.iter().filter_map(|(_, e)| if let relic::Event::Taken { by } = e { Some(*by) } else { None }).collect();
+        let mut holders = taken.clone();
+        holders.sort_unstable();
+        holders.dedup();
+        Some(serde_json::json!({
+            "point": r.home.map(|h| [h.x, h.y, h.z]),
+            "taken": taken.len(),
+            "holders": holders.iter().map(|&w| self.name_of(w)).collect::<Vec<_>>(),
+            "events": r.log.iter().map(|(t, e)| line(*t, e)).collect::<Vec<_>>(),
+        }))
+    }
+
+    /// What share of the map's own gravity the match is played at.
+    pub fn gravity_share(&self) -> f32 {
+        self.def.gravity.unwrap_or(1.0)
+    }
+
+    /// The capture-the-flag rules, when that is the match.
+    pub fn ctf(&self) -> Option<&ctf::Ctf> {
+        self.rules.as_any().downcast_ref()
+    }
+
+    fn ctf_mut(&mut self) -> Option<&mut ctf::Ctf> {
+        self.rules.as_any_mut().downcast_mut()
+    }
+
+    /// Run side `team` by another coach (`brain::team::Coach`), for the CTF
+    /// bench's controls.
+    pub fn coach(&mut self, team: u8, coach: brain::team::Coach) {
+        if let Some(c) = self.ctf_mut() {
+            c.coach(team, coach);
+        }
+    }
+
+    /// Every flag event of the match so far, with when it happened.
+    pub fn flag_log(&self) -> &[(f32, flag::Event)] {
+        self.ctf().map_or(&[], |c| &c.log)
+    }
+
+    /// Side `team`'s flag as it stands this step, and where it is (on its
+    /// carrier when carried), for the tools.
+    pub fn flag_now(&self, team: u8, player: &Player) -> Option<(flag::State, Vec3)> {
+        self.ctf()?.flag_now(&self.arena, team, player)
+    }
+
+    /// Where side `team`'s stand is, once placed.
+    pub fn flag_stand(&self, team: u8) -> Option<Vec3> {
+        self.ctf()?.flag_stand(team)
+    }
+
+    /// Each side's captures.
+    pub fn captures(&self) -> [u32; 2] {
+        self.ctf().map_or([0; 2], |c| c.captures())
+    }
+
+    /// A debug hook (`--kill-me`): the player killed now by the living foe
+    /// most nearly facing them, as a shot of theirs would, so the kill
+    /// camera can be seen on cue.
+    pub fn kill_me(&mut self, player: &Player) {
+        if !self.arena.me.alive() {
+            return;
+        }
+        let me = player.eye(1.0);
+        let team = self.arena.me.team;
+        let by = self
+            .arena
+            .bots
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| b.fighter.alive() && (team.is_none() || b.fighter.team != team))
+            .map(|(i, b)| (i + 1, b.body.forward().dot((me - b.body.eye(1.0)).normalize_or_zero()) - b.pos().distance(me) * 0.01))
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(i, _)| i);
+        let Some(by) = by else { return };
+        self.arena.feats.by_ground = false;
+        self.arena.down(&mut *self.rules, 0, by, player, Vec3::ZERO, false);
+    }
+
+    /// A debug view (`--watch`): close behind and above a bot's right
+    /// shoulder, looking where it looks, so what it carries can be seen.
+    fn watch_camera(&self) -> Option<crate::rig::Camera> {
+        let b = self.arena.bots.get(self.arena.watch?.checked_sub(1)?)?;
+        let at = b.body.pos;
+        let (sy, cy) = b.body.yaw.sin_cos();
+        let (fwd, right) = (Vec3::new(-sy, 0.0, -cy), Vec3::new(cy, 0.0, -sy));
+        let eye = at + Vec3::Y * 2.1 - fwd * 2.2 + right * 0.7;
+        let look = at + Vec3::Y * 1.0 + fwd * 1.5;
+        Some(crate::rig::Camera { eye, fwd: (look - eye).normalize_or(fwd), up: Vec3::Y, fov_scale: 1.0 })
+    }
+
+    /// A debug hook (`--end-match`): the match over now, as its clock would
+    /// end it.
+    pub fn end_match(&mut self) {
+        let board = self.arena.scores();
+        let sides = self.arena.sides();
+        let totals = self.rules.totals(&self.arena);
+        self.arena.round.end_now(totals, &board, &sides);
+    }
+
+    /// What seat `seat`'s HUD reads of its own fighter.
+    pub(crate) fn seen(&self, seat: usize) -> hud::Seen<'_> {
+        self.arena.seen(&*self.rules, seat)
+    }
+}
+
+impl Arena {
+    /// The arena for a match of `game` on the map `rules` describes.
+    fn make(lib: &Library, rules: &ShooterDef, game: &dyn Rules, home: (Vec3, f32), store: &Store, seed: u32, spawns: u32) -> Arena {
         let mut me = new_fighter(lib, rules);
         me.revive(rules.give_all);
-        let mut sh = Shooter {
-            rules: rules.clone(),
+        let mut sh = Arena {
+            def: rules.clone(),
             combat: Combat::new(seed ^ 0x5110),
             nav: nav::Graph::default(),
             nav_tries: NAV_TRIES,
@@ -368,11 +580,7 @@ impl Shooter {
             hold: Hold::default(),
             bots_to_the_field: false,
             bench: false,
-            round: match (&rules.ctf, teams::active(rules)) {
-                (Some(c), _) => round::Round::playing(round::Goal::Captures, c.captures, c.time_s),
-                (None, true) => round::Round::playing(round::Goal::TeamKills, rules.target_score, 0.0),
-                _ => round::Round::new(rules.target_score),
-            },
+            round: game.round(rules),
             // The palette slots were filled when the models were built
             // (`Game::add_ride_models`); this call wants the rig, and
             // `build` is pure in the library, so the two agree.
@@ -381,13 +589,6 @@ impl Shooter {
             lures: Vec::new(),
             noises: Vec::new(),
             orders: Vec::new(),
-            flags: flag::Flags::default(),
-            flag_news: Vec::new(),
-            flag_log: Vec::new(),
-            team_brains: Default::default(),
-            tweaks: [0; 2],
-            died_at: Vec::new(),
-            zed: None,
             me_ground: "",
             me_motion: (Vec3::ZERO, true),
             intro: None,
@@ -395,11 +596,22 @@ impl Shooter {
             series: series::Series::default(),
             guests: Vec::new(),
             me_body: None,
+            skills: Vec::new(),
+            book: None,
+            keep_records: true,
+            tape: crate::replay::Ring::default(),
+            killcam: None,
+            kill_camera: true,
+            sheet: false,
+            restart_asked: false,
+            dressed: false,
+            skip_keys: (true, true),
+            watch: None,
         };
         let want = rules.bots.clone();
         let mut taken: Vec<Vec3> = Vec::new();
         // The sides, in a team match: the player's and each bot's.
-        let sides = teams::active(rules).then(|| teams::deal(&want, rules.player_team));
+        let sides = game.sides(rules);
         if let Some((me, _)) = &sides {
             sh.me.team = Some(*me);
         }
@@ -436,6 +648,7 @@ impl Shooter {
             let mut fighter = new_fighter(lib, rules);
             fighter.revive(rules.give_all);
             fighter.team = team;
+            sh.skills.push(def.skill.clone());
             sh.bots.push(Bot::new(
                 &def.name,
                 body,
@@ -443,14 +656,14 @@ impl Shooter {
                 base.flavour(def.bold, def.steady),
                 Box::new(duel::Duel::playing(
                     seed ^ 0x9e37 ^ (i as u32 + 1).wrapping_mul(0x85eb),
-                    duel::Style::without(&def.without, |w| eprintln!("world.json shooter: bot {}: {w}", def.name)).tuned(&def.tune, |w| eprintln!("world.json shooter: bot {}: {w}", def.name)),
+                    duel::Style::switched(&def.without, &def.with, |w| eprintln!("world.json shooter: bot {}: {w}", def.name)).tuned(&def.tune, |w| eprintln!("world.json shooter: bot {}: {w}", def.name)),
                 )),
                 tint,
                 &sh.avatar,
                 seed ^ (i as u32 + 1).wrapping_mul(0x27d4),
             ));
         }
-        if !sh.bots.is_empty() && sh.rules.nav.nodes.is_empty() {
+        if !sh.bots.is_empty() && sh.def.nav.nodes.is_empty() {
             eprintln!("world.json shooter: {} bots and no nav graph, so they will stand still", sh.bots.len());
         }
         sh.combat.spoil_mat = rules.spoil.as_deref().and_then(|n| lib.material(n)).unwrap_or(0);
@@ -486,7 +699,7 @@ impl Shooter {
     /// spawn is. So this runs every half second until nothing is missing,
     /// and gives up after a few seconds rather than retrying forever on a
     /// graph whose nodes are simply in the wrong place.
-    fn settle_nav(&mut self, store: &Store, player: &Player) {
+    fn settle_nav(&mut self, rules: &mut dyn Rules, store: &Store, player: &Player) {
         self.nav_due = self.nav_due.saturating_sub(1);
         if self.nav_tries == 0 || self.nav_due > 0 {
             return;
@@ -497,7 +710,7 @@ impl Shooter {
         let base = self.datum(store, player);
         let mut missing = 0;
         let nav = nav::Graph::build(
-            &self.rules.nav,
+            &self.def.nav,
             base,
             |x, z, under| voxel_ground(store, x, z, under).map(|(y, _)| y),
             |at| hurt_at(store, at, 0.3) > 0.0,
@@ -539,21 +752,13 @@ impl Shooter {
         // stated, which is right to a voxel or two, and `settle_pads` asks
         // again for the ones that need it -- the machinery was already there
         // and had nothing to do, because nothing was ever placed early.
-        if self.flags.is_empty() {
-            if let Some(def) = self.rules.ctf.clone() {
-                let mut bad = Vec::new();
-                self.flags = flag::Flags::new(&def, |x, z, up| self.pad_floor(store, base, x, z, up), |w| bad.push(w));
-                for w in bad {
-                    eprintln!("world.json shooter ctf: {w}");
-                }
-            }
-        }
-        if self.pickups.is_empty() && !self.rules.pickups.is_empty() {
-            let defs = self.rules.pickups.clone();
+        rules.place(self, store, base);
+        if self.pickups.is_empty() && !self.def.pickups.is_empty() {
+            let defs = self.def.pickups.clone();
             let mut bad = Vec::new();
             self.pickups = pickup::Pickups::new(&defs, |x, z, up| self.pad_floor(store, base, x, z, up), |w| bad.push(w));
             for p in &mut self.pickups.pads {
-                p.stash = self.rules.ammo_without_gun;
+                p.stash = self.def.ammo_without_gun;
             }
             for w in bad {
                 eprintln!("world.json shooter pickups: {w}");
@@ -620,58 +825,6 @@ impl Shooter {
         }
     }
 
-    /// Where flag `f` is drawn this frame: on its stand, on the floor, or on
-    /// its carrier's back. None when the player is carrying it, who sees it
-    /// on the HUD instead of in the middle of the view.
-    fn flag_draw_at(&self, f: &flag::Flag, player: &Player, alpha: f32) -> Option<(Vec3, f32)> {
-        match f.state {
-            flag::State::Home => Some((f.stand, 0.0)),
-            flag::State::Dropped { at, .. } => Some((at, 0.6)),
-            flag::State::Carried(0) => None,
-            flag::State::Carried(who) => {
-                let _ = player;
-                let b = self.bots.get(who - 1)?;
-                let at = b.body.prev_pos.lerp(b.body.pos, alpha);
-                // Across its back, a little up, so it sticks out over the
-                // shoulders from in front and is the first thing seen from
-                // behind.
-                let back = Vec3::new(b.body.yaw.sin(), 0.0, b.body.yaw.cos());
-                Some((at + back * 0.28 + Vec3::Y * 0.35, b.body.yaw))
-            }
-        }
-    }
-
-    /// The flags and their stands.
-    fn draw_flags(&self, player: &Player, alpha: f32, shells: usize, models: &[Model], out: &mut Vec<(usize, Instance)>) {
-        for f in &self.flags.flags {
-            let tint = teams::tint(f.team, 0);
-            out.extend(hold::placed(shells + avatar::STAND_M, models, f.stand + Vec3::Y * 0.03, 0.0, Quat::IDENTITY, tint).map(|(m, i)| (m, i.glass(0.8))));
-            let Some((at, yaw)) = self.flag_draw_at(f, player, alpha) else { continue };
-            // A slow sway, so the cloth reads as cloth.
-            let sway = (self.now * 1.7 + f.team as f32 * 2.0).sin() * 0.18;
-            out.extend(hold::placed(shells + avatar::FLAG_M, models, at, yaw + sway, Quat::IDENTITY, tint));
-        }
-    }
-
-    /// A tall column over a flag that is not on its stand, so a dropped
-    /// flag or a carrier can be found from across the map. Depth-tested like
-    /// the pads' columns: it says where, not through walls; the HUD's
-    /// markers do that.
-    fn flag_beacons(&self, player: &Player, out: &mut lur_scene::overlay::Overlay) {
-        for f in &self.flags.flags {
-            if f.state == flag::State::Home {
-                continue;
-            }
-            let Some((at, _)) = self.flag_draw_at(f, player, 1.0) else { continue };
-            let t = teams::tint(f.team, 0);
-            for i in 0..BEACON_BANDS {
-                let up = |k: usize| at + Vec3::Y * (2.0 + 6.0 * k as f32 / BEACON_BANDS as f32);
-                let fade = 1.0 - i as f32 / BEACON_BANDS as f32;
-                out.line(up(i), up(i + 1), 0.12 * fade.max(0.3), [t[0], t[1], t[2], 0.45 * fade]);
-            }
-        }
-    }
-
     /// How many pads are standing, out of how many there are: the cheapest
     /// way to see from outside whether anybody is picking anything up.
     pub fn pads_standing(&self) -> (usize, usize) {
@@ -722,6 +875,20 @@ impl Shooter {
         self.bench = true;
     }
 
+    /// One line a bot for `--frame-trace`: its number for `--watch`, name,
+    /// feet, facing in degrees, size (`Fighter::size`), kills and whether it
+    /// is alive.
+    pub fn trace_lines(&self) -> Vec<String> {
+        self.bots
+            .iter()
+            .enumerate()
+            .map(|(i, b)| {
+                let p = b.pos();
+                format!("BOT {} {} {:.2} {:.2} {:.2} yaw {:.0} size {:.2} kills {} {}", i + 1, b.name, p.x, p.y, p.z, b.body.yaw.to_degrees(), b.fighter.size, b.fighter.score.kills, if b.fighter.alive() { "alive" } else { "dead" })
+            })
+            .collect()
+    }
+
     pub fn handicap(&mut self, aim: f32) {
         for b in &mut self.bots {
             b.person.aim = aim;
@@ -748,53 +915,55 @@ impl Shooter {
         self.bots
             .iter()
             .map(|b| {
+                let r = b.brain.reported();
                 serde_json::json!({
                     "name": b.name,
                     "doing": b.brain.doing(),
                     "health": b.fighter.health,
                     "at": [b.pos().x, b.pos().y, b.pos().z],
                     "alive": b.fighter.alive(),
+                    "size": b.fighter.size,
                     "vel": [b.vel().x, b.vel().y, b.vel().z],
                     "on_ground": b.on_ground(),
                     "gun": b.fighter.arsenal.current().map(|g| g.def.display.clone()),
-                    "decides": b.brain.worked().0,
-                    "looks": b.brain.worked().1,
+                    "decides": r.decides,
+                    "looks": r.looks,
                     // How often it has had to shove itself out of something
                     // it was wedged in. The number to watch on a map nobody
                     // walked: on a hand-drawn arena it should stay near zero.
-                    "jams": b.brain.jams(),
+                    "jams": r.jams,
                     // Dodges taken. Four body steps each, so no sampled
                     // frame would ever catch one.
-                    "dodges": b.brain.dodges(),
+                    "dodges": r.dodges,
                     // Rounds on each button, and orbs it set off itself:
                     // whether a bot ever uses the right button is otherwise
                     // invisible from outside.
-                    "left": b.brain.triggers().0,
-                    "right": b.brain.triggers().1,
-                    "banks": b.brain.banks(),
+                    "left": r.left,
+                    "right": r.right,
+                    "banks": r.banks,
                     "armour": b.fighter.armour,
                     // The floor: what it wanted, what it set off for, and
                     // what it actually picked up.
                     "picked": b.fighter.picked,
-                    "fetches": b.brain.scouting().fetches,
-                    "gave_up": b.brain.scouting().gave_up,
-                    "lures": b.brain.scouting().lures,
-                    "want": b.brain.scouting().want,
-                    "blocked": b.brain.scouting().blocked,
-                    "reach": [b.brain.scouting().reach, b.brain.scouting().nodes],
-                    "portal_routes": b.brain.scouting().portal_routes,
-                    "lift_routes": b.brain.scouting().lift_routes,
-                    "routes": b.brain.wandering(),
+                    "fetches": r.scout.fetches,
+                    "gave_up": r.scout.gave_up,
+                    "lures": r.scout.lures,
+                    "want": r.scout.want,
+                    "blocked": r.scout.blocked,
+                    "reach": [r.scout.reach, r.scout.nodes],
+                    "portal_routes": r.scout.portal_routes,
+                    "lift_routes": r.scout.lift_routes,
+                    "routes": [r.asked, r.failed, r.arrived],
                     "buried": b.buried,
                     "buried_at": [b.buried_at.x, b.buried_at.y, b.buried_at.z],
                     "carrying": b.fighter.arsenal.guns.iter().filter(|g| g.have).count(),
-                    "foe": b.brain.aiming_at().0,
-                    "range": b.brain.aiming_at().1,
-                    "known": b.brain.aiming_at().2,
-                    "seen": b.brain.aiming_at().3,
+                    "foe": r.foe,
+                    "range": r.range,
+                    "known": r.known,
+                    "seen": r.seen,
                     // Capture the flag: its job, and decisions spent on it.
                     "job": self.orders.get(b_index(&self.bots, b)).copied().flatten().map(|o| o.role.name()),
-                    "errands": b.brain.errands(),
+                    "errands": r.errands,
                 })
             })
             .collect()
@@ -830,8 +999,8 @@ impl Shooter {
     /// frame the graph settles half their columns are still streaming;
     /// without this they keep the stated height for the whole match, which
     /// is a gun sunk in the floor wherever the world file rounded.
-    fn settle_pads(&mut self, store: &Store, player: &Player) {
-        if self.pickups.unplaced() == 0 && self.flags.unplaced() == 0 {
+    fn settle_pads(&mut self, rules: &mut dyn Rules, store: &Store, player: &Player) {
+        if self.pickups.unplaced() == 0 && rules.unplaced() == 0 {
             return;
         }
         self.pad_due = self.pad_due.saturating_sub(1);
@@ -844,9 +1013,7 @@ impl Shooter {
         let mut pads = std::mem::take(&mut self.pickups);
         pads.settle(|x, z, up| self.pad_floor(store, base, x, z, up));
         self.pickups = pads;
-        let mut flags = std::mem::take(&mut self.flags);
-        flags.settle(|x, z, up| self.pad_floor(store, base, x, z, up));
-        self.flags = flags;
+        rules.settle(self, store, base);
     }
 
     /// Where the next body comes back: of a few spawn points drawn at
@@ -859,8 +1026,8 @@ impl Shooter {
     fn next_spawn(&mut self, away_from: &[Vec3], team: Option<u8>) -> SpawnPoint {
         // A side's own spawns, and the shared ones; all of them on a map
         // that marks none for this side.
-        let ours: Vec<SpawnPoint> = self.rules.spawns.iter().filter(|s| team.is_none() || s.team.is_none() || s.team == team).copied().collect();
-        let list = if ours.is_empty() { self.rules.spawns.clone() } else { ours };
+        let ours: Vec<SpawnPoint> = self.def.spawns.iter().filter(|s| team.is_none() || s.team.is_none() || s.team == team).copied().collect();
+        let list = if ours.is_empty() { self.def.spawns.clone() } else { ours };
         if list.is_empty() {
             return SpawnPoint {
                 at: [self.home.0.x, self.home.0.z],
@@ -921,10 +1088,12 @@ impl Shooter {
     /// it is what every shot this step is resolved against.
     fn hitboxes(&self, player: &Player) -> Vec<Hitbox> {
         let mut out = Vec::with_capacity(self.bots.len() + 1);
+        // A grown fighter (`Fighter::size`) is that much bigger to hit, head
+        // and all: the head is the top of the box, so it grows with it.
         out.push(Hitbox {
             foot: player.pos,
-            height: player.body.height,
-            half_w: player.body.half_w,
+            height: player.body.height * self.me.size,
+            half_w: player.body.half_w * self.me.size,
             alive: self.me.alive(),
             team: self.me.team,
         });
@@ -952,10 +1121,11 @@ impl Shooter {
             } else {
                 (b.pos(), b.half_w())
             };
+            let k = b.fighter.size;
             out.push(Hitbox {
                 foot,
-                height: b.height(),
-                half_w: wide + lag,
+                height: b.height() * k,
+                half_w: wide * k + lag,
                 alive: b.fighter.alive(),
                 team: b.fighter.team,
             });
@@ -1030,14 +1200,15 @@ impl Shooter {
         }
     }
 
-    /// The same list as a brain sees it.
+    /// The same list as a brain sees it. A grown fighter is seen at its
+    /// grown height, so a bot aims at the middle of the body it can see.
     fn foes(&self, player: &Player) -> Vec<Foe> {
         let mut out = Vec::with_capacity(self.bots.len() + 1);
         out.push(Foe {
             who: 0,
             foot: player.pos,
             vel: player.body.vel,
-            height: player.body.height,
+            height: player.body.height * self.me.size,
             alive: self.me.alive() && !self.bench,
             team: self.me.team,
         });
@@ -1046,7 +1217,7 @@ impl Shooter {
                 who: i + 1,
                 foot: b.pos(),
                 vel: b.vel(),
-                height: b.height(),
+                height: b.height() * b.fighter.size,
                 alive: b.fighter.alive(),
                 team: b.fighter.team,
             });
@@ -1098,7 +1269,7 @@ impl Shooter {
     /// burst did it the body comes apart, lamps and all. Done here, at the
     /// moment of death, because the pose it died in is the one the pieces
     /// start from.
-    fn break_lamps(&mut self, i: usize, fling: Vec3, blast: bool) {
+    fn break_lamps(&mut self, i: usize, fling: Vec3, blast: bool, life: f32) {
         let Some(b) = self.bots.get(i) else { return };
         let av = self.avatar.body(b.build);
         let lamps = av.lamps(&b.figure, b.body.pos, b.body.yaw, 1.0);
@@ -1110,7 +1281,6 @@ impl Shooter {
         crate::anim::forward(&av.rig, &pose, av.voxel, av.pivot, &mut fk);
         let yq = Quat::from_rotation_y(b.body.yaw);
         let seed = (i as u32 + 1).wrapping_mul(0x2545_f491) ^ b.fighter.score.deaths.wrapping_mul(0x9e37_79b9);
-        let life = if self.zed.is_some() { zombies::CORPSE_S } else { self.rules.respawn_s * CORPSE_LIFE };
         if !blast {
             // Down whole: a body of its own, which falls the way the blow
             // sends it and lies there after the bot has come back.
@@ -1212,6 +1382,12 @@ impl Shooter {
         }
     }
 
+    /// Nothing is asked of any bot this step.
+    pub(crate) fn no_orders(&mut self) {
+        self.orders.resize(self.bots.len(), None);
+        self.orders.iter_mut().for_each(|o| *o = None);
+    }
+
     fn say(&mut self, line: String) {
         self.feed.push((line, FEED_S));
         while self.feed.len() > 4 {
@@ -1222,17 +1398,26 @@ impl Shooter {
     /// Fighter `who` is down, killed by `by`. `fling` is what the killing
     /// blow leaves in the body (`physics::tumble`); `blast` says a burst did
     /// it, and a bot a burst kills comes apart (gibs.rs).
-    fn down(&mut self, who: usize, by: usize, player: &Player, fling: Vec3, blast: bool) {
+    fn down(&mut self, rules: &mut dyn Rules, who: usize, by: usize, player: &Player, fling: Vec3, blast: bool) {
         let at = if who == 0 { player.pos } else { self.bots.get(who - 1).map_or(Vec3::ZERO, |b| b.pos()) };
         if who > 0 {
-            self.break_lamps(who - 1, fling, blast);
+            self.break_lamps(who - 1, fling, blast, rules.corpse_s(&self.def));
         }
-        let respawn = self.rules.respawn_s;
+        let respawn = self.def.respawn_s;
         let credited = by != who && !self.teammates(who, by);
         if who == 0 && !self.bench {
             self.death = Some(show::DeathView::new(player, (credited && by > 0).then_some(by)));
         }
-        self.tell_down(who, by, at, credited, blast);
+        let ground = self.feats.by_ground;
+        self.tell_down(rules, who, by, at, credited, blast);
+        if credited && !self.bench && rules.records() && self.keep_records {
+            self.book_kill(who, by);
+        }
+        // Shown again through the killer's eyes (killcam.rs), after the
+        // feats so the caption has this kill's numbers.
+        if who == 0 && credited && !self.bench {
+            self.start_killcam(&*rules, by, ground, player);
+        }
         // The longest run and the head-shot kills, for the awards.
         if credited {
             let (run, head) = (self.feats.run_of(by), self.feats.head);
@@ -1243,13 +1428,10 @@ impl Shooter {
             }
         }
         if credited && by == 0 {
-            self.tell_saved(who);
+            rules.killed_by_me(self, who);
         }
-        self.zombie_down(who);
-        if self.died_at.len() <= who {
-            self.died_at.resize(who + 1, f32::NEG_INFINITY);
-        }
-        self.died_at[who] = self.now;
+        rules.fell(self, who);
+        rules.killed(self, who, by, credited && !(self.bench && (who == 0 || by == 0)));
         if who == 0 {
             self.me.die(at, respawn, fling);
             // No note: the HUD already puts YOU DIED across the middle of
@@ -1270,8 +1452,8 @@ impl Shooter {
             } else if let Some(k) = self.bots.get_mut(by - 1) {
                 k.fighter.score.kills += 1;
             }
-            // A zombie going down is not news; one of the party is.
-            if !self.is_zombie(who) {
+            // Only a death the rules count as the match's own is news.
+            if rules.contender(who) {
                 let line = format!("{} KILLED {}", self.name_of(by), self.name_of(who));
                 self.say(line);
             }
@@ -1284,7 +1466,7 @@ impl Shooter {
             } else if let Some(b) = self.bots.get_mut(who - 1) {
                 b.fighter.score.own_deaths += 1;
             }
-            if std::env::var("LEAGUE_SELF").is_ok() {
+            if lur_base::knob::LEAGUE_SELF.is_set() {
                 eprintln!("own death {who} blast{} at {:.1},{:.1},{:.1}", blast as u8, at.x, at.y, at.z);
             }
             let line = format!("{} MANAGED IT ALONE", self.name_of(who));
@@ -1297,7 +1479,7 @@ impl Shooter {
     }
 
     /// Put the match back to nothing and stand everyone at a spawn again.
-    fn restart(&mut self, r: round::Reset, player: &mut Player, store: &Store) {
+    fn restart(&mut self, rules: &mut dyn Rules, r: round::Reset, player: &mut Player, store: &Store) {
         if r.scores {
             self.me.score = Score::default();
             for b in &mut self.bots {
@@ -1306,10 +1488,14 @@ impl Shooter {
         }
         self.feed.clear();
         self.combat.clear();
-        self.flags.reset();
+        rules.reset();
         self.death = None;
         self.feats = feats::Feats::fresh();
-        self.flag_log.clear();
+        self.killcam = None;
+        self.tape.clear();
+        self.sheet = false;
+        self.dressed = false;
+        self.restart_book();
         for who in 0..=self.bots.len() {
             self.come_back(who, player, store);
         }
@@ -1359,7 +1545,7 @@ impl Shooter {
             player.pitch = 0.0;
             self.me_to_the_field = 0;
             if heal {
-                self.me.revive(self.rules.give_all);
+                self.me.revive(self.def.give_all);
             }
             self.climb = 0.0;
         } else if let Some(b) = self.bots.get_mut(who - 1) {
@@ -1370,7 +1556,7 @@ impl Shooter {
             b.body.pitch = 0.0;
             b.pilot = Pilot { yaw, ..Default::default() };
             if heal {
-                b.fighter.revive(self.rules.give_all);
+                b.fighter.revive(self.def.give_all);
                 b.figure.revive();
             }
         }
@@ -1490,12 +1676,11 @@ impl Shooter {
     /// The game's pace by terrain class (`ShooterDef::terrain_pace`), for the
     /// player and every bot; nothing at all in a game that sets none.
     /// Haste (`Fighter::pace_mult`) goes on top of it, in every game.
-    fn pace_over_ground(&mut self, player: &mut Player, store: &Store, land: Option<&crate::world::fields::World>) {
-        let survey = land.and_then(|w| w.survey.as_ref()).filter(|_| !self.rules.terrain_pace.is_empty());
-        let pace = |p: Vec3| survey.map_or(1.0, |s| *self.rules.terrain_pace.get(crate::world::survey::terrain::at(s, store, p).name()).unwrap_or(&1.0));
-        // A flag on your back slows you by the match's `carrier_pace`.
-        let carry = self.rules.ctf.as_ref().map_or(1.0, |c| c.carrier_pace.clamp(0.1, 1.0));
-        let laden = |who: usize| if self.flags.carried_by(who).is_some() { carry } else { 1.0 };
+    fn pace_over_ground(&mut self, rules: &dyn Rules, player: &mut Player, store: &Store, land: Option<&crate::world::fields::World>) {
+        let survey = land.and_then(|w| w.survey.as_ref()).filter(|_| !self.def.terrain_pace.is_empty());
+        let pace = |p: Vec3| survey.map_or(1.0, |s| *self.def.terrain_pace.get(crate::world::survey::terrain::at(s, store, p).name()).unwrap_or(&1.0));
+        // What the rules make of it: a flag on your back slows you.
+        let laden = |who: usize| rules.pace(&self.def, who);
         player.ground_pace = pace(player.pos) * self.me.pace_mult() * laden(0);
         if let Some(s) = survey {
             self.me_ground = crate::world::survey::terrain::at(s, store, player.pos).name();
@@ -1634,7 +1819,7 @@ impl Shooter {
     /// that was within `brain::BLAME_S`: rocketed into the slag is a kill.
     /// Otherwise it is credited to nobody, through `down(who, who, ..)`, the
     /// path for a fighter who managed it alone.
-    fn scald(&mut self, store: &Store, player: &mut Player, dt: f32) {
+    fn scald(&mut self, rules: &mut dyn Rules, store: &Store, player: &mut Player, dt: f32) {
         self.me.forget_blame(dt);
         for b in &mut self.bots {
             b.fighter.forget_blame(dt);
@@ -1643,7 +1828,7 @@ impl Shooter {
         // Off the edge of a map in space: past `void_m` there is nothing to
         // land on, so the fall is a death, and like the slag it is the
         // last shover's kill.
-        let void = self.rules.void_m.unwrap_or(f32::NEG_INFINITY);
+        let void = self.def.void_m.unwrap_or(f32::NEG_INFINITY);
         if self.me.alive() && !self.bench && player.pos.y < void && self.me.take(f32::MAX) {
             fallen.push(0);
         }
@@ -1679,65 +1864,8 @@ impl Shooter {
             let f = if who == 0 { Some(&self.me) } else { self.bots.get(who - 1).map(|b| &b.fighter) };
             let by = f.map_or(who, |f| f.ground_killer(who));
             self.feats.by_ground = true;
-            self.down(who, by, player, Vec3::ZERO, false);
+            self.down(rules, who, by, player, Vec3::ZERO, false);
             self.feats.by_ground = false;
-        }
-    }
-
-    /// The flags, once a step, after the deaths: a carrier killed this step
-    /// drops what they carried this step.
-    fn play_flags(&mut self, store: &Store, player: &Player, dt: f32) {
-        self.flag_news.clear();
-        if self.flags.is_empty() || self.round.frozen() {
-            return;
-        }
-        let mut bodies = Vec::with_capacity(self.bots.len() + 1);
-        bodies.push(flag::Body {
-            who: 0,
-            team: self.me.team,
-            at: if self.me.alive() { player.pos } else { self.me.fell },
-            alive: self.me.alive() && !self.bench,
-        });
-        for (i, b) in self.bots.iter().enumerate() {
-            bodies.push(flag::Body {
-                who: i + 1,
-                team: b.fighter.team,
-                at: b.pos(),
-                alive: b.fighter.alive(),
-            });
-        }
-        let void = self.rules.void_m.unwrap_or(f32::NEG_INFINITY);
-        // A flag dropped in the air falls to the floor under it.
-        let land = |p: Vec3| voxel_ground(store, p.x, p.z, p.y + 1.0).map_or(p, |(y, _)| Vec3::new(p.x, y, p.z));
-        let lost = |p: Vec3| p.y < void || hurt_at(store, p, 0.3) > 0.0;
-        let news = self.flags.step(dt, &bodies, land, lost);
-        for e in &news {
-            self.flag_log.push((self.now, *e));
-            self.heard_flag(e);
-        }
-        if news.iter().any(|e| matches!(e, flag::Event::Captured { .. })) {
-            let (board, sides) = (self.scores(), self.sides());
-            self.round.after_capture(self.flags.caps, &board, &sides);
-        }
-        self.flag_news = news;
-    }
-
-    /// Run side `team` by another coach (`brain::team::Coach`), for the CTF
-    /// bench's controls.
-    pub fn coach(&mut self, team: u8, coach: brain::team::Coach) {
-        if let Some(b) = self.team_brains.get_mut(team as usize) {
-            b.coach = coach;
-        }
-    }
-
-    /// Play side `team`'s roles with the changes in `mask` (`brain::TWEAKS`),
-    /// for the CTF bench. Who gets which job is untouched.
-    pub fn tweak(&mut self, team: u8, mask: u32) {
-        if let Some(t) = self.tweaks.get_mut(team as usize) {
-            *t = mask;
-        }
-        if let Some(b) = self.team_brains.get_mut(team as usize) {
-            b.tweaks = mask;
         }
     }
 
@@ -1747,100 +1875,7 @@ impl Shooter {
         self.bots.iter().filter(|b| b.fighter.alive()).map(|b| (b.fighter.team, b.brain.doing())).collect()
     }
 
-    /// Let each side's team brain hand out jobs: on its clock, and at once
-    /// when a flag moved last step. Only in capture the flag; a team
-    /// deathmatch has nothing for a side to plan round, and its bots play as
-    /// they would alone, minus each other.
-    fn plan_teams(&mut self, player: &Player, dt: f32) {
-        self.orders.resize(self.bots.len(), None);
-        if self.flags.flags.len() != 2 || self.nav.is_empty() || self.round.frozen() || self.flags.unplaced() > 0 {
-            self.orders.iter_mut().for_each(|o| *o = None);
-            return;
-        }
-        let news = !self.flag_news.is_empty();
-        let nodes: Vec<Vec3> = (0..self.nav.len() as u16).filter_map(|i| self.nav.at(i).map(|n| n.at)).collect();
-        let stand = |t: u8| self.flags.of(t).map_or(Vec3::ZERO, |f| f.stand);
-        let lanes = brain::team::lanes(&nodes, stand(0), stand(1));
-        for team in 0..2u8 {
-            let mut brain = std::mem::take(&mut self.team_brains[team as usize]);
-            if !brain.due(dt, news) {
-                self.team_brains[team as usize] = brain;
-                continue;
-            }
-            let mut members = Vec::new();
-            if self.me.team == Some(team) {
-                members.push(brain::team::Member {
-                    who: 0,
-                    at: player.pos,
-                    alive: self.me.alive() && !self.bench,
-                    whole: self.me.health / self.me.full_health.max(1.0),
-                    bot: false,
-                });
-            }
-            let mut sightings = Vec::new();
-            for (i, b) in self.bots.iter().enumerate().filter(|(_, b)| b.fighter.team == Some(team)) {
-                members.push(brain::team::Member {
-                    who: i + 1,
-                    at: b.pos(),
-                    alive: b.fighter.alive(),
-                    whole: b.whole(),
-                    bot: true,
-                });
-                if b.fighter.alive() {
-                    b.brain.sightings(&mut sightings);
-                }
-            }
-            // A flag as this side knows it: a carrier's position only when
-            // the carrier is one of ours or one of ours can see them.
-            let view = |t: u8| -> brain::team::FlagView {
-                let f = self.flags.of(t);
-                let seen = match f.map(|f| f.state) {
-                    Some(flag::State::Carried(by)) => {
-                        let at = if self.team_of(by) == Some(team) {
-                            Some(if by == 0 { player.pos } else { self.bots.get(by - 1).map_or(Vec3::ZERO, |b| b.pos()) })
-                        } else {
-                            self.side_sees(team, by)
-                        };
-                        brain::team::Seen::Carried { by, at }
-                    }
-                    Some(flag::State::Dropped { at, .. }) => brain::team::Seen::Dropped(at),
-                    _ => brain::team::Seen::Home,
-                };
-                brain::team::FlagView { stand: stand(t), seen }
-            };
-            let posts = brain::team::posts(&nodes, stand(team), stand(1 - team));
-            // The other side, and how many of them this side saw die lately.
-            let enemies: Vec<usize> = (0..=self.bots.len()).filter(|&w| self.team_of(w).is_some_and(|t| t != team) && (w > 0 || !self.bench)).collect();
-            let foes = enemies.len();
-            let reset = enemies.iter().filter(|&&w| self.died_at.get(w).is_some_and(|&t| self.now - t < brain::team::RESET_S)).count();
-            let cx = brain::team::TeamCtx {
-                now: self.now,
-                members: &members,
-                own: view(team),
-                theirs: view(1 - team),
-                lanes: &lanes,
-                posts: &posts,
-                vantages: &brain::team::vantages(&nodes, stand(team), stand(1 - team)),
-                behind: self.flags.caps[team as usize] < self.flags.caps[1 - team as usize],
-                left: self.round.left(),
-                foes,
-                reset,
-                far: &|a: Vec3, b: Vec3| self.nav.walk_len(a, b, brain::nav::Able::default()).unwrap_or_else(|| a.distance(b)),
-            };
-            let plan = brain.plan(&cx, &sightings, news);
-            for (i, b) in self.bots.iter().enumerate() {
-                if b.fighter.team == Some(team) {
-                    self.orders[i] = plan.iter().find(|(w, _)| *w == i + 1).map(|(_, o)| brain::Order {
-                        tweaks: self.tweaks[team as usize],
-                        ..*o
-                    });
-                }
-            }
-            self.team_brains[team as usize] = brain;
-        }
-    }
-
-    /// The score a flag event earns fighter `who`, if anybody.
+    /// Fighter `who`'s score, for the rules to add to.
     fn score_of(&mut self, who: usize) -> Option<&mut Score> {
         if who == 0 {
             Some(&mut self.me.score)
@@ -1849,82 +1884,7 @@ impl Shooter {
         }
     }
 
-    /// What a flag event does to the scores, the feed and the alert at the
-    /// top of the screen. The alert is worded for the player's side.
-    fn heard_flag(&mut self, e: &flag::Event) {
-        use flag::Event::*;
-        let flag_team = e.team().min(1);
-        let ours = self.me.team == Some(flag_team);
-        let side = round::TEAM_NAMES[flag_team as usize];
-        let scorer = 1 - flag_team;
-        let (line, alert, ink) = match *e {
-            Taken { by, .. } | PickedUp { by, .. } => {
-                if let Some(s) = self.score_of(by) {
-                    s.grabs += 1;
-                }
-                let alert = match (by, ours) {
-                    (0, _) => "YOU HAVE THE ENEMY FLAG",
-                    (_, true) => "YOUR FLAG HAS BEEN TAKEN",
-                    (_, false) => "WE HAVE THE ENEMY FLAG",
-                };
-                (format!("{} TOOK THE {side} FLAG", self.name_of(by)), Some(alert.to_string()), flag_team)
-            }
-            Dropped { by, .. } => {
-                let alert = if ours { "YOUR FLAG IS DOWN" } else { "THE ENEMY FLAG IS DOWN" };
-                (format!("{} DROPPED THE {side} FLAG", self.name_of(by)), Some(alert.to_string()), flag_team)
-            }
-            Returned { by: Some(by), .. } => {
-                if let Some(s) = self.score_of(by) {
-                    s.returns += 1;
-                }
-                (format!("{} RETURNED THE {side} FLAG", self.name_of(by)), ours.then(|| "YOUR FLAG IS HOME".to_string()), flag_team)
-            }
-            Returned { by: None, .. } => (format!("THE {side} FLAG WENT HOME"), ours.then(|| "YOUR FLAG IS HOME".to_string()), flag_team),
-            Captured { by, .. } => {
-                if let Some(s) = self.score_of(by) {
-                    s.caps += 1;
-                }
-                let who = round::TEAM_NAMES[scorer as usize];
-                (format!("{} CAPTURED THE {side} FLAG", self.name_of(by)), Some(format!("{who} SCORES")), scorer)
-            }
-        };
-        self.say(line);
-        if let Some(a) = alert {
-            let [r, g, b, _] = round::TEAM_INK[ink as usize];
-            let captured = matches!(e, Captured { .. });
-            self.feats.tell(crate::juice::ArenaMoment::Flag { text: a, ink: [r, g, b], captured });
-        }
-    }
-
-    /// Every flag event of the match so far, with when it happened.
-    pub fn flag_log(&self) -> &[(f32, flag::Event)] {
-        &self.flag_log
-    }
-
-    /// Side `team`'s flag as it stands this step, and where it is (on its
-    /// carrier when carried), for the tools.
-    pub fn flag_now(&self, team: u8, player: &Player) -> Option<(flag::State, Vec3)> {
-        let f = self.flags.of(team)?;
-        let at = match f.state {
-            flag::State::Home => f.stand,
-            flag::State::Dropped { at, .. } => at,
-            flag::State::Carried(0) => player.pos,
-            flag::State::Carried(w) => self.bots.get(w - 1).map_or(f.stand, |b| b.pos()),
-        };
-        Some((f.state, at))
-    }
-
-    /// Where side `team`'s stand is, once placed.
-    pub fn flag_stand(&self, team: u8) -> Option<Vec3> {
-        self.flags.of(team).map(|f| f.stand)
-    }
-
-    /// Each side's captures.
-    pub fn captures(&self) -> [u32; 2] {
-        self.flags.caps
-    }
-
-    fn settle(&mut self, player: &mut Player) {
+    fn settle(&mut self, rules: &mut dyn Rules, player: &mut Player) {
         // A harpoon bolt caught on its way home goes back in the pouch.
         for by in self.combat.take_caught() {
             let f = if by == 0 { Some(&mut self.me) } else { self.bots.get_mut(by - 1).map(|b| &mut b.fighter) };
@@ -1944,20 +1904,11 @@ impl Shooter {
             // near your own side is a risk you take, as it is near yourself.
             let friend = self.teammates(h.who, h.by);
             if friend && !h.risky {
-                h.damage *= self.rules.friendly_fire.clamp(0.0, 1.0);
+                h.damage *= self.def.friendly_fire.clamp(0.0, 1.0);
             }
-            if self.zed.is_some() {
-                // The zombie round: a bot's stray round never hurts the
-                // party, and any blow to a zombie's head drops it, unless it
-                // wears a hard hat.
-                if friend && h.by != 0 {
-                    h.damage = 0.0;
-                }
-                let hatted = self.bots.get(h.who.wrapping_sub(1)).is_some_and(|b| self.avatar.body(b.build).hard_head);
-                if h.head && self.is_zombie(h.who) && !hatted && h.damage > 0.0 {
-                    h.damage = h.damage.max(zombies::HEADSHOT);
-                }
-            }
+            // What the rules make of the blow, and of whoever struck it.
+            rules.judge(self, &mut h, friend);
+            rules.landed(self, &h, friend);
             if h.push.length_squared() > 0.0 {
                 if h.who == 0 {
                     player.body.vel += h.push;
@@ -1998,6 +1949,9 @@ impl Shooter {
                     sc.hits += 1;
                     sc.dealt += h.damage;
                 }
+                if let Some(sc) = self.score_of(h.who) {
+                    sc.taken += h.damage;
+                }
             }
             // Anybody else's blow, even one that only pushes: the ground may
             // finish what it started (`scald`).
@@ -2025,11 +1979,11 @@ impl Shooter {
                 })
             };
             if killed {
-                self.down(h.who, h.by, player, h.fling, h.blast);
+                self.down(rules, h.who, h.by, player, h.fling, h.blast);
             }
         }
         self.feats.head = false;
-        self.tell_blasts();
+        rules.after_hits(self);
     }
 }
 
@@ -2064,10 +2018,11 @@ fn arsenal(lib: &Library, rules: &ShooterDef) -> Arsenal {
 
 impl crate::world_parts::Bodies for Shooter {
     fn bodies(&mut self, each: &mut dyn FnMut(&mut crate::player::Player)) {
-        let zombies = self.zed.as_ref().map(|z| z.party);
-        for (i, b) in self.bots.iter_mut().enumerate() {
-            // A zombie slot not in play is no body at all: it opens no door.
-            if zombies.is_some_and(|p| i >= p) && !b.fighter.alive() {
+        let Shooter { arena, rules } = self;
+        for (i, b) in arena.bots.iter_mut().enumerate() {
+            // A bot the rules keep out of play is no body at all: it opens
+            // no door.
+            if !rules.embodied(i, b.fighter.alive()) {
                 continue;
             }
             each(&mut b.body);
@@ -2075,32 +2030,34 @@ impl crate::world_parts::Bodies for Shooter {
     }
 }
 
-impl Activity for Shooter {
-    fn id(&self) -> ModeId {
-        ModeId::Shooter
-    }
-
+impl Arena {
     /// The keys, once a frame: the trigger is held and kept for the steps,
     /// and a press (a weapon, a reload, another match) is taken here so it
     /// lands once however many steps the frame holds.
-    fn frame(&mut self, cx: &mut ActivityCtx, _input: &MoveInput, actions: &mut Actions, _dt: f32) {
+    fn frame(&mut self, rules: &mut dyn Rules, cx: &mut ActivityCtx, actions: &mut Actions) {
         // The mouse buttons are the trigger here, so nothing digs the arena
         // out from under itself.
-        self.held = (std::mem::take(&mut actions.dig), std::mem::take(&mut actions.place));
+        self.held = (actions.take(Input::Fire), actions.take(Input::AltFire));
         actions.tilt_left = false;
         self.again |= std::mem::take(&mut actions.accept);
-        // In the zombie round the bike's key (there is no bike) tells the
-        // party to hold where you stand, or to follow again.
-        if self.zed.is_some() && std::mem::take(&mut actions.bike_toggle) {
-            self.toggle_hold(cx.player.pos);
+        // Tab: the stats sheet during a match, the final board's second
+        // page after it.
+        if actions.take(Input::Sheet) && !self.bench {
+            if self.round.frozen() {
+                self.round.page = !self.round.page;
+            } else {
+                self.sheet = !self.sheet;
+            }
         }
+        // Any key the rules have a use of their own for.
+        rules.keys(self, cx.player, actions);
         if !self.me.alive() {
             actions.select = None;
             actions.brush_delta = 0;
             actions.reload = false;
             return;
         }
-        if let Some(i) = actions.select.take() {
+        if let Some(i) = actions.pick() {
             // Nine digits and then 0, which is the tenth slot the way
             // every arena shooter has had it.
             let slot = i as u32 + 1;
@@ -2113,27 +2070,25 @@ impl Activity for Shooter {
         // Topping up a magazine that is merely low. A gun that runs dry
         // reloads itself (combat/weapon.rs); this is the key for doing it
         // before you have to.
-        if std::mem::take(&mut actions.reload) && self.me.arsenal.reload() {
+        if actions.take(Input::Reload) && self.me.arsenal.reload() {
             self.note = Some("RELOADING".into());
         }
         // Down a sight the wheel is the sight's power rather than the gun:
         // up for closer, down for wider, never wider than the gun's own zoom.
         let sight = self.held.1 && self.me.arsenal.current().is_some_and(|g| g.def.zoom > 0.0);
-        if sight && actions.brush_delta != 0 {
-            let up = actions.brush_delta > 0;
-            self.sight_steps = if up { (self.sight_steps + 1).min(SIGHT_STEPS) } else { self.sight_steps.saturating_sub(1) };
-            actions.brush_delta = 0;
-        }
-        if actions.brush_delta != 0 {
-            self.me.arsenal.cycle(-actions.brush_delta);
-            actions.brush_delta = 0;
+        let wheel = actions.wheel();
+        if sight && wheel != 0 {
+            self.sight_steps = if wheel > 0 { (self.sight_steps + 1).min(SIGHT_STEPS) } else { self.sight_steps.saturating_sub(1) };
+        } else if wheel != 0 {
+            self.me.arsenal.cycle(-wheel);
             if let Some(g) = self.me.arsenal.current() {
                 self.note = Some(g.def.display.to_uppercase());
             }
         }
     }
 
-    fn step(&mut self, cx: ActivityCtx, input: &MoveInput) {
+    /// One step of the match.
+    fn step(&mut self, rules: &mut dyn Rules, cx: ActivityCtx, input: &MoveInput) {
         let dt = STEP;
         // Taken apart, because moving a second body needs the world while
         // the player is already borrowed.
@@ -2148,22 +2103,30 @@ impl Activity for Shooter {
             screenshot_request: _,
             edits,
             guests,
+            saves,
+            ..
         } = cx;
-        self.seat_guests(guests.len());
+        self.open_book(rules, saves);
+        if std::mem::take(&mut self.restart_asked) {
+            self.round.reset();
+            self.restart(rules, round::Reset { scores: true }, player, store);
+            return;
+        }
+        self.seat_guests(rules, guests.len());
         self.pose_me(player);
         self.follow_guests(guests);
         self.now += dt;
         let (fire, alt) = self.held;
         let kills_before = self.combat.kills;
         self.me_at = (player.pos, player.yaw);
-        self.feats.step(dt, self.zed.as_ref().map(|z| z.party), self.bots.iter().map(|b| b.body.body.on_ground || b.body.swimming));
+        self.feats.step(dt, rules.party(), self.bots.iter().map(|b| b.body.body.on_ground || b.body.swimming));
 
         // --- the bots: think, move, shoot ---------------------------------
-        self.settle_nav(store, player);
-        self.settle_pads(store, player);
+        self.settle_nav(rules, store, player);
+        self.settle_pads(rules, store, player);
         self.pickups.platforms(store, edits);
         self.stand_me(player, store);
-        if std::mem::take(&mut self.bots_to_the_field) && self.zed.is_none() {
+        if std::mem::take(&mut self.bots_to_the_field) && rules.fields_bots() {
             // Standing them on ground that has finally arrived. Not a
             // respawn: nobody gets their health back for this.
             for i in 1..=self.bots.len() {
@@ -2177,16 +2140,15 @@ impl Activity for Shooter {
         if let Some(d) = &mut self.death {
             d.t += dt;
         }
-        self.plan_teams(player, dt);
-        self.direct_zombies(player, store, land, dt);
+        self.killcam_step(fire, input.jump, dt);
+        rules.plan(self, player, store, land, dt);
         let foes = self.foes(player);
         self.think(store, &foes, dt);
-        self.pace_over_ground(player, store, land);
+        self.pace_over_ground(rules, player, store, land);
         self.step_bodies(store, sea, land, slopes);
         self.unstack(store, player);
         self.follow_guests(guests);
-        self.zombie_vaults(player, store, STEP);
-        self.zombie_strikes(player);
+        rules.after_bodies(self, player, store, STEP);
         self.collect(player, dt);
         let boxes = self.hitboxes(player);
         self.bots_fire(store, ents, models, &boxes, dt);
@@ -2301,12 +2263,12 @@ impl Activity for Shooter {
         // Whatever a bore ate this tick goes to `Game`, which owns the
         // store and the streamer that has to rebuild what changed.
         let mut cut = self.combat.take_edits();
-        self.flags.keep_stands(&mut cut);
+        rules.keep(&mut cut);
         edits.append(&mut cut);
-        self.settle(player);
+        self.settle(rules, player);
         self.chip();
-        self.scald(cx.store, player, dt);
-        self.play_flags(cx.store, player, dt);
+        self.scald(rules, cx.store, player, dt);
+        rules.after_deaths(self, cx.store, player, dt);
         self.me.fade(dt);
         if self.combat.kills > kills_before {
             self.mark = MARK_S;
@@ -2338,13 +2300,27 @@ impl Activity for Shooter {
         // counts wins.
         if self.round.left().is_some() {
             let sides = self.sides();
-            let totals = match self.flags.is_empty() {
-                false => self.flags.caps,
-                true => round::team_kills(&board, &sides),
-            };
+            let totals = rules.totals(self);
             self.round.tick(dt, totals, &board, &sides);
         }
-        self.watch_match(&board);
+        self.watch_match(rules, &board);
+        if self.round.frozen() {
+            self.dress_board(rules);
+            // Fire or jump pressed finishes the board's reveal; Enter does
+            // in `Round::step`.
+            let pressed = (fire && !self.skip_keys.0) || (input.jump && !self.skip_keys.1);
+            if pressed {
+                self.round.skip();
+            }
+            if !self.bench {
+                for r in self.round.reveal_due() {
+                    self.feats.tell_after(crate::juice::ArenaMoment::Reveal(r));
+                }
+            }
+        } else {
+            self.tape_step(player);
+        }
+        self.skip_keys = (fire, input.jump);
         let enter = std::mem::take(&mut self.again);
         self.series_score();
         if self.series.cup.is_some() {
@@ -2358,12 +2334,88 @@ impl Activity for Shooter {
         } else {
             let mut keys = Actions { accept: enter, ..Default::default() };
             if let Some(r) = self.round.step(dt, &board, &mut keys) {
-                self.restart(r, player, store);
+                self.restart(rules, r, player, store);
             }
         }
         self.series_step(dt, enter);
     }
+}
 
+/// How many burst radii away a burst is still felt.
+const BLAST_FELT: f32 = 2.5;
+
+impl Activity for Shooter {
+    fn id(&self) -> ModeId {
+        ModeId::Shooter
+    }
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+
+    fn cues(&mut self, eye: Vec3, felt: &mut Vec<crate::juice::Moment>) -> Vec<crate::combat::Cue> {
+        let mut cues = self.combat.take_cues();
+        for c in &cues {
+            if let crate::combat::Cue::Burst { at, radius, .. } = *c {
+                let near = 1.0 - at.distance(eye) / (radius * BLAST_FELT);
+                if near > 0.0 {
+                    felt.push(crate::juice::FightMoment::Blast { at, near }.into());
+                }
+            }
+        }
+        // Only what bleeds bleeds.
+        cues.retain(|c| !matches!(c, crate::combat::Cue::Flesh { who, .. } if !self.rules.bleeds(*who)));
+        cues
+    }
+
+    fn flashes(&self) -> Vec<(Vec3, f32, [f32; 3], f32)> {
+        self.combat.flashes().collect()
+    }
+
+    fn juice_context(&self) -> Option<crate::juice::Context> {
+        Some(self.rules.juice_context())
+    }
+
+    fn controls(&self) -> Option<Controls> {
+        let mut rows = vec![
+            Binding { input: Input::Fire, does: "FIRE" },
+            Binding { input: Input::AltFire, does: "THE OTHER FIRE MODE" },
+            Binding { input: Input::Pick, does: "PICK A WEAPON" },
+            Binding { input: Input::Wheel, does: "THE NEXT WEAPON; DOWN A SIGHT, ITS POWER" },
+            Binding { input: Input::Reload, does: "RELOAD" },
+            Binding { input: Input::Note("JUMP TWICE"), does: "DOUBLE JUMP" },
+            Binding { input: Input::Note("AIM AT YOUR FEET"), does: "ROCKET JUMP" },
+            Binding { input: Input::Sheet, does: "STATS SHEET ON AND OFF; EVERY NUMBER ON THE FINAL BOARD" },
+        ];
+        rows.extend(self.rules.bindings());
+        Some(Controls { title: "ARENA", rows })
+    }
+
+    fn keeps_when_parked(&self) -> bool {
+        true
+    }
+
+    /// RESTART MATCH on the pause menu: the match starts over at the next
+    /// step, which has the world to stand everyone in.
+    fn restart(&mut self) {
+        self.restart_asked = true;
+    }
+
+    fn mended_note(&self) -> Option<&'static str> {
+        Some("THE ARENA IS MENDED")
+    }
+
+    fn frame(&mut self, cx: &mut ActivityCtx, _input: &MoveInput, actions: &mut Actions, _dt: f32) {
+        self.arena.frame(&mut *self.rules, cx, actions);
+    }
+
+    fn step(&mut self, cx: ActivityCtx, input: &MoveInput) {
+        self.arena.step(&mut *self.rules, cx, input);
+    }
     /// The world holds still behind the final scoreboard, so the bots stop
     /// fighting over a match that is already decided.
     fn wants_world_clean(&mut self) -> bool {
@@ -2380,27 +2432,23 @@ impl Activity for Shooter {
         if seat > 0 {
             return self.intro_camera(player);
         }
-        self.intro_camera(player).or_else(|| self.death_camera())
+        self.watch_camera().or_else(|| self.intro_camera(player)).or_else(|| self.killcam_camera()).or_else(|| self.death_camera())
     }
 
     fn drives_guests(&self) -> bool {
         true
     }
 
-    fn cup(&self) -> Option<&crate::cup::Cup> {
-        self.series.cup.as_ref()
-    }
-
-    fn take_next_cup(&mut self) -> Option<crate::cup::Cup> {
-        self.series.next.take()
-    }
-
-    fn take_leave_cup(&mut self) -> bool {
-        std::mem::take(&mut self.series.leave)
-    }
-
-    fn cup_final(&mut self) -> Option<(String, crate::cup::Finish)> {
-        self.series_final()
+    fn outcome(&mut self) -> Option<crate::cup::Outcome> {
+        use crate::cup::Outcome;
+        if let Some((cup, finish)) = self.series_final() {
+            // An arena cup's rounds set their own difficulty, so it has one class.
+            return Some(Outcome::Trophy { cup, class: crate::cup::ARENA_CLASS.to_string(), finish });
+        }
+        if let Some(cup) = self.series.next.take() {
+            return Some(Outcome::Next(cup));
+        }
+        std::mem::take(&mut self.series.leave).then_some(Outcome::Leave)
     }
 
     fn note(&mut self, seat: usize) -> Option<String> {
@@ -2430,7 +2478,7 @@ impl Activity for Shooter {
         if self.alive() && !self.round.frozen() {
             let whole = self.me.health / self.me.full_health.max(1.0);
             feel.hurt = (1.0 - whole / BADLY_HURT).clamp(0.0, 1.0);
-            self.zombie_feel(feel);
+            self.rules.feel(&self.arena, feel);
         }
     }
 
@@ -2449,6 +2497,13 @@ impl Activity for Shooter {
     /// bot's shell and gun, and the gun in the player's own hands.
     fn parked_instances(&self, seat: usize, player: &Player, alpha: f32, base: usize, models: &[Model], out: &mut Vec<(usize, Instance)>) {
         let shells = base + viewmodel::COUNT;
+        // The kill camera draws the fighters and what was in the air from
+        // its recording; the pads and the rules' own things are as they are.
+        if seat == 0 && self.killcam_instances(base, models, out) {
+            self.draw_pads(base, models, out);
+            self.rules.instances(&self.arena, player, alpha, shells, models, out);
+            return;
+        }
         // Everything in the air, whoever fired it. A shell is laid nose
         // toward model -z like a gun is, so the yaw that points it along its
         // flight is the yaw that would point a gun there, and the pitch
@@ -2506,12 +2561,13 @@ impl Activity for Shooter {
             let side = b.fighter.team.map_or(b.tint, |t| teams::tint(t, 0));
             let lit = avatar::lamp_colour(side, b.whole());
             let at = b.body.prev_pos.lerp(b.body.pos, alpha);
-            // A hit shows as a flash of the body; on a zombie, which shows
-            // its hits in blood instead, only a faint one.
-            let flash = if self.is_zombie(k + 1) { ZOMBIE_FLASH } else { 1.0 };
+            // A hit shows as a flash of the body; on one that bleeds, which
+            // shows its hits in blood instead, only a faint one.
+            let flash = if self.rules.bleeds(k + 1) { BLEED_FLASH } else { 1.0 };
             let tint = [b.tint[0], b.tint[1], b.tint[2], b.fighter.hurt / brain::HURT_S * flash];
             let gun = b.fighter.arsenal.current().map(|g| viewmodel::shape(&g.def.view));
-            draw_bot(av, &b.figure, at, b.body.yaw, alpha, tint, lit, gun, base, models, &mut fk, out);
+            let k = b.fighter.size;
+            draw_bot_sized(av, &b.figure, at, b.body.yaw, alpha, tint, lit, gun, k, base, models, &mut fk, out);
             // A bot under a power-up wears its mark over its head, small and
             // turning, so the one to run from can be told from across a hall.
             let mut over = 0.0;
@@ -2523,7 +2579,7 @@ impl Activity for Shooter {
                 if left < 3.0 && (self.now * 6.0).sin() < 0.0 {
                     continue;
                 }
-                let head = at + Vec3::Y * (b.height() + 0.35 + over);
+                let head = at + Vec3::Y * (b.height() * k + 0.35 + over);
                 out.extend(hold::sized(shells + model, models, head - Vec3::Y * 16.0 * avatar::LAMP_VOX * 0.3, self.now * 3.0, Quat::IDENTITY, kind.tint(), 0.3).map(|(m, i)| (m, i.glass(PICKUP_GLOW_A))));
                 over += 0.4;
             }
@@ -2552,6 +2608,53 @@ impl Activity for Shooter {
                 out.extend(hold::placed(model, models, p, 0.0, q, tint));
             }
         }
+        self.draw_pads(base, models, out);
+        self.rules.instances(&self.arena, player, alpha, shells, models, out);
+    }
+
+    fn instances(&self, seat: usize, player: &Player, alpha: f32, base: usize, models: &[Model], out: &mut Vec<(usize, Instance)>) {
+        self.parked_instances(seat, player, alpha, base, models, out);
+    }
+
+    fn held_instances(&self, seat: usize, player: &Player, alpha: f32, base: usize, models: &[Model], out: &mut Vec<(usize, Instance)>) {
+        self.held_gun(seat, player, alpha, base, models, out);
+    }
+
+    /// What the rules mark for the player through walls.
+    fn marks(&self, _seat: usize, player: &Player) -> Vec<crate::modes::Mark> {
+        self.rules.marks(&self.arena, player)
+    }
+
+    fn overlay(&self, seat: usize, player: &Player, out: &mut lur_scene::overlay::Overlay) {
+        if seat > 0 || !self.killcam_overlay(out) {
+            self.combat.draw(player.eye(1.0), out);
+        }
+        self.beacons(player, out);
+        self.rules.overlay(&self.arena, player, out);
+    }
+
+    fn hud(&self, seat: usize, h: &mut Hud, pops: &crate::juice::Pops, w: f32, ht: f32, s: f32, _fov: f32) {
+        // The opening shot has only its words, which the juice layer draws.
+        if self.intro.is_some() {
+            return;
+        }
+        hud::draw(&self.seen(seat), h, pops, w, ht, s);
+        // Tab's sheet over the match, the first seat's.
+        if seat == 0 && self.sheet && !self.round.frozen() {
+            self.draw_sheet(&*self.rules, h, w, ht, s);
+        }
+        // Over everything, and only once the match is over.
+        if !self.series.final_up() {
+            self.round.draw(h, pops, w, ht, s);
+        }
+        self.series_draw(h, pops, w, ht, s);
+    }
+}
+
+impl Arena {
+    /// Every pad's pickup, turning over its platform.
+    fn draw_pads(&self, base: usize, models: &[Model], out: &mut Vec<(usize, Instance)>) {
+        let shells = base + viewmodel::COUNT;
         // Whatever is lying about, turning over its platform: a cross over
         // health, a breastplate over armour, each as big as what it gives;
         // the rounds themselves over a pad of ammunition, one look per kind;
@@ -2610,14 +2713,10 @@ impl Activity for Shooter {
                 }
             }
         }
-        self.draw_flags(player, alpha, shells, models, out);
     }
 
-    fn instances(&self, seat: usize, player: &Player, alpha: f32, base: usize, models: &[Model], out: &mut Vec<(usize, Instance)>) {
-        self.parked_instances(seat, player, alpha, base, models, out);
-    }
-
-    fn held_instances(&self, seat: usize, player: &Player, alpha: f32, base: usize, models: &[Model], out: &mut Vec<(usize, Instance)>) {
+    /// The gun in the player's own hands, or a guest's in theirs.
+    fn held_gun(&self, seat: usize, player: &Player, alpha: f32, base: usize, models: &[Model], out: &mut Vec<(usize, Instance)>) {
         if seat > 0 && self.intro.is_none() {
             self.guest_held(seat, player, alpha, base, models, out);
             return;
@@ -2643,87 +2742,6 @@ impl Activity for Shooter {
             out.extend(grip.instance(base + viewmodel::FLASH, models, at, Quat::IDENTITY));
         }
     }
-
-    /// What the player's side can mark for them: a flag lying on the floor
-    /// (everybody knows that), a teammate carrying the enemy flag, the enemy
-    /// carrying ours while one of our side has them in sight, and home while
-    /// the player is the one carrying. The same things the team brain is
-    /// allowed to know, so the player is told no more and no less.
-    fn marks(&self, _seat: usize, player: &Player) -> Vec<crate::modes::Mark> {
-        if self.zed.is_some() {
-            return self.zombie_marks(player);
-        }
-        let Some(mine) = self.me.team else { return Vec::new() };
-        if self.flags.is_empty() || self.round.frozen() {
-            return Vec::new();
-        }
-        let mut out = Vec::new();
-        let far = |p: Vec3| format!("{:.0} M", (p - player.pos).length());
-        for f in &self.flags.flags {
-            let ink = round::TEAM_INK[(f.team as usize).min(1)];
-            let ours = f.team == mine;
-            match f.state {
-                flag::State::Dropped { at, .. } => {
-                    let what = if ours { "YOUR FLAG" } else { "ENEMY FLAG" };
-                    out.push(crate::modes::Mark {
-                        at: at + Vec3::Y,
-                        ink,
-                        label: format!("{what} {}", far(at)),
-                    });
-                }
-                flag::State::Carried(0) => {}
-                flag::State::Carried(who) if !ours => {
-                    if let Some(b) = self.bots.get(who - 1) {
-                        out.push(crate::modes::Mark {
-                            at: b.pos() + Vec3::Y * 2.2,
-                            ink,
-                            label: format!("{} HAS IT", b.name.to_uppercase()),
-                        });
-                    }
-                }
-                flag::State::Carried(who) => {
-                    if let Some(at) = self.side_sees(mine, who) {
-                        out.push(crate::modes::Mark {
-                            at: at + Vec3::Y,
-                            ink,
-                            label: format!("YOUR FLAG {}", far(at)),
-                        });
-                    }
-                }
-                flag::State::Home => {}
-            }
-        }
-        if self.flags.carried_by(0).is_some() {
-            if let Some(f) = self.flags.of(mine) {
-                let ink = round::TEAM_INK[(mine as usize).min(1)];
-                out.push(crate::modes::Mark {
-                    at: f.stand + Vec3::Y,
-                    ink,
-                    label: format!("HOME {}", far(f.stand)),
-                });
-            }
-        }
-        out
-    }
-
-    fn overlay(&self, _seat: usize, player: &Player, out: &mut lur_scene::overlay::Overlay) {
-        self.combat.draw(player.eye(1.0), out);
-        self.beacons(player, out);
-        self.flag_beacons(player, out);
-    }
-
-    fn hud(&self, seat: usize, h: &mut Hud, pops: &crate::juice::Pops, w: f32, ht: f32, s: f32, _fov: f32) {
-        // The opening shot has only its words, which the juice layer draws.
-        if self.intro.is_some() {
-            return;
-        }
-        hud::draw(&self.seen(seat), h, pops, w, ht, s);
-        // Over everything, and only once the match is over.
-        if !self.series.final_up() {
-            self.round.draw(h, pops, w, ht, s);
-        }
-        self.series_draw(h, pops, w, ht, s);
-    }
 }
 
 /// One living bot's instances: its parts, its lamp bars and the gun in its
@@ -2745,33 +2763,54 @@ pub fn draw_bot(
     fk: &mut Vec<(Vec3, Quat)>,
     out: &mut Vec<(usize, Instance)>,
 ) {
+    draw_bot_sized(body, fig, at, yaw, alpha, tint, lit, gun, 1.0, base, models, fk, out);
+}
+
+/// `draw_bot` at `k` times its own size, grown about its feet: the parts,
+/// the lamps and the gun in its hands together (`Fighter::size`).
+#[allow(clippy::too_many_arguments)]
+pub fn draw_bot_sized(
+    body: &avatar::Body,
+    fig: &figure::Figure,
+    at: Vec3,
+    yaw: f32,
+    alpha: f32,
+    tint: [f32; 4],
+    lit: [f32; 3],
+    gun: Option<usize>,
+    k: f32,
+    base: usize,
+    models: &[Model],
+    fk: &mut Vec<(Vec3, Quat)>,
+    out: &mut Vec<(usize, Instance)>,
+) {
     let shells = base + viewmodel::COUNT;
     let pose = fig.at(alpha);
     // The robot's own colours, flashing with the rest when it is hit, and
     // its side's colour on the uniform.
     let plain = [1.0, 1.0, 1.0, tint[3]];
-    crate::anim::push_parts_at(&body.base, shells, &pose, models, body.voxel, 1.0, 1.0, body.pivot, at, yaw, plain, [0.0; 3], fk, out);
-    crate::anim::push_parts_at(&body.paint, shells, &pose, models, body.voxel, 1.0, 1.0, body.pivot, at, yaw, avatar::plate(tint), [0.0; 3], fk, out);
+    crate::anim::push_parts_at(&body.base, shells, &pose, models, body.voxel, k, 1.0, body.pivot, at, yaw, plain, [0.0; 3], fk, out);
+    crate::anim::push_parts_at(&body.paint, shells, &pose, models, body.voxel, k, 1.0, body.pivot, at, yaw, avatar::plate(tint), [0.0; 3], fk, out);
     // Its lamps, front and back: how much of it is left.
     for lamp in body.lamps(fig, at, yaw, alpha).into_iter().filter(|_| body.lit) {
-        out.extend(hold::placed(shells + avatar::LAMP_M, models, lamp.at, 0.0, lamp.rot, lit));
+        out.extend(hold::sized(shells + avatar::LAMP_M, models, at + (lamp.at - at) * k, 0.0, lamp.rot, lit, k));
     }
     if let Some(shape) = gun {
-        let (gat, gyaw, grot) = fig.grip(&body.rig, body.voxel, 1.0, body.pivot, at, yaw, 0.0, alpha);
-        out.extend(hold::placed(base + shape, models, gat, gyaw, grot, [1.0; 3]));
+        let (gat, gyaw, grot) = fig.grip(&body.rig, body.voxel, k, body.pivot, at, yaw, 0.0, alpha);
+        out.extend(hold::sized(base + shape, models, gat, gyaw, grot, [1.0; 3], k));
         // The minigun's barrels are a model of their own, placed at their
         // axis in the gun.
         if viewmodel::spins(shape) {
-            let o = (viewmodel::spin_axis() - Vec3::new(16.0, 0.0, 16.0)) * viewmodel::VOXEL;
+            let o = (viewmodel::spin_axis() - Vec3::new(16.0, 0.0, 16.0)) * viewmodel::VOXEL * k;
             let at = gat + Quat::from_rotation_y(gyaw) * (grot * o);
-            out.extend(hold::placed(base + viewmodel::BARRELS, models, at, gyaw, grot, [1.0; 3]));
+            out.extend(hold::sized(base + viewmodel::BARRELS, models, at, gyaw, grot, [1.0; 3], k));
         }
     }
 }
 
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::world::fields::{BotDef, NavDef, NavLink, NavNode};
     use crate::world::material::STONE;
@@ -2786,7 +2825,7 @@ mod tests {
     /// like when a bot presses forward on open ground for thirty seconds
     /// with its velocity pinned at exactly zero, which is what this fixture
     /// did to a bot spawning at x = -14 while its floor stopped at -8.
-    fn floor() -> Store {
+    pub(crate) fn floor() -> Store {
         let mut s = Store::default();
         for cz in -3..=3 {
             for cy in 0..=1 {
@@ -2805,7 +2844,7 @@ mod tests {
         s
     }
 
-    fn rules() -> ShooterDef {
+    pub(crate) fn rules() -> ShooterDef {
         ShooterDef {
             max_bots: None,
             weapons: vec!["rocket_launcher".into()],
@@ -2836,11 +2875,14 @@ mod tests {
             player_team: None,
             teams: false,
             ctf: None,
+            mutators: Vec::new(),
+            gravity: None,
+            time_s: 0.0,
         }
     }
 
     /// Two bots on a flat floor with a line of nav nodes to walk.
-    fn with_bots() -> ShooterDef {
+    pub(crate) fn with_bots() -> ShooterDef {
         let mut r = rules();
         r.weapons = vec!["minigun".into(), "rocket_launcher".into(), "scrap_gun".into()];
         r.respawn_s = 3.0;
@@ -2861,6 +2903,7 @@ mod tests {
                 bold: 0.0,
                 steady: 0.0,
                 without: Vec::new(),
+                with: Vec::new(),
                 tune: Default::default(),
                 team: None,
             })
@@ -2888,7 +2931,30 @@ mod tests {
         r
     }
 
-    fn run(sh: &mut Shooter, player: &mut Player, store: &Store, steps: usize, mut each: impl FnMut(usize, &mut Actions)) {
+    /// `with_bots` with a pad of each kind the mutators touch.
+    pub(crate) fn rules_with_pads() -> ShooterDef {
+        let mut r = with_bots();
+        let pad = |kind: &str, weapon: Option<&str>, x: f32| crate::world::fields::PickupDef {
+            kind: kind.into(),
+            at: [x, 6.0],
+            up: None,
+            amount: None,
+            weapon: weapon.map(|w| w.to_string()),
+            respawn_s: None,
+            pad_of: None,
+        };
+        r.pickups = vec![pad("weapon", Some("minigun"), -8.0), pad("ammo", Some("scrap_gun"), 0.0), pad("health", None, 8.0), pad("amp", None, 4.0)];
+        r
+    }
+
+    /// A match with two bots, for the mutators' hooks to be tried on.
+    pub(crate) fn arena_for_hooks() -> Shooter {
+        let (lib, errs) = Library::load(&lur_world::library::data_root());
+        assert!(errs.is_empty(), "{errs:#?}");
+        Shooter::repeatable(&lib, &with_bots(), (Vec3::new(0.0, 2.0, 0.0), 0.0), &floor(), 5)
+    }
+
+    pub(crate) fn run(sh: &mut Shooter, player: &mut Player, store: &Store, steps: usize, mut each: impl FnMut(usize, &mut Actions)) {
         let input = MoveInput::default();
         let mut actions = Actions::default();
         let mut ents = crate::entities::Entities::new(Default::default(), 1);
@@ -2906,6 +2972,9 @@ mod tests {
                 screenshot_request: &mut false,
                 edits: &mut Vec::new(),
                 guests: &mut [],
+                ride: &mut Default::default(),
+                polish: &mut Default::default(),
+                saves: std::path::Path::new(""),
             };
             let mut cx = cx;
             sh.frame(&mut cx, &input, &mut actions, 1.0 / 60.0);
@@ -2934,7 +3003,7 @@ mod tests {
             let mut player = Player::new(Vec3::new(0.0, 2.0, 0.0), 0.0);
             sh.bench_player();
             run(&mut sh, &mut player, &store, 2400, |_, _| {});
-            sh.bots.iter().map(|b| b.brain.dodges()).sum::<u32>()
+            sh.bots.iter().map(|b| b.brain.reported().dodges).sum::<u32>()
         };
         assert_eq!(play(&["dodge"]), 0, "it dodged with the switch off");
         assert!(play(&[]) > 0, "two godlike bots fought for eighty seconds and never dodged");
@@ -2973,6 +3042,9 @@ mod tests {
                 screenshot_request: &mut false,
                 edits: &mut out,
                 guests: &mut [],
+                ride: &mut Default::default(),
+                polish: &mut Default::default(),
+                saves: std::path::Path::new(""),
             };
             let mut cx = cx;
             sh.frame(&mut cx, &input, &mut actions, 1.0 / 60.0);
@@ -3008,6 +3080,9 @@ mod tests {
                 screenshot_request: &mut false,
                 edits: &mut none,
                 guests: &mut [],
+                ride: &mut Default::default(),
+                polish: &mut Default::default(),
+                saves: std::path::Path::new(""),
             };
             let mut cx = cx;
             sh.frame(&mut cx, &input, &mut actions, 1.0 / 60.0);
@@ -3045,7 +3120,7 @@ mod tests {
         let mut sh = Shooter::repeatable(&lib, &rules(), (Vec3::new(0.0, 2.0, 0.0), 0.0), &store, 3);
         let mut player = Player::new(Vec3::new(0.0, 2.0, 0.0), 0.0);
         assert!(!sh.wants_world_clean(), "a match that has not restarted wants nothing mended");
-        sh.restart(round::Reset { scores: true }, &mut player, &store);
+        sh.arena.restart(&mut *sh.rules, round::Reset { scores: true }, &mut player, &store);
         assert!(sh.wants_world_clean(), "the new match was left the craters of the last one");
         assert!(!sh.wants_world_clean(), "the world was mended twice");
     }
@@ -3058,7 +3133,7 @@ mod tests {
         let mut sh = Shooter::repeatable(&lib, &rules(), (Vec3::new(0.0, 2.0, 0.0), 0.0), &store, 3);
         let mut player = Player::new(Vec3::new(0.0, 2.0, 0.0), 0.0);
         assert!(sh.me.take(140.0));
-        sh.down(0, 0, &player, Vec3::ZERO, false);
+        sh.arena.down(&mut *sh.rules, 0, 0, &player, Vec3::ZERO, false);
         assert!(!sh.alive() && sh.me.score.deaths == 1);
         run(&mut sh, &mut player, &store, 90, |_, _| {});
         assert!(sh.alive(), "never came back");
@@ -3077,7 +3152,7 @@ mod tests {
         let mut sh = Shooter::repeatable(&lib, &def, (Vec3::new(0.0, 2.0, 0.0), 0.0), &store, 7);
         let mut player = Player::new(Vec3::new(0.0, 2.0, 0.0), 0.0);
         run(&mut sh, &mut player, &store, 30, |_, _| {});
-        sh.down(1, 0, &player, Vec3::ZERO, false);
+        sh.arena.down(&mut *sh.rules, 1, 0, &player, Vec3::ZERO, false);
         let body = sh.bots[0].body.pos + Vec3::Y * 0.6;
         let total = sh.avatar.body(0).rig.bones.len() + 2;
         // Fire a metre wide of it: nothing.
@@ -3121,9 +3196,9 @@ mod tests {
         def.target_score = 2;
         let mut sh = Shooter::repeatable(&lib, &def, (Vec3::new(0.0, 2.0, 0.0), 0.0), &store, 7);
         let mut player = Player::new(Vec3::new(0.0, 2.0, 0.0), 0.0);
-        sh.down(1, 0, &player, Vec3::ZERO, false);
+        sh.arena.down(&mut *sh.rules, 1, 0, &player, Vec3::ZERO, false);
         assert!(!sh.round.frozen(), "one kill of two ended the match");
-        sh.down(2, 0, &player, Vec3::ZERO, false);
+        sh.arena.down(&mut *sh.rules, 2, 0, &player, Vec3::ZERO, false);
         assert!(sh.round.frozen() && sh.pauses_world(), "the second kill did not end it");
         assert_eq!(sh.me.score.kills, 2);
         // Enter, once the scoreboard has had its moment.
@@ -3131,6 +3206,56 @@ mod tests {
         assert!(!sh.round.frozen(), "it never started again");
         assert_eq!(sh.me.score.kills, 0, "the new match kept the old score");
         assert!(sh.alive() && sh.bots.iter().all(|b| b.fighter.alive()), "somebody was left dead");
+    }
+
+    /// Killed twice by one bot without an answer, the player has a nemesis,
+    /// and killing it is payback. Each kill goes in the record at once, the
+    /// kill camera replays the death from the recording through the killer's
+    /// eyes with its caption, and the final board counts the match played.
+    #[test]
+    fn a_nemesis_is_paid_back_and_kept_on_record() {
+        let (lib, _) = Library::load(&lur_world::library::data_root());
+        let store = floor();
+        let dir = std::env::temp_dir().join(format!("lurelia_rivals_arena_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut def = with_bots();
+        def.target_score = 50;
+        let mut sh = Shooter::repeatable(&lib, &def, (Vec3::new(0.0, 2.0, 0.0), 0.0), &store, 7);
+        let mut player = Player::new(Vec3::new(0.0, 2.0, 0.0), 0.0);
+        sh.arena.open_book(&*sh.rules, &dir);
+        // Long enough for the recording to be worth replaying.
+        run(&mut sh, &mut player, &store, 90, |_, _| {});
+        assert!(sh.tape.len() >= 44, "the arena recorded {} samples in a second and a half", sh.tape.len());
+        let _ = sh.moments(0);
+        sh.arena.down(&mut *sh.rules, 0, 1, &player, Vec3::ZERO, false);
+        assert!(sh.killcam.as_ref().is_some_and(|k| k.killer == 1), "no kill camera on the killer");
+        let cam = sh.camera(0, &player).expect("no camera");
+        assert!(cam.eye.distance(player.eye(1.0)) > 0.5, "the kill camera looks from the player's own eyes");
+        assert_eq!(sh.killcam_camera().map(|c| c.eye), Some(cam.eye));
+        let told = sh.moments(0);
+        assert!(told.iter().any(|m| matches!(m, crate::juice::Moment::Arena(crate::juice::ArenaMoment::KilledBy { name, .. }) if name == "RIG")), "no KILLED BY caption: {told:?}");
+        sh.arena.come_back(0, &mut player, &store);
+        sh.arena.down(&mut *sh.rules, 0, 1, &player, Vec3::ZERO, false);
+        assert_eq!(sh.feats.feud.nemesis(), Some(0), "two unanswered kills did not make a nemesis");
+        sh.arena.come_back(0, &mut player, &store);
+        let _ = sh.moments(0);
+        sh.arena.down(&mut *sh.rules, 1, 0, &player, Vec3::ZERO, false);
+        let k = sh.moments(0).into_iter().find_map(|m| match m {
+            crate::juice::Moment::Fight(crate::juice::FightMoment::Kill(k)) => Some(k),
+            _ => None,
+        });
+        let k = k.expect("the kill was not told of");
+        assert!(k.payback && k.medals().first().map(String::as_str) == Some("PAYBACK"), "no payback: {k:?}");
+        assert_eq!(sh.feats.feud.nemesis(), None);
+        let rec = rivals::Rivals::load(&dir);
+        let rig = rec.get("RIG").expect("nothing was written for RIG");
+        assert!(rig.all.kills >= 1 && rig.all.deaths >= 2 && rig.all.played == 0, "{rig:?}");
+        // The end: counted as played, the board dressed with the head to head.
+        sh.end_match();
+        run(&mut sh, &mut player, &store, 1, |_, _| {});
+        let rec = rivals::Rivals::load(&dir);
+        assert_eq!(rec.get("RIG").map(|r| r.all.played), Some(1));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A kill puts up the banner and the killing-blow marker, a second one
@@ -3144,7 +3269,7 @@ mod tests {
         let mut sh = Shooter::repeatable(&lib, &def, (Vec3::new(0.0, 2.0, 0.0), 0.0), &store, 7);
         let mut player = Player::new(Vec3::new(0.0, 2.0, 0.0), 0.0);
         run(&mut sh, &mut player, &store, 30, |_, _| {});
-        sh.down(1, 0, &player, Vec3::new(4.0, 3.0, 0.0), true);
+        sh.arena.down(&mut *sh.rules, 1, 0, &player, Vec3::new(4.0, 3.0, 0.0), true);
         assert!(sh.mark_kill > 0.0, "no killing-blow marker");
         let kill = |sh: &mut Shooter| {
             let found = sh.moments(0).into_iter().find_map(|m| match m {
@@ -3161,7 +3286,7 @@ mod tests {
         // Somebody else's kill does not break the streak; a second of the
         // player's own inside STREAK_S is a double.
         run(&mut sh, &mut player, &store, 30, |_, _| {});
-        sh.down(2, 0, &player, Vec3::ZERO, false);
+        sh.arena.down(&mut *sh.rules, 2, 0, &player, Vec3::ZERO, false);
         assert_eq!(kill(&mut sh).streak, 2, "the second kill was not a double");
         assert_eq!(sh.gibs.len(), 1, "a kill with no blast broke the body up");
         assert_eq!(sh.corpses.len(), 1, "a kill with no blast left no corpse");
@@ -3178,7 +3303,7 @@ mod tests {
         // Both kinds are cleared once their time is up. Judged by age, not
         // by the lists being empty: the bots go on fighting through the
         // wait, and a kill of theirs leaves dead of its own.
-        let life = def.respawn_s * CORPSE_LIFE;
+        let life = def.respawn_s * rules::CORPSE_LIFE;
         let steps = ((life + 1.0) / STEP).ceil() as usize;
         run(&mut sh, &mut player, &store, steps, |_, _| {});
         let waited = steps as f32 * STEP;
@@ -3192,12 +3317,13 @@ mod tests {
 
     /// Two easy bots on a floor with the player in the open: they move, they
     /// find each other, somebody takes damage, and nobody is left stuck.
-    #[test]
+    ///
     /// Every test here builds the match with `Shooter::repeatable`, not
     /// `Shooter::new`, and that is not tidiness. `new` draws its spawn
     /// points off the system clock on purpose, so these matches started
     /// somewhere different every run: this one was red in the full suite and
     /// green on its own for weeks, and the material table got the blame.
+    #[test]
     fn two_bots_fight() {
         let (lib, errs) = Library::load(&lur_world::library::data_root());
         assert!(errs.is_empty(), "{errs:#?}");
@@ -3271,7 +3397,7 @@ mod tests {
         assert!(whole.len() > 20, "two living bots drew only {} parts", whole.len());
 
         let fell = sh.bots[0].pos();
-        sh.down(1, 0, &player, Vec3::ZERO, false);
+        sh.arena.down(&mut *sh.rules, 1, 0, &player, Vec3::ZERO, false);
         let dead = drawn(&sh);
         // Every part: a body that has fallen is drawn limb for limb like a
         // standing one, lamps included, only whole rather than split into
@@ -3427,7 +3553,7 @@ mod tests {
 
     /// Two sides of one bot and the player: the bots are team 0, the player
     /// team 1, by the launch screen's choice.
-    fn teams_of_two() -> ShooterDef {
+    pub(crate) fn teams_of_two() -> ShooterDef {
         let mut r = with_bots();
         r.teams = true;
         r.player_team = Some(1);
@@ -3466,23 +3592,23 @@ mod tests {
             look: None,
         };
         sh.combat.land(blow(2, 1, 60.0, false));
-        sh.settle(&mut player);
+        sh.arena.settle(&mut *sh.rules, &mut player);
         assert_eq!(sh.bots[1].fighter.health, 100.0, "a teammate's round hurt");
         assert!(sh.bots[1].body.body.vel.y > 5.0, "a teammate's blow did not push");
         assert_eq!(sh.bots[0].fighter.score.hits, 0, "a blow on a teammate was counted as a hit");
         // A teammate's rocket, which could as well have hurt its firer,
         // lands in full.
         sh.combat.land(blow(2, 1, 20.0, true));
-        sh.settle(&mut player);
+        sh.arena.settle(&mut *sh.rules, &mut player);
         assert!((sh.bots[1].fighter.health - 80.0).abs() < 0.01, "a teammate's rocket did {}", 100.0 - sh.bots[1].fighter.health);
         // An enemy's lands in full.
         sh.combat.land(blow(2, 0, 30.0, false));
-        sh.settle(&mut player);
+        sh.arena.settle(&mut *sh.rules, &mut player);
         assert!(sh.bots[1].fighter.health < 100.0, "the other side's rocket did nothing");
         // With friendly fire on, a teammate can kill, and nobody scores.
-        sh.rules.friendly_fire = 1.0;
+        sh.def.friendly_fire = 1.0;
         sh.combat.land(blow(2, 1, 500.0, false));
-        sh.settle(&mut player);
+        sh.arena.settle(&mut *sh.rules, &mut player);
         assert!(!sh.bots[1].fighter.alive());
         assert_eq!(sh.bots[0].fighter.score.kills, 0, "a team kill scored");
     }
@@ -3505,7 +3631,7 @@ mod tests {
 
     /// Capture the flag on the test floor: cyan's stand at x = -20, magenta's
     /// at x = +20, the player on magenta and no bots.
-    fn ctf_alone() -> ShooterDef {
+    pub(crate) fn ctf_alone() -> ShooterDef {
         let mut r = rules();
         r.player_team = Some(1);
         r.ctf = Some(crate::world::fields::CtfDef {
@@ -3532,13 +3658,13 @@ mod tests {
         sh.pin();
         let mut player = Player::new(Vec3::new(0.0, 2.0, 0.0), 0.0);
         run(&mut sh, &mut player, &store, 30, |_, _| {});
-        assert_eq!(sh.flags.flags.len(), 2, "the flags were never placed");
-        assert!(sh.flags.flags.iter().all(|f| f.placed), "a stand never found its floor");
+        assert_eq!(sh.ctf().expect("a capture-the-flag match").flags.flags.len(), 2, "the flags were never placed");
+        assert!(sh.ctf().expect("a capture-the-flag match").flags.flags.iter().all(|f| f.placed), "a stand never found its floor");
         assert_eq!(sh.round.goal(), round::Goal::Captures);
         for k in 0..2 {
             player.pos = Vec3::new(-12.0, 2.0, 0.0);
             run(&mut sh, &mut player, &store, 2, |_, _| {});
-            assert_eq!(sh.flags.carried_by(0), Some(0), "standing on cyan's stand did not take its flag");
+            assert_eq!(sh.ctf().expect("a capture-the-flag match").flags.carried_by(0), Some(0), "standing on cyan's stand did not take its flag");
             let told = sh.moments(0);
             assert!(
                 told.iter().any(|m| matches!(m, crate::juice::Moment::Arena(crate::juice::ArenaMoment::Flag { text, .. }) if text == "YOU HAVE THE ENEMY FLAG")),
@@ -3577,7 +3703,7 @@ mod tests {
             look: None,
         });
         run(&mut sh, &mut player, &store, 2, |_, _| {});
-        match sh.flags.of(0).map(|f| f.state) {
+        match sh.ctf().expect("a capture-the-flag match").flags.of(0).map(|f| f.state) {
             Some(flag::State::Dropped { at, .. }) => assert!((at.x + 5.0).abs() < 0.5, "dropped at {at}"),
             other => panic!("the flag is {other:?}, not on the floor"),
         }
@@ -3669,6 +3795,7 @@ mod tests {
             bold: 0.0,
             steady: 0.0,
             without: Vec::new(),
+            with: Vec::new(),
             tune: Default::default(),
             team: Some(team),
         };
@@ -3708,7 +3835,7 @@ mod tests {
         assert!(
             sh.captures()[1] > 0,
             "forty seconds alone and no capture; jobs seen {jobs:?}, flags {:?}",
-            sh.flags.flags.iter().map(|f| f.state).collect::<Vec<_>>()
+            sh.ctf().expect("a capture-the-flag match").flags.flags.iter().map(|f| f.state).collect::<Vec<_>>()
         );
         assert!(jobs.contains("attack") && jobs.contains("carry"), "it was never given the jobs: {jobs:?}");
     }
@@ -3728,7 +3855,7 @@ mod tests {
         sh.bench = false;
         player.pos = Vec3::new(-12.0, 2.0, 0.0);
         run(&mut sh, &mut player, &store, 2, |_, _| {});
-        assert_eq!(sh.flags.carried_by(0), Some(0));
+        assert_eq!(sh.ctf().expect("a capture-the-flag match").flags.carried_by(0), Some(0));
         player.pos = Vec3::new(4.0, 2.0, 10.0);
         run(&mut sh, &mut player, &store, 30, |_, _| {});
         let roles: Vec<_> = (0..2).filter_map(|i| sh.orders[i].map(|o| o.role)).collect();

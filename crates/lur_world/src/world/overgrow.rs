@@ -30,10 +30,10 @@ use std::collections::HashMap;
 fn overgrowth(w: &World, k: usize) -> f32 {
     let pl = &w.placed[k];
     let def = &w.lib.structures[pl.def];
-    if !def.decays || pl.age <= 0.0 || def.base.as_deref() == Some("sea") {
+    if !def.decays || pl.age <= 0.0 || def.base == Some(crate::library::Base::Sea) {
         return 0.0;
     }
-    let og = match std::env::var("VG_OVERGROWTH").ok().and_then(|v| v.parse::<f32>().ok()) {
+    let og = match lur_base::knob::VG_OVERGROWTH.parse::<f32>() {
         Some(v) => v.clamp(0.0, 1.0),
         None => super::ruin::placed_climate(w, pl).overgrowth,
     };
@@ -330,7 +330,7 @@ pub fn overgrow(w: &World, trees: &mut Vec<Tree>) -> Option<String> {
             continue;
         }
         let bi = w.f.biome[w.f.idx(cx, cz)] as usize;
-        if std::env::var_os("VG_OVERGROWTH_LOG").is_some() {
+        if lur_base::knob::VG_OVERGROWTH_LOG.is_set() {
             let c = super::ruin::placed_climate(w, pl);
             eprintln!(
                 "overgrowth: {} at {:.0},{:.0} age {:.0} in {}: {:.2} (climate crumble {:.2} moss {:.2} overgrowth {:.2}; moist {:.2})",

@@ -8,7 +8,7 @@
 //! The cup knows the fighters by name, so a bot is the same entrant on every
 //! map; the launch plays the cup's own roster each time (`games.rs`).
 
-use super::Shooter;
+use super::Arena;
 use crate::cup::{Cup, Finish};
 use lur_ui::hud::Hud;
 
@@ -58,7 +58,7 @@ fn ordinal(n: usize) -> String {
     format!("{n}{suffix}")
 }
 
-impl Shooter {
+impl Arena {
     /// Make this match a round of a cup, or of nothing.
     pub fn set_cup(&mut self, cup: Option<Cup>) {
         self.round.footer = cup.as_ref().map(|c| {

@@ -1,6 +1,7 @@
+use crate::world::fields::Water;
 use crate::world::material::Mat;
 use crate::util::FxHashMap as HashMap;
-use crate::world::chronicle::geom::{densify, each_near, spline};
+use crate::world::chronicle::geom::{each_near, nearest_along};
 use crate::world::chronicle::{EventCtx, Process};
 use crate::world::falls::{joins, past_lip, Fall, FALL_MIN, HOLD};
 use crate::world::fields::{Fields, Pos, Wet};
@@ -17,18 +18,13 @@ pub struct River {
     width: f32,
     depth: f32,
     /// The river bed under the water.
-    bed: String,
+    bed: crate::library::MatName,
     /// Mud or sand along the waterline: the shallow edges of the bed and a
     /// ragged strip of bank above the water. Without it the bed material
     /// runs to the edge and the bank keeps its biome's ground.
     #[serde(default)]
-    bank: Option<String>,
-    /// Old worlds name the material the channel was once painted with; the
-    /// water is drawn as a surface now, so it is read and ignored.
-    #[serde(default)]
-    #[allow(dead_code)]
-    water: Option<String>,
-    #[serde(default = "default_meander")]
+    bank: Option<crate::library::MatName>,
+    #[serde(default = "crate::defaults::meander")]
     meander: f32,
     /// The deepest the bed may be carved, metres under the sea. The bed must
     /// fall a little at every step, which across flat country (a delta) adds
@@ -55,10 +51,6 @@ pub struct River {
     curve: bool,
 }
 
-fn default_meander() -> f32 {
-    6.0
-}
-
 /// A carved river, kept so later events (avulsion, the final settle) know it.
 #[derive(Clone)]
 pub struct RiverRec {
@@ -82,13 +74,11 @@ pub struct RiverRec {
 pub struct Rivers(pub HashMap<String, RiverRec>);
 
 impl Process for River {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let River { name, path, width, depth, bed, bank, meander, floor, rise, from_edge, curve, .. } = self;
-        let pts: Vec<Vec2> = path.iter().map(|p| cx.pos(p)).collect();
-        let pts = if *curve { spline(&pts, false, 8.0) } else { pts };
-        let line = densify(&pts, *meander, cx.seed);
-        let bed_m = cx.mat(bed);
-        let bank_m = bank.as_ref().map_or(0, |b| cx.mat(b));
+        let line = cx.line(path, *curve, *meander)?;
+        let bed_m = cx.mat(bed)?;
+        let bank_m = bank.as_ref().map(|b| cx.mat(b)).transpose()?.unwrap_or(0);
         let line = if *from_edge { to_edge(&cx.f, &line) } else { line };
         let k = head(cx, name, &line, *width, *depth, bed_m, bank_m, *floor, *rise);
         let line = line[k..].to_vec();
@@ -96,7 +86,7 @@ impl Process for River {
         let len = line.windows(2).map(|w| w[0].distance(w[1])).sum::<f32>();
         let seed = cx.seed;
         cx.state.get::<Rivers>().0.insert(name.clone(), RiverRec { line, width: *width, depth: *depth, bed: bed_m, bank: bank_m, seed, floor: *floor, shallow: None });
-        format!("{name}: {len:.0} m long, {width} m wide")
+        Ok(format!("{name}: {len:.0} m long, {width} m wide"))
     }
 }
 
@@ -145,7 +135,7 @@ pub fn carve(cx: &mut EventCtx, line: &[Vec2], width: f32, depth: f32, bed_m: Ma
             f.cause[i] = cause;
         }
         if d < half {
-            f.water[i] = 1;
+            f.water[i] = Water::Open;
             f.surface[i] = bed_m;
         }
     }
@@ -227,27 +217,65 @@ pub fn mid_depth(depth: f32) -> f32 {
 ///
 /// Lakes are settled first (`settle_water`): a river that reaches one ends
 /// there, at the lake's level.
-fn settle_rivers(f: &mut Fields, rivers: &Rivers, owner: &mut HashMap<u32, f32>) {
+fn settle_rivers(f: &mut Fields, rivers: &Rivers, owner: &mut HashMap<u32, f32>, keep: Option<&Keep>) {
     // Where two rivers' margins meet, the nearer line owns the cell.
     let mut names: Vec<&String> = rivers.0.keys().collect();
     names.sort();
     for name in names {
-        settle_one(f, &rivers.0[name], owner);
+        settle_one(f, &rivers.0[name], owner, keep);
     }
 }
 
 /// After every event: give lakes, then rivers, their final shape and their
 /// water (`f.inland`).
 pub fn settle_water(f: &mut Fields, lakes: &super::lake::Lakes, rivers: &Rivers) {
+    settle_water_kept(f, lakes, rivers, None);
+}
+
+/// A cell as it was before a settlement event changed it, for the settles
+/// after it to read (`Keep`).
+#[derive(Clone, Copy, Debug)]
+pub struct Before {
+    pub h: f32,
+    pub water: Water,
+    pub occupied: bool,
+}
+
+/// What settlement built after the water was first settled. A settle reads
+/// these cells as they were before (`before`), so the water keeps the level
+/// the settlement was built to, and does not grade or surface them outside
+/// the water's own channel and bed (`keep`).
+pub struct Keep<'a> {
+    pub keep: &'a [bool],
+    pub before: &'a HashMap<u32, Before>,
+}
+
+/// Whether a settle leaves cell `i`'s bank alone (`Keep`).
+fn kept(keep: Option<&Keep>, i: usize) -> bool {
+    keep.is_some_and(|k| k.keep.get(i).copied().unwrap_or(false))
+}
+
+/// Cell `i` as a settle reads it to find a level: its height, whether it
+/// is taken and what runs over it (`Keep::before`).
+pub(super) fn read(f: &Fields, keep: Option<&Keep>, i: usize) -> (f32, bool, Water) {
+    match keep.and_then(|k| k.before.get(&(i as u32))) {
+        Some(b) => (b.h, b.occupied, b.water),
+        None => (f.h[i], f.occupied[i], f.water[i]),
+    }
+}
+
+/// `settle_water`, leaving alone what settlement built since the last settle
+/// (`Keep`; None for the one settle after every event).
+pub fn settle_water_kept(f: &mut Fields, lakes: &super::lake::Lakes, rivers: &Rivers, keep: Option<&Keep>) {
     f.inland.clear();
     f.falls.clear();
     let mut owner: HashMap<u32, f32> = HashMap::default();
     let mut names: Vec<&String> = lakes.0.keys().collect();
     names.sort();
     for name in names {
-        super::lake::shape(f, &lakes.0[name], &mut owner, true);
+        super::lake::shape(f, &lakes.0[name], &mut owner, true, keep);
     }
-    settle_rivers(f, rivers, &mut owner);
+    settle_rivers(f, rivers, &mut owner, keep);
     // Where each fall lands, now the ground has its last shape, and the
     // water there pushed outward from it.
     for k in 0..f.falls.len() {
@@ -275,7 +303,211 @@ pub fn settle_water(f: &mut Fields, lakes: &super::lake::Lakes, rivers: &Rivers)
             }
         });
     }
-    hold_water(f);
+    hold_water(f, keep);
+}
+
+/// The water settled more than once while the chronicle runs (chronicle/mod.rs):
+/// before each settlement event that has other events since the last settle
+/// before it, and after the last event. Each settle first undoes the last
+/// one wherever nothing has touched the ground since, so it starts from the
+/// same ground and comes out the same; ground other events changed since is
+/// taken as they left it, and ground settlement changed is kept (`Keep`).
+#[derive(Default)]
+pub struct Settled {
+    /// How many times the water has been settled.
+    pub count: u32,
+    /// Each cell a settle changed and nothing has changed since: its height,
+    /// water and surface before that settle.
+    pre: HashMap<u32, (f32, Water, Mat)>,
+    /// The ground at the last settle, or after the settlement events that
+    /// followed it.
+    snap_h: Vec<f32>,
+    snap_water: Vec<Water>,
+    snap_surface: Vec<Mat>,
+    snap_occupied: Vec<bool>,
+    /// Cells settlement has changed (`Keep::keep`), and how each was before
+    /// (`Keep::before`) unless a later event other than settlement changed it.
+    keep: Vec<bool>,
+    before: HashMap<u32, Before>,
+}
+
+impl Settled {
+    fn differs(&self, f: &Fields, i: usize) -> bool {
+        f.h[i].to_bits() != self.snap_h[i].to_bits() || f.water[i] != self.snap_water[i] || f.surface[i] != self.snap_surface[i] || f.occupied[i] != self.snap_occupied[i]
+    }
+
+    fn snapshot(&mut self, f: &Fields) {
+        self.snap_h.clone_from(&f.h);
+        self.snap_water.clone_from(&f.water);
+        self.snap_surface.clone_from(&f.surface);
+        self.snap_occupied.clone_from(&f.occupied);
+    }
+
+    /// After settlement events: every cell changed since the last settle
+    /// is settlement's from now on.
+    pub fn mark_settlement(&mut self, f: &Fields) {
+        if self.count == 0 {
+            return;
+        }
+        let n = f.h.len();
+        if self.keep.len() != n {
+            self.keep = vec![false; n];
+        }
+        for i in 0..n {
+            if !self.differs(f, i) {
+                continue;
+            }
+            let pre = self.pre.remove(&(i as u32));
+            if !self.keep[i] {
+                self.keep[i] = true;
+                let (h, water) = pre.map_or((self.snap_h[i], self.snap_water[i]), |p| (p.0, p.1));
+                self.before.insert(i as u32, Before { h, water, occupied: self.snap_occupied[i] });
+            }
+        }
+        self.snapshot(f);
+    }
+
+    /// Settle the lakes, rivers and cenotes (`settle_water_kept`, then
+    /// `cenote::settle`).
+    pub fn settle(&mut self, f: &mut Fields, lakes: &super::lake::Lakes, rivers: &Rivers, cenotes: &super::cenote::Cenotes) {
+        let n = f.h.len();
+        if self.count > 0 {
+            // Ground other events changed since: theirs, read as it is now.
+            for i in 0..n {
+                if self.differs(f, i) {
+                    self.pre.remove(&(i as u32));
+                    self.before.remove(&(i as u32));
+                }
+            }
+            // The rest back to how it was before the last settle.
+            for (&i, &(h, water, surface)) in &self.pre {
+                let i = i as usize;
+                f.h[i] = h;
+                f.water[i] = water;
+                f.surface[i] = surface;
+            }
+        }
+        let (h0, water0, surface0) = (f.h.clone(), f.water.clone(), f.surface.clone());
+        settle_water_kept(f, lakes, rivers, Some(&Keep { keep: &self.keep, before: &self.before }));
+        super::cenote::settle(f, cenotes);
+        for i in 0..n {
+            if (f.h[i].to_bits() != h0[i].to_bits() || f.water[i] != water0[i] || f.surface[i] != surface0[i]) && !self.pre.contains_key(&(i as u32)) {
+                self.pre.insert(i as u32, (h0[i], water0[i], surface0[i]));
+            }
+        }
+        self.snapshot(f);
+        self.count += 1;
+    }
+}
+
+impl crate::world::chronicle::EventState for Settled {}
+
+#[cfg(test)]
+mod settle_tests {
+    use super::*;
+    use super::super::cenote::Cenotes;
+    use super::super::lake::{LakeRec, Lakes};
+
+    /// 256 m of land falling gently east, with a 9 m cliff across it at
+    /// x = 140; a river runs east over the cliff and a lake lies north of it.
+    fn land() -> (Fields, Lakes, Rivers) {
+        let mut f = Fields::new(256.0, 0.0);
+        for i in 0..f.h.len() {
+            let p = f.centre(i);
+            f.h[i] = 30.0 - p.x * 0.02 - if p.x > 140.0 { 9.0 } else { 0.0 } + perlin2(p.x * 0.05, p.y * 0.05, 7) * 0.6;
+        }
+        let rec = LakeRec {
+            centre: Vec2::new(80.0, 60.0),
+            radius: 18.0,
+            depth: 3.0,
+            bed: 1,
+            bank: 2,
+            ragged: 0.3,
+            stretch: 1.0,
+            axis: Vec2::X,
+            seed: 11,
+            steep: false,
+            keep_islands: false,
+            bank_slope: None,
+            level: None,
+        };
+        let level = super::super::lake::shape(&mut f, &rec, &mut HashMap::default(), false, None);
+        let mut lakes = Lakes::default();
+        lakes.0.insert("tarn".into(), LakeRec { level: Some(level), ..rec });
+        let mut rivers = Rivers::default();
+        let line: Vec<Vec2> = (0..=23).map(|k| Vec2::new(10.0 + k as f32 * 10.0, 150.0 + (k as f32 * 0.7).sin() * 6.0)).collect();
+        rivers.0.insert("beck".into(), RiverRec { line, width: 6.0, depth: 2.0, bed: 1, bank: 2, seed: 5, floor: None, shallow: None });
+        (f, lakes, rivers)
+    }
+
+    fn same(a: &Fields, b: &Fields) {
+        let worst = a.h.iter().zip(&b.h).map(|(x, y)| (x - y).abs()).fold(0.0f32, f32::max);
+        assert!(worst <= 1e-3, "heights moved by {worst} m");
+        assert_eq!(a.inland.len(), b.inland.len(), "water cells");
+        for (i, w) in &a.inland {
+            let o = b.inland.get(i).expect("the same water cells");
+            assert!((w.level - o.level).abs() <= 1e-3, "level at {i}: {} then {}", w.level, o.level);
+        }
+        assert_eq!(a.falls.len(), b.falls.len());
+        for (x, y) in a.falls.iter().zip(&b.falls) {
+            assert!(x.lip.distance(y.lip) <= 1e-3 && (x.foot - y.foot).abs() <= 1e-3);
+        }
+    }
+
+    /// Settling again with nothing changed since changes nothing, where
+    /// `settle_water` on its own lowers the levels each time it is called.
+    #[test]
+    fn settling_twice_is_settling_once() {
+        let (mut f, lakes, rivers) = land();
+        let mut st = Settled::default();
+        st.settle(&mut f, &lakes, &rivers, &Cenotes::default());
+        assert!(!f.falls.is_empty(), "the river falls over the cliff");
+        assert!(f.inland.values().any(|w| w.flow == [0.0, 0.0] && w.level > 20.0), "the lake has water");
+        let once = Fields { h: f.h.clone(), inland: f.inland.clone(), falls: f.falls.clone(), ..Fields::new(256.0, 0.0) };
+        st.settle(&mut f, &lakes, &rivers, &Cenotes::default());
+        same(&once, &f);
+        st.settle(&mut f, &lakes, &rivers, &Cenotes::default());
+        same(&once, &f);
+        // The old settle is not repeatable: that is what Settled is for.
+        settle_water(&mut f, &lakes, &rivers);
+        let worst = once.h.iter().zip(&f.h).map(|(x, y)| (x - y).abs()).fold(0.0f32, f32::max);
+        assert!(worst > 0.05, "settle_water alone changed nothing ({worst} m)");
+    }
+
+    /// A street graded along the bank after the water settled is left as
+    /// it was by the next settle, and the water keeps its level.
+    #[test]
+    fn a_settle_keeps_what_settlement_built() {
+        let (mut f, lakes, rivers) = land();
+        let mut st = Settled::default();
+        st.settle(&mut f, &lakes, &rivers, &Cenotes::default());
+        let levels = f.inland.clone();
+        // A street 2 m wide along the north bank, 6 to 8 m off the line,
+        // cut 0.3 m below the ground and taken.
+        let mut street = Vec::new();
+        for i in 0..f.h.len() {
+            let p = f.centre(i);
+            if (30.0..120.0).contains(&p.x) && f.inland.get(&(i as u32)).is_none() {
+                let d = (p.y - (150.0 + (((p.x - 10.0) / 10.0) * 0.7).sin() * 6.0)).abs();
+                if (6.0..8.0).contains(&d) {
+                    f.h[i] -= 0.3;
+                    f.occupied[i] = true;
+                    street.push((i, f.h[i]));
+                }
+            }
+        }
+        assert!(!street.is_empty());
+        st.mark_settlement(&f);
+        st.settle(&mut f, &lakes, &rivers, &Cenotes::default());
+        for &(i, h) in &street {
+            assert_eq!(f.h[i], h, "the street at {i} was graded again");
+        }
+        for (i, w) in &levels {
+            if let Some(o) = f.inland.get(i) {
+                assert!((w.level - o.level).abs() <= 1e-3, "level at {i}: {} then {}", w.level, o.level);
+            }
+        }
+    }
 }
 
 /// Water must stand in something. Where a cell's water shows above its own
@@ -287,7 +519,7 @@ pub fn settle_water(f: &mut Fields, lakes: &super::lake::Lakes, rivers: &Rivers)
 /// basin with a lip. A building's ground and the band a fall's sheet goes
 /// over are left alone; water past a lip beside that band has its own
 /// ground raised, as the ledge either side of the fall.
-fn hold_water(f: &mut Fields) {
+fn hold_water(f: &mut Fields, keep: Option<&Keep>) {
     let n = f.n as i32;
     let mut rims: Vec<(usize, f32)> = Vec::new();
     for (&i, w) in &f.inland {
@@ -300,7 +532,9 @@ fn hold_water(f: &mut Fields) {
             Some(true) => continue,
             Some(false) => {
                 // Beside the sheet, past the lip: ground, the lip's ledge.
-                rims.push((i, w.level + 0.15));
+                if !kept(keep, i) {
+                    rims.push((i, w.level + 0.15));
+                }
                 continue;
             }
             None => {}
@@ -312,11 +546,11 @@ fn hold_water(f: &mut Fields) {
                 continue;
             }
             let j = (jz * n + jx) as usize;
-            let chute = f.water[i] == 1 && f.water[j] == 1;
+            let chute = f.water[i] == Water::Open && f.water[j] == Water::Open;
             if f.inland.get(&(j as u32)).is_some_and(|o| joins(o.level, w.level, chute)) || f.h[j] >= w.level - HOLD {
                 continue;
             }
-            if f.occupied[j] || past_lip(&f.falls, f.centre(j), w.level) == Some(true) {
+            if f.occupied[j] || kept(keep, j) || past_lip(&f.falls, f.centre(j), w.level) == Some(true) {
                 continue;
             }
             rims.push((j, w.level + 0.15));
@@ -367,7 +601,7 @@ pub const MARGIN: f32 = 2.5;
 /// level pool (`settle_one`).
 const POOL_RUN: usize = 30;
 
-fn settle_one(f: &mut Fields, rec: &RiverRec, owner: &mut HashMap<u32, f32>) {
+fn settle_one(f: &mut Fields, rec: &RiverRec, owner: &mut HashMap<u32, f32>, keep: Option<&Keep>) {
     if rec.line.len() < 2 {
         return;
     }
@@ -394,10 +628,11 @@ fn settle_one(f: &mut Fields, rec: &RiverRec, owner: &mut HashMap<u32, f32>) {
         let dir = dirs[k];
         each_near(f, *p, half + 3.5, |f: &mut Fields, i, d, c| {
             let along = (c - *p).dot(dir).abs();
+            let (h, occupied, _) = read(f, keep, i);
             if d < half && along < 0.8 {
-                lo = lo.min(f.h[i]);
-            } else if d >= half + 1.5 && along < 1.5 && !f.occupied[i] {
-                r = r.min(f.h[i]);
+                lo = lo.min(h);
+            } else if d >= half + 1.5 && along < 1.5 && !occupied {
+                r = r.min(h);
             }
         });
         let lo = if lo == f32::MAX { f.height(p.x, p.y) - rec.depth } else { lo };
@@ -606,15 +841,7 @@ fn settle_one(f: &mut Fields, rec: &RiverRec, owner: &mut HashMap<u32, f32>) {
 
     // Nearest station of every cell within reach.
     let reach = half + 6.0;
-    let mut best: HashMap<usize, (f32, usize)> = HashMap::default();
-    for (k, p) in line.iter().enumerate() {
-        each_near(f, *p, reach, |_f: &mut Fields, i, d, _| {
-            let e = best.entry(i).or_insert((f32::MAX, 0));
-            if d < e.0 {
-                *e = (d, k);
-            }
-        });
-    }
+    let best = nearest_along(f, &line, reach);
     let seed = rec.seed;
     let station: HashMap<usize, usize> = best.iter().map(|(&i, &(_, k))| (i, k)).collect();
     let mut cells: Vec<(usize, (f32, usize))> = best.into_iter().collect();
@@ -637,7 +864,8 @@ fn settle_one(f: &mut Fields, rec: &RiverRec, owner: &mut HashMap<u32, f32>) {
         let d = d + perlin2(p.x * 0.11, p.y * 0.11, seed) * 0.9 + perlin2(p.x * 0.4, p.y * 0.4, seed ^ 0x51) * 0.25;
         let l = level[k];
         let s = d / half;
-        let occupied = f.occupied[i];
+        // Settlement's ground is left as it is outside the channel.
+        let occupied = f.occupied[i] || kept(keep, i);
         if s < 1.0 {
             // A rounded bed, shallowing to a few centimetres at the edge.
             let t = l - 0.06 - (deep_at[k] - 0.06) * (1.0 - s * s).max(0.0).powf(0.7);
@@ -646,7 +874,7 @@ fn settle_one(f: &mut Fields, rec: &RiverRec, owner: &mut HashMap<u32, f32>) {
             // tower's rim overhangs the h field's edge).
             let beyond = falls.iter().any(|&(a, _)| a == k) && (p - line[k]).dot(dirs[k]) > 0.3;
             f.h[i] = if beyond { f.h[i].min(t) } else { t };
-            f.water[i] = 1;
+            f.water[i] = Water::Open;
             let edge = 0.72 + 0.14 * perlin2(p.x * 0.3, p.y * 0.3, seed ^ 0x77);
             if !beyond {
                 f.surface[i] = if rec.bank != 0 && s > edge { rec.bank } else { rec.bed };
@@ -663,13 +891,13 @@ fn settle_one(f: &mut Fields, rec: &RiverRec, owner: &mut HashMap<u32, f32>) {
                     f.h[i] = f.h[i].max(bank.min(l + 0.15));
                 }
             }
-            if f.water[i] == 1 {
-                f.water[i] = 0;
+            if f.water[i] == Water::Open {
+                f.water[i] = Water::None;
             }
             let fringe = 0.25 + 0.9 * (perlin2(p.x * 0.17, p.y * 0.17, seed ^ 0x33) * 0.5 + 0.5);
             if rec.bank != 0 && out < fringe && !occupied {
                 f.surface[i] = rec.bank;
-            } else if f.surface[i] == rec.bed || (rec.bank != 0 && f.surface[i] == rec.bank) {
+            } else if !kept(keep, i) && (f.surface[i] == rec.bed || (rec.bank != 0 && f.surface[i] == rec.bank)) {
                 f.surface[i] = 0;
             }
         }
@@ -734,7 +962,7 @@ fn settle_one(f: &mut Fields, rec: &RiverRec, owner: &mut HashMap<u32, f32>) {
                 }
                 let t = l - 0.06 - (pool_deep - 0.06) * (1.0 - s * s).max(0.0).powf(0.6);
                 f.h[i] = f.h[i].min(t);
-                f.water[i] = 1;
+                f.water[i] = Water::Open;
                 f.surface[i] = if rec.bank != 0 && s > 0.8 { rec.bank } else { rec.bed };
                 let key = i as u32;
                 if owner.get(&key).is_none_or(|&o| o > 0.0) {
@@ -744,10 +972,12 @@ fn settle_one(f: &mut Fields, rec: &RiverRec, owner: &mut HashMap<u32, f32>) {
             } else {
                 // A short bank up from the water; above it the ground is left.
                 let bank = l - 0.06 + (d - r) * 0.5;
-                if f.h[i] > bank && f.h[i] < l + 1.5 {
+                if f.h[i] > bank && f.h[i] < l + 1.5 && !kept(keep, i) {
                     f.h[i] = bank;
                 }
             }
         });
     }
 }
+
+impl crate::world::chronicle::EventState for Rivers {}

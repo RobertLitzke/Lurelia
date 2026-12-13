@@ -20,7 +20,7 @@ use serde_json::json;
 fn structure_schema_is_current() {
     let want = serde_json::to_string_pretty(&schemars::schema_for!(StructureDef)).unwrap() + "\n";
     let path = data_root().join("library/schema/structure.schema.json");
-    if std::env::var_os("WRITE_SCHEMA").is_some() {
+    if lur_base::knob::WRITE_SCHEMA.is_set() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, &want).unwrap();
         return;
@@ -132,7 +132,7 @@ fn kind_schemas_are_current() {
     for (kind, schema) in kinds {
         let want = serde_json::to_string_pretty(&schema).unwrap() + "\n";
         let path = data_root().join(format!("library/schema/{kind}.schema.json"));
-        if std::env::var_os("WRITE_SCHEMA").is_some() {
+        if lur_base::knob::WRITE_SCHEMA.is_set() {
             std::fs::write(&path, &want).unwrap();
             continue;
         }
@@ -151,7 +151,8 @@ fn test_free(src: &str) -> &str {
 
 /// A material this world cannot reach gets no id and no texture layer,
 /// so a material the engine names in code must be listed in
-/// `worldload::ENGINE_MATERIALS` or it would quietly draw as air.
+/// `engine_mats!` (world/matlib.rs) or it would quietly draw as air. Code
+/// that reads `matlib::engine()` cannot miss; this catches a name written out.
 #[test]
 fn materials_named_in_code_are_reached_by_every_world() {
     fn rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -171,7 +172,7 @@ fn materials_named_in_code_are_reached_by_every_world() {
     let game = files.len();
     rs_files(&data_root().join("crates"), &mut files);
     assert!(game > 0 && files.len() > game, "no source files found to scan");
-    let (lib, _) = Library::load(&data_root());
+    let lib = shipped();
     for f in files {
         let src = std::fs::read_to_string(&f).unwrap_or_default();
         // A test names the materials of the world it builds; only what the
@@ -197,7 +198,7 @@ fn materials_named_in_code_are_reached_by_every_world() {
                 assert!(
                     crate::worldload::ENGINE_MATERIALS.contains(&name),
                     "{} names the library material {name:?} in code, so it must be in \
-                     worldload::ENGINE_MATERIALS or worlds that do not reach it draw nothing",
+                     engine_mats! in world/matlib.rs (and read through matlib::engine()) or worlds that do not reach it draw nothing",
                     f.display()
                 );
             }
@@ -205,11 +206,10 @@ fn materials_named_in_code_are_reached_by_every_world() {
     }
 }
 
-/// Morph weights are relative and come out as shares, and `leaf_alt` says
-/// the same thing the older way, so it compiles into the same two coats.
+/// Morph weights are relative and come out as shares.
 #[test]
 fn morph_weights_become_shares() {
-    let (lib, errs) = Library::load(&data_root());
+    let (lib, errs) = shipped_with_errors();
     assert!(errs.is_empty(), "{errs:#?}");
     let wi = lib.plant("wisteria").expect("wisteria");
     let coats = lib.plant_coats(wi);
@@ -220,7 +220,7 @@ fn morph_weights_become_shares() {
     assert!((coats.iter().map(|c| c.share).sum::<f32>() - 1.0).abs() < 1e-6);
     assert_eq!(coats[0].shades, 3);
 
-    // flowering_cherry has `leaf_alt: ["leaves", 0.2]` and no morphs.
+    // flowering_cherry: eight in ten in blossom, two already in leaf.
     let ch = lib.plant("flowering_cherry").expect("flowering_cherry");
     let coats = lib.plant_coats(ch);
     assert_eq!(coats.len(), 2, "the leaf and the alternative");
@@ -238,10 +238,12 @@ fn morph_weights_become_shares() {
 fn bad_morphs_are_caught() {
     let one = |json: serde_json::Value| -> Vec<String> {
         let morphs: Vec<MorphDef> = serde_json::from_value(json).expect("parses");
-        let (lib, _) = Library::load(&data_root());
+        // Any library does: a creature's morph may not name a material, so
+        // none is looked up.
+        let lib = crate::fixture::library();
         let mut out = Vec::new();
         let slots = ["coat".to_string(), "belly".to_string()];
-        check_morphs(&morphs, &slots, false, "creature test", &lib, &mut out);
+        check_morphs(&morphs, &slots, false, "creature test", lib, &mut out);
         check_coats(&coats(&morphs), "creature test", &mut out);
         out
     };
@@ -282,7 +284,7 @@ fn bad_morphs_are_caught() {
 /// would wear its parent's.
 #[test]
 fn coats_do_not_pass_to_a_child() {
-    let (lib, errs) = Library::load(&data_root());
+    let (lib, errs) = shipped_with_errors();
     assert!(errs.is_empty(), "{errs:#?}");
     let wisteria = &lib.plants[lib.plant("wisteria").unwrap()];
     assert!(!wisteria.morphs.is_empty(), "the worked example still has its coats");
@@ -298,37 +300,96 @@ fn coats_do_not_pass_to_a_child() {
     assert!(out[1].1.get("morphs").is_none(), "the child inherits none");
 }
 
+/// The shipped library as `Library::load` gives it, loaded once for every
+/// test in this file that asserts something about shipped content. A test
+/// that changes it (ids for one world, a world's biomes) takes a copy,
+/// which is the same library a fresh load would give and costs a small
+/// part of one.
+fn shipped() -> &'static Library {
+    &shipped_with_errors().0
+}
+
+/// `shipped`, with the errors the load reported, for the tests that assert
+/// there are none.
+fn shipped_with_errors() -> &'static (Library, Vec<String>) {
+    static LIB: std::sync::OnceLock<(Library, Vec<String>)> = std::sync::OnceLock::new();
+    LIB.get_or_init(|| Library::load(&data_root()))
+}
+
+/// The folder of every shipped world with a chronicle, in name order. Empty
+/// when there is no `worlds` folder to read.
+fn shipped_worlds() -> Vec<PathBuf> {
+    let Ok(rd) = std::fs::read_dir(data_root().join("worlds")) else {
+        return Vec::new();
+    };
+    let mut dirs: Vec<_> = rd.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.join("chronicle.json").exists()).collect();
+    dirs.sort();
+    dirs
+}
+
+/// Runs `check` on every world in `dirs` and fails once, at the end, with
+/// every world that failed and what it said. A check fails by panicking,
+/// as an assert does, so one world's failure no longer hides the worlds
+/// after it in the list.
+fn each_world(dirs: &[PathBuf], check: impl Fn(&Path, &str)) {
+    let mut failed = Vec::new();
+    for dir in dirs {
+        let name = dir.file_name().unwrap().to_string_lossy().to_string();
+        if let Err(e) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| check(dir, &name))) {
+            let said = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_else(|| "a panic that was not a message".to_string());
+            failed.push(format!("{name}: {said}"));
+        }
+    }
+    assert!(failed.is_empty(), "{} of {} worlds failed:\n{}", failed.len(), dirs.len(), failed.join("\n"));
+}
+
+/// `each_world` goes on past a world that fails and names every one that
+/// did, which is the whole reason the per-world tests go through it.
+#[test]
+fn each_world_reports_every_world_that_fails() {
+    let dirs = [PathBuf::from("worlds/first"), PathBuf::from("worlds/second"), PathBuf::from("worlds/third")];
+    let seen = std::sync::Mutex::new(Vec::new());
+    let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        each_world(&dirs, |_, name| {
+            seen.lock().unwrap().push(name.to_string());
+            assert!(name == "second", "{name} is not the second");
+        })
+    }));
+    assert_eq!(*seen.lock().unwrap(), ["first", "second", "third"], "a failure stopped the walk");
+    let said = failed.expect_err("two worlds failed and the walk passed");
+    let said = said.downcast_ref::<String>().expect("the failure is a message");
+    assert!(said.contains("2 of 3 worlds failed"), "{said}");
+    assert!(said.contains("first: first is not the second") && said.contains("third: third is not the second"), "{said}");
+    assert!(!said.contains("second:"), "{said}");
+    // And a walk where every world passes says nothing.
+    each_world(&dirs, |_, _| {});
+}
+
 /// Every world can give an id to each material it reaches: past 238 a
 /// world would leave some of its own materials undrawable.
 #[test]
 fn every_world_has_ids_for_the_materials_it_reaches() {
     let root = data_root();
-    let Ok(rd) = std::fs::read_dir(root.join("worlds")) else {
-        return;
-    };
-    let mut dirs: Vec<_> = rd.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.join("chronicle.json").exists()).collect();
-    dirs.sort();
-    for dir in dirs {
-        let (mut lib, _) = Library::load(&root);
-        let reach = crate::worldload::reach(&root.join("library"), &dir, &lib);
+    each_world(&shipped_worlds(), |dir, _| {
+        let mut lib = shipped().clone();
+        let reach = crate::worldload::reach(&root.join("library"), &crate::worldload::WorldFiles::at(dir), &lib);
         let missing = lib.assign_ids(Some(reach));
         assert!(missing.is_empty(), "{}: no voxel id left for {:?}", dir.display(), missing);
-    }
+    });
 }
 
 /// A world keeps only its own biomes, in library order (the first of equal
 /// priority wins a cell), each already merged with its parent.
 #[test]
 fn a_world_keeps_only_its_own_biomes_in_order() {
-    let root = data_root();
-    let (whole, _) = Library::load(&root);
+    let whole = shipped();
     let order: Vec<String> = whole.biomes.iter().map(|b| b.name.clone()).collect();
-    let Ok(rd) = std::fs::read_dir(root.join("worlds")) else {
+    if !data_root().join("worlds").is_dir() {
         return;
-    };
-    for dir in rd.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.join("chronicle.json").exists()) {
-        let mine = crate::worldload::biomes_of(&dir).unwrap_or_else(|| panic!("{} lists its biomes", dir.display()));
-        let (mut lib, _) = Library::load(&root);
+    }
+    each_world(&shipped_worlds(), |dir, _| {
+        let mine = crate::worldload::biomes_of(&crate::worldload::WorldFiles::at(dir)).unwrap_or_else(|| panic!("{} lists its biomes", dir.display()));
+        let mut lib = whole.clone();
         lib.keep_biomes(&mine);
         let kept: Vec<String> = lib.biomes.iter().map(|b| b.name.clone()).collect();
         let want: Vec<String> = order.iter().filter(|n| mine.contains(*n)).cloned().collect();
@@ -337,23 +398,21 @@ fn a_world_keeps_only_its_own_biomes_in_order() {
             assert_eq!(lib.biome(n), Some(i), "{}: {n}", dir.display());
         }
         assert!(order.iter().filter(|n| !mine.contains(*n)).all(|n| lib.biome(n).is_none()));
-    }
+    });
     // A child whose parent goes is still whole: kh_ribbon_red takes its
     // plants from kh_ribbon.
-    let (mut lib, _) = Library::load(&root);
+    let mut lib = whole.clone();
     let plants = |l: &Library, n: &str| l.biomes[l.biome(n).unwrap()].plants.iter().map(|u| u.plant.clone()).collect::<Vec<_>>();
     let parent = plants(&lib, "kh_ribbon");
     lib.keep_biomes(&["kh_ribbon_red".to_string()].into());
     assert_eq!(plants(&lib, "kh_ribbon_red"), parent);
-    assert!(lib.biome_json["kh_ribbon_red"].get("like").is_none(), "reach would follow the parent");
-    assert!(lib.biome_json["kh_ribbon_red"].get("plants").is_some(), "reach sees the inherited lists");
+    assert!(lib.biomes.json["kh_ribbon_red"].get("like").is_none(), "reach would follow the parent");
+    assert!(lib.biomes.json["kh_ribbon_red"].get("plants").is_some(), "reach sees the inherited lists");
 }
 
-/// Every world up to 2 km builds without warnings (bigger ones take too
-/// long for a unit test; check those with --validate).
 #[test]
 fn nerve_follows_like() {
-    let (lib, errs) = Library::load(&data_root());
+    let (lib, errs) = shipped_with_errors();
     assert!(errs.is_empty(), "{errs:#?}");
     let f = |name: &str| {
         let c = lib.creatures.iter().find(|c| c.name == name).unwrap_or_else(|| panic!("no {name}"));
@@ -371,7 +430,7 @@ fn nerve_follows_like() {
     assert_eq!(f("alligator"), (0.2, 1.4));
     for n in ["crocodile", "alligator"] {
         let w = lib.creatures.iter().find(|c| c.name == n).unwrap().in_water.as_ref().unwrap_or_else(|| panic!("{n} has no in_water"));
-        assert_eq!(w.movement, "school", "{n} swims");
+        assert_eq!(w.movement, Movement::School, "{n} swims");
         assert!(w.awash, "{n} swims with its eyes out");
         assert_eq!((w.flightiness, w.juvenile_flightiness), (0.2, 1.4), "{n} keeps its nerve in the water");
     }
@@ -397,15 +456,12 @@ fn nerve_follows_like() {
 #[test]
 fn every_world_states_its_own_climate() {
     use crate::world::weather::{Climate, Kind};
-    let root = data_root();
-    let Ok(rd) = std::fs::read_dir(root.join("worlds")) else {
+    if !data_root().join("worlds").is_dir() {
         return;
-    };
-    let mut dirs: Vec<_> = rd.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.join("chronicle.json").exists()).collect();
-    dirs.sort();
+    }
+    let dirs = shipped_worlds();
     assert!(!dirs.is_empty());
-    for dir in &dirs {
-        let name = dir.file_name().unwrap().to_string_lossy().to_string();
+    each_world(&dirs, |dir, name| {
         let def: crate::world::fields::WorldDef = serde_json::from_str(&std::fs::read_to_string(dir.join("world.json")).unwrap()).unwrap();
         assert!(!def.weather.is_empty(), "{name} has no climate");
         assert!(Climate::unknown(&def.weather).is_empty(), "{name}: {:?}", Climate::unknown(&def.weather));
@@ -415,7 +471,7 @@ fn every_world_states_its_own_climate() {
         if let Some(w) = &def.start_weather {
             assert!(Kind::parse(w).is_some(), "{name}: no such weather as {w}");
         }
-        match name.as_str() {
+        match name {
             "windbarrow" => assert!(!climate.has(Kind::Heat), "the wind at Windbarrow never stops"),
             "duelbox" => {
                 for k in [Kind::Heat, Kind::Clouds, Kind::Rain, Kind::Snow, Kind::Fog] {
@@ -426,7 +482,7 @@ fn every_world_states_its_own_climate() {
             "slagdeck" => assert!(!climate.has(Kind::Fog), "a match should not turn on how far you can see"),
             _ => {}
         }
-    }
+    });
 }
 
 /// Every world states the parts of the year it has, names only real
@@ -435,15 +491,12 @@ fn every_world_states_its_own_climate() {
 #[test]
 fn every_world_states_its_own_seasons() {
     use crate::world::season::Season;
-    let root = data_root();
-    let Ok(rd) = std::fs::read_dir(root.join("worlds")) else {
+    if !data_root().join("worlds").is_dir() {
         return;
-    };
-    let mut dirs: Vec<_> = rd.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.join("chronicle.json").exists()).collect();
-    dirs.sort();
+    }
+    let dirs = shipped_worlds();
     assert!(!dirs.is_empty());
-    for dir in &dirs {
-        let name = dir.file_name().unwrap().to_string_lossy().to_string();
+    each_world(&dirs, |dir, name| {
         let def: crate::world::fields::WorldDef = serde_json::from_str(&std::fs::read_to_string(dir.join("world.json")).unwrap()).unwrap();
         assert!(!def.seasons.is_empty(), "{name} states no seasons");
         let unknown = crate::world::season::Calendar::unknown(&def.seasons);
@@ -453,7 +506,7 @@ fn every_world_states_its_own_seasons() {
         assert!(cal.has(start), "{name} opens in a season it never has");
         // A world that goes bare needs trees that can: a winter with no
         // deciduous tree in it is only a change of light.
-        match name.as_str() {
+        match name {
             "duelbox" | "slagdeck" => {
                 assert_eq!(cal.list(), vec![Season::Summer], "a match is played under one sky");
             }
@@ -465,21 +518,20 @@ fn every_world_states_its_own_seasons() {
             "jadewater" => assert!(!cal.has(Season::Winter), "nothing goes bare in the tropics"),
             _ => {}
         }
-    }
+    });
 }
 
+/// Every world up to 2 km builds without warnings (bigger ones take too
+/// long for a unit test; check those with --validate). Every one of them
+/// is built, and the failure at the end names each world that did not
+/// build or built with warnings.
 #[test]
 fn small_worlds_build_cleanly() {
     let root = data_root();
-    let Ok(rd) = std::fs::read_dir(root.join("worlds")) else {
-        return;
-    };
-    let mut dirs: Vec<_> = rd.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.join("chronicle.json").exists()).collect();
-    dirs.sort();
-    for dir in dirs {
+    each_world(&shipped_worlds(), |dir, _| {
         let def: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("world.json")).unwrap()).unwrap();
         if def["size_m"].as_f64().unwrap_or(0.0) > 2048.0 {
-            continue;
+            return;
         }
         // Ids by this world's reach, as the game loads a world
         // (`worldload::library_for`). With every material counted as
@@ -487,24 +539,18 @@ fn small_worlds_build_cleanly() {
         // missed out would come back as "unknown material".
         // The coats and the passable copies of race posts and smashable
         // props are reached the same way.
-        let (mut lib, _) = Library::load(&root);
-        let mut reach = crate::worldload::reach(&root.join("library"), &dir, &lib);
-        lib.reach_coats(&mut reach);
-        lib.ghost_twins(&crate::worldload::lamp_posts(&dir), &mut reach);
-        lib.assign_ids(Some(reach));
-        if let Some(mine) = crate::worldload::biomes_of(&dir) {
-            lib.keep_biomes(&mine);
-        }
-        let world = crate::world::chronicle::build_world(&dir, lib).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
+        let files = crate::worldload::WorldFiles::at(dir);
+        let (lib, _) = crate::worldload::for_world(shipped().clone(), &root.join("library"), &files, false);
+        let world = crate::world::chronicle::build_world_with(&files, lib, &[]).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
         assert!(world.warnings.is_empty(), "{}: {:#?}", dir.display(), world.warnings);
-    }
+    });
 }
 
 /// A coat's fourth number sets how bright a glow burns: the glassmoth's
 /// lantern coat asks its wings for 2.4 over the model's 1.8.
 #[test]
 fn a_coat_can_brighten_a_glow() {
-    let (lib, errs) = Library::load(&data_root());
+    let (lib, errs) = shipped_with_errors();
     assert!(errs.is_empty(), "{errs:#?}");
     let ci = lib.creature("glassmoth").expect("glassmoth");
     let coats = lib.creature_coats(ci);
@@ -516,7 +562,7 @@ fn a_coat_can_brighten_a_glow() {
     let mut bad = lib.creatures[ci].clone();
     bad.morphs[1].colors.insert("mothbody".into(), Paint::One(vec![36.0, 28.0, 24.0, 1.0]));
     let mut out = Vec::new();
-    super::creature::check_fit(&super::creature::coats_of(&bad.morphs), &bad.colors, "glassmoth", &mut out);
+    super::coat::check_fit(&super::coat::coats_of(&bad.morphs), &bad.colors, "glassmoth", &mut out);
     assert!(out.iter().any(|e| e.contains("does not glow")), "{out:#?}");
 }
 
@@ -524,8 +570,9 @@ fn a_coat_can_brighten_a_glow() {
 /// a save or a local file that names it loads the material it became.
 #[test]
 fn a_merged_material_answers_to_its_old_name() {
-    let (mut lib, errs) = Library::load(&data_root());
+    let (lib, errs) = shipped_with_errors();
     assert!(errs.is_empty(), "{errs:#?}");
+    let mut lib = lib.clone();
     let reach: std::collections::HashSet<String> = ["reedmace_head".to_string()].into_iter().collect();
     lib.assign_ids(Some(reach));
     // Through variables: a quoted name in `.material(` reads as an engine
@@ -542,7 +589,7 @@ fn a_merged_material_answers_to_its_old_name() {
 #[test]
 #[ignore]
 fn dump_materials() {
-    let Ok(path) = std::env::var("DUMP_MATERIALS") else { return };
+    let Some(path) = lur_base::knob::DUMP_MATERIALS.get() else { return };
     let (lib, errs) = Library::load(&data_root());
     assert!(errs.is_empty(), "{errs:#?}");
     let mut rows: Vec<String> = lib
@@ -581,8 +628,8 @@ fn dump_materials() {
 /// reach birch_bark through its parent (`worldload::reach`).
 #[test]
 fn a_plant_child_does_not_reach_what_it_replaced() {
-    let (lib, _) = Library::load(&data_root());
-    let child = &lib.plant_json["pale_birch"];
+    let lib = shipped();
+    let child = &lib.plants.json["pale_birch"];
     assert!(child.get("like").is_none(), "reach would follow the parent");
     assert_eq!(child.get("bark").and_then(|b| b.as_str()), Some("pale_bark"));
     let mut names = Vec::new();
@@ -618,9 +665,9 @@ fn time_library_load() {
         eprintln!("  {what:<12} {:>5.0} ms", t.elapsed().as_secs_f32() * 1000.0);
     };
     time("structures", &|| drop(load_dir::<StructureDef>(&lib.join("structures"), &mut Vec::new())));
-    time("materials", &|| drop(load_dir_inherit::<MaterialDef>(&lib.join("materials"), &mut Vec::new())));
-    time("creatures", &|| drop(load_dir_inherit::<CreatureDef>(&lib.join("creatures"), &mut Vec::new())));
-    time("plants", &|| drop(load_dir_inherit::<PlantDef>(&lib.join("plants"), &mut Vec::new())));
+    time("materials", &|| drop(load_kind::<MaterialDef>(&lib, &mut Vec::new())));
+    time("creatures", &|| drop(load_kind::<CreatureDef>(&lib, &mut Vec::new())));
+    time("plants", &|| drop(load_kind::<PlantDef>(&lib, &mut Vec::new())));
     time("biomes", &|| drop(load_dir::<serde_json::Value>(&lib.join("biomes"), &mut Vec::new())));
     let (mut l, _) = Library::load(&root);
     let t = std::time::Instant::now();
@@ -663,7 +710,7 @@ fn substance_of_every_material() {
 fn materials_are_the_substances_they_look_like() {
     use crate::world::substance::{fallback, resolve};
     use crate::world::surface::Surface;
-    let (lib, _) = Library::load(&data_root());
+    let lib = shipped();
     let of = |name: &str| {
         let k = resolve(&lib.substances, name, fallback(Surface::guess(name), false, false));
         k.map(|k| lib.substances[k].name.as_str())
@@ -686,4 +733,68 @@ fn materials_are_the_substances_they_look_like() {
     ] {
         assert_eq!(of(m), Some(want), "{m}");
     }
+}
+
+/// Each kind that inherits resolves its entries under its own rules
+/// (`Kind::RULES`) to the JSON it gets under every kind's rules at once
+/// (`Rules::ALL`), which is how they were all resolved while the key lists
+/// were global. An entry that fails here uses a key its kind's rules leave
+/// out: add the key to the kind's rules, or take it out of the entry.
+#[test]
+fn each_kind_resolves_as_it_did_under_the_global_rules() {
+    use crate::inherit::{resolve_with, Rules};
+    let lib = data_root().join("library");
+    let mut kinds = 0;
+    macro_rules! same {
+        ($($(#[$doc:meta])* $field:ident: $kind:ty,)*) => {$(
+            if <$kind as Kind>::INHERITS {
+                kinds += 1;
+                let dir = <$kind as Kind>::DIR;
+                let raw: Vec<(String, serde_json::Value)> = load_dir(&lib.join(dir), &mut Vec::new());
+                assert!(!raw.is_empty(), "no entries in {dir}");
+                let (mut own_errors, mut all_errors) = (Vec::new(), Vec::new());
+                let own = resolve_with(&<$kind as Kind>::RULES, raw.clone(), &mut own_errors);
+                let all = resolve_with(&Rules::ALL, raw, &mut all_errors);
+                assert_eq!(own_errors, all_errors, "{dir}: the errors differ");
+                assert_eq!(own.len(), all.len(), "{dir}: a different number of entries resolve");
+                for ((file, a), (_, b)) in own.iter().zip(&all) {
+                    assert!(a == b, "{dir}/{file} resolves differently under its kind's rules:
+{a}
+and under the global ones:
+{b}");
+                }
+            }
+        )*};
+    }
+    crate::library_kinds!(same);
+    assert_eq!(kinds, 5, "materials, plants, city kits, creatures and biomes inherit");
+}
+
+/// A word a closed vocabulary does not have fails the entry where it is
+/// read, in an error that names the file and the word. As a string it
+/// loaded, and the animal walked and grazed until `--validate` was run.
+#[test]
+fn a_misspelt_word_fails_the_entry_and_is_named() {
+    let read = |kind: &str, file: &str| -> (PathBuf, serde_json::Value) {
+        let dir = crate::fixture::root().join("library").join(kind);
+        let text = std::fs::read_to_string(dir.join(file)).unwrap();
+        (dir, serde_json::from_str(&text).unwrap())
+    };
+    let (dir, mut hare) = read(CreatureDef::DIR, "fix_hare.json");
+    let mut errors = Vec::new();
+    let ok = super::parse_resolved::<CreatureDef>(&dir, vec![("fix_hare.json".into(), hare.clone())], &mut errors);
+    assert!(ok.len() == 1 && errors.is_empty(), "the fixture hare does not load as it is: {errors:?}");
+    assert_eq!(ok[0].1.behaviour.movement, Movement::Hop);
+    hare["behaviour"]["movement"] = json!("hopp");
+    let bad = super::parse_resolved::<CreatureDef>(&dir, vec![("fix_hare.json".into(), hare)], &mut errors);
+    assert!(bad.is_empty(), "a hare that moves by hopp loaded");
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].contains("fix_hare.json") && errors[0].contains("`hopp`") && errors[0].contains("`hop`"), "{}", errors[0]);
+
+    let (dir, mut rock) = read(MaterialDef::DIR, "fix_rock.json");
+    rock["texture"]["pattern"] = json!("specle");
+    let mut errors = Vec::new();
+    let bad = super::parse_resolved::<MaterialDef>(&dir, vec![("fix_rock.json".into(), rock)], &mut errors);
+    assert!(bad.is_empty(), "a material with the pattern specle loaded");
+    assert!(errors.len() == 1 && errors[0].contains("fix_rock.json") && errors[0].contains("`specle`"), "{errors:?}");
 }

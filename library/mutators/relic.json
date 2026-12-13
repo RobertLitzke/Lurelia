@@ -1,0 +1,10 @@
+{
+  "name": "relic",
+  "version": 1,
+  "introduced_by": "mutators",
+  "title": "THE RELIC",
+  "notes": "One relic at a fixed point. Holding it earns rates points a second, one rate for each equal part of the match, and killing the holder pays bounty. A dropped relic goes back after return_s, or at once from the void or hurt ground. The match runs minutes; the most points win, and a tie goes to whoever holds it, then to kills. points sets the relic's spot on a map: [x, z] or [x, up, z]; left out, the damage amp's pad, else the nav node nearest the middle of the spawns.",
+  "help": "Hold the relic longest: it is worth more as the clock runs down, and its holder is everybody's target.",
+  "hooks": {"relic": {"minutes": 5, "rates": [1, 2, 3], "return_s": 20, "bounty": 10, "points": {}}},
+  "games": ["deathmatch", "team"]
+}

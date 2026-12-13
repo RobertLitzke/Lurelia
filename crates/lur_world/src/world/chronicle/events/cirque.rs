@@ -23,7 +23,7 @@ pub struct Cirque {
     opens: f32,
     /// Material of the glacier's surface; no glacier if unset.
     #[serde(default)]
-    ice: Option<String>,
+    ice: Option<crate::library::MatName>,
     #[serde(default = "default_ice_m")]
     ice_m: f32,
     #[serde(default)]
@@ -35,9 +35,9 @@ fn default_ice_m() -> f32 {
 }
 
 impl Process for Cirque {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let c = cx.pos(&self.at);
-        let ice = self.ice.as_ref().map(|m| cx.mat(m));
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let c = cx.pos(&self.at)?;
+        let ice = self.ice.as_ref().map(|m| cx.mat(m)).transpose()?;
         let (seed, cause) = (cx.seed, cx.cause);
         let r = self.radius.max(4.0);
         // Bearing 0 is north (-z), 90 east (+x).
@@ -48,7 +48,7 @@ impl Process for Cirque {
         if let Some(name) = &self.poi {
             cx.pois.push(Poi { name: name.clone(), pos: c, cause });
         }
-        format!("cirque r {r:.0} m, floor {floor:.0} m, {cut} m2 cut, glacier {iced} m2")
+        Ok(format!("cirque r {r:.0} m, floor {floor:.0} m, {cut} m2 cut, glacier {iced} m2"))
     }
 }
 

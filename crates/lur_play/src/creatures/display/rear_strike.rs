@@ -26,7 +26,7 @@ pub const KIND: Kind = Kind {
 };
 
 fn cast() -> Cast {
-    let male = MemberDef { age: Some("adult".into()), sex: Some("male".into()) };
+    let male = MemberDef { age: Some(super::AgeClass::Adult), sex: Some(super::Sex::Male) };
     Cast { from: From::Same, count: [2, 2], range: 25.0, members: vec![male] }
 }
 

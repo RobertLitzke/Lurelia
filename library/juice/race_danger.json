@@ -1,0 +1,11 @@
+{
+  "name": "race_danger",
+  "version": 1,
+  "introduced_by": "race_mutators",
+  "notes": "ELIMINATION: the player is last with the point coming up. Told up to three times as the field closes on it, each a step higher and louder (the director raises the pitch), red at the edges.",
+  "color": [255, 60, 50],
+  "say": {"size": 2.6, "hold_s": 1.4, "priority": 6, "expire_s": 1.0, "style": "race_alert"},
+  "tint": {"alpha": 0.22, "secs": 0.6},
+  "sound": {"chime": "warn", "gain": 0.8},
+  "rumble": 0.35
+}

@@ -231,15 +231,16 @@ fn p_yaw(heading: f32) -> f32 {
 }
 
 /// Step every paddling bird.
-pub fn update(world: &mut hecs::World, species: &[Species], models: &[Model], dt: f32, threat: &super::startle::Threat, t: &Terrain) {
+pub fn update(cx: &mut super::movers::StepCtx) {
+    let (species, models, dt, threat, t) = (cx.species, cx.models, cx.dt, cx.threat, cx.terrain);
+    let world = &mut *cx.world;
     let player = threat.pos;
     // Where each species' birds are, for flushing together.
     let flushed: Vec<Vec3> = world
         .query::<(&Paddler, &Look, &Creature)>()
         .iter()
         .filter(|(p, l, c)| {
-            let nerve = super::startle::Nerve::of(&species[c.species], None, super::age::Stage::Adult);
-            !matches!(p.state, State::Fly { .. }) && Vec3::new(l.pos.x - player.x, 0.0, l.pos.z - player.z).length() < super::startle::reach(&nerve, threat, l.pos, 4.0)
+            !matches!(p.state, State::Fly { .. }) && Vec3::new(l.pos.x - player.x, 0.0, l.pos.z - player.z).length() < super::startle::sense(&species[c.species], None, None, threat, l.pos, 4.0)
         })
         .map(|(_, l, _)| l.pos)
         .collect();

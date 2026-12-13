@@ -88,6 +88,66 @@ pub struct Kill {
     pub aloft: bool,
     /// They were carrying a flag.
     pub carrier: bool,
+    /// They were the player's nemesis: the bot that had killed them most
+    /// without being killed back (shooter/rivals.rs).
+    pub payback: bool,
+}
+
+/// A kill from this far is a long shot, metres.
+const LONG_M: f32 = 40.0;
+
+impl Kill {
+    /// What it earned, most telling first: each with how telling it is (the
+    /// lower the more) and the count behind it, for picking a match's best.
+    pub fn earned(&self) -> Vec<(u8, u32, String)> {
+        let mut out: Vec<(u8, u32, String)> = Vec::new();
+        match self.at_once {
+            0 | 1 => {}
+            2 => out.push((0, 2, "TWO WITH ONE".into())),
+            3 => out.push((0, 3, "THREE WITH ONE".into())),
+            n => out.push((0, n, format!("{n} WITH ONE"))),
+        }
+        if self.first_blood {
+            out.push((1, 0, "FIRST BLOOD".into()));
+        }
+        match self.streak {
+            0 | 1 => {}
+            2 => out.push((2, 2, "DOUBLE KILL".into())),
+            3 => out.push((2, 3, "TRIPLE KILL".into())),
+            4 => out.push((2, 4, "FOUR IN A ROW".into())),
+            5 => out.push((2, 5, "FIVE IN A ROW".into())),
+            n => out.push((2, n, format!("{n} IN A ROW"))),
+        }
+        for (k, (earned, name)) in [
+            (self.payback, "PAYBACK"),
+            (self.carrier, "CARRIER DOWN"),
+            (self.pushed, "PUSHED IN"),
+            (self.midair, "OUT OF THE AIR"),
+            (self.aloft, "FROM ABOVE"),
+            (self.range >= LONG_M, "LONG SHOT"),
+            // Payback is revenge and more: the one word says it.
+            (self.revenge && !self.payback, "REVENGE"),
+            (self.rival, "RIVAL"),
+            (self.ended_run, "RUN ENDED"),
+            (self.close_call, "CLOSE CALL"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            if earned {
+                out.push((3 + k as u8, 0, name.into()));
+            }
+        }
+        if self.run > 0 && self.run.is_multiple_of(5) {
+            out.push((20, self.run, format!("{} WITHOUT DYING", self.run)));
+        }
+        out
+    }
+
+    /// The words of what it earned, most telling first.
+    pub fn medals(&self) -> Vec<String> {
+        self.earned().into_iter().map(|(_, _, m)| m).collect()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -128,6 +188,34 @@ pub enum ArenaMoment {
     Fight,
     /// A bot has killed this many without dying.
     Run { name: String, run: u32 },
+    /// News of the relic (shooter/relic.rs): taken, dropped or gone back,
+    /// or (`worth`) it is worth more a second from now on.
+    Relic { text: String, sub: String, ink: [f32; 3], worth: bool },
+    /// This many seconds left of a match won on time (the relic's last 30).
+    SecondsLeft(u32),
+    /// The kill camera began (shooter/killcam.rs): who killed the player,
+    /// the line under it (the gun, their health, the score between you),
+    /// and whether they are the player's nemesis.
+    KilledBy { name: String, sub: String, nemesis: bool },
+    /// The final board coming in, a step at a time (shooter/round.rs).
+    Reveal(Reveal),
+    /// Under the juggernaut (shooter/juggernaut.rs): `name` became the
+    /// juggernaut (`grew` false), or the juggernaut grew a step to `size`
+    /// times their own height. `mine` when it is the player.
+    Juggernaut { name: String, size: f32, grew: bool, mine: bool, ink: [f32; 3] },
+}
+
+/// A step of the final board's reveal.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Reveal {
+    /// The winner's name came up.
+    Winner,
+    /// A row arrived: its place from 1, and whether it is the player's.
+    Row { place: usize, mine: bool },
+    /// The `n`th award came up, from 0, and whether it went to the player.
+    Award { mine: bool, n: usize },
+    /// A head-to-head line came up; `turned` if the lead changed hands.
+    Rival { turned: bool },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -204,6 +292,27 @@ pub enum RaceMoment {
     /// The finish beat a record: which.
     Record(&'static str),
     BackOnTrack,
+    /// A cup's sky changed as the field began a lap (race/sky.rs): what it
+    /// says, the weather it is going to by name, whether the new lap's hour
+    /// is after dark, and whether it is the last lap.
+    Sky { text: String, kind: &'static str, dark: bool, last: bool },
+    /// The results board coming in, a step at a time (race/board.rs).
+    Board(Reveal),
+    /// ELIMINATION (race/mutators.rs): the player is last with the point
+    /// `metres` off, warned for the `step`th time; the player got out of last
+    /// place before it; a kart is out (`mine` the player), taking `ordinal`
+    /// place; the last two are left (`mine` the player is one of them).
+    Danger { step: u32, metres: u32 },
+    Saved,
+    Out { rival: Rival, mine: bool, ordinal: String },
+    FinalTwo { rival: Rival, mine: bool },
+    /// BOUNTY ON THE LEADER: the bounty went to a kart (`mine` the
+    /// player's), and a hit on the bounty paid out (`mine`: to the player,
+    /// `rival` the kart hit; else the player carried it and `rival` hit it).
+    BountyOn { rival: Rival, mine: bool },
+    BountyPaid { rival: Rival, mine: bool },
+    /// LOW GRAVITY: the player came down after `secs` in the air.
+    Float { secs: f32 },
 }
 
 /// Moments kept waiting. A game nobody draws (a bench, a tournament) never

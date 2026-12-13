@@ -33,12 +33,6 @@ impl Shape {
     }
 }
 
-fn one() -> u32 {
-    1
-}
-fn one_f() -> f32 {
-    1.0
-}
 fn count_one() -> [u32; 2] {
     [1, 1]
 }
@@ -60,7 +54,7 @@ fn near_fade() -> f32 {
 #[derive(Deserialize, Debug, Clone)]
 pub struct FxDef {
     pub name: String,
-    #[serde(default = "one")]
+    #[serde(default = "crate::defaults::one_u")]
     #[allow(dead_code)] // read by tools/libfmt.py
     pub version: u32,
     #[serde(default)]
@@ -118,7 +112,7 @@ pub struct FxDef {
     #[serde(default)]
     pub material: bool,
     /// Its opacity at birth, 0 to 1.
-    #[serde(default = "one_f")]
+    #[serde(default = "crate::defaults::one")]
     pub alpha: f32,
     /// Gives its own light, a multiplier on its colour: sparks. Unlit.
     #[serde(default)]

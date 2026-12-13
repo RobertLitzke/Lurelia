@@ -13,7 +13,7 @@
 //! chains of `arm` bones hanging off it, each pointing out from the body at
 //! rest. The model faces -Z with the mantle behind (+Z).
 
-use super::startle::{self, Nerve, Threat};
+use super::startle::{self, Nerve};
 use super::terrain::{voxel_ground, Terrain};
 use super::{Creature, Look, Species};
 use crate::anim::spine::{self, Chain, Spine};
@@ -239,7 +239,9 @@ fn pick_goal(terrain: &Terrain, at: Vec3, rng: &mut Rng) -> Option<Vec3> {
 }
 
 /// Step every octopus.
-pub fn update(world: &mut hecs::World, species: &[Species], models: &[Model], dt: f32, threat: &Threat, terrain: &Terrain) {
+pub fn update(cx: &mut super::movers::StepCtx) {
+    let (species, models, dt, threat, terrain) = (cx.species, cx.models, cx.dt, cx.threat, cx.terrain);
+    let world = &mut *cx.world;
     for (oct, look, me, morph, anim, show) in world.query_mut::<(&mut Octopus, &mut Look, &Creature, Option<&mut crate::variety::Morph>, &mut Anim, Option<&super::display::Show>)>() {
         look.begin_step();
         let sp = &species[me.species];

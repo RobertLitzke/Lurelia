@@ -27,7 +27,7 @@ pub struct LavaTube {
     #[serde(default)]
     skylights: u32,
     #[serde(default)]
-    wall: Option<String>,
+    wall: Option<crate::library::MatName>,
     /// How far the line wanders off the points, metres.
     #[serde(default = "d_meander")]
     meander: f32,
@@ -44,7 +44,7 @@ pub struct LavaTube {
     /// A material over the roof (glow-worm colonies, in patches when there
     /// is a `wall`), between these fractions of its length.
     #[serde(default)]
-    lining: Option<String>,
+    lining: Option<crate::library::MatName>,
     #[serde(default = "d_lined")]
     lined: [f32; 2],
     #[serde(default)]
@@ -76,13 +76,13 @@ fn d_lined() -> [f32; 2] {
 pub struct Tubes(pub Vec<Tube>);
 
 impl Process for LavaTube {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let wall = self.wall.as_ref().map_or(0, |m| cx.mat(m));
-        let lining = self.lining.as_ref().map_or(0, |m| cx.mat(m));
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let wall = self.wall.as_ref().map(|m| cx.mat(m)).transpose()?.unwrap_or(0);
+        let lining = self.lining.as_ref().map(|m| cx.mat(m)).transpose()?.unwrap_or(0);
         let (seed, cause) = (cx.seed, cx.cause);
-        let pts: Vec<Vec2> = self.path.iter().map(|p| cx.pos(p)).collect();
+        let pts: Vec<Vec2> = cx.points(&self.path)?;
         if pts.len() < 2 {
-            return "skipped: a lava tube needs two points".into();
+            return Ok("skipped: a lava tube needs two points".into());
         }
         if !self.depths.is_empty() && self.depths.len() != pts.len() {
             cx.warnings.push(format!("lava_tube: {} depths for {} points; using `depth`", self.depths.len(), pts.len()));
@@ -176,6 +176,12 @@ impl Process for LavaTube {
         if let Some(name) = &self.poi {
             cx.pois.push(Poi { name: name.clone(), pos: line[n / 2], cause });
         }
-        format!("lava tube {total:.0} m long, {} skylights, {} chambers", self.skylights, self.chambers)
+        Ok(format!("lava tube {total:.0} m long, {} skylights, {} chambers", self.skylights, self.chambers))
+    }
+}
+
+impl crate::world::chronicle::EventState for Tubes {
+    fn finish(self, w: &mut crate::world::fields::World) {
+        w.tubes = self.0;
     }
 }

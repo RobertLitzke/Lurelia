@@ -25,17 +25,17 @@ fn default_smooth() -> f32 {
 }
 
 impl Process for Route {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let (a, b) = (cx.pos(&self.from), cx.pos(&self.to));
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let (a, b) = (cx.pos(&self.from)?, cx.pos(&self.to)?);
         let Some(k) = route::kit_index(cx, &self.kit) else {
-            return format!("skipped: unknown kit {}", self.kit);
+            return Ok(format!("skipped: unknown kit {}", self.kit));
         };
         let kit = cx.state.get::<route::ribbon::Ribbons>().kits[k].clone();
         let terms = self.terms.over(&kit);
         let grid = cost::Grid::new(&cx.f, terms.step);
         let Some(line) = route::find_line(&grid, a, b, &terms) else {
             cx.warnings.push(format!("route {}: no way from {:.0},{:.0} to {:.0},{:.0}", self.kit, a.x, a.y, b.x, b.y));
-            return "skipped: no way through".into();
+            return Ok("skipped: no way through".into());
         };
         let laid = route::lay(cx, &line, k, self.smooth);
         if let Some(name) = &self.poi {
@@ -45,7 +45,7 @@ impl Process for Route {
                 cause: cx.cause,
             });
         }
-        format!(
+        Ok(format!(
             "{} {:.0} m found across {:.0} m of country{}{}",
             self.kit,
             laid.length,
@@ -60,6 +60,6 @@ impl Process for Route {
                 )
             },
             if laid.piers == 0 { String::new() } else { format!(" on {} piers", laid.piers) },
-        )
+        ))
     }
 }

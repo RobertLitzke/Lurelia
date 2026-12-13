@@ -14,19 +14,15 @@ pub struct RealmEvent {
     radius: f32,
     #[serde(default)]
     edge: Option<f32>,
-    #[serde(default = "one")]
+    #[serde(default = "crate::defaults::one")]
     strength: f32,
 }
 
-fn one() -> f32 {
-    1.0
-}
-
 impl Process for RealmEvent {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let at = cx.pos(&self.at);
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let at = cx.pos(&self.at)?;
         let edge = self.edge.unwrap_or(self.radius * 0.5);
         cx.f.realm_paint.push(crate::world::realm_map::Paint { realm: self.realm.clone(), at, radius: self.radius, edge, strength: self.strength.clamp(0.0, 1.0) });
-        format!("{} realm at {:.0},{:.0} out to {:.0} m", self.realm, at.x, at.y, self.radius + edge)
+        Ok(format!("{} realm at {:.0},{:.0} out to {:.0} m", self.realm, at.x, at.y, self.radius + edge))
     }
 }

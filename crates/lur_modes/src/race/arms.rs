@@ -57,6 +57,7 @@
 //! `KART_WEAR=1` to `3` draws every kart battered to that stage.
 
 use crate::world::material::Mat;
+use crate::brain::avatar::{ARMOUR_M, CROSS_M, PAD_M};
 use crate::combat::{Combat, Hit, Hitbox, Scene};
 pub use crate::defs::kart::{ItemRules, HULL};
 use crate::library::{FireDef, Library};
@@ -66,90 +67,215 @@ use crate::world::fields::ItemRow;
 pub use super::traps::{Rail, Ripple, Well};
 use glam::{Vec2, Vec3};
 
-/// What a kart can hold.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Item {
-    Gun,
-    Rocket,
-    Goo,
-    Block,
-    Disc,
-    Boost,
-    Shield,
-    Overdrive,
-    /// Not carried: taken, it mends `ItemRules::repair` of a kart's damage at once.
-    Repair,
-    /// A gravity well, lobbed ahead or dropped behind (`traps.rs`).
-    Well,
-    /// A crest of raised road run up the lane (`traps.rs`).
-    Ripple,
-    /// A glowing rail along the racing line, ahead and behind the kart, that
-    /// speeds, mends and armours whoever rides it (`traps.rs`).
-    Rail,
+/// How a pickup of an item is drawn standing on the road (fight.rs
+/// `instances`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Look {
+    /// The shooter's ammunition of this name, at `PICKUP_SIZE`, over a ring
+    /// of the item's colour so a row reads from afar.
+    Ammo(&'static str),
+    /// One of the avatar's lit models (`brain::avatar`) in the item's
+    /// colour, at this size, one at each of these heights.
+    Lit(usize, f32, &'static [f32]),
+    /// A little shape of blocks in the item's colour over a ring: each
+    /// block's place along the shape, its height and its size.
+    Blocks(&'static [(f32, f32, f32)]),
 }
 
-impl Item {
-    pub const ALL: [Item; 12] = [
-        Item::Gun,
-        Item::Rocket,
-        Item::Goo,
-        Item::Block,
-        Item::Disc,
-        Item::Boost,
-        Item::Shield,
-        Item::Overdrive,
-        Item::Repair,
-        Item::Well,
-        Item::Ripple,
-        Item::Rail,
-    ];
-    /// The weapons, in the order the digits pick them with `KART_ARMS=all`.
-    pub const WEAPONS: [Item; 5] = [Item::Gun, Item::Rocket, Item::Goo, Item::Block, Item::Disc];
-
-    /// The item a track's pickup row names (`gun`, `rocket`, ...).
-    pub fn named(name: &str) -> Option<Item> {
-        Some(match name {
-            "gun" => Item::Gun,
-            "rocket" => Item::Rocket,
-            "goo" => Item::Goo,
-            "block" => Item::Block,
-            "disc" => Item::Disc,
-            "boost" => Item::Boost,
-            "shield" => Item::Shield,
-            "overdrive" => Item::Overdrive,
-            "repair" => Item::Repair,
-            "well" => Item::Well,
-            "ripple" => Item::Ripple,
-            "rail" => Item::Rail,
-            _ => return None,
-        })
-    }
-
+/// Everything the race knows about one item apart from what using it does
+/// (fight.rs `use_item`) and when a rival uses it (`bot_wants`). `items!`
+/// below holds a row for every item.
+pub(super) struct Row {
+    /// Its name in a track's pickup rows, `KART_ARMS` and `KART_RULES`.
+    pub key: &'static str,
+    /// Its name on the HUD.
+    pub name: &'static str,
+    /// Its colour on the HUD and its box.
+    pub colour: [f32; 4],
     /// How often a pickup comes up as this when the next kart to reach it
     /// leads the race, and when it is last: shares out of 100. A kart
     /// between the two gets odds between them. Never 0, so nothing is sure.
+    odds: (f32, f32),
+    /// Uses a pickup gives: rounds of the gun, or how many of the rest.
+    uses: fn(&ItemRules) -> u32,
+    /// Fired again while the button is held.
+    pub held: bool,
+    /// Whether a kart carries it in a slot until it is used. One that is
+    /// not carried works at once on the kart that drives through it.
+    pub carried: bool,
+    /// For a weapon, its fire mode: the shooter's, retuned for karts. The
+    /// items that have one are `Item::WEAPONS`, in the table's order.
+    fire: Option<fn(&Library, &ItemRules) -> FireDef>,
+    /// For a weapon whose shell and blast count as one blow
+    /// (`Harm::hull_of`), the hull points that blow takes.
+    pub blow: Option<fn(&ItemRules) -> f32>,
+    /// Left on the road behind the kart unless it is thrown ahead: a rival
+    /// chasing the leader keeps it until nobody is close behind.
+    pub drops: bool,
+    /// Fired up the road at a kart ahead: a rival puts its shield up when a
+    /// kart close behind carries one.
+    pub fired_ahead: bool,
+    pub look: Look,
+}
+
+/// The items: each a variant of `Item` and its row of the table, so an item
+/// cannot be added without one, nor a row without every field.
+macro_rules! items {
+    ($($(#[$doc:meta])* $item:ident { $($field:ident: $value:expr),* $(,)? })*) => {
+        /// What a kart can hold.
+        #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Deserialize)]
+        #[serde(rename_all = "lowercase")]
+        pub enum Item {
+            $($(#[$doc])* $item,)*
+        }
+
+        impl Item {
+            /// Every item, in the table's order (which `Tally`'s arrays keep).
+            pub const ALL: [Item; ITEMS] = [$(Item::$item,)*];
+        }
+
+        const ITEMS: usize = [$(Item::$item,)*].len();
+        static ROWS: [Row; ITEMS] = [$(Row { $($field: $value,)* },)*];
+    };
+}
+
+/// One use a pickup: the uses of most items.
+const ONCE: fn(&ItemRules) -> u32 = |_| 1;
+/// A lit model drawn once, at the pickup's own height.
+const LEVEL: &[f32] = &[0.0];
+
+items! {
+    Gun {
+        key: "gun", name: "GUN", colour: [1.0, 0.8, 0.35, 1.0],
+        odds: (14.0, 10.0), uses: |r| r.gun_rounds, held: true, carried: true,
+        fire: Some(gun_fire), blow: None, drops: false, fired_ahead: true,
+        look: Look::Ammo("bullets"),
+    }
+    Rocket {
+        key: "rocket", name: "ROCKET", colour: [1.0, 0.36, 0.3, 1.0],
+        odds: (9.0, 18.0), uses: ONCE, held: false, carried: true,
+        fire: Some(rocket_fire), blow: Some(|r| r.hull_rocket), drops: false, fired_ahead: true,
+        look: Look::Ammo("rockets"),
+    }
+    Goo {
+        key: "goo", name: "GOO", colour: [0.6, 0.92, 0.25, 1.0],
+        odds: (14.0, 5.0), uses: ONCE, held: false, carried: true,
+        fire: Some(goo_fire), blow: Some(|r| r.hull_goo), drops: true, fired_ahead: false,
+        look: Look::Ammo("goo"),
+    }
+    Block {
+        key: "block", name: "BLOCK", colour: [0.75, 0.75, 0.78, 1.0],
+        odds: (14.0, 4.0), uses: |r| r.blocks, held: false, carried: true,
+        fire: Some(block_fire), blow: None, drops: true, fired_ahead: false,
+        look: Look::Ammo("bore"),
+    }
+    Disc {
+        key: "disc", name: "DISC", colour: [0.6, 0.85, 1.0, 1.0],
+        odds: (14.0, 10.0), uses: |r| r.discs, held: false, carried: true,
+        fire: Some(disc_fire), blow: None, drops: false, fired_ahead: true,
+        look: Look::Ammo("discs"),
+    }
+    Boost {
+        key: "boost", name: "BOOST", colour: [1.0, 0.6, 0.15, 1.0],
+        odds: (9.0, 18.0), uses: ONCE, held: false, carried: true,
+        fire: None, blow: None, drops: false, fired_ahead: false,
+        look: Look::Lit(PAD_M, 1.3, LEVEL),
+    }
+    Shield {
+        key: "shield", name: "SHIELD", colour: [0.45, 0.65, 1.0, 1.0],
+        odds: (11.0, 12.0), uses: ONCE, held: false, carried: true,
+        fire: None, blow: None, drops: false, fired_ahead: false,
+        look: Look::Lit(ARMOUR_M, 0.9, LEVEL),
+    }
+    Overdrive {
+        key: "overdrive", name: "OVERDRIVE", colour: [1.0, 0.95, 0.4, 1.0],
+        odds: (5.0, 18.0), uses: ONCE, held: false, carried: true,
+        fire: None, blow: None, drops: false, fired_ahead: false,
+        // Three of the boost's diamonds stacked.
+        look: Look::Lit(PAD_M, 1.3, &[-0.15, 0.3, 0.75]),
+    }
+    /// Not carried: taken, it mends `ItemRules::repair` of a kart's damage at once.
+    Repair {
+        key: "repair", name: "REPAIR", colour: [0.4, 1.0, 0.5, 1.0],
+        // Rare in the lead, so damage stays on the leader; a kart
+        // behind mends anyway (`Race::regen`) and drives through a
+        // wrench when it has nothing to mend.
+        odds: (3.0, 8.0), uses: ONCE, held: false, carried: false,
+        fire: None, blow: None, drops: false, fired_ahead: false,
+        look: Look::Lit(CROSS_M, 0.9, LEVEL),
+    }
+    /// A gravity well, lobbed ahead or dropped behind (`traps.rs`).
+    Well {
+        key: "well", name: "GRAVITY WELL", colour: [0.7, 0.4, 1.0, 1.0],
+        odds: (8.0, 10.0), uses: ONCE, held: false, carried: true,
+        fire: None, blow: None, drops: true, fired_ahead: false,
+        look: Look::Lit(PAD_M, 1.0, LEVEL),
+    }
+    /// A crest of raised road run up the lane (`traps.rs`).
+    Ripple {
+        key: "ripple", name: "RIPPLE", colour: [0.35, 0.8, 0.9, 1.0],
+        odds: (8.0, 10.0), uses: ONCE, held: false, carried: true,
+        fire: None, blow: None, drops: false, fired_ahead: false,
+        // A breaking wave: low at the back, tall at the crest.
+        look: Look::Blocks(&[(-0.6, 0.0, 0.32), (-0.2, 0.05, 0.42), (0.2, 0.2, 0.55), (0.45, 0.55, 0.4)]),
+    }
+    /// A glowing rail along the racing line, ahead and behind the kart, that
+    /// speeds, mends and armours whoever rides it (`traps.rs`).
+    Rail {
+        key: "rail", name: "RAIL", colour: [1.0, 0.45, 0.8, 1.0],
+        odds: (4.0, 16.0), uses: ONCE, held: false, carried: true,
+        fire: None, blow: None, drops: false, fired_ahead: false,
+        // An engine with a cab and two cars behind it.
+        look: Look::Blocks(&[(0.55, 0.0, 0.45), (0.55, 0.32, 0.3), (0.0, 0.0, 0.4), (-0.5, 0.0, 0.4)]),
+    }
+}
+
+/// How many items are weapons.
+const N_WEAPONS: usize = {
+    let (mut n, mut i) = (0, 0);
+    while i < ITEMS {
+        if ROWS[i].fire.is_some() {
+            n += 1;
+        }
+        i += 1;
+    }
+    n
+};
+
+impl Item {
+    /// The weapons, in the order the digits pick them with `KART_ARMS=all`:
+    /// the items whose row has a fire mode, in the table's order.
+    pub const WEAPONS: [Item; N_WEAPONS] = {
+        let mut out = [Item::ALL[0]; N_WEAPONS];
+        let (mut n, mut i) = (0, 0);
+        while i < ITEMS {
+            if ROWS[i].fire.is_some() {
+                out[n] = Item::ALL[i];
+                n += 1;
+            }
+            i += 1;
+        }
+        out
+    };
+
+    /// Its row of the table.
+    pub(super) fn row(self) -> &'static Row {
+        &ROWS[self as usize]
+    }
+
+    /// The item a track's pickup row names (`gun`, `rocket`, ...).
+    pub fn named(name: &str) -> Option<Item> {
+        Item::ALL.into_iter().find(|i| i.key() == name)
+    }
+
+    /// The name `named` knows it by.
+    pub fn key(self) -> &'static str {
+        self.row().key
+    }
+
+    /// `Row::odds`, or `KART_RULES`' odds for it where that gives them.
     fn odds(self) -> (f32, f32) {
-        if let Some(o) = super::tally::odds(self) {
-            return o;
-        }
-        match self {
-            Item::Gun => (14.0, 10.0),
-            Item::Goo => (14.0, 5.0),
-            Item::Block => (14.0, 4.0),
-            Item::Disc => (14.0, 10.0),
-            // Rare in the lead, so damage stays on the leader; a kart
-            // behind mends anyway (`Race::regen`) and drives through a
-            // wrench when it has nothing to mend.
-            Item::Repair => (3.0, 8.0),
-            Item::Shield => (11.0, 12.0),
-            Item::Rocket => (9.0, 18.0),
-            Item::Boost => (9.0, 18.0),
-            Item::Overdrive => (5.0, 18.0),
-            Item::Well => (8.0, 10.0),
-            Item::Ripple => (8.0, 10.0),
-            Item::Rail => (4.0, 16.0),
-        }
+        super::tally::odds(self).unwrap_or(self.row().odds)
     }
 
     /// How readily a box filled for a kart `back` of the way down the field
@@ -165,39 +291,14 @@ impl Item {
         ((self.odds_at(0.5) / DECK_SHARE).round() as usize).max(1)
     }
 
+    /// Its name on the HUD.
     pub fn name(self) -> &'static str {
-        match self {
-            Item::Gun => "GUN",
-            Item::Rocket => "ROCKET",
-            Item::Goo => "GOO",
-            Item::Block => "BLOCK",
-            Item::Disc => "DISC",
-            Item::Boost => "BOOST",
-            Item::Shield => "SHIELD",
-            Item::Overdrive => "OVERDRIVE",
-            Item::Repair => "REPAIR",
-            Item::Well => "GRAVITY WELL",
-            Item::Ripple => "RIPPLE",
-            Item::Rail => "RAIL",
-        }
+        self.row().name
     }
 
     /// Its colour on the HUD and its box.
     pub fn colour(self) -> [f32; 4] {
-        match self {
-            Item::Gun => [1.0, 0.8, 0.35, 1.0],
-            Item::Rocket => [1.0, 0.36, 0.3, 1.0],
-            Item::Goo => [0.6, 0.92, 0.25, 1.0],
-            Item::Block => [0.75, 0.75, 0.78, 1.0],
-            Item::Disc => [0.6, 0.85, 1.0, 1.0],
-            Item::Boost => [1.0, 0.6, 0.15, 1.0],
-            Item::Shield => [0.45, 0.65, 1.0, 1.0],
-            Item::Overdrive => [1.0, 0.95, 0.4, 1.0],
-            Item::Repair => [0.4, 1.0, 0.5, 1.0],
-            Item::Well => [0.7, 0.4, 1.0, 1.0],
-            Item::Ripple => [0.35, 0.8, 0.9, 1.0],
-            Item::Rail => [1.0, 0.45, 0.8, 1.0],
-        }
+        self.row().colour
     }
 
     /// Which of `Arms::fires` it fires, for a weapon.
@@ -207,7 +308,12 @@ impl Item {
 
     /// Fired again while the button is held.
     pub fn held(self) -> bool {
-        self == Item::Gun
+        self.row().held
+    }
+
+    /// Uses a pickup gives: rounds of the gun, or how many of the rest.
+    pub fn uses(self, rules: &ItemRules) -> u32 {
+        (self.row().uses)(rules).max(1)
     }
 }
 
@@ -216,19 +322,6 @@ impl Item {
 pub enum Slot {
     Empty,
     Have(Item, u32),
-}
-
-impl Item {
-    /// Uses a pickup gives: rounds of the gun, or how many of the rest.
-    pub fn uses(self, rules: &ItemRules) -> u32 {
-        match self {
-            Item::Gun => rules.gun_rounds,
-            Item::Block => rules.blocks,
-            Item::Disc => rules.discs,
-            _ => 1,
-        }
-        .max(1)
-    }
 }
 
 /// What has been done to one kart, and what it has on.
@@ -368,11 +461,10 @@ impl Harm {
     /// about) nothing; anything else its shooter damage. Starts the blow's
     /// window, unless a shield or overdrive will turn it.
     pub fn hull_of(&mut self, r: &ItemRules, h: &Hit, item: Item) -> f32 {
-        let whole = match item {
-            Item::Rocket => r.hull_rocket,
-            Item::Goo => r.hull_goo,
-            _ => return h.damage * r.per_point(),
+        let Some(whole) = item.row().blow else {
+            return h.damage * r.per_point();
         };
+        let whole = whole(r);
         if self.blow > 0.0 {
             return 0.0;
         }
@@ -658,13 +750,21 @@ pub struct Arms {
     pub wells: Vec<Well>,
     pub ripples: Vec<Ripple>,
     pub rails: Vec<Rail>,
+    /// A run's player deck (run.rs): which boxes the player is the next
+    /// kart to reach (set each step by fight.rs), the card each box holds
+    /// where it was filled from the deck, and the cards taken this step,
+    /// by kart.
+    pub deck: Option<super::run::Deck>,
+    pub deck_next: Vec<bool>,
+    box_cards: Vec<Option<super::run::Card>>,
+    taken_cards: Vec<(usize, super::run::Card)>,
 }
 
 impl Arms {
     pub fn new(lib: &Library, track: &Track, rows: &[ItemRow], rules: ItemRules) -> Arms {
-        let all = std::env::var("KART_ARMS").is_ok_and(|v| v == "all");
+        let all = lur_base::knob::KART_ARMS.is("all");
         // KART_ARMS=off races with no boxes: a clean race, for timing.
-        let boxes = if std::env::var("KART_ARMS").is_ok_and(|v| v == "off") {
+        let boxes = if lur_base::knob::KART_ARMS.is("off") {
             Vec::new()
         } else {
             place_boxes(track, rows)
@@ -705,11 +805,15 @@ impl Arms {
             disc_look: crate::combat::viewmodel::shell_of("disc"),
             seed: 0x51ed,
             all,
-            only: std::env::var("KART_ARMS").ok().and_then(|v| Item::named(&v)),
+            only: lur_base::knob::KART_ARMS.get().and_then(Item::named),
             rules,
             wells: Vec::new(),
             ripples: Vec::new(),
             rails: Vec::new(),
+            deck: None,
+            deck_next: Vec::new(),
+            box_cards: Vec::new(),
+            taken_cards: Vec::new(),
         }
     }
 
@@ -816,13 +920,76 @@ impl Arms {
         }
         let row = self.boxes[i].row;
         let avoid: Vec<Item> = self.boxes.iter().enumerate().filter(|&(j, b)| j != i && b.row == row && b.back <= 0.0).map(|(_, b)| b.item).collect();
+        if self.box_cards.len() < self.boxes.len() {
+            self.box_cards.resize(self.boxes.len(), None);
+        }
+        // The player's next box, in a run with a deck: its next card.
+        if self.deck_next.get(i) == Some(&true) {
+            if let Some(c) = self.deck.as_mut().and_then(|d| d.draw(&avoid)) {
+                self.boxes[i].item = c.item;
+                self.box_cards[i] = Some(c);
+                return;
+            }
+        }
+        self.box_cards[i] = None;
         self.boxes[i].item = self.draw(back, &avoid);
+    }
+
+    /// A run's deck shows in the boxes the player is the next kart to
+    /// reach (`deck_next`): a standing box that just became one of those
+    /// gives its pool item back and takes a card, and one the player is no
+    /// longer next for (passed, or a rival got between) gives its card back
+    /// to the deck and is filled from the pool for `back(i)`, so a rival
+    /// never takes the player's card.
+    pub fn settle_deck(&mut self, back: impl Fn(usize) -> f32) {
+        if self.deck.is_none() {
+            return;
+        }
+        if self.box_cards.len() < self.boxes.len() {
+            self.box_cards.resize(self.boxes.len(), None);
+        }
+        for i in 0..self.boxes.len() {
+            if self.boxes[i].fixed || self.boxes[i].back > 0.0 {
+                continue;
+            }
+            let want = self.deck_next.get(i) == Some(&true);
+            let has = self.box_cards[i].is_some();
+            if want != has {
+                self.unfill(i);
+                self.fill(i, back(i));
+            }
+        }
+    }
+
+    /// The deck card box `i` held, taken by kart `k`: to the bottom of the
+    /// deck, and kept for `card_of`.
+    fn card_taken(&mut self, i: usize, k: usize) {
+        if let Some(c) = self.box_cards.get_mut(i).and_then(Option::take) {
+            if let Some(d) = &mut self.deck {
+                d.put_bottom(c);
+            }
+            self.taken_cards.push((k, c));
+        }
+    }
+
+    /// The deck card kart `k` took this step, if its box held one.
+    pub fn card_of(&mut self, k: usize) -> Option<super::run::Card> {
+        let i = self.taken_cards.iter().position(|(j, _)| *j == k)?;
+        Some(self.taken_cards.swap_remove(i).1)
     }
 
     /// Put pickup `i`'s card back at the front of the pool.
     fn unfill(&mut self, i: usize) {
-        if !self.boxes[i].fixed {
-            self.pool.cards.push_front(self.boxes[i].item);
+        if self.boxes[i].fixed {
+            return;
+        }
+        match self.box_cards.get_mut(i).and_then(Option::take) {
+            Some(c) => {
+                if let Some(d) = &mut self.deck {
+                    d.put_top(c);
+                }
+            }
+            None => self.pool.cards.push_front(self.boxes[i].item),
         }
     }
 
@@ -861,9 +1028,11 @@ impl Arms {
             let b = &mut self.boxes[i];
             let reach = &self.reach;
             let near = |k: usize, p: &Pose| p.on && Vec2::new(p.pos.x - b.at.x, p.pos.z - b.at.z).length() < BOX_REACH * reach.get(k).copied().unwrap_or(1.0) && (p.pos.y - b.at.y).abs() < 2.0;
-            if let Some(k) = self.poses.iter().enumerate().position(|(k, p)| near(k, p) && !took.iter().any(|(j, _)| *j == k) && wants(k, b.item)) {
+            let taker = self.poses.iter().enumerate().position(|(k, p)| near(k, p) && !took.iter().any(|(j, _)| *j == k) && wants(k, b.item));
+            if let Some(k) = taker {
                 b.back = back;
                 took.push((k, b.item));
+                self.card_taken(i, k);
             }
         }
         took
@@ -1081,22 +1250,33 @@ impl Arms {
 }
 
 /// The race's fire modes, from the shooter's weapons, retuned for karts:
-/// gun, rocket, goo, block, disc (the order of `Item::WEAPONS`).
+/// each weapon's `Row::fire`, in the order of `Item::WEAPONS`.
 fn fires(lib: &Library, r: &ItemRules) -> Vec<FireDef> {
-    let get = |name: &str, alt: bool| -> FireDef {
-        let w = lib.weapon(name).map(|i| &lib.weapons[i]);
-        match (w, alt) {
-            (Some(w), false) => w.fire.clone(),
-            (Some(w), true) => w.alt.clone().unwrap_or_else(|| w.fire.clone()),
-            (None, _) => panic!("the race's weapons come from the library's {name}, which is missing"),
-        }
-    };
-    let mut gun = get("minigun", false);
+    Item::WEAPONS.iter().filter_map(|w| w.row().fire).map(|fire| fire(lib, r)).collect()
+}
+
+/// The fire mode of the shooter's weapon `name`: its left button's, or with
+/// `alt` its right button's.
+fn shooter_fire(lib: &Library, name: &str, alt: bool) -> FireDef {
+    let w = lib.weapon(name).map(|i| &lib.weapons[i]);
+    match (w, alt) {
+        (Some(w), false) => w.fire.clone(),
+        (Some(w), true) => w.alt.clone().unwrap_or_else(|| w.fire.clone()),
+        (None, _) => panic!("the race's weapons come from the library's {name}, which is missing"),
+    }
+}
+
+fn gun_fire(lib: &Library, r: &ItemRules) -> FireDef {
+    let mut gun = shooter_fire(lib, "minigun", false);
     gun.spread_deg = r.gun_spread_deg;
     gun.range = r.gun_range;
     gun.falloff = 1.0;
     gun.spin_up = 0.0;
-    let mut rocket = get("rocket_launcher", true);
+    gun
+}
+
+fn rocket_fire(lib: &Library, r: &ItemRules) -> FireDef {
+    let mut rocket = shooter_fire(lib, "rocket_launcher", true);
     rocket.speed = r.rocket_speed;
     rocket.fuse_s = r.rocket_fuse_s;
     if let Some(sp) = &mut rocket.splash {
@@ -1105,7 +1285,11 @@ fn fires(lib: &Library, r: &ItemRules) -> Vec<FireDef> {
         sp.self_push = 0.0;
         sp.push = r.rocket_push;
     }
-    let mut goo = get("goo_gun", true);
+    rocket
+}
+
+fn goo_fire(lib: &Library, r: &ItemRules) -> FireDef {
+    let mut goo = shooter_fire(lib, "goo_gun", true);
     goo.speed = 4.0;
     goo.charge_s = 0.0;
     // One glob: a kart that touches it sets all of it off, and it goes in a
@@ -1123,14 +1307,22 @@ fn fires(lib: &Library, r: &ItemRules) -> Vec<FireDef> {
         // glob went off further from the kart, which then only slowed.
         sp.radius = sp.radius.max(r.goo_r * 3.0);
     }
-    let mut block = get("bore", true);
+    goo
+}
+
+fn block_fire(lib: &Library, _: &ItemRules) -> FireDef {
+    let mut block = shooter_fire(lib, "bore", true);
     block.speed = 4.0;
     block.per_shot = 1;
     block.damage = 0.0;
-    let mut disc = get("skipjack", false);
+    block
+}
+
+fn disc_fire(lib: &Library, r: &ItemRules) -> FireDef {
+    let mut disc = shooter_fire(lib, "skipjack", false);
     disc.speed = r.disc_speed;
     disc.self_hit = 0.0;
-    vec![gun, rocket, goo, block, disc]
+    disc
 }
 
 /// The rows of boxes: where the track puts them (`rows`), each of the kinds
@@ -1643,6 +1835,34 @@ mod tests {
         ];
         let got = assist(&poses, 0, Vec3::ZERO, Vec3::NEG_Z, 8f32.to_radians(), 40.0);
         assert_eq!(got.map(|g| g.0), Some(1));
+    }
+
+    /// Every item has its row, in `Item::ALL`'s order, and is found again by
+    /// the name data files use, which is also the name serde reads. The
+    /// lists are written out here as they were before the table, so a row
+    /// moved, renamed or given a fire mode by mistake fails.
+    #[test]
+    fn every_item_has_its_row() {
+        use Item::*;
+        let all = [Gun, Rocket, Goo, Block, Disc, Boost, Shield, Overdrive, Repair, Well, Ripple, Rail];
+        let keys = ["gun", "rocket", "goo", "block", "disc", "boost", "shield", "overdrive", "repair", "well", "ripple", "rail"];
+        assert_eq!(Item::ALL, all);
+        assert_eq!(Item::WEAPONS, [Gun, Rocket, Goo, Block, Disc]);
+        assert_eq!(ROWS.len(), Item::ALL.len());
+        for (n, i) in Item::ALL.into_iter().enumerate() {
+            assert_eq!(i as usize, n, "{i:?} is out of place");
+            assert!(std::ptr::eq(i.row(), &ROWS[n]));
+            assert_eq!(i.key(), keys[n]);
+            assert_eq!(Item::named(i.key()), Some(i));
+            assert_eq!(serde_json::from_value::<Item>(serde_json::json!(i.key())).ok(), Some(i), "serde reads {i:?} by another name");
+            assert_eq!(i.fire().is_some(), Item::WEAPONS.contains(&i));
+            let (lead, last) = i.row().odds;
+            assert!(lead > 0.0 && last > 0.0, "{i:?} can never come up");
+            assert_eq!(i.held(), i == Gun);
+            assert_eq!(i.row().carried, i != Repair);
+        }
+        assert_eq!(Item::named("GUN"), None);
+        assert_eq!(Item::named("gravity well"), None);
     }
 
     /// The shooter's weapons are all there to take the race's from, and the

@@ -9,7 +9,10 @@
   "crown_radius": [2.4, 3.2],
   "bark": "bark",
   "leaf": "blossom_leaves",
-  "leaf_alt": ["leaves", 0.2],
+  "morphs": [
+    {"name": "leaf", "weight": 0.8, "notes": "In blossom."},
+    {"name": "leaf_alt", "weight": 0.2, "notes": "Already in leaf.", "colors": {"leaf": "leaves"}}
+  ],
   "squash": 0.7,
   "curve": "sweep",
   "canopy": "vase",

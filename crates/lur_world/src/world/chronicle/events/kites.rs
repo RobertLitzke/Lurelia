@@ -48,11 +48,11 @@ fn d_size() -> [f32; 2] {
 const DYES: [[u8; 3]; 5] = [[178, 56, 44], [214, 160, 56], [58, 70, 128], [70, 126, 90], [230, 224, 208]];
 
 impl Process for Kites {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let dyes: Vec<[u8; 3]> = if self.colours.is_empty() { DYES.to_vec() } else { self.colours.clone() };
-        let mut anchors: Vec<Vec2> = self.at.iter().map(|p| cx.pos(p)).collect();
+        let mut anchors: Vec<Vec2> = cx.points(&self.at)?;
         if let Some(c) = &self.around {
-            let c = cx.pos(c);
+            let c = cx.pos(c)?;
             for i in 0..self.count {
                 let r = |k: u32| hash32(cx.seed ^ i.wrapping_mul(0x85eb_ca6b) ^ k) as f32 / u32::MAX as f32;
                 let ang = (i as f32 + r(1) * 0.6) / self.count.max(1) as f32 * std::f32::consts::TAU;
@@ -82,6 +82,6 @@ impl Process for Kites {
         }
         let n = made.len();
         cx.state.get::<Cloth>().kites.extend(made);
-        format!("{n} kites")
+        Ok(format!("{n} kites"))
     }
 }

@@ -1,0 +1,10 @@
+{
+  "name": "race_sky_dark",
+  "version": 1,
+  "introduced_by": "opal_cup",
+  "notes": "Night falling, or fog rolling in, as the field starts a lap of a cup's course.",
+  "color": [150, 130, 230],
+  "say": {"lane": "banner", "size": 3.0, "hold_s": 2.4, "priority": 4, "style": "race"},
+  "tint": {"alpha": 0.25, "secs": 1.6},
+  "sound": {"chime": "down", "gain": 0.5}
+}

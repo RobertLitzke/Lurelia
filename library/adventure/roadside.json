@@ -1,0 +1,39 @@
+{
+  "notes": "Kart adventure roadside scenes (src/adventure/catalog.rs `Scene`): a few lines and two or three choices. A choice's `effects` are from a fixed list: purse {amount}, chassis {amount}, card {name or rare}, remove_card, remove_faults, upgrade, part {name or rarity}, double_purse, night_fog, bet {stake, chassis}, kart, chance {p, then, else}. `cost` is purse paid up front; the choice can't be taken without it.",
+  "version": 1,
+  "items": [
+    {"name": "mechanic", "title": "A MECHANIC'S YARD", "text": "A mechanic with a cigarette and a spanner offers to look your kart over.", "choices": [
+      {"label": "PAY FOR A PART", "about": "40 purse for a part from the yard.", "cost": 40, "effects": [{"kind": "part"}]},
+      {"label": "PATCH IT UP", "about": "Free, and 15 chassis back.", "effects": [{"kind": "chassis", "amount": 15}]}
+    ]},
+    {"name": "bet", "title": "A BOOKMAKER", "text": "A bookmaker by the road takes bets on the next race.", "choices": [
+      {"label": "BET ON A WIN", "about": "Win the next race for 80 more purse; finish lower and lose 15 chassis.", "effects": [{"kind": "bet", "stake": 80, "chassis": 15}]},
+      {"label": "WALK ON", "about": "Nothing happens.", "effects": []}
+    ]},
+    {"name": "night_run", "title": "A NIGHT RUN", "text": "Organisers want a race under the lights, in the fog, and they pay for it.", "choices": [
+      {"label": "TAKE IT", "about": "The next race runs at night in fog, for double purse.", "effects": [{"kind": "night_fog"}]},
+      {"label": "DECLINE", "about": "Nothing happens.", "effects": []}
+    ]},
+    {"name": "scrapyard", "title": "A SCRAPYARD", "text": "A field of dead karts. Something in it might still work.", "choices": [
+      {"label": "RUMMAGE", "about": "Two in three: a part. One in three: a faulty one.", "effects": [{"kind": "chance", "p": 0.66, "then": [{"kind": "part"}], "else": [{"kind": "part", "rarity": "fault"}]}]},
+      {"label": "STRIP A CARD", "about": "Lose a card from the deck.", "effects": [{"kind": "remove_card"}]}
+    ]},
+    {"name": "trader", "title": "A TRADER", "text": "A trader sells cards out of a van, cheap, no questions.", "choices": [
+      {"label": "BUY A RARE CARD", "about": "45 purse for a rare card.", "cost": 45, "effects": [{"kind": "card", "rare": true}]},
+      {"label": "TAKE A FREEBIE", "about": "A free card, and a dud with it.", "effects": [{"kind": "card"}, {"kind": "card", "name": "dud"}]},
+      {"label": "LEAVE", "about": "Nothing happens.", "effects": []}
+    ]},
+    {"name": "tuner", "title": "A TUNER", "text": "A tuner in a lock-up offers to rework one of your cards.", "choices": [
+      {"label": "REWORK A CARD", "about": "30 purse: a random card upgraded.", "cost": 30, "effects": [{"kind": "upgrade"}]},
+      {"label": "CLEAN THE DECK", "about": "Every dud and backfire gone, for 20 chassis.", "effects": [{"kind": "remove_faults"}, {"kind": "chassis", "amount": -20}]}
+    ]},
+    {"name": "swap", "title": "A KART SWAP", "text": "A driver who has had enough offers you their kart for yours.", "choices": [
+      {"label": "SWAP", "about": "Into another kart, every part moved across.", "effects": [{"kind": "kart"}]},
+      {"label": "KEEP YOURS", "about": "Nothing happens.", "effects": []}
+    ]},
+    {"name": "sponsor", "title": "A SPONSOR", "text": "A drinks company wants its sticker on your kart, and a win.", "choices": [
+      {"label": "SIGN", "about": "30 purse now, and the next race pays double.", "effects": [{"kind": "purse", "amount": 30}, {"kind": "double_purse"}]},
+      {"label": "SIGN WITH A RIDER", "about": "A backfire card goes in the deck, for 90 purse.", "effects": [{"kind": "purse", "amount": 90}, {"kind": "card", "name": "backfire"}]}
+    ]}
+  ]
+}

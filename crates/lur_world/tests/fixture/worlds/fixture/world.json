@@ -1,0 +1,21 @@
+{
+  "name": "fixture",
+  "blurb": "A small island for unit tests: one land biome, one seabed, a level lawn with the sea along the south edge.",
+  "listed": false,
+  "size_m": 256,
+  "height_m": 64,
+  "sea_level_m": 10,
+  "seed": 7,
+  "rock": [["fix_rock", 1.0]],
+  "spawn": [128, 80],
+  "spawn_bearing": 0,
+  "default_biome": "fix_land",
+  "seabed_biome": "fix_seabed",
+  "biomes": ["fix_land", "fix_seabed"],
+  "start_hour": 11.0,
+  "weather": {"sun": 1.0},
+  "start_weather": "sun",
+  "seasons": ["summer"],
+  "start_season": "summer",
+  "games": ["explore"]
+}

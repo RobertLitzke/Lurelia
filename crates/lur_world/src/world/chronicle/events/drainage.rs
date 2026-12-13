@@ -94,9 +94,9 @@ fn default_step() -> usize {
 }
 
 impl Process for Drainage {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let inflow: Vec<Inflow> = self.inflow.iter().map(|s| Inflow { at: cx.pos(&s.at), area: s.area }).collect();
-        let sinks: Vec<glam::Vec2> = self.sinks.iter().map(|p| cx.pos(p)).collect();
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let inflow: Vec<Inflow> = self.inflow.iter().map(|s| Ok(Inflow { at: cx.pos(&s.at)?, area: s.area })).collect::<Result<_, String>>()?;
+        let sinks: Vec<glam::Vec2> = cx.points(&self.sinks)?;
         let (seed, cause) = (cx.seed, cx.cause);
         let f = &mut cx.f;
         let mut g = Grid::from(f, self.step);
@@ -119,6 +119,6 @@ impl Process for Drainage {
             }
             named = format!("; {name} runs {:.0},{:.0} -> {:.0},{:.0}, arriving on bearing {faces:.0}", r.pts[0].x, r.pts[0].y, r.pts[n - 1].x, r.pts[n - 1].y);
         }
-        format!("{} passes: {moved} m2 cut, up to {deepest:.0} m deep; {} streams, the longest {longest:.0} m{named}", self.iters, streams.len())
+        Ok(format!("{} passes: {moved} m2 cut, up to {deepest:.0} m deep; {} streams, the longest {longest:.0} m{named}", self.iters, streams.len()))
     }
 }

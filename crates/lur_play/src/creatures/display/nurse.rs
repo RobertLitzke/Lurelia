@@ -26,8 +26,8 @@ pub const KIND: Kind = Kind {
 };
 
 fn cast() -> Cast {
-    let mother = MemberDef { age: Some("adult".into()), sex: Some("female".into()) };
-    let young = MemberDef { age: Some("juvenile".into()), sex: None };
+    let mother = MemberDef { age: Some(super::AgeClass::Adult), sex: Some(super::Sex::Female) };
+    let young = MemberDef { age: Some(super::AgeClass::Juvenile), sex: None };
     Cast { from: From::Family, count: [2, 2], range: 30.0, members: vec![mother, young] }
 }
 

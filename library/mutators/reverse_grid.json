@@ -1,0 +1,10 @@
+{
+  "name": "reverse_grid",
+  "version": 1,
+  "introduced_by": "race_mutators",
+  "title": "REVERSE GRID",
+  "notes": "In a cup, every race after the first starts in the reverse of the cup table: the leader at the back, a tie as the table breaks it. The first race keeps the usual grid. Not offered in a single race, which already starts the player at the back.",
+  "help": "In a cup the table's leader starts each race at the back of the grid.",
+  "hooks": {"reverse_grid": {}},
+  "games": ["race"]
+}

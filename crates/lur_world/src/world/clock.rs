@@ -4,6 +4,7 @@
 //! renderer turns an hour into light (render/daylight.rs).
 
 use crate::sunpath::SunPath;
+use crate::world::noise::smoothstep;
 use glam::Vec3;
 
 /// The fixed step the world is simulated at, in seconds.
@@ -88,11 +89,6 @@ pub fn next_preset(hour: f32) -> (f32, &'static str) {
     PRESETS.iter().copied().map(at).find(|(h, _)| *h > hour + 0.05).unwrap_or(at(PRESETS[0]))
 }
 
-fn smooth(e0: f32, e1: f32, x: f32) -> f32 {
-    let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
 /// The sun's elevation at `hour`, in degrees.
 pub fn sun_elevation(hour: f32) -> f32 {
     sun_dir(hour).y.asin().to_degrees()
@@ -113,7 +109,7 @@ fn reference_rate(hour: f32) -> f32 {
     let e = SunPath::REFERENCE.dir(hour).y.asin().to_degrees();
     let mut r = RATES[0];
     for (i, (edge, w)) in EDGES.iter().enumerate() {
-        r += (RATES[i + 1] - RATES[i]) * smooth(edge - w, edge + w, e);
+        r += (RATES[i + 1] - RATES[i]) * smoothstep(edge - w, edge + w, e);
     }
     r
 }

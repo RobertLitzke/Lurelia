@@ -1,0 +1,8 @@
+{
+  "name": "arena_board_award",
+  "version": 1,
+  "introduced_by": "arena_records",
+  "notes": "An award card coming up on the final board, one at a time, each a step higher.",
+  "sound": {"chime": "up", "gain": 0.45},
+  "rumble": 0.1
+}

@@ -105,6 +105,66 @@ pub fn turn_toward(from: f32, to: f32, k: f32) -> f32 {
     from + wrap_angle(to - from) * k
 }
 
+/// The yaw (the game's convention: forward is (-sin, 0, -cos)) that faces
+/// along the horizontal part of `d`.
+#[inline]
+pub fn yaw_of(d: glam::Vec3) -> f32 {
+    (-d.x).atan2(-d.z)
+}
+
+/// `a` moved toward `b` by fraction `t`. It is written as `a + (b - a) * t`
+/// and must stay so: world generation is compared bit for bit, and the other
+/// way of writing it rounds differently.
+#[inline]
+pub fn lerp(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+
+/// `lerp` between the two ends of a range, as the library writes one.
+#[inline]
+pub fn lerp_range(r: [f32; 2], t: f32) -> f32 {
+    r[0] + (r[1] - r[0]) * t
+}
+
+/// `lerp` of each channel of a colour. `t` is not clamped.
+#[inline]
+pub fn mix3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+}
+
+/// A seed key from a name (FNV-1a), not from a place in a list: a new biome,
+/// plant or event sorts in among the old ones, and a seed made from an index
+/// would move everything after it in every world already made.
+pub fn name_key(name: &str) -> u32 {
+    name.bytes().fold(0x811c_9dc5u32, |h, b| (h ^ b as u32).wrapping_mul(0x0100_0193))
+}
+
+/// The nearest point to `p` on the segment `a`-`b` and how far along it that
+/// is (0 at `a`, 1 at `b`). The squared length is held to at least 1e-6, so a
+/// segment of no length gives `a`. The callers take whichever distance they
+/// need from the point.
+#[inline]
+pub fn seg_near3(a: glam::Vec3, b: glam::Vec3, p: glam::Vec3) -> (glam::Vec3, f32) {
+    let ab = b - a;
+    let t = ((p - a).dot(ab) / ab.length_squared().max(1e-6)).clamp(0.0, 1.0);
+    (a + ab * t, t)
+}
+
+/// A square grid of `n` by `n` values read between its cells. `x` and `z` are
+/// in cells, 0 at the middle of the first one, and are held to the grid, so a
+/// point outside it reads the nearest edge.
+#[inline]
+pub fn bilinear(v: &[f32], n: usize, x: f32, z: f32) -> f32 {
+    let fx = x.clamp(0.0, (n - 1) as f32);
+    let fz = z.clamp(0.0, (n - 1) as f32);
+    let (x0, z0) = (fx as usize, fz as usize);
+    let (x1, z1) = ((x0 + 1).min(n - 1), (z0 + 1).min(n - 1));
+    let (tx, tz) = (fx - x0 as f32, fz - z0 as f32);
+    let a = v[z0 * n + x0] * (1.0 - tx) + v[z0 * n + x1] * tx;
+    let b = v[z1 * n + x0] * (1.0 - tx) + v[z1 * n + x1] * tx;
+    a * (1.0 - tz) + b * tz
+}
+
 pub type FxBuild = BuildHasherDefault<FxHasher>;
 pub type FxHashMap<K, V> = std::collections::HashMap<K, V, FxBuild>;
 pub type FxHashSet<K> = std::collections::HashSet<K, FxBuild>;
@@ -231,6 +291,7 @@ macro_rules! named {
             $($(#[$vm])* #[serde(rename = $s)] $V),+
         }
 
+        // Not every enum uses every helper.
         #[allow(dead_code)]
         impl $T {
             pub const ALL: &'static [$T] = &[$($T::$V),+];

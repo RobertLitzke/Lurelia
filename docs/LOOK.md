@@ -214,6 +214,8 @@ the tint, the gradient map, saturation, contrast, vignette.
   Small amounts: the tone map has already rolled both ends off, so this bites
   quickly.
 - **VIGNETTE** — darkening toward the corners.
+- **BLOOM** — glow round what is brighter than a sunlit surface (the sun's
+  disc, glints on water, lit windows, lamps, the aurora). 0 skips the pass.
 - **SITE LUSHNESS** — how strongly the plant site fields show in grassy
   ground: greener, taller grass in wet, sheltered hollows, ochre and shorter
   on dry, sunny, wind-cut ground. 1 as tuned, 0 off, up to 3. The colour

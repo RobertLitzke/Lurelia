@@ -50,9 +50,9 @@ fn default_strength() -> f32 {
 }
 
 impl Process for LampEvent {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let LampEvent { at, points, reach, colour, strength, after_dark, level } = self;
-        let p = cx.pos(at);
+        let p = cx.pos(at)?;
         let ground = level.map_or(cx.f.height(p.x, p.y), |l| cx.f.sea + l);
         let srgb = |v: f32| {
             let c = (v / 255.0).clamp(0.0, 1.0);
@@ -73,6 +73,6 @@ impl Process for LampEvent {
                 after_dark: *after_dark,
             });
         }
-        format!("{} lamps round {:.0},{:.0}, reach {reach} m", points.len(), p.x, p.y)
+        Ok(format!("{} lamps round {:.0},{:.0}, reach {reach} m", points.len(), p.x, p.y))
     }
 }

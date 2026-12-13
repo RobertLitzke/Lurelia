@@ -5,6 +5,19 @@ use std::borrow::Cow;
 /// The scene's colour and depth. Depth is reversed: 1 at the near plane and
 /// 0 where nothing has been drawn.
 pub const HDR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+
+/// The format the scene is drawn in: `HDR`, or with `LUR_SCENE_FORMAT=rg11b10`
+/// the 32-bit float format, half the bytes a sample, to time what the
+/// bandwidth costs under MSAA. That format has no alpha, so standing water
+/// loses its reflections (post.wgsl `mirror`), and it needs an adapter that
+/// can draw into it.
+pub fn scene_format() -> wgpu::TextureFormat {
+    if lur_base::knob::LUR_SCENE_FORMAT.is("rg11b10") {
+        wgpu::TextureFormat::Rg11b10Ufloat
+    } else {
+        HDR
+    }
+}
 pub const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 /// How shadow maps compare depth. Theirs is not reversed.
 pub const DEPTH_LESS: wgpu::CompareFunction = wgpu::CompareFunction::LessEqual;
@@ -55,13 +68,20 @@ impl Gpu {
         if feats.contains(wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES) {
             required |= wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES;
         }
+        if scene_format() != HDR {
+            required |= wgpu::Features::RG11B10UFLOAT_RENDERABLE;
+        }
         let ts = wgpu::Features::TIMESTAMP_QUERY | wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS | wgpu::Features::TIMESTAMP_QUERY_INSIDE_PASSES;
-        let timestamps = std::env::var("VOXEL_GPU_PROFILE").is_ok_and(|v| v != "0") && feats.contains(ts);
+        let timestamps = lur_base::knob::VOXEL_GPU_PROFILE.on() && feats.contains(ts);
         if timestamps {
             required |= ts;
         }
+        // Vulkan only: compiled pipelines kept on disk (`use_pipeline_cache`).
+        if feats.contains(wgpu::Features::PIPELINE_CACHE) && !lur_base::knob::VOXEL_PIPELINE_CACHE.off() {
+            required |= wgpu::Features::PIPELINE_CACHE;
+        }
         let ps = wgpu::Features::PIPELINE_STATISTICS_QUERY;
-        let pipeline_stats = std::env::var("VOXEL_GPU_STATS").is_ok_and(|v| v != "0") && feats.contains(ps);
+        let pipeline_stats = lur_base::knob::VOXEL_GPU_STATS.on() && feats.contains(ps);
         if pipeline_stats {
             required |= ps;
         }
@@ -102,20 +122,153 @@ impl Gpu {
         format!("{} ({:?})", i.name, i.backend)
     }
 
+    /// Keep this device's compiled pipelines in a file under `dir`, and make
+    /// its pipelines from what the file holds. The graphics driver keeps
+    /// its own cache, but per program: a build in a new folder, or a copy
+    /// under another name, compiled every pipeline again, 5 to 6 s on an RTX
+    /// 3060 against 60 ms from a cache. Vulkan only; on DX12 (no
+    /// `PIPELINE_CACHE` feature), with `VOXEL_PIPELINE_CACHE=0`, or with no
+    /// file yet, pipelines are made as before. The file is named for the
+    /// adapter (`wgpu::util::pipeline_cache_key`), and wgpu checks the
+    /// header it wrote against the adapter and its driver, so a file from
+    /// another card or an older driver is not used and is replaced by
+    /// `save_pipeline_cache`.
+    pub fn use_pipeline_cache(&self, dir: &std::path::Path) {
+        if !self.device.features().contains(wgpu::Features::PIPELINE_CACHE) {
+            return;
+        }
+        let Some(name) = wgpu::util::pipeline_cache_key(&self.adapter.get_info()) else { return };
+        let mut slot = PIPELINES.lock().unwrap_or_else(|e| e.into_inner());
+        if slot.as_ref().is_some_and(|c| c.device == self.device) {
+            return;
+        }
+        let path = dir.join(name);
+        let file = std::fs::read(&path).ok();
+        // The file gains a few MB for every set of shaders it has seen and
+        // drops none, so one that has grown past the limit starts again.
+        let data = file.as_deref().and_then(cache_payload).filter(|d| d.len() <= PIPELINE_FILE_MAX);
+        // SAFETY: `data` is what `get_data` returned and `save_pipeline_cache`
+        // wrote, whole (`cache_payload` checks its hash), which is what
+        // wgpu asks for; `fallback` starts an empty cache where wgpu finds
+        // the data is not for this adapter and driver.
+        let cache = unsafe {
+            self.device.create_pipeline_cache(&wgpu::PipelineCacheDescriptor {
+                label: Some("pipelines"),
+                data,
+                fallback: true,
+            })
+        };
+        *slot = Some(PipelineFile { device: self.device.clone(), cache, path, on_disk: data.map(fnv) });
+    }
+
+    /// Write the pipeline cache back to its file if making pipelines has
+    /// changed it: after the first run, a shader edit or a driver update.
+    pub fn save_pipeline_cache(&self) {
+        let mut slot = PIPELINES.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(c) = slot.as_mut().filter(|c| c.device == self.device) else { return };
+        let Some(data) = c.cache.get_data() else { return };
+        let hash = fnv(&data);
+        if c.on_disk == Some(hash) {
+            return;
+        }
+        // Beside the file and then moved over it, so a run that stops
+        // halfway, or two runs at once, leave a whole file.
+        let tmp = c.path.with_extension(format!("{}.tmp", std::process::id()));
+        let written = c.path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|_| std::fs::write(&tmp, cache_file(&data))).and_then(|_| std::fs::rename(&tmp, &c.path));
+        match written {
+            Ok(()) => c.on_disk = Some(hash),
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp);
+                eprintln!("pipeline cache: {}: {e}", c.path.display());
+            }
+        }
+    }
+
     /// The most samples a scene can have, up to `want` (1, 2 or 4).
     pub fn samples(&self, want: u32) -> u32 {
         // 2 samples need the adapter's own format features (see `new`);
         // where they are missing the choice falls back to the next lower count.
-        let flags = self.adapter.get_texture_format_features(HDR).flags;
+        let flags = self.adapter.get_texture_format_features(scene_format()).flags;
         let fine = |n: u32| n == 1 || (flags.sample_count_supported(n) && (n == 4 || self.device.features().contains(wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES)));
         [4, 2, 1].into_iter().find(|n| *n <= want.clamp(1, 4) && fine(*n)).unwrap_or(1)
     }
 }
 
+/// A device's pipeline cache and the file it is kept in
+/// (`Gpu::use_pipeline_cache`).
+struct PipelineFile {
+    device: wgpu::Device,
+    cache: wgpu::PipelineCache,
+    path: std::path::PathBuf,
+    /// The hash of the data the file holds, if it holds any that was read.
+    on_disk: Option<u64>,
+}
+
+static PIPELINES: std::sync::Mutex<Option<PipelineFile>> = std::sync::Mutex::new(None);
+
+/// The cache to make `device`'s pipelines with, if it has one.
+pub fn pipeline_cache(device: &wgpu::Device) -> Option<wgpu::PipelineCache> {
+    PIPELINES.lock().unwrap_or_else(|e| e.into_inner()).as_ref().filter(|c| c.device == *device).map(|c| c.cache.clone())
+}
+
+/// The most pipeline data read back from the file: about fifteen sets of
+/// this renderer's shaders at 4 MB a set.
+const PIPELINE_FILE_MAX: usize = 64 << 20;
+
+/// A pipeline cache file starts with this and a hash of the rest.
+const CACHE_MAGIC: &[u8; 8] = b"LURPIPE1";
+
+/// FNV-1a, 64 bits.
+fn fnv(data: &[u8]) -> u64 {
+    data.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ *b as u64).wrapping_mul(0x0000_0100_0000_01b3))
+}
+
+/// `data` as a pipeline cache file.
+fn cache_file(data: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(16 + data.len());
+    out.extend_from_slice(CACHE_MAGIC);
+    out.extend_from_slice(&fnv(data).to_le_bytes());
+    out.extend_from_slice(data);
+    out
+}
+
+/// The data in a pipeline cache file, or None for a file that is not one
+/// or is not whole.
+fn cache_payload(file: &[u8]) -> Option<&[u8]> {
+    let data = file.get(16..)?;
+    (&file[..8] == CACHE_MAGIC && file[8..16] == fnv(data).to_le_bytes() && !data.is_empty()).then_some(data)
+}
+
+/// Nanoseconds spent making shader modules and pipelines so far, for the
+/// line VOXEL_TIMING prints when a renderer is made (`build_ms`).
+static SHADER_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static PIPELINE_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn timed<T>(into: &std::sync::atomic::AtomicU64, f: impl FnOnce() -> T) -> T {
+    let t = std::time::Instant::now();
+    let v = f();
+    into.fetch_add(t.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+    v
+}
+
+/// Count the time since `t` as spent making pipelines (`build_ms`), for the
+/// ones not made by `pipeline`.
+pub fn pipelines_since(t: std::time::Instant) {
+    PIPELINE_NS.fetch_add(t.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Milliseconds this process has spent making shader modules and pipelines.
+pub fn build_ms() -> (f32, f32) {
+    let ms = |a: &std::sync::atomic::AtomicU64| a.load(std::sync::atomic::Ordering::Relaxed) as f32 * 1e-6;
+    (ms(&SHADER_NS), ms(&PIPELINE_NS))
+}
+
 pub fn shader(device: &wgpu::Device, label: &str, code: String) -> wgpu::ShaderModule {
-    device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some(label),
-        source: wgpu::ShaderSource::Wgsl(Cow::Owned(code)),
+    timed(&SHADER_NS, || {
+        device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some(label),
+            source: wgpu::ShaderSource::Wgsl(Cow::Owned(code)),
+        })
     })
 }
 
@@ -173,7 +326,9 @@ pub fn pipeline(device: &wgpu::Device, d: PipeDesc) -> wgpu::RenderPipeline {
         blend,
         write_mask: wgpu::ColorWrites::ALL,
     })];
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    let t = std::time::Instant::now();
+    let cache = pipeline_cache(device);
+    let made = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(d.label),
         layout: Some(d.layout),
         vertex: wgpu::VertexState {
@@ -210,8 +365,10 @@ pub fn pipeline(device: &wgpu::Device, d: PipeDesc) -> wgpu::RenderPipeline {
             targets: if d.color.is_some() { &targets } else { &[] },
         }),
         multiview: None,
-        cache: None,
-    })
+        cache: cache.as_ref(),
+    });
+    pipelines_since(t);
+    made
 }
 
 /// Read back a texture (RGBA8) for screenshots.
@@ -256,4 +413,27 @@ pub fn read_texture(gpu: &Gpu, tex: &wgpu::Texture, w: u32, h: u32) -> Vec<u8> {
         out.extend_from_slice(&data[s..s + (w * 4) as usize]);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A pipeline cache file gives its data back, and a file that was cut
+    /// short, changed or is something else gives none, so none of it
+    /// reaches the driver.
+    #[test]
+    fn a_pipeline_cache_file_is_read_whole_or_not_at_all() {
+        let data: Vec<u8> = (0..5000u32).map(|i| (i * 7) as u8).collect();
+        let file = cache_file(&data);
+        assert_eq!(cache_payload(&file), Some(&data[..]));
+        assert_eq!(cache_payload(&file[..file.len() - 1]), None);
+        let mut bad = file.clone();
+        bad[2000] ^= 1;
+        assert_eq!(cache_payload(&bad), None);
+        assert_eq!(cache_payload(&data), None);
+        assert_eq!(cache_payload(b"LURPIPE1"), None);
+        assert_eq!(cache_payload(&cache_file(&[])), None);
+        assert_eq!(cache_payload(&[]), None);
+    }
 }

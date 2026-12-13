@@ -1,3 +1,4 @@
+use crate::world::fields::Water;
 use crate::world::material::Mat;
 use crate::util::FxHashMap as HashMap;
 use crate::world::chronicle::geom::each_near;
@@ -19,18 +20,18 @@ pub struct Lake {
     /// Water depth in the middle, metres.
     depth: f32,
     /// The lake bed under the water.
-    bed: String,
+    bed: crate::library::MatName,
     /// Mud or sand along the waterline: the shallow edge of the bed and a
     /// ragged strip of shore. Without it the bed runs to the edge.
     #[serde(default)]
-    bank: Option<String>,
+    bank: Option<crate::library::MatName>,
     /// How far the shore wanders in and out, as a share of the radius
     /// (0 a circle; default 0.3, coves and points).
     #[serde(default = "default_ragged")]
     ragged: f32,
     /// Stretch: the lake is this many times longer than wide, along
     /// `bearing` (compass degrees). Default 1, round.
-    #[serde(default = "one")]
+    #[serde(default = "crate::defaults::one")]
     stretch: f32,
     #[serde(default)]
     bearing: f32,
@@ -54,10 +55,6 @@ pub struct Lake {
 
 fn default_ragged() -> f32 {
     0.3
-}
-
-fn one() -> f32 {
-    1.0
 }
 
 #[derive(Clone)]
@@ -86,10 +83,10 @@ pub struct LakeRec {
 pub struct Lakes(pub HashMap<String, LakeRec>);
 
 impl Process for Lake {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let centre = cx.pos(&self.at);
-        let bed = cx.mat(&self.bed);
-        let bank = self.bank.as_ref().map_or(0, |b| cx.mat(b));
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let centre = cx.pos(&self.at)?;
+        let bed = cx.mat(&self.bed)?;
+        let bank = self.bank.as_ref().map(|b| cx.mat(b)).transpose()?.unwrap_or(0);
         let b = self.bearing.to_radians();
         let rec = LakeRec {
             centre,
@@ -110,9 +107,9 @@ impl Process for Lake {
         // Dug now, so later events (a village on its shore, a river into it)
         // see the basin; shaped again, with its water, after every event.
         let mut none = HashMap::default();
-        let level = shape(&mut cx.f, &rec, &mut none, false);
+        let level = shape(&mut cx.f, &rec, &mut none, false, None);
         cx.state.get::<Lakes>().0.insert(self.name.clone(), LakeRec { level: Some(level), ..rec });
-        format!("{}: {:.0} m across, water at {:.1} m", self.name, self.radius * 2.0, level)
+        Ok(format!("{}: {:.0} m across, water at {:.1} m", self.name, self.radius * 2.0, level))
     }
 }
 
@@ -151,16 +148,18 @@ fn bank_rise(slope: Option<f32>, out: f32) -> f32 {
 
 /// Dig the basin and, with `water`, fill it: `f.inland` gets the lake's
 /// cells and a margin of shore, each claimed in `owner` (lakes win over
-/// rivers). Returns the water level.
-pub fn shape(f: &mut Fields, rec: &LakeRec, owner: &mut HashMap<u32, f32>, water: bool) -> f32 {
+/// rivers). Returns the water level. Settlement's ground (`river::Keep`)
+/// is read as it was before and left as it is outside the lake.
+pub fn shape(f: &mut Fields, rec: &LakeRec, owner: &mut HashMap<u32, f32>, water: bool, keep: Option<&super::river::Keep>) -> f32 {
     let outer = rec.radius * rec.stretch * (1.0 + rec.ragged * 1.2) + 8.0;
     // The lowest ground just round the shore sets the water level (not a
     // river channel running in or out).
     let mut rim = f32::MAX;
     each_near(f, rec.centre, outer, |f: &mut Fields, i, _, p| {
         let (s, _) = reach(rec, p);
-        if (1.15..1.45).contains(&s) && !f.occupied[i] && f.water[i] != 1 {
-            rim = rim.min(f.h[i]);
+        let (h, occupied, w) = super::river::read(f, keep, i);
+        if (1.15..1.45).contains(&s) && !occupied && w != Water::Open {
+            rim = rim.min(h);
         }
     });
     if rim == f32::MAX {
@@ -179,7 +178,7 @@ pub fn shape(f: &mut Fields, rec: &LakeRec, owner: &mut HashMap<u32, f32>, water
     for i in cells {
         let p = f.centre(i);
         let (s, out) = reach(rec, p);
-        let occupied = f.occupied[i];
+        let occupied = f.occupied[i] || keep.is_some_and(|k| k.keep.get(i).copied().unwrap_or(false));
         if water && s < 1.0 && rec.keep_islands && f.h[i] > level + 0.3 {
             // An island or a causeway an event raised out of the dug basin
             // (only on the final pass: the first dig has to take the land).
@@ -188,14 +187,14 @@ pub fn shape(f: &mut Fields, rec: &LakeRec, owner: &mut HashMap<u32, f32>, water
         if s < 1.0 {
             // A bowl, shelving gently near the shore.
             f.h[i] = level - 0.05 - (rec.depth - 0.05) * (1.0 - s * s).max(0.0).powf(bowl);
-            f.water[i] = 1;
+            f.water[i] = Water::Open;
             let edge = 0.8 + 0.1 * perlin2(p.x * 0.3, p.y * 0.3, seed ^ 0x77);
             f.surface[i] = if rec.bank != 0 && s > edge { rec.bank } else { rec.bed };
         } else {
             let bank = level - 0.05 + bank_rise(rec.bank_slope, out);
             // A river channel running out of the lake keeps its bed (no lip
             // across it); a steep shore keeps its rock past the waterline.
-            let channel = f.water[i] == 1;
+            let channel = f.water[i] == Water::Open;
             if !occupied && !channel {
                 if f.h[i] > bank && (!rec.steep || out < 1.0) {
                     f.h[i] = bank;
@@ -204,8 +203,8 @@ pub fn shape(f: &mut Fields, rec: &LakeRec, owner: &mut HashMap<u32, f32>, water
                     f.h[i] = f.h[i].max(bank.min(level + 0.15));
                 }
             }
-            if f.water[i] == 1 && water {
-                f.water[i] = 0;
+            if f.water[i] == Water::Open && water {
+                f.water[i] = Water::None;
             }
             let fringe = 0.3 + 1.2 * (perlin2(p.x * 0.15, p.y * 0.15, seed ^ 0x33) * 0.5 + 0.5);
             if rec.bank != 0 && out < fringe && !occupied {
@@ -219,3 +218,5 @@ pub fn shape(f: &mut Fields, rec: &LakeRec, owner: &mut HashMap<u32, f32>, water
     }
     level
 }
+
+impl crate::world::chronicle::EventState for Lakes {}

@@ -1,0 +1,12 @@
+{
+  "name": "race_final_two",
+  "version": 1,
+  "introduced_by": "race_mutators",
+  "notes": "ELIMINATION: the last two are left. A gold banner and a fanfare.",
+  "color": [255, 205, 80],
+  "say": {"lane": "banner", "size": 3.8, "hold_s": 2.4, "priority": 5, "style": "race_gold"},
+  "tint": {"alpha": 0.28, "secs": 0.8},
+  "view": {"fov": 0.03, "secs": 0.6},
+  "sound": {"chime": "fanfare", "gain": 0.8},
+  "rumble": 0.4
+}

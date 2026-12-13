@@ -1,20 +1,52 @@
 //! Materials: what a voxel is made of, its texture recipe, and its colours.
 
-#[allow(unused_imports)]
 use super::*;
+
+crate::util::named! {
+    /// The texture pattern verbs a recipe may name (`pattern`). What each
+    /// paints is in lur_voxel_render's render/recipes.rs.
+    pub enum TexPattern {
+        Flat = "flat",
+        Noise = "noise",
+        Speckle = "speckle",
+        Strata = "strata",
+        Columns = "columns",
+        Cracks = "cracks",
+        Blotch = "blotch",
+        Planks = "planks",
+        Coursed = "coursed",
+        Glass = "glass",
+        Ripples = "ripples",
+        Grain = "grain",
+        Rings = "rings",
+        Thatch = "thatch",
+        Gravel = "gravel",
+        Stars = "stars",
+    }
+}
+
+crate::util::named! {
+    /// The broad colour fields a material may take part in (`tint`).
+    pub enum Tint {
+        /// Like grass.
+        Meadow = "meadow",
+        Leaves = "leaves",
+        /// Calm style only.
+        Needles = "needles",
+    }
+}
 
 #[derive(Deserialize, Clone, Debug, schemars::JsonSchema)]
 pub struct Recipe {
-    /// Texture pattern verb: noise, speckle, strata, columns, cracks, blotch,
-    /// planks, coursed, glass, ripples, grain, rings, thatch, flat.
-    pub pattern: String,
+    /// Texture pattern verb.
+    pub pattern: TexPattern,
     pub base: [f32; 3],
     #[serde(default)]
     pub alt: Option<[f32; 3]>,
     /// Pattern cells across one metre tile.
     #[serde(default = "default_scale")]
     pub scale: f32,
-    #[serde(default = "default_one")]
+    #[serde(default = "crate::defaults::one")]
     pub contrast: f32,
     /// Colours for the calm style; the pattern is softened there automatically.
     #[serde(default)]
@@ -37,7 +69,7 @@ pub struct CalmColours {
     pub alt: Option<[f32; 3]>,
     /// A different pattern verb for the calm style only.
     #[serde(default)]
-    pub pattern: Option<String>,
+    pub pattern: Option<TexPattern>,
     /// Scales the recipe's contrast in the calm style (crack lines included).
     #[serde(default)]
     pub contrast: Option<f32>,
@@ -90,7 +122,7 @@ pub struct GrassDef {
     /// Height of the shortest grass, in the old minimum's units: 3.0 makes
     /// the short grass three times as tall. The long grass of a meadow adds
     /// 1.7 on top of it whatever this is.
-    #[serde(default = "default_one")]
+    #[serde(default = "crate::defaults::one")]
     pub short: f32,
 }
 
@@ -181,7 +213,7 @@ pub struct MaterialDef {
     /// sand_wet, sand_soft, grass, mud, snow). Guessed from the name if
     /// left out.
     #[serde(default)]
-    pub surface: Option<String>,
+    pub surface: Option<crate::world::surface::Surface>,
     /// Rounded rock drawn in flat facets like sloped ground, not soft blobs:
     /// the corners sit on the plain voxel surface (no blur) and the light
     /// is softened toward the face as on hillsides. Implies `round`.
@@ -194,6 +226,10 @@ pub struct MaterialDef {
     /// arenas set it per world (`round_edges` in world.json).
     #[serde(default)]
     pub bevel_steps: bool,
+    /// A door: it swings open where a body walks into it (lur_play
+    /// platforms.rs). Left out, a material whose name starts `door_` is one.
+    #[serde(default)]
+    pub door: Option<bool>,
     /// Only the bright, blue-green specks of its texture give light, not the
     /// rock between them (glow-worm ceilings, the lantern film).
     #[serde(default)]
@@ -239,7 +275,7 @@ pub struct MaterialDef {
     /// Broad colour fields across the land: "meadow" (like grass), "leaves" or
     /// "needles" (calm style only). Default none.
     #[serde(default)]
-    pub tint: Option<String>,
+    pub tint: Option<Tint>,
     /// The two colours this material drifts between across the land, tens of
     /// metres at a time: a meadow going from sage to dry ochre, a canopy from
     /// cool to warm. Declared as colours and shipped to the shader as the
@@ -281,6 +317,12 @@ pub struct MaterialDef {
     /// whole flat into a mirror of the sky (scene.wgsl `damp_ground`).
     #[serde(default)]
     pub floods: bool,
+    /// See-through, like clear window glass: drawn over what stands behind
+    /// it, which shows through, and lets the sun in. Still solid to walk
+    /// into and to shoot. Inherited through `like`, so dark glass built on
+    /// clear glass sets it false.
+    #[serde(default)]
+    pub see_through: bool,
     /// Its detail sprites grow under the sea as well as over it: eelgrass and
     /// the other drowned meadows, which are otherwise hidden at the
     /// waterline like land grass.
@@ -306,6 +348,13 @@ pub struct MaterialDef {
     pub top: Option<Recipe>,
     #[serde(default)]
     pub bottom: Option<Recipe>,
+}
+
+impl MaterialDef {
+    /// Whether this is a door (`door`).
+    pub fn is_door(&self) -> bool {
+        self.door.unwrap_or_else(|| self.name.starts_with("door_"))
+    }
 }
 
 /// The light a glowing material throws on its surroundings (`casts`).

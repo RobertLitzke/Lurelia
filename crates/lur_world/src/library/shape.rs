@@ -1,6 +1,5 @@
 //! Shape programs: the ops that build structures and creature models out of voxels.
 
-#[allow(unused_imports)]
 use super::*;
 
 /// One step of a shape program, in voxel units with y up. Later steps override
@@ -42,8 +41,7 @@ pub enum Op {
     Gable {
         from: [i32; 3],
         to: [i32; 3],
-        #[schemars(with = "Axis")]
-        axis: String,
+        axis: Axis,
         #[schemars(with = "MatRef")]
         mat: String,
         #[serde(default = "one_i")]
@@ -84,8 +82,7 @@ pub enum Op {
         base: [f32; 3],
         radius: f32,
         length: f32,
-        #[schemars(with = "Axis")]
-        axis: String,
+        axis: Axis,
         #[schemars(with = "MatRef")]
         mat: String,
         #[serde(default)]
@@ -100,8 +97,7 @@ pub enum Op {
         centre: [f32; 3],
         radius: f32,
         thick: f32,
-        #[schemars(with = "Axis")]
-        axis: String,
+        axis: Axis,
         #[schemars(with = "MatRef")]
         mat: String,
         #[serde(default)]
@@ -197,31 +193,47 @@ struct MatRef(String);
 #[allow(dead_code)]
 struct PartRef(String);
 
-/// A horizontal axis.
-#[derive(schemars::JsonSchema)]
-#[schemars(rename_all = "lowercase")]
-#[allow(dead_code)]
-enum Axis {
-    X,
-    Z,
+crate::util::named! {
+    /// A horizontal axis.
+    pub enum Axis {
+        X = "x",
+        Z = "z",
+    }
 }
 
-/// Where y = 0 goes when the structure is placed, if not on the ground.
-#[derive(schemars::JsonSchema)]
-#[schemars(rename_all = "lowercase")]
-#[allow(dead_code)]
-enum Base {
-    /// One metre under sea level: piers, landings, sea stacks. `spires`
-    /// stands these only in water 1.5 to 16 m deep.
-    Sea,
-    /// The anchor voxel sits at the highest ground under the footprint and
-    /// nothing is levelled: things hung on a cliff. Tagged "bridge", it is
-    /// seated on its banks instead: the deck set from the ground off both
-    /// tips, the ends graded to it and nearby roads run on to them
-    /// (library/schema/structure.md, "Bridges").
-    Rim,
-    /// Sunk half a metre into the lowest sea bed under the footprint: wrecks.
-    Bed,
+crate::util::named! {
+    /// Where y = 0 goes when the structure is placed, if not on the ground.
+    pub enum Base {
+        /// One metre under sea level: piers, landings, sea stacks. `spires`
+        /// stands these only in water 1.5 to 16 m deep.
+        Sea = "sea",
+        /// The anchor voxel sits at the highest ground under the footprint and
+        /// nothing is levelled: things hung on a cliff. Tagged "bridge", it is
+        /// seated on its banks instead: the deck set from the ground off both
+        /// tips, the ends graded to it and nearby roads run on to them
+        /// (library/schema/structure.md, "Bridges").
+        Rim = "rim",
+        /// Sunk half a metre into the lowest sea bed under the footprint: wrecks.
+        Bed = "bed",
+    }
+}
+
+crate::util::named! {
+    /// The structure tags the engine acts on. `tags` is otherwise free
+    /// (`settler`, `house`, `landmark`): these are the words it reads.
+    pub enum Tag {
+        /// Vines may cover it fully (`flora::wall_vine_share`).
+        Ruin = "ruin",
+        /// Listed in the gazetteer though it does not decay.
+        Anomaly = "anomaly",
+        /// With `base: rim`, seated on its banks (`place`).
+        Bridge = "bridge",
+        /// A hollow bored through the ground: it clears the terrain it
+        /// covers (`gen::draw_structures`).
+        Bore = "bore",
+        /// A den animals go to ground in (lur_play `creatures/spawn.rs`).
+        Burrow = "burrow",
+    }
 }
 
 pub(super) fn one_i() -> i32 {
@@ -273,20 +285,19 @@ pub struct StructureDef {
     /// The shape program, run in order: later ops overwrite earlier voxels.
     pub ops: Vec<Op>,
     /// Free labels for people and tools (`settler`, `house`). The engine reads
-    /// two: `ruin` lets vines cover it fully, and `anomaly` lists it in the
-    /// gazetteer though it does not decay.
+    /// the ones `Tag` names (`StructureDef::tagged`).
     #[serde(default)]
     pub tags: Vec<String>,
     /// Whether it weathers with the age it is placed at (parts decay, loose
     /// pieces fall, moss grows). False for natural features: rock, logs.
-    #[serde(default = "yes")]
+    #[serde(default = "crate::defaults::yes")]
     pub decays: bool,
     /// How fast its parts crumble with age, as a multiplier on the age the
     /// decay sees (`gen::structure_wear`). 1 suits a cottage; a solid stone
     /// pyramid wants about 0.01 to 0.03, which leaves it a fifth to a half
     /// worn at age 1000 instead of fully. Moss is not slowed: it grows with
     /// the plain age.
-    #[serde(default = "one_f")]
+    #[serde(default = "crate::defaults::one")]
     #[schemars(range(min = 0.0))]
     pub weathering: f32,
     /// Solid masonry (pyramids, platforms): its `stone` parts lose their
@@ -298,12 +309,11 @@ pub struct StructureDef {
     /// True: the ground under it is levelled, feathered out over 3 m round
     /// the footprint. False: it settles a quarter metre into the lowest
     /// ground under it and nothing grows through it (boulders, logs).
-    #[serde(default = "yes")]
+    #[serde(default = "crate::defaults::yes")]
     pub level: bool,
     /// Where it stands, if not on the ground; see `Base`.
     #[serde(default)]
-    #[schemars(with = "Option<Base>")]
-    pub base: Option<String>,
+    pub base: Option<Base>,
     /// How readily a biome's vines (hosts "wall") hang on its outer walls, 0
     /// to 1, times the biome entry's density. Unset: 0 for anything that
     /// doesn't decay (rock, glass, bridges) unless tagged "ruin", 1 for a
@@ -320,6 +330,13 @@ pub struct StructureDef {
     #[serde(default)]
     #[allow(dead_code)] // read by tools/libfmt.py and people
     pub notes: String,
+}
+
+impl StructureDef {
+    /// Whether it carries one of the tags the engine acts on.
+    pub fn tagged(&self, t: Tag) -> bool {
+        self.tags.iter().any(|x| x == t.name())
+    }
 }
 
 /// A lamp whose beams turn about it after dark.
@@ -342,10 +359,3 @@ pub struct BeaconDef {
     pub dip: f32,
 }
 
-pub(super) fn yes() -> bool {
-    true
-}
-
-fn one_f() -> f32 {
-    1.0
-}

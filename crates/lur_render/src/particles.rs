@@ -3,7 +3,7 @@
 //! ones far to near, and hands it over with `set`. One storage buffer
 //! rewritten each frame and two instanced draws over it.
 
-use crate::gpu::{bgl_entry, pipeline, shader, storage_ro, PipeDesc, HDR};
+use crate::gpu::{bgl_entry, pipeline, shader, storage_ro, PipeDesc};
 use crate::pass::{Feature, Step};
 use crate::shaders;
 use crate::shadow::ShadowMaps;
@@ -50,7 +50,7 @@ impl Particles {
                     buffers: &[],
                     vs: "vs_particle",
                     fs: Some(fs),
-                    color: Some((HDR, blend)),
+                    color: Some((crate::gpu::scene_format(), blend)),
                     topology: wgpu::PrimitiveTopology::TriangleList,
                     cull: None,
                     depth: Some((write, wgpu::CompareFunction::GreaterEqual, Default::default())),

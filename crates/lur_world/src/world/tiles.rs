@@ -203,10 +203,10 @@ pub fn library(layout: &Layout) -> Result<(Library, Vec<String>), String> {
     let mut posts = Vec::new();
     let mut biomes: Option<HashSet<String>> = Some(HashSet::new());
     for t in &layout.tiles {
-        let d = wl::world_dir(&t.world);
-        reach.extend(wl::reach(&root.join("library"), &d, &lib));
-        posts.extend(wl::lamp_posts(&d));
-        match (wl::held_biomes(&d), biomes.as_mut()) {
+        let files = wl::WorldFiles::read(&t.world);
+        reach.extend(wl::reach(&root.join("library"), &files, &lib));
+        posts.extend(wl::lamp_posts(&files));
+        match (wl::held_biomes(&files), biomes.as_mut()) {
             (Some(b), Some(all)) => all.extend(b),
             _ => biomes = None,
         }
@@ -226,7 +226,7 @@ pub fn library(layout: &Layout) -> Result<(Library, Vec<String>), String> {
         ));
     }
     for t in &layout.tiles {
-        errors.extend(wl::round_edges_for_world(&wl::world_dir(&t.world), &mut lib));
+        errors.extend(wl::round_edges_for_world(&wl::WorldFiles::read(&t.world), &mut lib));
     }
     crate::world::matlib::install(&lib);
     if let Some(b) = biomes {

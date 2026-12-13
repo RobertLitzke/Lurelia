@@ -94,10 +94,6 @@ pub struct Critter {
     pub side: f32,
     /// Seconds spent pushing without getting anywhere.
     pub stuck: f32,
-    /// A walker that can fly (a heron), in the air on a short flight.
-    pub air: Option<Air>,
-    /// A basking sea turtle on its way back to the sea, to swim off.
-    pub seaward: bool,
     /// Running because the herd ran (herd.rs), not from anything it sensed
     /// itself. Such a flee does not set the rest of the herd off again, or
     /// a herd's overlapping 1.4 s flees keep it running with nothing after it.
@@ -107,11 +103,6 @@ pub struct Critter {
     /// Its herd's wariness (roam.rs, -0.3 to 1): how much further off it
     /// runs from people (`WARY_REACH`).
     pub wary: f32,
-    /// Seconds before this one will hunt again: counting down while it
-    /// carries a kill, then a long wait with a full belly.
-    pub fed: f32,
-    /// The carcass it is carrying, making for or eating.
-    pub meal: Option<hecs::Entity>,
     /// Alarm at the player, built up at `startle::pressure` per second and
     /// spent when it bolts (creatures/startle.rs).
     pub alarm: f32,
@@ -119,16 +110,9 @@ pub struct Critter {
     /// and which foot that was.
     pub walked: f32,
     pub left: bool,
-    /// A `back_float` swimmer idling afloat: how far over on its back it
-    /// lies, 0 to 1.
-    pub back: f32,
     /// Whether it stood on the generator's ground, past full detail, when
     /// it was last stepped (terrain.rs `far_ground`).
     pub far: bool,
-    /// A burrower's own hole: where it was when first stepped.
-    pub home: Option<Vec3>,
-    /// Seconds a burrower has left underground; 0 while it is up.
-    pub under: f32,
 }
 
 /// A short flight from one spot to another: up, across, down.
@@ -150,20 +134,138 @@ impl Critter {
             rng: Rng::walker(rng),
             side,
             stuck: 0.0,
-            air: None,
-            seaward: false,
             herded: false,
             sleep: Sleep::Free,
             wary: 0.0,
-            fed: 0.0,
-            meal: None,
             alarm: 0.0,
             walked: 0.0,
             left: false,
-            back: 0.0,
             far: false,
-            home: None,
-            under: 0.0,
+        }
+    }
+}
+
+// What only some walkers do is kept off `Critter`, in a component of its
+// own that `kit` gives at spawn to the animals that do it. A walker
+// without one behaves as if the fields were at rest: not in the air, not
+// hungry for a kill, no hole.
+
+/// A burrower's hole (library verb `burrows`).
+#[derive(Default)]
+pub struct Burrow {
+    /// Its own hole: where it was put down beside one, or else where it
+    /// was when first stepped.
+    pub home: Option<Vec3>,
+    /// Seconds it has left underground; 0 while it is up.
+    pub under: f32,
+}
+
+/// A walker with prey on its list.
+#[derive(Default)]
+pub struct Hunter {
+    /// Seconds before this one will hunt again: counting down while it
+    /// carries a kill, then a long wait with a full belly.
+    pub fed: f32,
+    /// The carcass it is carrying, making for or eating.
+    pub meal: Option<hecs::Entity>,
+}
+
+/// A walker that dives into the sea (a seal, a sea turtle).
+#[derive(Default)]
+pub struct Seagoer {
+    /// A basking sea turtle on its way back to the sea, to swim off.
+    pub seaward: bool,
+}
+
+/// A walker that can fly (a heron).
+#[derive(Default)]
+pub struct Flusher {
+    /// In the air on a short flight.
+    pub air: Option<Air>,
+}
+
+/// A `back_float` swimmer (an otter).
+#[derive(Default)]
+pub struct Floater {
+    /// Idling afloat: how far over on its back it lies, 0 to 1.
+    pub back: f32,
+}
+
+/// Give walker `e` of species `sp` the components for what it does. Every
+/// place that spawns a `Critter` with a species calls this, so that the
+/// step can take a missing component to mean the animal never does that.
+/// `hole` is the burrow it was put down beside, if any.
+pub fn kit(world: &mut hecs::World, e: hecs::Entity, sp: &Species, hole: Option<Vec3>) {
+    let verb = sp.verb();
+    if verb.burrows() {
+        let _ = world.insert_one(e, Burrow { home: hole, under: 0.0 });
+    }
+    if !sp.hunts.is_empty() {
+        let _ = world.insert_one(e, Hunter::default());
+    }
+    if verb.dives() {
+        let _ = world.insert_one(e, Seagoer::default());
+    }
+    if sp.beh.fly_height > 0.0 {
+        let _ = world.insert_one(e, Flusher::default());
+    }
+    if sp.beh.back_float {
+        let _ = world.insert_one(e, Floater::default());
+    }
+}
+
+/// Whether a walker is in the air on a short flight.
+pub fn flying(f: Option<&Flusher>) -> bool {
+    f.is_some_and(|f| f.air.is_some())
+}
+
+/// One walker's own components for the step, those it has.
+pub struct Own<'a> {
+    pub burrow: Option<&'a mut Burrow>,
+    pub hunter: Option<&'a mut Hunter>,
+    pub seagoer: Option<&'a mut Seagoer>,
+    pub flusher: Option<&'a mut Flusher>,
+    pub floater: Option<&'a mut Floater>,
+}
+
+impl Own<'_> {
+    fn flying(&self) -> bool {
+        flying(self.flusher.as_deref())
+    }
+
+    fn set_air(&mut self, a: Option<Air>) {
+        if let Some(f) = self.flusher.as_deref_mut() {
+            f.air = a;
+        }
+    }
+
+    fn fed(&self) -> f32 {
+        self.hunter.as_ref().map_or(0.0, |h| h.fed)
+    }
+
+    fn set_fed(&mut self, s: f32) {
+        if let Some(h) = self.hunter.as_deref_mut() {
+            h.fed = s;
+        }
+    }
+
+    fn meal(&self) -> Option<hecs::Entity> {
+        self.hunter.as_ref().and_then(|h| h.meal)
+    }
+
+    fn set_meal(&mut self, m: Option<hecs::Entity>) {
+        if let Some(h) = self.hunter.as_deref_mut() {
+            h.meal = m;
+        }
+    }
+
+    fn seaward(&self) -> bool {
+        self.seagoer.as_ref().is_some_and(|s| s.seaward)
+    }
+
+    fn set_seaward(&mut self, on: bool) {
+        if let Some(s) = self.seagoer.as_deref_mut() {
+            s.seaward = on;
         }
     }
 }
@@ -460,70 +562,33 @@ pub fn attach_life(world: &mut hecs::World, species: &[Species], models: &[Model
     }
 }
 
-/// Step every walker.
-#[allow(clippy::too_many_arguments)]
-#[allow(clippy::too_many_arguments)]
-pub fn update(
-    world: &mut hecs::World,
-    species: &[Species],
-    plants: &super::plants::Flora,
-    terrain: &Terrain,
-    dt: f32,
-    threat: &super::startle::Threat,
-    slopes: bool,
-    models: &[Model],
-    hour: f32,
-    sky: &crate::world::weather::Sky,
-    now: f32,
-    stats: &mut Pathing,
-    cues: &mut Vec<crate::fx::Cue>,
-    steps: &mut Vec<super::sign::Step>,
-    crush: &mut Vec<Vec3>,
-) {
+/// Step every walker: each one reads the world (`sense`), chooses what to
+/// do (`decide`) and moves its body (`locomote`), in that order.
+pub fn update(cx: &mut super::movers::StepCtx) {
+    let (near, species, plants, terrain, threat, models, sky) = (cx.near, cx.species, cx.flora, cx.terrain, cx.threat, cx.models, cx.sky);
+    let (dt, slopes, hour, now) = (cx.dt, cx.slopes, cx.hour, cx.now);
+    let (world, stats, cues, steps, crush) = (&mut *cx.world, &mut *cx.stats, &mut *cx.cues, &mut *cx.steps, &mut *cx.crush);
     let player = threat.pos;
-    let thirst = thirst(hour);
-    let store = terrain.store;
     let sea = terrain.sea;
-    // Where everyone is and how fast, for fleeing and hunting. A burrower
-    // down its hole is out of reach and out of sight, so it is left out.
-    let mut snap: Vec<(Option<usize>, Vec3, Vec3, hecs::Entity)> = world
-        .query::<(hecs::Entity, &Critter, &Look, &Body, Option<&Creature>)>()
-        .iter()
-        .filter(|(_, k, ..)| k.under <= 0.0)
-        .map(|(e, _, l, b, c)| (c.map(|c| c.species), l.pos, b.vel, e))
-        .collect();
-    // Running birds are hunters too (a roadrunner after a lizard), though
-    // they have no body of their own.
-    snap.extend(
-        world
-            .query::<(hecs::Entity, &super::runner::Runner, &Look, &Creature)>()
-            .iter()
-            .map(|(e, _, l, c)| (Some(c.species), l.pos, (l.pos - l.prev_pos) / dt.max(1e-3), e)),
-    );
-    // Who is bolting this step: the alarm spreads from them to anything near
-    // enough to hear the crash of it (creatures/startle.rs `Threat::alarm_of`).
-    let bolting: Vec<(Vec3, Vec3, hecs::Entity)> = world
-        .query::<(hecs::Entity, &Critter, &Look, &Body)>()
-        .iter()
-        .filter(|(_, c, _, _)| c.mood == Mood::Flee && c.air.is_none())
-        .map(|(e, _, l, b)| (l.pos, b.vel, e))
-        .collect();
-    // Carcasses with meat on them that nothing is carrying: (species, the
-    // middle of the body, which one).
-    // The ones still in a mouth are listed too, held, so the carrier knows
-    // its own kill when it puts it down.
-    let carcasses: Vec<(usize, Vec3, hecs::Entity, bool)> = world
-        .query::<(hecs::Entity, &Creature, &super::carcass::Carcass, Option<&super::carry::Carried>)>()
-        .iter()
-        .filter(|(_, _, c, _)| c.meat > 0.0 && !c.bones)
-        .map(|(e, cr, c, held)| (cr.species, c.at, e, held.is_some()))
-        .collect();
+    let step = Step {
+        terrain,
+        plants,
+        threat,
+        models,
+        hour,
+        sky,
+        thirst: thirst(hour),
+        dt,
+        slopes,
+    };
+    // Scratch space for what a query of `near` finds (creatures/near.rs).
+    let mut found: Vec<u32> = Vec::new();
     let mut dived: Vec<(hecs::Entity, Vec3, usize)> = Vec::new();
     // Prey caught this step: (hunter, caught).
     let mut kills: Vec<(hecs::Entity, hecs::Entity)> = Vec::new();
     // Mouthfuls taken this step: (carcass, eater's position, a roll for a tug).
     let mut bites: Vec<(hecs::Entity, Vec3, f32)> = Vec::new();
-    for (ent, crit, body, look, mut anim, morph, me, age, show, mut kept, mut insp) in world.query_mut::<(
+    for (ent, crit, body, look, mut anim, morph, me, age, show, mut kept, mut insp, (burrow, hunter, seagoer, flusher, floater)) in world.query_mut::<(
         hecs::Entity,
         &mut Critter,
         &mut Body,
@@ -535,7 +600,9 @@ pub fn update(
         Option<&super::display::Show>,
         Option<&mut super::zoo::Kept>,
         Option<&mut super::inspect::Inspect>,
+        (Option<&mut Burrow>, Option<&mut Hunter>, Option<&mut Seagoer>, Option<&mut Flusher>, Option<&mut Floater>),
     )>() {
+        let mut own = Own { burrow, hunter, seagoer, flusher, floater };
         // The pinned animal (game/eco.rs): log what last step decided.
         if let Some(i) = insp.as_deref_mut() {
             let act = anim.as_deref().and_then(|a| a.life.as_deref()).map(|l| l.act);
@@ -547,722 +614,48 @@ pub fn update(
             i.probes.clear();
             i.target = None;
         }
-        footfall(crit, body, look, me.map(|c| &species[c.species]), morph, player, steps);
+        let sp = me.map(|c| &species[c.species]);
+        footfall(crit, own.flying(), body, look, sp, morph, player, steps);
         look.begin_step();
         look.prev_lift = look.lift;
         look.flash = (look.flash - dt * 3.0).max(0.0);
-        let to_player = look.pos - player;
-        let dist = Vec3::new(to_player.x, 0.0, to_player.z).length();
-        let sp = me.map(|c| &species[c.species]);
-        // The random island's three animals have no species, so their
-        // numbers come from the table they are spawned from.
-        let old_island = if sp.is_none() { super::spawn::legacy(look.model) } else { None };
-        let (wary, fast, slow) = match (sp, old_island) {
-            (Some(s), _) => (s.beh.wary, s.beh.flee_speed, s.beh.walk_speed),
-            (None, Some(l)) => (l.wary, l.fast, l.slow),
-            (None, None) => (8.0, 6.5, 1.3),
-        };
-        let (fast, slow) = match morph {
-            Some(m) => (fast * m.speed, slow * m.speed),
-            None => (fast, slow),
-        };
-        // How far outside its own hours it is, 0 awake to 1 fast asleep
-        // (creatures/diel.rs).
-        // Weather puts an animal down the way the wrong hour does: cattle
-        // stand out a shower, but a downpour or driving snow has them lying
-        // under the trees in the middle of the afternoon (world/weather.rs
-        // `sheltering`).
-        let drowsy = sp.map_or(0.0, |s| super::diel::drowsy(s.beh.period(), hour)).max(sky.sheltering());
-        // In the zoo (zoo.rs) only a free one keeps its hours; the rest are
-        // held at what their row says.
-        let drowsy = if kept.as_ref().is_some_and(|k| k.lock != super::zoo::Lock::Free) { 0.0 } else { drowsy };
-        // How far out it minds the player, and how readily it runs. Asleep,
-        // both drop: you can walk up on bedded deer at night.
-        let stage = age.map_or(super::age::Stage::Adult, |a| a.stage);
-        let nerve = match sp {
-            Some(s) => super::startle::Nerve::of(s, morph, stage),
-            None => super::startle::Nerve::plain(wary * morph.map_or(1.0, |m| m.wary)),
-        }
-        .dozing(drowsy);
-        // A herd that has been hunted runs from further off; one used to
-        // people lets them closer (roam.rs C4).
-        let nerve = {
-            let mut n = nerve;
-            n.dist *= (1.0 + WARY_REACH * crit.wary).max(0.5);
-            n
-        };
-        let wary = nerve.dist;
-        let verb = sp.map(|s| s.verb());
-        let hop = verb.map_or(old_island.is_some_and(|l| l.hops), |v| v.hops());
-        let still = verb.is_some_and(|v| v.still());
-        // Something that eats plants: a walker with nothing on its list of
-        // prey. The random island's three have no species, so none of them
-        // browses -- there are no library plants there to browse.
-        let browses = !still && sp.is_some_and(|s| s.hunts.is_empty());
-        let wades = verb.is_some_and(|v| v.wades());
-        let swims = sp.is_some_and(|s| s.beh.swims);
-        // A cliff climber (library `climbs`): the steepest rock it walks.
-        let climbs = sp.map_or(0.0, |s| s.beh.climbs.max(0.0));
-        // Swimming: in river water deeper than its legs, floating head up.
-        let float_at = body.height * 0.8;
-        let afloat = swims && terrain.inland_water(look.pos.x, look.pos.z).is_some_and(|w| w.1 > float_at);
-        // The zoo's animals are tame: they never mind the player.
-        let shy = sp.is_none_or(|s| s.flees_player) && kept.is_none();
-        let hides = verb.is_some_and(|v| v.hides());
-        // Fliers that walk (herons) take wing when startled.
-        let wings = sp.is_some_and(|s| s.beh.fly_height > 0.0) && models[look.model].rig.as_ref().is_some_and(|r| r.bones.iter().any(|b| b.role == Role::Wing));
-        if crit.air.is_some() {
-            fly_on(crit, body, look, anim, models, terrain, dt, stats);
+
+        // The two states below are the body's alone, and both decide and
+        // move in one piece that cannot be pulled apart without changing
+        // what the animals do: neither goes through `decide`, and a planner
+        // that replaces `decide` leaves them as they are.
+        //
+        // In the air on a short flight (a heron): it rides its arc down and
+        // senses nothing until it lands.
+        if let Some(f) = own.flusher.as_deref_mut().filter(|f| f.air.is_some()) {
+            fly_on(f, crit, body, look, anim, models, terrain, dt, stats);
             continue;
         }
-        // The nearest predator it runs from, and the nearest prey it hunts.
-        let mut hunter: Option<(f32, Vec3, Vec3)> = None;
-        let mut prey: Option<(f32, Vec3, hecs::Entity)> = None;
-        if let (Some(s), None) = (sp, kept.as_ref()) {
-            for (os, op, ov, oe) in &snap {
-                let Some(os) = os else { continue };
-                let d = Vec3::new(op.x - look.pos.x, 0.0, op.z - look.pos.z).length();
-                if d < 0.05 {
-                    continue;
-                }
-                if s.flees.contains(os) && d < wary && hunter.is_none_or(|t| d < t.0) {
-                    hunter = Some((d, *op, *ov));
-                }
-                if s.hunts.contains(os) && d < hunt_sight(body.height) && prey.is_none_or(|t| d < t.0) && crit.fed <= 0.0 {
-                    prey = Some((d, *op, *oe));
-                }
-            }
-        }
-        // The nearest carcass of something it hunts, if it is hungry: a
-        // kill lying there is easier than a live one.
-        let mut food: Option<(f32, Vec3, hecs::Entity)> = None;
-        if let (Some(s), None, true) = (sp, kept.as_ref(), crit.fed <= 0.0) {
-            for &(cs, at, ce, held) in &carcasses {
-                let d = Vec3::new(at.x - look.pos.x, 0.0, at.z - look.pos.z).length();
-                if !held && s.hunts.contains(&cs) && d < hunt_sight(body.height) && food.is_none_or(|t| d < t.0) {
-                    food = Some((d, at, ce));
-                }
-            }
-        }
-        let hiding = hides && dist < wary;
-        stats.hiding_steps += hiding as u32;
+        let mut p = sense(&step, near, &mut found, ent, crit, &own, body, look, anim.as_deref(), sp, morph, age, show, kept.as_deref(), insp.is_some());
+        stats.hiding_steps += p.hiding as u32;
         // Burrowers: down the hole, it stays there while the danger is near,
         // then comes up again at the mouth and looks about.
-        let burrows = verb.is_some_and(|v| v.burrows());
-        if burrows && down_the_hole(crit, body, look, terrain, dist < wary * 1.3 || hunter.is_some(), dt) {
-            continue;
-        }
-        stats.startled += (crit.mood == Mood::Flee) as u32;
-        // Alarm builds while the player (or a predator) presses on it, and it
-        // bolts once a second's worth has gathered (creatures/startle.rs).
-        // Cover is only looked for at close range, where one short ray is
-        // cheap, and only against the player: a deer under a tree still hears
-        // the wolf.
-        let facing = Vec3::new(-look.yaw.sin(), 0.0, -look.yaw.cos());
-        // Head down in the grass or at the water, it sees little of what
-        // moves (anim/life.rs `graze_w`).
-        let head_down = anim.as_deref().and_then(|a| a.life.as_deref()).map_or(0.0, |l| l.graze_w);
-        let cover = || {
-            let from = look.pos + Vec3::Y * (body.height * 0.6).max(0.2);
-            let to = player + Vec3::Y * 1.2;
-            let d = to - from;
-            let len = d.length();
-            len > 0.1 && store.raycast(from, d / len, len).is_some()
-        };
-        let from_player = if shy && !hiding {
-            stats.cover_rays += (nerve.minds_people() && dist < super::startle::COVER_M) as u32;
-            super::startle::pressure_on(&nerve, look.pos, facing, head_down, threat, cover)
-        } else {
-            0.0
-        };
-        // In a display it minds the player less, or not at all
-        // (creatures/display `holds`).
-        let from_player = from_player * show.map_or(1.0, |s| s.holds);
-        // A neighbour bolting: the nearest one in reach, and which way it ran.
-        let mut herd: Option<(f32, Vec3, Vec3)> = None;
-        if crit.mood != Mood::Flee && !hiding && kept.is_none() {
-            for (bp, bv, be) in &bolting {
-                if *be == ent {
-                    continue;
-                }
-                let d = (*bp - look.pos).length();
-                if d < nerve.dist && herd.is_none_or(|h| d < h.0) {
-                    herd = Some((d, *bp, *bv));
-                }
-            }
-        }
-        let from_herd = herd.map_or(0.0, |(_, bp, bv)| {
-            super::startle::pressure_on(&nerve, look.pos, facing, head_down, &super::startle::Threat::alarm_of(bp, bv), || false)
-        });
-        let from_hunter = match hunter {
-            Some((_, hp, hv)) if !hiding => {
-                let t = super::startle::Threat::animal(hp, hv);
-                super::startle::pressure(&nerve.hunted(), look.pos, facing, &t, || false)
-            }
-            _ => 0.0,
-        };
-        // Whichever is pressing harder is the one it runs from.
-        // A herd that bolts runs the way the first one went.
-        let away = if from_herd > from_player.max(from_hunter) {
-            let (_, bp, bv) = herd.unwrap();
-            if bv.length_squared() > 0.25 {
-                Vec3::new(bv.x, 0.0, bv.z)
-            } else {
-                look.pos - bp
-            }
-        } else if from_hunter > from_player {
-            let hp = hunter.map_or(player, |h| h.1);
-            look.pos - hp
-        } else {
-            to_player
-        };
-        stats.alarmed_by_herd += (from_herd > from_player.max(from_hunter)) as u32;
-        let bolts = super::startle::bolts(&mut crit.alarm, from_player.max(from_hunter).max(from_herd), dt);
-        if let Some(i) = insp.as_deref_mut() {
-            i.player = if shy && !hiding {
-                super::startle::senses_on(&nerve, look.pos, facing, head_down, threat, cover)
-            } else {
-                Default::default()
-            };
-            i.hunter = from_hunter;
-            i.herd = from_herd;
-            i.flee_m = nerve.dist;
-            if bolts && !hiding {
-                i.why(if from_herd > from_player.max(from_hunter) {
-                    format!("flee: a neighbour bolting, {from_herd:.1}")
-                } else if from_hunter > from_player {
-                    format!("flee: predator {:.0} m, {from_hunter:.1}", hunter.map_or(0.0, |h| h.0))
-                } else {
-                    let (k, v) = i.player.strongest();
-                    format!("flee: {k} {v:.1} of {from_player:.1} from player {dist:.0} m")
-                });
-            }
-        }
-        if hiding {
-            crit.mood = Mood::Idle;
-            crit.timer = crit.timer.max(2.0 + crit.rng.unit() * 3.0);
-        } else if bolts {
-            crit.mood = Mood::Flee;
-            // Set off by a neighbour bolting rather than by anything it
-            // sensed itself: it does not set its own herd off (herd.rs).
-            crit.herded = from_herd > from_player.max(from_hunter);
-            crit.heading = away.x.atan2(away.z) + (crit.rng.unit() - 0.5) * 0.6;
-            // A climber runs for the rock: of the ways that still take it
-            // away, the one that ends highest, as an ibex goes up the face
-            // out of reach rather than off across the fell.
-            if climbs > 0.0 {
-                let mut best = (f32::MIN, crit.heading);
-                for k in -2..=2 {
-                    let a = crit.heading + k as f32 * 0.35;
-                    let q = look.pos + Vec3::new(a.sin(), 0.0, a.cos()) * 8.0;
-                    if let Some(h) = terrain.height(q.x, q.z) {
-                        let s = steepness(terrain, q.x, q.z);
-                        if s <= climbs * 1.2 && h > best.0 {
-                            best = (h, a);
-                        }
-                    }
-                }
-                crit.heading = best.1;
-            }
-            crit.timer = 1.5 + crit.rng.unit();
-            if wings && body.on_ground {
-                if let Some(a) = take_wing(terrain, look.pos, crit.heading, wades, sp.map_or(6.0, |s| s.beh.fly_height), &mut crit.rng) {
-                    crit.air = Some(a);
-                    stats.flights += 1;
-                    if let (Some(an), Some(rig)) = (anim, models[look.model].rig.as_ref()) {
-                        if an.flight.is_none() {
-                            let beh = &sp.unwrap().beh;
-                            let pattern = beh.flight.as_deref().and_then(crate::anim::flight::Pattern::parse).unwrap_or(crate::anim::flight::Pattern::Flap);
-                            let beat = beh.wingbeat.unwrap_or_else(|| crate::anim::flight::beat_for(rig, models[look.model].voxel));
-                            let mut f = crate::anim::flight::Flight::new(pattern, beat, crit.rng.state);
-                            f.fold = 1.0;
-                            an.flight = Some(Box::new(f));
-                        }
-                        if let Some(f) = an.flight.as_mut() {
-                            // Wings start folded, as they were on the ground.
-                            f.fold = 1.0;
-                        }
-                    }
-                    continue;
-                }
-            }
-        }
-        if sp.is_some() {
-            hunt_and_feed(ent, crit, body, look, insp.as_deref_mut(), prey, food, &carcasses, hides, models, morph, &mut kills, &mut bites);
-            if wades {
-                keep_to_the_edge(crit, look, terrain, stats);
-            }
-        }
-        crit.timer -= dt;
-        crit.fed = (crit.fed - dt).max(0.0);
-        let life = anim.as_mut().and_then(|a| a.life.as_mut());
-        let water = terrain.shore_dist(look.pos.x, look.pos.z);
-        if crit.timer <= 0.0 && life.is_some() {
-            let l = life.unwrap();
-            let was_moving = crit.mood != Mood::Idle;
-            let (walk, dur, turn) = l.choose(was_moving);
-            // Why, for the inspector: the activity table's pick unless
-            // something below overrides it.
-            let mut why = String::new();
-            crit.mood = if walk { Mood::Walk } else { Mood::Idle };
-            crit.timer = dur;
-            crit.heading += turn;
-            // Drinking keeps to dawn and dusk: midday drinks are mostly
-            // skipped, and at the ends of the day a rest or a graze is now
-            // and then a walk to the water instead.
-            if l.act == Act::Drink && crit.rng.unit() > thirst {
-                l.act = Act::Stand;
-            } else if matches!(l.act, Act::Stand | Act::Graze) && crit.rng.unit() < (thirst - 0.3) * 0.35 {
-                l.act = Act::Drink;
-            }
-            if l.act == Act::Drink {
-                // Off to the water if there is some within 35 m, else not.
-                match water {
-                    Some(d) if d < 35.0 => {
-                        crit.mood = if d > DRINK_AT { Mood::Walk } else { Mood::Idle };
-                        crit.timer = dur + d / slow.max(0.3);
-                        why = format!("water {d:.0} m, thirst {thirst:.2}");
-                    }
-                    _ => l.act = Act::Stand,
-                }
-            } else if browses && crit.mood == Mood::Walk && crit.rng.unit() < BROWSE_CHANCE {
-                // What a plant's `affords` list is for: a plant-eater setting
-                // off makes for leaves and twigs it can reach rather than a
-                // heading out of the hat, and stands and eats once it is
-                // there. Bees look for `nectar` the same way (insects.rs).
-                if let Some(near) = plants.nearest(look.pos.x, look.pos.z, BROWSE_M, Affordance::Browse) {
-                    let to = near.pos - look.pos;
-                    let d = Vec3::new(to.x, 0.0, to.z).length();
-                    if d > AT_PLANT_M {
-                        crit.heading = to.x.atan2(to.z);
-                        crit.timer = dur + d / slow.max(0.3);
-                        stats.browse_walks += 1;
-                        why = format!("browse plant {d:.0} m");
-                    } else {
-                        l.act = Act::Graze;
-                        crit.mood = Mood::Idle;
-                        stats.browse_meals += 1;
-                        why = "browse plant in reach".into();
-                    }
-                }
-            }
-            // Outside its hours it would rather be lying down: most of what
-            // it plans to do becomes a long rest instead, so a meadow at
-            // midnight is deer bedded in the grass rather than deer grazing.
-            // Nothing beds down while it is running, hunting or already
-            // alarmed; one that is woken gets to its feet quickly
-            // (anim/life.rs raises the posture fast as the alarm rises).
-            // A herd's night overrides that (roam.rs): on its way to bed
-            // nobody lies down, and once bedded everyone sleeps long.
-            let (chance, bout) = match crit.sleep {
-                Sleep::Free => (drowsy * drowsy * BEDS_DOWN, [25.0, 95.0]),
-                Sleep::Going => (0.0, [0.0, 0.0]),
-                Sleep::Bedded => (BEDDED_LIES, BEDDED_S),
-            };
-            if chance > 0.0 && crit.alarm < 0.2 && matches!(crit.mood, Mood::Idle | Mood::Walk) && crit.rng.unit() < chance {
-                l.act = Act::Lie;
-                crit.mood = Mood::Idle;
-                crit.timer = bout[0] + crit.rng.unit() * (bout[1] - bout[0]);
-                why = if crit.sleep == Sleep::Bedded { "beds down with its herd".to_string() } else { format!("beds down, drowsy {drowsy:.2}") };
-            }
-            // A climber setting off for nowhere in particular makes for the
-            // steepest rock near it, so it is on the crags and ledges more
-            // than the turf below them.
-            if climbs > 0.0 && why.is_empty() && crit.mood == Mood::Walk && crit.rng.unit() < CLIFFWARD {
-                if let Some(a) = cliffward(terrain, look.pos, 7.0, climbs, &mut crit.rng) {
-                    crit.heading = a;
-                    why = "makes for the rock".into();
-                }
-            }
-            if let Some(i) = insp.as_deref_mut() {
-                let pick = if why.is_empty() { format!("table, {:.0} s", crit.timer) } else { why };
-                i.why(format!("{}: {} ({pick})", crit.mood.name(), l.act.name()));
-            }
-        } else if crit.timer <= 0.0 {
-            if crit.mood == Mood::Walk || crit.mood == Mood::Flee || crit.rng.unit() < 0.4 {
-                crit.mood = Mood::Idle;
-                crit.timer = 1.0 + crit.rng.unit() * 3.5;
-            } else {
-                crit.mood = Mood::Walk;
-                crit.heading += (crit.rng.unit() - 0.5) * 2.5;
-                crit.timer = 2.0 + crit.rng.unit() * 4.0;
-                if climbs > 0.0 && crit.rng.unit() < CLIFFWARD {
-                    if let Some(a) = cliffward(terrain, look.pos, 7.0, climbs, &mut crit.rng) {
-                        crit.heading = a;
-                    }
-                }
-            }
-        }
-        // Eating: head down at the carcass, whatever it had planned.
-        if crit.mood == Mood::Eat {
-            if let Some(l) = anim.as_mut().and_then(|a| a.life.as_mut()) {
-                l.act = Act::Graze;
-            }
-        }
-        // Sea turtles: now and then, unless hiding, crawl back to the sea.
-        if hides && verb.is_some_and(|v| v.dives()) && !hiding && !crit.seaward && crit.rng.unit() < dt / 150.0 {
-            crit.seaward = true;
-        }
-        if crit.seaward && !hiding {
-            crit.mood = Mood::Walk;
-        }
-        // Burrowers: startled, run for the hole and go down it; otherwise
-        // never wander far from it.
-        if burrows && run_for_the_hole(crit, body, look, stats) {
-            continue;
-        }
-        // Seals: make for the sea when startled and dive in.
-        if verb.is_some_and(|v| v.dives()) && (crit.mood == Mood::Flee || (crit.seaward && !hiding)) {
-            let mut best = (terrain.coast(look.pos.x, look.pos.z).unwrap_or(0.0), crit.heading);
-            for k in 0..8 {
-                let a = k as f32 * std::f32::consts::TAU / 8.0;
-                let q = look.pos + Vec3::new(a.sin(), 0.0, a.cos()) * 3.0;
-                if let Some(c) = terrain.coast(q.x, q.z) {
-                    if c < best.0 {
-                        best = (c, a);
-                    }
-                }
-            }
-            crit.heading = best.1;
-            crit.timer = crit.timer.max(1.0);
-            let ahead = look.pos + Vec3::new(crit.heading.sin(), 0.0, crit.heading.cos()) * 1.5;
-            if terrain.height(ahead.x, ahead.z).is_some_and(|h| h < sea + 0.2) {
-                dived.push((ent, Vec3::new(ahead.x, sea, ahead.z), me.map_or(0, |c| c.species)));
-                stats.dives += 1;
+        if let Some(b) = own.burrow.as_deref_mut().filter(|_| p.burrows) {
+            let was_down = b.under > 0.0;
+            if down_the_hole(b, crit, body, look, terrain, p.dist < p.wary * 1.3 || p.hunter.is_some(), dt) {
                 continue;
             }
-        }
-        // Walking to drink: head for the nearest river or shore, stop at it.
-        let drinking = anim.as_ref().and_then(|a| a.life.as_ref()).is_some_and(|l| l.act == Act::Drink);
-        if drinking {
-            if let Some(here) = water {
-                if crit.mood == Mood::Walk && here <= DRINK_AT {
-                    crit.mood = Mood::Idle;
-                } else if crit.mood == Mood::Walk {
-                    let mut best = (here, crit.heading);
-                    for k in 0..8 {
-                        let a = k as f32 * std::f32::consts::TAU / 8.0;
-                        let q = look.pos + Vec3::new(a.sin(), 0.0, a.cos()) * 4.0;
-                        let v = terrain.shore_dist(q.x, q.z).unwrap_or(f32::MAX);
-                        if v < best.0 {
-                            best = (v, a);
-                        }
-                    }
-                    crit.heading = best.1;
-                }
-                if crit.mood == Mood::Idle && here <= DRINK_AT + 1.0 {
-                    stats.drinking_steps += 1;
-                }
+            // Up this step: what it read from the bottom of the hole is
+            // read again from the mouth, calm as it now is.
+            if was_down {
+                p = sense(&step, near, &mut found, ent, crit, &own, body, look, anim.as_deref(), sp, morph, age, show, kept.as_deref(), insp.is_some());
             }
         }
-        // Held by the zoo (zoo.rs): at home doing what its row says, pacing
-        // its line, or free within its leash. A display its stage plays
-        // takes over below.
-        if let Some(k) = kept.as_deref_mut().filter(|_| show.is_none() && crit.air.is_none()) {
-            zoo_hold(k, crit, look, anim.as_deref_mut());
+
+        let life = anim.as_deref_mut().and_then(|a| a.life.as_deref_mut());
+        let intent = decide(&p, crit, &mut own, life, kept.as_deref_mut(), insp.as_deref_mut(), dt, stats);
+        if let Some(caught) = intent.caught {
+            kills.push((ent, caught));
         }
-        // A display has it: it stands, or walks where it is sent, and holds
-        // the posture it is given, instead of what it would have chosen.
-        // Anything running, hunting or carrying a kill is left to that, and
-        // the display ends (creatures/display).
-        let shown = show.map(|s| s.out).filter(|_| matches!(crit.mood, Mood::Idle | Mood::Walk) && crit.air.is_none() && !still);
-        if let Some(out) = shown {
-            crit.timer = crit.timer.max(0.5);
-            if let Some(l) = anim.as_mut().and_then(|a| a.life.as_mut()) {
-                l.act = out.act.unwrap_or(Act::Stand);
-            }
-            crit.mood = Mood::Idle;
-            match out.drive {
-                super::display::Drive::Go { to, .. } => {
-                    let d = to - look.pos;
-                    if Vec3::new(d.x, 0.0, d.z).length() > 0.25 {
-                        crit.mood = Mood::Walk;
-                        crit.heading = d.x.atan2(d.z);
-                    }
-                }
-                // Backing up: the way behind it, still facing forward.
-                super::display::Drive::Back { .. } => {
-                    crit.mood = Mood::Walk;
-                    crit.heading = look.yaw;
-                }
-                _ => {}
-            }
+        if let Some((meal, roll)) = intent.bite {
+            bites.push((meal, look.pos, roll));
         }
-        let backing = matches!(shown.map(|o| o.drive), Some(super::display::Drive::Back { .. }));
-        let speed = match crit.mood {
-            _ if still => 0.0,
-            Mood::Idle => 0.0,
-            Mood::Walk if crit.seaward => fast.max(slow),
-            Mood::Walk => slow,
-            Mood::Flee => fast,
-            Mood::Chase => fast * 0.9,
-            // Carrying a kill off: a steady walk, no hurry.
-            Mood::Feed => slow * 0.8,
-            Mood::Eat => 0.0,
-        };
-        let speed = match shown.map(|o| o.drive) {
-            Some(super::display::Drive::Go { to, speed: v }) if crit.mood == Mood::Walk => {
-                // Slowing onto the spot rather than overshooting it.
-                let d = Vec3::new(to.x - look.pos.x, 0.0, to.z - look.pos.z).length();
-                v.min(fast.max(slow)).min(d * 3.0 + 0.3)
-            }
-            Some(super::display::Drive::Back { speed: v }) => v.min(slow.max(0.3)),
-            _ => speed,
-        };
-        // A lying or sitting creature gets up before it moves.
-        let speed = speed * anim.as_ref().map_or(1.0, |a| a.mobility());
-        // A climber goes carefully on a face: half pace at its steepest.
-        let speed = if climbs > 0.0 && speed > 0.0 {
-            speed / (1.0 + (steepness(terrain, look.pos.x, look.pos.z) * 0.35).min(1.0))
-        } else {
-            speed
-        };
-        // Steer round trunks, walls, drops and water: if the way ahead is
-        // blocked, take the nearest clear heading, trying first the side
-        // it last went round.
-        // A big animal walks through low brush: the shrubs on its line are
-        // flattened (creatures/trample.rs) and it does not steer round them.
-        // Past full detail (terrain.rs `far_ground`) there are no voxels to
-        // walk on. Any walker standing out there walks the generator's
-        // ground instead, keeping off drops, deep water and tree trunks.
-        let far = super::terrain::far_ground(store, look.pos.x, look.pos.z).is_some();
-        let was_far = std::mem::replace(&mut crit.far, far);
-        // True only while a shrub ahead is one `Trample::flatten` will take
-        // down (`trample::standing`), so it never holds its line into
-        // something that stays.
-        // The body as the world meets it past its box (`ends_hit`).
-        let scale = morph.map_or(1.0, |m| m.scale);
-        let reach_of = models.get(look.model).map_or([-body.half_w, body.half_w], |m| m.reach);
-        let (half_w, height) = (body.half_w, body.height);
-        let shape_at = |pos: Vec3, yaw: f32| super::crowd::Shape::of(pos, yaw, half_w, height, reach_of, scale);
-        let shape0 = shape_at(look.pos, look.yaw);
-        let long = !far && crit.air.is_none() && snout_past(&shape0, look.pos, half_w) > 0.0;
-        let ends = |pos: Vec3, yaw: f32| ends_hit(store, &shape_at(pos, yaw), pos, half_w);
-        let yaw0 = look.yaw;
-        let crushing = speed > 0.0
-            && !far
-            && sp.is_some()
-            && super::trample::big(body.half_w, body.height)
-            && dist < super::trample::NEAR_M
-            && body.on_ground
-            && crush_ahead(crit, body, look, morph, models, terrain, plants, speed, crush);
-        if speed > 0.0 {
-            steer_round(crit, body, look, insp.as_deref_mut(), terrain, plants, speed, long.then_some(&ends as &dyn Fn(Vec3, f32) -> bool), far, crushing, wades, swims, climbs, stats);
-        }
-        let speed = match crit.mood {
-            Mood::Idle => 0.0,
-            _ if afloat => speed.min(slow.max(0.8) * 1.2),
-            _ => speed,
-        };
-        let dir = Vec3::new(crit.heading.sin(), 0.0, crit.heading.cos());
-        // Turning has inertia, the more so the bigger the body: a deer
-        // swings round in a stride, a triceratops leans into a wide arc. A
-        // big walker turns toward its heading at its own rate and goes the
-        // way it faces, slowing into a sharp turn rather than pivoting on
-        // the spot or sliding sideways while its body catches up.
-        let rate = turn_rate(body.height, crit.mood);
-        let heavy = rate < FREE_TURN && !afloat && crit.air.is_none() && !backing;
-        let (dir, speed) = if heavy && speed > 0.0 {
-            let want = crit.heading + std::f32::consts::PI;
-            let off = crate::util::wrap_angle(want - look.yaw);
-            look.yaw += off.clamp(-rate * dt, rate * dt);
-            let facing = Vec3::new(-look.yaw.sin(), 0.0, -look.yaw.cos());
-            let lined_up = (facing.dot(dir) + 1.0) * 0.5;
-            (facing, speed * (lined_up * lined_up).max(TURN_CRAWL))
-        } else {
-            (dir, speed)
-        };
-        let target = dir * speed;
-        let k = (dt * if body.on_ground { 10.0 } else { 2.0 }).min(1.0);
-        body.vel.x += (target.x - body.vel.x) * k;
-        body.vel.z += (target.z - body.vel.z) * k;
-        body.vel.y = (body.vel.y - 24.0 * dt).max(-40.0);
-        if hop && speed > 0.0 && body.on_ground {
-            body.vel.y = 3.6;
-        }
-        if let Some(out) = shown.filter(|o| o.hop > 0.0 && body.on_ground) {
-            body.vel.y = out.hop;
-        }
-        let before = look.pos;
-        let res = if let Some(gy) = far.then(|| super::terrain::far_ground(store, look.pos.x + body.vel.x * dt, look.pos.z + body.vel.z * dt)).flatten() {
-            // Out in the distance: straight along the ground, no voxels to
-            // meet. The steering above has kept it off drops and trunks.
-            look.pos = Vec3::new(look.pos.x + body.vel.x * dt, gy, look.pos.z + body.vel.z * dt);
-            body.vel.y = 0.0;
-            body.on_ground = true;
-            crate::physics::MoveResult { stepped: 0.0, blocked: false }
-        } else {
-            // The first step on voxels after generator ground: the two can
-            // differ by a step, so come up out of them rather than start
-            // inside.
-            if was_far && crate::physics::hits(store, look.pos, body.half_w, body.height) {
-                if let Some((gy, _)) = voxel_ground(store, look.pos.x, look.pos.z, look.pos.y + 2.0) {
-                    if gy > look.pos.y && gy - look.pos.y < 2.0 {
-                        look.pos.y = gy + 0.01;
-                    }
-                }
-            }
-            if climbs > 0.0 {
-                // On a narrow box, up steps as tall as its slope allows, and
-                // down the face foot by foot rather than falling off each
-                // ledge and landing on the next.
-                let (hw, grounded) = (body.half_w, body.on_ground);
-                body.half_w = climb_half_w(hw);
-                let r = move_body(store, &mut look.pos, body, body.vel * dt, climb_rise(climbs, 0.25));
-                if grounded && !body.on_ground && body.vel.y <= 0.0 {
-                    if let Some((gy, m)) = voxel_ground(store, look.pos.x, look.pos.z, look.pos.y + 0.1) {
-                        if gy < look.pos.y && look.pos.y - gy < climb_rise(climbs, 0.3) && !water_voxel(m) && !crate::mesh::sprites::leafy(m) {
-                            look.pos.y = gy;
-                            body.vel.y = 0.0;
-                            body.on_ground = true;
-                        }
-                    }
-                }
-                body.half_w = hw;
-                r
-            } else {
-                move_body(store, &mut look.pos, body, body.vel * dt, 0.5)
-            }
-        };
-        // Afloat: held at the surface and carried by the current.
-        if swims {
-            if let Some((level, depth)) = terrain.inland_water(look.pos.x, look.pos.z) {
-                if depth > float_at && look.pos.y < level - float_at {
-                    let c = terrain.current(look.pos.x, look.pos.z);
-                    look.pos.x += c.x * dt;
-                    look.pos.z += c.y * dt;
-                    look.pos.y = level - float_at;
-                    body.vel.y = 0.0;
-                    body.on_ground = true;
-                    stats.swimming_steps += 1;
-                }
-            }
-        }
-        // A long body's ends: a turn or a step that put the snout or the
-        // tail into a trunk, a wall or a cliff is taken back (`ends_hit`):
-        // the turn alone if that clears it, else the step too. One already
-        // in something (the world changed round it) is let move out.
-        if long && ends(look.pos, look.yaw) && !ends(before, yaw0) {
-            if !ends(look.pos, yaw0) {
-                look.yaw = yaw0;
-            } else {
-                look.pos = before;
-                look.yaw = yaw0;
-                body.vel.x = 0.0;
-                body.vel.z = 0.0;
-            }
-            stats.ends_held += 1;
-        }
-        let yaw_moved = look.yaw;
-        if speed > 0.0 {
-            stats.moving += 1;
-            stats.blocked += res.blocked as u32;
-        }
-        if res.blocked && body.on_ground && speed > 0.0 && !crushing {
-            // Jump only onto a low ledge with room above it, never up a
-            // trunk or a wall.
-            let up = look.pos + Vec3::Y * 1.0;
-            if !crate::physics::hits(store, up, body.half_w, body.height) && !crate::physics::hits(store, up + dir * 0.3, body.half_w, body.height) {
-                body.vel.y = 5.5;
-                stats.jumps += 1;
-            }
-        }
-        // Pushing without getting anywhere: turn well away.
-        let moved = Vec3::new(look.pos.x - before.x, 0.0, look.pos.z - before.z).length();
-        if speed > 0.3 && moved < speed * dt * 0.25 {
-            crit.stuck += dt;
-        } else {
-            crit.stuck = (crit.stuck - dt).max(0.0);
-        }
-        if crit.stuck > 0.6 {
-            crit.stuck = 0.0;
-            crit.heading += std::f32::consts::PI * (0.5 + crit.rng.unit());
-            stats.stuck += 1;
-        }
-        if let Some((_, m)) = voxel_ground(store, look.pos.x, look.pos.z, look.pos.y + 0.1) {
-            stats.on_foliage += crate::mesh::sprites::leafy(m) as u32;
-        }
-        if speed > 0.1 && !heavy && !backing {
-            let want = dir.x.atan2(dir.z) + std::f32::consts::PI;
-            look.yaw = crate::util::turn_toward(look.yaw, want, (dt * FREE_TURN).min(1.0));
-        }
-        // Standing in a display, turned the way it is told: a big body at
-        // its own rate, a small one at once.
-        if let Some(super::display::Drive::Stay { face: Some(want) }) = shown.map(|o| o.drive) {
-            if speed <= 0.1 {
-                let off = crate::util::wrap_angle(want - look.yaw);
-                let r = if heavy || rate < FREE_TURN { rate } else { FREE_TURN * 0.5 };
-                look.yaw += off.clamp(-r * dt, r * dt);
-            }
-        }
-        // Eating, turned to face what it is eating.
-        if crit.mood == Mood::Eat && speed <= 0.1 {
-            let off = crate::util::wrap_angle(crit.heading + std::f32::consts::PI - look.yaw);
-            let r = rate.min(FREE_TURN * 0.5);
-            look.yaw += off.clamp(-r * dt, r * dt);
-        }
-        // A zoo animal held at home turns to face the way its pen faces.
-        if let Some(k) = kept.as_deref() {
-            let pacing = matches!(k.lock, super::zoo::Lock::Free | super::zoo::Lock::Run | super::zoo::Lock::Act(Act::Walk));
-            if !pacing && shown.is_none() && speed <= 0.1 {
-                let off = crate::util::wrap_angle(k.yaw - look.yaw);
-                let r = if heavy || rate < FREE_TURN { rate } else { FREE_TURN * 0.5 };
-                look.yaw += off.clamp(-r * dt, r * dt);
-            }
-        }
-        // The same for the turns above: facing the way it walks, a display,
-        // its food or its pen never swings the neck or tail into a trunk.
-        if long && look.yaw != yaw_moved && ends(look.pos, look.yaw) && !ends(look.pos, yaw_moved) {
-            look.yaw = yaw_moved;
-            stats.ends_held += 1;
-        }
-        if !slopes || afloat || far {
-            look.lift = 0.0;
-        } else if body.on_ground {
-            let target = drawn_ground_lift(store, look.pos);
-            look.lift += (target - look.lift) * (dt * 20.0).min(1.0);
-        }
-        let moving = Vec3::new(body.vel.x, 0.0, body.vel.z).length();
-        look.bob = if !hop && body.on_ground { (moving * 0.02) * (look.pos.x + look.pos.z).sin().abs() } else { 0.0 };
-        if let (Some(a), Some(rig)) = (anim, models[look.model].rig.as_ref()) {
-            look.bob = 0.0;
-            // A climber's forefeet can be well above its middle on a face.
-            let from_y = look.pos.y + 1.5 + climbs * 0.5;
-            let ground = |x: f32, z: f32| voxel_ground(store, x, z, from_y).map(|g| g.0).or_else(|| super::terrain::far_ground(store, x, z));
-            a.step(
-                rig,
-                models[look.model].voxel,
-                &crate::anim::life::Input {
-                    dt,
-                    speed: moving,
-                    moving: !matches!(crit.mood, Mood::Idle | Mood::Eat),
-                    alarm: crit.mood == Mood::Flee,
-                    on_ground: body.on_ground,
-                    pos: look.pos,
-                    yaw: look.yaw,
-                    player,
-                    wary: if shy { wary } else { 0.0 },
-                    ground: &ground,
-                    water: water_surface(terrain, look.pos),
-                    hide: hiding,
-                    pivot: models[look.model].pivot,
-                    scale: morph.map_or(1.0, |m| m.scale),
-                },
-            );
-            if let Some(out) = shown {
-                let voxel = models[look.model].voxel * morph.map_or(1.0, |m| m.scale);
-                let before = a.pose.clone();
-                super::display::apply(rig, &mut a.pose, &out.pose, voxel);
-                super::display::keep_up(rig, &before, &mut a.pose, &out.pose, voxel);
-            }
-            // An otter idling or asleep in the river drifts on its back with
-            // the current, and rolls over as soon as it moves off.
-            if sp.is_some_and(|s| s.beh.back_float) {
-                let want = if afloat && crit.mood == Mood::Idle { 1.0 } else { 0.0 };
-                crit.back += (want - crit.back).clamp(-dt * 1.5, dt * 0.5);
-                super::swim::back_pose(rig, &mut a.pose, crit.back, look.pos.x * 3.0 + look.pos.z * 2.0);
-            }
-        }
+        locomote(&step, intent, &p, ent, crit, &mut own, body, look, anim, morph, me, kept.as_deref(), insp.as_deref_mut(), stats, crush, &mut dived);
     }
     super::carry::take(world, species, models, &kills, now);
     for (m, eater, roll) in bites {
@@ -1288,12 +681,1049 @@ pub fn update(
     }
 }
 
+/// What every walker's step shares.
+struct Step<'a> {
+    terrain: &'a Terrain<'a>,
+    plants: &'a super::plants::Flora,
+    threat: &'a super::startle::Threat,
+    models: &'a [Model],
+    hour: f32,
+    sky: &'a crate::world::weather::Sky,
+    /// How thirsty animals are at this hour (`thirst`).
+    thirst: f32,
+    dt: f32,
+    slopes: bool,
+}
+
+/// What a walker can make out of the land round it, asked only when a
+/// choice turns on it. Most of these questions are about a heading that was
+/// drawn a moment before, or draw as they go, so they cannot be gathered
+/// ahead of the choice without changing which numbers each animal draws.
+/// `decide` reaches the land through this and nothing else.
+pub struct Outlook<'a> {
+    terrain: &'a Terrain<'a>,
+    plants: &'a super::plants::Flora,
+}
+
+impl Outlook<'_> {
+    /// The sea's level, metres.
+    pub fn sea(&self) -> f32 {
+        self.terrain.sea
+    }
+
+    /// The bare ground's height at (x, z); None off the map.
+    pub fn height(&self, x: f32, z: f32) -> Option<f32> {
+        self.terrain.height(x, z)
+    }
+
+    /// How steep the bare ground is at (x, z) (`steepness`).
+    pub fn steepness(&self, x: f32, z: f32) -> f32 {
+        steepness(self.terrain, x, z)
+    }
+
+    /// How far (x, z) is from the sea's edge.
+    pub fn coast(&self, x: f32, z: f32) -> Option<f32> {
+        self.terrain.coast(x, z)
+    }
+
+    /// How far (x, z) is from the nearest water's edge, river or shore.
+    pub fn shore_dist(&self, x: f32, z: f32) -> Option<f32> {
+        self.terrain.shore_dist(x, z)
+    }
+
+    /// The nearest plant with leaves in reach of a browser within
+    /// `BROWSE_M` of `from`: where it stands.
+    pub fn browse(&self, from: Vec3) -> Option<Vec3> {
+        self.plants.nearest(from.x, from.z, BROWSE_M, Affordance::Browse).map(|p| p.pos)
+    }
+
+    /// The heading from `from` that ends on the steepest rock a climber can
+    /// stand on (`cliffward`).
+    pub fn cliffward(&self, from: Vec3, reach: f32, climbs: f32, rng: &mut Rng) -> Option<f32> {
+        cliffward(self.terrain, from, reach, climbs, rng)
+    }
+
+    /// Where a startled flier comes down (`take_wing`).
+    pub fn take_wing(&self, from: Vec3, heading: f32, wades: bool, height: f32, rng: &mut Rng) -> Option<Air> {
+        take_wing(self.terrain, from, heading, wades, height, rng)
+    }
+}
+
+/// Everything a walker reads about the world in one step, gathered by
+/// `sense` before it chooses anything. `decide` works from this and its own
+/// memory (`Critter`) alone: it never touches the voxels, the other animals
+/// or the body, so a planner can later stand in for it.
+pub struct Percept<'a> {
+    /// Its species; None for the random island's three animals.
+    pub sp: Option<&'a Species>,
+    /// Where its feet are, the yaw it faces, and whether it is on the ground.
+    pub pos: Vec3,
+    pub yaw: f32,
+    pub on_ground: bool,
+    /// Its height, and how far its snout reaches in front of its feet, metres.
+    pub height: f32,
+    pub snout: f32,
+    /// From the player to it, and how far apart they are on the flat.
+    pub to_player: Vec3,
+    pub dist: f32,
+    /// Its flee and walking speeds, m/s, with its own build applied.
+    pub fast: f32,
+    pub slow: f32,
+    /// How far outside its own hours it is, 0 awake to 1 fast asleep
+    /// (creatures/diel.rs), or how hard the weather is putting it down.
+    pub drowsy: f32,
+    /// How thirsty animals are at this hour (`thirst`).
+    pub thirst: f32,
+    /// How far out it minds the player, metres: its nerve's distance,
+    /// shorter asleep and longer in a herd that has been hunted.
+    pub wary: f32,
+    /// It moves by hopping.
+    pub hop: bool,
+    /// It never moves from where it stands.
+    pub still: bool,
+    /// Something that eats plants: a walker with nothing on its list of
+    /// prey. The random island's three have no species, so none of them
+    /// browses: there are no library plants there to browse.
+    pub browses: bool,
+    /// A wader, which keeps to the water's edge.
+    pub wades: bool,
+    pub swims: bool,
+    /// A cliff climber (library `climbs`): the steepest rock it walks, as
+    /// rise over run; 0 for anything else.
+    pub climbs: f32,
+    /// It minds the player. The zoo's animals are tame: they never do.
+    pub shy: bool,
+    /// It hides where it stands (a turtle into its shell) instead of running.
+    pub hides: bool,
+    /// A flier that walks (a heron): it takes wing when startled, as high
+    /// as `fly_height`.
+    pub wings: bool,
+    pub fly_height: f32,
+    /// It keeps a burrow and bolts down it.
+    pub burrows: bool,
+    /// It makes for the sea when startled and dives in (a seal).
+    pub dives: bool,
+    /// Swimming: in river water deeper than its legs (`float_at`), floating
+    /// head up.
+    pub afloat: bool,
+    pub float_at: f32,
+    /// The nearest predator it runs from: (how far, where, its velocity).
+    pub hunter: Option<(f32, Vec3, Vec3)>,
+    /// The nearest prey it hunts, if it is hungry: (how far, where, which).
+    pub prey: Option<(f32, Vec3, hecs::Entity)>,
+    /// The nearest carcass of something it hunts, if it is hungry: a kill
+    /// lying there is easier than a live one.
+    pub food: Option<(f32, Vec3, hecs::Entity)>,
+    /// The carcass it is eating from, if that still has meat on it: where
+    /// its middle is, and which.
+    pub meal: Option<(Vec3, hecs::Entity)>,
+    /// Hiding now: something that hides, with the player inside its distance.
+    pub hiding: bool,
+    /// How hard each thing presses on it, in nerve per second
+    /// (creatures/startle.rs): the player, a neighbour bolting, a predator.
+    pub from_player: f32,
+    pub from_herd: f32,
+    pub from_hunter: f32,
+    /// The way to run from whichever presses hardest.
+    pub away: Vec3,
+    /// Whether cover from the player was looked for, for the stats.
+    pub cover_ray: bool,
+    /// The player's pressure by sense, for the inspector; gathered only for
+    /// the pinned animal.
+    pub senses: super::startle::Senses,
+    /// How far it is from the nearest water's edge.
+    pub water: Option<f32>,
+    /// What the display it is cast in asks of it this step (creatures/display).
+    pub show: Option<super::display::Out>,
+    /// The land round it, for the questions a choice turns on.
+    pub land: Outlook<'a>,
+}
+
+/// What a walker has chosen to do this step. Its mood, heading and timer
+/// are written on its `Critter`, where they last from step to step; this
+/// carries what the body does about it and what it does to others.
+pub struct Intent {
+    pub act: Move,
+    /// The prey it has just caught, for creatures/carry.rs.
+    pub caught: Option<hecs::Entity>,
+    /// A mouthful from the carcass it is eating: which, and a roll for a tug.
+    pub bite: Option<(hecs::Entity, f32)>,
+}
+
+/// What the body does with a choice.
+pub enum Move {
+    /// On its feet: walk, run or stand as its mood and heading say, held
+    /// to what a display asks of it if it is in one.
+    Ground { shown: Option<super::display::Out> },
+    /// Take off on a short flight (a startled heron).
+    Fly(Air),
+    /// Go down its burrow, which it has reached.
+    Under,
+    /// Dive into the sea at `at` and swim on.
+    Dive { at: Vec3 },
+}
+
+/// Everything walker `ent` reads about the world this step: what it is and
+/// how it feels, who is near it and what presses on it. Nothing here moves
+/// it, changes what it remembers or draws a random number, so it can be
+/// asked twice in a step with the same answer.
+#[allow(clippy::too_many_arguments)]
+fn sense<'a>(
+    w: &Step<'a>,
+    near: &super::near::Nearby,
+    found: &mut Vec<u32>,
+    ent: hecs::Entity,
+    crit: &Critter,
+    own: &Own,
+    body: &Body,
+    look: &Look,
+    anim: Option<&crate::anim::Anim>,
+    sp: Option<&'a Species>,
+    morph: Option<&crate::variety::Morph>,
+    age: Option<&super::age::Age>,
+    show: Option<&super::display::Show>,
+    kept: Option<&super::zoo::Kept>,
+    inspected: bool,
+) -> Percept<'a> {
+    let (terrain, threat, models) = (w.terrain, w.threat, w.models);
+    let player = threat.pos;
+    let store = terrain.store;
+    let to_player = look.pos - player;
+    let dist = Vec3::new(to_player.x, 0.0, to_player.z).length();
+    // The random island's three animals have no species, so their
+    // numbers come from the table they are spawned from.
+    let old_island = if sp.is_none() { super::spawn::legacy(look.model) } else { None };
+    let (wary, fast, slow) = match (sp, old_island) {
+        (Some(s), _) => (s.beh.wary, s.beh.flee_speed, s.beh.walk_speed),
+        (None, Some(l)) => (l.wary, l.fast, l.slow),
+        (None, None) => (8.0, 6.5, 1.3),
+    };
+    let (fast, slow) = match morph {
+        Some(m) => (fast * m.speed, slow * m.speed),
+        None => (fast, slow),
+    };
+    // How far outside its own hours it is, 0 awake to 1 fast asleep
+    // (creatures/diel.rs).
+    // Weather puts an animal down the way the wrong hour does: cattle
+    // stand out a shower, but a downpour or driving snow has them lying
+    // under the trees in the middle of the afternoon (world/weather.rs
+    // `sheltering`).
+    let drowsy = sp.map_or(0.0, |s| super::diel::drowsy(s.beh.period(), w.hour)).max(w.sky.sheltering());
+    // In the zoo (zoo.rs) only a free one keeps its hours; the rest are
+    // held at what their row says.
+    let drowsy = if kept.is_some_and(|k| k.lock != super::zoo::Lock::Free) { 0.0 } else { drowsy };
+    // How far out it minds the player, and how readily it runs. Asleep,
+    // both drop: you can walk up on bedded deer at night.
+    let stage = age.map_or(super::age::Stage::Adult, |a| a.stage);
+    let nerve = match sp {
+        Some(s) => super::startle::Nerve::of(s, morph, stage),
+        None => super::startle::Nerve::plain(wary * morph.map_or(1.0, |m| m.wary)),
+    }
+    .dozing(drowsy);
+    // A herd that has been hunted runs from further off; one used to
+    // people lets them closer (roam.rs C4).
+    let nerve = {
+        let mut n = nerve;
+        n.dist *= (1.0 + WARY_REACH * crit.wary).max(0.5);
+        n
+    };
+    let wary = nerve.dist;
+    let verb = sp.map(|s| s.verb());
+    let hop = verb.map_or(old_island.is_some_and(|l| l.hops), |v| v.hops());
+    let still = verb.is_some_and(|v| v.still());
+    // Something that eats plants: a walker with nothing on its list of
+    // prey. The random island's three have no species, so none of them
+    // browses -- there are no library plants there to browse.
+    let browses = !still && sp.is_some_and(|s| s.hunts.is_empty());
+    let wades = verb.is_some_and(|v| v.wades());
+    let swims = sp.is_some_and(|s| s.beh.swims);
+    // A cliff climber (library `climbs`): the steepest rock it walks.
+    let climbs = sp.map_or(0.0, |s| s.beh.climbs.max(0.0));
+    // Swimming: in river water deeper than its legs, floating head up.
+    let float_at = body.height * 0.8;
+    // The water must also stand over where it is: the field's ground can lie
+    // under the drawn sand, and an otter on the bank at low water lay on its
+    // back on the dry slope.
+    let afloat = swims && terrain.inland_water(look.pos.x, look.pos.z).is_some_and(|w| w.1 > float_at && w.0 > look.pos.y - 0.05);
+    // The zoo's animals are tame: they never mind the player.
+    let shy = sp.is_none_or(|s| s.flees_player) && kept.is_none();
+    let hides = verb.is_some_and(|v| v.hides());
+    // Fliers that walk (herons) take wing when startled.
+    let wings = sp.is_some_and(|s| s.beh.fly_height > 0.0) && models[look.model].rig.as_ref().is_some_and(|r| r.bones.iter().any(|b| b.role == Role::Wing));
+    // The nearest predator it runs from, and the nearest prey it hunts.
+    let mut hunter: Option<(f32, Vec3, Vec3)> = None;
+    let mut prey: Option<(f32, Vec3, hecs::Entity)> = None;
+    if let (Some(s), None) = (sp, kept) {
+        // Nothing further off than the longer of its two reaches can
+        // be either.
+        for (op, (os, ov, oe)) in near.movers.near(look.pos, wary.max(hunt_sight(body.height)), found) {
+            let Some(os) = os else { continue };
+            let d = Vec3::new(op.x - look.pos.x, 0.0, op.z - look.pos.z).length();
+            if d < 0.05 {
+                continue;
+            }
+            if s.flees.contains(os) && d < wary && hunter.is_none_or(|t| d < t.0) {
+                hunter = Some((d, *op, *ov));
+            }
+            if s.hunts.contains(os) && d < hunt_sight(body.height) && prey.is_none_or(|t| d < t.0) && own.fed() <= 0.0 {
+                prey = Some((d, *op, *oe));
+            }
+        }
+    }
+    // The nearest carcass of something it hunts, if it is hungry: a
+    // kill lying there is easier than a live one.
+    let mut food: Option<(f32, Vec3, hecs::Entity)> = None;
+    if let (Some(s), None, true) = (sp, kept, own.fed() <= 0.0) {
+        for &(at, (cs, ce, held)) in near.carcasses.near(look.pos, hunt_sight(body.height), found) {
+            let d = Vec3::new(at.x - look.pos.x, 0.0, at.z - look.pos.z).length();
+            if !held && s.hunts.contains(&cs) && d < hunt_sight(body.height) && food.is_none_or(|t| d < t.0) {
+                food = Some((d, at, ce));
+            }
+        }
+    }
+    // The carcass it is at, while there is meat on it.
+    let meal = own.meal().and_then(|m| near.carcasses.all().iter().find(|c| c.1 .1 == m)).map(|&(at, (_, m, _))| (at, m));
+    let hiding = hides && dist < wary;
+    let burrows = verb.is_some_and(|v| v.burrows());
+    // Alarm builds while the player (or a predator) presses on it, and it
+    // bolts once a second's worth has gathered (creatures/startle.rs).
+    // Cover is only looked for at close range, where one short ray is
+    // cheap, and only against the player: a deer under a tree still hears
+    // the wolf.
+    let facing = Vec3::new(-look.yaw.sin(), 0.0, -look.yaw.cos());
+    // Head down in the grass or at the water, it sees little of what
+    // moves (anim/life.rs `graze_w`).
+    let head_down = anim.and_then(|a| a.life.as_deref()).map_or(0.0, |l| l.graze_w);
+    let cover = || {
+        let from = look.pos + Vec3::Y * (body.height * 0.6).max(0.2);
+        let to = player + Vec3::Y * 1.2;
+        let d = to - from;
+        let len = d.length();
+        len > 0.1 && store.raycast(from, d / len, len).is_some()
+    };
+    let cover_ray = shy && !hiding && nerve.minds_people() && dist < super::startle::COVER_M;
+    let from_player = if shy && !hiding { super::startle::pressure_on(&nerve, look.pos, facing, head_down, threat, cover) } else { 0.0 };
+    // In a display it minds the player less, or not at all
+    // (creatures/display `holds`).
+    let from_player = from_player * show.map_or(1.0, |s| s.holds);
+    // A neighbour bolting: the nearest one in reach, and which way it ran.
+    let mut herd: Option<(f32, Vec3, Vec3)> = None;
+    if crit.mood != Mood::Flee && !hiding && kept.is_none() {
+        for (bp, (bv, be)) in near.bolting.near(look.pos, nerve.dist, found) {
+            if *be == ent {
+                continue;
+            }
+            let d = (*bp - look.pos).length();
+            if d < nerve.dist && herd.is_none_or(|h| d < h.0) {
+                herd = Some((d, *bp, *bv));
+            }
+        }
+    }
+    let from_herd = herd.map_or(0.0, |(_, bp, bv)| {
+        super::startle::pressure_on(&nerve, look.pos, facing, head_down, &super::startle::Threat::alarm_of(bp, bv), || false)
+    });
+    let from_hunter = match hunter {
+        Some((_, hp, hv)) if !hiding => {
+            let t = super::startle::Threat::animal(hp, hv);
+            super::startle::pressure(&nerve.hunted(), look.pos, facing, &t, || false)
+        }
+        _ => 0.0,
+    };
+    // Whichever is pressing harder is the one it runs from.
+    // A herd that bolts runs the way the first one went.
+    let away = if from_herd > from_player.max(from_hunter) {
+        let (_, bp, bv) = herd.unwrap();
+        if bv.length_squared() > 0.25 {
+            Vec3::new(bv.x, 0.0, bv.z)
+        } else {
+            look.pos - bp
+        }
+    } else if from_hunter > from_player {
+        let hp = hunter.map_or(player, |h| h.1);
+        look.pos - hp
+    } else {
+        to_player
+    };
+    let senses = if inspected && shy && !hiding {
+        super::startle::senses_on(&nerve, look.pos, facing, head_down, threat, cover)
+    } else {
+        Default::default()
+    };
+    Percept {
+        sp,
+        pos: look.pos,
+        yaw: look.yaw,
+        on_ground: body.on_ground,
+        height: body.height,
+        snout: models.get(look.model).map_or(0.0, |m| -m.reach[0] * morph.map_or(1.0, |m| m.scale)),
+        to_player,
+        dist,
+        fast,
+        slow,
+        drowsy,
+        thirst: w.thirst,
+        wary,
+        hop,
+        still,
+        browses,
+        wades,
+        swims,
+        climbs,
+        shy,
+        hides,
+        wings,
+        fly_height: sp.map_or(6.0, |s| s.beh.fly_height),
+        burrows,
+        dives: verb.is_some_and(|v| v.dives()),
+        afloat,
+        float_at,
+        hunter,
+        prey,
+        food,
+        meal,
+        hiding,
+        from_player,
+        from_herd,
+        from_hunter,
+        away,
+        cover_ray,
+        senses,
+        water: terrain.shore_dist(look.pos.x, look.pos.z),
+        show: show.map(|s| s.out),
+        land: Outlook { terrain, plants: w.plants },
+    }
+}
+
+/// What the walker does about what it sensed: the cascade from the most
+/// pressing thing down (hide, bolt, hunt and eat, what its activity table
+/// picks, the sea, the burrow, water to drink, the zoo's hold, a display).
+/// It writes the mood, heading and timer on `crit` and says what the body
+/// is to do. It reads the world only through `p`, and never moves the body.
+///
+/// Its random draws come in the order the branches are written, which is
+/// why the questions it asks of the land (`Percept::land`) are asked here,
+/// between draws, and not gathered up beforehand.
+fn decide(
+    p: &Percept,
+    crit: &mut Critter,
+    own: &mut Own,
+    mut life: Option<&mut crate::anim::life::Life>,
+    mut kept: Option<&mut super::zoo::Kept>,
+    mut insp: Option<&mut super::inspect::Inspect>,
+    dt: f32,
+    stats: &mut Pathing,
+) -> Intent {
+    let mut intent = Intent {
+        act: Move::Ground { shown: None },
+        caught: None,
+        bite: None,
+    };
+    let (from_player, from_herd, from_hunter) = (p.from_player, p.from_herd, p.from_hunter);
+    stats.startled += (crit.mood == Mood::Flee) as u32;
+    stats.cover_rays += p.cover_ray as u32;
+    stats.alarmed_by_herd += (from_herd > from_player.max(from_hunter)) as u32;
+    let bolts = super::startle::bolts(&mut crit.alarm, from_player.max(from_hunter).max(from_herd), dt);
+    if let Some(i) = insp.as_deref_mut() {
+        i.player = p.senses;
+        i.hunter = from_hunter;
+        i.herd = from_herd;
+        i.flee_m = p.wary;
+        if bolts && !p.hiding {
+            i.why(if from_herd > from_player.max(from_hunter) {
+                format!("flee: a neighbour bolting, {from_herd:.1}")
+            } else if from_hunter > from_player {
+                format!("flee: predator {:.0} m, {from_hunter:.1}", p.hunter.map_or(0.0, |h| h.0))
+            } else {
+                let (k, v) = i.player.strongest();
+                format!("flee: {k} {v:.1} of {from_player:.1} from player {:.0} m", p.dist)
+            });
+        }
+    }
+    if p.hiding {
+        crit.mood = Mood::Idle;
+        crit.timer = crit.timer.max(2.0 + crit.rng.unit() * 3.0);
+    } else if bolts {
+        crit.mood = Mood::Flee;
+        // Set off by a neighbour bolting rather than by anything it
+        // sensed itself: it does not set its own herd off (herd.rs).
+        crit.herded = from_herd > from_player.max(from_hunter);
+        crit.heading = p.away.x.atan2(p.away.z) + (crit.rng.unit() - 0.5) * 0.6;
+        // A climber runs for the rock: of the ways that still take it
+        // away, the one that ends highest, as an ibex goes up the face
+        // out of reach rather than off across the fell.
+        if p.climbs > 0.0 {
+            let mut best = (f32::MIN, crit.heading);
+            for k in -2..=2 {
+                let a = crit.heading + k as f32 * 0.35;
+                let q = p.pos + Vec3::new(a.sin(), 0.0, a.cos()) * 8.0;
+                if let Some(h) = p.land.height(q.x, q.z) {
+                    let s = p.land.steepness(q.x, q.z);
+                    if s <= p.climbs * 1.2 && h > best.0 {
+                        best = (h, a);
+                    }
+                }
+            }
+            crit.heading = best.1;
+        }
+        crit.timer = 1.5 + crit.rng.unit();
+        if p.wings && p.on_ground {
+            if let Some(a) = p.land.take_wing(p.pos, crit.heading, p.wades, p.fly_height, &mut crit.rng) {
+                intent.act = Move::Fly(a);
+                return intent;
+            }
+        }
+    }
+    if p.sp.is_some() {
+        hunt_and_feed(p, crit, own, insp.as_deref_mut(), &mut intent);
+        if p.wades {
+            keep_to_the_edge(p, crit, stats);
+        }
+    }
+    crit.timer -= dt;
+    own.set_fed((own.fed() - dt).max(0.0));
+    let (slow, thirst, drowsy, water) = (p.slow, p.thirst, p.drowsy, p.water);
+    if crit.timer <= 0.0 && life.is_some() {
+        let l = life.as_deref_mut().unwrap();
+        let was_moving = crit.mood != Mood::Idle;
+        let (walk, dur, turn) = l.choose(was_moving);
+        // Why, for the inspector: the activity table's pick unless
+        // something below overrides it.
+        let mut why = String::new();
+        crit.mood = if walk { Mood::Walk } else { Mood::Idle };
+        crit.timer = dur;
+        crit.heading += turn;
+        // Drinking keeps to dawn and dusk: midday drinks are mostly
+        // skipped, and at the ends of the day a rest or a graze is now
+        // and then a walk to the water instead.
+        if l.act == Act::Drink && crit.rng.unit() > thirst {
+            l.act = Act::Stand;
+        } else if matches!(l.act, Act::Stand | Act::Graze) && crit.rng.unit() < (thirst - 0.3) * 0.35 {
+            l.act = Act::Drink;
+        }
+        if l.act == Act::Drink {
+            // Off to the water if there is some within 35 m, else not.
+            match water {
+                Some(d) if d < 35.0 => {
+                    crit.mood = if d > DRINK_AT { Mood::Walk } else { Mood::Idle };
+                    crit.timer = dur + d / slow.max(0.3);
+                    why = format!("water {d:.0} m, thirst {thirst:.2}");
+                }
+                _ => l.act = Act::Stand,
+            }
+        } else if p.browses && crit.mood == Mood::Walk && crit.rng.unit() < BROWSE_CHANCE {
+            // What a plant's `affords` list is for: a plant-eater setting
+            // off makes for leaves and twigs it can reach rather than a
+            // heading out of the hat, and stands and eats once it is
+            // there. Bees look for `nectar` the same way (insects.rs).
+            if let Some(near) = p.land.browse(p.pos) {
+                let to = near - p.pos;
+                let d = Vec3::new(to.x, 0.0, to.z).length();
+                if d > AT_PLANT_M {
+                    crit.heading = to.x.atan2(to.z);
+                    crit.timer = dur + d / slow.max(0.3);
+                    stats.browse_walks += 1;
+                    why = format!("browse plant {d:.0} m");
+                } else {
+                    l.act = Act::Graze;
+                    crit.mood = Mood::Idle;
+                    stats.browse_meals += 1;
+                    why = "browse plant in reach".into();
+                }
+            }
+        }
+        // Outside its hours it would rather be lying down: most of what
+        // it plans to do becomes a long rest instead, so a meadow at
+        // midnight is deer bedded in the grass rather than deer grazing.
+        // Nothing beds down while it is running, hunting or already
+        // alarmed; one that is woken gets to its feet quickly
+        // (anim/life.rs raises the posture fast as the alarm rises).
+        // A herd's night overrides that (roam.rs): on its way to bed
+        // nobody lies down, and once bedded everyone sleeps long.
+        let (chance, bout) = match crit.sleep {
+            Sleep::Free => (drowsy * drowsy * BEDS_DOWN, [25.0, 95.0]),
+            Sleep::Going => (0.0, [0.0, 0.0]),
+            Sleep::Bedded => (BEDDED_LIES, BEDDED_S),
+        };
+        if chance > 0.0 && crit.alarm < 0.2 && matches!(crit.mood, Mood::Idle | Mood::Walk) && crit.rng.unit() < chance {
+            l.act = Act::Lie;
+            crit.mood = Mood::Idle;
+            crit.timer = bout[0] + crit.rng.unit() * (bout[1] - bout[0]);
+            why = if crit.sleep == Sleep::Bedded { "beds down with its herd".to_string() } else { format!("beds down, drowsy {drowsy:.2}") };
+        }
+        // A climber setting off for nowhere in particular makes for the
+        // steepest rock near it, so it is on the crags and ledges more
+        // than the turf below them.
+        if p.climbs > 0.0 && why.is_empty() && crit.mood == Mood::Walk && crit.rng.unit() < CLIFFWARD {
+            if let Some(a) = p.land.cliffward(p.pos, 7.0, p.climbs, &mut crit.rng) {
+                crit.heading = a;
+                why = "makes for the rock".into();
+            }
+        }
+        if let Some(i) = insp.as_deref_mut() {
+            let pick = if why.is_empty() { format!("table, {:.0} s", crit.timer) } else { why };
+            i.why(format!("{}: {} ({pick})", crit.mood.name(), l.act.name()));
+        }
+    } else if crit.timer <= 0.0 {
+        if crit.mood == Mood::Walk || crit.mood == Mood::Flee || crit.rng.unit() < 0.4 {
+            crit.mood = Mood::Idle;
+            crit.timer = 1.0 + crit.rng.unit() * 3.5;
+        } else {
+            crit.mood = Mood::Walk;
+            crit.heading += (crit.rng.unit() - 0.5) * 2.5;
+            crit.timer = 2.0 + crit.rng.unit() * 4.0;
+            if p.climbs > 0.0 && crit.rng.unit() < CLIFFWARD {
+                if let Some(a) = p.land.cliffward(p.pos, 7.0, p.climbs, &mut crit.rng) {
+                    crit.heading = a;
+                }
+            }
+        }
+    }
+    // Eating: head down at the carcass, whatever it had planned.
+    if crit.mood == Mood::Eat {
+        if let Some(l) = life.as_deref_mut() {
+            l.act = Act::Graze;
+        }
+    }
+    // Sea turtles: now and then, unless hiding, crawl back to the sea.
+    if p.hides && p.dives && !p.hiding && !own.seaward() && crit.rng.unit() < dt / 150.0 {
+        own.set_seaward(true);
+    }
+    if own.seaward() && !p.hiding {
+        crit.mood = Mood::Walk;
+    }
+    // Burrowers: startled, run for the hole and go down it; otherwise
+    // never wander far from it.
+    if p.burrows && run_for_the_hole(p, crit, own.burrow.as_deref_mut()) {
+        intent.act = Move::Under;
+        return intent;
+    }
+    // Seals: make for the sea when startled and dive in.
+    if p.dives && (crit.mood == Mood::Flee || (own.seaward() && !p.hiding)) {
+        let sea = p.land.sea();
+        let mut best = (p.land.coast(p.pos.x, p.pos.z).unwrap_or(0.0), crit.heading);
+        for k in 0..8 {
+            let a = k as f32 * std::f32::consts::TAU / 8.0;
+            let q = p.pos + Vec3::new(a.sin(), 0.0, a.cos()) * 3.0;
+            if let Some(c) = p.land.coast(q.x, q.z) {
+                if c < best.0 {
+                    best = (c, a);
+                }
+            }
+        }
+        crit.heading = best.1;
+        crit.timer = crit.timer.max(1.0);
+        let ahead = p.pos + Vec3::new(crit.heading.sin(), 0.0, crit.heading.cos()) * 1.5;
+        if p.land.height(ahead.x, ahead.z).is_some_and(|h| h < sea + 0.2) {
+            intent.act = Move::Dive { at: Vec3::new(ahead.x, sea, ahead.z) };
+            return intent;
+        }
+    }
+    // Walking to drink: head for the nearest river or shore, stop at it.
+    let drinking = life.as_deref().is_some_and(|l| l.act == Act::Drink);
+    if drinking {
+        if let Some(here) = water {
+            if crit.mood == Mood::Walk && here <= DRINK_AT {
+                crit.mood = Mood::Idle;
+            } else if crit.mood == Mood::Walk {
+                let mut best = (here, crit.heading);
+                for k in 0..8 {
+                    let a = k as f32 * std::f32::consts::TAU / 8.0;
+                    let q = p.pos + Vec3::new(a.sin(), 0.0, a.cos()) * 4.0;
+                    let v = p.land.shore_dist(q.x, q.z).unwrap_or(f32::MAX);
+                    if v < best.0 {
+                        best = (v, a);
+                    }
+                }
+                crit.heading = best.1;
+            }
+            if crit.mood == Mood::Idle && here <= DRINK_AT + 1.0 {
+                stats.drinking_steps += 1;
+            }
+        }
+    }
+    // Held by the zoo (zoo.rs): at home doing what its row says, pacing
+    // its line, or free within its leash. A display its stage plays
+    // takes over below.
+    if let Some(k) = kept.as_deref_mut().filter(|_| p.show.is_none() && !own.flying()) {
+        zoo_hold(k, crit, p.pos, life.as_deref_mut());
+    }
+    // A display has it: it stands, or walks where it is sent, and holds
+    // the posture it is given, instead of what it would have chosen.
+    // Anything running, hunting or carrying a kill is left to that, and
+    // the display ends (creatures/display).
+    let shown = p.show.filter(|_| matches!(crit.mood, Mood::Idle | Mood::Walk) && !own.flying() && !p.still);
+    if let Some(out) = shown {
+        crit.timer = crit.timer.max(0.5);
+        if let Some(l) = life.as_deref_mut() {
+            l.act = out.act.unwrap_or(Act::Stand);
+        }
+        crit.mood = Mood::Idle;
+        match out.drive {
+            super::display::Drive::Go { to, .. } => {
+                let d = to - p.pos;
+                if Vec3::new(d.x, 0.0, d.z).length() > 0.25 {
+                    crit.mood = Mood::Walk;
+                    crit.heading = d.x.atan2(d.z);
+                }
+            }
+            // Backing up: the way behind it, still facing forward.
+            super::display::Drive::Back { .. } => {
+                crit.mood = Mood::Walk;
+                crit.heading = p.yaw;
+            }
+            _ => {}
+        }
+    }
+    intent.act = Move::Ground { shown };
+    intent
+}
+
+/// Move the body as `intent` says: off the ground, down the hole or into
+/// the sea; or on its feet, steering round what is in the way, turning,
+/// stepping, floating and settling its pose.
+#[allow(clippy::too_many_arguments)]
+fn locomote(
+    w: &Step,
+    intent: Intent,
+    p: &Percept,
+    ent: hecs::Entity,
+    crit: &mut Critter,
+    own: &mut Own,
+    body: &mut Body,
+    look: &mut Look,
+    anim: Option<&mut crate::anim::Anim>,
+    morph: Option<&crate::variety::Morph>,
+    me: Option<&Creature>,
+    kept: Option<&super::zoo::Kept>,
+    mut insp: Option<&mut super::inspect::Inspect>,
+    stats: &mut Pathing,
+    crush: &mut Vec<Vec3>,
+    dived: &mut Vec<(hecs::Entity, Vec3, usize)>,
+) {
+    let (terrain, plants, models, dt) = (w.terrain, w.plants, w.models, w.dt);
+    let store = terrain.store;
+    let player = w.threat.pos;
+    let sp = p.sp;
+    let (fast, slow, climbs, still, afloat) = (p.fast, p.slow, p.climbs, p.still, p.afloat);
+    let shown = match intent.act {
+        Move::Fly(a) => {
+            own.set_air(Some(a));
+            stats.flights += 1;
+            if let (Some(an), Some(rig)) = (anim, models[look.model].rig.as_ref()) {
+                if an.flight.is_none() {
+                    let beh = &sp.unwrap().beh;
+                    let pattern = beh.flight.unwrap_or(crate::anim::flight::Pattern::Flap);
+                    let beat = beh.wingbeat.unwrap_or_else(|| crate::anim::flight::beat_for(rig, models[look.model].voxel));
+                    let mut f = crate::anim::flight::Flight::new(pattern, beat, crit.rng.state);
+                    f.fold = 1.0;
+                    an.flight = Some(Box::new(f));
+                }
+                if let Some(f) = an.flight.as_mut() {
+                    // Wings start folded, as they were on the ground.
+                    f.fold = 1.0;
+                }
+            }
+            return;
+        }
+        Move::Under => {
+            if let Some(home) = own.burrow.as_ref().and_then(|b| b.home) {
+                look.pos = home - Vec3::Y * (body.height * 3.0 + 0.6);
+                look.prev_pos = look.pos;
+                body.vel = Vec3::ZERO;
+                stats.dives += 1;
+            }
+            return;
+        }
+        Move::Dive { at } => {
+            dived.push((ent, at, me.map_or(0, |c| c.species)));
+            stats.dives += 1;
+            return;
+        }
+        Move::Ground { shown } => shown,
+    };
+    let backing = matches!(shown.map(|o| o.drive), Some(super::display::Drive::Back { .. }));
+    let speed = match crit.mood {
+        _ if still => 0.0,
+        Mood::Idle => 0.0,
+        Mood::Walk if own.seaward() => fast.max(slow),
+        Mood::Walk => slow,
+        Mood::Flee => fast,
+        Mood::Chase => fast * 0.9,
+        // Carrying a kill off: a steady walk, no hurry.
+        Mood::Feed => slow * 0.8,
+        Mood::Eat => 0.0,
+    };
+    let speed = match shown.map(|o| o.drive) {
+        Some(super::display::Drive::Go { to, speed: v }) if crit.mood == Mood::Walk => {
+            // Slowing onto the spot rather than overshooting it.
+            let d = Vec3::new(to.x - look.pos.x, 0.0, to.z - look.pos.z).length();
+            v.min(fast.max(slow)).min(d * 3.0 + 0.3)
+        }
+        Some(super::display::Drive::Back { speed: v }) => v.min(slow.max(0.3)),
+        _ => speed,
+    };
+    // A lying or sitting creature gets up before it moves.
+    let speed = speed * anim.as_ref().map_or(1.0, |a| a.mobility());
+    // A climber goes carefully on a face: half pace at its steepest.
+    let speed = if climbs > 0.0 && speed > 0.0 {
+        speed / (1.0 + (steepness(terrain, look.pos.x, look.pos.z) * 0.35).min(1.0))
+    } else {
+        speed
+    };
+    // Steer round trunks, walls, drops and water: if the way ahead is
+    // blocked, take the nearest clear heading, trying first the side
+    // it last went round.
+    // A big animal walks through low brush: the shrubs on its line are
+    // flattened (creatures/trample.rs) and it does not steer round them.
+    // Past full detail (terrain.rs `far_ground`) there are no voxels to
+    // walk on. Any walker standing out there walks the generator's
+    // ground instead, keeping off drops, deep water and tree trunks.
+    let far = super::terrain::far_ground(store, look.pos.x, look.pos.z).is_some();
+    let was_far = std::mem::replace(&mut crit.far, far);
+    // True only while a shrub ahead is one `Trample::flatten` will take
+    // down (`trample::standing`), so it never holds its line into
+    // something that stays.
+    // The body as the world meets it past its box (`ends_hit`).
+    let scale = morph.map_or(1.0, |m| m.scale);
+    let reach_of = models.get(look.model).map_or([-body.half_w, body.half_w], |m| m.reach);
+    let (half_w, height) = (body.half_w, body.height);
+    let shape_at = |pos: Vec3, yaw: f32| super::crowd::Shape::of(pos, yaw, half_w, height, reach_of, scale);
+    let shape0 = shape_at(look.pos, look.yaw);
+    let long = !far && !own.flying() && snout_past(&shape0, look.pos, half_w) > 0.0;
+    let ends = |pos: Vec3, yaw: f32| ends_hit(store, &shape_at(pos, yaw), pos, half_w);
+    let yaw0 = look.yaw;
+    let crushing = speed > 0.0
+        && !far
+        && sp.is_some()
+        && super::trample::big(body.half_w, body.height)
+        && p.dist < super::trample::NEAR_M
+        && body.on_ground
+        && crush_ahead(crit, body, look, morph, models, terrain, plants, speed, crush);
+    if speed > 0.0 {
+        steer_round(crit, body, look, insp.as_deref_mut(), terrain, plants, speed, long.then_some(&ends as &dyn Fn(Vec3, f32) -> bool), far, crushing, p.wades, p.swims, climbs, stats);
+    }
+    let speed = match crit.mood {
+        Mood::Idle => 0.0,
+        _ if afloat => speed.min(slow.max(0.8) * 1.2),
+        _ => speed,
+    };
+    let dir = Vec3::new(crit.heading.sin(), 0.0, crit.heading.cos());
+    // Turning has inertia, the more so the bigger the body: a deer
+    // swings round in a stride, a triceratops leans into a wide arc. A
+    // big walker turns toward its heading at its own rate and goes the
+    // way it faces, slowing into a sharp turn rather than pivoting on
+    // the spot or sliding sideways while its body catches up.
+    let rate = turn_rate(body.height, crit.mood);
+    let heavy = rate < FREE_TURN && !afloat && !own.flying() && !backing;
+    let (dir, speed) = if heavy && speed > 0.0 {
+        let want = crit.heading + std::f32::consts::PI;
+        let off = crate::util::wrap_angle(want - look.yaw);
+        look.yaw += off.clamp(-rate * dt, rate * dt);
+        let facing = Vec3::new(-look.yaw.sin(), 0.0, -look.yaw.cos());
+        let lined_up = (facing.dot(dir) + 1.0) * 0.5;
+        (facing, speed * (lined_up * lined_up).max(TURN_CRAWL))
+    } else {
+        (dir, speed)
+    };
+    let target = dir * speed;
+    let k = (dt * if body.on_ground { 10.0 } else { 2.0 }).min(1.0);
+    body.vel.x += (target.x - body.vel.x) * k;
+    body.vel.z += (target.z - body.vel.z) * k;
+    body.vel.y = (body.vel.y - 24.0 * dt).max(-40.0);
+    if p.hop && speed > 0.0 && body.on_ground {
+        body.vel.y = 3.6;
+    }
+    if let Some(out) = shown.filter(|o| o.hop > 0.0 && body.on_ground) {
+        body.vel.y = out.hop;
+    }
+    let before = look.pos;
+    let res = if let Some(gy) = far.then(|| super::terrain::far_ground(store, look.pos.x + body.vel.x * dt, look.pos.z + body.vel.z * dt)).flatten() {
+        // Out in the distance: straight along the ground, no voxels to
+        // meet. The steering above has kept it off drops and trunks.
+        look.pos = Vec3::new(look.pos.x + body.vel.x * dt, gy, look.pos.z + body.vel.z * dt);
+        body.vel.y = 0.0;
+        body.on_ground = true;
+        crate::physics::MoveResult { stepped: 0.0, blocked: false }
+    } else {
+        // The first step on voxels after generator ground: the two can
+        // differ by a step, so come up out of them rather than start
+        // inside.
+        if was_far && crate::physics::hits(store, look.pos, body.half_w, body.height) {
+            if let Some((gy, _)) = voxel_ground(store, look.pos.x, look.pos.z, look.pos.y + 2.0) {
+                if gy > look.pos.y && gy - look.pos.y < 2.0 {
+                    look.pos.y = gy + 0.01;
+                }
+            }
+        }
+        if climbs > 0.0 {
+            // On a narrow box, up steps as tall as its slope allows, and
+            // down the face foot by foot rather than falling off each
+            // ledge and landing on the next.
+            let (hw, grounded) = (body.half_w, body.on_ground);
+            body.half_w = climb_half_w(hw);
+            let r = move_body(store, &mut look.pos, body, body.vel * dt, climb_rise(climbs, 0.25));
+            if grounded && !body.on_ground && body.vel.y <= 0.0 {
+                if let Some((gy, m)) = voxel_ground(store, look.pos.x, look.pos.z, look.pos.y + 0.1) {
+                    if gy < look.pos.y && look.pos.y - gy < climb_rise(climbs, 0.3) && !water_voxel(m) && !crate::mesh::sprites::leafy(m) {
+                        look.pos.y = gy;
+                        body.vel.y = 0.0;
+                        body.on_ground = true;
+                    }
+                }
+            }
+            body.half_w = hw;
+            r
+        } else {
+            move_body(store, &mut look.pos, body, body.vel * dt, 0.5)
+        }
+    };
+    // Afloat: held at the surface and carried by the current.
+    if p.swims {
+        if let Some((level, depth)) = terrain.inland_water(look.pos.x, look.pos.z) {
+            if depth > p.float_at && look.pos.y < level - p.float_at {
+                let c = terrain.current(look.pos.x, look.pos.z);
+                look.pos.x += c.x * dt;
+                look.pos.z += c.y * dt;
+                look.pos.y = level - p.float_at;
+                body.vel.y = 0.0;
+                body.on_ground = true;
+                stats.swimming_steps += 1;
+            }
+        }
+    }
+    // A long body's ends: a turn or a step that put the snout or the
+    // tail into a trunk, a wall or a cliff is taken back (`ends_hit`):
+    // the turn alone if that clears it, else the step too. One already
+    // in something (the world changed round it) is let move out.
+    if long && ends(look.pos, look.yaw) && !ends(before, yaw0) {
+        if !ends(look.pos, yaw0) {
+            look.yaw = yaw0;
+        } else {
+            look.pos = before;
+            look.yaw = yaw0;
+            body.vel.x = 0.0;
+            body.vel.z = 0.0;
+        }
+        stats.ends_held += 1;
+    }
+    let yaw_moved = look.yaw;
+    if speed > 0.0 {
+        stats.moving += 1;
+        stats.blocked += res.blocked as u32;
+    }
+    if res.blocked && body.on_ground && speed > 0.0 && !crushing {
+        // Jump only onto a low ledge with room above it, never up a
+        // trunk or a wall.
+        let up = look.pos + Vec3::Y * 1.0;
+        if !crate::physics::hits(store, up, body.half_w, body.height) && !crate::physics::hits(store, up + dir * 0.3, body.half_w, body.height) {
+            body.vel.y = 5.5;
+            stats.jumps += 1;
+        }
+    }
+    // Pushing without getting anywhere: turn well away.
+    let moved = Vec3::new(look.pos.x - before.x, 0.0, look.pos.z - before.z).length();
+    if speed > 0.3 && moved < speed * dt * 0.25 {
+        crit.stuck += dt;
+    } else {
+        crit.stuck = (crit.stuck - dt).max(0.0);
+    }
+    if crit.stuck > 0.6 {
+        crit.stuck = 0.0;
+        crit.heading += std::f32::consts::PI * (0.5 + crit.rng.unit());
+        stats.stuck += 1;
+    }
+    if let Some((_, m)) = voxel_ground(store, look.pos.x, look.pos.z, look.pos.y + 0.1) {
+        stats.on_foliage += crate::mesh::sprites::leafy(m) as u32;
+    }
+    if speed > 0.1 && !heavy && !backing {
+        let want = dir.x.atan2(dir.z) + std::f32::consts::PI;
+        look.yaw = crate::util::turn_toward(look.yaw, want, (dt * FREE_TURN).min(1.0));
+    }
+    // Standing in a display, turned the way it is told: a big body at
+    // its own rate, a small one at once.
+    if let Some(super::display::Drive::Stay { face: Some(want) }) = shown.map(|o| o.drive) {
+        if speed <= 0.1 {
+            let off = crate::util::wrap_angle(want - look.yaw);
+            let r = if heavy || rate < FREE_TURN { rate } else { FREE_TURN * 0.5 };
+            look.yaw += off.clamp(-r * dt, r * dt);
+        }
+    }
+    // Eating, turned to face what it is eating.
+    if crit.mood == Mood::Eat && speed <= 0.1 {
+        let off = crate::util::wrap_angle(crit.heading + std::f32::consts::PI - look.yaw);
+        let r = rate.min(FREE_TURN * 0.5);
+        look.yaw += off.clamp(-r * dt, r * dt);
+    }
+    // A zoo animal held at home turns to face the way its pen faces.
+    if let Some(k) = kept {
+        let pacing = matches!(k.lock, super::zoo::Lock::Free | super::zoo::Lock::Run | super::zoo::Lock::Act(Act::Walk));
+        if !pacing && shown.is_none() && speed <= 0.1 {
+            let off = crate::util::wrap_angle(k.yaw - look.yaw);
+            let r = if heavy || rate < FREE_TURN { rate } else { FREE_TURN * 0.5 };
+            look.yaw += off.clamp(-r * dt, r * dt);
+        }
+    }
+    // The same for the turns above: facing the way it walks, a display,
+    // its food or its pen never swings the neck or tail into a trunk.
+    if long && look.yaw != yaw_moved && ends(look.pos, look.yaw) && !ends(look.pos, yaw_moved) {
+        look.yaw = yaw_moved;
+        stats.ends_held += 1;
+    }
+    if !w.slopes || afloat || far {
+        look.lift = 0.0;
+    } else if body.on_ground {
+        let target = drawn_ground_lift(store, look.pos);
+        look.lift += (target - look.lift) * (dt * 20.0).min(1.0);
+    }
+    let moving = Vec3::new(body.vel.x, 0.0, body.vel.z).length();
+    look.bob = if !p.hop && body.on_ground { (moving * 0.02) * (look.pos.x + look.pos.z).sin().abs() } else { 0.0 };
+    if let (Some(a), Some(rig)) = (anim, models[look.model].rig.as_ref()) {
+        look.bob = 0.0;
+        // A climber's forefeet can be well above its middle on a face.
+        let from_y = look.pos.y + 1.5 + climbs * 0.5;
+        let ground = |x: f32, z: f32| voxel_ground(store, x, z, from_y).map(|g| g.0).or_else(|| super::terrain::far_ground(store, x, z));
+        a.step(
+            rig,
+            models[look.model].voxel,
+            &crate::anim::life::Input {
+                dt,
+                speed: moving,
+                moving: !matches!(crit.mood, Mood::Idle | Mood::Eat),
+                alarm: crit.mood == Mood::Flee,
+                on_ground: body.on_ground,
+                pos: look.pos,
+                yaw: look.yaw,
+                player,
+                wary: if p.shy { p.wary } else { 0.0 },
+                ground: &ground,
+                water: water_surface(terrain, look.pos),
+                hide: p.hiding,
+                pivot: models[look.model].pivot,
+                scale: morph.map_or(1.0, |m| m.scale),
+            },
+        );
+        if let Some(out) = shown {
+            let voxel = models[look.model].voxel * morph.map_or(1.0, |m| m.scale);
+            let before = a.pose.clone();
+            super::display::apply(rig, &mut a.pose, &out.pose, voxel);
+            super::display::keep_up(rig, &before, &mut a.pose, &out.pose, voxel);
+        }
+        // An otter idling or asleep in the river drifts on its back with
+        // the current, and rolls over as soon as it moves off.
+        if let Some(f) = own.floater.as_deref_mut().filter(|_| sp.is_some_and(|s| s.beh.back_float)) {
+            let want = if afloat && crit.mood == Mood::Idle { 1.0 } else { 0.0 };
+            f.back += (want - f.back).clamp(-dt * 1.5, dt * 0.5);
+            super::swim::back_pose(rig, &mut a.pose, f.back, look.pos.x * 3.0 + look.pos.z * 2.0);
+        }
+    }
+}
+
 /// A footfall each stride on the ground, for the marks it leaves
 /// (creatures/sign.rs): one print per stride, the hind foot coming
 /// down in the front one's print the way a walking deer's does,
 /// alternating left and right of the line.
-fn footfall(crit: &mut Critter, body: &Body, look: &Look, sp: Option<&Species>, morph: Option<&crate::variety::Morph>, player: Vec3, steps: &mut Vec<super::sign::Step>) {
-    if !body.on_ground || crit.air.is_some() {
+fn footfall(crit: &mut Critter, flying: bool, body: &Body, look: &Look, sp: Option<&Species>, morph: Option<&crate::variety::Morph>, player: Vec3, steps: &mut Vec<super::sign::Step>) {
+    if !body.on_ground || flying {
         return;
     }
     let d = look.pos - look.prev_pos;
@@ -1330,8 +1760,8 @@ fn footfall(crit: &mut Critter, body: &Body, look: &Look, sp: Option<&Species>, 
 /// A hop or flight under way (`Critter::air`): along its arc, up over the
 /// ground between and down onto the spot, landing at the end.
 #[allow(clippy::too_many_arguments)]
-fn fly_on(crit: &mut Critter, body: &mut Body, look: &mut Look, anim: Option<&mut crate::anim::Anim>, models: &[Model], terrain: &Terrain, dt: f32, stats: &mut Pathing) {
-    let Some(mut a) = crit.air else { return };
+fn fly_on(flusher: &mut Flusher, crit: &mut Critter, body: &mut Body, look: &mut Look, anim: Option<&mut crate::anim::Anim>, models: &[Model], terrain: &Terrain, dt: f32, stats: &mut Pathing) {
+    let Some(mut a) = flusher.air else { return };
     a.t = (a.t + dt / a.dur).min(1.0);
     let t = a.t;
     let flat = a.from.lerp(a.to, t * t * (3.0 - 2.0 * t));
@@ -1345,11 +1775,11 @@ fn fly_on(crit: &mut Critter, body: &mut Body, look: &mut Look, anim: Option<&mu
     body.vel = Vec3::ZERO;
     stats.flying_steps += 1;
     if t >= 1.0 {
-        crit.air = None;
+        flusher.air = None;
         crit.mood = Mood::Idle;
         crit.timer = 3.0 + crit.rng.unit() * 3.0;
     } else {
-        crit.air = Some(a);
+        flusher.air = Some(a);
     }
     if let (Some(an), Some(rig)) = (anim, models[look.model].rig.as_ref()) {
         let vel = (look.pos - look.prev_pos) / dt.max(1e-4);
@@ -1363,6 +1793,7 @@ fn fly_on(crit: &mut Critter, body: &mut Body, look: &mut Look, anim: Option<&mu
                 perched: t > 0.97,
                 landing: t > 0.8,
                 cling: false,
+                afloat: false,
             },
         );
     }
@@ -1371,14 +1802,14 @@ fn fly_on(crit: &mut Critter, body: &mut Body, look: &mut Look, anim: Option<&mu
 /// A burrower down its hole stays there while the danger is near (`near`),
 /// then comes up again at the mouth and looks about. True while it is
 /// still down.
-fn down_the_hole(crit: &mut Critter, body: &mut Body, look: &mut Look, terrain: &Terrain, near: bool, dt: f32) -> bool {
-    let home = *crit.home.get_or_insert(look.pos);
-    if crit.under > 0.0 {
-        crit.under -= dt;
-        if crit.under <= 0.0 && near {
-            crit.under = 2.0 + crit.rng.unit() * 4.0;
+fn down_the_hole(burrow: &mut Burrow, crit: &mut Critter, body: &mut Body, look: &mut Look, terrain: &Terrain, near: bool, dt: f32) -> bool {
+    let home = *burrow.home.get_or_insert(look.pos);
+    if burrow.under > 0.0 {
+        burrow.under -= dt;
+        if burrow.under <= 0.0 && near {
+            burrow.under = 2.0 + crit.rng.unit() * 4.0;
         }
-        if crit.under > 0.0 {
+        if burrow.under > 0.0 {
             look.pos = home - Vec3::Y * (body.height * 3.0 + 0.6);
             look.prev_pos = look.pos;
             body.vel = Vec3::ZERO;
@@ -1397,8 +1828,8 @@ fn down_the_hole(crit: &mut Critter, body: &mut Body, look: &mut Look, terrain: 
 /// Waders keep to the water's edge: one that strays more than a few
 /// metres heads for the water, and one standing idle well inland sets off
 /// for it.
-fn keep_to_the_edge(crit: &mut Critter, look: &Look, terrain: &Terrain, stats: &mut Pathing) {
-    if let Some(here) = terrain.shore_dist(look.pos.x, look.pos.z) {
+fn keep_to_the_edge(p: &Percept, crit: &mut Critter, stats: &mut Pathing) {
+    if let Some(here) = p.water {
         stats.wader_steps += 1;
         stats.wader_by_water += (here <= 4.0) as u32;
         // Drawn back to the bank: a wader that strays
@@ -1412,8 +1843,8 @@ fn keep_to_the_edge(crit: &mut Critter, look: &Look, terrain: &Terrain, stats: &
             let mut best = (here, crit.heading);
             for k in 0..8 {
                 let a = k as f32 * std::f32::consts::TAU / 8.0;
-                let q = look.pos + Vec3::new(a.sin(), 0.0, a.cos()) * 4.0;
-                let v = terrain.shore_dist(q.x, q.z).unwrap_or(f32::MAX);
+                let q = p.pos + Vec3::new(a.sin(), 0.0, a.cos()) * 4.0;
+                let v = p.land.shore_dist(q.x, q.z).unwrap_or(f32::MAX);
                 if v < best.0 {
                     best = (v, a);
                 }
@@ -1425,44 +1856,30 @@ fn keep_to_the_edge(crit: &mut Critter, look: &Look, terrain: &Terrain, stats: &
 
 /// Chasing prey and taking it, walking to a kill lying on the ground and
 /// eating it, and putting a carried kill down to eat (creatures/carry.rs,
-/// carcass.rs). `prey` and `food` are the nearest of each it could go for.
-#[allow(clippy::too_many_arguments)]
-fn hunt_and_feed(
-    ent: hecs::Entity,
-    crit: &mut Critter,
-    body: &Body,
-    look: &Look,
-    mut insp: Option<&mut super::inspect::Inspect>,
-    prey: Option<(f32, Vec3, hecs::Entity)>,
-    food: Option<(f32, Vec3, hecs::Entity)>,
-    carcasses: &[(usize, Vec3, hecs::Entity, bool)],
-    hides: bool,
-    models: &[Model],
-    morph: Option<&crate::variety::Morph>,
-    kills: &mut Vec<(hecs::Entity, hecs::Entity)>,
-    bites: &mut Vec<(hecs::Entity, Vec3, f32)>,
-) {
+/// carcass.rs). `Percept::prey` and `food` are the nearest of each it could
+/// go for. A catch and a mouthful go on `intent`.
+fn hunt_and_feed(p: &Percept, crit: &mut Critter, own: &mut Own, mut insp: Option<&mut super::inspect::Inspect>, intent: &mut Intent) {
     // Chase prey, unless something is being run from.
-    if hides || crit.mood == Mood::Flee {
+    if p.hides || crit.mood == Mood::Flee {
         // Hiding or running, not hunting.
     } else if crit.mood == Mood::Eat {
         // Head down over the carcass until it is picked clean or it
         // has had its fill (`crit.timer`).
-        match crit.meal.and_then(|m| carcasses.iter().find(|c| c.2 == m)) {
-            Some(&(_, at, m, _)) if crit.timer > 0.0 => {
-                let to = at - look.pos;
+        match p.meal {
+            Some((at, m)) if crit.timer > 0.0 => {
+                let to = at - p.pos;
                 crit.heading = to.x.atan2(to.z);
-                bites.push((m, look.pos, crit.rng.unit()));
+                intent.bite = Some((m, crit.rng.unit()));
             }
             _ => {
                 crit.mood = Mood::Walk;
-                crit.meal = None;
+                own.set_meal(None);
                 crit.timer = 2.0 + crit.rng.unit() * 3.0;
             }
         }
-    } else if let Some((d, pp, pe)) = prey.filter(|p| food.is_none_or(|f| p.0 < f.0)) {
+    } else if let Some((d, pp, pe)) = p.prey.filter(|q| p.food.is_none_or(|f| q.0 < f.0)) {
         if crit.mood != Mood::Flee {
-            let to = pp - look.pos;
+            let to = pp - p.pos;
             if let Some(i) = insp.as_deref_mut() {
                 i.target = Some(format!("prey {d:.0} m"));
                 if crit.mood != Mood::Chase {
@@ -1474,24 +1891,24 @@ fn hunt_and_feed(
             crit.timer = crit.timer.max(0.6);
             // Close enough to take it. No model for the pounce: it is
             // in the predator's mouth from here (creatures/carry.rs).
-            if d < super::carry::catch_m().max(body.height * 0.6) && body.on_ground {
+            if d < super::carry::catch_m().max(p.height * 0.6) && p.on_ground {
                 if let Some(i) = insp.as_deref_mut() {
                     i.why("kill: caught, carrying it off".into());
                 }
-                kills.push((ent, pe));
+                intent.caught = Some(pe);
                 crit.mood = Mood::Feed;
-                crit.meal = Some(pe);
-                crit.fed = super::carry::CARRY_S;
+                own.set_meal(Some(pe));
+                own.set_fed(super::carry::CARRY_S);
                 // A second over, so the carry runs out on `fed`
                 // below and not on the timer, which would have it
                 // pick something else to do and walk off.
                 crit.timer = super::carry::CARRY_S + 1.0;
             }
         }
-    } else if let Some((d, at, ce)) = food {
+    } else if let Some((d, at, ce)) = p.food {
         // A kill lying on the ground: it makes for it at a walk and
         // eats when its mouth is over it.
-        let to = at - look.pos;
+        let to = at - p.pos;
         crit.heading = to.x.atan2(to.z);
         if let Some(i) = insp.as_deref_mut() {
             i.target = Some(format!("carcass {d:.0} m"));
@@ -1499,46 +1916,42 @@ fn hunt_and_feed(
                 i.why(format!("walk: carcass at {d:.0} m"));
             }
         }
-        let snout = -models[look.model].reach[0] * morph.map_or(1.0, |m| m.scale);
-        if d < snout.max(0.2) + 0.4 {
-            if std::env::var_os("VG_CATCH_M").is_some() {
-                eprintln!("VG_CATCH: eating a found kill at {:.1},{:.1},{:.1}", look.pos.x, look.pos.y, look.pos.z);
+        if d < p.snout.max(0.2) + 0.4 {
+            if lur_base::knob::VG_CATCH_M.is_set() {
+                eprintln!("VG_CATCH: eating a found kill at {:.1},{:.1},{:.1}", p.pos.x, p.pos.y, p.pos.z);
             }
             crit.mood = Mood::Eat;
-            crit.meal = Some(ce);
+            own.set_meal(Some(ce));
             crit.timer = super::carry::EAT_S;
-            crit.fed = super::carry::FULL_S;
+            own.set_fed(super::carry::FULL_S);
         } else {
             crit.mood = Mood::Walk;
             crit.timer = crit.timer.max(0.6);
         }
     }
-    if crit.mood == Mood::Feed && crit.fed <= 0.0 {
+    if crit.mood == Mood::Feed && own.fed() <= 0.0 {
         // Carried far enough: it puts the kill down where it stands
         // (carry.rs lets go when the mood changes) and eats it, and is
         // not hungry again for a while after.
-        if std::env::var_os("VG_CATCH_M").is_some() {
-            eprintln!("VG_CATCH: eating at {:.1},{:.1},{:.1}", look.pos.x, look.pos.y, look.pos.z);
+        if lur_base::knob::VG_CATCH_M.is_set() {
+            eprintln!("VG_CATCH: eating at {:.1},{:.1},{:.1}", p.pos.x, p.pos.y, p.pos.z);
         }
         crit.mood = Mood::Eat;
         crit.timer = super::carry::EAT_S;
-        crit.fed = super::carry::FULL_S;
+        own.set_fed(super::carry::FULL_S);
     }
 }
 
-/// A burrower, startled, runs for the hole and goes down it; otherwise it
-/// never wanders far from it. True once it has gone down.
-fn run_for_the_hole(crit: &mut Critter, body: &mut Body, look: &mut Look, stats: &mut Pathing) -> bool {
-    if let Some(home) = crit.home {
-        let to = home - look.pos;
+/// A burrower, startled, runs for the hole; otherwise it never wanders far
+/// from it. True once it is at the mouth and going down, with how long it
+/// will stay under already drawn; `locomote` puts the body there.
+fn run_for_the_hole(p: &Percept, crit: &mut Critter, burrow: Option<&mut Burrow>) -> bool {
+    if let Some((burrow, home)) = burrow.and_then(|b| b.home.map(|h| (b, h))) {
+        let to = home - p.pos;
         let d = Vec3::new(to.x, 0.0, to.z).length();
         if crit.mood == Mood::Flee {
             if d < 0.8 {
-                crit.under = 8.0 + crit.rng.unit() * 12.0;
-                look.pos = home - Vec3::Y * (body.height * 3.0 + 0.6);
-                look.prev_pos = look.pos;
-                body.vel = Vec3::ZERO;
-                stats.dives += 1;
+                burrow.under = 8.0 + crit.rng.unit() * 12.0;
                 return true;
             }
             crit.heading = to.x.atan2(to.z);
@@ -1551,12 +1964,11 @@ fn run_for_the_hole(crit: &mut Critter, body: &mut Body, look: &mut Look, stats:
 }
 
 /// Held by the zoo (zoo.rs): at home doing what its row says, pacing its
-/// line, or free within its leash.
-fn zoo_hold(k: &mut super::zoo::Kept, crit: &mut Critter, look: &Look, mut anim: Option<&mut crate::anim::Anim>) {
+/// line, or free within its leash. `pos` is where it stands.
+fn zoo_hold(k: &mut super::zoo::Kept, crit: &mut Critter, pos: Vec3, life: Option<&mut crate::anim::life::Life>) {
     use super::zoo::Lock;
-    let to_xz = |p: Vec3| Vec3::new(p.x - look.pos.x, 0.0, p.z - look.pos.z);
+    let to_xz = |q: Vec3| Vec3::new(q.x - pos.x, 0.0, q.z - pos.z);
     let home = to_xz(k.home);
-    let life = anim.as_mut().and_then(|a| a.life.as_mut());
     crit.alarm = 0.0;
     match k.lock {
         Lock::Free => {
@@ -1756,7 +2168,8 @@ fn water_surface(terrain: &Terrain, pos: Vec3) -> Option<f32> {
     if let Some((level, _)) = terrain.inland_water(pos.x, pos.z) {
         return Some(level);
     }
-    (pos.y < terrain.sea).then_some(terrain.sea)
+    let sea = terrain.sea_at(pos.x, pos.z);
+    (pos.y < sea).then_some(sea)
 }
 
 /// How thirsty animals are at `hour`: 1 at dawn and dusk, falling to 0.3
@@ -1831,6 +2244,7 @@ mod thirst_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::creatures::movers::Bench;
     use crate::creatures::startle::Threat;
     use crate::ride::Mode;
 
@@ -1960,26 +2374,9 @@ mod tests {
         };
         let threat = Threat::new(from, vel, mode);
         let dt = 1.0 / 30.0;
-        let mut stats = Pathing::default();
+        let mut bench = Bench::new();
         for step in 0..600 {
-            let flora = crate::creatures::plants::Flora::default();
-            update(
-                &mut world,
-                &species,
-                &flora,
-                &terrain,
-                dt,
-                &threat,
-                false,
-                &models,
-                12.0,
-                &Default::default(),
-                step as f32 * dt,
-                &mut stats,
-                &mut Vec::new(),
-                &mut Vec::new(),
-                &mut Vec::new(),
-            );
+            update(&mut bench.cx(&mut world, &species, &models, &terrain, &threat, dt, step as f32 * dt));
             if world.get::<&Critter>(e).unwrap().mood == Mood::Flee {
                 return Some(step as f32 * dt);
             }
@@ -2038,26 +2435,9 @@ mod tests {
                 c.mood = Mood::Idle;
                 world.spawn((c, Body::new(0.2, 0.7), Look::new(0, f, 0.0), Creature::of(1)));
             }
-            let mut stats = Pathing::default();
+            let mut bench = Bench::new();
             for step in 0..300 {
-                let flora = crate::creatures::plants::Flora::default();
-                update(
-                    &mut world,
-                    &species,
-                    &flora,
-                    &terrain,
-                    dt,
-                    &threat,
-                    false,
-                    &models,
-                    12.0,
-                    &Default::default(),
-                    step as f32 * dt,
-                    &mut stats,
-                    &mut Vec::new(),
-                    &mut Vec::new(),
-                    &mut Vec::new(),
-                );
+                update(&mut bench.cx(&mut world, &species, &models, &terrain, &threat, dt, step as f32 * dt));
                 if world.get::<&Critter>(e).unwrap().mood == Mood::Flee {
                     return Some(step as f32 * dt);
                 }
@@ -2108,29 +2488,13 @@ mod tests {
         };
         let threat = Threat::new(Vec3::new(0.0, 1.0, -30.0), Vec3::ZERO, Mode::Foot);
         let dt = 1.0 / 30.0;
-        let mut stats = Pathing::default();
-        let mut crush = Vec::new();
+        let mut bench = Bench::new();
+        bench.flora = flora;
         for step in 0..150 {
-            update(
-                &mut world,
-                &species,
-                &flora,
-                &terrain,
-                dt,
-                &threat,
-                false,
-                &models,
-                12.0,
-                &Default::default(),
-                step as f32 * dt,
-                &mut stats,
-                &mut Vec::new(),
-                &mut Vec::new(),
-                &mut crush,
-            );
+            update(&mut bench.cx(&mut world, &species, &models, &terrain, &threat, dt, step as f32 * dt));
         }
         let z = world.get::<&Look>(e).unwrap().pos.z;
-        (z, crush.len(), stats.turned)
+        (z, bench.crush.len(), bench.stats.turned)
     }
 
     #[test]
@@ -2166,11 +2530,11 @@ mod tests {
             let mut c = Critter::new(std::f32::consts::PI, 99.0, 7, 1.0);
             c.mood = Mood::Walk;
             let e = world.spawn((c, Body::new(half_w, height), Look::new(0, Vec3::new(10.0, 1.0, 10.0), std::f32::consts::PI), Creature::of(0)));
-            let mut stats = Pathing::default();
+            let mut bench = Bench::new();
             let mut quickest = 0.0f32;
             for step in 0..30 {
                 let before = world.get::<&Look>(e).unwrap().yaw;
-                update(&mut world, &species, &Default::default(), &terrain, dt, &threat, false, &models, 12.0, &Default::default(), step as f32 * dt, &mut stats, &mut Vec::new(), &mut Vec::new(), &mut Vec::new());
+                update(&mut bench.cx(&mut world, &species, &models, &terrain, &threat, dt, step as f32 * dt));
                 let after = world.get::<&Look>(e).unwrap().yaw;
                 quickest = quickest.max(crate::util::wrap_angle(after - before).abs() / dt);
             }

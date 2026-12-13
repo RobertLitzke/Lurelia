@@ -6,276 +6,142 @@
 use crate::util::Rng;
 use std::f32::consts::PI;
 
-/// What kind of call.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Cry {
-    /// A songbird's song: a few phrases of whistles, trills and buzzes.
-    Song,
-    /// A crow's caws.
-    Caw,
-    /// A great horned owl's hoots.
-    Hoot,
-    /// A coyote's (or a wolf's) howl.
-    Howl,
-    /// A coyote's yips.
-    Yip,
-    /// A bull elk in the rut.
-    Bugle,
-    Moo,
-    /// A horse's whinny.
-    Neigh,
-    /// An elephant's trumpet, and its rumble (mostly under hearing).
-    Trumpet,
-    Rumble,
-    /// A lion's roaring bout: moans, full roars, then grunts.
-    Roar,
-    /// A field cricket.
-    Chirp,
-    /// A deer's alarm blow.
-    Snort,
-    /// A fox's bark, a sea lion's, a prairie dog's.
-    Bark,
-    /// A sheep's baa, quavering.
-    Bleat,
-    /// A pig's or a wildebeest's grunts, a hippo's at size.
-    Grunt,
-    /// A goose's honks.
-    Honk,
-    /// A duck's run of quacks.
-    Quack,
-    /// A hawk's scream, or a falcon's cackle.
-    Screech,
-    /// A gull's long call.
-    Gull,
-    /// Shorebirds' and quail's whistled notes; a marmot's alarm.
-    Pipe,
-    /// A squirrel's or a kingfisher's harsh rattle of notes.
-    Chatter,
-    /// A woodpecker's bill on wood.
-    Drum,
-    /// A rattlesnake's tail.
-    Rattle,
-    /// A frog's rib-bit; a bullfrog's at size.
-    Croak,
-    /// A toad's long trill, a nightjar's churr.
-    Trill,
-    /// A snake's, a crocodile's or a goose's hiss.
-    Hiss,
-    /// An alligator's bellow, a walrus's.
-    Bellow,
-    /// A bee's wings.
-    Buzz,
-    /// A bear's or a big cat's growl, or a jaguar sawing.
-    Growl,
-    /// A cougar's or a vixen's scream.
-    Scream,
-    /// A hyena's rising whoops.
-    Whoop,
-    /// A donkey's hee-haw.
-    Bray,
-    /// A whale's spout.
-    Blow,
-    /// Long sliding tones: a humpback's song.
-    Moan,
-    /// A zombie.
-    Groan,
-    /// Wings clattering as a bird gets up.
-    Flap,
-    /// A fish or a ray leaping and falling back.
-    Splash,
-    /// Horns or skulls meeting; antlers clattering.
-    Clash,
-    /// A rabbit stamping a hind foot.
-    Thump,
+/// The table of calls, one row each: the kind, the name an entry gives it,
+/// roughly how loud the real thing is at 1 m (dB SPL, from field
+/// measurements: a songbird in the 80s, a lion's roar near 114), a trim so
+/// every pattern peaks near the same level dry
+/// (`tests::every_cry_peaks_alike`; loudness proper is the level before
+/// it), and the function that writes its pattern. `Cry`, `CRIES` and the
+/// lookups below are all made from these rows, so a new call is one row
+/// and its pattern function. The order is part of the data: a call's
+/// place in it seeds its pattern.
+macro_rules! cries {
+    ($($(#[$doc:meta])* $kind:ident, $name:literal, $spl:literal, $trim:literal, $pattern:ident;)*) => {
+        /// What kind of call.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum Cry {
+            $($(#[$doc])* $kind,)*
+        }
+
+        pub const CRIES: [Cry; [$(Cry::$kind),*].len()] = [$(Cry::$kind),*];
+
+        impl Cry {
+            pub fn name(self) -> &'static str {
+                match self {
+                    $(Cry::$kind => $name,)*
+                }
+            }
+
+            /// Roughly how loud the real thing is at 1 m, dB SPL.
+            pub fn spl(self) -> f32 {
+                match self {
+                    $(Cry::$kind => $spl,)*
+                }
+            }
+
+            /// A trim per kind so every pattern peaks near the same level dry.
+            fn trim(self) -> f32 {
+                match self {
+                    $(Cry::$kind => $trim,)*
+                }
+            }
+
+            /// Write this call's syllables into `p`.
+            fn write(self, p: &mut Pattern, b: &Build, r: &mut Rng) {
+                match self {
+                    $(Cry::$kind => $pattern(p, b, r),)*
+                }
+            }
+        }
+    };
 }
 
-pub const CRIES: [Cry; 40] = [
-    Cry::Song,
-    Cry::Caw,
-    Cry::Hoot,
-    Cry::Howl,
-    Cry::Yip,
-    Cry::Bugle,
-    Cry::Moo,
-    Cry::Neigh,
-    Cry::Trumpet,
-    Cry::Rumble,
-    Cry::Roar,
-    Cry::Chirp,
-    Cry::Snort,
-    Cry::Bark,
-    Cry::Bleat,
-    Cry::Grunt,
-    Cry::Honk,
-    Cry::Quack,
-    Cry::Screech,
-    Cry::Gull,
-    Cry::Pipe,
-    Cry::Chatter,
-    Cry::Drum,
-    Cry::Rattle,
-    Cry::Croak,
-    Cry::Trill,
-    Cry::Hiss,
-    Cry::Bellow,
-    Cry::Buzz,
-    Cry::Growl,
-    Cry::Scream,
-    Cry::Whoop,
-    Cry::Bray,
-    Cry::Blow,
-    Cry::Moan,
-    Cry::Groan,
-    Cry::Flap,
-    Cry::Splash,
-    Cry::Clash,
-    Cry::Thump,
-];
+cries! {
+    /// A songbird's song: a few phrases of whistles, trills and buzzes.
+    Song, "song", 85.0, 0.64, song;
+    /// A crow's caws.
+    Caw, "caw", 90.0, 0.89, caw;
+    /// A great horned owl's hoots.
+    Hoot, "hoot", 85.0, 0.7, hoot;
+    /// A coyote's (or a wolf's) howl.
+    Howl, "howl", 105.0, 0.75, howl;
+    /// A coyote's yips.
+    Yip, "yip", 95.0, 0.75, yip;
+    /// A bull elk in the rut.
+    // The trim is 3 dB over the rest: the elk's `boost` is already at
+    // `gain_of`'s ceiling, so this is what makes a bugle louder.
+    Bugle, "bugle", 108.0, 0.79, bugle;
+    Moo, "moo", 100.0, 1.55, moo;
+    /// A horse's whinny.
+    Neigh, "neigh", 100.0, 0.51, neigh;
+    /// An elephant's trumpet, and its rumble (mostly under hearing).
+    Trumpet, "trumpet", 112.0, 0.6, trumpet;
+    Rumble, "rumble", 105.0, 0.9, rumble;
+    /// A lion's roaring bout: moans, full roars, then grunts.
+    Roar, "roar", 114.0, 0.96, roar;
+    /// A field cricket.
+    Chirp, "chirp", 82.0, 0.69, chirp;
+    /// A deer's alarm blow.
+    Snort, "snort", 90.0, 1.02, snort;
+    /// A fox's bark, a sea lion's, a prairie dog's.
+    Bark, "bark", 95.0, 0.64, bark;
+    /// A sheep's baa, quavering.
+    Bleat, "bleat", 85.0, 1.12, bleat;
+    /// A pig's or a wildebeest's grunts, a hippo's at size.
+    Grunt, "grunt", 85.0, 1.64, grunt;
+    /// A goose's honks.
+    Honk, "honk", 95.0, 1.04, honk;
+    /// A duck's run of quacks.
+    Quack, "quack", 85.0, 1.07, quack;
+    /// A hawk's scream, or a falcon's cackle.
+    Screech, "screech", 95.0, 0.60, screech;
+    /// A gull's long call.
+    Gull, "gull", 95.0, 0.59, gull;
+    /// Shorebirds' and quail's whistled notes; a marmot's alarm.
+    Pipe, "pipe", 88.0, 0.63, pipe;
+    /// A squirrel's or a kingfisher's harsh rattle of notes.
+    Chatter, "chatter", 80.0, 0.64, chatter;
+    /// A woodpecker's bill on wood.
+    Drum, "drum", 95.0, 1.80, drum;
+    /// A rattlesnake's tail.
+    Rattle, "rattle", 70.0, 0.36, rattle;
+    /// A frog's rib-bit; a bullfrog's at size.
+    Croak, "croak", 90.0, 0.95, croak;
+    /// A toad's long trill, a nightjar's churr.
+    Trill, "trill", 85.0, 0.70, trill;
+    /// A snake's, a crocodile's or a goose's hiss.
+    Hiss, "hiss", 70.0, 0.43, hiss;
+    /// An alligator's bellow, a walrus's.
+    Bellow, "bellow", 105.0, 1.19, bellow;
+    /// A bee's wings.
+    Buzz, "buzz", 55.0, 0.60, buzz;
+    /// A bear's or a big cat's growl, or a jaguar sawing.
+    Growl, "growl", 85.0, 1.24, growl;
+    /// A cougar's or a vixen's scream.
+    Scream, "scream", 100.0, 0.57, scream;
+    /// A hyena's rising whoops.
+    Whoop, "whoop", 100.0, 0.71, whoop;
+    /// A donkey's hee-haw.
+    Bray, "bray", 105.0, 0.80, bray;
+    /// A whale's spout.
+    Blow, "blow", 100.0, 0.86, blow;
+    /// Long sliding tones: a humpback's song.
+    Moan, "moan", 85.0, 0.72, moan;
+    /// A zombie.
+    Groan, "groan", 80.0, 1.23, groan;
+    /// Wings clattering as a bird gets up.
+    Flap, "flap", 70.0, 0.70, flap;
+    /// A fish or a ray leaping and falling back.
+    Splash, "splash", 85.0, 0.68, splash;
+    /// Horns or skulls meeting; antlers clattering.
+    Clash, "clash", 100.0, 1.0, clash;
+    /// A rabbit stamping a hind foot.
+    Thump, "thump", 75.0, 0.64, thump;
+}
 
 impl Cry {
-    pub fn name(self) -> &'static str {
-        match self {
-            Cry::Song => "song",
-            Cry::Caw => "caw",
-            Cry::Hoot => "hoot",
-            Cry::Howl => "howl",
-            Cry::Yip => "yip",
-            Cry::Bugle => "bugle",
-            Cry::Moo => "moo",
-            Cry::Neigh => "neigh",
-            Cry::Trumpet => "trumpet",
-            Cry::Rumble => "rumble",
-            Cry::Roar => "roar",
-            Cry::Chirp => "chirp",
-            Cry::Snort => "snort",
-            Cry::Bark => "bark",
-            Cry::Bleat => "bleat",
-            Cry::Grunt => "grunt",
-            Cry::Honk => "honk",
-            Cry::Quack => "quack",
-            Cry::Screech => "screech",
-            Cry::Gull => "gull",
-            Cry::Pipe => "pipe",
-            Cry::Chatter => "chatter",
-            Cry::Drum => "drum",
-            Cry::Rattle => "rattle",
-            Cry::Croak => "croak",
-            Cry::Trill => "trill",
-            Cry::Hiss => "hiss",
-            Cry::Bellow => "bellow",
-            Cry::Buzz => "buzz",
-            Cry::Growl => "growl",
-            Cry::Scream => "scream",
-            Cry::Whoop => "whoop",
-            Cry::Bray => "bray",
-            Cry::Blow => "blow",
-            Cry::Moan => "moan",
-            Cry::Groan => "groan",
-            Cry::Flap => "flap",
-            Cry::Splash => "splash",
-            Cry::Clash => "clash",
-            Cry::Thump => "thump",
-        }
-    }
-
     pub fn parse(s: &str) -> Option<Cry> {
         CRIES.iter().copied().find(|c| c.name() == s)
-    }
-
-    /// Roughly how loud the real thing is at 1 m, dB SPL, from field
-    /// measurements: a songbird in the 80s, a lion's roar near 114.
-    pub fn spl(self) -> f32 {
-        match self {
-            Cry::Song => 85.0,
-            Cry::Caw => 90.0,
-            Cry::Hoot => 85.0,
-            Cry::Howl => 105.0,
-            Cry::Yip => 95.0,
-            Cry::Bugle => 108.0,
-            Cry::Moo => 100.0,
-            Cry::Neigh => 100.0,
-            Cry::Trumpet => 112.0,
-            Cry::Rumble => 105.0,
-            Cry::Roar => 114.0,
-            Cry::Chirp => 82.0,
-            Cry::Snort => 90.0,
-            Cry::Bark => 95.0,
-            Cry::Bleat => 85.0,
-            Cry::Grunt => 85.0,
-            Cry::Honk => 95.0,
-            Cry::Quack => 85.0,
-            Cry::Screech => 95.0,
-            Cry::Gull => 95.0,
-            Cry::Pipe => 88.0,
-            Cry::Chatter => 80.0,
-            Cry::Drum => 95.0,
-            Cry::Rattle => 70.0,
-            Cry::Croak => 90.0,
-            Cry::Trill => 85.0,
-            Cry::Hiss => 70.0,
-            Cry::Bellow => 105.0,
-            Cry::Buzz => 55.0,
-            Cry::Growl => 85.0,
-            Cry::Scream => 100.0,
-            Cry::Whoop => 100.0,
-            Cry::Bray => 105.0,
-            Cry::Blow => 100.0,
-            Cry::Moan => 85.0,
-            Cry::Groan => 80.0,
-            Cry::Flap => 70.0,
-            Cry::Splash => 85.0,
-            Cry::Clash => 100.0,
-            Cry::Thump => 75.0,
-        }
-    }
-
-    /// A trim per kind so every pattern peaks near the same level dry
-    /// (`tests::every_cry_peaks_alike`); loudness proper is `spl`.
-    fn trim(self) -> f32 {
-        match self {
-            Cry::Song => 0.64,
-            Cry::Caw => 0.89,
-            Cry::Hoot => 0.7,
-            Cry::Howl => 0.75,
-            Cry::Yip => 0.75,
-            // 3 dB over the rest: the elk's `boost` is already at `gain_of`'s
-            // ceiling, so this is what makes a bugle louder.
-            Cry::Bugle => 0.79,
-            Cry::Moo => 1.55,
-            Cry::Neigh => 0.51,
-            Cry::Trumpet => 0.6,
-            Cry::Rumble => 0.9,
-            Cry::Roar => 0.96,
-            Cry::Chirp => 0.69,
-            Cry::Snort => 1.02,
-            Cry::Bark => 0.64,
-            Cry::Bleat => 1.12,
-            Cry::Grunt => 1.64,
-            Cry::Honk => 1.04,
-            Cry::Quack => 1.07,
-            Cry::Screech => 0.60,
-            Cry::Gull => 0.59,
-            Cry::Pipe => 0.63,
-            Cry::Chatter => 0.64,
-            Cry::Drum => 1.80,
-            Cry::Rattle => 0.36,
-            Cry::Croak => 0.95,
-            Cry::Trill => 0.70,
-            Cry::Hiss => 0.43,
-            Cry::Bellow => 1.19,
-            Cry::Buzz => 0.60,
-            Cry::Growl => 1.24,
-            Cry::Scream => 0.57,
-            Cry::Whoop => 0.71,
-            Cry::Bray => 0.80,
-            Cry::Blow => 0.86,
-            Cry::Moan => 0.72,
-            Cry::Groan => 1.23,
-            Cry::Flap => 0.70,
-            Cry::Splash => 0.68,
-            Cry::Clash => 1.0,
-            Cry::Thump => 0.64,
-        }
     }
 
     /// The call for a caller of `size` (1 as the kind is made; 2 twice as
@@ -288,48 +154,7 @@ impl Cry {
             tk: size.powf(0.2),
         };
         let mut r = Rng::new(seed ^ (self as u32).wrapping_mul(0x51ED_27A1));
-        match self {
-            Cry::Song => song(&mut p, &b, &mut r),
-            Cry::Caw => caw(&mut p, &b, &mut r),
-            Cry::Hoot => hoot(&mut p, &b, &mut r),
-            Cry::Howl => howl(&mut p, &b, &mut r),
-            Cry::Yip => yip(&mut p, &b, &mut r),
-            Cry::Bugle => bugle(&mut p, &b, &mut r),
-            Cry::Moo => moo(&mut p, &b, &mut r),
-            Cry::Neigh => neigh(&mut p, &b, &mut r),
-            Cry::Trumpet => trumpet(&mut p, &b, &mut r),
-            Cry::Rumble => rumble(&mut p, &b, &mut r),
-            Cry::Roar => roar(&mut p, &b, &mut r),
-            Cry::Chirp => chirp(&mut p, &b, &mut r),
-            Cry::Snort => snort(&mut p, &b, &mut r),
-            Cry::Bark => bark(&mut p, &b, &mut r),
-            Cry::Bleat => bleat(&mut p, &b, &mut r),
-            Cry::Grunt => grunt(&mut p, &b, &mut r),
-            Cry::Honk => honk(&mut p, &b, &mut r),
-            Cry::Quack => quack(&mut p, &b, &mut r),
-            Cry::Screech => screech(&mut p, &b, &mut r),
-            Cry::Gull => gull(&mut p, &b, &mut r),
-            Cry::Pipe => pipe(&mut p, &b, &mut r),
-            Cry::Chatter => chatter(&mut p, &b, &mut r),
-            Cry::Drum => drum(&mut p, &b, &mut r),
-            Cry::Rattle => rattle(&mut p, &b, &mut r),
-            Cry::Croak => croak(&mut p, &b, &mut r),
-            Cry::Trill => trill(&mut p, &b, &mut r),
-            Cry::Hiss => hiss(&mut p, &b, &mut r),
-            Cry::Bellow => bellow(&mut p, &b, &mut r),
-            Cry::Buzz => buzz(&mut p, &b, &mut r),
-            Cry::Growl => growl(&mut p, &b, &mut r),
-            Cry::Scream => scream(&mut p, &b, &mut r),
-            Cry::Whoop => whoop(&mut p, &b, &mut r),
-            Cry::Bray => bray(&mut p, &b, &mut r),
-            Cry::Blow => blow(&mut p, &b, &mut r),
-            Cry::Moan => moan(&mut p, &b, &mut r),
-            Cry::Groan => groan(&mut p, &b, &mut r),
-            Cry::Flap => flap(&mut p, &b, &mut r),
-            Cry::Splash => splash(&mut p, &b, &mut r),
-            Cry::Clash => clash(&mut p, &b, &mut r),
-            Cry::Thump => thump(&mut p, &b, &mut r),
-        }
+        self.write(&mut p, &b, &mut r);
         let t = self.trim();
         for s in &mut p.syl[..p.n] {
             s.amp *= t;
@@ -1951,5 +1776,28 @@ fn clash(p: &mut Pattern, b: &Build, r: &mut Rng) {
             ..Syl::default()
         });
         t += r.range(0.08, 0.2) * b.tk;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The calls library entries name, in table order. A call's place in
+    /// the table seeds its pattern, so a new one goes at the end, here too.
+    const NAMES: [&str; 40] = [
+        "song", "caw", "hoot", "howl", "yip", "bugle", "moo", "neigh", "trumpet", "rumble", "roar", "chirp", "snort", "bark", "bleat", "grunt", "honk", "quack", "screech", "gull", "pipe", "chatter",
+        "drum", "rattle", "croak", "trill", "hiss", "bellow", "buzz", "growl", "scream", "whoop", "bray", "blow", "moan", "groan", "flap", "splash", "clash", "thump",
+    ];
+
+    #[test]
+    fn the_table_has_todays_calls_and_every_name_round_trips() {
+        let names: Vec<&str> = CRIES.iter().map(|c| c.name()).collect();
+        assert_eq!(names, NAMES);
+        for (i, c) in CRIES.iter().enumerate() {
+            assert_eq!(*c as usize, i, "{} is out of place", c.name());
+            assert_eq!(Cry::parse(c.name()), Some(*c));
+        }
+        assert_eq!(Cry::parse("no such call"), None);
     }
 }

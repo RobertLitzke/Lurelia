@@ -27,12 +27,13 @@
 //! a rate the season sets, so a shower in autumn is gone by evening and the
 //! same shower in winter stays and deepens.
 
+use crate::util::lerp;
 use crate::world::noise::Rng;
 use crate::world::weather::{Build, Kind, KINDS};
 use serde::{Deserialize, Serialize};
 
 /// A part of the year.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Season {
     Spring,
@@ -223,30 +224,26 @@ impl Default for Phase {
     }
 }
 
-fn mix(a: f32, b: f32, t: f32) -> f32 {
-    a + (b - a) * t
-}
-
 impl Phase {
     /// Two seasons, `t` of the way from the first to the second.
     pub fn blend(a: Phase, b: Phase, t: f32) -> Phase {
         let t = t.clamp(0.0, 1.0);
         let mut out = Phase {
-            green: [mix(a.green[0], b.green[0], t), mix(a.green[1], b.green[1], t), mix(a.green[2], b.green[2], t)],
-            straw: mix(a.straw, b.straw, t),
-            saturation: mix(a.saturation, b.saturation, t),
-            brightness: mix(a.brightness, b.brightness, t),
-            warmth: mix(a.warmth, b.warmth, t),
-            melt: mix(a.melt, b.melt, t),
+            green: [lerp(a.green[0], b.green[0], t), lerp(a.green[1], b.green[1], t), lerp(a.green[2], b.green[2], t)],
+            straw: lerp(a.straw, b.straw, t),
+            saturation: lerp(a.saturation, b.saturation, t),
+            brightness: lerp(a.brightness, b.brightness, t),
+            warmth: lerp(a.warmth, b.warmth, t),
+            melt: lerp(a.melt, b.melt, t),
             weather: a.weather,
             abroad: a.abroad,
-            declination: mix(a.declination, b.declination, t),
+            declination: lerp(a.declination, b.declination, t),
         };
         for i in 0..out.weather.len() {
-            out.weather[i] = mix(a.weather[i], b.weather[i], t);
+            out.weather[i] = lerp(a.weather[i], b.weather[i], t);
         }
         for i in 0..out.abroad.len() {
-            out.abroad[i] = mix(a.abroad[i], b.abroad[i], t);
+            out.abroad[i] = lerp(a.abroad[i], b.abroad[i], t);
         }
         out
     }
@@ -266,7 +263,7 @@ impl Phase {
             // the year walks between that and all of it.
             Some(w) => {
                 let deep = (1.0 - self.abroad[i]) / (1.0 - Season::Winter.phase().abroad[i]).max(1e-3);
-                mix(1.0, w, deep.clamp(0.0, 1.0))
+                lerp(1.0, w, deep.clamp(0.0, 1.0))
             }
             None => self.abroad[i],
         }

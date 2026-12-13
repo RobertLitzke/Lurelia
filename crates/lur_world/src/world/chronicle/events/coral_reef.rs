@@ -197,9 +197,9 @@ pub struct CoralReef {
     #[serde(default = "default_taper")]
     taper: f32,
     #[serde(default = "default_rock")]
-    rock: String,
+    rock: crate::library::MatName,
     #[serde(default = "default_sand")]
-    sand: String,
+    sand: crate::library::MatName,
     #[serde(default)]
     poi: Option<String>,
 }
@@ -215,10 +215,19 @@ fn default_taper() -> f32 {
 }
 /// The reef's rock where the event names none (`events::defaults_used`).
 pub const ROCK: &str = "reef_rock";
-fn default_rock() -> String {
+
+/// What this event falls back on (`events::Defaults`).
+pub fn defaults_used(e: &serde_json::Value, _: &crate::library::Library) -> Vec<&'static str> {
+    if super::left_out(e, "rock") {
+        vec![ROCK]
+    } else {
+        Vec::new()
+    }
+}
+fn default_rock() -> crate::library::MatName {
     ROCK.into()
 }
-fn default_sand() -> String {
+fn default_sand() -> crate::library::MatName {
     "sand".into()
 }
 
@@ -229,10 +238,7 @@ pub fn nearest(line: &[Vec2], cum: &[f32], p: Vec2) -> (f32, f32, Vec2) {
     for k in 0..line.len() - 1 {
         let (a, b) = (line[k], line[k + 1]);
         let ab = b - a;
-        let len2 = ab.length_squared().max(1e-6);
-        let t = ((p - a).dot(ab) / len2).clamp(0.0, 1.0);
-        let q = a + ab * t;
-        let d = p.distance(q);
+        let (d, q, t) = crate::world::chronicle::geom::seg_foot_e6(a, b, p);
         if d < best.0 {
             let left = Vec2::new(-ab.y, ab.x).normalize_or_zero();
             let side = if (p - q).dot(left) >= 0.0 { 1.0 } else { -1.0 };
@@ -243,11 +249,11 @@ pub fn nearest(line: &[Vec2], cum: &[f32], p: Vec2) -> (f32, f32, Vec2) {
 }
 
 impl Process for CoralReef {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let (seed, cause) = (cx.seed, cx.cause);
-        let pts: Vec<Vec2> = self.path.iter().map(|p| cx.pos(p)).collect();
+        let pts: Vec<Vec2> = cx.points(&self.path)?;
         if pts.len() < 2 {
-            return "coral_reef: a path needs two points".into();
+            return Ok("coral_reef: a path needs two points".into());
         }
         let line = spline(&pts, false, 4.0);
         let mut cum = vec![0.0f32];
@@ -255,8 +261,8 @@ impl Process for CoralReef {
             cum.push(cum.last().unwrap() + w[0].distance(w[1]));
         }
         let length = *cum.last().unwrap();
-        let rock = cx.mat(&self.rock);
-        let sand = cx.mat(&self.sand);
+        let rock = cx.mat(&self.rock)?;
+        let sand = cx.mat(&self.sand)?;
         let sea = cx.f.sea;
         let fore = self.fore;
         // The sea is on the side where the ground 40 m off the crest is
@@ -344,6 +350,6 @@ impl Process for CoralReef {
         if let Some(name) = &self.poi {
             cx.pois.push(Poi { name: name.clone(), pos: line[line.len() / 2], cause });
         }
-        format!("coral reef {length:.0} m long, {cells} cells, wall {:.0}-{:.0} m deep, {ncaves} cave sections", fore.wall_top, fore.wall_foot.min(sea - 1.0))
+        Ok(format!("coral reef {length:.0} m long, {cells} cells, wall {:.0}-{:.0} m deep, {ncaves} cave sections", fore.wall_top, fore.wall_foot.min(sea - 1.0)))
     }
 }

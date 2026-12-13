@@ -21,7 +21,6 @@
 //! sea level), so they are kept between the bed and the surface by hand.
 //! `Terrain::bed` is the height of the sea or lake bed.
 
-use super::terrain::Terrain;
 use super::{Creature, Look, Species};
 use crate::anim::{Plan, Role};
 use crate::fx::Cue;
@@ -45,37 +44,16 @@ pub struct Stats {
 }
 
 /// How a school lives (library `habit`). See `Behaviour::habit`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum Habit {
-    #[default]
-    Open,
-    Cloud,
-    Hover,
-    Patrol,
-    Rest,
-    Bait,
-    Pulse,
-    Burrow,
-    Cruise,
+pub use crate::library::SwimHabit as Habit;
+
+/// What a habit means to a school. A trait because the enum is the
+/// library's, which reads it from the entry.
+trait Ways {
+    fn startles(self) -> bool;
+    fn roam(self) -> (f32, f32);
 }
 
-pub const HABITS: [&str; 9] = ["open", "cloud", "hover", "patrol", "rest", "bait", "pulse", "burrow", "cruise"];
-
-impl Habit {
-    pub fn of(sp: &Species) -> Habit {
-        match sp.beh.habit.as_deref() {
-            Some("cloud") => Habit::Cloud,
-            Some("hover") => Habit::Hover,
-            Some("patrol") => Habit::Patrol,
-            Some("rest") => Habit::Rest,
-            Some("bait") => Habit::Bait,
-            Some("pulse") => Habit::Pulse,
-            Some("burrow") => Habit::Burrow,
-            Some("cruise") => Habit::Cruise,
-            _ => Habit::Open,
-        }
-    }
-
+impl Ways for Habit {
     /// Minds the diver at all: these go about their business whoever comes.
     fn startles(self) -> bool {
         !matches!(self, Habit::Patrol | Habit::Cruise | Habit::Pulse | Habit::Burrow)
@@ -251,7 +229,7 @@ fn swim_depth(sp: &Species, depth: f32) -> f32 {
 pub fn spawn_school(world: &mut hecs::World, s: usize, species: &[Species], models: &[crate::models::Model], at: Vec3, depth: f32, n: u32, seed: u32) {
     let sp = &species[s];
     let mut rng = Rng::new(seed | 1);
-    let habit = Habit::of(sp);
+    let habit = sp.beh.habit.unwrap_or_default();
     let sc = School {
         species: s,
         habit,
@@ -362,18 +340,18 @@ fn splash(cues: &mut Vec<Cue>, name: &'static str, at: Vec3, radius: f32, amount
 }
 
 /// Step every swimmer and every blob of spray.
-#[allow(clippy::too_many_arguments)]
-pub fn update(
-    world: &mut hecs::World,
-    species: &[Species],
-    groups: &[super::flock::Group],
-    models: &[crate::models::Model],
-    dt: f32,
-    threat: &super::startle::Threat,
-    terrain: &Terrain,
-    stats: &mut Stats,
-    sprays: &mut Vec<Cue>,
-) {
+pub fn update(cx: &mut super::movers::StepCtx) {
+    let (species, models, dt, threat, terrain) = (cx.species, cx.models, cx.dt, cx.threat, cx.terrain);
+    let (world, stats, sprays) = (&mut *cx.world, &mut *cx.swim, &mut *cx.cues);
+    // The counts of what is in the water now start again each step; the
+    // tallies of what has happened run on.
+    *stats = Stats {
+        leaps: stats.leaps,
+        spouts: stats.spouts,
+        breaches: stats.breaches,
+        shallow: stats.shallow,
+        ..Default::default()
+    };
     let player = threat.pos;
     let sea = terrain.sea;
     let bed = |x: f32, z: f32| terrain.bed(x, z);
@@ -381,6 +359,11 @@ pub fn update(
     // with the tide and the swell on it (`Terrain::sea_at`).
     let surf = |x: f32, z: f32| terrain.inland_water(x, z).map_or_else(|| terrain.sea_at(x, z), |w| w.0.max(sea));
     let in_river = |x: f32, z: f32| terrain.inland_water(x, z).is_some_and(|w| w.0 > sea);
+    // The surface at low water: what the depth that steers a swimmer is
+    // measured against, so schools keep out of water the ebb leaves dry.
+    // Measured against the sea now, a salmon or a manta over the flats when
+    // the tide went out was left lying on the sand.
+    let low = |x: f32, z: f32| terrain.inland_water(x, z).map_or_else(|| terrain.sea_low(x, z), |w| w.0.max(sea));
     // Beyond the world's edge counts as dry, so nothing swims off it. Under
     // a roof (a sea cave) the height field holds the land overhead, so the
     // depth is down to the floor under the surface there, and rock at the
@@ -389,7 +372,7 @@ pub fn update(
         if !terrain.inside(x, z, 20.0) {
             0.0
         } else {
-            let (s, b) = (surf(x, z), bed(x, z));
+            let (s, b) = (low(x, z), bed(x, z));
             if b > s {
                 let p = Vec3::new(x, s - 0.3, z);
                 if terrain.in_rock(p) {
@@ -436,10 +419,9 @@ pub fn update(
         sc.timer -= dt;
         sc.flee = (sc.flee - dt).max(0.0);
         sc.phase += dt * 0.25;
-        let nerve = super::startle::Nerve::of(sp, None, super::age::Stage::Adult);
         let habit = sc.habit;
         sc.hide = (sc.hide - dt).max(0.0);
-        if habit.startles() && m.iter().any(|x| near(x.0, super::startle::reach(&nerve, threat, x.0, 3.0))) && sc.flee <= 0.0 {
+        if habit.startles() && m.iter().any(|x| near(x.0, super::startle::sense(sp, None, None, threat, x.0, 3.0))) && sc.flee <= 0.0 {
             if habit == Habit::Cloud {
                 // A cloud drops into its coral rather than leaving it.
                 sc.hide = 3.0 + sc.rng.unit() * 2.0;
@@ -572,7 +554,8 @@ pub fn update(
         stats.fish += 1;
         let sp = &species[me.species];
         let big = big_swimmer(sp, &models[l.model]);
-        let g = &groups[me.species];
+        let g = super::flock::group_of(sp);
+        let g = &*g;
         let (goal, fleeing, habit, paused, hiding) = schools.get(&f.school).copied().unwrap_or((l.pos, false, Habit::Open, false, false));
         let (pace, _) = crate::variety::pace(morph);
         let p0 = l.pos;
@@ -851,12 +834,13 @@ pub fn update(
         let _ = world.despawn(e);
         let m = &models[species[s].model];
         let seed = e.id().wrapping_mul(0x9e37_79b9) | 1;
-        world.spawn((
+        let walker = world.spawn((
             super::walk::Critter::new(yaw, 3.0, seed, 1.0),
             Creature::of(s),
             crate::physics::Body::new(m.half_w, m.height),
             Look::new(species[s].model, at, yaw),
         ));
+        super::walk::kit(world, walker, &species[s], None);
     }
 
     // Whales.
@@ -1059,7 +1043,6 @@ mod tests {
         sp.beh.depth = Some([2.0, 6.0]);
         let y = band_y(&sp, Habit::Patrol, 0.0, 24.0, 0.5);
         assert!((y - 20.0).abs() < 1e-4, "{y}");
-        assert_eq!(HABITS.len(), 9);
     }
 
     #[test]

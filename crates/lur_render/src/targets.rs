@@ -1,6 +1,6 @@
 //! The textures the scene is drawn into.
 
-use crate::gpu::{DEPTH, HDR};
+use crate::gpu::DEPTH;
 
 pub struct SceneTargets {
     /// What the main pass draws into; the same as `hdr` with one sample.
@@ -14,8 +14,8 @@ impl SceneTargets {
     pub fn new(device: &wgpu::Device, w: u32, h: u32, samples: u32) -> Self {
         let ra = wgpu::TextureUsages::RENDER_ATTACHMENT;
         let read = ra | wgpu::TextureUsages::TEXTURE_BINDING;
-        let hdr = texture(device, "hdr", w, h, HDR, 1, read);
-        let hdr_msaa = if samples > 1 { texture(device, "hdr msaa", w, h, HDR, samples, ra) } else { hdr.clone() };
+        let hdr = texture(device, "hdr", w, h, crate::gpu::scene_format(), 1, read);
+        let hdr_msaa = if samples > 1 { texture(device, "hdr msaa", w, h, crate::gpu::scene_format(), samples, ra) } else { hdr.clone() };
         let depth = texture(device, "depth", w, h, DEPTH, samples, read);
         Self { hdr_msaa, hdr, depth, samples }
     }

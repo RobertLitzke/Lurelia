@@ -54,12 +54,16 @@
           ]
         },
         "pattern": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TexPattern"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "default": null,
-          "description": "A different pattern verb for the calm style only.",
-          "type": [
-            "string",
-            "null"
-          ]
+          "description": "A different pattern verb for the calm style only."
         },
         "scale": {
           "default": null,
@@ -260,8 +264,8 @@
           "type": "number"
         },
         "pattern": {
-          "description": "Texture pattern verb: noise, speckle, strata, columns, cracks, blotch,\nplanks, coursed, glass, ripples, grain, rings, thatch, flat.",
-          "type": "string"
+          "$ref": "#/$defs/TexPattern",
+          "description": "Texture pattern verb."
         },
         "scale": {
           "default": 4.0,
@@ -329,6 +333,79 @@
         }
       ],
       "description": "A material's `sprites`: a rule by name, or a rule with a leaf shape."
+    },
+    "Surface": {
+      "description": "What a material is like to drive on, as its entry names it\n(`surface`).",
+      "oneOf": [
+        {
+          "enum": [
+            "hardpack",
+            "rock",
+            "grass",
+            "mud",
+            "snow"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "sand_wet",
+          "description": "Sand below the tide line: firm and fast.",
+          "type": "string"
+        },
+        {
+          "const": "sand_soft",
+          "description": "Dune sand: bogs a slow wheel, planes a fast one.",
+          "type": "string"
+        },
+        {
+          "const": "ice",
+          "description": "Black ice, glass, a skin of brine on salt: hardly any grip, long\nslides. Only a material that says so (`\"surface\": \"ice\"`) is ice.",
+          "type": "string"
+        }
+      ]
+    },
+    "TexPattern": {
+      "description": "The texture pattern verbs a recipe may name (`pattern`). What each\npaints is in lur_voxel_render's render/recipes.rs.",
+      "enum": [
+        "flat",
+        "noise",
+        "speckle",
+        "strata",
+        "columns",
+        "cracks",
+        "blotch",
+        "planks",
+        "coursed",
+        "glass",
+        "ripples",
+        "grain",
+        "rings",
+        "thatch",
+        "gravel",
+        "stars"
+      ],
+      "type": "string"
+    },
+    "Tint": {
+      "description": "The broad colour fields a material may take part in (`tint`).",
+      "oneOf": [
+        {
+          "enum": [
+            "leaves"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "meadow",
+          "description": "Like grass.",
+          "type": "string"
+        },
+        {
+          "const": "needles",
+          "description": "Calm style only.",
+          "type": "string"
+        }
+      ]
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -385,6 +462,14 @@
       "default": false,
       "description": "Ground whose border with other ground is drawn sharp, not blended with\nnoise (paving, road surfaces).",
       "type": "boolean"
+    },
+    "door": {
+      "default": null,
+      "description": "A door: it swings open where a body walks into it (lur_play\nplatforms.rs). Left out, a material whose name starts `door_` is one.",
+      "type": [
+        "boolean",
+        "null"
+      ]
     },
     "drift": {
       "anyOf": [
@@ -508,6 +593,11 @@
       },
       "type": "array"
     },
+    "see_through": {
+      "default": false,
+      "description": "See-through, like clear window glass: drawn over what stands behind\nit, which shows through, and lets the sun in. Still solid to walk\ninto and to shoot. Inherited through `like`, so dark glass built on\nclear glass sets it false.",
+      "type": "boolean"
+    },
     "shade": {
       "description": "With `like`: a brightness multiple on every colour taken from the parent.",
       "type": "number"
@@ -542,23 +632,31 @@
       "description": "What grows on the material as sprites (mesh/sprites.rs `SPRITE_RULES`):\n`\"grass\"`, `\"fern\"`, `\"needles\"`, `\"cattail head\"`, or for leaves a\nshape as well, `{\"rule\": \"leaves\", \"shape\": \"broad\"}`. Left out, nothing\ngrows on it, whatever it is called; a world's ground with a `grass`\nblock still grows short dry tufts."
     },
     "surface": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Surface"
+        },
+        {
+          "type": "null"
+        }
+      ],
       "default": null,
-      "description": "What it is like to drive on (world/surface.rs: hardpack, rock,\nsand_wet, sand_soft, grass, mud, snow). Guessed from the name if\nleft out.",
-      "type": [
-        "string",
-        "null"
-      ]
+      "description": "What it is like to drive on (world/surface.rs: hardpack, rock,\nsand_wet, sand_soft, grass, mud, snow). Guessed from the name if\nleft out."
     },
     "texture": {
       "$ref": "#/$defs/Recipe"
     },
     "tint": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Tint"
+        },
+        {
+          "type": "null"
+        }
+      ],
       "default": null,
-      "description": "Broad colour fields across the land: \"meadow\" (like grass), \"leaves\" or\n\"needles\" (calm style only). Default none.",
-      "type": [
-        "string",
-        "null"
-      ]
+      "description": "Broad colour fields across the land: \"meadow\" (like grass), \"leaves\" or\n\"needles\" (calm style only). Default none."
     },
     "top": {
       "anyOf": [

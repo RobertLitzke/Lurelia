@@ -13,6 +13,7 @@ pub mod canopy;
 pub mod chronicle;
 pub mod cloth;
 pub mod city;
+pub mod crossing;
 pub mod clock;
 pub mod damp;
 pub mod falls;

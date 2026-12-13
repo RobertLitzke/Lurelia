@@ -1,8 +1,10 @@
-use crate::world::chronicle::geom::segments_cross;
+use crate::world::fields::Water;
+use crate::util::seg_near3;
+use crate::world::chronicle::geom::{seg_foot_e6, segments_cross};
 use crate::world::chronicle::{EventCtx, Process};
 use crate::world::fields::{Growth, Poi, Pos};
 use crate::world::gen::Tree;
-use crate::world::noise::{hash32, perlin2, unit};
+use crate::world::noise::{hash32, perlin2, Rng};
 use crate::world::route::{self, ribbon::Ribbons};
 use crate::world::stamp::trunk_reach;
 use glam::{Vec2, Vec3};
@@ -135,26 +137,23 @@ impl Edge {
 }
 
 impl Process for CanopyTown {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let centre = cx.pos(&self.at);
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let centre = cx.pos(&self.at)?;
         let seed = cx.seed;
         let kits = [&self.ring, &self.rail, &self.walk, &self.stair].map(|k| route::kit_index(cx, k));
         let [Some(k_ring), Some(k_rail), Some(k_walk), Some(k_stair)] = kits else {
-            return "skipped: a kit is missing".into();
+            return Ok("skipped: a kit is missing".into());
         };
         let walk_half = cx.state.get::<Ribbons>().kits[k_walk].half;
         let stair_half = cx.state.get::<Ribbons>().kits[k_stair].half;
         let plants: Vec<usize> = self.hosts.iter().filter_map(|n| cx.lib.plant(n)).collect();
         if plants.is_empty() {
-            return "skipped: no host plant found".into();
+            return Ok("skipped: no host plant found".into());
         }
 
         // ---- hosts ---------------------------------------------------------
-        let mut rng = seed ^ 0x7472_6565;
-        let mut rnd = || {
-            rng = hash32(rng.wrapping_add(0x6d2b_79f5));
-            unit(rng)
-        };
+        let mut rng = Rng::walker(seed ^ 0x7472_6565);
+        let mut rnd = || rng.unit();
         let mut hosts: Vec<Host> = Vec::new();
         let sea = cx.f.sea;
         for _ in 0..self.count * 60 {
@@ -169,7 +168,7 @@ impl Process for CanopyTown {
             }
             let i = cx.f.idx(p.x, p.y);
             let ground = cx.f.height(p.x, p.y);
-            if cx.f.water[i] != 0 || cx.f.occupied[i] || ground < sea + 1.0 || cx.f.slope[i] > 0.5 {
+            if cx.f.water[i] != Water::None || cx.f.occupied[i] || ground < sea + 1.0 || cx.f.slope[i] > 0.5 {
                 continue;
             }
             if hosts.iter().any(|h| h.c.distance(p) < self.spacing) {
@@ -192,7 +191,7 @@ impl Process for CanopyTown {
             hosts.push(Host { c: p, ground, tree });
         }
         if hosts.len() < 2 {
-            return format!("skipped: only {} host found", hosts.len());
+            return Ok(format!("skipped: only {} host found", hosts.len()));
         }
 
         // ---- platforms -----------------------------------------------------
@@ -335,7 +334,7 @@ impl Process for CanopyTown {
             gaps[k].push((head, (stair_half + 0.35) / plats[k].outer));
             stair_len += route::lay_heights(cx, &line, k_stair, hs).length;
         }
-        if std::env::var_os("VG_CANOPY_DEBUG").is_some() {
+        if lur_base::knob::VG_CANOPY_DEBUG.is_set() {
             for (k, p) in plats.iter().enumerate() {
                 let h = &hosts[p.host];
                 eprintln!("platform {k}: at {:.0},{:.0} ground {:.1} deck {:.1} (+{:.1}) r {:.1} crown from +{:.1} stair {}", h.c.x, h.c.y, h.ground, p.y, p.y - h.ground, p.r, h.tree.canopy_lo, stair_at.contains(&k));
@@ -362,7 +361,7 @@ impl Process for CanopyTown {
                 cause: cx.cause,
             });
         }
-        format!(
+        Ok(format!(
             "{} hosts, {} walkways ({} in the tree, {loops} loops), {total:.0} m of walkway, {} stairs ({stair_len:.0} m){}{}",
             hosts.len(),
             built.len(),
@@ -370,7 +369,7 @@ impl Process for CanopyTown {
             stair_at.len(),
             if groups.len() > 1 { format!(", {} separate groups", groups.len()) } else { String::new() },
             if rejected_cross > 0 { format!(", {rejected_cross} links refused for crossing or crowding") } else { String::new() },
-        )
+        ))
     }
 }
 
@@ -391,7 +390,7 @@ impl CanopyTown {
                 }
                 continue;
             }
-            let (d, t) = seg_point(ea, eb, h.c);
+            let (d, _, t) = seg_foot_e6(ea, eb, h.c);
             let y = at(t);
             if d < trunk_reach(&h.tree, y - h.ground, 0.0) + half + PASS_TRUNK {
                 return false;
@@ -404,7 +403,7 @@ impl CanopyTown {
             if k == a || k == b {
                 continue;
             }
-            let (d, t) = seg_point(ea, eb, hosts[p.host].c);
+            let (d, _, t) = seg_foot_e6(ea, eb, hosts[p.host].c);
             if (at(t) - p.y).abs() < PASS_OVER && d < p.outer + half + 0.6 {
                 return false;
             }
@@ -488,13 +487,6 @@ impl CanopyTown {
     }
 }
 
-/// Distance from `p` to the segment and how far along it the nearest point is.
-fn seg_point(a: Vec2, b: Vec2, p: Vec2) -> (f32, f32) {
-    let ab = b - a;
-    let t = ((p - a).dot(ab) / ab.length_squared().max(1e-6)).clamp(0.0, 1.0);
-    (p.distance(a + ab * t), t)
-}
-
 /// Does a walkway from `ea` (height `ya`) to `eb` keep its headroom clear of
 /// the tree's limbs? Sampled every metre: a limb is a segment with a radius.
 fn limbs_clear(t: &Tree, ea: Vec2, eb: Vec2, ya: f32, yb: f32, half: f32) -> bool {
@@ -510,9 +502,7 @@ fn limbs_clear(t: &Tree, ea: Vec2, eb: Vec2, ya: f32, yb: f32, half: f32) -> boo
             if r < 0.12 {
                 continue;
             }
-            let ab = b - a;
-            let u = ((mid - a).dot(ab) / ab.length_squared().max(1e-6)).clamp(0.0, 1.0);
-            if (a + ab * u).distance(mid) < r + half.max(HEADROOM * 0.5) + 0.3 {
+            if seg_near3(a, b, mid).0.distance(mid) < r + half.max(HEADROOM * 0.5) + 0.3 {
                 return false;
             }
         }

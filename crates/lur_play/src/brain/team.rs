@@ -32,29 +32,6 @@
 use super::{Goal, Order, Role, Sighting};
 use glam::Vec3;
 
-/// Whether a tournament change is on (docs/BOTS.md "What the bench found"). Each one can be
-/// switched off by naming it in `CTF_OFF` (comma-separated), so the bench
-/// can play a change against its absence from one build: other work on the
-/// code moves the numbers between builds, and only a paired run measures
-/// the change and nothing else. Read once.
-///
-/// A change the tournament tried and turned down stays in the code but is
-/// off unless named in `CTF_ON`: `REJECTED`.
-pub fn trying(name: &str) -> bool {
-    fn list(var: &str) -> Vec<String> {
-        std::env::var(var).map(|v| v.split(',').map(|s| s.trim().to_string()).collect()).unwrap_or_default()
-    }
-    static OFF: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
-    static ON: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
-    if REJECTED.contains(&name) {
-        return ON.get_or_init(|| list("CTF_ON")).iter().any(|o| o == name);
-    }
-    !OFF.get_or_init(|| list("CTF_OFF")).iter().any(|o| o == name)
-}
-
-/// Tournament changes that lost their paired round (docs/BOTS.md).
-const REJECTED: [&str; 7] = ["overwatch", "react", "cutoff", "lead", "hide", "reload", "stick"];
-
 /// Seconds between plans when nothing happens.
 pub const PLAN_EVERY_S: f32 = 1.0;
 /// The least a bot keeps a job before a plan with no flag news may change it.
@@ -66,9 +43,6 @@ const STICK_M: f32 = 25.0;
 const CHASE_S: f32 = 5.0;
 /// How far a defender ranges from its post.
 const LEASH_M: f32 = 22.0;
-/// An overwatch barely leaves its post, and picks its gun for this range.
-const OVERWATCH_LEASH_M: f32 = 6.0;
-const OVERWATCH_REACH_M: f32 = 40.0;
 
 /// One of the side, as the team brain knows them: its own, so all of it.
 #[derive(Clone, Copy, Debug)]
@@ -111,9 +85,6 @@ pub struct TeamCtx<'a> {
     pub lanes: &'a [Vec3],
     /// Where its defenders stand, best first (`posts`).
     pub posts: &'a [Vec3],
-    /// High ground on its own half over the middle, best first
-    /// (`vantages`); empty on a flat map.
-    pub vantages: &'a [Vec3],
     /// Captures each side needs no more of, and seconds left in the match:
     /// a side behind with a minute left sends everybody.
     pub behind: bool,
@@ -143,7 +114,8 @@ pub enum Coach {
     /// Everybody attacks, all the time.
     Rush,
     /// The plan as it was before the tournament (`team_v0`), for the bench
-    /// to play the current one against.
+    /// to play the current one against. Due for deletion with `team_v0` on
+    /// 2027-03-01 unless a bench run has needed it since.
     Base,
 }
 
@@ -151,8 +123,9 @@ pub enum Coach {
 #[derive(Default)]
 pub struct TeamBrain {
     pub coach: Coach,
-    /// The frozen planner, used when `coach` is `Base`.
-    base: super::team_v0::TeamBrain,
+    /// The frozen planner, built the first time a plan is asked of a side
+    /// whose `coach` is `Base`.
+    base: Option<Box<super::team_v0::TeamBrain>>,
     /// Each bot's job and when it got it.
     jobs: Vec<(usize, Role, f32)>,
     /// Seconds to the next plan.
@@ -168,29 +141,21 @@ pub struct TeamBrain {
     lane_of: Vec<(usize, Vec3)>,
     /// When an enemy was last seen near its stand, by anybody on the side.
     threat_at: f32,
-    /// Stance changes under test (`brain::TWEAKS`: `stance`, `reset`,
-    /// `group`), set for one side by the CTF bench.
-    pub tweaks: u32,
 }
 
-/// How near its stand an enemy has to be seen, and how lately, for a
-/// reactive defence to hold its posts.
+/// How near its stand an enemy has to be seen, and how lately, for the
+/// defence to drop back from midfield to its posts.
 const THREAT_M: f32 = 30.0;
 const THREAT_S: f32 = 10.0;
 /// An attacker's urgency when pressing: over `obey`'s 0.8 bar for breaking
 /// off.
 const ATTACK_PRESS: f32 = 0.85;
-/// How far along the thief's way home, from where it was seen, retrievers
-/// head to cut it off.
-const CUTOFF_LEAD: f32 = 0.35;
 /// How long a killed enemy counts as reset: respawned at its own end and
 /// walking back.
 pub const RESET_S: f32 = 10.0;
 /// How far toward the enemy, as a share of the way between the stands, a
-/// defender stands while nobody threatens the flag (`stance`).
+/// defender stands while nobody threatens the flag.
 const FORWARD: f32 = 0.4;
-/// A grouped attacker this near the flag stops following and goes for it.
-const GROUP_PUSH_M: f32 = 25.0;
 
 /// How many of `n` bots defend when nothing is happening.
 fn defenders(n: usize) -> usize {
@@ -202,10 +167,6 @@ fn defenders(n: usize) -> usize {
 }
 
 impl TeamBrain {
-    fn on(&self, name: &str) -> bool {
-        super::tweak_bit(name).is_some_and(|b| self.tweaks & b != 0)
-    }
-
     /// Whether a plan is due: on the clock, or at once when a flag moved.
     pub fn due(&mut self, dt: f32, news: bool) -> bool {
         self.next -= dt;
@@ -221,7 +182,7 @@ impl TeamBrain {
     /// living bot of the side.
     pub fn plan(&mut self, cx: &TeamCtx, sightings: &[Sighting], urgent: bool) -> Vec<(usize, Order)> {
         if self.coach == Coach::Base {
-            return self.base.plan(cx, sightings, urgent);
+            return self.base.get_or_insert_with(Default::default).plan(cx, sightings, urgent);
         }
         self.plans += 1;
         let bots: Vec<&Member> = cx.members.iter().filter(|m| m.bot && m.alive).collect();
@@ -236,19 +197,7 @@ impl TeamBrain {
         };
         if let Some(c) = carrier {
             if free.iter().any(|m| m.who == c) {
-                // In a standoff it cannot score: it waits off the stand, at
-                // the side's first post, where it is not the first thing a
-                // returning enemy walks into. Its own flag coming home is a
-                // flag event, so the next plan sends it on at once.
-                let goal = match (cx.own.seen, cx.posts.first()) {
-                    (Seen::Carried { .. } | Seen::Dropped(_), Some(&post)) if trying("hide") => Goal::Hold {
-                        post,
-                        leash: 4.0,
-                        watch: cx.theirs.stand,
-                    },
-                    _ => Goal::Point(cx.own.stand),
-                };
-                out.push((c, Order::new(Role::Carry, goal, 1.0)));
+                out.push((c, Order::new(Role::Carry, Goal::Point(cx.own.stand), 1.0)));
                 take(&mut free, c);
             }
         }
@@ -314,16 +263,13 @@ impl TeamBrain {
             // Chase the last sighting while it is fresh; after that, cut
             // them off where they are going, which is their own stand.
             let goal = match self.carrier_seen {
-                // Cut-off: lead the thief along its way home rather than
-                // run to where it was.
-                Some((p, t)) if cx.now - t < CHASE_S && trying("cutoff") => p + (cx.theirs.stand - p) * CUTOFF_LEAD,
                 Some((p, t)) if cx.now - t < CHASE_S => p,
                 _ => cx.theirs.stand,
             };
             // A standoff, both flags out, is broken by whoever gets their
             // own flag back first, and the carrier cannot score until then:
             // everybody but the carrier goes. Otherwise half the side.
-            let k = if carrier.is_some() && trying("standoff") { free.len() } else { (free.len() / 2).max(1) };
+            let k = if carrier.is_some() { free.len() } else { (free.len() / 2).max(1) };
             needs.push((Role::Retrieve, k, Goal::Point(goal), 0.8, Some(by)));
         }
         if let Seen::Dropped(at) = cx.theirs.seen {
@@ -331,7 +277,7 @@ impl TeamBrain {
         }
         // An escort only while the carrier can score: in a standoff the
         // carrier waits at home and its escort is needed after the thief.
-        if let Some(c) = carrier.filter(|_| thief.is_none() || !trying("standoff")) {
+        if let Some(c) = carrier.filter(|_| thief.is_none()) {
             let k = if free.len() >= 4 { 2 } else { 1 };
             needs.push((Role::Escort, k.min(free.len()), Goal::Follow(c), 0.6, None));
         }
@@ -346,29 +292,23 @@ impl TeamBrain {
         if cx.behind && cx.left.is_some_and(|t| t < 60.0) {
             d = 0;
         }
-        // Reactive defence: hold posts only while the enemy has lately been
-        // seen near home; otherwise a defender guards nothing and is worth
-        // more going for their flag.
         if let Some(s) = sightings.iter().filter(|s| s.at.distance(cx.own.stand) < THREAT_M).max_by(|a, b| a.when.total_cmp(&b.when)) {
             self.threat_at = self.threat_at.max(s.when);
         }
-        if trying("react") && cx.now - self.threat_at > THREAT_S {
-            d = 0;
-        }
         // Every enemy freshly killed and walking back from its spawn:
-        // nobody is coming, so everybody goes (`reset`). Slightly ahead of
-        // keeping the defender on the bench, within noise, and kept for the
-        // livelier game; on unless `CTF_OFF=reset`.
+        // nobody is coming, so everybody goes. Slightly ahead of keeping the
+        // defender on the bench, within noise, and kept for the livelier
+        // game (docs/BOTS.md, `reset`).
         let home_safe = cx.own.seen == Seen::Home && thief.is_none();
-        if (trying("reset") || self.on("reset")) && home_safe && cx.foes > 0 && cx.reset >= cx.foes {
+        if home_safe && cx.foes > 0 && cx.reset >= cx.foes {
             d = 0;
         }
         // Nobody seen near the flag lately: the defence stands forward, at
-        // midfield, where it meets an attack early and can still drop back
-        // (`stance`). An enemy seen near home brings it back to the posts.
-        // Level with the defence at home on the bench, and kept because it
-        // makes for a livelier game; on unless `CTF_OFF=stance`.
-        let forward = (trying("stance") || self.on("stance")) && home_safe && (cx.now - self.threat_at > THREAT_S || self.threat_at == 0.0);
+        // midfield, where it meets an attack early and can still drop back.
+        // An enemy seen near home brings it back to the posts. Level with
+        // the defence at home on the bench, and kept because it makes for a
+        // livelier game (docs/BOTS.md, `stance`).
+        let forward = home_safe && (cx.now - self.threat_at > THREAT_S || self.threat_at == 0.0);
         for k in 0..d {
             let post = if forward {
                 cx.own.stand + (cx.theirs.stand - cx.own.stand) * FORWARD
@@ -421,28 +361,6 @@ impl TeamBrain {
                 take(&mut free, who);
             }
         }
-        // One of a side of three or more holds high ground over the middle
-        // while nothing is happening, if the map has any.
-        if let (Some(&v), None, None) = (cx.vantages.first(), thief, carrier) {
-            if bots.len() >= 3 && free.len() >= 2 && trying("overwatch") {
-                let pick = free.iter().min_by(|a, b| a.at.distance(v).total_cmp(&b.at.distance(v))).map(|m| m.who);
-                if let Some(who) = pick {
-                    let middle = (cx.own.stand + cx.theirs.stand) * 0.5;
-                    let mut o = Order::new(
-                        Role::Overwatch,
-                        Goal::Hold {
-                            post: v,
-                            leash: OVERWATCH_LEASH_M,
-                            watch: middle,
-                        },
-                        0.4,
-                    );
-                    o.reach = Some(OVERWATCH_REACH_M);
-                    out.push((who, o));
-                    take(&mut free, who);
-                }
-            }
-        }
         // Everybody left goes for their flag, each by the next lane.
         let attack_to = match cx.theirs.seen {
             Seen::Dropped(at) => at,
@@ -450,34 +368,15 @@ impl TeamBrain {
         };
         let mut used: Vec<Vec3> = Vec::new();
         let mut lane_of = Vec::new();
-        // Attackers go together (`group`): the one furthest forward leads
-        // by its lane, the rest follow it, and each goes for the flag on
-        // its own once near it. Nobody waits for anybody.
-        let flat = |a: Vec3, b: Vec3| Vec3::new(a.x - b.x, 0.0, a.z - b.z).length();
-        let leader = (self.on("group") && free.len() >= 2 && cx.theirs.seen == Seen::Home)
-            .then(|| free.iter().filter(|m| m.alive).min_by(|a, b| flat(a.at, attack_to).total_cmp(&flat(b.at, attack_to))).map(|m| m.who))
-            .flatten();
-        if let Some(l) = leader {
-            free.retain(|m| {
-                if m.who == l || flat(m.at, attack_to) < GROUP_PUSH_M {
-                    return true;
-                }
-                out.push((m.who, Order::new(Role::Attack, Goal::Follow(l), if trying("press") { ATTACK_PRESS } else { 0.7 })));
-                false
-            });
-        }
         for m in &free {
             // Pressing: urgent enough that an attacker does not break off or
             // chase across the map, and fights only what is in its way.
-            let mut o = Order::new(Role::Attack, Goal::Point(attack_to), if trying("press") { ATTACK_PRESS } else { 0.7 });
+            let mut o = Order::new(Role::Attack, Goal::Point(attack_to), ATTACK_PRESS);
             if !cx.lanes.is_empty() && cx.theirs.seen == Seen::Home {
                 let n = cx.lanes.len();
                 // The lane it had, if nobody else has taken it this plan;
                 // else the next one round that nobody has.
-                // `lane`: every attacker by the same lane, the one the first
-                // of them was given, each making its own way along it.
-                let shared = if self.on("lane") { used.first().copied() } else { None };
-                let kept = shared.or_else(|| self.lane_of.iter().find(|(w, _)| *w == m.who).map(|l| l.1).filter(|l| cx.lanes.contains(l) && !used.contains(l)));
+                let kept = self.lane_of.iter().find(|(w, _)| *w == m.who).map(|l| l.1).filter(|l| cx.lanes.contains(l) && !used.contains(l));
                 let lane = kept.or_else(|| {
                     let pick = (0..n).map(|k| cx.lanes[(self.lane_turn + k) % n]).find(|l| !used.contains(l));
                     self.lane_turn += 1;
@@ -525,19 +424,6 @@ pub fn lanes(nodes: &[Vec3], a: Vec3, b: Vec3) -> Vec<Vec3> {
             break;
         }
     }
-    out
-}
-
-/// High ground for an overwatch: nodes on a side's own half at least 1.5 m
-/// above its stand, highest first and then nearest the middle. Empty on a
-/// flat map, where there is nothing to hold.
-pub fn vantages(nodes: &[Vec3], stand: Vec3, enemy: Vec3) -> Vec<Vec3> {
-    let middle = (stand + enemy) * 0.5;
-    let mut out: Vec<Vec3> = nodes.iter().copied().filter(|n| n.y - stand.y >= 1.5 && n.distance(stand) < n.distance(enemy)).collect();
-    out.sort_by(|a, b| {
-        let score = |p: &Vec3| (p.y - stand.y) * 3.0 - Vec3::new(p.x - middle.x, 0.0, p.z - middle.z).length() * 0.2;
-        score(b).total_cmp(&score(a))
-    });
     out
 }
 
@@ -593,7 +479,6 @@ mod tests {
             },
             lanes,
             posts,
-            vantages: &[],
             behind: false,
             left: None,
             foes: 3,
@@ -753,12 +638,6 @@ mod tests {
         assert!(out.iter().filter(|(_, o)| o.role == Role::Attack).all(|(_, o)| o.urgency >= 0.8), "{out:?}");
     }
 
-    fn with(names: &[&str]) -> TeamBrain {
-        let (tweaks, bad) = super::super::tweak_mask(&names.join(","));
-        assert!(bad.is_empty());
-        TeamBrain { tweaks, ..TeamBrain::default() }
-    }
-
     #[test]
     fn with_nobody_near_home_the_defence_stands_forward_and_drops_back_when_somebody_is() {
         let ms = [member(1, -35.0), member(2, -30.0), member(3, -25.0)];
@@ -767,7 +646,7 @@ mod tests {
             Some(Goal::Hold { post, .. }) => post,
             g => panic!("no defender: {g:?}"),
         };
-        let mut tb = with(&["stance"]);
+        let mut tb = TeamBrain::default();
         let calm = tb.plan(&cx(&ms, Seen::Home, Seen::Home, &[], &posts), &[], true);
         assert!(post(&calm).x > -15.0, "the defender stayed home with nobody about: {calm:?}");
         let near = [Sighting {
@@ -782,7 +661,7 @@ mod tests {
     #[test]
     fn with_every_enemy_just_killed_everybody_attacks() {
         let ms = [member(1, -35.0), member(2, -30.0), member(3, -25.0)];
-        let mut tb = with(&["reset"]);
+        let mut tb = TeamBrain::default();
         let wiped = TeamCtx {
             reset: 3,
             ..cx(&ms, Seen::Home, Seen::Home, &[], &[])
@@ -793,19 +672,5 @@ mod tests {
             ..cx(&ms, Seen::Home, Seen::Home, &[], &[])
         };
         assert!(tb.plan(&two, &[], true).iter().any(|(_, o)| o.role == Role::Defend));
-    }
-
-    #[test]
-    fn grouped_attackers_follow_the_one_furthest_forward_until_near_the_flag() {
-        let ms = [member(1, -35.0), member(2, -10.0), member(3, 0.0), member(4, 20.0)];
-        let lanes = [Vec3::new(0.0, 0.0, 20.0), Vec3::new(0.0, 0.0, -20.0)];
-        let mut tb = with(&["group"]);
-        let out = tb.plan(&cx(&ms, Seen::Home, Seen::Home, &lanes, &[]), &[], true);
-        let job = |w: usize| out.iter().find(|(x, _)| *x == w).map(|(_, o)| *o).unwrap();
-        // 4 is 20 m from their stand, inside the push: it goes for the flag,
-        // and leads. The others behind it follow it.
-        assert_eq!(job(4).goal, Goal::Point(Vec3::new(40.0, 0.0, 0.0)));
-        let followers: Vec<usize> = out.iter().filter(|(_, o)| o.role == Role::Attack && o.goal == Goal::Follow(4)).map(|(w, _)| *w).collect();
-        assert_eq!(followers.len(), 2, "{out:?}");
     }
 }

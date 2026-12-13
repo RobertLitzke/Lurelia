@@ -64,7 +64,7 @@
 //! 1 for the ones whose young are jumpier than their parents, and the aged
 //! are a little warier than their prime.
 
-use super::age::Stage;
+use super::age::{Age, Stage};
 use super::Species;
 use crate::ride::Mode;
 use crate::variety::Morph;
@@ -429,6 +429,17 @@ pub fn reach(n: &Nerve, threat: &Threat, at: Vec3, floor: f32) -> f32 {
     let base = n.dist.max(floor);
     let how = (threat.menace * threat.haste(at) / 0.75).clamp(0.45, 1.5);
     base * (0.5 + 0.5 * n.flightiness.min(2.0)) * how
+}
+
+/// `reach` for one of species `sp` at `at`, with its own variation and its
+/// age: what every mover that flushes at a radius asks each step (flit,
+/// fowl, runner, hummer, insects, woodpecker, swim, flock, circle, canopy).
+/// `age` is the creature's `Age` where it has one. None of those movers'
+/// animals is given one when it is spawned, and a group has none to give,
+/// so they pass None and are taken as adults.
+pub fn sense(sp: &Species, morph: Option<&Morph>, age: Option<&Age>, threat: &Threat, at: Vec3, floor: f32) -> f32 {
+    let stage = age.map_or(Stage::Adult, |a| a.stage);
+    reach(&Nerve::of(sp, morph, stage), threat, at, floor)
 }
 
 #[cfg(test)]

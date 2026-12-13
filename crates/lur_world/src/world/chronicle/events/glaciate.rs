@@ -1,4 +1,5 @@
 use crate::world::material::Mat;
+use crate::util::lerp_range;
 use super::cirque::bowl;
 use super::drainage::Source;
 use super::trough::{carve, Wall};
@@ -49,7 +50,7 @@ pub struct Glaciate {
     #[serde(default)]
     ledge: f32,
     #[serde(default)]
-    floor_mat: Option<String>,
+    floor_mat: Option<crate::library::MatName>,
     /// The deepest any floor goes, absolute (m).
     #[serde(default = "default_floor_min")]
     floor_min: f32,
@@ -93,7 +94,7 @@ struct Valley {
 struct Bowl {
     radius: f32,
     #[serde(default)]
-    ice: Option<String>,
+    ice: Option<crate::library::MatName>,
     #[serde(default = "default_ice_m")]
     ice_m: f32,
     #[serde(default)]
@@ -125,10 +126,6 @@ fn default_step() -> usize {
     2
 }
 
-fn lerp(r: [f32; 2], t: f32) -> f32 {
-    r[0] + (r[1] - r[0]) * t
-}
-
 fn bearing_of(v: Vec2) -> f32 {
     crate::util::bearing(v).to_degrees().rem_euclid(360.0)
 }
@@ -145,11 +142,11 @@ fn back(pts: &[Vec2], k: usize, metres: f32) -> usize {
 }
 
 impl Process for Glaciate {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let inflow: Vec<Inflow> = self.inflow.iter().map(|s| Inflow { at: cx.pos(&s.at), area: s.area }).collect();
-        let floor_mat = self.floor_mat.as_ref().map(|m| cx.mat(m));
-        let hints: Vec<Vec2> = self.valleys.iter().map(|v| cx.pos(&v.near)).collect();
-        let ices: Vec<Option<Mat>> = self.valleys.iter().map(|v| v.cirque.as_ref().and_then(|c| c.ice.as_ref()).map(|m| cx.mat(m))).collect();
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let inflow: Vec<Inflow> = self.inflow.iter().map(|s| Ok(Inflow { at: cx.pos(&s.at)?, area: s.area })).collect::<Result<_, String>>()?;
+        let floor_mat = self.floor_mat.as_ref().map(|m| cx.mat(m)).transpose()?;
+        let hints: Vec<Vec2> = self.valleys.iter().map(|v| cx.pos(&v.near)).collect::<Result<_, String>>()?;
+        let ices: Vec<Option<Mat>> = self.valleys.iter().map(|v| v.cirque.as_ref().and_then(|c| c.ice.as_ref()).map(|m| cx.mat(m)).transpose()).collect::<Result<_, String>>()?;
         let (seed, cause) = (cx.seed, cx.cause);
         let sea = cx.f.sea;
         let g = Grid::from(&cx.f, self.step);
@@ -157,7 +154,7 @@ impl Process for Glaciate {
         let mut rs = hydro::reaches(&g, &flow, self.min_area);
         if rs.is_empty() {
             cx.warnings.push("glaciate: no valley collects enough ice (lower min_area, or add an inflow)".into());
-            return "skipped".into();
+            return Ok("skipped".into());
         }
         // A tributary ends on the stream it joins, and that last point
         // carries the bigger stream's ice: give it the tributary's own.
@@ -201,7 +198,7 @@ impl Process for Glaciate {
             let s = eased_f(&r.area.iter().map(|a| (a / amax).sqrt().min(1.0)).collect::<Vec<_>>(), half);
             let mut bed: Vec<f32> = Vec::with_capacity(r.pts.len());
             for (j, level) in r.level.iter().enumerate() {
-                let raw = level - lerp(self.depth, s[j]);
+                let raw = level - lerp_range(self.depth, s[j]);
                 // Ice only ever grinds down along its way.
                 bed.push(if j == 0 { raw } else { raw.min(bed[j - 1]) });
             }
@@ -218,9 +215,9 @@ impl Process for Glaciate {
                     }
                 }
             }
-            let halves: Vec<f32> = s.iter().map(|t| lerp(self.width, *t) * 0.5).collect();
+            let halves: Vec<f32> = s.iter().map(|t| lerp_range(self.width, *t) * 0.5).collect();
             let mean = s.iter().sum::<f32>() / s.len() as f32;
-            let wall = Wall { rim: self.rim, side: lerp(self.side, mean), shape: self.shape, ledge: self.ledge, floor_mat };
+            let wall = Wall { rim: self.rim, side: lerp_range(self.side, mean), shape: self.shape, ledge: self.ledge, floor_mat };
             let (cells, low) = carve(&mut cx.f, &r.pts, &bed, &halves, &wall, seed.wrapping_add(k as u32 * 7), cause);
             cut_total += cells;
             deepest = deepest.min(low);
@@ -295,7 +292,7 @@ impl Process for Glaciate {
         let hp = r.pts[head];
         // Where each tributary runs, so an author can name one (`valleys`).
         let list: Vec<String> = rs.iter().take(trunk).rev().map(|t| format!("{:.0},{:.0}->{:.0},{:.0}", t.pts[0].x, t.pts[0].y, t.pts[t.pts.len() - 1].x, t.pts[t.pts.len() - 1].y)).collect();
-        format!(
+        Ok(format!(
             "{} glaciers, the trunk {:.0} m long; {cut_total} m2 cut, deepest {deepest:.0} m; {bowls} cirques; fjord head at {:.0},{:.0}, mouth at {:.0},{:.0}; tributaries, biggest first: {}",
             rs.len(),
             r.length(),
@@ -304,6 +301,6 @@ impl Process for Glaciate {
             r.pts[mouth].x,
             r.pts[mouth].y,
             list.join(" ")
-        )
+        ))
     }
 }

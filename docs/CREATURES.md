@@ -30,7 +30,7 @@ chain is resolved (`crates/lur_world/src/inherit.rs`):
 | `colors` | Colour name -> sRGB, with an optional fourth value for glow (the glassmoth's wings use 1.8). A fourth value below 0 is iridescence instead: the colour is dusky until the sun's reflection off it lines up with the eye, then flashes, brighter than lit paint (`entity_colour` in scene.wgsl); an Anna's hummingbird's gorget uses -1.6. A fifth value under 1 is the colour's opacity (the glasswing's clear panels use 0.2): the palette keeps it in the fourth slot as -100 less the opacity (`defs::linear_colour`, `clear_of`), so such a colour cannot glow. A model with one is always drawn by the entity fade pipeline (`fs_entity_fade`), which drops that share of the colour's pixels in screen-space noise: a screen door, so the background shows through, depth stays right and the decimated meshes need nothing new. Models without one never take that pipeline and cost nothing more. Its shadow is still whole. Older builds ignore the fifth value and draw the colour opaque. |
 | `ops` | The shape program: `box`, `ellipsoid`, `cylinder`, `log`, `disc`, `set`, `walls`, `gable`, `repeat`, `recolour_below` (bellies and socks) and `recolour` (a colour swapped inside a box: zebra stripes, a javelina's collar, a donkey's shoulder cross). Later ops overwrite earlier ones; `mat: "air"` carves. The model faces -Z and its pivot is the bottom centre. The same op language builds structures (`crates/lur_world/src/world/shape.rs`). |
 | `extra_ops` | Ops added after the parent's: longer ears, a mane, a horn, or `air` to carve something away. |
-| `behaviour` | `movement` (a Rust verb, below), `walk_speed`, `flee_speed`, `wary` (flee distance: how far out it minds you or a predator), `flightiness` and `juvenile_flightiness` (how readily it actually runs, below), `flees_from` (creature names or `"player"`), `hunts` (both take in the named creature's `like` children at any depth, so hunting rabbits means jackrabbits too), `fly_height`, `group` (family groups for walkers, flock and school sizes and boid weights), `leap` (fish: leaps per fish per minute; whales: the chance a dive ends in a breach), `floats` (seabirds that come down and float on the sea), `plunge` (floating seabirds that come down by plunging, gannets), `swims` (walkers: cross rivers and lakes too deep to wade by swimming, backs at the waterline and carried by the current; deer, bear, boar and horse and their children), `climbs` (walkers: the steepest rock it walks, as rise over run, below), `warns` (a snake that holds its ground and buzzes rather than leave), `active` and `off_hours` (the hours it keeps, below), `rain`, `snow`, `heat` and `wind` (the weather it keeps out of, below), `winter` (the share of it about in winter, below), `flight` and `wingbeat` (rigged birds, see ANIMATION.md) and `spawn_chance` (below 1 makes a creature rare: the chance, each half-second check while its biome wants one, that a missing one turns up). |
+| `behaviour` | `movement` (a Rust verb, below), `walk_speed`, `flee_speed`, `wary` (flee distance: how far out it minds you or a predator), `flightiness` and `juvenile_flightiness` (how readily it actually runs, below), `flees_from` (creature names or `"player"`), `hunts` (both take in the named creature's `like` children at any depth, so hunting rabbits means jackrabbits too), `fly_height`, `fly_speed` (circlers: cruising speed in the air, m/s, in place of the movement's own 6 to 9; a faster one flies a wider circle), `group` (family groups for walkers, flock and school sizes and boid weights), `leap` (fish: leaps per fish per minute; whales: the chance a dive ends in a breach), `floats` (seabirds that come down and float on the sea), `plunge` (floating seabirds that come down by plunging, gannets), `swims` (walkers: cross rivers and lakes too deep to wade by swimming, backs at the waterline and carried by the current; deer, bear, boar and horse and their children), `climbs` (walkers: the steepest rock it walks, as rise over run, below), `warns` (a snake that holds its ground and buzzes rather than leave), `active` and `off_hours` (the hours it keeps, below), `rain`, `snow`, `heat` and `wind` (the weather it keeps out of, below), `winter` (the share of it about in winter, below), `flight` and `wingbeat` (rigged birds, see ANIMATION.md) and `spawn_chance` (below 1 makes a creature rare: the chance, each half-second check while its biome wants one, that a missing one turns up). |
 | `vary` | How much individuals differ (below). |
 | `ages` | Which of the four ages its individuals come in (below). |
 | `rig` | Optional bones for animation, with ops tagged `part` naming their bone ([ANIMATION.md](ANIMATION.md)). |
@@ -569,7 +569,7 @@ ANIMAL_SIM C2. A herd (or pack) sleeps together at a bed it walked to, the night
 - The spawner's night thinning (`diel::abroad`) no longer touches these herds: they are records,
   and at night they are at their beds rather than gone.
 
-`VG_CLOCK_RUN=1` with `--hour` lets the clock run in a headless run, to watch dusk or dawn go by.
+`--clock-run` with `--hour` lets the clock run in a headless run, to watch dusk or dawn go by.
 
 ## Packs
 
@@ -710,7 +710,7 @@ the dump use that name. Lone prey, burrowers and waders keep the spawner.
   does and its middle moves along the way, 0.25 m/s feeding along, 0.8 m/s to water or away.
 - Drawn again, the same animals are set down round wherever the middle has got to.
 
-Checked on Kitehold with `VG_AWAY=1300,300,40,160`: the herds round the start are written back at
+Checked on Kitehold with `--away 1300,300,40,160`: the herds round the start are written back at
 40 s, move on unseen (one 601 -> 630 m east in two minutes, feeding along), and come back at 160 s
 with the same sizes and the same animals (adult, juvenile, adult, adult, adult, juvenile before
 and after).
@@ -720,8 +720,8 @@ pause menu) and when the world closes (to the menu, to another world, quitting),
 half-minute autosave: drawn herds are written from their animals as they stand, the rest as kept.
 Species go by name, and the file carries the world's survey key, so a world that has been rebuilt
 since is seeded afresh. Trips are not kept; a loaded herd plans a new one. A fresh start, a
-match and the zoo neither read nor write it. Headless: `VG_SAVE_HERDS=1` writes it at the end of
-a run, `VG_LOAD_HERDS=1` reads it at the start (with `--save` naming a test folder). Checked on
+match and the zoo neither read nor write it. Headless: `--save-herds` writes it at the end of
+a run, `--load-herds` reads it at the start (with `--save` naming a test folder). Checked on
 Kitehold: 329 herds written after 30 s, all 329 read back at the same spots, and the 30 that had
 been drawn came back with the same ages and sexes; a file with another key was seeded over.
 
@@ -756,7 +756,7 @@ so a herd can be watched from a ridge:
   record the player has gone more than 600 m from is forgotten, and at most 160 are kept.
 
 `creature_pathing` has `large_about`, `large_far` (past 128 m), `large_remembered` and
-`large_restored`. Headless, `VG_AWAY=x,z,from,to` puts the camera at (x, z), facing away, between
+`large_restored`. Headless, `--away X,Z,FROM,TO` puts the camera at (x, z), facing away, between
 two times in seconds and back after, for checking that a herd is still there on the return. On
 Thunderfield's south edge about 80 large animals are about, a third of them past 128 m; walking
 400 m away and back put 103 back where they were left, and 750 m away forgot them.
@@ -1303,11 +1303,12 @@ A new kind of motion:
 
 1. Add a `Mover` variant and a row in `VERBS`.
 2. Write `crates/lur_play/src/creatures/<mover>.rs` with its component, a `spawn` that spawns
-   `(component, Creature::of(s), Look::new(model, pos, yaw))`, and an `update(world, species,
-   dt, player, &Terrain)`.
-3. Add an arm to the `match` on `Mover` in `spawn::world_creatures` (the compiler points at it)
-   for where it may turn up.
-4. Call its `update` from `Entities::update`.
+   `(component, Creature::of(s), Look::new(model, pos, yaw))`, and an `update(cx: &mut StepCtx)`
+   (`creatures/movers.rs`: the world, species, models, plants, terrain, threat, hour and `dt`
+   are fields of `cx`).
+3. Write a `put_<mover>(p: &mut Place) -> bool` in `spawn.rs` for where it may turn up.
+4. Add a row to `MOVERS` in `creatures/movers.rs` naming both. The rows run in the table's
+   order, and a test fails if a `Mover` has no row.
 5. If it flies and has a bird rig, add it to `Verb::flies` and to the perched and landing
    `match` in `birds.rs`.
 

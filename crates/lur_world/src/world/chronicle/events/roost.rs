@@ -39,14 +39,15 @@ fn d_depth() -> f32 {
 pub struct Roosts(pub Vec<RoostDef>);
 
 impl Process for Roost {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let p = cx.pos(&self.at);
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let p = cx.pos(&self.at)?;
         for c in &self.creatures {
             match cx.lib.creature(c) {
                 None => cx.warnings.push(format!("roost: unknown creature {c}")),
                 Some(i) => {
-                    let mv = cx.lib.creatures[i].behaviour.movement.as_str();
-                    if !matches!(mv, "circle" | "flutter" | "drift" | "undulate") {
+                    use crate::library::Movement;
+                    let mv = cx.lib.creatures[i].behaviour.movement;
+                    if !matches!(mv, Movement::Circle | Movement::Flutter | Movement::Drift | Movement::Undulate) {
                         cx.warnings.push(format!("roost: {c} moves by {mv}; only circlers come out of a roost"));
                     }
                 }
@@ -54,6 +55,12 @@ impl Process for Roost {
         }
         let at = Vec3::new(p.x, cx.f.height(p.x, p.y), p.y);
         cx.state.get::<Roosts>().0.push(RoostDef { at, depth: self.depth, species: self.creatures.clone(), count: self.count, hours: self.hours });
-        format!("roost at {:.0},{:.0}: {} {} out between {:.1} and {:.1}", p.x, p.y, self.count, self.creatures.join(" and "), self.hours[0], self.hours[1])
+        Ok(format!("roost at {:.0},{:.0}: {} {} out between {:.1} and {:.1}", p.x, p.y, self.count, self.creatures.join(" and "), self.hours[0], self.hours[1]))
+    }
+}
+
+impl crate::world::chronicle::EventState for Roosts {
+    fn finish(self, w: &mut crate::world::fields::World) {
+        w.roosts = self.0;
     }
 }

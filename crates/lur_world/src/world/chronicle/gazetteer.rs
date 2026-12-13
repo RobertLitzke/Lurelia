@@ -1,5 +1,6 @@
 //! The gazetteer: a plain-text account of a built world for its author.
 
+use crate::world::fields::Water;
 use crate::world::fields::*;
 
 /// A plain-text description of the built world for an author: what each event
@@ -67,7 +68,7 @@ Built structures (centre, age):
     );
     for pl in &w.placed {
         let d = &w.lib.structures[pl.def];
-        if !d.decays && !d.tags.iter().any(|t| t == "anomaly") {
+        if !d.decays && !d.tagged(crate::library::Tag::Anomaly) {
             continue;
         }
         let (x0, z0, x1, z1) = pl.footprint(&w.shapes);
@@ -86,7 +87,7 @@ Built structures (centre, age):
     let mut natural: Vec<(&str, Vec<(f32, f32)>)> = Vec::new();
     for pl in &w.placed {
         let d = &w.lib.structures[pl.def];
-        if d.decays || d.tags.iter().any(|t| t == "anomaly") {
+        if d.decays || d.tagged(crate::library::Tag::Anomaly) {
             continue;
         }
         let (x0, z0, x1, z1) = pl.footprint(&w.shapes);
@@ -155,7 +156,7 @@ Built structures (centre, age):
     }
     // A close-up height grid round a point, for placing things against a wall
     // or a rim: VG_PROBE=x,z (optionally ,step) when running --gazetteer.
-    if let Ok(v) = std::env::var("VG_PROBE") {
+    if let Some(v) = lur_base::knob::VG_PROBE.get() {
         let n: Vec<f32> = v.split(',').filter_map(|t| t.trim().parse().ok()).collect();
         if n.len() >= 2 {
             let st = n.get(2).copied().unwrap_or(2.0);
@@ -170,7 +171,7 @@ Built structures (centre, age):
                 for k in -8..=8 {
                     let x = n[0] + k as f32 * st;
                     let i = f.idx(x, z);
-                    let tag = if f.water[i] == 1 {
+                    let tag = if f.water[i] == Water::Open {
                         'r'
                     } else if f.occupied[i] {
                         '*'

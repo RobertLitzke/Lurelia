@@ -11,7 +11,7 @@ use super::locomotion::Mover;
 use super::runner::{Runner, Style};
 use super::woodpecker::Clinger;
 use super::{Creature, Look, Species};
-use crate::anim::flight::{beat_for, Flight, Input, Pattern};
+use crate::anim::flight::{beat_for, Flight, Input};
 use crate::anim::Anim;
 use crate::anim::Plan;
 use crate::models::Model;
@@ -33,7 +33,7 @@ pub fn animate(world: &mut hecs::World, species: &[Species], dt: f32, models: &[
             continue;
         };
         let beh = &species[me.species].beh;
-        let pattern = beh.flight.as_deref().and_then(Pattern::parse).unwrap_or(verb.flight);
+        let pattern = beh.flight.unwrap_or(verb.flight);
         let beat = beh.wingbeat.unwrap_or_else(|| beat_for(rig, m.voxel));
         let bits = e.to_bits().get();
         let mut flight = Flight::new(pattern, beat, crate::world::noise::hash32(bits as u32 ^ (bits >> 32) as u32 ^ 0xb1d5));
@@ -104,6 +104,7 @@ pub fn animate(world: &mut hecs::World, species: &[Species], dt: f32, models: &[
                 perched,
                 landing: near_goal,
                 cling,
+                afloat: show.is_none() && (pad.is_some_and(|p| p.floating()) || gull.is_some_and(|g| g.floating())),
             },
         );
         if let Some(s) = show {

@@ -60,7 +60,7 @@ pub struct Lightning {
 
 impl Lightning {
     pub fn new(seed: u32) -> Lightning {
-        let held = std::env::var("VG_BOLT").ok().and_then(|v| {
+        let held = lur_base::knob::VG_BOLT.get().and_then(|v| {
             let f: Vec<f32> = v.split(',').filter_map(|s| s.trim().parse().ok()).collect();
             (f.len() >= 2).then(|| [f[0], f[1], 417.0, f.get(2).copied().unwrap_or(1.0)])
         });

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Role changes against the baseline team (docs/BOTS.md). Each argument
-# is a variant: a comma-separated set of `brain::TWEAKS` names switched on for
-# one side, the other side playing the same team brain without them. All
+# Bot switches against the shipping team (docs/BOTS.md, "Switches"). Each
+# argument is a variant: a comma-separated set of `brain::switch` names, each
+# turned the other way from how it ships for one side, the other side playing
+# the shipping bots. All
 # variants run at once, from one build, each over four settings (Sluice and
 # ctfbox, average and adept).
 #
-#   tools/ctf_ab.sh none attack1 carry1,carry2
+#   tools/ctf_ab.sh none dodge evade,hearing
 #
 # Writes shots/ctf/roles/<variant>.txt and prints the scores. SEEDS (20) and
 # SECS (240) set the size, SEED0 (0) the first seed; SKIP_BUILD=1 reuses the

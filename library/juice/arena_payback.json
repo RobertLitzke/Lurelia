@@ -1,0 +1,12 @@
+{
+  "name": "arena_payback",
+  "version": 1,
+  "introduced_by": "arena_records",
+  "notes": "The player killed their nemesis, the bot that had killed them most without being killed back. Louder than a medal.",
+  "color": [255, 90, 60],
+  "say": {"size": 2.6, "hold_s": 2.2, "priority": 4, "style": "arena_hot"},
+  "pop": {"slot": "cross", "scale": 1.0, "secs": 0.45},
+  "tint": {"alpha": 0.18, "secs": 0.5},
+  "sound": {"chime": "best", "gain": 0.6},
+  "rumble": 0.45
+}

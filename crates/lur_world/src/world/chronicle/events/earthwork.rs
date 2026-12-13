@@ -36,7 +36,7 @@ pub struct Earthwork {
     /// Surface material for everything it raises (a breakwater's granite);
     /// left out, the biome's own ground covers it.
     #[serde(default)]
-    mat: Option<String>,
+    mat: Option<crate::library::MatName>,
 }
 
 #[derive(Deserialize, Debug)]
@@ -65,25 +65,25 @@ fn slope() -> f32 {
 }
 
 impl Process for Earthwork {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let (seed, cause) = (cx.seed, cx.cause);
         let s = self.slope.max(0.3);
         let relative = self.relative;
-        let mat = self.mat.as_ref().map(|m| cx.mat(m));
+        let mat = self.mat.as_ref().map(|m| cx.mat(m)).transpose()?;
         // Relative heights stand on the ground as it was before this event,
         // so ridges that meet don't stack.
         let ground = if relative { cx.f.h.clone() } else { Vec::new() };
         let mut raised = 0usize;
         let mut highest = f32::MIN;
-        let parts: Vec<(Vec2, Vec2, f32, f32, Option<f32>)> = self.parts.iter().map(|p| (cx.pos(&p.from), cx.pos(&p.to), p.width * 0.5, p.top, p.top_end)).collect();
+        let parts: Vec<(Vec2, Vec2, f32, f32, Option<f32>)> = self.parts.iter().map(|p| Ok((cx.pos(&p.from)?, cx.pos(&p.to)?, p.width * 0.5, p.top, p.top_end))).collect::<Result<_, String>>()?;
         let arcs: Vec<(Vec2, f32, f32, f32, f32, f32)> = self
             .arcs
             .iter()
             .map(|a| {
                 let span = (a.to - a.from).rem_euclid(360.0);
-                (cx.pos(&a.centre), a.radius, a.from, span, a.width * 0.5, a.top)
+                Ok((cx.pos(&a.centre)?, a.radius, a.from, span, a.width * 0.5, a.top))
             })
-            .collect();
+            .collect::<Result<_, String>>()?;
         let mut raise = |f: &mut Fields, i: usize, top: f32, d: f32, half: f32| {
             // A little unevenness on the crest and the sides: heaped by hand.
             let p = f.centre(i);
@@ -149,6 +149,6 @@ impl Process for Earthwork {
         if let (Some(name), Some(&(a, b, _, _, _))) = (&self.poi, parts.first()) {
             cx.pois.push(Poi { name: name.clone(), pos: (a + b) * 0.5, cause });
         }
-        format!("{raised} m² heaped up, {:.1} m at the highest", highest.max(0.0))
+        Ok(format!("{raised} m² heaped up, {:.1} m at the highest", highest.max(0.0)))
     }
 }

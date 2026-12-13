@@ -18,26 +18,22 @@ pub struct Impact {
     strewn_length: f32,
     strewn_width: f32,
     fragments: u32,
-    floor: String,
+    floor: crate::library::MatName,
     item: String,
     /// Surface material over each buried fragment, if any (a tell).
     #[serde(default)]
-    tell: Option<String>,
-    #[serde(default = "one")]
+    tell: Option<crate::library::MatName>,
+    #[serde(default = "crate::defaults::one")]
     strangeness: f32,
 }
 
-fn one() -> f32 {
-    1.0
-}
-
 impl Process for Impact {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let Impact { at, radius, depth, rim, from_bearing, strewn_length, strewn_width, fragments, floor, item, tell, strangeness } = self;
         let (seed, cause) = (cx.seed, cx.cause);
-        let c = cx.pos(at);
-        let floor_m = cx.mat(floor);
-        let tell_m = tell.as_ref().map(|t| cx.mat(t));
+        let c = cx.pos(at)?;
+        let floor_m = cx.mat(floor)?;
+        let tell_m = tell.as_ref().map(|t| cx.mat(t)).transpose()?;
         let f = &mut cx.f;
         let r = *radius;
         // The rim stands on the ground's mean height around the crater.
@@ -115,6 +111,6 @@ impl Process for Impact {
             cx.pois.push(Poi { name: "mother stone (buried)".into(), pos: p, cause });
         }
         cx.pois.push(Poi { name: "crater".into(), pos: c, cause });
-        format!("crater r {r} m at {:.0},{:.0}, {} fragments downrange toward {:.0} deg", c.x, c.y, fragments, (from_bearing + 180.0) % 360.0)
+        Ok(format!("crater r {r} m at {:.0},{:.0}, {} fragments downrange toward {:.0} deg", c.x, c.y, fragments, (from_bearing + 180.0) % 360.0))
     }
 }

@@ -766,9 +766,7 @@ const WHIZZ_M: f32 = 5.0;
 /// that is a hit, and heard as one), and not if the nearest point is at the
 /// muzzle: that is the listener's own round.
 fn nearest(from: Vec3, to: Vec3, eye: Vec3) -> Option<Vec3> {
-    let ab = to - from;
-    let t = ((eye - from).dot(ab) / ab.length_squared().max(1e-6)).clamp(0.0, 1.0);
-    let p = from + ab * t;
+    let (p, t) = crate::util::seg_near3(from, to, eye);
     let close = (eye - p).length() < WHIZZ_M;
     let passed = t < 0.999 && (p - to).length() > 1.0;
     let mine = (p - from).length() < 3.0;

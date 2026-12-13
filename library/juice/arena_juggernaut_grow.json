@@ -1,0 +1,9 @@
+{
+  "name": "arena_juggernaut_grow",
+  "version": 1,
+  "introduced_by": "mutators",
+  "notes": "The juggernaut grew a step: a callout with how much bigger they are now, rising in pitch as they grow.",
+  "color": [190, 255, 90],
+  "say": {"size": 2.0, "hold_s": 1.5, "priority": 2, "expire_s": 2.2, "style": "arena_giant"},
+  "sound": {"chime": "up", "gain": 0.4}
+}

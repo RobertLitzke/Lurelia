@@ -1,0 +1,10 @@
+{
+  "name": "no_pickups",
+  "version": 1,
+  "introduced_by": "mutators",
+  "title": "NO PICKUPS",
+  "notes": "The map with nothing lying on its floor, and every gun handed out at the spawn so there is something to fight with.",
+  "help": "Nothing on the floor: every gun from the start, and no health, armour or power-ups.",
+  "rules": {"pickups": false, "give_all": true},
+  "excludes": ["one_gun"]
+}

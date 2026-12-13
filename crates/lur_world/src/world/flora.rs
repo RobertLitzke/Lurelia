@@ -3,11 +3,13 @@
 //! tree the generator can draw; a placement rule decides where in its biome a
 //! plant or a natural feature (a boulder, a fallen log) appears.
 
+use crate::world::fields::Water;
 use crate::world::material::Mat;
 use super::canopy::Blob;
 use super::fields::{World, CELL};
 use super::gen::{Tree, TreeKind};
-use super::noise::{fbm2, hash2, hash32, unit};
+use super::noise::{fbm2, hash2, hash32, unit, Rng};
+use crate::util::{bilinear, lerp_range, name_key};
 use super::season::{Leaf, Turn};
 use crate::library::{Library, MorphPick, Op, Placement, PlantDef, Worn};
 use glam::{Vec2, Vec3};
@@ -17,11 +19,6 @@ use std::f32::consts::TAU;
 /// way to one full crown over the limbs (2026-11-08; 0 was separate clumps,
 /// which read as too fragmented).
 pub const DOME: f32 = 0.8;
-/// The radius the trunk has left where the first limbs leave it, as a share of
-/// its radius at the ground (`limb` overrides it). Below that the limbs are
-/// sized by area conservation (`share_r`), not by a fixed multiplier, so a
-/// branching tree no longer pinches at its lowest fork.
-
 /// Trunks of 0.25 m radius and up drawn a quarter thicker, but none past
 /// 0.9 m unless the library already asked for more (the great oaks).
 fn thicker(r: f32) -> f32 {
@@ -93,17 +90,6 @@ crate::util::named! {
     }
 }
 
-fn lerp(r: [f32; 2], t: f32) -> f32 {
-    r[0] + (r[1] - r[0]) * t
-}
-
-/// A seed key from a name (FNV-1a), not from a place in a list: a new
-/// biome or plant sorts in among the old ones, and placement seeded by index
-/// would move everything after it in every world already made.
-fn name_key(name: &str) -> u32 {
-    name.bytes().fold(0x811c_9dc5u32, |h, b| (h ^ b as u32).wrapping_mul(0x0100_0193))
-}
-
 /// Which of a biome's plants, features or collectibles a seed is for. `mul`
 /// keeps the uses of this apart from each other. A world on the first seed
 /// scheme (`v1`, WorldDef::seeds_v1) keys by the index, as it was laid out
@@ -168,31 +154,25 @@ pub fn coat_at(lib: &Library, pi: usize, pick: Option<&MorphPick>, x: f32, z: f3
 /// year is doing: the season is put on afterwards, by `dress`, because the
 /// world turns while the plants stay where they were grown.
 pub fn grow(lib: &Library, p: &PlantDef, base: Vec3, seed: u32, worn: Worn) -> Tree {
-    let mut rng = seed;
-    let mut rnd = || {
-        rng = hash32(rng.wrapping_add(0x6d2b_79f5));
-        unit(rng)
-    };
+    let mut rng = Rng::walker(seed);
+    let mut rnd = || rng.unit();
     // Each colour slot in the coat this one is wearing, or the plant's own.
     let slot = |name: &str, own: Option<&String>| worn.get(name).or_else(|| own.and_then(|m| lib.material(m)));
     let bark = slot("bark", Some(&p.bark)).unwrap_or(super::material::BARK);
     let mut leaf = slot("leaf", p.leaf.as_ref()).unwrap_or(0);
-    // One draw either way, so the season or a second colour never changes
-    // the shape of the tree.
-    let draw = if p.leaf_alt.is_some() || p.autumn.is_some() { rnd() } else { 1.0 };
-    if let Some((alt, chance)) = &p.leaf_alt {
-        if draw < *chance {
-            leaf = lib.material(alt).unwrap_or(leaf);
-        }
+    // A draw for a plant that turns in autumn, as there always was: taking
+    // it out would reshape every such tree.
+    if p.autumn.is_some() {
+        rnd();
     }
     // The colour it will wear in autumn, kept rather than used: `dress` puts
     // it on when the year reaches this tree.
     let autumn = p.autumn.as_ref().and_then(|_| slot("autumn", p.autumn.as_ref())).unwrap_or(0);
-    let height = lerp(p.height, rnd());
+    let height = lerp_range(p.height, rnd());
     // Herbs (ferns, fireweed) are drawn as sprites from one marker voxel of the
     // leaf material (gen.rs draw_tree, mesh/sprites.rs Rule::Herb): no trunk.
-    let trunk_r = if matches!(p.form, Form::Herb | Form::Kelp) { 0.0 } else { thicker(lerp(p.trunk_radius, rnd())) };
-    let crown = lerp(p.crown_radius, rnd());
+    let trunk_r = if matches!(p.form, Form::Herb | Form::Kelp) { 0.0 } else { thicker(lerp_range(p.trunk_radius, rnd())) };
+    let crown = lerp_range(p.crown_radius, rnd());
     let mut blobs: Vec<Blob> = Vec::new();
     let mut branches: Vec<(Vec3, Vec3, f32)> = Vec::new();
     // Grown in flower whatever the season; `dress` takes the blossom off
@@ -217,7 +197,7 @@ pub fn grow(lib: &Library, p: &PlantDef, base: Vec3, seed: u32, worn: Worn) -> T
             // buckthorn): stiff canes rising nearly upright and arching out
             // near the top, set with short spurs, small tufts of leaf on the
             // upper half and berries (`flower`) crowded along the stems.
-            let n = lerp(stems, rnd()).round().max(3.0) as usize;
+            let n = lerp_range(stems, rnd()).round().max(3.0) as usize;
             // A shrub's canes may be thinner than a voxel: they are drawn as
             // tubes along their own lines (mesh/lean.rs).
             let thin = p.canopy == Some(Canopy::Tufts);
@@ -354,7 +334,7 @@ pub fn grow(lib: &Library, p: &PlantDef, base: Vec3, seed: u32, worn: Worn) -> T
             // `trunk_radius` is a culm's radius (keep it 0.12 or more so a
             // culm is at least a voxel wide), `crown_base` where the leaves
             // start (share of the height, default 0.55).
-            let n = lerp(stems, rnd()).round().max(1.0) as usize;
+            let n = lerp_range(stems, rnd()).round().max(1.0) as usize;
             let r = trunk_r.max(0.12);
             let leaf_from = p.crown_base.unwrap_or(0.55);
             let lean_az = rnd() * TAU;
@@ -402,7 +382,7 @@ pub fn grow(lib: &Library, p: &PlantDef, base: Vec3, seed: u32, worn: Worn) -> T
             // Prickly pear: a low sprawl of flat jointed pads, each growing
             // from the rim of the one below at a new angle, fruit or
             // flowers (`flower`) on the top pads' rims.
-            let n = lerp(stems, rnd()).round().max(1.0) as usize;
+            let n = lerp_range(stems, rnd()).round().max(1.0) as usize;
             let r = trunk_r.max(0.13);
             let pad = (height / 3.0).clamp(0.25, 0.5);
             for _ in 0..n {
@@ -545,7 +525,7 @@ pub fn grow(lib: &Library, p: &PlantDef, base: Vec3, seed: u32, worn: Worn) -> T
             // bows out and down into the mud. A low, wide crown of short
             // limbs, and a few drop roots hanging straight from it. `stems`
             // is the number of prop roots.
-            let n = lerp(p.stems.unwrap_or([5.0, 8.0]), rnd()).round().max(3.0) as usize;
+            let n = lerp_range(p.stems.unwrap_or([5.0, 8.0]), rnd()).round().max(3.0) as usize;
             let root_h = 1.3 + 0.2 * height;
             let reach = crown * 0.95;
             let rr = (trunk_r * 0.45).max(0.13);
@@ -670,7 +650,7 @@ pub fn grow(lib: &Library, p: &PlantDef, base: Vec3, seed: u32, worn: Worn) -> T
             // it runs straight up into the cap (a palm, a stone pine).
             match p.stems {
                 Some(st) => {
-                    let n = lerp(st, rnd()).round().max(2.0) as usize;
+                    let n = lerp_range(st, rnd()).round().max(2.0) as usize;
                     let fork = trunk_h * 0.45;
                     let at = base + Vec3::Y * fork;
                     let a0 = rnd() * TAU;
@@ -854,13 +834,13 @@ fn palm(
     let up = (axis(1.0) - axis(0.95)).normalize_or_zero();
     // The knob of leaf bases the fronds leave from.
     blobs.push(Blob::rib(top - up * 0.7, r * 1.3, up * 1.0, 0.0).of(rachis));
-    let n = lerp(pd.fronds.unwrap_or([14.0, 20.0]), rnd()).round().max(3.0) as usize;
+    let n = lerp_range(pd.fronds.unwrap_or([14.0, 20.0]), rnd()).round().max(3.0) as usize;
     let a0 = rnd() * TAU;
     for k in 0..n {
         let age = k as f32 / (n - 1) as f32;
         let out = heading(a0 + k as f32 * 2.399_963 + (rnd() - 0.5) * 0.3);
         // The spear in the middle is not yet full length.
-        let len = lerp(lens, rnd()) * if k == 0 { 0.7 } else { 1.0 };
+        let len = lerp_range(lens, rnd()) * if k == 0 { 0.7 } else { 1.0 };
         let e0 = 1.3 - 1.2 * age.powf(0.8) + (rnd() - 0.5) * 0.15;
         let bend = droop * (0.5 + 1.1 * age) * (0.85 + 0.3 * rnd());
         let mut at = top + out * (r * 0.5) + up * (0.3 - 0.7 * age);
@@ -900,11 +880,11 @@ fn palm(
         }
     }
     // Dead fronds hanging against the trunk under the head.
-    let nd = lerp(pd.dead.unwrap_or([1.0, 4.0]), rnd()).round().max(0.0) as usize;
+    let nd = lerp_range(pd.dead.unwrap_or([1.0, 4.0]), rnd()).round().max(0.0) as usize;
     for _ in 0..nd {
         let out = heading(rnd() * TAU);
         let from = top + out * (r * 0.7) - up * (0.5 + 0.5 * rnd());
-        let len = lerp(lens, rnd()) * 0.6;
+        let len = lerp_range(lens, rnd()) * 0.6;
         let elbow = from + (out * 0.8 - Vec3::Y * 0.5).normalize() * 0.6;
         blobs.push(Blob::rib(from, 0.06, elbow - from, 0.0).of(bark));
         let hang = (out * 0.25 - Vec3::Y).normalize() * (len - 0.6).max(0.5);
@@ -938,7 +918,7 @@ fn paddles(
     blobs: &mut Vec<Blob>,
     branches: &mut Vec<(Vec3, Vec3, f32)>,
 ) -> (TreeKind, f32, f32) {
-    let n = lerp(p.stems.unwrap_or([3.0, 6.0]), rnd()).round().max(1.0) as usize;
+    let n = lerp_range(p.stems.unwrap_or([3.0, 6.0]), rnd()).round().max(1.0) as usize;
     let r = trunk_r.max(0.04);
     let lean = p.cane_lean.unwrap_or(0.15);
     let lengths = pd.length.unwrap_or([0.9, 1.6]);
@@ -952,13 +932,13 @@ fn paddles(
         let foot = base + out * crown * (0.1 + 0.35 * rnd()) + Vec3::Y * 0.05;
         let tilt = rnd() * lean;
         let dir = Vec3::Y * tilt.cos() + out * tilt.sin();
-        let blade = lerp(lengths, rnd());
+        let blade = lerp_range(lengths, rnd());
         // Tall enough that the top leaves reach about the plant's height.
         let stalk = (height * (0.8 + 0.2 * rnd()) - blade * 0.8).max(height * 0.3);
         let top = foot + dir * stalk;
         branches.push((foot, foot + dir * stalk * 0.5, r));
         branches.push((foot + dir * stalk * 0.5, top, r * 0.8));
-        let m = lerp(pd.leaves.unwrap_or([2.0, 4.0]), rnd()).round().max(1.0) as usize;
+        let m = lerp_range(pd.leaves.unwrap_or([2.0, 4.0]), rnd()).round().max(1.0) as usize;
         let rank = rnd() * TAU;
         for j in 0..m {
             // 1 for the young leaf at the top, less for the older ones below.
@@ -989,7 +969,7 @@ fn paddles(
         }
         // The bracts: a zig-zag column, each bract a boat opening upward,
         // on alternate sides, smaller toward the end of the column.
-        let nb = lerp(pd.bract_count.unwrap_or([5.0, 8.0]), rnd()).round().max(2.0) as usize;
+        let nb = lerp_range(pd.bract_count.unwrap_or([5.0, 8.0]), rnd()).round().max(2.0) as usize;
         let side = heading(rank + std::f32::consts::FRAC_PI_2);
         let (start, axis) = if hanging {
             let bend = top + (dir * 0.5 + out * 0.6).normalize() * 0.35;
@@ -1092,7 +1072,7 @@ fn conifer(p: &PlantDef, rnd: &mut dyn FnMut() -> f32, base: Vec3, height: f32, 
     let vary = p.crown_base_vary.map_or(0.0, |v| v * (2.0 * rnd() - 1.0));
     let lo = (height * (p.crown_base.unwrap_or(0.2) + vary).clamp(0.05, 0.85)).max(0.4);
     let sweep = p.sweep.unwrap_or(Sweep::Level);
-    let whorls = p.whorls.map(|w| lerp(w, rnd()));
+    let whorls = p.whorls.map(|w| lerp_range(w, rnd()));
     let open = p.open.unwrap_or(0.0).clamp(0.0, 1.0);
     if open > 0.0 {
         let trunk_h = open_crown(rnd, base, height, rmax, lo, p.taper.unwrap_or(CONIFER_TAPER), whorls, open, blobs);
@@ -1418,7 +1398,7 @@ fn branching(
     let leader = p.leader.unwrap_or(0.35).clamp(0.0, 1.0);
     // Several stems from one root (elder, hazel): they leave the ground
     // leaning and take the place of the first limbs.
-    let basal = p.stems.filter(|_| p.form == Form::Branching).map(|s| lerp(s, rnd()).round().max(1.0) as usize).unwrap_or(1);
+    let basal = p.stems.filter(|_| p.form == Form::Branching).map(|s| lerp_range(s, rnd()).round().max(1.0) as usize).unwrap_or(1);
 
     // The trunk's clear length. A wide crown forks lower; a multi-stemmed
     // plant has almost no trunk at all.
@@ -1800,7 +1780,6 @@ pub(super) fn aged(plant: &PlantDef, size: f32, like: Option<&PlantDef>) -> Plan
         g.leaf = None;
         g.autumn = None;
         g.flower = None;
-        g.leaf_alt = None;
         return g;
     }
     if size != 1.0 {
@@ -1814,7 +1793,6 @@ pub(super) fn aged(plant: &PlantDef, size: f32, like: Option<&PlantDef>) -> Plan
         g.leaf = p.leaf.clone();
         g.autumn = p.autumn.clone();
         g.flower = None;
-        g.leaf_alt = None;
     }
     g
 }
@@ -1921,7 +1899,7 @@ fn spot(w: &World, plant: &PlantDef, bi: usize, p: Vec2, taken: &[bool], room: &
     }
     // Land plants keep out of the sea; water plants grow only under their
     // depth of it. Under a lake or a cenote, its own surface; else the sea's.
-    let depth = inland_depth(w, i).filter(|_| w.f.water[i] == 1).unwrap_or(w.f.sea - w.f.h[i]);
+    let depth = inland_depth(w, i).filter(|_| w.f.water[i] == Water::Open).unwrap_or(w.f.sea - w.f.h[i]);
     match (plant.water_depth, plant.standing_water) {
         (Some([lo, hi]), _) | (None, Some([lo, hi])) if depth < lo || depth > hi => return None,
         (None, None) if depth > -0.6 => return None,
@@ -1985,7 +1963,7 @@ fn sow_at(w: &World, sow: &mut Vec<Sow>, pi: usize, morphs: &[(usize, f32)], pic
 /// Whether this world places its plants by site (world.json `"plants":
 /// "v2"`). `VG_PLANTS=v1` or `v2` overrides it, for comparing the two.
 pub fn placement_v2(w: &World) -> bool {
-    match std::env::var("VG_PLANTS").ok().as_deref() {
+    match lur_base::knob::VG_PLANTS.get() {
         Some("v2") => true,
         Some("v1") => false,
         _ => w.def.plants.as_deref() == Some("v2"),
@@ -2004,8 +1982,8 @@ pub fn place_plants(w: &mut World) {
     // what stays under the planks: the room there, per cell, metres.
     let mut room = vec![f32::MAX; n * n];
     for i in 0..n * n {
-        let deep_inland = w.f.water[i] == 1 && inland_depth(w, i).is_some_and(|d| d > 2.0);
-        if w.f.occupied[i] || (w.f.water[i] != 0 && !deep_inland) {
+        let deep_inland = w.f.water[i] == Water::Open && inland_depth(w, i).is_some_and(|d| d > 2.0);
+        if w.f.occupied[i] || (w.f.water[i] != Water::None && !deep_inland) {
             taken[i] = true;
         }
         if w.ribbons.is_empty() {
@@ -2115,8 +2093,7 @@ fn place_by_list(w: &World, taken: &mut [bool], room: &[f32], sow: &mut Vec<Sow>
 /// Whether placement v2 shares the ground near biome borders (P5);
 /// `VG_BORDER=0` keeps each biome's plants inside it, for comparing.
 fn border_zones_on() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("VG_BORDER").map_or(true, |v| v.trim() != "0"))
+    lur_base::knob::VG_BORDER.get().map_or(true, |v| v.trim() != "0")
 }
 
 /// A biome that keeps a hard edge: its ground neither spills over its edge
@@ -2219,14 +2196,7 @@ fn stamp_crown(shade: &mut [f32], ns: usize, p: Vec2, plant: &PlantDef, away: Ve
 
 /// The shade map at a world point, read bilinearly.
 fn shade_at(shade: &[f32], ns: usize, p: Vec2) -> f32 {
-    let fx = (p.x / SHADE_CELL - 0.5).clamp(0.0, (ns - 1) as f32);
-    let fz = (p.y / SHADE_CELL - 0.5).clamp(0.0, (ns - 1) as f32);
-    let (x0, z0) = (fx as usize, fz as usize);
-    let (x1, z1) = ((x0 + 1).min(ns - 1), (z0 + 1).min(ns - 1));
-    let (tx, tz) = (fx - x0 as f32, fz - z0 as f32);
-    let a = shade[z0 * ns + x0] * (1.0 - tx) + shade[z0 * ns + x1] * tx;
-    let b = shade[z1 * ns + x0] * (1.0 - tx) + shade[z1 * ns + x1] * tx;
-    a * (1.0 - tz) + b * tz
+    bilinear(shade, ns, p.x / SHADE_CELL - 0.5, p.y / SHADE_CELL - 0.5)
 }
 
 /// Placement v2: by the ground each plant
@@ -2572,7 +2542,7 @@ const FILL_SUIT: f32 = 0.5;
 /// listed plants.
 fn fill_uses(w: &World, site: &super::site::Site, present: &[bool]) -> Vec<(usize, crate::library::PlantUse)> {
     // `VG_FILL=0.2` overrides the world's setting, for trying it.
-    let share = std::env::var("VG_FILL").ok().and_then(|v| v.trim().parse::<f32>().ok()).or(w.def.fill).unwrap_or(0.0).clamp(0.0, 1.0);
+    let share = lur_base::knob::VG_FILL.parse::<f32>().or(w.def.fill).unwrap_or(0.0).clamp(0.0, 1.0);
     if share <= 0.0 {
         return Vec::new();
     }
@@ -2766,8 +2736,7 @@ fn lay_down(w: &World, mut t: super::gen::Tree) -> super::gen::Tree {
 /// saplings round their parents, gaps in the canopy. `VG_STANDS=0` leaves
 /// them out, for comparing.
 fn stands_on() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("VG_STANDS").map_or(true, |v| v.trim() != "0"))
+    lur_base::knob::VG_STANDS.get().map_or(true, |v| v.trim() != "0")
 }
 
 /// Forms that grow as trees, with an age to them.
@@ -2887,11 +2856,8 @@ fn place_growths(w: &World) -> Vec<super::gen::Tree> {
         };
         let p = &w.lib.plants[pi];
         let seed = g.seed.unwrap_or_else(|| hash32(w.def.seed ^ 0x6c65_6467 ^ (k as u32).wrapping_mul(0x9e37_79b9)));
-        let mut rng = seed;
-        let mut rnd = || {
-            rng = hash32(rng.wrapping_add(0x6d2b_79f5));
-            unit(rng)
-        };
+        let mut rng = Rng::walker(seed);
+        let mut rnd = || rng.unit();
         if p.form != Form::Vine {
             out.push(grow(&w.lib, p, g.at - Vec3::Y * 0.1, seed, coat_at(&w.lib, pi, None, g.at.x, g.at.z, w.def.seed)));
             continue;
@@ -3107,11 +3073,8 @@ fn place_vines(w: &World, trees: &mut Vec<super::gen::Tree>, bi: usize, ui: usiz
             if unit(h) >= u.density {
                 continue;
             }
-            let mut rng = h;
-            let mut rnd = || {
-                rng = hash32(rng.wrapping_add(0x6d2b_79f5));
-                unit(rng)
-            };
+            let mut rng = Rng::walker(h);
+            let mut rnd = || rng.unit();
             let leafy: Vec<(Vec3, f32)> = t.blobs.iter().filter(|b| b.r > 0.5).map(|b| (b.c, b.r)).collect();
             if leafy.is_empty() {
                 continue;
@@ -3232,11 +3195,8 @@ fn place_vines(w: &World, trees: &mut Vec<super::gen::Tree>, bi: usize, ui: usiz
                     }
                     lip = v;
                 }
-                let mut rng = h0;
-                let mut rnd = || {
-                    rng = hash32(rng.wrapping_add(0x6d2b_79f5));
-                    unit(rng)
-                };
+                let mut rng = Rng::walker(h0);
+                let mut rnd = || rng.unit();
                 let width = p.crown_radius[0] + (p.crown_radius[1] - p.crown_radius[0]) * rnd();
                 let side = Vec2::new(-d.y, d.x);
                 let n = (width / 0.5).max(2.0) as i32;
@@ -3339,11 +3299,8 @@ fn place_crusts(w: &World, trees: &mut Vec<super::gen::Tree>, bi: usize, ui: usi
             if unit(h) >= u.density {
                 continue;
             }
-            let mut rng = h;
-            let mut rnd = || {
-                rng = hash32(rng.wrapping_add(0x6d2b_79f5));
-                unit(rng)
-            };
+            let mut rng = Rng::walker(h);
+            let mut rnd = || rng.unit();
             // The drawn trunk is never thinner than 0.19 m across the corner
             // and flares at the foot: sit the colony just clear of it.
             let skin = t.trunk_r.max(0.19) + 0.12;
@@ -3422,11 +3379,8 @@ fn place_crusts(w: &World, trees: &mut Vec<super::gen::Tree>, bi: usize, ui: usi
                 if shaded && d.y > -0.25 {
                     continue;
                 }
-                let mut rng = h0;
-                let mut rnd = || {
-                    rng = hash32(rng.wrapping_add(0x6d2b_79f5));
-                    unit(rng)
-                };
+                let mut rng = Rng::walker(h0);
+                let mut rnd = || rng.unit();
                 let n = 2 + (rnd() * 4.0) as usize;
                 let side = Vec2::new(-d.y, d.x);
                 let mut pats = Vec::new();
@@ -3462,11 +3416,8 @@ fn place_crusts(w: &World, trees: &mut Vec<super::gen::Tree>, bi: usize, ui: usi
             for cx in 1..cells - 1 {
                 let h0 = hash2(cx, cz, seed ^ 0x6772_6f75);
                 let want = (u.density * step * step).min(3.0);
-                let mut rng = h0;
-                let mut rnd = || {
-                    rng = hash32(rng.wrapping_add(0x6d2b_79f5));
-                    unit(rng)
-                };
+                let mut rng = Rng::walker(h0);
+                let mut rnd = || rng.unit();
                 let n = want as usize + (rnd() < want.fract()) as usize;
                 for _ in 0..n {
                     let q = Vec2::new((cx as f32 + rnd()) * step, (cz as f32 + rnd()) * step);
@@ -3501,7 +3452,7 @@ pub fn wall_vine_share(def: &crate::library::StructureDef, wear: f32) -> f32 {
     if let Some(v) = def.vines {
         return v.clamp(0.0, 1.0);
     }
-    if def.tags.iter().any(|t| t == "ruin") {
+    if def.tagged(crate::library::Tag::Ruin) {
         return 1.0;
     }
     if !def.decays {
@@ -3524,7 +3475,7 @@ fn wall_vines(w: &World, bi: usize, density: f32, p: &PlantDef, seed: u32) -> Ve
     let mut out = Vec::new();
     for (k, pl) in w.placed.iter().enumerate() {
         let def = &w.lib.structures[pl.def];
-        if def.base.as_deref() == Some("sea") {
+        if def.base == Some(crate::library::Base::Sea) {
             continue;
         }
         let wear = structure_wear(w, pl);
@@ -3579,11 +3530,8 @@ fn wall_vines(w: &World, bi: usize, density: f32, p: &PlantDef, seed: u32) -> Ve
                     t = end;
                     continue;
                 }
-                let mut rng = hp;
-                let mut rnd = || {
-                    rng = hash32(rng.wrapping_add(0x6d2b_79f5));
-                    unit(rng)
-                };
+                let mut rng = Rng::walker(hp);
+                let mut rnd = || rng.unit();
                 let mut strands = Vec::new();
                 let mut tt = t + (rnd() * 2.0) as i32;
                 while tt < end {
@@ -3717,7 +3665,7 @@ pub fn place_features(w: &mut World) {
             let mut lone: Vec<Vec2> = Vec::new();
             // A `base: "sea"` feature (cypress knees, a floating mat) stands
             // in the shallows instead: from 0.2 to 2.5 m of water.
-            let in_sea = w.lib.structures[si].base.as_deref() == Some("sea");
+            let in_sea = w.lib.structures[si].base == Some(crate::library::Base::Sea);
             for cz in 0..cells {
                 for cx in 0..cells {
                     let h0 = hash2(cx, cz, seed);
@@ -3728,7 +3676,7 @@ pub fn place_features(w: &mut World) {
                     let i = w.f.idx(p.x, p.y);
                     let wet = sea - w.f.h[i];
                     let fits = if in_sea { (0.2..2.5).contains(&wet) } else { wet <= -0.3 };
-                    if w.f.biome[i] as usize != bi || w.f.occupied[i] || w.f.water[i] != 0 || !fits {
+                    if w.f.biome[i] as usize != bi || w.f.occupied[i] || w.f.water[i] != Water::None || !fits {
                         continue;
                     }
                     if !w.ribbons.is_empty() && w.ribbons.covers(p, 1.5) {
@@ -3817,7 +3765,7 @@ pub fn place_features(w: &mut World) {
         for dz in 0..=fd / 4 {
             for dx in 0..=fw / 4 {
                 let i = w.f.idx(vx as f32 * 0.25 + dx as f32, vz as f32 * 0.25 + dz as f32);
-                wet |= w.f.water[i] != 0 || w.f.occupied[i];
+                wet |= w.f.water[i] != Water::None || w.f.occupied[i];
             }
         }
         if wet {
@@ -3876,7 +3824,7 @@ pub fn place_collectibles(w: &mut World) {
                         continue;
                     }
                     let i = w.f.idx(p.x, p.y);
-                    if w.f.biome[i] as usize != bi || w.f.water[i] == 1 || w.f.h[i] < sea + 0.2 {
+                    if w.f.biome[i] as usize != bi || w.f.water[i] == Water::Open || w.f.h[i] < sea + 0.2 {
                         continue;
                     }
                     if unit(hash32(h0 ^ 2)) > weight(w, &u.placement, p, bi as u8, seed) {
@@ -4184,7 +4132,7 @@ mod coat_tests {
         let root = data_root();
         let (mut lib, errors) = Library::load(&root);
         assert!(errors.is_empty(), "{errors:?}");
-        let mut r = crate::worldload::reach(&root.join("library"), &crate::worldload::world_dir(world), &lib);
+        let mut r = crate::worldload::reach(&root.join("library"), &crate::worldload::WorldFiles::read(world), &lib);
         lib.reach_coats(&mut r);
         assert!(lib.assign_ids(Some(r)).is_empty(), "every reached material got an id");
         lib

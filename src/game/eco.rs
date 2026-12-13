@@ -533,10 +533,10 @@ fn ground_image(w: &crate::world::fields::World, win: Win, px: usize) -> Vec<u8>
                 let sh = (1.0 + ((h - f.height(wx + step, wz)) + (h - f.height(wx, wz + step))) * 0.5 / step.max(0.5)).clamp(0.55, 1.35);
                 c = [c[0] * sh, c[1] * sh, c[2] * sh];
             }
-            match f.water.get(i).copied().unwrap_or(0) {
-                1 => c = [70.0, 130.0, 190.0],
-                2 => c = [170.0, 150.0, 120.0],
-                3 => c = [150.0, 135.0, 110.0],
+            match f.water.get(i).copied().unwrap_or_default() {
+                crate::world::fields::Water::Open => c = [70.0, 130.0, 190.0],
+                crate::world::fields::Water::Bed => c = [170.0, 150.0, 120.0],
+                crate::world::fields::Water::Path => c = [150.0, 135.0, 110.0],
                 _ => {}
             }
             // Dimmed so the dots stand out on it.

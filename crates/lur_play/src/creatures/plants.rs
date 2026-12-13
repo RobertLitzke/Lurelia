@@ -8,7 +8,6 @@
 //! a browser looking for `Affordance::Browse` within 20 m, or a small bird
 //! for the nearest `Perch`, and steers toward the answer.
 
-#![allow(dead_code)]
 
 use super::affordance::{Affordance, Affords};
 use crate::util::FxHashMap as HashMap;

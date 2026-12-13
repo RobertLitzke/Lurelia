@@ -1,0 +1,13 @@
+{
+  "name": "fix_tree",
+  "version": 1,
+  "introduced_by": "fixture",
+  "notes": "Test fixture: a small branching tree, the one woody plant of the fixture world.",
+  "form": "branching",
+  "height": [6, 8],
+  "trunk_radius": [0.3, 0.4],
+  "crown_radius": [2.4, 3.0],
+  "bark": "fix_bark",
+  "leaf": "fix_leaf",
+  "site": {"wet": [0.0, 1.0], "soil": [0.0, 1.0]}
+}

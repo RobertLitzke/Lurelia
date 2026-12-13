@@ -65,7 +65,7 @@ fn ease(x: f32) -> f32 {
 impl Race {
     /// Whether a race's start walks the grid first.
     pub(super) fn walks(&self) -> bool {
-        match std::env::var("KART_WALK").ok().as_deref() {
+        match lur_base::knob::KART_WALK.get() {
             Some("on") => !self.bots.is_empty(),
             Some("off") => false,
             _ => self.races == 1 && !self.bots.is_empty() && self.pilots.first().is_some_and(|p| p.autopilot.is_none()) && self.trial.is_none() && self.lineup.is_none(),
@@ -81,9 +81,14 @@ impl Race {
     /// and aim, settling behind the kart in `ride`.
     fn walk_view(&self, w: f32, ride: &Ride, store: &Store) -> (usize, Vec3, Vec3) {
         let n = self.bots.len();
-        // Grid slot k: rival k for k < n, then the people; the walk ends on
-        // the kart it settles behind.
-        let at = |k: usize| if k >= n { ride.car().map_or(Vec3::ZERO, |c| c.pos()) } else { self.bots[k].car.pos() };
+        // Grid slot k's kart (rivals first, then the people, unless a
+        // mutator ordered it otherwise); the walk ends on the kart it settles
+        // behind.
+        let kart_at = |k: usize| self.grid.get(k).copied().unwrap_or(usize::MAX);
+        let at = |k: usize| match self.bot_of(kart_at(k)) {
+            Some(i) if k < n => self.bots[i].car.pos(),
+            _ => ride.car().map_or(Vec3::ZERO, |c| c.pos()),
+        };
         let f = (w / WALK_PER).min(n as f32);
         let i = f.floor() as usize;
         let t = ease(f - i as f32);
@@ -110,7 +115,7 @@ impl Race {
             aim = aim.lerp(me + fwd * CHASE_LOOK + Vec3::Y * 0.8, k);
         }
         let near = (f.round() as usize).min(n);
-        (if near == n { usize::MAX } else { self.bot_k(near) }, eye, aim)
+        (if near == n { usize::MAX } else { kart_at(near) }, eye, aim)
     }
 
     /// One step of the walk, if one is on: each seat's camera moved, the

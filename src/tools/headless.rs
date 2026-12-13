@@ -62,10 +62,10 @@ pub fn ride_demo(game: &mut Game, renderer: &mut Renderer, kind: &str, args: &Ar
     // Vertical jolt while on the ground: RMS of the change in vertical speed
     // per tick, m/s per tick (how bumpy the ride is).
     let (mut ys, mut jolts) = (Vec::new(), Vec::new());
-    // RIDE_REALTIME=1: hold each tick to its real 1/60 s, streaming in the
+    // --ride-realtime: hold each tick to its real 1/60 s, streaming in the
     // spare time, so what is loaded and drawn at the end is what a player
     // at that point would have (a free-running ride outruns the streamer).
-    let realtime = std::env::var_os("RIDE_REALTIME").is_some();
+    let realtime = args.hooks.ride_realtime;
     let ride_t0 = Instant::now();
     for i in 0..ticks {
         // Z gets the rope out, Z again throws it.
@@ -100,17 +100,17 @@ pub fn ride_demo(game: &mut Game, renderer: &mut Renderer, kind: &str, args: &Ar
             }
         }
         game.tick(game::STEP, &inp, &mut actions);
-        // KART_ORBIT=S: the camera that circles the car after a race's
+        // --kart-orbit S: the camera that circles the car after a race's
         // finish, S seconds round, for a look at the kart from any side.
         if i == ticks - 1 {
-            if let Some(t) = std::env::var("KART_ORBIT").ok().and_then(|v| v.parse::<f32>().ok()) {
+            if let Some(t) = args.hooks.kart_orbit {
                 game.ride.orbit = Some((t, t));
             }
-            // KART_LOOK=DEG,DIST,UP[,AIM]: a fixed camera on the car, aimed
+            // --kart-look DEG,DIST,UP[,AIM]: a fixed camera on the car, aimed
             // AIM metres over it (default 0.25, its middle; a kart driver's
             // head is about 1.0), from DEG round from its front (positive to
             // its left), DIST out and UP over the point aimed at.
-            let look: Vec<f32> = std::env::var("KART_LOOK").unwrap_or_default().split(',').filter_map(|v| v.trim().parse().ok()).collect();
+            let look: &[f32] = args.hooks.kart_look.as_deref().unwrap_or(&[]);
             match look[..] {
                 [deg, dist, up] => game.ride.showcase = Some([deg, dist, up, 0.25]),
                 [deg, dist, up, aim] => game.ride.showcase = Some([deg, dist, up, aim]),
@@ -121,18 +121,59 @@ pub fn ride_demo(game: &mut Game, renderer: &mut Renderer, kind: &str, args: &Ar
             if let Some(rc) = game.activity.as_mut().and_then(|a| a.race_mut()) {
                 if i == 0 {
                     rc.autopilot();
+                    rc.set_flat(args.hooks.kart_flat);
+                }
+                // --race-until WHAT: stop for a shot when it happens.
+                if let Some(what) = args.hooks.race_until.as_deref() {
+                    let air = what.strip_prefix("air:").and_then(|s| s.parse::<f32>().ok());
+                    let up = game.ride.car().map_or(0.0, |c| if c.grounded == 0 { c.air_time } else { 0.0 });
+                    let hit = match air {
+                        Some(s) => up >= s,
+                        None => rc.stop_for(what),
+                    };
+                    if hit {
+                        println!("race stopped for {what} at {}", rc.status());
+                        if let [deg, dist, up, ref rest @ ..] = args.hooks.kart_look.as_deref().unwrap_or(&[])[..] {
+                            game.ride.showcase = Some([deg, dist, up, rest.first().copied().unwrap_or(0.25)]);
+                        }
+                        break;
+                    }
                 }
                 if i % 60 == 0 {
                     println!("race {}", rc.status());
                 }
+                for line in rc.sky_lines() {
+                    println!("{line}");
+                }
+                // --board-at S: stop S seconds into the results board's
+                // reveal, for a shot of it; --board-page 1 its second page.
+                if args.hooks.board_page > 0 {
+                    rc.show_page(args.hooks.board_page);
+                }
+                // With --race-cup the cup goes on from course to course, so
+                // only its last lingers, and only once it is scored.
+                let cup_on = args.hooks.race_cup && !rc.cup_last();
+                let board_for = if args.hooks.race_cup { rc.scored_for() } else { rc.results_for() };
+                if args.hooks.board_at.is_some_and(|at| board_for.is_some_and(|t| t >= at)) && !cup_on {
+                    break;
+                }
+                if let (Some((lap, at)), Some((now, t))) = (args.hooks.sky_at, rc.sky_since()) {
+                    if now >= lap && t >= at {
+                        break;
+                    }
+                }
                 // Everyone home: each kart's finish, for a lineup of brains
-                // (race/brain.rs), and the run is over; with RACE_LINGER
+                // (race/brain.rs), and the run is over; with --race-linger
                 // set it runs on to --ride-secs, for a shot of the finish.
-                if rc.all_home() && std::env::var_os("RACE_LINGER").is_none() {
+                if rc.all_home() && (!args.hooks.race_linger || cup_on) {
                     for line in rc.result_lines() {
                         println!("{line}");
                     }
+                    println!("{}", rc.lead_line());
                     for line in rc.stats_lines() {
+                        println!("{line}");
+                    }
+                    for line in rc.lap_lines().into_iter().chain(rc.cup_lines()).chain(rc.run_lines()) {
                         println!("{line}");
                     }
                     break;
@@ -152,9 +193,9 @@ pub fn ride_demo(game: &mut Game, renderer: &mut Renderer, kind: &str, args: &Ar
             let n = ys.len();
             let j = (ys[n - 1] - 2.0 * ys[n - 2] + ys[n - 3]) / game::STEP;
             jolts.push(j);
-            // RIDE_JOLTS=M: every jolt over M m/s per tick, with where it was,
+            // --ride-jolts M: every jolt over M m/s per tick, with where it was,
             // to find the bumps in a road.
-            if let Some(m) = std::env::var("RIDE_JOLTS").ok().and_then(|v| v.parse::<f32>().ok()) {
+            if let Some(m) = args.hooks.ride_jolts {
                 if j.abs() > m {
                     let p = game.player.pos;
                     println!("jolt {j:+.3} at {:6.1} {:5.2} {:6.1}", p.x, p.y, p.z);
@@ -195,8 +236,101 @@ pub fn ride_demo(game: &mut Game, renderer: &mut Renderer, kind: &str, args: &Ar
     }
 }
 
+/// What a headless run was asked for, read from the flags before the world
+/// loads, so a misspelt weather or map layer stops the run at once rather
+/// than after half a minute of streaming.
+struct Plan {
+    /// `--weather KIND[:PART]`: the kind, and how far through the change
+    /// from sun the sky is held.
+    weather: Option<(crate::world::weather::Kind, Option<f32>)>,
+    /// `--eco-map LAYER`.
+    eco_layer: Option<crate::game::eco::Layer>,
+    /// `--edit NAME[:PAGE[:world][:drop]]`.
+    edit: Option<EditSpec>,
+}
+
+/// The EDIT page a shot is of: the group to show, the heading to open on
+/// its own (0 for all), the world's own ground in place of the grey grid,
+/// and a list dropped open under the entry row.
+struct EditSpec {
+    name: Option<String>,
+    page: u8,
+    ground: bool,
+    dropped: bool,
+}
+
+impl Plan {
+    fn new(args: &Args) -> Result<Plan, String> {
+        let weather = match args.weather.as_deref() {
+            None => None,
+            Some(w) => {
+                // `rain:0.3` holds the sky that far through the change from sun.
+                let (w, part) = match w.split_once(':') {
+                    Some((k, t)) => (k, t.parse::<f32>().ok()),
+                    None => (w, None),
+                };
+                Some((crate::world::weather::Kind::parse(w).ok_or_else(|| format!("--weather: no such weather as {w}"))?, part))
+            }
+        };
+        let eco_layer = match args.eco_map.as_deref() {
+            None => None,
+            Some(l) => Some(crate::game::eco::Layer::parse(l).ok_or_else(|| format!("--eco-map: no such layer as {l} (there are {})", crate::game::eco::Layer::names()))?),
+        };
+        let edit = args.edit.as_deref().map(|want| {
+            let mut parts = want.split(':');
+            let name = parts.next().unwrap_or_default();
+            let page: u8 = parts.next().and_then(|p| p.parse().ok()).unwrap_or(0);
+            // The rest is "world" for the world's own ground, or "drop" to
+            // leave a list dropped open under the entry row.
+            let rest: Vec<&str> = parts.collect();
+            EditSpec {
+                name: (!name.is_empty()).then(|| name.to_string()),
+                page,
+                ground: rest.contains(&"world"),
+                dropped: rest.contains(&"drop"),
+            }
+        });
+        Ok(Plan { weather, eco_layer, edit })
+    }
+}
+
+/// How long the run took to get going, for the report.
+struct Startup {
+    began: Instant,
+    init_ms: f32,
+    load_s: f32,
+    first_walkable: Option<f32>,
+}
+
+/// What the frames drew and how long they took, summed over the run.
+struct FrameLog {
+    times: Vec<f32>,
+    last: FrameTiming,
+    /// Sums over every frame of what was sent to draw (VOXEL_DRAW_KINDS=1).
+    kind_sum: [[u64; crate::stream::KINDS]; render::BANDS.len()],
+    sprite_sum: [[u64; 5]; render::BANDS.len()],
+    quads_sum: u64,
+    sprites_sum: u64,
+    /// Frames that drew every chunk in view because the occlusion test had
+    /// no depth near enough to the camera to read.
+    cull_skipped: u32,
+    /// Tick, stream, render submit and GPU wait: summed, and the worst.
+    parts: [f32; 4],
+    parts_max: [f32; 4],
+}
+
+/// The EDIT page as a shot shows it: the page, its studio, and the spec.
+type EditShot = (crate::editor::Editor, crate::editor::studio::Studio, EditSpec);
+
 pub fn run_headless(args: Args) {
-    let t_start = Instant::now();
+    let began = Instant::now();
+    let mut plan = match Plan::new(&args) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(2);
+        }
+    };
     let gpu = Gpu::new(Gpu::instance(args.dx12), None);
     let (w, h) = args.size;
     let format = wgpu::TextureFormat::Rgba8UnormSrgb;
@@ -220,7 +354,80 @@ pub fn run_headless(args: Args) {
         menu_shot(&gpu, &target, &view, format, &args, m);
         return;
     }
-    let mut game = match new_game(&args) {
+    let mut game = start_game(&args);
+    game.gpu_name = gpu.describe();
+    let t_game = Instant::now();
+    let mut renderer = Renderer::new(&gpu, format, w, h, args.msaa.unwrap_or(4));
+    show_world(&mut renderer, &game);
+    let init_ms = t_game.elapsed().as_secs_f32() * 1000.0;
+    let mut bench = if args.bench {
+        let mut b = Bench::new(game.player.pos + Vec3::Y * 2.0, args.bench_route);
+        b.prepare(&game);
+        Some(b)
+    } else {
+        None
+    };
+    let (load_s, first_walkable) = load_view(&mut game, &mut renderer, bench.as_ref(), &args);
+    let startup = Startup { began, init_ms, load_s, first_walkable };
+    if let Some(kind) = &args.ride {
+        ride_demo(&mut game, &mut renderer, kind, &args);
+        // --race-cup: on through the cup's other courses, each loaded in
+        // turn as the game loads the next course of a cup.
+        while kind == "race" && args.hooks.race_cup {
+            let Some(cup) = game.activity.as_mut().and_then(|a| a.race_mut()).and_then(|rc| rc.cup_next()) else { break };
+            let chosen = game.launch.clone().at_cup_stop(cup);
+            println!("NEXT {}", chosen.world);
+            worldload::select(&chosen.world);
+            let mut next = args.clone();
+            next.launch = Some(chosen);
+            game = start_game(&next);
+            show_world(&mut renderer, &game);
+            load_view(&mut game, &mut renderer, None, &next);
+            ride_demo(&mut game, &mut renderer, kind, &next);
+        }
+    }
+    game.freeze_creatures = args.showcase || args.anim_sheet.is_some() || args.gun_sheet;
+    let gun_sheet = hang_sheets(&mut game, &args);
+    let mut edit = plan.edit.take().map(|spec| open_edit(&mut game, &mut renderer, &args, spec, w as f32 / h.max(1) as f32));
+    set_scene(&mut game, &args, &plan);
+    let edits_done = scripted_edits(&mut game, &mut renderer, &args);
+    let frames = if let Some(b) = &bench {
+        (b.duration * 60.0) as u32
+    } else if let Some(t) = args.tour {
+        (t * 60.0) as u32
+    } else {
+        args.frames
+    };
+    set_maps(&mut game, &args, &plan);
+    let log = run_frames(&gpu, &view, &mut game, &mut renderer, &args, frames, bench.as_mut(), edit.as_mut(), gun_sheet.as_ref());
+    save_at_end(&mut game, &args);
+    if args.screenshot_mode {
+        let path = screenshot::next_path(std::path::Path::new("screenshots"), &worldload::selected());
+        match screenshot::capture(&gpu, &mut renderer, &game, format, w, h, path).join() {
+            Ok(Ok(p)) => println!("screenshot saved to {}", p.display()),
+            Ok(Err(e)) => eprintln!("screenshot failed: {e}"),
+            Err(_) => eprintln!("screenshot writer panicked"),
+        }
+    }
+    if let Some(path) = &args.shoot {
+        shoot(&gpu, &mut renderer, &mut game, format, w, h, path, args.keep);
+    }
+    if let Some(path) = &args.screenshot {
+        let pixels = render::read_texture(&gpu, &target, w, h);
+        crate::util::save_png(path, w, h, &pixels).expect("screenshot file");
+    }
+    let report = report(&gpu, &renderer, &mut game, &args, &startup, &log, bench.as_ref(), edits_done, frames);
+    let text = serde_json::to_string_pretty(&report).unwrap();
+    match &args.stats {
+        Some(path) => std::fs::write(path, &text).expect("stats file"),
+        None => println!("{text}"),
+    }
+}
+
+/// The world, ready to step: a headless run starts fresh and repeats.
+/// `--eco-soak` runs its records here and exits.
+fn start_game(args: &Args) -> Game {
+    let mut game = match new_game(args) {
         Ok(g) => g,
         Err(e) => {
             eprintln!("world {}: {e}", worldload::selected());
@@ -228,9 +435,9 @@ pub fn run_headless(args: Args) {
         }
     };
     game.persist = false;
-    // A headless run starts fresh; VG_LOAD_HERDS=1 reads the herds a
-    // VG_SAVE_HERDS run left in the --save folder (creatures/roster.rs).
-    if std::env::var_os("VG_LOAD_HERDS").is_some() {
+    // A headless run starts fresh; --load-herds reads the herds a
+    // --save-herds run left in the --save folder (creatures/roster.rs).
+    if args.hooks.load_herds {
         eprintln!("herds: {}", if game.load_herds() { "read from the save folder" } else { "none read; seeding" });
     }
     // --eco-soak: the records alone, for days of game time (ANIMAL_SIM C5).
@@ -246,26 +453,18 @@ pub fn run_headless(args: Args) {
     }
     // A headless run is a measurement, so it has to repeat.
     game.repeat = true;
-    game.gpu_name = gpu.describe();
-    let t_game = Instant::now();
-    let mut renderer = Renderer::new(&gpu, format, w, h, args.msaa.unwrap_or(4));
-    show_world(&mut renderer, &game);
-    let init_ms = t_game.elapsed().as_secs_f32() * 1000.0;
-    let mut hud = Hud::default();
-    let mut input = MoveInput::default();
-    let mut actions = Actions::default();
-    let mut bench = if args.bench {
-        let mut b = Bench::new(game.player.pos + Vec3::Y * 2.0, args.bench_route);
-        b.prepare(&game);
-        Some(b)
-    } else {
-        None
-    };
+    game
+}
 
-    // Load until the streamer has nothing left to do for this view. The benchmark
-    // loads its starting view the same way, then flies with streaming live.
-    if let Some(b) = &bench {
-        let (p, yaw, pitch) = b.camera(&game);
+/// Load until the streamer has nothing left to do for this view. The
+/// benchmark loads its starting view the same way, then flies with
+/// streaming live. Returns how long that took and when the ground was first
+/// walkable.
+fn load_view(game: &mut Game, renderer: &mut Renderer, bench: Option<&Bench>, args: &Args) -> (f32, Option<f32>) {
+    let input = MoveInput::default();
+    let mut actions = Actions::default();
+    if let Some(b) = bench {
+        let (p, yaw, pitch) = b.camera(game);
         game.set_camera(p, yaw, pitch, true);
     }
     let t_load = Instant::now();
@@ -287,11 +486,13 @@ pub fn run_headless(args: Args) {
             std::thread::sleep(Duration::from_millis(1));
         }
     }
-    let load_s = t_load.elapsed().as_secs_f32();
-    if let Some(kind) = &args.ride {
-        ride_demo(&mut game, &mut renderer, kind, &args);
-    }
-    game.freeze_creatures = args.showcase || args.anim_sheet.is_some() || args.gun_sheet;
+    (t_load.elapsed().as_secs_f32(), first_walkable)
+}
+
+/// The sheets of models hung in front of the camera (`--gun-sheet`,
+/// `--bot-sheet`, `--zombie-sheet`, `--anim-sheet`). Returns the gun sheet,
+/// which labels its own rows on every frame.
+fn hang_sheets(game: &mut Game, args: &Args) -> Option<crate::tools::gun_sheet::Sheet> {
     let mut gun_sheet = None;
     if args.gun_sheet {
         // The camera is moved back against a wall and pinned level and
@@ -325,7 +526,15 @@ pub fn run_headless(args: Args) {
         let sheet = if args.zombie_sheet {
             crate::tools::bot_sheet::spawn_zombies(&av, eye, yaw)
         } else {
-            crate::tools::bot_sheet::spawn(&av, eye, yaw, &guns)
+            // Under the juggernaut, every other figure at its largest.
+            let grown = args
+                .mutators
+                .iter()
+                .filter_map(|n| crate::mutators::get(n))
+                .find_map(|m| m.hooks.get(crate::shooter::juggernaut::NAME))
+                .and_then(|p| serde_json::from_value::<crate::shooter::juggernaut::Params>(p.clone()).ok())
+                .map_or(1.0, |p| p.size(p.most_steps()));
+            crate::tools::bot_sheet::spawn(&av, eye, yaw, &guns, grown)
         };
         sheet.lines().iter().for_each(|l| println!("{l}"));
         let mut out = Vec::new();
@@ -343,222 +552,203 @@ pub fn run_headless(args: Args) {
             }
         }
     }
-    // `--edit NAME[:page]`: the EDIT page over a studio, for a screenshot of
-    // the same page the window draws (src/editor).
-    let mut edit = None;
-    if let Some(want) = args.edit.as_deref() {
-        // NAME[:PAGE[:world]] -- the group to show, and "world" for the
-        // world's own ground in place of the grey grid.
-        let mut parts = want.split(':');
-        let name = parts.next().unwrap_or_default();
-        let at: u8 = parts.next().and_then(|p| p.parse().ok()).unwrap_or(0);
-        // The third part is "world" for the world's own ground, or "drop"
-        // to leave a list dropped open under the entry row.
-        let rest: Vec<&str> = parts.collect();
-        let ground = rest.contains(&"world");
-        let dropped = rest.contains(&"drop");
-        let name = (!name.is_empty()).then_some(name);
-        let aspect = w as f32 / h.max(1) as f32;
-        match crate::editor::open(&mut game, name, aspect) {
-            Ok((mut p, mut st)) => {
-                if ground {
-                    p.grid = false;
-                    crate::editor::floor(&p, &mut st, &mut game);
-                }
-                // The platform and the animal both wait on ground that has
-                // only just streamed in, and the platform's remesh takes a
-                // few frames to come back.
-                if at > 0 {
-                    // `--edit NAME:3` opens that heading on its own.
-                    p.only_section(at as usize);
-                }
-                let mut pair = (p, st);
-                // Dev hooks for the studio's camera and the subject's pose,
-                // so a screenshot can show the page from another side or the
-                // animal doing something: VG_EDIT_POSE names a pose
-                // (editor/pose.rs) and VG_EDIT_ORBIT turns the camera that
-                // many degrees, with an optional pitch and distance after it.
-                if let Ok(want) = std::env::var("VG_EDIT_POSE") {
-                    if let Some(found) = pair.0.poses().into_iter().find(|p| p.name() == want) {
-                        pair.0.pose = found;
-                        crate::editor::apply(&mut pair.0, &mut pair.1, &mut game, aspect);
-                    } else {
-                        println!("EDIT: no pose called {want}");
-                    }
-                }
-                // VG_EDIT_ROLL=n shows the nth roll of the subject instead of
-                // the first: another tree of the same plant, as ROLL does.
-                if let Some(n) = std::env::var("VG_EDIT_ROLL").ok().and_then(|v| v.parse::<u32>().ok()) {
-                    for _ in 0..n {
-                        pair.0.regen();
-                    }
-                    crate::editor::apply(&mut pair.0, &mut pair.1, &mut game, aspect);
-                }
-                if let Ok(spec) = std::env::var("VG_EDIT_ORBIT") {
-                    let v: Vec<f32> = spec.split(',').filter_map(|x| x.trim().parse().ok()).collect();
-                    let d2r = std::f32::consts::PI / 180.0;
-                    pair.1.cam.turn(v.first().copied().unwrap_or(0.0) * d2r, v.get(1).copied().unwrap_or(0.0) * d2r);
-                    if let Some(k) = v.get(2) {
-                        pair.1.cam.dist *= k;
-                    }
-                }
-                // Four seconds of game time before the shot, or as long as
-                // VG_EDIT_SECS asks: long enough to see whether a tethered
-                // animal is still where the page put it.
-                let secs: f32 = std::env::var("VG_EDIT_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(4.0);
-                for _ in 0..(secs.clamp(0.1, 600.0) * 60.0) as u32 {
-                    crate::editor::tick(&mut pair.0, &mut pair.1, &mut game, aspect, game::STEP);
-                    crate::upload_models(&mut renderer, &mut game);
-                    game.tick(game::STEP, &input, &mut actions);
-                    game.stream(&mut renderer.terrain, Duration::from_millis(4));
-                }
-                crate::upload_models(&mut renderer, &mut game);
-                // The studio's own camera already frames the subject
-                // (editor/cam.rs); the page is drawn from wherever it has
-                // been turned to.
-                for _ in 0..60 {
-                    crate::editor::tick(&mut pair.0, &mut pair.1, &mut game, aspect, game::STEP);
-                    crate::upload_models(&mut renderer, &mut game);
-                    game.tick(game::STEP, &input, &mut actions);
-                    game.stream(&mut renderer.terrain, Duration::from_millis(4));
-                }
-                // Dev hook: VG_EDIT_STEP="KNOB,DIR,TIMES" steps one of the
-                // entry's fields before the shot, so a screenshot can show an
-                // edit rather than only the entry as it is on disk.
-                // Dev hook: VG_EDIT_POSE2 switches pose once the subject is
-                // standing, which is the path a click on the POSE row takes.
-                if let Ok(want) = std::env::var("VG_EDIT_POSE2") {
-                    let was = pair.1.subject_entity(&game);
-                    match pair.0.poses().into_iter().find(|p| p.name() == want) {
-                        Some(found) => {
-                            pair.0.pose = found;
-                            pair.0.wants(crate::editor::Impact::Row);
-                            crate::editor::settle(&mut pair.0, &mut pair.1, &mut game, aspect);
-                            let now = pair.1.subject_entity(&game);
-                            println!(
-                                "EDIT: posing as {want} is Row; the individual {}",
-                                match (was, now) {
-                                    (Some(a), Some(b)) if a == b => "stayed",
-                                    (_, Some(_)) => "was spawned again",
-                                    (_, None) => "is not there",
-                                }
-                            );
-                            for _ in 0..60 {
-                                crate::editor::tick(&mut pair.0, &mut pair.1, &mut game, aspect, game::STEP);
-                                crate::upload_models(&mut renderer, &mut game);
-                                game.tick(game::STEP, &input, &mut actions);
-                                game.stream(&mut renderer.terrain, Duration::from_millis(4));
-                            }
-                        }
-                        None => println!("EDIT: no pose called {want}"),
-                    }
-                }
-                // Dev hook: VG_EDIT_PAINT="SECTION,INDEX,R,G,B" paints one of
-                // the entry's colours (0..255), which is what the picker does
-                // as it is dragged, and says what it cost.
-                if let Ok(spec) = std::env::var("VG_EDIT_PAINT") {
-                    let v: Vec<f32> = spec.split(',').filter_map(|x| x.trim().parse().ok()).collect();
-                    if v.len() >= 5 {
-                        let was = pair.1.subject_entity(&game);
-                        pair.0.set_colour(v[0] as u8, v[1] as usize, [v[2] / 255.0, v[3] / 255.0, v[4] / 255.0]);
-                        let how = pair.0.pending;
-                        crate::editor::settle(&mut pair.0, &mut pair.1, &mut game, aspect);
-                        let now = pair.1.subject_entity(&game);
-                        println!(
-                            "EDIT: painting is {how:?}; the individual {}",
-                            match (was, now) {
-                                (Some(a), Some(b)) if a == b => "stayed",
-                                (_, Some(_)) => "was spawned again",
-                                (_, None) => "is not there",
-                            }
-                        );
-                        for _ in 0..30 {
-                            crate::editor::tick(&mut pair.0, &mut pair.1, &mut game, aspect, game::STEP);
-                            crate::upload_models(&mut renderer, &mut game);
-                            game.tick(game::STEP, &input, &mut actions);
-                            game.stream(&mut renderer.terrain, Duration::from_millis(4));
-                        }
-                    }
-                }
-                if let Ok(spec) = std::env::var("VG_EDIT_STEP") {
-                    let v: Vec<i32> = spec.split(',').filter_map(|x| x.trim().parse().ok()).collect();
-                    if let (Some(&k), Some(&dir)) = (v.first(), v.get(1)) {
-                        let lib = game.materials_only();
-                        let was = pair.1.subject_entity(&game);
-                        for _ in 0..v.get(2).copied().unwrap_or(1) {
-                            pair.0.step(k as usize, dir, &lib);
-                        }
-                        let how = pair.0.pending;
-                        // Through the same door the window uses, so what is
-                        // measured here is what a keypress really costs.
-                        crate::editor::settle(&mut pair.0, &mut pair.1, &mut game, aspect);
-                        let now = pair.1.subject_entity(&game);
-                        println!(
-                            "EDIT: knob {k} is {how:?}; the individual {}",
-                            match (was, now) {
-                                (Some(a), Some(b)) if a == b => "stayed",
-                                (_, Some(_)) => "was spawned again",
-                                (_, None) => "is not there",
-                            }
-                        );
-                        for _ in 0..90 {
-                            crate::editor::tick(&mut pair.0, &mut pair.1, &mut game, aspect, game::STEP);
-                            crate::upload_models(&mut renderer, &mut game);
-                            game.tick(game::STEP, &input, &mut actions);
-                            game.stream(&mut renderer.terrain, Duration::from_millis(4));
-                        }
-                        println!("EDIT: stepped knob {k} by {dir}: {}", pair.0.shown(k as usize));
-                    }
-                }
+    gun_sheet
+}
+
+/// `--edit NAME[:page]`: the EDIT page over a studio, for a screenshot of
+/// the same page the window draws (src/editor), with the `--edit-*` flags
+/// worked through it first.
+fn open_edit(game: &mut Game, renderer: &mut Renderer, args: &Args, es: EditSpec, aspect: f32) -> EditShot {
+    let input = MoveInput::default();
+    let mut actions = Actions::default();
+    let hooks = &args.hooks;
+    let (mut p, mut st) = match crate::editor::open(game, es.name.as_deref(), aspect) {
+        Ok(pair) => pair,
+        Err(e) => {
+            eprintln!("--edit: {e}");
+            std::process::exit(1);
+        }
+    };
+    if es.ground {
+        p.grid = false;
+        crate::editor::floor(&p, &mut st, game);
+    }
+    // The platform and the animal both wait on ground that has
+    // only just streamed in, and the platform's remesh takes a
+    // few frames to come back.
+    if es.page > 0 {
+        // `--edit NAME:3` opens that heading on its own.
+        p.only_section(es.page as usize);
+    }
+    let mut pair = (p, st);
+    // Dev hooks for the studio's camera and the subject's pose,
+    // so a screenshot can show the page from another side or the
+    // animal doing something: --edit-pose names a pose
+    // (editor/pose.rs) and --edit-orbit turns the camera that
+    // many degrees, with an optional pitch and distance after it.
+    if let Some(want) = hooks.edit_pose.as_deref() {
+        if let Some(found) = pair.0.poses().into_iter().find(|p| p.name() == want) {
+            pair.0.pose = found;
+            crate::editor::apply(&mut pair.0, &mut pair.1, game, aspect);
+        } else {
+            println!("EDIT: no pose called {want}");
+        }
+    }
+    // --edit-roll N shows the nth roll of the subject instead of
+    // the first: another tree of the same plant, as ROLL does.
+    if let Some(n) = hooks.edit_roll {
+        for _ in 0..n {
+            pair.0.regen();
+        }
+        crate::editor::apply(&mut pair.0, &mut pair.1, game, aspect);
+    }
+    if let Some(v) = hooks.edit_orbit.as_ref() {
+        let d2r = std::f32::consts::PI / 180.0;
+        pair.1.cam.turn(v.first().copied().unwrap_or(0.0) * d2r, v.get(1).copied().unwrap_or(0.0) * d2r);
+        if let Some(k) = v.get(2) {
+            pair.1.cam.dist *= k;
+        }
+    }
+    // Four seconds of game time before the shot, or as long as
+    // --edit-secs asks: long enough to see whether a tethered
+    // animal is still where the page put it.
+    let secs = hooks.edit_secs;
+    for _ in 0..(secs.clamp(0.1, 600.0) * 60.0) as u32 {
+        crate::editor::tick(&mut pair.0, &mut pair.1, game, aspect, game::STEP);
+        crate::upload_models(renderer, game);
+        game.tick(game::STEP, &input, &mut actions);
+        game.stream(&mut renderer.terrain, Duration::from_millis(4));
+    }
+    crate::upload_models(renderer, game);
+    // The studio's own camera already frames the subject
+    // (editor/cam.rs); the page is drawn from wherever it has
+    // been turned to.
+    for _ in 0..60 {
+        crate::editor::tick(&mut pair.0, &mut pair.1, game, aspect, game::STEP);
+        crate::upload_models(renderer, game);
+        game.tick(game::STEP, &input, &mut actions);
+        game.stream(&mut renderer.terrain, Duration::from_millis(4));
+    }
+    // --edit-step KNOB,DIR,TIMES steps one of the
+    // entry's fields before the shot, so a screenshot can show an
+    // edit rather than only the entry as it is on disk.
+    // --edit-repose switches pose once the subject is
+    // standing, which is the path a click on the POSE row takes.
+    if let Some(want) = hooks.edit_repose.as_deref() {
+        let was = pair.1.subject_entity(game);
+        match pair.0.poses().into_iter().find(|p| p.name() == want) {
+            Some(found) => {
+                pair.0.pose = found;
+                pair.0.wants(crate::editor::Impact::Row);
+                crate::editor::settle(&mut pair.0, &mut pair.1, game, aspect);
+                let now = pair.1.subject_entity(game);
                 println!(
-                    "EDIT: {} ({}) {}",
-                    pair.0.name(),
-                    pair.0.kind.label(),
-                    match (pair.0.kind, pair.1.species.is_some()) {
-                        (crate::editor::Kind::Material, _) => "as a block on the platform",
-                        (crate::editor::Kind::Plant, _) => "grown on the platform",
-                        (_, true) => "in the studio",
-                        (_, false) if pair.1.prop.is_some() => "standing on the platform",
-                        (_, false) => "nothing standing",
+                    "EDIT: posing as {want} is Row; the individual {}",
+                    match (was, now) {
+                        (Some(a), Some(b)) if a == b => "stayed",
+                        (_, Some(_)) => "was spawned again",
+                        (_, None) => "is not there",
                     }
                 );
-                if let Some(m) = &pair.0.msg {
-                    println!("EDIT: {m}");
+                for _ in 0..60 {
+                    crate::editor::tick(&mut pair.0, &mut pair.1, game, aspect, game::STEP);
+                    crate::upload_models(renderer, game);
+                    game.tick(game::STEP, &input, &mut actions);
+                    game.stream(&mut renderer.terrain, Duration::from_millis(4));
                 }
-                edit = Some((pair.0, pair.1, at, dropped));
             }
-            Err(e) => {
-                eprintln!("--edit: {e}");
-                std::process::exit(1);
+            None => println!("EDIT: no pose called {want}"),
+        }
+    }
+    // --edit-paint SECTION,INDEX,R,G,B paints one of
+    // the entry's colours (0..255), which is what the picker does
+    // as it is dragged, and says what it cost.
+    if let Some(v) = hooks.edit_paint.as_ref() {
+        if v.len() >= 5 {
+            let was = pair.1.subject_entity(game);
+            pair.0.set_colour(v[0] as u8, v[1] as usize, [v[2] / 255.0, v[3] / 255.0, v[4] / 255.0]);
+            let how = pair.0.pending;
+            crate::editor::settle(&mut pair.0, &mut pair.1, game, aspect);
+            let now = pair.1.subject_entity(game);
+            println!(
+                "EDIT: painting is {how:?}; the individual {}",
+                match (was, now) {
+                    (Some(a), Some(b)) if a == b => "stayed",
+                    (_, Some(_)) => "was spawned again",
+                    (_, None) => "is not there",
+                }
+            );
+            for _ in 0..30 {
+                crate::editor::tick(&mut pair.0, &mut pair.1, game, aspect, game::STEP);
+                crate::upload_models(renderer, game);
+                game.tick(game::STEP, &input, &mut actions);
+                game.stream(&mut renderer.terrain, Duration::from_millis(4));
             }
         }
     }
+    if let Some(v) = hooks.edit_step.as_ref() {
+        if let (Some(&k), Some(&dir)) = (v.first(), v.get(1)) {
+            let lib = game.materials_only();
+            let was = pair.1.subject_entity(game);
+            for _ in 0..v.get(2).copied().unwrap_or(1) {
+                pair.0.step(k as usize, dir, &lib);
+            }
+            let how = pair.0.pending;
+            // Through the same door the window uses, so what is
+            // measured here is what a keypress really costs.
+            crate::editor::settle(&mut pair.0, &mut pair.1, game, aspect);
+            let now = pair.1.subject_entity(game);
+            println!(
+                "EDIT: knob {k} is {how:?}; the individual {}",
+                match (was, now) {
+                    (Some(a), Some(b)) if a == b => "stayed",
+                    (_, Some(_)) => "was spawned again",
+                    (_, None) => "is not there",
+                }
+            );
+            for _ in 0..90 {
+                crate::editor::tick(&mut pair.0, &mut pair.1, game, aspect, game::STEP);
+                crate::upload_models(renderer, game);
+                game.tick(game::STEP, &input, &mut actions);
+                game.stream(&mut renderer.terrain, Duration::from_millis(4));
+            }
+            println!("EDIT: stepped knob {k} by {dir}: {}", pair.0.shown(k as usize));
+        }
+    }
+    println!(
+        "EDIT: {} ({}) {}",
+        pair.0.name(),
+        pair.0.kind.label(),
+        match (pair.0.kind, pair.1.species.is_some()) {
+            (crate::editor::Kind::Material, _) => "as a block on the platform",
+            (crate::editor::Kind::Plant, _) => "grown on the platform",
+            (_, true) => "in the studio",
+            (_, false) if pair.1.prop.is_some() => "standing on the platform",
+            (_, false) => "nothing standing",
+        }
+    );
+    if let Some(m) = &pair.0.msg {
+        println!("EDIT: {m}");
+    }
+    (pair.0, pair.1, es)
+}
+
+/// The time, the weather, the camera and the gun, as the flags ask.
+fn set_scene(game: &mut Game, args: &Args, plan: &Plan) {
+    let input = MoveInput::default();
     if let Some(h) = args.hour {
         game.hour = crate::world::clock::wrap(h);
-        // VG_CLOCK_RUN=1 starts the clock at that hour and lets it run, for
+        // --clock-run starts the clock at that hour and lets it run, for
         // watching dusk or dawn go by.
-        game.clock_running = std::env::var_os("VG_CLOCK_RUN").is_some();
+        game.clock_running = args.hooks.clock_run;
     }
-    if let Some(w) = args.weather.as_deref() {
-        // `rain:0.3` holds the sky that far through the change from sun.
-        let (w, part) = match w.split_once(':') {
-            Some((k, t)) => (k, t.parse::<f32>().ok()),
-            None => (w, None),
+    // A headless shot has no time to crossfade, so the kind is arrived at
+    // rather than set and drifted into.
+    if let Some((k, part)) = plan.weather {
+        game.weather = match part {
+            Some(t) => crate::world::weather::Weather::partway(crate::world::weather::Kind::Sun, k, t),
+            None => crate::world::weather::Weather::new(k, Default::default(), 0, false),
         };
-        match crate::world::weather::Kind::parse(w) {
-            // A headless shot has no time to crossfade, so the kind is
-            // arrived at rather than set and drifted into.
-            Some(k) => {
-                game.weather = match part {
-                    Some(t) => crate::world::weather::Weather::partway(crate::world::weather::Kind::Sun, k, t),
-                    None => crate::world::weather::Weather::new(k, Default::default(), 0, false),
-                }
-            }
-            None => {
-                eprintln!("--weather: no such weather as {w}");
-                std::process::exit(1);
-            }
-        }
     }
     if args.screenshot_mode {
         // Into screenshot mode, so --screenshot shows its overlay and the saved image doesn't.
@@ -606,7 +796,20 @@ pub fn run_headless(args: Args) {
             None => eprintln!("--no-player: this world is not running a match"),
         }
     }
-    // Scripted edits at the crosshair, each followed by a few frames so remeshes land.
+    if let Some(n) = args.hooks.watch {
+        match game.activity.as_mut().and_then(|a| a.shooter_mut()) {
+            Some(sh) => sh.watch = Some(n as usize),
+            None => eprintln!("--watch: this world is not running a match"),
+        }
+    }
+    // A match's record against the bots is kept only where --save names a
+    // test folder, so a headless run never writes the player's own.
+    if args.save_dir == std::path::Path::new("saves") {
+        if let Some(sh) = game.activity.as_mut().and_then(|a| a.shooter_mut()) {
+            sh.keep_records = false;
+        }
+    }
+    // The gun in hand, for --fire and --alt.
     if let Some(n) = args.weapon {
         let mut a = Actions {
             select: Some(n.saturating_sub(1)),
@@ -614,6 +817,12 @@ pub fn run_headless(args: Args) {
         };
         game.tick(game::STEP, &input, &mut a);
     }
+}
+
+/// `--dig` and `--place`: edits at the crosshair, each followed by a few
+/// frames so remeshes land. Returns how many were made.
+fn scripted_edits(game: &mut Game, renderer: &mut Renderer, args: &Args) -> u32 {
+    let input = MoveInput::default();
     let mut edits_done = 0;
     for k in 0..(args.dig + args.place) {
         let mut a = Actions {
@@ -628,59 +837,67 @@ pub fn run_headless(args: Args) {
         }
         edits_done += 1;
     }
+    edits_done
+}
 
-    let frames = if let Some(b) = &bench {
-        (b.duration * 60.0) as u32
-    } else if let Some(t) = args.tour {
-        (t * 60.0) as u32
-    } else {
-        args.frames
-    };
+/// The overhead map and the animal debug view, when the shot has them.
+fn set_maps(game: &mut Game, args: &Args, plan: &Plan) {
     if args.tour.is_some() {
         game.ents.met = Some(Default::default());
     }
-    let mut tour_t = 0.0f32;
-    // The overhead map (game/map.rs) in the shot; VG_MAP_VIEW=x,z,zoom
-    // puts its view's middle at atlas metres x, z, that far in.
+    // The overhead map (game/map.rs) in the shot; --map-view x,z,zoom puts
+    // its view's middle at atlas metres x, z, that far in.
     if args.world_map {
         game.map_toggle();
-        let v: Vec<f32> = std::env::var("VG_MAP_VIEW").ok().map_or(Vec::new(), |v| v.split(',').filter_map(|x| x.trim().parse().ok()).collect());
-        if v.len() == 3 {
+        if let Some(v) = args.hooks.map_view {
             game.world_map.centre = Some(glam::Vec2::new(v[0], v[1]));
             game.world_map.zoom = v[2];
         }
     }
     // The animal debug view (game/eco.rs): the map in the shot, a pinned
     // animal, and a JSON line of every animal now and then.
-    if let Some(l) = args.eco_map.as_deref() {
-        match crate::game::eco::Layer::parse(l) {
-            Some(layer) => {
-                game.eco.layer = layer;
-                game.eco.on = true;
-                game.eco.map = true;
-                // VG_ECO_VIEW=x,z,zoom: the map's view; VG_ECO_CURSOR=sx,sy:
-                // a mouse over the map, for the hover box.
-                let nums = |k: &str| std::env::var(k).ok().map(|v| v.split(',').filter_map(|x| x.trim().parse::<f32>().ok()).collect::<Vec<f32>>());
-                if let Some(v) = nums("VG_ECO_VIEW").filter(|v| v.len() == 3) {
-                    game.eco.centre = Some((v[0], v[1]));
-                    game.eco.zoom = v[2];
-                }
-                if let Some(v) = nums("VG_ECO_CURSOR").filter(|v| v.len() == 2) {
-                    game.eco.cursor = Some((v[0], v[1]));
-                }
-            }
-            None => {
-                eprintln!("--eco-map: no such layer as {l} (there are {})", crate::game::eco::Layer::names());
-                std::process::exit(1);
-            }
+    if let Some(layer) = plan.eco_layer {
+        game.eco.layer = layer;
+        game.eco.on = true;
+        game.eco.map = true;
+        // --eco-view x,z,zoom: the map's view; --eco-cursor sx,sy: a mouse
+        // over the map, for the hover box.
+        if let Some(v) = args.hooks.eco_view {
+            game.eco.centre = Some((v[0], v[1]));
+            game.eco.zoom = v[2];
+        }
+        if let Some(v) = args.hooks.eco_cursor {
+            game.eco.cursor = Some((v[0], v[1]));
         }
     }
     game.eco.pin_wanted = args.eco_pin.clone();
-    game.eco.on |= args.eco_pin.is_some() || std::env::var_os("VG_ECO_FREEZE").is_some();
-    let eco_walk: Option<f32> = std::env::var("VG_ECO_WALK").ok().and_then(|v| v.trim().parse().ok());
-    let eco_run = std::env::var_os("VG_ECO_RUN").is_some();
-    // VG_ECO_FREEZE=S: freeze the animals (O) S seconds in.
-    let eco_freeze: Option<u32> = std::env::var("VG_ECO_FREEZE").ok().and_then(|v| v.trim().parse::<f32>().ok()).map(|s| (s / game::STEP) as u32);
+    game.eco.on |= args.eco_pin.is_some() || args.hooks.eco_freeze.is_some();
+}
+
+/// Step and draw the frames, steering the camera and the player as the
+/// flags ask, and time each one.
+#[allow(clippy::too_many_arguments)]
+fn run_frames(
+    gpu: &Gpu,
+    view: &wgpu::TextureView,
+    game: &mut Game,
+    renderer: &mut Renderer,
+    args: &Args,
+    frames: u32,
+    mut bench: Option<&mut Bench>,
+    mut edit: Option<&mut EditShot>,
+    gun_sheet: Option<&crate::tools::gun_sheet::Sheet>,
+) -> FrameLog {
+    let (w, h) = args.size;
+    let hooks = &args.hooks;
+    let mut hud = Hud::default();
+    let mut input = MoveInput::default();
+    let mut actions = Actions::default();
+    let mut tour_t = 0.0f32;
+    let eco_walk = hooks.eco_walk;
+    let eco_run = hooks.eco_run;
+    // --eco-freeze S: freeze the animals (O) S seconds in.
+    let eco_freeze: Option<u32> = hooks.eco_freeze.map(|s| (s / game::STEP) as u32);
     let mut eco_dump = args.eco_dump.as_ref().map(|p| {
         let f = std::fs::File::create(p).unwrap_or_else(|e| {
             eprintln!("--eco-dump {}: {e}", p.display());
@@ -688,10 +905,7 @@ pub fn run_headless(args: Args) {
         });
         (std::io::BufWriter::new(f), 0.0f32)
     });
-    let away: Option<(f32, f32, f32, f32)> = std::env::var("VG_AWAY").ok().and_then(|v| {
-        let n: Vec<f32> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
-        (n.len() == 4).then(|| (n[0], n[1], n[2], n[3]))
-    });
+    let away: Option<(f32, f32, f32, f32)> = hooks.away.map(|n| (n[0], n[1], n[2], n[3]));
     let mut home: Option<(Vec3, f32, f32)> = None;
     let mut frame_times = Vec::new();
     let mut last = FrameTiming::default();
@@ -699,6 +913,9 @@ pub fn run_headless(args: Args) {
     let mut kind_sum = [[0u64; crate::stream::KINDS]; render::BANDS.len()];
     let mut sprite_sum = [[0u64; 5]; render::BANDS.len()];
     let (mut quads_sum, mut sprites_sum) = (0u64, 0u64);
+    // Frames that drew every chunk in view because the occlusion test had
+    // no depth near enough to the camera to read.
+    let mut cull_skipped = 0u32;
     let mut parts = [0.0f32; 4];
     let mut parts_max = [0.0f32; 4];
     for frame in 0..frames {
@@ -707,12 +924,24 @@ pub fn run_headless(args: Args) {
         // catches tracers in the air rather than an empty room.
         actions.dig = args.fire > 0 && frame + args.fire >= frames;
         actions.place = args.alt > 0 && frame + args.alt >= frames;
-        if let Some(b) = &mut bench {
-            let (p, yaw, pitch) = b.camera(&game);
+        // --kill-me, --end-match and --tab: a match's kill camera, final
+        // board and stats sheet, on cue.
+        let at = |s: Option<f32>| s.is_some_and(|s| frame == (s / game::STEP).round() as u32);
+        actions.frame = at(hooks.tab);
+        if at(hooks.kill_me) || at(hooks.end_match) {
+            let (activity, player) = (&mut game.activity, &game.player);
+            match activity.as_mut().and_then(|a| a.shooter_mut()) {
+                Some(sh) if at(hooks.kill_me) => sh.kill_me(player),
+                Some(sh) => sh.end_match(),
+                None => eprintln!("--kill-me, --end-match: this world is not running a match"),
+            }
+        }
+        if let Some(b) = bench.as_deref_mut() {
+            let (p, yaw, pitch) = b.camera(game);
             game.set_camera(p, yaw, pitch, true);
             b.t += game::STEP;
         }
-        // Dev hook: VG_AWAY=x,z,from,to puts the camera at (x, z), facing
+        // --away x,z,from,to puts the camera at (x, z), facing
         // away from where it was, between `from` and `to` seconds into the
         // run and back where it was after,
         // to check that a large animal's herd is still there on the return
@@ -754,7 +983,7 @@ pub fn run_headless(args: Args) {
         if eco_freeze == Some(frame) {
             game.eco_freeze();
         }
-        // VG_ECO_WALK=S: from S seconds in, walk at the pinned animal.
+        // --eco-walk S: from S seconds in, walk at the pinned animal.
         if let (Some(from), Some(at)) = (eco_walk, game.eco_pinned_pos()) {
             let go = frame as f32 * game::STEP >= from;
             let d = at - game.player.pos;
@@ -780,104 +1009,12 @@ pub fn run_headless(args: Args) {
         game.stream(&mut renderer.terrain, Duration::from_millis(4));
         let t2 = ft.elapsed().as_secs_f32();
         if args.hud {
-            game.show_help = args.show_help;
-            // A --hud shot is a debug shot, so the minimap comes with it.
-            game.settings.minimap = true;
-            game.build_hud(&mut hud, w as f32, h as f32);
-            if args.show_worlds {
-                let here = worldload::selected();
-                let mut l = crate::launch::Launch::default();
-                l.world = here.clone();
-                l.game = crate::launch::default_game(&here).name.clone();
-                let items = menu::launch_items(&l, Some(&here));
-                menu::draw_menu(
-                    &mut hud,
-                    &mut Menu::default(),
-                    "PLAY",
-                    &items,
-                    "LEFT AND RIGHT TO CHANGE, ENTER TO GO",
-                    Place::Centre,
-                    w as f32,
-                    h as f32,
-                );
-            }
-            if let Some((page, _, _at, dropped)) = &mut edit {
-                hud.clear();
-                let rows = page.rows();
-                let title = page.title();
-                let foot = page.foot();
-                let mut m = Menu::default();
-                crate::editor::panel::draw(&mut hud, &mut m, page, &rows, &title, &foot, w as f32, h as f32);
-                // The entry list dropped open under its row, as a click on it
-                // leaves the page in the window.
-                if *dropped {
-                    if let Some(lib) = game.library() {
-                        let which = crate::editor::DROP_ENTRY;
-                        let list = page.drop_items(which, lib);
-                        let in_force = page.drop_at(which, lib);
-                        let anchor = m.drops.get(1).copied().unwrap_or([0.0; 4]);
-                        let mut open = Menu {
-                            at: in_force,
-                            top: in_force.saturating_sub(2),
-                            ..Menu::default()
-                        };
-                        menu::draw_dropdown(&mut hud, &mut open, &list, anchor, in_force, w as f32, h as f32);
-                    }
-                }
-            }
-            if args.show_menu.as_deref() == Some("pause") {
-                hud.clear();
-                menu::draw_menu(&mut hud, &mut Menu::default(), "PAUSED", &menu::pause_items(false), "ESC TO RESUME", Place::Centre, w as f32, h as f32);
-            }
-            // The LOOK page over the world: "look", or a group by name, or
-            // "look-pick" with the picker open on the first ramp stop.
-            if let Some(rest) = args.show_menu.as_deref().and_then(|m| m.strip_prefix("look")) {
-                hud.clear();
-                let style = game.settings.style;
-                let look = renderer.look_of(style);
-                let page = match rest {
-                    "-light" => 1,
-                    "-tint" => 3,
-                    "-map" => 4,
-                    "-grade" => 5,
-                    "" => 0,
-                    _ => 2,
-                };
-                let items = if rest == "-pick" {
-                    crate::lookpage::pick_items([38.0, 0.43, 0.99], crate::lookpage::stop_distance(renderer.grade_of(style), crate::lookpage::SW_RAMP))
-                } else {
-                    crate::lookpage::items(page, &look, renderer.grade_of(style))
-                };
-                let title = if rest == "-pick" {
-                    "RAMP STOP 1".to_string()
-                } else {
-                    crate::lookpage::page_title(page).to_string()
-                };
-                let foot = if rest == "-pick" {
-                    "Drag in the square, the hue bar or the distance bar; Esc when it is right"
-                } else {
-                    crate::lookpage::page_foot(page)
-                };
-                crate::lookpage::draw(&mut hud, &mut Menu::default(), &title, &items, foot, w as f32, h as f32);
-                if rest == "-pick" {
-                    let g = renderer.grade_of(style);
-                    let cursor = (w as f32 * 0.66, h as f32 * 0.52);
-                    let probe = crate::lookpage::probe(&game, cursor, w as f32, h as f32);
-                    let bar = crate::lookpage::stop_distance(g, crate::lookpage::SW_RAMP).map(|at| crate::lookpage::DistBar::new(g, at, probe));
-                    crate::lookpage::draw_picker(&mut hud, [38.0, 0.43, 0.99], &title, bar, w as f32, h as f32);
-                }
-                // The cursor's range, as the page shows it; headless has no
-                // mouse, so put it two thirds across the frame.
-                let cursor = (w as f32 * 0.66, h as f32 * 0.52);
-                if let Some(d) = crate::lookpage::probe(&game, cursor, w as f32, h as f32) {
-                    crate::lookpage::draw_probe(&mut hud, renderer.grade_of(style), d, cursor, w as f32, h as f32);
-                }
-            }
+            draw_hud(game, renderer, &mut hud, args, edit.as_deref_mut());
         } else {
             hud.clear();
         }
         // The sheet names its own rows whether or not the game's HUD is on.
-        if let Some(sheet) = &gun_sheet {
+        if let Some(sheet) = gun_sheet {
             sheet.label(&mut hud, w as f32, h as f32, game.fov());
         }
         if let Some(img) = game.take_map_image() {
@@ -896,7 +1033,7 @@ pub fn run_headless(args: Args) {
                 let aspect = r[2] as f32 / r[3].max(1) as f32;
                 game.prepare_frame(aspect);
                 let params = game.frame_params(aspect);
-                first.get_or_insert(renderer.render_view(i, r, &game.streamer, &params, &seat_hud, &view));
+                first.get_or_insert(renderer.render_view(i, r, &game.streamer, &params, &seat_hud, view));
                 game.swap_seat(i);
             }
             first.unwrap_or_default()
@@ -904,7 +1041,7 @@ pub fn run_headless(args: Args) {
             let aspect = w as f32 / h as f32;
             game.prepare_frame(aspect);
             let params = game.frame_params(aspect);
-            renderer.render(&game.streamer, &params, &hud, &view)
+            renderer.render(&game.streamer, &params, &hud, view)
         };
         game.last_render = stats.clone();
         let t3 = ft.elapsed().as_secs_f32();
@@ -913,7 +1050,7 @@ pub fn run_headless(args: Args) {
         let split = [t1 * 1000.0, (t2 - t1) * 1000.0, (t3 - t2) * 1000.0, ms - t3 * 1000.0];
         // The tick's own parts (`trace`), drained every frame.
         let tick_parts = crate::trace::take();
-        if ms > 16.0 && std::env::var("VOXEL_TRACE").is_ok() {
+        if ms > 16.0 && lur_base::knob::VOXEL_TRACE.is_set() {
             let st = &game.streamer.stats;
             eprintln!(
                 "slow frame {:.1} ms: tick {:.1} [{}] stream {:.1} (accept {:.1} x{} plan {:.1} vis {:.1} unload {:.1} x{}) submit {:.1} gpu {:.1} | shadow quads {} main quads {} | queued {} busy {}",
@@ -940,7 +1077,25 @@ pub fn run_headless(args: Args) {
             parts_max[k] = parts_max[k].max(split[k]);
         }
         frame_times.push(ms);
-        if let Some(b) = &mut bench {
+        // --frame-trace: each frame's time with the sky as it stands, and
+        // a race's sky switches as they come, for a trace through one.
+        if args.hooks.frame_trace {
+            let w = &game.weather;
+            println!("FRAME {frame} {ms:.2} ms  hour {:.2}  sky {}", game.hour, w.name());
+            if let Some(rc) = game.activity.as_mut().and_then(|a| a.race_mut()) {
+                for line in rc.sky_lines() {
+                    println!("{line}");
+                }
+            }
+            // In a match, where every bot is and how big: what to point a
+            // --watch at for a shot of one moment.
+            if let Some(sh) = game.activity.as_ref().and_then(|a| a.shooter()) {
+                for line in sh.trace_lines() {
+                    println!("{line}");
+                }
+            }
+        }
+        if let Some(b) = bench.as_deref_mut() {
             b.times.push(ms);
             let st = &game.streamer.stats;
             if st.queued + st.busy > 0 {
@@ -957,44 +1112,151 @@ pub fn run_headless(args: Args) {
             }
         }
         quads_sum += stats.quads;
+        cull_skipped += stats.cull_skipped as u32;
         sprites_sum += stats.sprites;
         last = FrameTiming { stats };
     }
-    // VG_SAVE_HERDS=1: write the world's herds (creatures/roster.rs) to the
+    FrameLog {
+        times: frame_times,
+        last,
+        kind_sum,
+        sprite_sum,
+        quads_sum,
+        sprites_sum,
+        cull_skipped,
+        parts,
+        parts_max,
+    }
+}
+
+/// Draw the HUD and whatever page is over the world for this frame.
+fn draw_hud(game: &mut Game, renderer: &Renderer, hud: &mut Hud, args: &Args, edit: Option<&mut EditShot>) {
+    let (w, h) = args.size;
+        game.show_help = args.show_help;
+        // A --hud shot is a debug shot, so the minimap comes with it.
+        game.settings.minimap = true;
+        game.build_hud(hud, w as f32, h as f32);
+        if args.show_worlds {
+            let here = worldload::selected();
+            let mut l = crate::launch::Launch::default();
+            l.world = here.clone();
+            l.game = crate::launch::default_game(&here).name.clone();
+            let items = menu::launch_items(&l, Some(&here));
+            menu::draw_menu(
+                hud,
+                &mut Menu::default(),
+                "PLAY",
+                &items,
+                "LEFT AND RIGHT TO CHANGE, ENTER TO GO",
+                Place::Centre,
+                w as f32,
+                h as f32,
+            );
+        }
+        if let Some((page, _, es)) = edit {
+            hud.clear();
+            let rows = page.rows();
+            let title = page.title();
+            let foot = page.foot();
+            let mut m = Menu::default();
+            crate::editor::panel::draw(hud, &mut m, page, &rows, &title, &foot, w as f32, h as f32);
+            // The entry list dropped open under its row, as a click on it
+            // leaves the page in the window.
+            if es.dropped {
+                if let Some(lib) = game.library() {
+                    let which = crate::editor::DROP_ENTRY;
+                    let list = page.drop_items(which, lib);
+                    let in_force = page.drop_at(which, lib);
+                    let anchor = m.drops.get(1).copied().unwrap_or([0.0; 4]);
+                    let mut open = Menu {
+                        at: in_force,
+                        top: in_force.saturating_sub(2),
+                        ..Menu::default()
+                    };
+                    menu::draw_dropdown(hud, &mut open, &list, anchor, in_force, w as f32, h as f32);
+                }
+            }
+        }
+        if args.show_menu.as_deref() == Some("pause") {
+            hud.clear();
+            menu::draw_menu(hud, &mut Menu::default(), "PAUSED", &menu::pause_items(menu::Paused::Other), "ESC TO RESUME", Place::Centre, w as f32, h as f32);
+        }
+        // The LOOK page over the world: "look", or a group by name, or
+        // "look-pick" with the picker open on the first ramp stop.
+        if let Some(rest) = args.show_menu.as_deref().and_then(|m| m.strip_prefix("look")) {
+            hud.clear();
+            let style = game.settings.style;
+            let look = renderer.look_of(style);
+            let page = match rest {
+                "-light" => 1,
+                "-tint" => 3,
+                "-map" => 4,
+                "-grade" => 5,
+                "" => 0,
+                _ => 2,
+            };
+            let items = if rest == "-pick" {
+                crate::lookpage::pick_items([38.0, 0.43, 0.99], crate::lookpage::stop_distance(renderer.grade_of(style), crate::lookpage::SW_RAMP))
+            } else {
+                crate::lookpage::items(page, &look, renderer.grade_of(style))
+            };
+            let title = if rest == "-pick" {
+                "RAMP STOP 1".to_string()
+            } else {
+                crate::lookpage::page_title(page).to_string()
+            };
+            let foot = if rest == "-pick" {
+                "Drag in the square, the hue bar or the distance bar; Esc when it is right"
+            } else {
+                crate::lookpage::page_foot(page)
+            };
+            crate::lookpage::draw(hud, &mut Menu::default(), &title, &items, foot, w as f32, h as f32);
+            if rest == "-pick" {
+                let g = renderer.grade_of(style);
+                let cursor = (w as f32 * 0.66, h as f32 * 0.52);
+                let probe = crate::lookpage::probe(game, cursor, w as f32, h as f32);
+                let bar = crate::lookpage::stop_distance(g, crate::lookpage::SW_RAMP).map(|at| crate::lookpage::DistBar::new(g, at, probe));
+                crate::lookpage::draw_picker(hud, [38.0, 0.43, 0.99], &title, bar, w as f32, h as f32);
+            }
+            // The cursor's range, as the page shows it; headless has no
+            // mouse, so put it two thirds across the frame.
+            let cursor = (w as f32 * 0.66, h as f32 * 0.52);
+            if let Some(d) = crate::lookpage::probe(game, cursor, w as f32, h as f32) {
+                crate::lookpage::draw_probe(hud, renderer.grade_of(style), d, cursor, w as f32, h as f32);
+            }
+        }
+}
+
+/// `--save-herds` and `--save-game`: write to the save folder at the end,
+/// as a save would. Use them with --save naming a test folder.
+fn save_at_end(game: &mut Game, args: &Args) {
+    // --save-herds: write the world's herds (creatures/roster.rs) to the
     // save folder at the end, as a save would, so a second run can read
     // them back. Use it with --save naming a test folder.
-    if std::env::var_os("VG_SAVE_HERDS").is_some() {
+    if args.hooks.save_herds {
         match game.save_herds() {
             Ok(n) => eprintln!("herds: {n} written"),
             Err(e) => eprintln!("herds: could not write: {e}"),
         }
     }
-    // VG_SAVE=1: save the whole game (edits, progress, herds) to the save
+    // --save-game: save the whole game (edits, progress, herds) to the save
     // folder at the end, as quitting would, to test saves. Use it with
     // --save naming a test folder, never the player's own.
-    if std::env::var_os("VG_SAVE").is_some() {
+    if args.hooks.save_game {
         game.persist = true;
         game.save();
         eprintln!("saved to the save folder");
     }
+}
 
-    if args.screenshot_mode {
-        let path = screenshot::next_path(std::path::Path::new("screenshots"), &worldload::selected());
-        match screenshot::capture(&gpu, &mut renderer, &game, format, w, h, path).join() {
-            Ok(Ok(p)) => println!("screenshot saved to {}", p.display()),
-            Ok(Err(e)) => eprintln!("screenshot failed: {e}"),
-            Err(_) => eprintln!("screenshot writer panicked"),
-        }
-    }
-    if let Some(path) = &args.shoot {
-        shoot(&gpu, &mut renderer, &mut game, format, w, h, path, args.keep);
-    }
-    if let Some(path) = &args.screenshot {
-        let pixels = render::read_texture(&gpu, &target, w, h);
-        crate::util::save_png(path, w, h, &pixels).expect("screenshot file");
-    }
-    let mut sorted = frame_times.clone();
+/// The stats report: what was loaded, drawn and simulated, and how long it
+/// all took.
+#[allow(clippy::too_many_arguments)]
+fn report(gpu: &Gpu, renderer: &Renderer, game: &mut Game, args: &Args, startup: &Startup, log: &FrameLog, bench: Option<&Bench>, edits_done: u32, frames: u32) -> serde_json::Value {
+    let (w, h) = args.size;
+    let mut sorted = log.times.clone();
     sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    game.streamer.count_drawn();
     let st = &game.streamer.stats;
     let p = game.player.pos;
     let memory = {
@@ -1009,20 +1271,20 @@ pub fn run_headless(args: Args) {
         "msaa": renderer.msaa(),
         "size": [w, h],
         "camera": [p.x, p.y, p.z, game.player.yaw.to_degrees(), game.player.pitch.to_degrees()],
-        "startup_ms": init_ms,
-        "load_s": load_s,
-        "walkable_after_s": first_walkable,
-        "total_s": t_start.elapsed().as_secs_f32(),
-        "frames": frame_times.len(),
-        "frame_ms_avg": frame_times.iter().sum::<f32>() / frame_times.len().max(1) as f32,
+        "startup_ms": startup.init_ms,
+        "load_s": startup.load_s,
+        "walkable_after_s": startup.first_walkable,
+        "total_s": startup.began.elapsed().as_secs_f32(),
+        "frames": log.times.len(),
+        "frame_ms_avg": log.times.iter().sum::<f32>() / log.times.len().max(1) as f32,
         "frame_ms_p50": sorted.get(sorted.len() / 2).copied().unwrap_or(0.0),
         "frame_ms_max": sorted.last().copied().unwrap_or(0.0),
-        "render_cpu_ms": last.stats.cpu_ms,
-        "draws": last.stats.draws,
-        "shadow_draws": last.stats.shadow_draws,
-        "quads_drawn": last.stats.quads,
-        "shadow_quads": last.stats.shadow_quads,
-        "chunks_visible": last.stats.chunks_visible,
+        "render_cpu_ms": log.last.stats.cpu_ms,
+        "draws": log.last.stats.draws,
+        "shadow_draws": log.last.stats.shadow_draws,
+        "quads_drawn": log.last.stats.quads,
+        "shadow_quads": log.last.stats.shadow_quads,
+        "chunks_visible": log.last.stats.chunks_visible,
         "columns": st.columns,
         "chunks": st.chunks,
         "quads_resident": st.quads,
@@ -1039,10 +1301,16 @@ pub fn run_headless(args: Args) {
         "swimmers": game.ents.swim,
         "creature_census": game.ents.census(),
         "scripted_edits": edits_done,
-        "bench": bench.as_ref().map(|b| b.report()),
-        "split_avg_ms": { "tick": parts[0] / frames.max(1) as f32, "stream": parts[1] / frames.max(1) as f32, "render_submit": parts[2] / frames.max(1) as f32, "gpu_wait": parts[3] / frames.max(1) as f32 },
-        "split_max_ms": { "tick": parts_max[0], "stream": parts_max[1], "render_submit": parts_max[2], "gpu_wait": parts_max[3] },
+        "bench": bench.map(|b| b.report()),
+        "split_avg_ms": { "tick": log.parts[0] / frames.max(1) as f32, "stream": log.parts[1] / frames.max(1) as f32, "render_submit": log.parts[2] / frames.max(1) as f32, "gpu_wait": log.parts[3] / frames.max(1) as f32 },
+        "split_max_ms": { "tick": log.parts_max[0], "stream": log.parts_max[1], "render_submit": log.parts_max[2], "gpu_wait": log.parts_max[3] },
     });
+    // How often the streamer planned its queue again and what that took,
+    // and the most quads one frame's accepts uploaded.
+    report["stream_plan"] = serde_json::json!({ "count": st.plans, "avg_ms": st.plan_sum_ms / st.plans.max(1) as f32, "max_ms": st.plan_max_ms });
+    report["accept_quads_max"] = serde_json::json!(st.accepted_quads_max);
+    // What finding room in the quad buffer cost each upload, on average.
+    report["gpu_alloc"] = serde_json::json!({ "count": renderer.terrain.allocs, "avg_us": renderer.terrain.alloc_ns as f64 / 1000.0 / renderer.terrain.allocs.max(1) as f64, "total_ms": renderer.terrain.alloc_ns as f64 / 1e6 });
     report["quads_per_lod"] = serde_json::json!(st.quads_lod);
     report["memory"] = memory;
     {
@@ -1058,19 +1326,20 @@ pub fn run_headless(args: Args) {
         });
     }
     // Outside json!: one more key there passes its recursion limit.
-    report["drawlist_ms"] = serde_json::json!(last.stats.drawlist_ms);
-    report["sprites_drawn"] = last.stats.sprites.into();
+    report["drawlist_ms"] = serde_json::json!(log.last.stats.drawlist_ms);
+    report["sprites_drawn"] = log.last.stats.sprites.into();
     {
         // Averages a frame over the run, which on a bench route moves.
-        let f = frame_times.len().max(1) as f64;
-        report["quads_drawn_avg"] = (quads_sum as f64 / f).round().into();
-        report["sprites_drawn_avg"] = (sprites_sum as f64 / f).round().into();
+        let f = log.times.len().max(1) as f64;
+        report["quads_drawn_avg"] = (log.quads_sum as f64 / f).round().into();
+        report["cull_skipped_frames"] = log.cull_skipped.into();
+        report["sprites_drawn_avg"] = (log.sprites_sum as f64 / f).round().into();
         if render::draw_kinds() {
             let mut bands = serde_json::Map::new();
             for (b, &end) in render::BANDS.iter().enumerate() {
                 let name = if end.is_finite() { format!("to_{end:.0}m") } else { "beyond".to_string() };
-                let q = kind_sum[b].map(|n| (n as f64 / f).round());
-                let s = sprite_sum[b].map(|n| (n as f64 / f).round());
+                let q = log.kind_sum[b].map(|n| (n as f64 / f).round());
+                let s = log.sprite_sum[b].map(|n| (n as f64 / f).round());
                 bands.insert(
                     name,
                     serde_json::json!({
@@ -1105,8 +1374,8 @@ pub fn run_headless(args: Args) {
             report["gpu_counts_avg"] = c.into();
         }
     }
-    report["entities_drawn"] = last.stats.entities.into();
-    report["entity_quads"] = last.stats.entity_quads.into();
+    report["entities_drawn"] = log.last.stats.entities.into();
+    report["entity_quads"] = log.last.stats.entity_quads.into();
     // How the match went, when one was being played: the one way to see
     // from outside whether the bots actually fought (shooter/).
     if let Some(sh) = game.activity.as_ref().and_then(|a| a.shooter()) {
@@ -1114,7 +1383,9 @@ pub fn run_headless(args: Args) {
             "nav_nodes": sh.nav().len(),
             "match_s": sh.elapsed(),
             "pads_standing": sh.pads_standing(),
-            "scores": sh.scores().iter().map(|(n, c)| serde_json::json!({ "who": n, "kills": c.kills, "deaths": c.deaths, "shots": c.shots, "hits": c.hits, "dealt": c.dealt, "scalded": c.scalded, "scald_deaths": c.scald_deaths })).collect::<Vec<_>>(),
+            "scores": sh.scores().iter().map(|(n, c)| serde_json::json!({ "who": n, "kills": c.kills, "deaths": c.deaths, "shots": c.shots, "hits": c.hits, "dealt": c.dealt, "scalded": c.scalded, "scald_deaths": c.scald_deaths, "relic": c.relic })).collect::<Vec<_>>(),
+            "winner": sh.winner(),
+            "relic": sh.relic_report(),
             "bots": sh.bot_report(),
             "nav_audit": sh.nav_audit(),
             "zombies": sh.zombie_report(),
@@ -1140,16 +1411,13 @@ pub fn run_headless(args: Args) {
     report["player"] = serde_json::json!({ "pos": [p.x, p.y, p.z], "swimming": game.player.swimming, "water_level": level, "current": [current.x, current.y] });
     report["camera_tasks"] = game
         .camera
-        .tasks
+        .board
+        .offered
         .iter()
-        .map(|t| serde_json::json!({ "title": t.title, "needs": t.needs.iter().map(|n| n.line()).collect::<Vec<_>>(), "reward": t.reward }))
+        .map(|t| serde_json::json!({ "title": t.title, "needs": t.needs.iter().map(|n| n.line()).collect::<Vec<_>>(), "reward": t.reward, "pinned": game.camera.board.pinned.contains(&t.id) }))
         .collect::<Vec<_>>()
         .into();
-    let text = serde_json::to_string_pretty(&report).unwrap();
-    match &args.stats {
-        Some(path) => std::fs::write(path, &text).expect("stats file"),
-        None => println!("{text}"),
-    }
+    report
 }
 
 #[derive(Default)]
@@ -1184,7 +1452,7 @@ fn set_lens(cam: &mut crate::camera::Camera, spec: &str) {
 /// `path` and print what it saw and how it did against each task.
 #[allow(clippy::too_many_arguments)]
 fn shoot(gpu: &Gpu, renderer: &mut Renderer, game: &mut Game, format: wgpu::TextureFormat, w: u32, h: u32, path: &std::path::Path, keep: bool) {
-    let tasks = game.camera.tasks.clone();
+    let tasks = game.camera.board.offered.clone();
     game.camera.film = game.camera.film.max(1);
     let mut a = Actions { dig: true, ..Default::default() };
     game.tick(0.0, &MoveInput::default(), &mut a);
@@ -1259,7 +1527,7 @@ fn menu_shot(gpu: &Gpu, target: &wgpu::Texture, view: &wgpu::TextureView, format
     let world = worldload::selected();
     // The loading and launch screens show the world on the line; the rest
     // show every world's pictures (src/main.rs `show_pictures`).
-    let one = matches!(which, "loading" | "launch" | "launch-open" | "world-page" | "arena-page");
+    let one = matches!(which, "loading" | "launch" | "launch-open" | "world-page" | "arena-page" | "mutators" | "launch-mutators" | "race-mutators");
     let pics = if one { menu::picture_paths(Some(&world)) } else { menu::picture_paths(None) };
     println!("{} pictures", pics.len());
     let mut slides = Slides::new(pics, 1);
@@ -1284,6 +1552,42 @@ fn menu_shot(gpu: &Gpu, target: &wgpu::Texture, view: &wgpu::TextureView, format
             );
         }
         "juice" => menu::draw_menu(&mut hud, &mut m, "JUICE", &menu::juice_items(&prefs.settings.juice), menu::JUICE_FOOT, Place::Left, wf, hf),
+        // The mutators checklist with the relic, vampire and one gun ticked
+        // (no pickups faint beside one gun), and the launch screen they leave
+        // behind: the relic's MINUTES line in place of the target.
+        "mutators" | "launch-mutators" => {
+            let mut l = crate::launch::Launch::default();
+            l.world = world.clone();
+            l.game = crate::launch::default_game(&world).name.clone();
+            for n in ["relic", "vampire", "one_gun"] {
+                l.toggle_mutator(n);
+            }
+            if which == "mutators" {
+                let items = menu::mutator_items(&l);
+                m.at = items.iter().position(|i| i.label == "THE RELIC").unwrap_or(0);
+                let foot = items.get(m.at).map(|i| i.help).unwrap_or("");
+                menu::draw_menu(&mut hud, &mut m, "MUTATORS", &items, foot, Place::Left, wf, hf);
+            } else {
+                let items = menu::launch_items(&l, None);
+                m.at = items.iter().position(|i| i.choice == crate::menu::Choice::LaunchMutators).unwrap_or(0);
+                let foot = items.get(m.at).map(|i| i.help).unwrap_or("");
+                menu::draw_menu(&mut hud, &mut m, "PLAY", &items, foot, Place::Left, wf, hf);
+            }
+        }
+        // The race's mutators checklist, from the last step before a single
+        // race: elimination and the bounty ticked, the reverse grid faint
+        // (it needs a cup), and low gravity faint on a course it is barred.
+        "race-mutators" => {
+            let mut l = crate::launch::Launch::default();
+            crate::racemenu::set_course(&mut l, &world, crate::racemenu::Event::Race);
+            for n in ["elimination", "bounty"] {
+                l.toggle_mutator(n);
+            }
+            let items = crate::racemenu::mutator_items(&l, crate::racemenu::Event::Race);
+            m.at = items.iter().position(|i| i.label == "REVERSE GRID").unwrap_or(0);
+            let foot = items.get(m.at).map(|i| i.help).unwrap_or("");
+            menu::draw_menu(&mut hud, &mut m, "MUTATORS", &items, foot, Place::Left, wf, hf);
+        }
         // "launch-open" shows the world list standing open on it.
         "worlds" | "launch" | "launch-open" => {
             let mut l = crate::launch::Launch::default();
@@ -1388,7 +1692,8 @@ fn menu_shot(gpu: &Gpu, target: &wgpu::Texture, view: &wgpu::TextureView, format
         }
         // The race's screens (racemenu.rs), on the world on the line: a
         // single race's, a trial's ("trial-courses", "trial") and a cup's
-        // ("cups", "cup-class", on the first cup).
+        // ("cups", "cup-class", on the first cup, or the kart cup --cup
+        // names).
         "race-courses" | "race-drivers" | "race-karts" | "race" | "trial-courses" | "trial" | "cups" | "cup-class" => {
             use crate::racemenu::Event;
             let event = match which {
@@ -1396,7 +1701,9 @@ fn menu_shot(gpu: &Gpu, target: &wgpu::Texture, view: &wgpu::TextureView, format
                 "cups" | "cup-class" => Event::Cup,
                 _ => Event::Race,
             };
-            let cup = crate::racemenu::cups().first();
+            let all = crate::racemenu::cups();
+            let at = args.cup.as_deref().and_then(|n| all.iter().position(|c| c.name == n)).unwrap_or(0);
+            let cup = all.get(at);
             let mut l = crate::launch::Launch::default();
             let course = match (event, cup) {
                 (Event::Cup, Some(c)) => c.built().first().map(|c| c.world.clone()).unwrap_or(world.clone()),
@@ -1407,7 +1714,7 @@ fn menu_shot(gpu: &Gpu, target: &wgpu::Texture, view: &wgpu::TextureView, format
             let trophies = crate::race::records::Trophies::load(&args.save_dir);
             let trials = crate::racemenu::TrialBests::load(&args.save_dir);
             m.at = match event {
-                Event::Cup => 0,
+                Event::Cup => at,
                 _ => crate::racemenu::courses().iter().position(|c| c.world == l.world).unwrap_or(0),
             };
             match which {
@@ -1447,8 +1754,10 @@ fn menu_shot(gpu: &Gpu, target: &wgpu::Texture, view: &wgpu::TextureView, format
             }
         }
         "controls" => {
-            crate::game::draw_help(&mut hud, crate::modes::Allowed::all(), wf, hf, menu::scale(hf), "H, Esc or a click to go back");
+            crate::game::draw_help(&mut hud, crate::modes::Allowed::all(), None, wf, hf, menu::scale(hf), "H, Esc or a click to go back");
         }
+        // MISSIONS and its pages, on a made-up run (src/missions `shot`).
+        page if page.starts_with("missions") => crate::missions::shot(&mut hud, &mut m, page, wf, hf),
         _ => {
             menu::draw_menu(&mut hud, &mut m, "", &menu::title_items(&prefs), "", Place::Left, wf, hf);
             menu::draw_logo(&mut hud, wf, hf);

@@ -27,6 +27,7 @@ pub struct Overlay {
     on_top: Vec<Line>,
 }
 
+// The calls a caller may make; not every one has a caller today.
 #[allow(dead_code)]
 impl Overlay {
     /// A line the land and creatures can hide.

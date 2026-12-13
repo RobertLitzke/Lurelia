@@ -1,16 +1,21 @@
 //! Locomotion verbs: the names a library creature can give as its
 //! `behaviour.movement`, and what each means to the game. This is the one
-//! list of verbs. The library validates against `MOVEMENTS`, the spawner
-//! hands each creature to its verb's mover, and the animation reads the
-//! verb's default activity table and wingbeat.
+//! list of verbs. The library reads the name as a `Movement`, so a name
+//! with no row here fails where the entry is parsed; the spawner hands each
+//! creature to its verb's mover, and the animation reads the verb's default
+//! activity table and wingbeat.
 //!
-//! A new verb that moves like an existing one is a new row here. A verb that
+//! A new verb that moves like an existing one is a new `Movement` in
+//! lur_world's library/creature.rs and a new row here, in the same place in
+//! the order. A verb that
 //! needs new motion is a new `Mover` variant, a mover module beside walk.rs
-//! and circle.rs (a spawn function and an update function), and an arm in
-//! spawn.rs and in `Entities::update`.
+//! and circle.rs (a spawn function and an update function), and a row in
+//! the table of movers (movers.rs), which the spawner and
+//! `Entities::update` both walk.
 
 use crate::anim::flight::Pattern;
 use crate::anim::life::Routine;
+use crate::library::Movement;
 
 /// Where a snake lives, which is the only thing that tells the three snake
 /// verbs apart (creatures/snake.rs).
@@ -118,7 +123,7 @@ const fn other(name: &'static str, mover: Mover, flight: Pattern) -> Verb {
     }
 }
 
-/// Every verb. The first is what an unknown name falls back to.
+/// Every verb, in the order of `Movement`.
 pub const VERBS: [Verb; 36] = [
     walk("graze", Routine::Graze, false, false, false),
     walk("hop", Routine::Hop, true, false, false),
@@ -273,21 +278,12 @@ pub const VERBS: [Verb; 36] = [
     },
 ];
 
-/// The verb names, for validation.
-pub const MOVEMENTS: [&str; VERBS.len()] = {
-    let mut out = [""; VERBS.len()];
-    let mut i = 0;
-    while i < VERBS.len() {
-        out[i] = VERBS[i].name;
-        i += 1;
-    }
-    out
-};
+// A movement added to the library's list without a row here stops the build.
+const _: () = assert!(VERBS.len() == Movement::ALL.len());
 
-/// The verb named `name`; an unknown name walks and grazes (validation
-/// reports it).
-pub fn verb(name: &str) -> &'static Verb {
-    VERBS.iter().find(|v| v.name == name).unwrap_or(&VERBS[0])
+/// What movement `m` means to the game: its row of `VERBS`.
+pub fn verb(m: Movement) -> &'static Verb {
+    &VERBS[m as usize]
 }
 
 impl Verb {
@@ -324,11 +320,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn names_are_unique_and_unknown_names_graze() {
-        for (i, a) in MOVEMENTS.iter().enumerate() {
-            assert!(!MOVEMENTS[i + 1..].contains(a), "{a} twice");
-            assert_eq!(verb(a).name, *a);
+    fn every_movement_has_its_own_row() {
+        // `verb` reads the table by position, so the rows must be in the
+        // order the movements are declared in.
+        for &m in Movement::ALL {
+            assert_eq!(verb(m).name, m.name());
         }
-        assert_eq!(verb("teleport").name, "graze");
     }
 }

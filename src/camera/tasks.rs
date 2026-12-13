@@ -1,15 +1,19 @@
-//! Photo tasks: a queue of five, each a subject and up to two more needs
-//! (frame shape, time of day, angle, what the animal is doing, where it sits
-//! in the frame, what is behind it). A finished task is replaced by the next
-//! one from a seeded generator, so every player of a world gets the same
-//! queue. There is no progression yet; seasons and weather will add needs.
+//! Photo tasks (briefs): each a subject and up to two more needs (frame
+//! shape, time of day, angle, what the animal is doing, where it sits in
+//! the frame, what is behind it). Eight are on offer on the camera's board
+//! (`mission::Board`), up to five pinned to the HUD; a finished one is
+//! replaced by the next from a seeded generator, so every player of a world
+//! draws the same ones. There is no progression yet; seasons and weather
+//! will add needs.
 
 use super::lens::Orient;
 use super::scene::{Doing, Seen, Shot};
 use crate::world::noise::{hash32, Rng};
 use serde::{Deserialize, Serialize};
 
-pub const QUEUE: usize = 5;
+/// Briefs on offer on the board (mod.rs); up to `mission::PINS` of them
+/// are pinned.
+pub const OFFERED: usize = 8;
 /// A subject must be at least this tall in the frame (fraction of its height).
 pub const MIN_SIZE: f32 = 0.05;
 

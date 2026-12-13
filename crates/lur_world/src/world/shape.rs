@@ -4,7 +4,7 @@
 //! part); placing a structure then only rotates, looks up and decays.
 
 use crate::world::material::Mat;
-use crate::library::Op;
+use crate::library::{Axis, Op};
 
 /// What a voxel is part of, for decay: roofs go first, stone lasts.
 pub const PART_NONE: u8 = 0;
@@ -110,8 +110,8 @@ impl Shape {
 /// unknown names give None and are skipped.
 /// The horizontal direction (x, z) of a log or disc axis ("x" or "z")
 /// turned `yaw` degrees from +x toward +z.
-fn turned_axis(axis: &str, yaw: f32) -> [f32; 2] {
-    let a = yaw.to_radians() + if axis == "x" { 0.0 } else { std::f32::consts::FRAC_PI_2 };
+fn turned_axis(axis: Axis, yaw: f32) -> [f32; 2] {
+    let a = yaw.to_radians() + if axis == Axis::X { 0.0 } else { std::f32::consts::FRAC_PI_2 };
     [a.cos(), a.sin()]
 }
 
@@ -145,7 +145,7 @@ pub fn turn_logs(ops: &[Op], size: [i32; 3], anchor: [i32; 3], yaw: f32) -> Opti
                 yaw: y0,
             } => {
                 let b = spin(base);
-                let d = turned_axis(&axis, y0 + yaw);
+                let d = turned_axis(axis, y0 + yaw);
                 grow(b, radius + 1.0);
                 grow([b[0] + d[0] * length, 0.0, b[2] + d[1] * length], radius + 1.0);
                 out.push(Op::Log {
@@ -300,7 +300,7 @@ fn run(s: &mut Shape, ops: &[Op], off: [i32; 3], resolve: &dyn Fn(&str) -> Optio
                 let (a, b) = (add(*from), add(*to));
                 let p = part_code(part.as_ref());
                 let rise = (*rise).max(1);
-                let along_x = axis == "x";
+                let along_x = *axis == Axis::X;
                 // Slope runs across the ridge axis.
                 let (c0, c1) = if along_x { (a[2], b[2]) } else { (a[0], b[0]) };
                 let (l0, l1) = if along_x { (a[0], b[0]) } else { (a[2], b[2]) };
@@ -416,7 +416,7 @@ fn run(s: &mut Shape, ops: &[Op], off: [i32; 3], resolve: &dyn Fn(&str) -> Optio
                 yaw,
             } if *yaw != 0.0 => {
                 let Some(m) = resolve(mat) else { continue };
-                let d = turned_axis(axis, *yaw);
+                let d = turned_axis(*axis, *yaw);
                 let m = crate::world::matlib::grained(m, crate::world::matlib::Axis::of(glam::Vec3::new(d[0], 0.0, d[1])));
                 let b = addf(*base);
                 let p = part_code(part.as_ref());
@@ -451,11 +451,11 @@ fn run(s: &mut Shape, ops: &[Op], off: [i32; 3], resolve: &dyn Fn(&str) -> Optio
             } => {
                 let Some(m) = resolve(mat) else { continue };
                 // Wood grain along the log.
-                let m = crate::world::matlib::grained(m, if axis == "x" { crate::world::matlib::Axis::X } else { crate::world::matlib::Axis::Z });
+                let m = crate::world::matlib::grained(m, if *axis == Axis::X { crate::world::matlib::Axis::X } else { crate::world::matlib::Axis::Z });
                 let b = addf(*base);
                 let p = part_code(part.as_ref());
                 let r = *radius;
-                let along_x = axis == "x";
+                let along_x = *axis == Axis::X;
                 for t in 0..length.ceil() as i32 {
                     for y in (b[1] - r).floor() as i32..=(b[1] + r).ceil() as i32 {
                         for w in -(r.ceil() as i32) - 1..=r.ceil() as i32 + 1 {
@@ -482,7 +482,7 @@ fn run(s: &mut Shape, ops: &[Op], off: [i32; 3], resolve: &dyn Fn(&str) -> Optio
                 yaw,
             } if *yaw != 0.0 => {
                 let Some(m) = resolve(mat) else { continue };
-                let n = turned_axis(axis, *yaw);
+                let n = turned_axis(*axis, *yaw);
                 let c = addf(*centre);
                 let p = part_code(part.as_ref());
                 let r = *radius;
@@ -515,7 +515,7 @@ fn run(s: &mut Shape, ops: &[Op], off: [i32; 3], resolve: &dyn Fn(&str) -> Optio
                 let c = addf(*centre);
                 let p = part_code(part.as_ref());
                 let r = *radius;
-                let along_x = axis == "x";
+                let along_x = *axis == Axis::X;
                 let ri = r.ceil() as i32 + 1;
                 let ti = (thick * 0.5).ceil() as i32;
                 for y in c[1] as i32 - ri..=c[1] as i32 + ri {

@@ -16,7 +16,6 @@
 // happens to want today are still the vocabulary the next one is written
 // in, and dropping them would only mean the next caller writes its own
 // arithmetic again, which is the thing this file is here to stop.
-#![allow(dead_code)]
 
 use crate::hud::Hud;
 

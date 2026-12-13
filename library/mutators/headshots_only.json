@@ -1,0 +1,10 @@
+{
+  "name": "headshots_only",
+  "version": 1,
+  "introduced_by": "mutators",
+  "title": "HEADSHOTS ONLY",
+  "notes": "A blow that is not to the head lands at body (0.25) of its damage, so a body hit still counts for something and bots, who aim at the chest, still finish fights. A gun that rewards the head does twice what it did there, which is also what makes a bot raise its aim to the head with a precise gun. Your own blast hurts you in full.",
+  "help": "Only hits to the head do real damage; the body takes a quarter.",
+  "rules": {"weapon_tune": {"*": {"fire": {"head_mult": {"times": 2}}, "alt": {"head_mult": {"times": 2}}}}},
+  "hooks": {"headshots_only": {"body": 0.25}}
+}

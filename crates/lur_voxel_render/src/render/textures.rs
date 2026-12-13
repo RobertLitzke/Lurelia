@@ -7,6 +7,7 @@
 //! near-flat colour with soft, low-frequency variation and a warmer, painted
 //! palette, for a flatter, illustrated look.
 
+use crate::util::mix3;
 use crate::world::material::layer;
 use crate::world::noise::{hash2, unit};
 
@@ -48,22 +49,18 @@ fn th(x: usize, y: usize, seed: u32) -> f32 {
 
 type Rgb = [f32; 3];
 
-fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
-    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
-}
-
 fn scale(a: Rgb, s: f32) -> Rgb {
     [a[0] * s, a[1] * s, a[2] * s]
 }
 
 fn grass_col(x: usize, y: usize) -> Rgb {
     let n = tfbm(x as f32, y as f32, 4, 4, 3, 11);
-    let base = mix([78.0, 116.0, 50.0], [104.0, 136.0, 62.0], n);
+    let base = mix3([78.0, 116.0, 50.0], [104.0, 136.0, 62.0], n);
     let h = th(x, y, 12);
     if h < 0.13 {
         scale(base, 0.78)
     } else if h > 0.95 {
-        mix(base, [168.0, 186.0, 92.0], 0.5)
+        mix3(base, [168.0, 186.0, 92.0], 0.5)
     } else {
         base
     }
@@ -71,7 +68,7 @@ fn grass_col(x: usize, y: usize) -> Rgb {
 
 fn dirt_col(x: usize, y: usize) -> Rgb {
     let n = tfbm(x as f32, y as f32, 4, 4, 3, 21);
-    let base = mix([104.0, 72.0, 48.0], [134.0, 96.0, 64.0], n);
+    let base = mix3([104.0, 72.0, 48.0], [134.0, 96.0, 64.0], n);
     let h = th(x, y, 22);
     if h < 0.06 {
         [86.0, 62.0, 44.0]
@@ -84,7 +81,7 @@ fn dirt_col(x: usize, y: usize) -> Rgb {
 
 fn stone_col(x: usize, y: usize, seed: u32, dark: Rgb, light: Rgb) -> Rgb {
     let n = tfbm(x as f32, y as f32, 4, 4, 3, seed);
-    let mut c = mix(dark, light, n);
+    let mut c = mix3(dark, light, n);
     let r = tfbm(x as f32, y as f32, 4, 4, 2, seed + 7);
     let ridge = 1.0 - (2.0 * r - 1.0).abs();
     if ridge > 0.94 {
@@ -105,7 +102,7 @@ fn leaves_col(x: usize, y: usize, seed: u32, dark: Rgb, mid: Rgb, hi: Rgb) -> Rg
     } else if h > 0.88 {
         hi
     } else {
-        mix(mid, hi, (n - 0.33) * 0.6)
+        mix3(mid, hi, (n - 0.33) * 0.6)
     }
 }
 
@@ -140,7 +137,7 @@ fn texel(l: u32, x: usize, y: usize) -> Rgb {
         }
         layer::BARK => {
             let n = vnoise(x as f32 / 32.0 * 16.0, y as f32 / 32.0 * 2.0, 16, 71);
-            let c = mix([76.0, 54.0, 36.0], [116.0, 86.0, 58.0], n);
+            let c = mix3([76.0, 54.0, 36.0], [116.0, 86.0, 58.0], n);
             if th(x, y / 4, 72) < 0.12 {
                 scale(c, 0.7)
             } else {
@@ -161,9 +158,9 @@ fn texel(l: u32, x: usize, y: usize) -> Rgb {
         layer::LEAVES => leaves_col(x, y, 81, [30.0, 58.0, 30.0], [56.0, 98.0, 44.0], [92.0, 138.0, 62.0]),
         layer::PINE => {
             let streak = vnoise(x as f32 / 32.0 * 16.0, y as f32 / 32.0 * 4.0, 16, 91);
-            let c = mix([26.0, 56.0, 42.0], [52.0, 92.0, 62.0], streak);
+            let c = mix3([26.0, 56.0, 42.0], [52.0, 92.0, 62.0], streak);
             if th(x, y, 92) > 0.9 {
-                mix(c, [90.0, 130.0, 86.0], 0.5)
+                mix3(c, [90.0, 130.0, 86.0], 0.5)
             } else {
                 c
             }
@@ -172,7 +169,7 @@ fn texel(l: u32, x: usize, y: usize) -> Rgb {
             let row = y / 4;
             let joint = (unit(hash2(0, row as i32, 101)) * 32.0) as usize;
             let grain = vnoise(x as f32 / 32.0 * 4.0, y as f32 / 32.0 * 32.0, 32, 102);
-            let mut c = mix([150.0, 108.0, 66.0], [186.0, 142.0, 92.0], grain);
+            let mut c = mix3([150.0, 108.0, 66.0], [186.0, 142.0, 92.0], grain);
             c = scale(c, 0.92 + 0.12 * unit(hash2(row as i32, 3, 103)));
             if y % 4 == 3 || x == joint {
                 c = scale(c, 0.68);
@@ -182,7 +179,7 @@ fn texel(l: u32, x: usize, y: usize) -> Rgb {
         layer::GRAVEL => {
             let cell = hash2((x / 3) as i32, (y / 3) as i32, 111);
             let t = unit(cell);
-            let c = mix([96.0, 92.0, 88.0], [158.0, 150.0, 140.0], t);
+            let c = mix3([96.0, 92.0, 88.0], [158.0, 150.0, 140.0], t);
             if x % 3 == 2 || y % 3 == 2 {
                 scale(c, 0.8)
             } else {
@@ -190,7 +187,7 @@ fn texel(l: u32, x: usize, y: usize) -> Rgb {
             }
         }
         layer::BIRCH_BARK => {
-            let c = mix([214.0, 210.0, 198.0], [236.0, 234.0, 226.0], th(x, y, 121));
+            let c = mix3([214.0, 210.0, 198.0], [236.0, 234.0, 226.0], th(x, y, 121));
             let dash = unit(hash2((x / 3) as i32, y as i32, 122));
             if dash < 0.1 && y % 2 == 0 {
                 [40.0, 38.0, 36.0]
@@ -200,12 +197,12 @@ fn texel(l: u32, x: usize, y: usize) -> Rgb {
         }
         layer::LEAVES_AUTUMN => {
             let t = tfbm(x as f32, y as f32, 4, 4, 2, 131);
-            let mid = mix([196.0, 92.0, 30.0], [222.0, 160.0, 46.0], t);
+            let mid = mix3([196.0, 92.0, 30.0], [222.0, 160.0, 46.0], t);
             leaves_col(x, y, 132, [120.0, 50.0, 22.0], mid, [240.0, 190.0, 80.0])
         }
         layer::SNOW => {
             let n = tfbm(x as f32, y as f32, 4, 4, 2, 141);
-            mix([222.0, 230.0, 240.0], [246.0, 248.0, 252.0], n)
+            mix3([222.0, 230.0, 240.0], [246.0, 248.0, 252.0], n)
         }
         layer::BIRCH_LEAVES => leaves_col(x, y, 151, [70.0, 104.0, 36.0], [118.0, 158.0, 58.0], [170.0, 196.0, 90.0]),
         layer::BRICK => {
@@ -215,7 +212,7 @@ fn texel(l: u32, x: usize, y: usize) -> Rgb {
                 [188.0, 180.0, 166.0]
             } else {
                 let t = unit(hash2(((x + off) / 8) as i32, row as i32, 161));
-                let c = mix([136.0, 60.0, 44.0], [170.0, 84.0, 60.0], t);
+                let c = mix3([136.0, 60.0, 44.0], [170.0, 84.0, 60.0], t);
                 scale(c, 0.92 + 0.12 * th(x, y, 162))
             }
         }
@@ -233,7 +230,7 @@ fn soft(c: Rgb, x: usize, y: usize, seed: u32, amp: f32) -> Rgb {
 fn blotch(x: usize, y: usize, seed: u32, a: Rgb, b: Rgb) -> Rgb {
     let n = tfbm(x as f32, y as f32, 4, 4, 2, seed);
     let t = ((n - 0.42) / 0.16).clamp(0.0, 1.0);
-    mix(a, b, t * t * (3.0 - 2.0 * t))
+    mix3(a, b, t * t * (3.0 - 2.0 * t))
 }
 
 fn calm_texel(l: u32, x: usize, y: usize) -> Rgb {
@@ -253,15 +250,15 @@ fn calm_texel(l: u32, x: usize, y: usize) -> Rgb {
         layer::STONE => {
             // Faint horizontal strata, as if the cliff were painted in flat planes.
             let band = vnoise(x as f32 / 32.0 * 2.0, y as f32 / 32.0 * 8.0, 8, 205);
-            soft(mix([150.0, 128.0, 112.0], [168.0, 146.0, 126.0], band), x, y, 206, 0.02)
+            soft(mix3([150.0, 128.0, 112.0], [168.0, 146.0, 126.0], band), x, y, 206, 0.02)
         }
         layer::STONE_DARK => {
             let band = vnoise(x as f32 / 32.0 * 2.0, y as f32 / 32.0 * 8.0, 8, 207);
-            soft(mix([78.0, 84.0, 104.0], [92.0, 98.0, 116.0], band), x, y, 208, 0.02)
+            soft(mix3([78.0, 84.0, 104.0], [92.0, 98.0, 116.0], band), x, y, 208, 0.02)
         }
         layer::STONE_LIGHT => {
             let band = vnoise(x as f32 / 32.0 * 2.0, y as f32 / 32.0 * 8.0, 8, 209);
-            let c = mix([206.0, 172.0, 128.0], [220.0, 188.0, 142.0], band);
+            let c = mix3([206.0, 172.0, 128.0], [220.0, 188.0, 142.0], band);
             if vy == 3 {
                 scale(c, 0.95)
             } else {
@@ -270,7 +267,7 @@ fn calm_texel(l: u32, x: usize, y: usize) -> Rgb {
         }
         layer::BARK => {
             let n = vnoise(x as f32 / 32.0 * 8.0, y as f32 / 32.0 * 2.0, 8, 210);
-            mix([104.0, 64.0, 40.0], [122.0, 78.0, 48.0], n)
+            mix3([104.0, 64.0, 40.0], [122.0, 78.0, 48.0], n)
         }
         layer::BARK_TOP => {
             let (cx, cy) = (vx as f32 + 0.5 - 4.0, vy as f32 + 0.5 - 4.0);
@@ -278,7 +275,7 @@ fn calm_texel(l: u32, x: usize, y: usize) -> Rgb {
             if r > 3.3 {
                 [104.0, 78.0, 56.0]
             } else {
-                mix([170.0, 136.0, 96.0], [156.0, 122.0, 84.0], (r * 1.4).sin() * 0.5 + 0.5)
+                mix3([170.0, 136.0, 96.0], [156.0, 122.0, 84.0], (r * 1.4).sin() * 0.5 + 0.5)
             }
         }
         layer::LEAVES => blotch(x, y, 211, [48.0, 92.0, 48.0], [64.0, 110.0, 56.0]),
@@ -295,7 +292,7 @@ fn calm_texel(l: u32, x: usize, y: usize) -> Rgb {
         }
         layer::GRAVEL => {
             let t = unit(hash2((x / 4) as i32, (y / 4) as i32, 215));
-            mix([144.0, 136.0, 128.0], [160.0, 152.0, 142.0], t)
+            mix3([144.0, 136.0, 128.0], [160.0, 152.0, 142.0], t)
         }
         layer::BIRCH_BARK => {
             let c = soft([228.0, 222.0, 208.0], x, y, 216, 0.02);
@@ -316,7 +313,7 @@ fn calm_texel(l: u32, x: usize, y: usize) -> Rgb {
                 [196.0, 182.0, 164.0]
             } else {
                 let t = unit(hash2(((x + off) / 8) as i32, row as i32, 221));
-                mix([166.0, 92.0, 70.0], [178.0, 104.0, 78.0], t)
+                mix3([166.0, 92.0, 70.0], [178.0, 104.0, 78.0], t)
             }
         }
         _ => [255.0, 0.0, 255.0],
@@ -425,7 +422,7 @@ pub fn build(calm: bool) -> Vec<Vec<Vec<u8>>> {
             size = ns;
         }
     }
-    if let Ok(path) = std::env::var("VOXEL_TEX_SHEET") {
+    if let Some(path) = lur_base::knob::VOXEL_TEX_SHEET.get() {
         write_sheet(&path, &sheet);
     }
     mips

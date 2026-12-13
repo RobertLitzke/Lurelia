@@ -17,7 +17,7 @@ pub struct ErodeRims {
     #[serde(default = "gul")]
     gullies: f32,
     /// Only cliffs at least this high (m) count.
-    #[serde(default = "four")]
+    #[serde(default = "crate::defaults::four")]
     min_drop: f32,
     /// 0 (the default): gullies are broad, smooth scallops. 1: they are
     /// narrow notches along joints in a hard caprock, which keeps its flat
@@ -35,12 +35,9 @@ fn ten() -> f32 {
 fn gul() -> f32 {
     0.4
 }
-fn four() -> f32 {
-    4.0
-}
 
 impl Process for ErodeRims {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let (seed, cause) = (cx.seed, cx.cause);
         let f = &mut cx.f;
         let n = f.n;
@@ -134,6 +131,6 @@ impl Process for ErodeRims {
                 deepest = deepest.max(cut);
             }
         }
-        format!("rims weathered over {cells} m2, up to {deepest:.1} m down")
+        Ok(format!("rims weathered over {cells} m2, up to {deepest:.1} m down"))
     }
 }

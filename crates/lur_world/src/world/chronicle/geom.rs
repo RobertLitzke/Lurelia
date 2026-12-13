@@ -1,6 +1,7 @@
 //! Geometry shared by several events: visiting cells near a point, lines
 //! through points, graded strips and painted paths.
 
+use crate::world::fields::Water;
 use crate::world::material::Mat;
 use super::EventCtx;
 use crate::util::FxHashMap as HashMap;
@@ -12,6 +13,21 @@ use glam::Vec2;
 pub fn dir_deg(b: f32) -> Vec2 {
     let r = b.to_radians();
     Vec2::new(r.sin(), -r.cos())
+}
+
+/// Every cell within `reach` m of some point of `line`, with its distance
+/// to the nearest point of the line and that point's index.
+pub fn nearest_along(f: &mut Fields, line: &[Vec2], reach: f32) -> HashMap<usize, (f32, usize)> {
+    let mut best: HashMap<usize, (f32, usize)> = HashMap::default();
+    for (k, p) in line.iter().enumerate() {
+        each_near(f, *p, reach, |_f: &mut Fields, i, d, _| {
+            let e = best.entry(i).or_insert((f32::MAX, 0));
+            if d < e.0 {
+                *e = (d, k);
+            }
+        });
+    }
+    best
 }
 
 /// Visit every cell within `r` metres of `c`, with its distance. The fields are
@@ -263,7 +279,7 @@ pub fn grade_strip_except(cx: &mut EventCtx, line: &[Vec2], base: &[f32], off: &
     }
     for c in cells {
         let (i, Some(Nearest { d, k, side })) = (c.cell, c.owner) else { continue };
-        if f.water[i] == 1 {
+        if f.open_water(i) {
             continue;
         }
         let tilt = bank.get(k).copied().unwrap_or(0.0) * side.clamp(-half, half);
@@ -277,15 +293,15 @@ pub fn grade_strip_except(cx: &mut EventCtx, line: &[Vec2], base: &[f32], off: &
             continue;
         }
         if d < half + 1.0 {
-            f.h[i] = target;
+            f.h[i] = target.max(f.bank_floor(i));
             f.surface[i] = if d < half { m } else { shoulder };
             f.occupied[i] = true;
-            f.water[i] = 3;
+            f.water[i] = Water::Path;
             f.cliff[i] = 0.0;
             f.cause[i] = cause;
         } else {
             let t = smoothstep(reach, half + 1.0, d);
-            f.h[i] += (target - f.h[i]) * t;
+            f.h[i] = (f.h[i] + (target - f.h[i]) * t).max(f.bank_floor(i));
             f.cliff[i] *= 1.0 - t;
             if t > 0.3 {
                 f.occupied[i] = true;
@@ -303,7 +319,7 @@ pub fn stamp_path(f: &mut Fields, line: &[Vec2], width: f32, m: Mat) {
         for k in 0..=steps {
             let p = w[0].lerp(w[1], k as f32 / steps as f32);
             each_near(f, p, width * 0.5, |f: &mut Fields, i, _, _| {
-                if f.water[i] == 0 && f.h[i] > f.sea {
+                if f.water[i] == Water::None && !f.open_water(i) && f.h[i] > f.sea {
                     f.surface[i] = m;
                     f.occupied[i] = true;
                 }
@@ -363,6 +379,31 @@ pub fn seg_foot(a: Vec2, b: Vec2, p: Vec2) -> (f32, Vec2, f32) {
 pub fn seg_dist(a: Vec2, b: Vec2, p: Vec2) -> (f32, f32) {
     let (d, _, t) = seg_foot(a, b, p);
     (d, t)
+}
+
+/// `seg_foot` with the squared length held to 1e-6, not 1e-9. The two give a
+/// different `t` on a segment under a millimetre long, and worlds are compared
+/// bit for bit, so the events written with this floor keep it.
+pub fn seg_foot_e6(a: Vec2, b: Vec2, p: Vec2) -> (f32, Vec2, f32) {
+    let ab = b - a;
+    let t = ((p - a).dot(ab) / ab.length_squared().max(1e-6)).clamp(0.0, 1.0);
+    let f = a + ab * t;
+    (p.distance(f), f, t)
+}
+
+/// Is `p` inside the closed outline `ring`, by the even-odd rule? An empty
+/// ring holds nothing.
+pub fn in_ring(ring: &[Vec2], p: Vec2) -> bool {
+    let mut odd = false;
+    let mut j = ring.len().wrapping_sub(1);
+    for i in 0..ring.len() {
+        let (a, b) = (ring[i], ring[j]);
+        if (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x {
+            odd = !odd;
+        }
+        j = i;
+    }
+    odd
 }
 
 #[cfg(test)]

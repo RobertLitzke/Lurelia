@@ -335,6 +335,17 @@ pub const KNOBS: &[KnobDef] = &[
     ),
     knob(
         5,
+"BLOOM",
+        0.0,
+        0.6,
+        0.01,
+        0,
+        "Glow round what is brighter than a sunlit surface: the sun's disc, glints on water, lit windows, lamps and the aurora. 0 turns the pass off.",
+        |_, g| g.bloom,
+        |_, g, v| g.bloom = v,
+    ),
+    knob(
+        5,
 "SITE LUSHNESS",
         0.0,
         3.0,
@@ -1201,7 +1212,7 @@ pub fn of_style(d: &crate::library::LookDef, world: Option<&crate::library::Worl
     if let Some(w) = world {
         w.apply(style.name(), &mut look, &mut grade);
     }
-    grade.apply_env(&std::env::var("VOXEL_GRADE").unwrap_or_default());
+    grade.apply_env(lur_base::knob::VOXEL_GRADE.get().unwrap_or_default());
     (look, grade)
 }
 
@@ -1216,18 +1227,25 @@ pub fn world_look_path(dir: &std::path::Path) -> std::path::PathBuf {
 /// styles keep their feel under it. `shared` says whether this is the
 /// world's grading in every style or only in this one.
 pub fn export_world(dir: &std::path::Path, style: Style, look: &Look, grade: &Grade, shared: bool) -> Result<std::path::PathBuf, String> {
-    let (base_look, base_grade) = style_from_file(style).ok_or_else(|| format!("no look file for {}", style.name()))?;
+    let (mut base_look, mut base_grade) = style_from_file(style).ok_or_else(|| format!("no look file for {}", style.name()))?;
+    // Keep the rest of the file: the notes, `like`, and whatever belongs to
+    // the other style or to every style.
+    let (old, _) = crate::library::load_world_look(dir);
+    // A world whose look is `like` another's keeps only what differs from
+    // that one, so tuning the other still reaches it.
+    if let Some(p) = old.as_ref().and_then(|o| o.parent.as_ref()) {
+        p.apply(style.name(), &mut base_look, &mut base_grade);
+    }
     let patch = diff(&base_look, &base_grade, look, grade);
     let path = world_look_path(dir);
-    // Keep the rest of the file: the notes, and whatever belongs to the
-    // other style or to every style.
-    let (old, _) = crate::library::load_world_look(dir);
     let mut out = old.unwrap_or_default();
     let notes = std::mem::take(&mut out.notes);
     if shared {
         let styles = std::mem::take(&mut out.styles);
+        let (like, parent) = (out.like.take(), out.parent.take());
         out = patch;
         out.styles = styles;
+        (out.like, out.parent) = (like, parent);
     } else {
         let mut styles = std::mem::take(&mut out.styles);
         styles.insert(style.name().to_string(), patch);
@@ -1304,7 +1322,7 @@ fn style_from_file(style: Style) -> Option<(Look, Grade)> {
     let (looks, _) = crate::library::load_looks(&crate::library::data_root());
     let d = looks.into_iter().find(|d| Style::parse(&d.name) == Some(style))?;
     let mut grade = d.grade.clone();
-    grade.apply_env(&std::env::var("VOXEL_GRADE").unwrap_or_default());
+    grade.apply_env(lur_base::knob::VOXEL_GRADE.get().unwrap_or_default());
     Some((
         Look {
             zenith: d.zenith,

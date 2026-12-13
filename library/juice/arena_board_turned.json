@@ -1,0 +1,8 @@
+{
+  "name": "arena_board_turned",
+  "version": 1,
+  "introduced_by": "arena_records",
+  "notes": "A head-to-head line where the lead changed hands this match.",
+  "sound": {"chime": "best", "gain": 0.45},
+  "rumble": 0.15
+}

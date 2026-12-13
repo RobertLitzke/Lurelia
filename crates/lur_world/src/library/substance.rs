@@ -21,7 +21,7 @@ pub struct SubstanceDef {
     /// a given force takes a ball of it whose radius goes as the cube root
     /// of force over hardness, never more than the blow's own (a shovel is
     /// force 1, a blast 4).
-    #[serde(default = "one")]
+    #[serde(default = "crate::defaults::one")]
     pub hardness: f32,
     /// Nothing digs, blasts or bores it: arena stands, the bedrock of a
     /// map that must keep its shape.
@@ -29,7 +29,7 @@ pub struct SubstanceDef {
     pub unbreakable: bool,
     /// How fast it weathers in a ruin, against timber at 1: how far a wall
     /// of it crumbles down from the top for the same age and climate.
-    #[serde(default = "one")]
+    #[serde(default = "crate::defaults::one")]
     pub weathering: f32,
     /// Materials that are this substance, by name. Beats any `match`.
     #[serde(default)]
@@ -41,6 +41,3 @@ pub struct SubstanceDef {
     pub names: Vec<String>,
 }
 
-fn one() -> f32 {
-    1.0
-}

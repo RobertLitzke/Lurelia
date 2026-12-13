@@ -33,6 +33,7 @@ use std::sync::OnceLock;
 #[serde(deny_unknown_fields)]
 pub struct GameDef {
     pub name: String,
+    // Read so `deny_unknown_fields` takes them; they are for people.
     #[serde(default)]
     #[allow(dead_code)]
     version: Option<u32>,
@@ -113,6 +114,115 @@ pub struct GameDef {
     pub items: Option<crate::race::ItemRules>,
 }
 
+/// Rules laid over a map's: what a game states (its flat keys) and what a
+/// mutator states (its `rules` block). Every key is optional; left out, what
+/// was there stands.
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(deny_unknown_fields)]
+pub struct Overlay {
+    #[serde(default)]
+    pub weapons: Option<Vec<String>>,
+    #[serde(default)]
+    pub health: Option<f32>,
+    #[serde(default)]
+    pub health_max: Option<f32>,
+    #[serde(default)]
+    pub armour: Option<f32>,
+    #[serde(default)]
+    pub armour_max: Option<f32>,
+    #[serde(default)]
+    pub respawn_s: Option<f32>,
+    #[serde(default)]
+    pub give_all: Option<bool>,
+    #[serde(default)]
+    pub ammo_without_gun: Option<bool>,
+    #[serde(default)]
+    pub friendly_fire: Option<f32>,
+    /// Changes to the guns (`crate::tune`), merged key by key into what is
+    /// there: a mutator's are laid over its game's.
+    #[serde(default)]
+    pub weapon_tune: std::collections::BTreeMap<String, serde_json::Value>,
+    #[serde(default)]
+    pub terrain_pace: std::collections::BTreeMap<String, f32>,
+    /// `false` plays the map with nothing lying on its floor.
+    #[serde(default)]
+    pub pickups: Option<bool>,
+    /// A share of the map's own gravity (a mutator's low gravity). Several
+    /// multiply.
+    #[serde(default)]
+    pub gravity: Option<f32>,
+}
+
+/// Lay `over` into `into`: objects key by key, anything else replaced.
+fn merge(into: &mut serde_json::Value, over: &serde_json::Value) {
+    match (into, over) {
+        (serde_json::Value::Object(a), serde_json::Value::Object(b)) => {
+            for (k, v) in b {
+                match a.get_mut(k) {
+                    Some(x) => merge(x, v),
+                    None => {
+                        a.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+        }
+        (a, b) => *a = b.clone(),
+    }
+}
+
+impl Overlay {
+    /// These rules over `r`. `who` names the file, for its warnings.
+    pub fn apply(&self, r: &mut ShooterDef, who: &str) {
+        if let Some(w) = &self.weapons {
+            r.weapons = w.clone();
+        }
+        if let Some(v) = self.health {
+            r.health = v;
+        }
+        if let Some(v) = self.health_max {
+            r.health_max = Some(v);
+        }
+        if let Some(v) = self.armour {
+            r.armour = v;
+        }
+        if let Some(v) = self.armour_max {
+            r.armour_max = Some(v);
+        }
+        if let Some(v) = self.respawn_s {
+            r.respawn_s = v;
+        }
+        if let Some(v) = self.give_all {
+            r.give_all = v;
+        }
+        if let Some(v) = self.ammo_without_gun {
+            r.ammo_without_gun = v;
+        }
+        if let Some(v) = self.friendly_fire {
+            r.friendly_fire = v;
+        }
+        for (k, v) in &self.weapon_tune {
+            match r.weapon_tune.get_mut(k) {
+                Some(x) => merge(x, v),
+                None => {
+                    r.weapon_tune.insert(k.clone(), v.clone());
+                }
+            }
+        }
+        for (k, v) in &self.terrain_pace {
+            if !crate::world::survey::terrain::Terrain::ALL.iter().any(|t| t.name() == k) {
+                eprintln!("{who}: terrain_pace names no class called {k}");
+            }
+            r.terrain_pace.insert(k.clone(), *v);
+        }
+        if self.pickups == Some(false) {
+            r.pickups.clear();
+        }
+        if let Some(g) = self.gravity {
+            r.gravity = Some(r.gravity.unwrap_or(1.0) * g.max(0.05));
+        }
+    }
+}
+
 impl GameDef {
     /// The game a kind is played as where no file says: nothing but a name,
     /// so every rule is the map's. What stands in when `library/games/` is
@@ -150,51 +260,44 @@ impl GameDef {
         }
     }
 
+    /// The rules this game states over a map's, as a mutator would state
+    /// them: one path lays both over the map (`Overlay::apply`).
+    pub fn overlay(&self) -> Overlay {
+        Overlay {
+            weapons: self.weapons.clone(),
+            health: self.health,
+            health_max: self.health_max,
+            armour: self.armour,
+            armour_max: self.armour_max,
+            respawn_s: self.respawn_s,
+            give_all: self.give_all,
+            ammo_without_gun: self.ammo_without_gun,
+            friendly_fire: self.friendly_fire,
+            weapon_tune: self.weapon_tune.clone(),
+            terrain_pace: self.terrain_pace.clone(),
+            pickups: self.pickups,
+            gravity: None,
+        }
+    }
+
     /// The rules a match here is played by: the map's, with what this game
-    /// states over them, and what this run asked for over that.
+    /// states over them, the mutators the run has on over that, and what
+    /// this run asked for over all of it.
     ///
     /// `bedrock` is the world's first rock, which a bore throws up as spoil
     /// where the map names none.
     pub fn shooter_rules(&self, map: &ShooterDef, run: &Chosen, bedrock: Option<&str>) -> ShooterDef {
         let mut r = map.clone();
-        // The game over the map.
-        if let Some(w) = &self.weapons {
-            r.weapons = w.clone();
-        }
+        // The game over the map. Its gun changes and paces are its own, not
+        // laid over anything a map might say.
+        r.weapon_tune.clear();
+        r.terrain_pace.clear();
+        self.overlay().apply(&mut r, &format!("game {}", self.name));
         r.kit = Some(crate::weapon_kit::chosen(run.kit.as_deref(), self.kit.as_deref(), map.kit.as_deref()).to_string());
-        if let Some(v) = self.health {
-            r.health = v;
-        }
-        if let Some(v) = self.health_max {
-            r.health_max = Some(v);
-        }
-        if let Some(v) = self.armour {
-            r.armour = v;
-        }
-        if let Some(v) = self.armour_max {
-            r.armour_max = Some(v);
-        }
-        if let Some(v) = self.respawn_s {
-            r.respawn_s = v;
-        }
-        if let Some(v) = self.give_all {
-            r.give_all = v;
-        }
-        if let Some(v) = self.ammo_without_gun {
-            r.ammo_without_gun = v;
-        }
-        if let Some(v) = self.friendly_fire {
-            r.friendly_fire = v;
-        }
-        r.weapon_tune = self.weapon_tune.clone();
-        r.terrain_pace = self.terrain_pace.clone();
-        for k in self.terrain_pace.keys() {
-            if !crate::world::survey::terrain::Terrain::ALL.iter().any(|t| t.name() == k) {
-                eprintln!("game {}: terrain_pace names no class called {k}", self.name);
-            }
-        }
-        if self.pickups == Some(false) {
-            r.pickups.clear();
+        // The mutators over the game.
+        crate::mutators::apply(&mut r, &run.mutators, self.kind, &run.world);
+        if crate::mutators::has_relic(&r) && run.minutes > 0 {
+            r.time_s = run.minutes as f32 * 60.0;
         }
         // The run over both. The launch screen says how many bots there are
         // and how well they shoot; asked for exactly what the map's own

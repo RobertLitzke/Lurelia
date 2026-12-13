@@ -1,7 +1,6 @@
 //! Voxel adventure engine. Run with no arguments for the game window; see `--help`
 //! for the headless screenshot and benchmark modes.
 
-mod active;
 mod camera;
 mod cards;
 mod cli;
@@ -9,12 +8,15 @@ mod editor;
 mod game;
 mod games;
 mod input;
+mod adventure;
 mod launch;
 #[cfg(test)]
 mod layers;
 mod libcheck;
 mod lookpage;
 mod menu;
+mod missions;
+mod mutators;
 mod pad;
 mod playmenu;
 mod racemenu;
@@ -26,7 +28,7 @@ mod worldmenu;
 
 // Short names for the shared crates' modules, so `crate::util` still works.
 use lur_base::{pacing, sunpath, trace, util};
-use lur_modes::{cup, juice, modes, race, shooter};
+use lur_modes::{cup, juice, mission, modes, race, shooter};
 use lur_play::{anim, brain, combat, creatures, entities, fx, models, physics, platforms, player, portals, ride, rig, vehicle, weapon_kit, world_parts, worldmodels};
 use lur_ui::{form, widgets};
 use lur_voxel_render::render;
@@ -87,7 +89,7 @@ fn main() {
         if let Ok(l) = crate::launch::load(&worldload::selected()) {
             // VG_MAP_PX sets the image width; the fields are 1 m a cell, so the
             // world's size in metres is full resolution.
-            let px = std::env::var("VG_MAP_PX").ok().and_then(|v| v.parse().ok()).unwrap_or(1024);
+            let px = lur_base::knob::VG_MAP_PX.or(1024);
             world::atlas::write(&l.world, path, px).expect("map file");
             println!("{}", world::chronicle::gazetteer(&l.world).lines().last().unwrap_or(""));
             return;
@@ -130,6 +132,11 @@ fn main() {
         sound::bake::run(&args);
         return;
     }
+    // The world cache is brought under its cap before anything is read from
+    // it, and the sprite textures, the same for every world, are painted
+    // while the window opens or the world loads (render/sprite_tex.rs).
+    world::cache::evict_at_start();
+    render::sprite_tex::prepaint();
     if args.headless {
         run_headless(args);
     } else {
@@ -146,10 +153,34 @@ pub(crate) fn new_game(args: &Args) -> Result<Game, String> {
     let mut chosen = args.launch.clone().unwrap_or_else(|| launch::Chosen::for_world(&worldload::selected()));
     if let Some(name) = &args.cup {
         let defs = cup::load_all(&crate::library::data_root());
-        match defs.iter().find(|c| c.name == *name && c.way == cup::Way::Arena).and_then(launch::Chosen::arena_cup) {
+        // A kart cup from the command line: its built courses as stops, at
+        // the one --world names (`--race-cup` races on through the rest).
+        if let Some(def) = defs.iter().find(|c| c.name == *name && c.way == cup::Way::Race) {
+            let built: Vec<String> = def.courses.iter().filter(|w| launch::available().contains(w)).cloned().collect();
+            let stops = built.iter().map(|w| cup::Stop::at(w, &menu::world_title(w))).collect();
+            let mut c = cup::Cup::of(&def.name, &def.title, stops);
+            c.at = built.iter().position(|w| *w == worldload::selected()).unwrap_or(0);
+            if args.launch.as_ref().is_some_and(|l| l.cup.is_some()) {
+                // Already on its way through (tools/headless.rs).
+            } else if built.get(c.at) == Some(&worldload::selected()) {
+                chosen = chosen.at_cup_stop(c);
+            } else {
+                eprintln!("--cup {name}: --world is not one of its built courses {built:?}");
+            }
+        } else {
+            match defs.iter().find(|c| c.name == *name && c.way == cup::Way::Arena).and_then(launch::Chosen::arena_cup) {
+                Some(c) if c.world == worldload::selected() => chosen = c,
+                Some(c) => eprintln!("--cup {name}: its first map is {}; pass --world {}", c.world, c.world),
+                None => eprintln!("--cup {name}: no arena cup of that name with its first map built"),
+            }
+        }
+    }
+    // A kart challenge or an adventure race from the command line.
+    if let Some(id) = &args.mission {
+        match missions::cli_chosen(id) {
             Some(c) if c.world == worldload::selected() => chosen = c,
-            Some(c) => eprintln!("--cup {name}: its first map is {}; pass --world {}", c.world, c.world),
-            None => eprintln!("--cup {name}: no arena cup of that name with its first map built"),
+            Some(c) => eprintln!("--mission {id}: its course is {}; pass --world {}", c.world, c.world),
+            None => eprintln!("--mission {id}: no race challenge of that name"),
         }
     }
     if let Some(g) = args.mode.as_deref().and_then(games::get) {
@@ -157,6 +188,12 @@ pub(crate) fn new_game(args: &Args) -> Result<Game, String> {
     }
     if args.kit.is_some() {
         chosen.kit = args.kit.clone();
+    }
+    if !args.mutators.is_empty() {
+        chosen.mutators = args.mutators.clone();
+    }
+    if let Some(m) = args.minutes {
+        chosen.minutes = m;
     }
     if args.rivals.is_some() {
         chosen.rivals = args.rivals;
@@ -166,6 +203,9 @@ pub(crate) fn new_game(args: &Args) -> Result<Game, String> {
     }
     if args.kart.is_some() {
         chosen.kart = args.kart.clone();
+    }
+    if args.hooks.mirror {
+        chosen.mirror = true;
     }
     if args.driver.is_some() {
         chosen.driver = args.driver.clone();
@@ -192,15 +232,24 @@ pub(crate) fn new_game(args: &Args) -> Result<Game, String> {
             (_, true) => juice::Settings::default().with_extras(),
             _ => juice::Settings::default(),
         },
+        kill_camera: true,
     };
-    // A headless run starts fresh, unless VG_LOAD=1 asks it to read the
-    // --save folder (to test saves, with VG_SAVE: tools/headless.rs).
-    let fresh = args.fresh || (args.headless && std::env::var_os("VG_LOAD").is_none());
+    // A headless run starts fresh, unless --load-game asks it to read the
+    // --save folder (to test saves, with --save-game: tools/headless.rs).
+    let fresh = args.fresh || (args.headless && !args.hooks.load_game);
     let mut game = Game::new(args.save_dir.clone(), args.view, args.threads, fresh, chosen, settings)?;
     game.set_seats(args.seats);
     // The material blocks for this world's materials, painted here on the
     // loading thread rather than in the first frame (render/textures.rs).
     render::textures::prebuild(settings.style == render::Style::Saturated);
+    // The horizon map of this land, baked on a thread of its own while the
+    // rest of the load goes on (render/horizon.rs).
+    {
+        let gen = game.generator();
+        let side = |base: u32| render::map_side(base, gen.spec.size_m) as usize;
+        let n = side(render::HEIGHTS_N);
+        render::horizon::prebake(gen.height_grid(n), n, gen.spec.size_m, side(render::horizon::HORIZON_N));
+    }
     if let Some(f) = args.full_detail {
         game.streamer.full_m = f.min(args.view);
     }
@@ -256,6 +305,8 @@ struct Running {
     /// Screenshots and camera photos being written to disk.
     writing: Vec<std::thread::JoinHandle<Result<PathBuf, String>>>,
     last: Instant,
+    /// When the last frame was due under the frame cap (`about_to_wait`).
+    cap_due: Instant,
     /// Turns the loop's intervals into the world's step (`pacing`).
     pacer: Pacer,
     /// `VOXEL_TRACE=1`: print each hitch's parts (`trace`).
@@ -349,6 +400,8 @@ struct Running {
     watch: sound::watch::Watch,
     /// The sound readout (F9): every number the ambience is made of.
     hearing: bool,
+    /// The MISSIONS screen's page and the kart adventure's run (src/missions).
+    missions: missions::Ui,
 }
 
 /// Where a screen goes back to: the title, the pause menu, or straight into
@@ -421,6 +474,19 @@ enum Screen {
     Help {
         back: Back,
     },
+    /// The mutators checklist (menu.rs `mutator_items`), opened from the
+    /// launch screen (`way` None) or from a world's page (`way` its grid),
+    /// or the race's (`race`, racemenu.rs `mutator_items`) from the last
+    /// step before a single race or a cup.
+    Mutators {
+        back: Back,
+        way: Option<u8>,
+        race: bool,
+    },
+    /// MISSIONS (src/missions): its page is kept in `Running::missions`.
+    Missions {
+        back: Back,
+    },
     Loading,
     Playing,
     /// The pause menu over the stopped world (Esc, or the window losing focus).
@@ -442,6 +508,8 @@ impl Screen {
             | Screen::Juice { back }
             | Screen::Look { back, .. }
             | Screen::Edit { back, .. }
+            | Screen::Mutators { back, .. }
+            | Screen::Missions { back }
             | Screen::Help { back } => *back != Back::Title,
             Screen::Title | Screen::Loading => false,
         }
@@ -525,7 +593,7 @@ fn row_step(code: KeyCode) -> Option<bool> {
 /// even 260 (field route, 1080p, shadows on).
 /// `VOXEL_FRAME_LATENCY=N` overrides it for comparisons.
 fn frame_latency(mode: wgpu::PresentMode) -> u32 {
-    if let Some(n) = std::env::var("VOXEL_FRAME_LATENCY").ok().and_then(|v| v.parse().ok()) {
+    if let Some(n) = lur_base::knob::VOXEL_FRAME_LATENCY.parse() {
         return n;
     }
     if mode == wgpu::PresentMode::Fifo {
@@ -542,7 +610,7 @@ fn frame_latency(mode: wgpu::PresentMode) -> u32 {
 /// `VOXEL_PRESENT=mailbox` puts mailbox first for comparisons.
 fn present_mode(modes: &[wgpu::PresentMode], vsync: bool) -> wgpu::PresentMode {
     use wgpu::PresentMode::{Immediate, Mailbox};
-    let mailbox = std::env::var("VOXEL_PRESENT").is_ok_and(|v| v == "mailbox");
+    let mailbox = lur_base::knob::VOXEL_PRESENT.is("mailbox");
     let order = if mailbox { [Mailbox, Immediate] } else { [Immediate, Mailbox] };
     if vsync {
         wgpu::PresentMode::Fifo
@@ -553,7 +621,28 @@ fn present_mode(modes: &[wgpu::PresentMode], vsync: bool) -> wgpu::PresentMode {
     }
 }
 
+/// How much of a capped frame's wait is spun through rather than slept.
+const CAP_SPIN: Duration = Duration::from_millis(2);
+
+/// The interval a frame cap of `cap` frames a second holds the loop to, with
+/// vsync off: `VOXEL_FPS_CAP` if it is set, else the FRAME CAP setting. None
+/// for no cap (0), and under vsync, which paces the frames itself.
+fn cap_interval(setting: u32, switch: Option<f32>, vsync: bool) -> Option<Duration> {
+    let fps = switch.unwrap_or(setting as f32);
+    (!vsync && fps.is_finite() && fps >= 1.0).then(|| Duration::from_secs_f32(1.0 / fps))
+}
+
 impl Running {
+    /// The frame cap's interval now (`cap_interval`). Loading runs flat out,
+    /// and so does a benchmark unless the switch asks for a cap.
+    fn frame_gap(&self) -> Option<Duration> {
+        let switch = lur_base::knob::VOXEL_FPS_CAP.parse::<f32>();
+        if self.screen == Screen::Loading || (self.bench.is_some() && switch.is_none()) {
+            return None;
+        }
+        cap_interval(self.prefs.fps_cap, switch, self.config.present_mode == wgpu::PresentMode::Fifo)
+    }
+
     fn now(&self) -> f32 {
         self.t0.elapsed().as_secs_f32()
     }
@@ -605,8 +694,8 @@ impl Running {
 
     /// Put the race being run, if there is one, back on its grid.
     fn restart_race(&mut self) {
-        if let Some(r) = self.game.as_mut().and_then(|g| g.activity.as_mut()).and_then(|a| a.race_mut()) {
-            r.restart();
+        if let Some(a) = self.game.as_mut().and_then(|g| g.activity.as_mut()) {
+            a.restart();
         }
     }
 
@@ -624,9 +713,9 @@ impl Running {
                 self.config.desired_maximum_frame_latency = frame_latency(self.config.present_mode);
                 self.surface.configure(&self.gpu.device, &self.config);
             }
-            Setting::View | Setting::Msaa => {}
+            Setting::View | Setting::Msaa | Setting::FpsCap => {}
             Setting::Sound | Setting::Volume | Setting::Ambience | Setting::Effects | Setting::Wildlife | Setting::Music => self.sound.set_levels(p.sound),
-            Setting::Style | Setting::Shadows | Setting::Slopes | Setting::Creatures | Setting::Stats | Setting::Juice(_) | Setting::JuiceLevel(_) | Setting::DamageNumbers | Setting::SlowMotion => {
+            Setting::Style | Setting::Shadows | Setting::Slopes | Setting::Creatures | Setting::Stats | Setting::Juice(_) | Setting::JuiceLevel(_) | Setting::DamageNumbers | Setting::SlowMotion | Setting::KillCamera => {
                 if let Some(g) = &mut self.game {
                     let resmooth = g.settings.slopes != p.settings.slopes;
                     g.settings = p.settings;
@@ -671,7 +760,7 @@ impl Running {
         a.voxel_creatures = !self.prefs.settings.smooth_creatures;
         a.drive_chase = Some(self.prefs.settings.drive_chase);
         a.view = self.prefs.view;
-        let job = std::thread::Builder::new().name("load world".into()).spawn(move || new_game(&a)).expect("load thread");
+        let job = std::thread::Builder::new().name("load world".into()).spawn(move || new_game(&a).inspect(|_| render::horizon::wait())).expect("load thread");
         let mut pics = menu::picture_paths(Some(name));
         if pics.is_empty() {
             pics = menu::picture_paths(None);
@@ -773,7 +862,7 @@ impl Running {
     fn items(&self) -> Vec<menu::Item> {
         match &self.screen {
             Screen::Title => menu::title_items(&self.prefs),
-            Screen::Paused => menu::pause_items(self.in_race()),
+            Screen::Paused => menu::pause_items(self.paused()),
             Screen::Modes { .. } => playmenu::items(),
             Screen::Kart { .. } => racemenu::event_items(),
             Screen::Worlds { way, .. } => worldmenu::items(way_of(*way)),
@@ -789,6 +878,9 @@ impl Running {
             }
             Screen::Settings { .. } => menu::settings_items(&self.prefs, self.game.is_some(), self.renderer.msaa()),
             Screen::Juice { .. } => menu::juice_items(&self.prefs.settings.juice),
+            Screen::Mutators { race: true, .. } => racemenu::mutator_items(&self.prefs.last, self.kart_event),
+            Screen::Mutators { .. } => menu::mutator_items(&self.prefs.last),
+            Screen::Missions { .. } => self.missions.items(),
             Screen::Look { page, pick, .. } => match pick {
                 Some(code) => {
                     let g = self.renderer.grade_of(self.style_now());
@@ -813,6 +905,20 @@ impl Running {
     }
 
     /// Whether the world on screen is in a race.
+    /// What the pause menu is over: a race, a match (and which PLAY card
+    /// its CHANGE MAP goes back to), or anything else.
+    fn paused(&self) -> menu::Paused {
+        if self.in_race() {
+            return menu::Paused::Race;
+        }
+        let Some(sh) = self.game.as_ref().and_then(|g| g.activity.as_ref()).and_then(|a| a.shooter()) else { return menu::Paused::Other };
+        let way = if sh.zombie_round().is_some() { playmenu::Way::Zombies } else { playmenu::Way::Arena };
+        match playmenu::Way::ALL.iter().position(|w| *w == way) {
+            Some(i) => menu::Paused::Match { way: i as u8 },
+            None => menu::Paused::Other,
+        }
+    }
+
     fn in_race(&self) -> bool {
         self.game.as_ref().and_then(|g| g.activity.as_ref()).is_some_and(|a| a.id() == modes::ModeId::Race)
     }
@@ -923,6 +1029,8 @@ impl Running {
             | Screen::Juice { back }
             | Screen::Look { back, .. }
             | Screen::Edit { back, .. }
+            | Screen::Mutators { back, .. }
+            | Screen::Missions { back }
             | Screen::Help { back } => *back,
             _ => Back::Paused,
         }
@@ -970,6 +1078,18 @@ impl Running {
             }
             Screen::Paused => Screen::Playing,
             Screen::Title => return,
+            // The mutators close onto their line on the screen they were
+            // opened from.
+            Screen::Mutators { back, way, race } => {
+                let (back, way, race) = (*back, *way, *race);
+                match way {
+                    _ if race => self.set_screen(Screen::Race { back, step: racemenu::STEP_OPTIONS }),
+                    Some(way) => self.set_screen(Screen::WorldPage { back, way }),
+                    None => self.set_screen(Screen::Launch { back, open: None }),
+                }
+                self.menu.at = self.items().iter().position(|i| i.choice == Choice::LaunchMutators).unwrap_or(0);
+                return;
+            }
             // The JUICE page closes onto its own line.
             Screen::Juice { back } => {
                 self.set_screen(Screen::Settings { back: *back });
@@ -1071,6 +1191,10 @@ impl Running {
                 };
                 self.close_edit();
                 self.set_screen(to);
+                return;
+            }
+            Screen::Missions { .. } => {
+                self.mission_back();
                 return;
             }
             _ => match self.back_from() {
@@ -1317,9 +1441,29 @@ impl Running {
                 self.close_drop();
             }
             Choice::LaunchOpt(i) => {
-                let opts = launch::options(&self.prefs.last.world, self.prefs.last.def());
+                let opts = self.prefs.last.opts();
                 if let Some(o) = opts.get(i as usize) {
                     self.prefs.last.step(o, dir);
+                }
+            }
+            Choice::LaunchMutators => {
+                let way = match self.screen {
+                    Screen::WorldPage { way, .. } => Some(way),
+                    _ => None,
+                };
+                let race = matches!(self.screen, Screen::Race { .. });
+                self.set_screen(Screen::Mutators { back, way, race });
+            }
+            Choice::Mutator(i) => {
+                let kind = self.prefs.last.def().kind;
+                let race = matches!(self.screen, Screen::Mutators { race: true, .. });
+                if let Some(m) = crate::mutators::offered(kind).get(i as usize) {
+                    // A race mutator barred here (a course it is not safe
+                    // on, a cup's alone) cannot be ticked, only unticked.
+                    let on = self.prefs.last.mutators().contains(&m.name);
+                    if on || !race || racemenu::mutator_bar(&self.prefs.last, self.kart_event, m).is_none() {
+                        self.prefs.last.toggle_mutator(&m.name);
+                    }
                 }
             }
             // A cup goes from its first course, whatever the lines say.
@@ -1352,6 +1496,8 @@ impl Running {
                     self.flash = Some(("SAVED".to_string(), self.t0.elapsed().as_secs_f32()));
                 }
             }
+            Choice::Missions => self.open_missions(args),
+            Choice::Mission(_) => self.mission_choice(args, c, dir),
             Choice::MainMenu => {
                 self.prefs_from_game(args);
                 if let Some(mut g) = self.game.take() {
@@ -1808,6 +1954,7 @@ impl Running {
                             | Choice::LaunchMode
                             | Choice::PageGame
                             | Choice::LaunchOpt(_)
+                            | Choice::Mutator(_)
                             | Choice::EditKnob(_)
                             | Choice::EditKind
                             | Choice::EditEntry
@@ -1815,6 +1962,7 @@ impl Running {
                             | Choice::EditPose
                             | Choice::EditGrid
                             | Choice::EditLight
+                            | Choice::Mission(_)
                     ) {
                         let dir = if matches!(code, KeyCode::KeyA | KeyCode::ArrowLeft) { -1 } else { 1 };
                         self.choose(args, it.choice, dir);
@@ -1837,6 +1985,10 @@ impl Running {
     fn menu_click(&mut self, args: &Args, right: bool) {
         if matches!(self.screen, Screen::Help { .. }) {
             self.go_back();
+            return;
+        }
+        // A node on the kart adventure's map.
+        if matches!(self.screen, Screen::Missions { .. }) && !right && self.mission_map_click(args) {
             return;
         }
         // The race's step names along the top.
@@ -1865,6 +2017,7 @@ impl Running {
                     | Choice::LaunchMode
                     | Choice::PageGame
                     | Choice::LaunchOpt(_)
+                    | Choice::Mutator(_)
                     | Choice::EditKnob(_)
                     | Choice::EditKind
                     | Choice::EditEntry
@@ -1872,6 +2025,7 @@ impl Running {
                     | Choice::EditPose
                     | Choice::EditGrid
                     | Choice::EditLight
+                    | Choice::Mission(_)
             );
             if right && !steps {
                 return;
@@ -2080,7 +2234,9 @@ impl Running {
         if let (Some(g), true) = (&mut self.game, s.right != glam::Vec2::ZERO) {
             let k = g.fov() / game::FOV_Y;
             let r = s.right * s.right.length();
-            g.player.yaw -= r.x * 3.2 * k * dt;
+            // Mirrored, the view turns the way the stick points on screen.
+            let turn = if g.mirrored() { -1.0 } else { 1.0 };
+            g.player.yaw -= turn * r.x * 3.2 * k * dt;
             g.player.pitch = (g.player.pitch + r.y * 2.2 * k * dt).clamp(-1.55, 1.55);
         }
     }
@@ -2131,7 +2287,7 @@ impl Running {
             }
         }
         // Backspace in a time trial: straight back to the line.
-        if down && code == KeyCode::Backspace && self.game.as_mut().and_then(|g| g.activity.as_mut()).and_then(|a| a.race_mut()).is_some_and(|r| r.trial()) {
+        if down && code == KeyCode::Backspace && self.game.as_ref().and_then(|g| g.activity.as_ref()).and_then(|a| a.controls()).is_some_and(|c| c.takes(crate::modes::Input::Restart)) {
             self.restart_race();
             return;
         }
@@ -2383,7 +2539,7 @@ impl Running {
         // in, and every other screen lets a calm shade left from one of
         // them fade out.
         let cardy = matches!(self.screen, Screen::Modes { .. } | Screen::Kart { .. } | Screen::Worlds { .. } | Screen::Race { step: 0..=2, .. });
-        let listy = matches!(self.screen, Screen::WorldPage { .. } | Screen::Race { .. } | Screen::Launch { .. });
+        let listy = matches!(self.screen, Screen::WorldPage { .. } | Screen::Race { .. } | Screen::Launch { .. } | Screen::Missions { .. });
         if !over_world && self.screen != Screen::Loading {
             // The launch screen shows the world on the line, the way the
             // loading screen does; everywhere else shows them all.
@@ -2561,6 +2717,11 @@ impl Running {
             Screen::Juice { .. } => {
                 menu::draw_menu(&mut self.hud, &mut self.menu, "JUICE", &items, menu::JUICE_FOOT, place, w, h);
             }
+            Screen::Mutators { .. } => {
+                // The picked mutator's own line, so the list can be read down.
+                let foot = items.get(self.menu.at).map(|i| i.help).filter(|h| !h.is_empty()).unwrap_or("Enter, a click or left and right to tick; Esc when done");
+                menu::draw_menu(&mut self.hud, &mut self.menu, "MUTATORS", &items, foot, place, w, h);
+            }
             Screen::Look { page, pick, .. } => {
                 let (page, pick) = (*page, *pick);
                 // The cursor's range, out over the world beside the list.
@@ -2612,10 +2773,12 @@ impl Running {
                     lookpage::draw_picker(&mut self.hud, self.pick_hsv, &name, None, w, h);
                 }
             }
+            Screen::Missions { .. } => self.draw_missions(items, w, h),
             Screen::Help { back } => {
                 let allowed = self.game.as_ref().map_or(modes::Allowed::all(), |g| g.ride.allowed);
                 let foot = if *back == Back::Playing { "H, Esc or a click to resume" } else { "H, Esc or a click to go back" };
-                game::draw_help(&mut self.hud, allowed, w, h, s, foot);
+                let controls = self.game.as_ref().and_then(|g| g.activity.as_ref()).and_then(|a| a.controls());
+                game::draw_help(&mut self.hud, allowed, controls, w, h, s, foot);
             }
         }
     }
@@ -2679,6 +2842,7 @@ impl Running {
         // the cups again after its podium.
         let mut next_cup = None;
         let mut leave_cup = None;
+        let mut run_done = None;
         if in_world {
             let g = self.game.as_mut().unwrap();
             if let Some(b) = &mut self.bench {
@@ -2721,12 +2885,13 @@ impl Running {
                 let tr = trace::start();
                 g.tick(dt, &input, &mut self.actions);
                 trace::end("tick", tr);
-                if let Some(cup) = g.activity.as_mut().and_then(|a| a.take_next_cup()) {
-                    next_cup = Some((g.launch.clone(), cup));
-                }
-                // Enter on a finished cup's final table: back to the cups.
-                if g.activity.as_mut().is_some_and(|a| a.take_leave_cup()) {
-                    leave_cup = Some(g.launch.mode);
+                match g.outcome.take() {
+                    Some(cup::Outcome::Next(cup)) => next_cup = Some((g.launch.clone(), cup)),
+                    // Enter on a finished cup's final table: back to the cups.
+                    Some(cup::Outcome::Leave) => leave_cup = Some(g.launch.mode),
+                    // A mission's race is over: back to MISSIONS with it.
+                    Some(cup::Outcome::Run(r)) => run_done = Some(*r),
+                    _ => {}
                 }
                 // A setting the tick changed (V in a car) is in the prefs
                 // before a menu can copy the prefs over the game's.
@@ -2736,7 +2901,7 @@ impl Running {
                 }
             }
             let tr = trace::start();
-            g.stream(&mut self.renderer.terrain, Duration::from_millis(3));
+            g.stream(&mut self.renderer.terrain, self.pacer.accept_budget(g.streamer.stats.accept_ms, self.config.present_mode == wgpu::PresentMode::Fifo));
             trace::end("stream", tr);
             // The EDIT page rebuilds its subject's models as it is edited.
             let tr = trace::start();
@@ -2768,6 +2933,14 @@ impl Running {
             let chosen = chosen.at_cup_stop(cup);
             self.start_load(args, chosen, false);
             return;
+        }
+        if let Some(r) = run_done {
+            self.mission_race_done(args, r);
+            return;
+        }
+        // A challenge's cup goes back to its ladder.
+        if leave_cup.is_some() && self.mission_cup_left(args) {
+            leave_cup = None;
         }
         if leave_cup.is_some_and(|m| m != crate::launch::Mode::Race) {
             // An arena cup goes back to the arena's cards, where it began.
@@ -2869,6 +3042,7 @@ impl Running {
         frame.present();
         wait += presenting.elapsed().as_secs_f32();
         let work = now.elapsed().as_secs_f32() - wait;
+        self.pacer.work = work;
         if let Some(b) = self.bench.as_mut().filter(|_| !loading) {
             b.frame(work * 1000.0, wait * 1000.0, trace::peek);
         }
@@ -2934,7 +3108,8 @@ impl Running {
             }
         };
         let loud = self.game.as_ref().map_or(1.0, |g| g.loudness());
-        self.sound.update(heard, facing, duck * loud);
+        let mirror = self.game.as_ref().is_some_and(|g| g.mirrored());
+        self.sound.update(heard, facing, duck * loud, mirror);
         if self.hearing && in_world {
             let s = (h / 1080.0).max(0.6) * 15.0;
             let mut y = h * 0.18;
@@ -3133,8 +3308,9 @@ impl ApplicationHandler for App {
             pad_on: false,
             pad_repeat: (0, 0.0),
             last: Instant::now(),
-            pacer: Pacer::new(refresh, std::env::var("VOXEL_PACING").is_ok_and(|v| v == "0")),
-            trace: std::env::var("VOXEL_TRACE").is_ok(),
+            cap_due: Instant::now(),
+            pacer: Pacer::new(refresh, lur_base::knob::VOXEL_PACING.off()),
+            trace: lur_base::knob::VOXEL_TRACE.is_set(),
             t0: Instant::now(),
             grabbed: false,
             map_free: false,
@@ -3179,6 +3355,7 @@ impl ApplicationHandler for App {
             ear: sound::bed::Ear::default(),
             watch: sound::watch::Watch::default(),
             hearing: false,
+            missions: missions::Ui::default(),
         };
         // `--world` (or `--bench`) goes straight into a world; otherwise the title screen.
         if self.args.world.is_some() || self.args.bench {
@@ -3284,6 +3461,9 @@ impl ApplicationHandler for App {
                 } else if r.screen != Screen::Playing {
                     if let Some(i) = r.menu.hit(r.cursor.0, r.cursor.1) {
                         r.menu.at = i;
+                    }
+                    if matches!(r.screen, Screen::Missions { .. }) {
+                        r.mission_mouse();
                     }
                 }
             }
@@ -3413,14 +3593,16 @@ impl ApplicationHandler for App {
             if let (true, Some(g)) = (r.grabbed, &mut r.game) {
                 // Slower through the sighting compass, in step with its narrower view.
                 let s = 0.0022 * g.fov() / game::FOV_Y;
-                g.player.yaw -= delta.0 as f32 * s;
+                // Mirrored, the view turns the way the mouse goes on screen.
+                let turn = if g.mirrored() { -1.0 } else { 1.0 };
+                g.player.yaw -= turn * delta.0 as f32 * s;
                 g.player.pitch = (g.player.pitch - delta.1 as f32 * s).clamp(-1.55, 1.55);
             }
         }
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
-        let Some(r) = &self.run else { return };
+        let Some(r) = &mut self.run else { return };
         // With vsync off nothing paces the loop, so behind a menu or out of
         // focus it submitted frames as fast as the CPU could build them --
         // thousands a second, the GPU falling further behind each one. Idle at
@@ -3433,7 +3615,46 @@ impl ApplicationHandler for App {
                 return;
             }
         }
+        // The frame cap: wait out most of what is left of the frame's share,
+        // then spin through the last of it, since a wait comes back up to a
+        // millisecond late and frames would arrive unevenly.
+        // A frame is due one interval after the last was due, not after it
+        // started, so the time between the two does not add up; a frame more
+        // than an interval late starts the count again.
+        if let Some(gap) = r.frame_gap() {
+            let now = Instant::now();
+            let mut due = r.cap_due + gap;
+            if due + gap < now {
+                due = now;
+            }
+            if now + CAP_SPIN < due {
+                el.set_control_flow(ControlFlow::WaitUntil(due - CAP_SPIN));
+                return;
+            }
+            while Instant::now() < due {
+                std::hint::spin_loop();
+            }
+            r.cap_due = due;
+        }
         el.set_control_flow(ControlFlow::Poll);
         r.window.request_redraw();
+    }
+}
+
+#[cfg(test)]
+mod cap_tests {
+    use super::cap_interval;
+    use std::time::Duration;
+
+    /// The cap is off at 0 and under vsync, and the switch wins over the
+    /// setting, 0 included.
+    #[test]
+    fn the_frame_cap_holds_only_without_vsync() {
+        assert_eq!(cap_interval(0, None, false), None);
+        assert_eq!(cap_interval(60, None, true), None);
+        assert_eq!(cap_interval(100, None, false), Some(Duration::from_secs_f32(0.01)));
+        assert_eq!(cap_interval(100, Some(50.0), false), Some(Duration::from_secs_f32(0.02)));
+        assert_eq!(cap_interval(100, Some(0.0), false), None);
+        assert_eq!(cap_interval(0, Some(f32::NAN), false), None);
     }
 }

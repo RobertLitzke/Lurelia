@@ -1,0 +1,10 @@
+{
+  "name": "one_gun",
+  "version": 1,
+  "introduced_by": "mutators",
+  "title": "ONE GUN",
+  "notes": "Everybody carries gun and nothing else. Every weapon and ammo pad hands out rounds for it instead and keeps the colour of the gun the map put there.",
+  "help": "Everyone has the rocket launcher and nothing else; gun pads give rockets.",
+  "hooks": {"one_gun": {"gun": "rocket_launcher"}},
+  "excludes": ["no_pickups"]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "fix_seabed",
+  "version": 1,
+  "introduced_by": "fixture",
+  "notes": "Test fixture: under the fixture world's sea.",
+  "habitat": "fix_underwater",
+  "priority": 0,
+  "rules": {"underwater": true},
+  "surface": "fix_sand",
+  "subsurface": "fix_sand",
+  "soil": 0.5,
+  "map_color": [60, 110, 160]
+}

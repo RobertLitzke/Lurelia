@@ -9,7 +9,8 @@
 //! neither of them is in a corner.
 
 use super::round::TEAM_INK;
-use super::Shooter;
+use super::rules::Rules;
+use super::Arena;
 use crate::brain::Fighter;
 use glam::Vec3;
 use crate::brain::Score;
@@ -49,8 +50,10 @@ const AMMO: Tint = Tint {
 /// What one seat's HUD reads of its own fighter (seats.rs `Shooter::seen`):
 /// the first seat's from the shooter's own fields, a guest's from the bot it
 /// plays, which has no hit markers, sight or pointers of its own yet.
-pub(crate) struct Seen<'a> {
-    pub sh: &'a Shooter,
+pub struct Seen<'a> {
+    pub sh: &'a Arena,
+    /// The rules the match is played by, for their part of the HUD.
+    pub rules: &'a dyn Rules,
     pub seat: usize,
     pub me: &'a Fighter,
     pub mark: f32,
@@ -77,16 +80,39 @@ impl Seen<'_> {
 
 pub fn draw(v: &Seen, hud: &mut Hud, pops: &Pops, w: f32, h: f32, s: f32) {
     let line = 10.0 * s;
-    carrying(v, hud, w, h, s);
-    crosshair(v, hud, pops, w, h, s);
-    pointers(v, hud, w, h, s);
-    standing(v, hud, w, h, s);
+    v.rules.hud_under(v, hud, w, h, s);
+    // Through the killer's eyes the player's own crosshair and pointers
+    // would be about a view that is not theirs.
+    // Nor over the final board.
+    if (v.seat > 0 || v.sh.killcam.is_none()) && !v.sh.round.frozen() {
+        crosshair(v, hud, pops, w, h, s);
+        pointers(v, hud, w, h, s);
+    }
+    v.rules.hud_standing(v, hud, w, h, s);
     score(v, hud, w, h, s);
-    if v.sh.zed.is_some() {
-        zombie_round(v, hud, pops, w, h, s);
-        if !v.me.alive() {
-            return;
-        }
+    // The rules' own readouts, which may be all a dead player is shown.
+    if v.rules.hud_round(v, hud, pops, w, h, s) && !v.me.alive() {
+        return;
+    }
+
+    if !v.me.alive() && v.seat == 0 && v.sh.killcam.is_some() {
+        // The kill camera: the caption is the juice layer's (KILLED BY),
+        // and this says what is being watched and how to leave it.
+        let cx = (w * 0.5).floor();
+        let tag = "KILL CAMERA";
+        let size = s * 1.3;
+        let red = [1.0, 0.35, 0.3, 0.95];
+        let tw = Hud::text_width(tag, size);
+        let y = (h * 0.72).floor();
+        hud.rect(cx - tw * 0.5 - 6.0 * s, y - 3.0 * s, tw + 12.0 * s, 15.0 * s, [0.08, 0.02, 0.02, 0.7]);
+        hud.label(cx - tw * 0.5, y, size, red, tag);
+        let rest = format!("FIRE OR JUMP TO SKIP      BACK IN {:.1}", v.me.respawn.max(0.0));
+        let wr = Hud::text_width(&rest, s);
+        hud.label(cx - wr * 0.5, y + 16.0 * s, s, [1.0, 0.9, 0.85, 0.8], &rest);
+        // A thin bar along the bottom: how far through to the kill.
+        let k = v.sh.killcam.as_ref().map_or(0.0, |k| k.done());
+        hud.rect(0.0, h - 3.0 * s, w * k, 3.0 * s, [1.0, 0.35, 0.3, 0.8]);
+        return;
     }
 
     if !v.me.alive() {
@@ -328,20 +354,16 @@ fn score(v: &Seen, hud: &mut Hud, w: f32, h: f32, s: f32) {
     let first = if v.sh.guests.is_empty() { "YOU" } else { "P1" };
     let mut rows: Vec<(String, Score, Option<u8>)> = vec![(first.into(), v.sh.me.score, v.sh.me.team)];
     for (i, b) in v.sh.bots.iter().enumerate() {
-        // The zombie round lists the party, not forty zombies.
-        if v.sh.is_zombie(i + 1) {
-            continue;
-        }
-        let name = if v.sh.zed.is_some() && !b.fighter.alive() {
-            format!("{} (DOWN)", b.name.to_uppercase())
-        } else {
-            b.name.to_uppercase()
-        };
+        // The rules say who is listed and as what.
+        let Some(name) = v.rules.row(v.sh, i) else { continue };
         rows.push((name, b.fighter.score, b.fighter.team));
     }
     // In a team match the player's side first, each side best first.
     let mine = v.me.team;
-    rows.sort_by_key(|(_, sc, t)| (mine.is_some() && *t != mine, std::cmp::Reverse(sc.caps), std::cmp::Reverse(sc.kills)));
+    // Where the match counts something other than kills (the relic), that
+    // first, and shown before the kills.
+    let points = |sc: &Score| v.rules.points(sc).unwrap_or(0);
+    rows.sort_by_key(|(_, sc, t)| (mine.is_some() && *t != mine, std::cmp::Reverse(points(sc)), std::cmp::Reverse(sc.caps), std::cmp::Reverse(sc.kills)));
     for (name, sc, team) in &rows {
         let ink = match team {
             Some(t) => {
@@ -350,7 +372,11 @@ fn score(v: &Seen, hud: &mut Hud, w: f32, h: f32, s: f32) {
             }
             None => [1.0, 0.96, 0.92, 0.6],
         };
-        c.text(hud, 1.0, ink, &format!("{name}  {}-{}", sc.kills, sc.deaths));
+        let line = match v.rules.points(sc) {
+            Some(p) => format!("{name}  {p}  {}-{}", sc.kills, sc.deaths),
+            None => format!("{name}  {}-{}", sc.kills, sc.deaths),
+        };
+        c.text(hud, 1.0, ink, &line);
     }
     c.gap(0.6);
     for (msg, left) in &v.sh.feed {
@@ -361,15 +387,9 @@ fn score(v: &Seen, hud: &mut Hud, w: f32, h: f32, s: f32) {
 
 /// Top middle, always up in a team match: each side's score and, in capture
 /// the flag, where each flag is, with the clock between them.
-fn standing(v: &Seen, hud: &mut Hud, w: f32, _h: f32, s: f32) {
+pub(super) fn team_board(v: &Seen, hud: &mut Hud, w: f32, s: f32, flags: Option<&super::flag::Flags>) {
     let Some(_) = v.me.team else { return };
-    // The zombie round puts the party on a side without there being a
-    // second one to count against.
-    if v.sh.zed.is_some() {
-        return;
-    }
-    let ctf = !v.sh.flags.is_empty();
-    let totals = if ctf { v.sh.flags.caps } else { super::round::team_kills(&v.sh.scores(), &v.sh.sides()) };
+    let totals = v.rules.totals(v.sh);
     let y = (8.0 * s).floor();
     let cx = (w * 0.5).floor();
     let big = s * 1.8;
@@ -388,7 +408,7 @@ fn standing(v: &Seen, hud: &mut Hud, w: f32, _h: f32, s: f32) {
         hud.label(x + s, y + s, big, [0.0, 0.0, 0.0, 0.5], &n);
         hud.label(x, y, big, ink, &n);
         // Under each side's number, where its flag is.
-        let Some(f) = v.sh.flags.of(t as u8) else { continue };
+        let Some(f) = flags.and_then(|f| f.of(t as u8)) else { continue };
         let line = match f.state {
             super::flag::State::Home => "HOME".to_string(),
             super::flag::State::Carried(who) => format!("TAKEN, {}", v.sh.name_of(who)),
@@ -398,92 +418,5 @@ fn standing(v: &Seen, hud: &mut Hud, w: f32, _h: f32, s: f32) {
         let lx = if t == 0 { cx - gap - wl } else { cx + gap };
         let a = if f.state == super::flag::State::Home { 0.55 } else { 0.95 };
         hud.label(lx, y + 22.0 * s, s, [ink[0], ink[1], ink[2], a], &line);
-    }
-    let _ = ctf;
-}
-
-/// A thin border in the colour of the flag on your back, for as long as it
-/// is there: you are the one everybody is after.
-fn carrying(v: &Seen, hud: &mut Hud, w: f32, h: f32, s: f32) {
-    let Some(team) = v.sh.flags.carried_by(0) else { return };
-    let k = TEAM_INK[(team as usize).min(1)];
-    let pulse = 0.35 + 0.15 * (v.sh.elapsed() * 4.0).sin();
-    let c = [k[0], k[1], k[2], pulse];
-    let t = (4.0 * s).max(2.0);
-    hud.rect(0.0, 0.0, w, t, c);
-    hud.rect(0.0, h - t, w, t, c);
-    hud.rect(0.0, 0.0, t, h, c);
-    hud.rect(w - t, 0.0, t, h, c);
-}
-
-/// The zombie round's readouts: the way to the refuge, the party, the time,
-/// and across the middle how it ended.
-fn zombie_round(v: &Seen, hud: &mut Hud, pops: &Pops, w: f32, h: f32, s: f32) {
-    let Some(z) = v.sh.zed.as_ref() else { return };
-    let (up, of) = z.standing(v.sh);
-    let clock = format!("{}:{:02}", (z.clock / 60.0) as u32, (z.clock % 60.0) as u32);
-    let (cx, cy) = ((w * 0.5).floor(), (h * 0.5).floor());
-    let line = 10.0 * s;
-    // Across the top, where a match keeps its score.
-    let stage = match z.stage {
-        super::zombies::Stage::Leg if z.last_leg() => format!("LEG {}/{}: TO THE EXTRACTION", z.leg + 1, z.legs.len()),
-        super::zombies::Stage::Leg => format!("LEG {}/{}: TO THE REFUGE", z.leg + 1, z.legs.len()),
-        super::zombies::Stage::Refuge => "SAFE FOR NOW: LEAVE WHEN READY".to_string(),
-        super::zombies::Stage::Finale => {
-            let left = (z.finale_len - z.stage_t).max(0.0) as u32;
-            format!("HOLD OUT {}:{:02}", left / 60, left % 60)
-        }
-        super::zombies::Stage::Out => "THE WAY OUT IS OPEN".to_string(),
-    };
-    let top = [
-        (format!("PARTY {up}/{of}    {clock}"), s * 1.4, [0.85, 1.0, 0.85, 0.9]),
-        (format!("{stage}    {}", z.condition.title().to_uppercase()), s, [0.85, 1.0, 0.85, 0.8]),
-        (
-            if z.hold.is_some() {
-                "X: THE PARTY HOLDS HERE".to_string()
-            } else {
-                "X: THE PARTY FOLLOWS".to_string()
-            },
-            s,
-            [1.0, 0.95, 0.9, 0.65],
-        ),
-    ];
-    let mut y = (8.0 * s).floor();
-    for (text, k, ink) in &top {
-        let wt = Hud::text_width(text, *k);
-        hud.label(cx - wt * 0.5 + s, y + s, *k, [0.0, 0.0, 0.0, 0.5], text);
-        hud.label(cx - wt * 0.5, y, *k, *ink, text);
-        y += 10.0 * k + 4.0 * s;
-    }
-    let Some((how, since)) = z.over else { return };
-    let (msg, tint) = match how {
-        super::zombies::Outcome::Made => ("YOU MADE IT", [0.7, 1.0, 0.75, 0.95]),
-        super::zombies::Outcome::Lost => ("THE DEAD GOT YOU", [1.0, 0.86, 0.8, 0.95]),
-    };
-    let wm = Hud::text_width(msg, s * 3.0);
-    hud.label(cx - wm * 0.5, cy - line * 5.0, s * 3.0, tint, msg);
-    // Who made it, by name.
-    let mut made: Vec<String> = Vec::new();
-    if v.sh.me.alive() {
-        made.push(if v.sh.guests.is_empty() { "YOU" } else { "P1" }.to_string());
-    }
-    made.extend(v.sh.bots.iter().take(z.party).filter(|b| b.fighter.alive()).map(|b| b.name.clone()));
-    let first = match how {
-        super::zombies::Outcome::Made => format!("{clock}   {}   MADE IT: {}", z.condition.title().to_uppercase(), made.join(", ")),
-        super::zombies::Outcome::Lost => format!("{clock}   {}   LOST ON LEG {} OF {}", z.condition.title().to_uppercase(), z.leg + 1, z.legs.len()),
-    };
-    let tags = z.tags(v.sh);
-    let mut lines = vec![first, format!("HEALTH SPENT {:.0}   {} ZOMBIES DOWN   {} HORDES   NOISE {:.0}", z.hurt, z.kills, z.hordes, z.noise)];
-    if !tags.is_empty() {
-        lines.push(tags.join("   "));
-    }
-    lines.push("ENTER FOR ANOTHER GO".to_string());
-    for (k, l) in lines.iter().enumerate() {
-        // One by one, all of them up before Enter is taken.
-        if pops.reveal && since < 0.3 + 0.3 * k as f32 {
-            continue;
-        }
-        let wl = Hud::text_width(l, s);
-        hud.label(cx - wl * 0.5, cy - line * (2.5 - 1.4 * k as f32), s, [1.0, 0.95, 0.9, 0.85], l);
     }
 }

@@ -5,6 +5,7 @@
 //! back when the throttle is lifted.
 
 use super::spec::Spec;
+use crate::world::noise::smoothstep;
 use glam::Vec3;
 
 /// What a wheel is asked to do along its rolling direction this substep.
@@ -32,11 +33,6 @@ pub struct Grip {
     pub spin: f32,
     /// Speed along the wheel, m/s.
     pub v_long: f32,
-}
-
-fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
-    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
 }
 
 /// Grip across the wheel at slip angle `a`, as a share of the peak: a

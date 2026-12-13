@@ -1,6 +1,5 @@
 //! Weapons: guns, their fire modes, splashes, clusters and spades.
 
-#[allow(unused_imports)]
 use super::*;
 
 /// How a fire mode throws its damage.
@@ -47,9 +46,9 @@ pub struct SplashDef {
     /// How much of its own burst the shooter takes: 0 none, 1 all of it.
     /// Under 1 on the damage but not the push is what makes a rocket jump
     /// worth doing.
-    #[serde(default = "default_one")]
+    #[serde(default = "crate::defaults::one")]
     pub self_damage: f32,
-    #[serde(default = "default_one")]
+    #[serde(default = "crate::defaults::one")]
     pub self_push: f32,
     /// Radius in metres of the ball of world the burst takes out where it
     /// goes off. 0, the default, leaves the world alone. 0.33 takes about
@@ -60,7 +59,7 @@ pub struct SplashDef {
     /// fraction x of the way out is (1 - x) to this power. 1, the default,
     /// is a straight line; above 1 the centre hits as hard and the rim
     /// still reaches as far, but the damage dies away sooner in between.
-    #[serde(default = "default_one")]
+    #[serde(default = "crate::defaults::one")]
     pub curve: f32,
     /// What it looks like going off: `fire` (the default), or `goo`, a
     /// green burst of slime for the goo gun.
@@ -172,7 +171,7 @@ pub struct FireDef {
     #[serde(default = "default_range")]
     pub range: f32,
     /// What share of the damage is left at `range` (1 keeps it all).
-    #[serde(default = "default_one")]
+    #[serde(default = "crate::defaults::one")]
     pub falloff: f32,
     /// Seconds of held trigger before the full rate is reached (the minigun).
     #[serde(default)]
@@ -221,7 +220,7 @@ pub struct FireDef {
     pub charge_s: f32,
     /// What a full charge is worth: damage, burst and speed are all scaled
     /// between 1 at a tap and this at full. Ignored without `charge_s`.
-    #[serde(default = "default_one")]
+    #[serde(default = "crate::defaults::one")]
     pub charge_mult: f32,
     /// Shells: seconds a shell clings to whatever it lands on instead of
     /// going off there. A stuck shell goes off when somebody comes within
@@ -252,7 +251,7 @@ pub struct FireDef {
     /// Rays, and shells with no burst: what the damage is multiplied by for
     /// a hit in the top of the body. 1 is a weapon that does not care where
     /// it lands.
-    #[serde(default = "default_one")]
+    #[serde(default = "crate::defaults::one")]
     pub head_mult: f32,
     /// Rays: metres of tunnel this one cuts through the world as it goes.
     /// 0 is a ray that leaves the walls where they are, which is every other

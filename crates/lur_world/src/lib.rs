@@ -5,7 +5,10 @@
 //! heard (`noises`) and what is drawn (`world::drawn`). There is no GPU code.
 
 pub mod creatures;
+pub mod defaults;
 pub mod defs;
+#[cfg(any(test, feature = "testing"))]
+pub mod fixture;
 pub mod inherit;
 pub mod library;
 pub mod mesh;

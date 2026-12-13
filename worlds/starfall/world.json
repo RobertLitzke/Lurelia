@@ -9211,27 +9211,27 @@
     },
     "bots": [
       {
-        "name": "Bot1",
+        "name": "Bolide",
         "skill": "average",
         "team": 0
       },
       {
-        "name": "Bot2",
+        "name": "Perigee",
         "skill": "average",
         "team": 1
       },
       {
-        "name": "Bot3",
+        "name": "Vesper",
         "skill": "average",
         "team": 0
       },
       {
-        "name": "Bot4",
+        "name": "Corona",
         "skill": "average",
         "team": 1
       },
       {
-        "name": "Bot5",
+        "name": "Halo",
         "skill": "average",
         "team": 0
       }

@@ -23,7 +23,7 @@ use serde::Deserialize;
 #[derive(Deserialize, Debug, Clone)]
 pub struct SignStyle {
     pub name: String,
-    #[serde(default = "one")]
+    #[serde(default = "crate::defaults::one_u")]
     #[allow(dead_code)] // read by tools/libfmt.py
     pub version: u32,
     #[serde(default)]
@@ -65,7 +65,7 @@ pub struct SignStyle {
     #[serde(default)]
     pub letters: String,
     /// Whether the back of the board carries the text as well.
-    #[serde(default = "yes")]
+    #[serde(default = "crate::defaults::yes")]
     pub two_sided: bool,
     /// No board at all: the letters are cut into whatever holds them (a
     /// stone, a wall), so only the lettering is drawn. `board` is then the
@@ -74,12 +74,6 @@ pub struct SignStyle {
     pub bare: bool,
 }
 
-fn one() -> u32 {
-    1
-}
-fn yes() -> bool {
-    true
-}
 fn default_centre() -> f32 {
     2.0
 }

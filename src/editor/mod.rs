@@ -186,12 +186,8 @@ const fn mat(page: u8, label: &'static str, path: &'static str, help: &'static s
     }
 }
 
-/// The parts of the day a creature may keep (creatures/diel.rs).
-const PERIODS: [&str; 4] = ["diurnal", "nocturnal", "crepuscular", "any"];
 /// What a creature leaves behind (creatures/age.rs).
 const BONES: [&str; 2] = ["full", "none"];
-/// Wingbeat patterns (anim/flight.rs).
-const FLIGHTS: [&str; 6] = ["flap", "flap_glide", "bound", "soar", "sail", "hover"];
 
 /// Creature pages: 1 body, 2 colours, 3 behaviour, 4 group, 5 variety.
 pub const CREATURE_PAGES: [&str; 5] = ["BODY", "COLOURS", "BEHAVIOUR", "GROUP", "VARIETY"];
@@ -648,7 +644,7 @@ static CREATURE_KNOBS: &[Knob] = &[
         3,
         "MOVEMENT",
         "behaviour.movement",
-        &crate::creatures::locomotion::MOVEMENTS,
+        crate::library::Movement::NAMES,
         "The movement verb that drives it (creatures/locomotion.rs): what kind of animal the engine treats it as.",
     ),
     num(3, "WALK SPEED", "behaviour.walk_speed", 0.1, 20.0, 0.1, 1, "Metres a second at its ordinary pace."),
@@ -687,7 +683,7 @@ static CREATURE_KNOBS: &[Knob] = &[
         3,
         "ACTIVE",
         "behaviour.active",
-        &PERIODS,
+        crate::creatures::diel::Period::NAMES,
         "The part of the day it keeps. Outside those hours few are abroad, and the ones that sleep where they stand are bedded down.",
     ),
     num(
@@ -725,7 +721,7 @@ static CREATURE_KNOBS: &[Knob] = &[
         3,
         "FLIGHT",
         "behaviour.flight",
-        &FLIGHTS,
+        crate::library::FlightPattern::NAMES,
         "The wingbeat pattern for a rigged bird. Unset, it follows from the movement.",
     ),
     num(3, "WINGBEAT", "behaviour.wingbeat", 0.0, 30.0, 0.25, 2, "Wingbeats a second. Unset, it follows from the wingspan."),
@@ -837,7 +833,7 @@ static MATERIAL_KNOBS: &[Knob] = &[
         1,
         "PATTERN",
         "texture.pattern",
-        &crate::render::recipes::PATTERNS,
+        crate::library::TexPattern::NAMES,
         "The pattern verb that paints the tile (render/recipes.rs). The two colours below are what it paints with.",
     ),
     colour(1, "BASE", "texture.base", "The ground colour of the tile: what most of it is."),
@@ -887,7 +883,7 @@ static MATERIAL_KNOBS: &[Knob] = &[
         2,
         "CALM PATTERN",
         "texture.calm.pattern",
-        &crate::render::recipes::PATTERNS,
+        crate::library::TexPattern::NAMES,
         "A different pattern verb in the saturated style. Unset, it keeps the one above.",
     ),
     colour(
@@ -1649,7 +1645,7 @@ impl Editor {
             return Vec::new();
         }
         match self.creature() {
-            Ok(def) => pose::choices(crate::creatures::locomotion::verb(&def.behaviour.movement), def.rig.is_some()),
+            Ok(def) => pose::choices(crate::creatures::locomotion::verb(def.behaviour.movement), def.rig.is_some()),
             // An entry that will not parse still shows the two poses that
             // need nothing of it.
             Err(_) => vec![pose::Pose::Live, pose::Pose::Rest],
@@ -1659,7 +1655,7 @@ impl Editor {
     /// The pose to show this entry in: the one the page asks for, or the
     /// nearest its rig can take.
     pub fn pose_for(&self, def: &crate::library::CreatureDef) -> pose::Pose {
-        pose::nearest(self.pose, crate::creatures::locomotion::verb(&def.behaviour.movement), def.rig.is_some())
+        pose::nearest(self.pose, crate::creatures::locomotion::verb(def.behaviour.movement), def.rig.is_some())
     }
 
     /// Next roll for the individual in front of the camera. For an animal
@@ -2049,7 +2045,7 @@ fn restep(page: &mut Editor, st: &mut Studio, game: &mut Game) -> bool {
     };
     let model = game.ents.species[s].model;
     let bones = game.ents.species[s].ages.bones;
-    let was_verb = game.ents.species[s].beh.movement.clone();
+    let was_verb = game.ents.species[s].beh.movement;
     game.ents.species[s] = subject::row(&def, &world.lib, model, s, bones);
     page.msg = None;
     let want = page.pose_for(&def);
@@ -2204,7 +2200,7 @@ pub fn apply(page: &mut Editor, st: &mut Studio, game: &mut Game, aspect: f32) {
 /// material has in this world, which is what the studio shows it with.
 fn install_material(page: &mut Editor, def: &crate::library::MaterialDef) -> Option<Mat> {
     if page.mats.is_none() {
-        let (lib, errors) = crate::worldload::library_for(&crate::worldload::selected());
+        let (lib, errors) = crate::worldload::library_for(&crate::worldload::WorldFiles::read(&crate::worldload::selected()));
         for e in errors.iter().take(1) {
             eprintln!("edit: {e}");
         }

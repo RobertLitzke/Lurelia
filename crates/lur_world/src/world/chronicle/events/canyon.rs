@@ -1,8 +1,8 @@
+use crate::world::fields::Water;
 use crate::world::material::Mat;
-use crate::util::FxHashMap as HashMap;
-use crate::world::chronicle::geom::{densify, each_near, spline};
+use crate::world::chronicle::geom::nearest_along;
 use crate::world::chronicle::{EventCtx, Process};
-use crate::world::fields::{Fields, Poi, Pos};
+use crate::world::fields::{Poi, Pos};
 use crate::world::noise::{perlin2, smoothstep};
 use glam::Vec2;
 use serde::Deserialize;
@@ -23,11 +23,11 @@ pub struct Canyon {
     wall: f32,
     #[serde(default = "default_bench")]
     bench: f32,
-    #[serde(default = "default_meander")]
+    #[serde(default = "crate::defaults::meander")]
     meander: f32,
     /// Floor material (a sandy wash).
     #[serde(default)]
-    floor: Option<String>,
+    floor: Option<crate::library::MatName>,
     #[serde(default)]
     poi: Option<String>,
     /// 0 (the default): benches on fixed heights, level and even. Up to 1:
@@ -53,21 +53,17 @@ fn default_wall() -> f32 {
 fn default_bench() -> f32 {
     8.0
 }
-fn default_meander() -> f32 {
-    6.0
-}
 
 impl Process for Canyon {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let pts: Vec<Vec2> = self.path.iter().map(|p| cx.pos(p)).collect();
-        let bent = if self.curve { spline(&pts, false, 8.0) } else { pts.clone() };
-        let line = densify(&bent, self.meander, cx.seed);
-        let floor_m = self.floor.as_ref().map(|m| cx.mat(m));
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let line = cx.line(&self.path, self.curve, self.meander)?;
+        let floor_m = self.floor.as_ref().map(|m| cx.mat(m)).transpose()?;
         let msg = self.cut(cx, &line, floor_m);
-        if let (Some(name), Some(&head)) = (&self.poi, pts.first()) {
+        if let (Some(name), Some(head)) = (&self.poi, self.path.first()) {
+            let head = cx.pos(head)?;
             cx.pois.push(Poi { name: name.clone(), pos: head, cause: cx.cause });
         }
-        msg
+        Ok(msg)
     }
 }
 
@@ -106,17 +102,9 @@ impl Canyon {
         let half = width * 0.5;
         let wall = wall.max(0.05);
         let reach = half + depth * wall * 1.4 + 12.0;
-        let mut best: HashMap<usize, (f32, f32)> = HashMap::default();
-        for (k, p) in line.iter().enumerate() {
-            each_near(f, *p, reach, |_f: &mut Fields, i, d, _| {
-                let e = best.entry(i).or_insert((f32::MAX, 0.0));
-                if d < e.0 {
-                    *e = (d, bed[k]);
-                }
-            });
-        }
         let mut cells = 0;
-        for (i, (d, b)) in best {
+        for (i, (d, k)) in nearest_along(f, &line, reach) {
+            let b = bed[k];
             let p = f.centre(i);
             // Walls wander in and out so the canyon is never a ruled channel.
             let wob = perlin2(p.x * 0.035, p.y * 0.035, seed) * 5.0 + perlin2(p.x * 0.11, p.y * 0.11, seed + 1) * 1.5;
@@ -144,8 +132,8 @@ impl Canyon {
                 // flood) went with it.
                 if drop > 0.8 && x > 1.0 {
                     f.surface[i] = 0;
-                    if f.water[i] == 3 {
-                        f.water[i] = 0;
+                    if f.water[i] == Water::Path {
+                        f.water[i] = Water::None;
                     }
                 }
                 if x <= 1.0 {

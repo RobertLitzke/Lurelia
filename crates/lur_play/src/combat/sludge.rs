@@ -47,7 +47,7 @@ const FACES: [[i32; 3]; 6] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 
 /// applies only before a material table is installed, which is a unit test:
 /// there it has to be solid and nothing more.
 fn mat() -> Mat {
-    crate::world::matlib::id_of("sludge").unwrap_or(STONE)
+    crate::world::matlib::engine().sludge.unwrap_or(STONE)
 }
 
 /// Is there something at `v` for sludge to hold on to? The store answers for

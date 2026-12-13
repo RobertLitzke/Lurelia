@@ -31,8 +31,6 @@ pub mod eco;
 mod live;
 pub mod map;
 
-/// A burst is felt out to this many times its radius.
-const BLAST_FELT: f32 = 2.5;
 /// Where an atlas tile holds its whole trees (`Game::follow_rings`).
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Ring {
@@ -153,6 +151,9 @@ pub struct Settings {
     /// cannot read takes the defaults.
     #[serde(deserialize_with = "crate::util::or_default")]
     pub juice: crate::juice::Settings,
+    /// When a bot kills the player in the arena, the last seconds are shown
+    /// again through its eyes (shooter/killcam.rs).
+    pub kill_camera: bool,
 }
 
 impl Default for Settings {
@@ -166,6 +167,7 @@ impl Default for Settings {
             minimap: false,
             drive_chase: true,
             juice: crate::juice::Settings::default(),
+            kill_camera: true,
         }
     }
 }
@@ -338,13 +340,16 @@ pub struct Game {
     /// The player was put at a named place rather than left to the world or
     /// to a match (`--pos`). See `Game::pin`.
     pinned: bool,
-    /// The zombie round could not be planned, said once rather than every
-    /// frame: `Some(None)` on a world with no survey, never tried again;
-    /// `Some(Some(at))` with no refuge in reach of `at`, tried again once the
+    /// The world's activity could not be started, said once rather than
+    /// every frame: `Some(None)` is never tried again (no circuit by that
+    /// name, a zombie round on a world with no survey); `Some(Some(at))` is
+    /// a zombie round with no refuge in reach of `at`, tried again once the
     /// player has walked `ZOMBIE_RETRY_M` from there.
-    zombie_failed: Option<Option<Vec3>>,
+    start_failed: Option<Option<Vec3>>,
     sea: f32,
     inst: Vec<(usize, Instance)>,
+    /// What `Entities::instances` works in, kept from frame to frame.
+    inst_scratch: crate::entities::Scratch,
     /// Instances this frame had to leave out because more than the
     /// renderer's buffer holds were in view (see `cull_instances`). The
     /// stats HUD shows it, so the cap is never silent again.
@@ -407,10 +412,13 @@ pub struct Game {
     pub files: Vec<std::thread::JoinHandle<Result<PathBuf, String>>>,
     /// The activity layered over walking, if any (modes.rs): screenshot mode,
     /// or the shooter's rules on a world that has them.
-    pub activity: Option<crate::active::ActiveMode>,
+    pub activity: Option<Box<dyn Activity>>,
+    /// What the activity last asked the app to do: load a series' next
+    /// event, or leave the series. main.rs takes it.
+    pub outcome: Option<crate::cup::Outcome>,
     /// The shooter put aside while something else holds the activity slot
     /// (screenshot mode), so its score and its magazines survive the detour.
-    parked: Option<crate::active::ActiveMode>,
+    parked: Option<Box<dyn Activity>>,
     /// The EDIT page is open (src/editor): the gun is put away and the
     /// shooter's rules stay parked, since a studio is no place for a match.
     pub editing: bool,
@@ -704,7 +712,7 @@ impl Game {
         Ok(Self {
             hour: start_hour,
             clock_running: launch.day_night && !space,
-            damp: crate::world::damp::Damp::settled(&weather.sky()).with_override(std::env::var("VG_DAMP").ok().as_deref()),
+            damp: crate::world::damp::Damp::settled(&weather.sky()).with_override(lur_base::knob::VG_DAMP.get()),
             lightning: crate::world::lightning::Lightning::new(spec.seed as u32),
             marks: crate::creatures::sign::Marks::default(),
             boot: (0.0, false),
@@ -751,10 +759,12 @@ impl Game {
             repeat: false,
             spawned: false,
             pinned: false,
-            zombie_failed: None,
+            start_failed: None,
+            outcome: None,
             arena,
             sea,
             inst: Vec::new(),
+            inst_scratch: Default::default(),
             instances_dropped: 0,
             plates: Default::default(),
             fx: Default::default(),
@@ -1007,234 +1017,135 @@ impl Game {
     /// mode should not cost the player their score or their ammunition.
     fn park_activity(&mut self) {
         if let Some(mut a) = self.activity.take() {
-            let keep = matches!(a.id(), ModeId::Shooter | ModeId::Race);
             a.exit(&mut self.player);
-            if keep {
+            if a.keeps_when_parked() {
                 self.parked = Some(a);
             }
         }
     }
 
-    /// On a world with a `race` launched as one, the race starts as soon as
-    /// the player is on the ground, and comes back after anything else has
-    /// had the activity slot.
     /// The save folder this world's own sits in: the race records,
     /// trophies and ghosts are kept there for every world.
     fn save_root(&self) -> std::path::PathBuf {
         self.save_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| self.save_dir.clone())
     }
 
-    fn start_race(&mut self) {
-        if self.editing || self.activity.is_some() || !self.spawned || !self.ride.allowed.has(ModeId::Race) {
+    /// Start what this world was launched as, once the player is on the
+    /// ground, and bring it back after anything else has had the activity
+    /// slot: a race on a world with one, a match on a world whose
+    /// world.json carries a `"shooter"` block, a zombie round where asked.
+    /// Something that could not start is said once and not tried again,
+    /// but for a zombie round, which is tried from somewhere else.
+    fn start_activity(&mut self) {
+        if self.editing || self.activity.is_some() || !self.spawned {
+            return;
+        }
+        let zombies = self.launch.mode == crate::launch::Mode::Zombies;
+        let (shooter, race) = (zombies || self.ride.allowed.has(ModeId::Shooter), self.ride.allowed.has(ModeId::Race));
+        if !(shooter || race) {
             return;
         }
         if let Some(a) = self.parked.take() {
             self.activity = Some(a);
             return;
         }
-        let Some(w) = self.generator().world.clone() else { return };
-        // The map's race as this game runs it (src/games.rs).
-        let Some(def) = w.def.race.as_ref().map(|r| self.launch.def().race_rules(r)) else { return };
-        let Some(circuit) = w.circuits.iter().find(|c| c.name == def.circuit) else {
-            self.note(&format!("NO CIRCUIT CALLED {}", def.circuit.to_uppercase()));
-            self.ride.allowed = self.ride.allowed.without(ModeId::Race);
-            return;
+        match self.start_failed {
+            Some(Some(at)) if at.distance(self.player.pos) < ZOMBIE_RETRY_M => return,
+            Some(None) => return,
+            _ => {}
+        }
+        let made: Result<Option<Box<dyn Activity>>, crate::shooter::NoStart> = if shooter { self.make_shooter(zombies) } else { Ok(None) };
+        let made = match made {
+            Ok(None) if race => self.make_race(),
+            other => other,
         };
-        // The launch screen's choices: laps, rivals, the player's kart, and
-        // how hard the rivals drive.
-        let mut def = def;
-        if let Some(l) = self.launch.laps {
-            def.laps = l;
+        match made {
+            Ok(Some(a)) => {
+                self.start_failed = None;
+                self.activity = Some(a);
+            }
+            // Nothing on this world to start: ask again when it has loaded.
+            Ok(None) => {}
+            Err(no) => {
+                if let Some(m) = &no.say {
+                    self.note(m);
+                }
+                self.start_failed = Some(no.elsewhere.then_some(self.player.pos));
+            }
         }
-        if let Some(r) = self.launch.rivals {
-            def.rivals = r;
-        }
-        let kart_race = crate::launch::kart_race(&def.vehicle);
-        // KART_SEATS=kart,kart_heavy,...: each kart's vehicle, the player's
-        // first, for headless tuning runs (tools/kart_brains/), so kart types
-        // can be moved round the grid.
-        let seats: Vec<String> = std::env::var("KART_SEATS").map(|v| v.split(',').map(|s| s.trim().to_string()).collect()).unwrap_or_default();
-        let mine = seats.first().cloned().or_else(|| self.launch.kart.clone().filter(|_| kart_race)).unwrap_or_else(|| def.vehicle.clone());
-        let spec = self.ride.catalogue.get(&mine);
-        // Rivals drive all three karts in turn in a kart race, or the
-        // course's vehicle otherwise.
-        let rivals: Vec<crate::vehicle::Spec> = (0..crate::race::MAX_RIVALS as usize)
-            .map(|i| {
-                let name = if let Some(n) = seats.get(i + 1) {
-                    n.as_str()
-                } else if kart_race {
-                    crate::launch::KARTS[(i + 1) % crate::launch::KARTS.len()].0
-                } else {
-                    def.vehicle.as_str()
-                };
-                self.ride.catalogue.get(name)
-            })
-            .collect();
-        // The road's grip in this weather, for every kart and the bots'
-        // judgement of it: wet, then snowy, is slipperier.
+    }
+
+    /// This world's race as the launch screen asked for it, if it has one.
+    fn make_race(&mut self) -> Result<Option<Box<dyn Activity>>, crate::shooter::NoStart> {
+        let Some(w) = self.generator().world.clone() else { return Ok(None) };
+        // The map's race as this game runs it (src/games.rs).
+        let Some(def) = w.def.race.as_ref().map(|r| self.launch.def().race_rules(r)) else { return Ok(None) };
+        // The road's grip in this weather: wet, then snowy, is slipperier.
         let grip = match self.local_weather().name() {
             "rain" => 0.85,
             "snow" => 0.72,
             _ => 1.0,
         };
-        // The rivals' brain for the difficulty chosen; a headless run's
-        // "average" is Medium.
-        let brain = crate::race::brain::Brain::level(&self.launch.difficulty).unwrap_or_default();
-        // The player's driver, by its place among the bot builds; a race
-        // not in karts has none to choose.
-        let driver = self.launch.driver.as_deref().filter(|_| kart_race).and_then(|d| crate::brain::avatar::BUILDS.iter().position(|b| *b == d));
-        let mut race = crate::race::Race::new(&def, circuit, spec, rivals, brain, grip, self.vehicle_models, driver, self.seats(), &w.lib);
-        // A guest has no controls of their own yet: a bot drives for them.
-        for h in 1..self.seats() {
-            race.autopilot_seat(h);
-        }
-        race.set_cup(self.launch.cup.clone());
-        // A time trial is driven against the best lap set here in this kart.
-        // Or against the fastest lap here in any kart, or nothing; the
-        // best in this kart is still the one kept.
-        if race.trial() {
-            use crate::race::records::Ghost;
-            let root = self.save_root();
-            race.set_ghost(Ghost::load(&root, &self.launch.world, &mine));
-            match self.launch.ghost.as_str() {
-                "off" => race.set_rival(None),
-                "fastest" => {
-                    let fastest = crate::launch::KARTS
-                        .iter()
-                        .filter_map(|(k, _)| Ghost::load(&root, &self.launch.world, k).map(|g| (*k, g)))
-                        .min_by(|a, b| a.1.lap.total_cmp(&b.1.lap));
-                    if let Some((k, g)) = fastest.filter(|(k, _)| *k != mine) {
-                        race.set_rival(Some((g, self.ride.catalogue.get(k))));
-                    }
-                }
-                _ => {}
+        let saves = self.save_root();
+        let entry = crate::race::Entry {
+            laps: self.launch.laps,
+            rivals: self.launch.rivals,
+            kart: self.launch.kart.as_deref(),
+            driver: self.launch.driver.as_deref(),
+            difficulty: &self.launch.difficulty,
+            ghost: &self.launch.ghost,
+            cup: self.launch.cup.clone(),
+            world: &self.launch.world,
+            humans: self.seats(),
+            grip,
+            base: self.vehicle_models,
+            saves: &saves,
+            mutators: crate::mutators::for_race(&self.launch.mutators, self.launch.cup.is_some()),
+        };
+        match crate::race::start(&def, &w, &self.ride.catalogue, entry) {
+            Ok(mut race) => {
+                race.set_mirror(self.mirrored());
+                race.set_run(self.launch.run.clone(), &w.lib);
+                Ok(Some(Box::new(race)))
             }
+            Err(why) => Err(crate::shooter::NoStart { say: Some(why), elsewhere: false }),
         }
-        self.activity = Some(crate::active::ActiveMode::Race(Box::new(race)));
     }
 
-    /// On a world whose world.json carries a `"shooter"` block, the gun is
-    /// never put away: start the rules as soon as the player is on the
-    /// ground, and again after anything else has had the activity slot.
-    fn start_shooter(&mut self) {
-        let zombies = self.launch.mode == crate::launch::Mode::Zombies;
-        if self.editing || self.activity.is_some() || !self.spawned || !(zombies || self.ride.allowed.has(ModeId::Shooter)) {
-            return;
-        }
-        if let Some(a) = self.parked.take() {
-            self.activity = Some(a);
-            return;
-        }
+    /// This world's match, or a zombie round from where the player stands.
+    fn make_shooter(&mut self, zombies: bool) -> Result<Option<Box<dyn Activity>>, crate::shooter::NoStart> {
         // The zombie round plans from one world's survey in that world's
         // metres: not across an atlas's tiles yet.
         if zombies && !self.generator().tiles.is_empty() {
-            if self.zombie_failed.is_none() {
-                self.note("NO ZOMBIE ROUND ACROSS AN ATLAS YET");
-                self.zombie_failed = Some(None);
-            }
-            return;
+            return Err(crate::shooter::NoStart { say: Some("NO ZOMBIE ROUND ACROSS AN ATLAS YET".into()), elsewhere: false });
         }
-        let Some(w) = self.generator().world.clone() else { return };
-        // The zombie round is played on an explore world, which has no
-        // shooter block: its map is planned from the world's survey, from
-        // wherever the player is standing (shooter/zombies.rs).
-        let mut plan = None;
-        if zombies {
-            match self.zombie_failed {
-                Some(Some(at)) if at.distance(self.player.pos) < ZOMBIE_RETRY_M => return,
-                Some(None) => return,
-                _ => {}
-            }
-            let Some(survey) = w.survey.as_ref() else {
-                eprintln!("zombies: this world has no survey (only explore worlds carry one)");
-                self.note("NO ZOMBIE ROUND HERE: THIS WORLD HAS NO SURVEY");
-                self.zombie_failed = Some(None);
-                return;
-            };
-            // The kit the round is played with, as `shooter_rules` will
-            // choose it below: the plan's caches hold its guns by role.
-            let kit_name = crate::weapon_kit::chosen(self.launch.kit.as_deref(), self.launch.def().kit.as_deref(), None);
-            let Some(kit) = crate::weapon_kit::get(kit_name).or_else(|| crate::weapon_kit::get(crate::weapon_kit::DEFAULT)) else {
-                eprintln!("zombies: no weapon kit called {kit_name}");
-                self.zombie_failed = Some(None);
-                return;
-            };
-            match crate::shooter::zombies::plan(
-                survey,
-                self.player.pos,
-                self.home.0,
-                w.def.seed ^ if self.repeat { 0 } else { crate::shooter::spawn_seed(w.def.seed) },
-                kit,
-            ) {
-                Ok(p) => {
-                    self.zombie_failed = None;
-                    for (i, l) in p.legs.iter().enumerate() {
-                        println!("zombies: leg {} of {}: {:.0} m to {:.0},{:.0} ({})", i + 1, p.legs.len(), l.route_m, l.goal.x, l.goal.z, l.name);
-                    }
-                    println!("zombies: {} pads", p.rules.pickups.len());
-                    plan = Some(p);
-                }
-                Err(e) => {
-                    eprintln!("zombies: {e}");
-                    self.note(&format!("NO ZOMBIE ROUND HERE: {e}"));
-                    self.zombie_failed = Some(Some(self.player.pos));
-                    return;
-                }
-            }
+        let Some(w) = self.generator().world.clone() else { return Ok(None) };
+        if !zombies && w.def.shooter.is_none() {
+            return Ok(None);
         }
-        let Some(map) = plan.as_ref().map(|p| &p.rules).or(w.def.shooter.as_ref()) else { return };
+        let game = self.launch.def();
+        let entry = crate::shooter::Entry {
+            zombies: zombies.then_some(self.player.pos),
+            kit: self.launch.kit.as_deref(),
+            game_kit: game.kit.as_deref(),
+            condition: self.launch.condition.as_deref(),
+            difficulty: &self.launch.difficulty,
+            cup: self.launch.cup.clone(),
+            home: self.home,
+            repeat: self.repeat,
+            pinned: self.pinned,
+        };
         // The map says where things are, the game how it is played and the
         // launch screen what was asked for this time: `games.rs` puts the
         // three together, so nothing here knows which game this is.
-        let mut rules = self.launch.def().shooter_rules(map, &self.launch, w.def.rock.first().map(|r| r.0.as_str()));
-        let seed = w.def.seed;
-        // The kit fills the map's weapon spots by role. A role with a choice
-        // of guns draws once for the match, from the clock unless the match
-        // has to repeat.
-        let kit_name = rules.kit.clone().unwrap_or_else(|| crate::weapon_kit::DEFAULT.to_string());
-        match crate::weapon_kit::get(&kit_name) {
-            Some(kit) => {
-                let draw = if self.repeat { seed } else { crate::shooter::spawn_seed(seed) };
-                let a = crate::weapon_kit::apply(&mut rules, &w.lib, kit, draw);
-                for (from, to) in &a.swapped {
-                    println!("kit {kit_name}: {from} -> {to}");
-                }
-                for gone in &a.dropped {
-                    println!("kit {kit_name}: no {gone} (its role is not in the kit)");
-                }
-            }
-            None => eprintln!("no weapon kit called {kit_name}; the map's own guns"),
-        }
-        let mut sh = match (plan, self.repeat) {
-            (Some(p), repeat) => {
-                // The launch screen's condition, else (from the command line)
-                // `VG_ZOMBIE_CONDITION`, else a clear day.
-                let cond = self
-                    .launch
-                    .condition
-                    .clone()
-                    .or_else(|| std::env::var("VG_ZOMBIE_CONDITION").ok())
-                    .and_then(|c| crate::shooter::zombies::Condition::parse(&c))
-                    .unwrap_or(crate::shooter::zombies::Condition::Clear);
-                crate::shooter::Shooter::zombies(&w.lib, &rules, p, self.home, &self.store, seed, &self.launch.difficulty, repeat, cond)
-            }
-            (None, true) => crate::shooter::Shooter::repeatable(&w.lib, &rules, self.home, &self.store, seed),
-            (None, false) => crate::shooter::Shooter::new(&w.lib, &rules, self.home, &self.store, seed),
-        };
-        if self.pinned {
-            sh.pin();
-        }
-        if !zombies {
-            sh.set_cup(self.launch.cup.clone());
-            // The opening shot. A headless match goes without it unless
-            // `VG_INTRO` asks, so its frames line up with older builds'.
-            let wanted = !self.repeat || std::env::var_os("VG_INTRO").is_some();
-            if wanted && std::env::var_os("VG_NO_INTRO").is_none() {
-                let (title, words) = self.intro_words(&rules);
-                sh.set_intro(title, words);
-            }
-        }
-        self.activity = Some(crate::active::ActiveMode::Shooter(Box::new(sh)));
+        let rock = w.def.rock.first().map(|r| r.0.as_str());
+        let rules = |map: &crate::world::fields::ShooterDef| game.shooter_rules(map, &self.launch, rock);
+        let intro = |rules: &crate::world::fields::ShooterDef| self.intro_words(rules);
+        let sh = crate::shooter::start(&w, &self.store, entry, &rules, &intro)?;
+        // A mutator's low gravity: a share of the map's own, which the
+        // bodies, the shells and the gibs all fall by.
+        self.store.gravity.g = w.def.gravity.g * sh.gravity_share();
+        Ok(Some(Box::new(sh) as Box<dyn Activity>))
     }
 
     /// The words over a match's opening shot: the map's name, and what the
@@ -1243,7 +1154,14 @@ impl Game {
         use crate::launch::Mode;
         let game = self.launch.def().title.to_uppercase();
         let t = rules.target_score;
+        let relic = crate::mutators::has_relic(rules);
         let win = match (self.launch.mode, &rules.ctf) {
+            // The relic has a clock and no target; its length is the run's
+            // or the mutator's own (shooter/relic.rs).
+            _ if relic => {
+                let mins = if rules.time_s > 0.0 { rules.time_s / 60.0 } else { crate::mutators::get("relic").and_then(|m| m.hooks.get("relic")).and_then(|p| p.get("minutes")).and_then(|v| v.as_f64()).unwrap_or(5.0) as f32 };
+                format!("HOLD THE RELIC, {mins:.0} MINUTES")
+            }
             (Mode::Ctf, Some(c)) if c.captures > 0 => format!("FIRST TO {} CAPTURES", c.captures),
             (Mode::Ctf, Some(c)) if c.time_s > 0.0 => format!("{:.0} MINUTES", c.time_s / 60.0),
             (Mode::Team, _) if t > 0 => format!("FIRST SIDE TO {t}"),
@@ -1254,7 +1172,10 @@ impl Game {
             Some(c) if !c.rotation => format!("{}, ROUND {} OF {}:  ", c.title, c.at + 1, c.len()),
             _ => String::new(),
         };
-        (crate::menu::world_title(&self.launch.world).to_uppercase(), format!("{cup}{game}, {win}"))
+        // And what it is played with, the relic named already.
+        let with: Vec<&str> = rules.mutators.iter().filter(|m| !(relic && m.hooks.iter().any(|(h, _)| h == crate::shooter::relic::NAME))).map(|m| m.title.as_str()).collect();
+        let with = if with.is_empty() { String::new() } else { format!(", WITH {}", with.join(", ")) };
+        (crate::menu::world_title(&self.launch.world).to_uppercase(), format!("{cup}{game}, {win}{with}"))
     }
 
     pub fn generator(&self) -> &Generator {
@@ -1405,6 +1326,7 @@ impl Game {
         self.follow_rings();
         let fwd = self.player.forward();
         lur_world::mesh::sprites::FAR_COVER_MATCH.store(crate::render::exp::on(crate::render::exp::FAR_COVER_MATCH), std::sync::atomic::Ordering::Relaxed);
+        self.streamer.track(self.player.pos, self.time);
         self.streamer.update(self.player.pos, fwd, sink, &mut self.store, budget);
     }
 
@@ -1572,8 +1494,50 @@ impl Game {
         }
     }
 
+    /// The sky and the hour as an activity holds them: the weather pinned
+    /// partway between two kinds, and the hour moved to the one asked for
+    /// (this world's own, `SunPath::solar`). The year does not turn under
+    /// a held sky (a turn would rebuild the world mid-race), but the damp
+    /// and the marks on the ground go on with the hours that pass.
+    fn hold_sky(&mut self, hold: crate::modes::SkyHold) {
+        self.weather.hold(hold.from, hold.to, hold.t);
+        for w in &mut self.tile_weather {
+            w.hold(hold.from, hold.to, hold.t);
+        }
+        let Some(h) = hold.hour else { return };
+        let was = self.hour;
+        self.hour = crate::world::clock::wrap(crate::world::clock::path().solar(crate::world::clock::wrap(h)));
+        let step = (self.hour - was).rem_euclid(24.0);
+        // Never a day at a time: a race that starts over puts the hour back.
+        if step > 0.0 && step < 6.0 {
+            let sky = self.sky();
+            let conditions = crate::world::damp::Conditions {
+                sky,
+                sun_y: crate::world::clock::sun_dir(self.hour).y,
+                cold: self.frost_cold(),
+                melt: 0.0,
+            };
+            self.damp.advance(step, &conditions);
+            self.marks.advance(step, &sky);
+        }
+    }
+
     pub fn tick(&mut self, dt: f32, input: &MoveInput, actions: &mut Actions) {
-        if self.clock_running && !self.held_still() && self.camera.book.is_none() {
+        // Mirrored, left on the screen is right in the world: the steering
+        // keys and the stick turn over, and the game goes on as ever.
+        let turned;
+        let input = if self.mirrored() {
+            turned = mirror_input(input);
+            &turned
+        } else {
+            input
+        };
+        // A race holding the sky and the hour (a cup's sky by the lap)
+        // moves them itself, and the clock and the weather's drift wait.
+        let held = self.activity.as_ref().and_then(|a| a.sky_hold());
+        if let Some(hold) = held {
+            self.hold_sky(hold);
+        } else if self.clock_running && !self.held_still() && self.camera.book.is_none() {
             let was = self.hour;
             self.hour = crate::world::clock::advance(self.hour, dt);
             // The weather runs on the game clock, not the wall clock, so a
@@ -1640,11 +1604,10 @@ impl Game {
                 self.camera.put_away();
                 let cam = self.frame_params(1.0);
                 let eye = self.ride.free_camera_start(&self.player, &self.store, cam.cam_pos, cam.cam_fwd);
-                self.activity = Some(crate::active::ActiveMode::Screenshot(Screenshot::new(eye, self.player.yaw, self.player.pitch)));
+                self.activity = Some(Box::new(Screenshot::new(eye, self.player.yaw, self.player.pitch)));
             }
         }
-        self.start_shooter();
-        self.start_race();
+        self.start_activity();
         if self.camera_actions(input, actions, dt) {
             // The logbook is open: the world waits.
             actions.dig = false;
@@ -1663,6 +1626,10 @@ impl Game {
         // The activity's frame: the keys it takes. Its simulation runs in
         // `fixed_step`, beside the player's body and the world's moving
         // parts, so a windowed match and a headless one are the same thing.
+        let kill_camera = self.settings.kill_camera;
+        if let Some(sh) = self.activity.as_mut().and_then(|a| a.shooter_mut()) {
+            sh.kill_camera = kill_camera;
+        }
         self.with_activity(|a, mut cx| a.frame(&mut cx, input, actions, dt));
         // Slowed at the end of a decided match, if the player has asked for
         // that (juice `SlowDef`): the clock here is the only thing it touches,
@@ -1990,64 +1957,21 @@ impl Game {
     /// apply what it asked for: the voxels it dug or laid, a mended arena,
     /// the effects of its shots and a line for the corner.
     fn with_activity(&mut self, f: impl FnOnce(&mut dyn Activity, ActivityCtx)) {
+        self.lend_activity(f);
         let Some(mut a) = self.activity.take() else {
             return;
         };
-        let slopes = self.streamer.smooth();
-        let mut edits: Vec<([i32; 3], Mat)> = Vec::new();
-        let cx = ActivityCtx {
-            player: &mut self.player,
-            store: &self.store,
-            ents: &mut self.ents,
-            models: &self.models,
-            sea: self.sea,
-            land: self.streamer.generator().world.as_deref(),
-            slopes,
-            screenshot_request: &mut self.screenshot_request,
-            edits: &mut edits,
-            guests: &mut self.guests,
-        };
-        f(&mut *a, cx);
-        // What the activity dug or laid, applied in one go: the streamer
-        // marks the chunks and the mesher rebuilds them.
-        //
-        // The floor rule is `Game`'s, not the activity's: nothing below
-        // what `Generator::dig_floor_vox` allows may be taken away,
-        // because under the generated ground the world keeps no detail
-        // and a hole into it is a hole out of the world. A gun that cuts
-        // does not get to know about that, and should not have to.
-        if !edits.is_empty() {
-            let gen = self.streamer.generator();
-            edits.retain(|&([x, y, z], m)| m != crate::world::material::AIR || (y as f32) >= gen.dig_floor_vox(x, z));
-            self.streamer.edit(&mut self.store, &edits);
-        }
         // A new match: the holes the last one blew in the arena go.
         if a.wants_world_clean() {
             let undone = self.streamer.clear_edits(self.player.pos);
             // A race starting over says nothing: its grid says it all.
-            if undone > 0 && a.id() != ModeId::Race {
-                self.note("THE ARENA IS MENDED");
+            if let Some(m) = a.mended_note().filter(|_| undone > 0) {
+                self.note(m);
             }
         }
         let mut blasts: Vec<crate::juice::Moment> = Vec::new();
-        if let Some(sh) = a.shooter_mut() {
-            let mut cues = sh.combat.take_cues();
-            let eye = self.player.eye(1.0);
-            for c in &cues {
-                if let crate::combat::Cue::Burst { at, radius, .. } = *c {
-                    let near = 1.0 - at.distance(eye) / (radius * BLAST_FELT);
-                    if near > 0.0 {
-                        blasts.push(crate::juice::FightMoment::Blast { at, near }.into());
-                    }
-                }
-            }
-            // Only what bleeds bleeds.
-            cues.retain(|c| !matches!(c, crate::combat::Cue::Flesh { who, .. } if !sh.bleeds(*who)));
-            self.combat_fx(&cues);
-            self.combat_sounds(&cues);
-        } else if let Some(r) = a.race_mut() {
-            let mut cues = r.combat_cues();
-            cues.retain(|c| !matches!(c, crate::combat::Cue::Flesh { .. }));
+        let cues = a.cues(self.player.eye(1.0), &mut blasts);
+        if !cues.is_empty() {
             self.combat_fx(&cues);
             self.combat_sounds(&cues);
         }
@@ -2076,18 +2000,52 @@ impl Game {
         }
     }
 
+    /// Hand the activity the world for one call and lay the voxels it
+    /// asked for, and nothing more.
+    fn lend_activity(&mut self, f: impl FnOnce(&mut dyn Activity, ActivityCtx)) {
+        let Some(mut a) = self.activity.take() else {
+            return;
+        };
+        let slopes = self.streamer.smooth();
+        let mut edits: Vec<([i32; 3], Mat)> = Vec::new();
+        let saves = self.save_root();
+        let cx = ActivityCtx {
+            player: &mut self.player,
+            ride: &mut self.ride,
+            polish: &mut self.polish,
+            saves: &saves,
+            store: &self.store,
+            ents: &mut self.ents,
+            models: &self.models,
+            sea: self.sea,
+            land: self.streamer.generator().world.as_deref(),
+            slopes,
+            screenshot_request: &mut self.screenshot_request,
+            edits: &mut edits,
+            guests: &mut self.guests,
+        };
+        f(&mut *a, cx);
+        // What the activity dug or laid, applied in one go: the streamer
+        // marks the chunks and the mesher rebuilds them.
+        //
+        // The floor rule is `Game`'s, not the activity's: nothing below
+        // what `Generator::dig_floor_vox` allows may be taken away,
+        // because under the generated ground the world keeps no detail
+        // and a hole into it is a hole out of the world. A gun that cuts
+        // does not get to know about that, and should not have to.
+        if !edits.is_empty() {
+            let gen = self.streamer.generator();
+            edits.retain(|&([x, y, z], m)| m != crate::world::material::AIR || (y as f32) >= gen.dig_floor_vox(x, z));
+            self.streamer.edit(&mut self.store, &edits);
+        }
+        self.activity = Some(a);
+    }
+
     /// The way of playing now, as far as juice goes.
     pub fn juice_context(&self) -> crate::juice::Context {
         use crate::juice::Context;
         match &self.activity {
-            // Screenshot mode looks at whatever it was opened on.
-            Some(a) if a.id() == ModeId::Screenshot => self.juice.context(),
-            Some(a) if a.id() == ModeId::Race => Context::Race,
-            Some(a) => match a.shooter() {
-                Some(sh) if sh.zed.is_some() => Context::Zombies,
-                Some(_) => Context::Arena,
-                None => Context::Explore,
-            },
+            Some(a) => a.juice_context().unwrap_or_else(|| self.juice.context()),
             None => Context::Explore,
         }
     }
@@ -2206,26 +2164,8 @@ impl Game {
                     g.player.update(&mut g.ride, &g.input, &self.store, self.sea, water, slopes, STEP);
                 }
             }
-            if let Some(r) = self.activity.as_mut().and_then(|a| a.race_mut()) {
-                let mut wheels: Vec<crate::race::Wheel> = std::iter::once(crate::race::Wheel { ride: &mut self.ride, player: &mut self.player })
-                    .chain(self.guests.iter_mut().map(|g| crate::race::Wheel { ride: &mut g.ride, player: &mut g.player }))
-                    .collect();
-                r.tick(&mut wheels, &self.store, self.sea, slopes, STEP);
-                let (cleared, marks) = r.polish_marks();
-                self.polish.take(cleared, marks);
-                // A finish goes to the records in the save folder, which the
-                // race's course cards read.
-                let root = self.save_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| self.save_dir.clone());
-                if let Some((laps, race, lap, kart)) = r.result() {
-                    let mut recs = crate::race::records::Records::load(&root);
-                    let beaten = recs.note(&self.launch.world, laps, race, lap, &kart);
-                    recs.save(&root);
-                    r.beat(beaten);
-                }
-                // A trial's new best lap is its ghost, kept by course and kart.
-                if let Some(g) = r.take_ghost() {
-                    g.save(&root, &self.launch.world, r.kart());
-                }
+            if self.activity.as_ref().is_some_and(|a| a.holds_rides()) {
+                self.lend_activity(|a, cx| a.after_bodies(cx));
             } else {
                 // Out of a race the ride is its own again.
                 self.ride.clear_race();
@@ -2233,17 +2173,16 @@ impl Game {
                     g.ride.clear_race();
                 }
             }
-            // A cup's last event scored: the trophy, by cup and class. A
-            // kart cup's class is the one it was raced at; an arena cup's
-            // rounds set their own, so it has one class.
-            if let Some((cup, finish)) = self.activity.as_mut().and_then(|a| a.cup_final()) {
-                let root = self.save_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| self.save_dir.clone());
-                let class = match self.launch.mode {
-                    crate::launch::Mode::Race => crate::launch::RACE_LEVELS.iter().find(|l| l.eq_ignore_ascii_case(&self.launch.difficulty)).copied().unwrap_or("Medium"),
-                    _ => crate::cup::ARENA_CLASS,
+            // A cup's last event scored: the trophy, by cup and class.
+            while let Some(o) = self.activity.as_mut().and_then(|a| a.outcome()) {
+                // The next event, or leaving the series, is the app's to do.
+                let crate::cup::Outcome::Trophy { cup, class, finish } = o else {
+                    self.outcome = Some(o);
+                    continue;
                 };
+                let root = self.save_root();
                 let mut t = crate::cup::Trophies::load(&root);
-                t.note(&cup, class, finish);
+                t.note(&cup, &class, finish);
                 t.save(&root);
             }
             self.step_fx(before, water.0);
@@ -2315,8 +2254,7 @@ impl Game {
     /// adding up, so a herd going by is a steady tremor, not an earthquake.
     /// `VG_THUMP=k` scales it (0 turns it off).
     fn feel_steps(&mut self, steps: &[crate::creatures::sign::Step]) {
-        static SCALE: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
-        let scale = *SCALE.get_or_init(|| std::env::var("VG_THUMP").ok().and_then(|s| s.parse().ok()).unwrap_or(1.0));
+        let scale = lur_base::knob::VG_THUMP.or(1.0);
         if scale <= 0.0 {
             return;
         }
@@ -2437,7 +2375,7 @@ impl Game {
         // Dev hook: VG_MARKS=1 lays a short trail of each foot ahead of the
         // player once the world is in, so the prints can be judged in a
         // headless shot; on ground that keeps no print they show nothing.
-        if self.marks.version == 0 && self.spawned && std::env::var("VG_MARKS").is_ok() {
+        if self.marks.version == 0 && self.spawned && lur_base::knob::VG_MARKS.is_set() {
             use crate::creatures::sign::{Foot, Step};
             let f = self.player.forward();
             let fwd = Vec3::new(f.x, 0.0, f.z).normalize_or(Vec3::Z);
@@ -2611,7 +2549,7 @@ impl Game {
         }
         if let Some(a) = &self.activity {
             let fx = &mut self.fx;
-            a.each_race_kart(&mut |colour, car| {
+            a.vehicles(&mut |colour, car| {
                 if (car.pos() - eye).length() < 120.0 {
                     crate::fx::hooks::drift(fx, car, colour, STEP);
                 }
@@ -2905,7 +2843,7 @@ impl Game {
             }
         }
         if let Some(a) = &self.activity {
-            a.each_race_kart(&mut |who, car| add(who, car));
+            a.vehicles(&mut |who, car| add(who, car));
         }
         if cars.is_empty() {
             return;
@@ -2968,12 +2906,12 @@ impl Game {
         }
         for car in cars.iter().filter(|c| c.met > 0.0) {
             // A shielded kart sends them flying as if they weighed nothing.
-            let shielded = self.activity.as_mut().and_then(|a| a.race_mut()).is_some_and(|r| r.shielded(car.who));
+            let shielded = self.activity.as_ref().is_some_and(|a| a.vehicle_shielded(car.who));
             let bulk = if shielded { 0.0 } else { car.met };
             let hit = match car.who {
                 0 => self.ride.car_mut().is_some_and(|c| c.brush(bulk)),
                 who if who <= self.guests.len() => self.guests[who - 1].ride.car_mut().is_some_and(|c| c.brush(bulk)),
-                who => self.activity.as_mut().and_then(|a| a.race_mut()).is_some_and(|r| r.brush(who, bulk)),
+                who => self.activity.as_mut().is_some_and(|a| a.vehicle_brush(who, bulk)),
             };
             if !hit || !car.kart || car.vel.length() <= TOSS_SPEED {
                 continue;
@@ -2981,8 +2919,8 @@ impl Game {
             crate::sound::emit(crate::sound::Noise::at(crate::sound::Kind::Slam, car.pos, 0.45));
             self.fx.burst("landing_dust", car.pos, Vec3::Y, crate::fx::hooks::ground_under(&self.store, car.pos), 1.0);
             let seats = self.seats();
-            if let (true, Some(r)) = (car.who < seats, self.activity.as_mut().and_then(|a| a.race_mut())) {
-                r.bowled(car.who, car.pos);
+            if let (true, Some(a)) = (car.who < seats, self.activity.as_mut()) {
+                a.vehicle_bowled(car.who, car.pos);
             }
         }
     }
@@ -3149,8 +3087,7 @@ impl Game {
         };
         // `VG_ROLL=degrees` banks the view about where it looks, for checking
         // a banked frame (the wingsuit's) in a headless shot.
-        static ROLL: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
-        let roll = *ROLL.get_or_init(|| std::env::var("VG_ROLL").ok().and_then(|s| s.parse().ok()).unwrap_or(0.0));
+        let roll: f32 = lur_base::knob::VG_ROLL.or(0.0);
         if roll != 0.0 {
             c.up = glam::Quat::from_axis_angle(c.fwd.normalize(), roll.to_radians()) * c.up;
         }
@@ -3165,15 +3102,8 @@ impl Game {
         let cam = self.camera();
         let (eye, fwd) = (cam.eye, cam.fwd);
         // A burst lights the room it goes off in for a moment.
-        if let Some(sh) = self.activity.as_ref().and_then(|a| a.shooter()) {
-            for (at, reach, colour, strength) in sh.combat.flashes() {
-                if (at - eye).length() < reach + LAMP_SLACK {
-                    self.lamps.push(at, reach, colour, strength);
-                }
-            }
-        }
-        if let Some(r) = self.activity.as_mut().and_then(|a| a.race_mut()) {
-            for (at, reach, colour, strength) in r.flashes() {
+        if let Some(a) = &self.activity {
+            for (at, reach, colour, strength) in a.flashes() {
                 if (at - eye).length() < reach + LAMP_SLACK {
                     self.lamps.push(at, reach, colour, strength);
                 }
@@ -3292,7 +3222,7 @@ impl Game {
                 }
             }
             if let Some(a) = &self.activity {
-                a.each_race_kart(&mut |_, car| light(car));
+                a.vehicles(&mut |_, car| light(car));
             }
         }
         self.lamps.sort_to(eye);
@@ -3366,7 +3296,15 @@ impl Game {
             use crate::world::gen::VPM;
             store.ground_vox((x * VPM).floor() as i32, (z * VPM).floor() as i32).map(|g| (g / VPM).max(sea))
         };
-        self.ents.instances(alpha, &self.models, &ground, &mut self.inst);
+        // An animal is posed only if it could be drawn: in this seat's view,
+        // or near enough to cast a shadow into it. `cull_instances` below
+        // makes the same two tests of each part, with the same numbers.
+        let (planes, eye) = self.view_planes(aspect);
+        let seen = |c: Vec3, r: f32| {
+            let reach = SHADOW_CASTERS_M + r;
+            (c - eye).length_squared() <= reach * reach || crate::render::sphere_in_frustum(&planes, c, r)
+        };
+        self.ents.instances(alpha, &self.models, &ground, &seen, &mut self.inst_scratch, &mut self.inst);
         let pinned_from = self.inst.len();
         if let (Some(a), true) = (&self.activity, self.weapon_models != usize::MAX) {
             a.instances(self.seat, &self.player, alpha, self.weapon_models, &self.models, &mut self.inst);
@@ -3406,8 +3344,19 @@ impl Game {
         self.inst.extend(self.extra_inst.iter().cloned());
         let pinned_to = self.inst.len();
         self.parts.platforms.instances(self.alpha, &self.models, &mut self.inst);
+        // The list is left in the order it was made: the renderer sorts it
+        // by model, level of detail and kind (render/mod.rs), which is the
+        // one order anything is drawn in.
         self.cull_instances(aspect, pinned_from..pinned_to);
-        self.inst.sort_by_key(|(m, _)| *m);
+    }
+
+    /// The planes of this seat's view and the eye they are seen from, for
+    /// testing what reaches into it.
+    fn view_planes(&self, aspect: f32) -> ([glam::Vec4; 5], Vec3) {
+        let cam = self.camera();
+        let fov = (self.fov() * cam.fov_scale).min(2.2);
+        let proj = Mat4::perspective_infinite_reverse_rh(fov, aspect, NEAR);
+        (crate::render::frustum_planes(proj * Mat4::look_to_rh(cam.eye, cam.fwd, cam.up)), cam.eye)
     }
 
     /// Drop the instances this frame has no use for, and keep the rest inside
@@ -3426,11 +3375,7 @@ impl Game {
     /// bots and guns, the player's bike or glider). They never lose to
     /// distance: a bot vanishing in a crowded arena is worse than a far shrub.
     fn cull_instances(&mut self, aspect: f32, pinned: std::ops::Range<usize>) {
-        let cam = self.camera();
-        let fov = (self.fov() * cam.fov_scale).min(2.2);
-        let proj = Mat4::perspective_infinite_reverse_rh(fov, aspect, NEAR);
-        let planes = crate::render::frustum_planes(proj * Mat4::look_to_rh(cam.eye, cam.fwd, cam.up));
-        let eye = cam.eye;
+        let (planes, eye) = self.view_planes(aspect);
         let near2 = SHADOW_CASTERS_M * SHADOW_CASTERS_M;
         let models = &self.models;
         // The ball that holds the model as it is drawn: its own size, scaled
@@ -3487,16 +3432,18 @@ impl Game {
             let a = Vec3::new(h[0] as f32, h[1] as f32, h[2] as f32) / 4.0;
             (a, a + Vec3::splat(0.25))
         });
+        // The water over the eye, looked up once for the two fields below.
+        let water_here = self.water_at(eye).0;
         FrameParams {
             view,
             proj,
             cam_pos: eye,
             cam_fwd: fwd,
             time: self.time,
-            underwater: eye.y < self.water_at(eye).0,
+            underwater: eye.y < water_here,
             sea: self.sea,
             water_level: {
-                let w = self.water_at(eye).0;
+                let w = water_here;
                 if eye.y < w {
                     w
                 } else {
@@ -3558,7 +3505,21 @@ impl Game {
                 .and_then(|f| *f)
                 .map(|f| (f.x, f.z, f.half_m + crate::world::gen::STUDIO_BANK_M)),
             lens: (self.camera.active && self.camera.raised && self.camera.book.is_none() && self.activity.is_none()).then(|| self.camera.lens.fx(self.camera.orient, aspect, true)),
+            mirror: self.mirrored(),
         }
+    }
+
+    /// Whether the world is drawn mirrored left to right: a race launched
+    /// with MIRROR. The HUD stays the right way round, and the steering,
+    /// the look and the sound are turned over to match what is on screen.
+    pub fn mirrored(&self) -> bool {
+        self.launch.mirror && self.launch.mode == crate::launch::Mode::Race
+    }
+
+    /// What turns a point projected onto the screen over with the mirrored
+    /// world, for the HUD's marks pinned to places in it.
+    fn screen_flip(&self) -> Mat4 {
+        screen_flip(self.mirrored())
     }
 
     /// The animal calls sounding now, loudest first, for the stats HUD: who,
@@ -3591,10 +3552,10 @@ impl Game {
         let p = self.player.pos;
         let i = f.idx(p.x - at.x, p.z - at.y);
         let name = w.lib.biomes.get(f.biome[i] as usize).map_or("?", |b| b.name.as_str()).to_uppercase().replace('_', " ");
-        let wet = match f.water.get(i).copied().unwrap_or(0) {
-            1 => "  RIVER",
-            2 => "  OLD BED",
-            3 => "  PATH",
+        let wet = match f.water.get(i).copied().unwrap_or_default() {
+            crate::world::fields::Water::Open => "  RIVER",
+            crate::world::fields::Water::Bed => "  OLD BED",
+            crate::world::fields::Water::Path => "  PATH",
             _ if f.h[i] < f.sea => "  SEA",
             _ => "",
         };
@@ -3701,10 +3662,10 @@ impl Game {
                 let sh = (1.0 + ((h - f.height(wx + step, wz)) + (h - f.height(wx, wz + step))) * 0.5 / step).clamp(0.55, 1.35);
                 c = [c[0] * sh, c[1] * sh, c[2] * sh];
             }
-            match f.water.get(i).copied().unwrap_or(0) {
-                1 => c = [70.0, 130.0, 190.0],
-                2 => c = [170.0, 150.0, 120.0],
-                3 => c = [150.0, 135.0, 110.0],
+            match f.water.get(i).copied().unwrap_or_default() {
+                crate::world::fields::Water::Open => c = [70.0, 130.0, 190.0],
+                crate::world::fields::Water::Bed => c = [170.0, 150.0, 120.0],
+                crate::world::fields::Water::Path => c = [150.0, 135.0, 110.0],
                 _ => {}
             }
             // Quantise so flat ground merges into runs instead of one quad a cell.
@@ -3925,7 +3886,7 @@ impl Game {
         }
         let cam = self.camera();
         let fov = (self.fov() * cam.fov_scale).min(2.2);
-        let vp = Mat4::perspective_infinite_reverse_rh(fov, w / h.max(1.0), NEAR) * Mat4::look_to_rh(cam.eye, cam.fwd, cam.up);
+        let vp = self.screen_flip() * Mat4::perspective_infinite_reverse_rh(fov, w / h.max(1.0), NEAR) * Mat4::look_to_rh(cam.eye, cam.fwd, cam.up);
         self.juice.hud(hud, &self.mix(), vp, self.alpha * STEP, w, h, s);
     }
 
@@ -3973,7 +3934,7 @@ impl Game {
             if !marks.is_empty() {
                 let cam = self.camera();
                 let fov = (self.fov() * cam.fov_scale).min(2.2);
-                let vp = Mat4::perspective_infinite_reverse_rh(fov, w / h.max(1.0), NEAR) * Mat4::look_to_rh(cam.eye, cam.fwd, cam.up);
+                let vp = self.screen_flip() * Mat4::perspective_infinite_reverse_rh(fov, w / h.max(1.0), NEAR) * Mat4::look_to_rh(cam.eye, cam.fwd, cam.up);
                 crate::modes::draw_marks(hud, &marks, vp, w, h, s);
             }
             self.build_juice(hud, w, h, s);
@@ -4165,7 +4126,7 @@ impl Game {
 
     /// The controls, over a dimmed and paused game.
     fn build_help(&self, hud: &mut Hud, w: f32, h: f32, s: f32) {
-        draw_help(hud, self.ride.allowed, w, h, s, "Esc or a click to go back");
+        draw_help(hud, self.ride.allowed, self.activity.as_ref().and_then(|a| a.controls()), w, h, s, "Esc or a click to go back");
     }
 
     /// A pocket compass seen face on. The mark at the top is where you face; the
@@ -4231,13 +4192,13 @@ impl Game {
         }
     }
 
-    /// Read the herds from the save folder (the headless `VG_LOAD_HERDS`
+    /// Read the herds from the save folder (the headless `--load-herds`
     /// hook; a game that is not fresh does this as it opens).
     pub fn load_herds(&mut self) -> bool {
         !self.ents.load_roster(&self.save_dir).is_empty()
     }
 
-    /// Write the herds alone (the headless `VG_SAVE_HERDS` hook): how many.
+    /// Write the herds alone (the headless `--save-herds` hook): how many.
     pub fn save_herds(&self) -> std::io::Result<usize> {
         let _ = std::fs::create_dir_all(&self.save_dir);
         self.ents.save_roster(&self.save_dir).map(|_| self.ents.herds().count())
@@ -4612,8 +4573,51 @@ fn read_edits(path: &std::path::Path) -> (EditMap, Option<&'static str>) {
     (map, damage)
 }
 
+/// The controls turned over for a mirrored race: left on the screen is
+/// right in the world, so the steering keys and the stick's x swap.
+pub fn mirror_input(input: &MoveInput) -> MoveInput {
+    MoveInput { left: input.right, right: input.left, stick: glam::Vec2::new(-input.stick.x, input.stick.y), ..*input }
+}
+
+/// What a view-projection is multiplied by so points projected onto the
+/// screen land where the mirrored picture puts them.
+pub fn screen_flip(mirrored: bool) -> Mat4 {
+    if mirrored {
+        Mat4::from_scale(glam::Vec3::new(-1.0, 1.0, 1.0))
+    } else {
+        Mat4::IDENTITY
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    /// Mirrored, left steers right in the world and the stick turns over;
+    /// twice over is where it started.
+    #[test]
+    fn mirror_turns_the_steering_over() {
+        let held = MoveInput { left: true, forward: true, stick: glam::Vec2::new(0.6, -0.3), ..Default::default() };
+        let m = super::mirror_input(&held);
+        assert!(m.right && !m.left && m.forward);
+        assert_eq!(m.stick, glam::Vec2::new(-0.6, -0.3));
+        let back = super::mirror_input(&m);
+        assert!(back.left && !back.right);
+        assert_eq!(back.stick, held.stick);
+    }
+
+    /// A point on the right of the world's picture lands on the left of the
+    /// mirrored screen, at the same height and depth.
+    #[test]
+    fn mirror_puts_the_world_the_other_way_round() {
+        let vp = Mat4::perspective_rh(1.0, 16.0 / 9.0, 0.1, 100.0) * Mat4::look_at_rh(glam::Vec3::ZERO, glam::Vec3::NEG_Z, glam::Vec3::Y);
+        let p = glam::Vec3::new(3.0, 1.0, -10.0);
+        let plain = vp.project_point3(p);
+        let flipped = (super::screen_flip(true) * vp).project_point3(p);
+        assert!(plain.x > 0.0);
+        assert!((flipped.x + plain.x).abs() < 1e-5);
+        assert!((flipped.y - plain.y).abs() < 1e-5 && (flipped.z - plain.z).abs() < 1e-5);
+        assert_eq!(super::screen_flip(false), Mat4::IDENTITY);
+    }
+
     use super::*;
     use crate::world::material::{PLANKS, STONE};
 
@@ -4674,8 +4678,7 @@ mod tests {
             // The box is never moved while its mode is kept, so a new match
             // or race would be somewhere else.
             let place = |g: &Game| match g.activity.as_ref() {
-                Some(crate::active::ActiveMode::Shooter(s)) => &**s as *const _ as usize,
-                Some(crate::active::ActiveMode::Race(r)) => &**r as *const _ as usize,
+                Some(a) if a.keeps_when_parked() => &**a as *const dyn Activity as *const () as usize,
                 _ => 0,
             };
             for _ in 0..20_000 {
@@ -4813,8 +4816,8 @@ mod tests {
 
 /// The controls screen: the key table (input.rs), without the modes a world
 /// leaves out (`allowed`), over a dimmed background.
-pub fn draw_help(hud: &mut Hud, allowed: crate::modes::Allowed, w: f32, h: f32, _s: f32, foot: &str) {
-    let boxes = crate::input::help_boxes(allowed);
+pub fn draw_help(hud: &mut Hud, allowed: crate::modes::Allowed, game: Option<crate::modes::Controls>, w: f32, h: f32, _s: f32, foot: &str) {
+    let boxes = crate::input::help_boxes_for(allowed, game);
     crate::menu::draw_controls(hud, &boxes, w, h, foot);
 }
 

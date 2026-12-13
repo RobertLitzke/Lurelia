@@ -13,37 +13,8 @@ use crate::world::noise::Rng;
 use glam::Vec3;
 use std::f32::consts::TAU;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Pattern {
-    /// Steady beats (pigeons, ducks).
-    Flap,
-    /// A few beats, then a glide (crows, gulls, starlings).
-    FlapGlide,
-    /// A burst of beats, then wings folded and a dip (sparrows, finches).
-    Bound,
-    /// Wings held in a shallow V, a rare beat (eagles).
-    Soar,
-    /// Wings held out flat, a beat or two in half a minute (albatrosses).
-    Sail,
-    /// Fast shallow beats (moths, kestrels).
-    Hover,
-}
-
-pub const PATTERNS: [&str; 6] = ["flap", "flap_glide", "bound", "soar", "sail", "hover"];
-
-impl Pattern {
-    pub fn parse(s: &str) -> Option<Pattern> {
-        Some(match s {
-            "flap" => Pattern::Flap,
-            "flap_glide" => Pattern::FlapGlide,
-            "bound" => Pattern::Bound,
-            "soar" => Pattern::Soar,
-            "sail" => Pattern::Sail,
-            "hover" => Pattern::Hover,
-            _ => return None,
-        })
-    }
-}
+/// The wingbeat patterns, as a creature entry names them (`flight`).
+pub use crate::library::FlightPattern as Pattern;
 
 /// A shut-winged rest: the wings' roll up from level, a little past
 /// upright so the two meet over the back.
@@ -90,6 +61,9 @@ pub struct Input {
     pub landing: bool,
     /// Clinging upright to a trunk (woodpeckers): body vertical, quick pecks.
     pub cling: bool,
+    /// Sitting on the water (with `perched`): the body rides low and the
+    /// feet paddle under it instead of standing it up.
+    pub afloat: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -116,6 +90,8 @@ pub struct Flight {
     peck_timer: f32,
     pub t: f32,
     was_perched: bool,
+    /// Sitting on the water (`Input::afloat`).
+    pub afloat: bool,
     /// Walking on the ground or paddling: stride phase in cycles, and how
     /// much (0 still, 1 walking).
     pub stride: f32,
@@ -162,6 +138,7 @@ impl Flight {
             peck_timer: 2.0,
             t: 0.0,
             was_perched: false,
+            afloat: false,
             stride: 0.0,
             walk: 0.0,
             stride_m: 0.3,
@@ -191,6 +168,7 @@ impl Flight {
             self.burst = 0.8;
         }
         self.was_perched = inp.perched;
+        self.afloat = inp.perched && inp.afloat;
         self.burst = (self.burst - dt).max(0.0);
         let fold_want = if inp.perched { 1.0 } else { 0.0 };
         self.fold += (fold_want - self.fold) * k(if inp.perched { 7.0 } else { 14.0 });
@@ -379,6 +357,10 @@ impl Flight {
                 Role::Leg => {
                     // Tucked back in flight, forward to land, straight when perched.
                     p.bones[i].x = -1.4 * open * (1.0 - self.flare) + 0.5 * self.flare * open;
+                    if self.afloat {
+                        // Afloat: swept back under the body, paddling.
+                        p.bones[i].x = -1.1;
+                    }
                     // Striding: the two legs swing opposite ways.
                     let lag = if side < 0.0 { 0.0 } else { 0.5 };
                     p.bones[i].x += 0.75 * self.walk * f * (TAU * (self.stride + lag)).sin();
@@ -396,7 +378,9 @@ impl Flight {
         // A waddle: the body rolls onto each foot in turn.
         p.bones[0].z = self.bank + 0.07 * self.walk * f * (TAU * self.stride).sin();
         // Perched: stand on the feet, which hang below the model's floor.
-        p.root.y = -rig.floor * voxel * f;
+        // Afloat the feet are under the water: lifted onto them, an eider
+        // stood on the sea as if walking on it.
+        p.root.y = if self.afloat { 0.0 } else { -rig.floor * voxel * f };
         p
     }
 
@@ -464,6 +448,7 @@ mod tests {
             perched,
             landing: false,
             cling: false,
+            afloat: false,
         }
     }
 

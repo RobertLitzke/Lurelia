@@ -17,11 +17,11 @@ use serde::Deserialize;
 pub struct SeaIce {
     at: Pos,
     radius: f32,
-    ice: String,
+    ice: crate::library::MatName,
     #[serde(default)]
-    young: Option<String>,
+    young: Option<crate::library::MatName>,
     #[serde(default)]
-    snow: Option<String>,
+    snow: Option<crate::library::MatName>,
     #[serde(default = "default_above")]
     above: f32,
     #[serde(default)]
@@ -40,11 +40,11 @@ const FLOE: f32 = 5.0;
 const LEAD: f32 = 28.0;
 
 impl Process for SeaIce {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let c = cx.pos(&self.at);
-        let ice = cx.mat(&self.ice);
-        let young = self.young.as_ref().map(|m| cx.mat(m)).unwrap_or(ice);
-        let snow = self.snow.as_ref().map(|m| cx.mat(m));
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let c = cx.pos(&self.at)?;
+        let ice = cx.mat(&self.ice)?;
+        let young = self.young.as_ref().map(|m| cx.mat(m)).transpose()?.unwrap_or(ice);
+        let snow = self.snow.as_ref().map(|m| cx.mat(m)).transpose()?;
         let (seed, cause) = (cx.seed, cx.cause);
         let (r, above, leads) = (self.radius.max(4.0), self.above, self.leads);
         let mut sheet = 0;
@@ -90,7 +90,7 @@ impl Process for SeaIce {
         if let Some(name) = &self.poi {
             cx.pois.push(Poi { name: name.clone(), pos: c, cause });
         }
-        format!("sea ice r {r:.0} m: {sheet} m2 of ice, {open} m2 left open")
+        Ok(format!("sea ice r {r:.0} m: {sheet} m2 of ice, {open} m2 left open"))
     }
 }
 

@@ -21,7 +21,7 @@
 //! `VG_ZOO=deer,heron` pens only those and their relatives, and starts the
 //! player at the first pen. `VG_ZOO_LOG=1` prints where every pen is.
 
-use super::age::Stage;
+use super::age::{AgeClass, Stage};
 use super::locomotion::Mover;
 use super::sex::Sex;
 use super::walk::Critter;
@@ -169,7 +169,7 @@ const ROWS: [(Lock, f32); 9] = [
 /// Is creature `name` one the zoo pens? `VG_ZOO` wins over the world's
 /// `only`; a name matches itself or any of its ancestors.
 pub fn wanted(lib: &Library, z: &ZooDef, name: &str) -> bool {
-    let env: Vec<String> = std::env::var("VG_ZOO").map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()).unwrap_or_default();
+    let env: Vec<String> = lur_base::knob::VG_ZOO.get().map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()).unwrap_or_default();
     let only = if env.is_empty() { &z.only } else { &env };
     // A form is penned as the sex or age of its species, not on its own.
     if lib.is_form(name) {
@@ -264,7 +264,7 @@ impl Zoo {
         order.sort_by_key(|&s| (ground_of(&species[s]), family(species, s), species[s].like.is_some(), species[s].name.clone()));
         let mut zoo = Zoo {
             next_group: 1,
-            jump: std::env::var("VG_ZOO").is_ok_and(|v| !v.is_empty()),
+            jump: lur_base::knob::VG_ZOO.get().is_some_and(|v| !v.is_empty()),
             ..Default::default()
         };
         let land_w = size - 2.0 * LAND_X0;
@@ -323,16 +323,12 @@ impl Zoo {
                     let mid = Vec2::new(cols.len() as f32 * cell * 0.5, dz + deep * cell * 0.5);
                     let n = members.len();
                     for (k, (age, sex)) in members.into_iter().enumerate() {
-                        let stage = match age.as_deref() {
-                            Some("juvenile") if sp.ages.has_juvenile() => Stage::Juvenile,
-                            Some("aged") if sp.ages.aged => Stage::Aged,
+                        let stage = match age {
+                            Some(AgeClass::Juvenile) if sp.ages.has_juvenile() => Stage::Juvenile,
+                            Some(AgeClass::Aged) if sp.ages.aged => Stage::Aged,
                             _ => Stage::Adult,
                         };
-                        let sex = match sex.as_deref() {
-                            Some("male") => Sex::Male,
-                            Some("female") => Sex::Female,
-                            _ => [Sex::Male, Sex::Female][k % 2],
-                        };
+                        let sex = sex.unwrap_or([Sex::Male, Sex::Female][k % 2]);
                         // In a ring round the stage's middle; the lead first.
                         let a = k as f32 / n.max(1) as f32 * std::f32::consts::TAU;
                         let r = if n > 1 { cell * 0.8 } else { 0.0 };
@@ -361,7 +357,7 @@ impl Zoo {
             zoo.pens.push(pen);
         }
         // VG_ZOO_LOG=1: where each pen is, to aim a headless camera.
-        if std::env::var_os("VG_ZOO_LOG").is_some() {
+        if lur_base::knob::VG_ZOO_LOG.is_set() {
             for (i, p) in zoo.pens.iter().enumerate() {
                 eprintln!("zoo pen {i}: {} at {:.0},{:.0} size {:.0}x{:.0}, {} slots", species[p.species].name, p.min.x, p.min.y, p.size.x, p.size.y, p.slots.len());
             }
@@ -569,6 +565,7 @@ fn walker(world: &mut hecs::World, species: &[Species], models: &[Model], store:
             group: slot.group,
         },
     ));
+    super::walk::kit(world, e, &species[s], None);
     if slot.group != 0 {
         let _ = world.insert_one(e, super::herd::Kin { group: slot.group });
     }

@@ -1,0 +1,28 @@
+{
+  "name": "fix_hare",
+  "version": 1,
+  "introduced_by": "fixture",
+  "notes": "Test fixture: a hare of two ellipsoids and a tail, the one animal of the fixture world.",
+  "voxel": 0.0175,
+  "grid": [32, 48, 40],
+  "half_w": 0.12,
+  "height": 0.35,
+  "colors": {
+    "hare": [128, 96, 60],
+    "hare_light": [140, 118, 96],
+    "white": [210, 196, 176]
+  },
+  "behaviour": {
+    "movement": "hop",
+    "walk_speed": 1.0,
+    "flee_speed": 5.5,
+    "wary": 5,
+    "flees_from": ["player"]
+  },
+  "ops": [
+    {"op": "ellipsoid", "centre": [16, 12.8, 20.5], "radius": [6.6, 7.2, 9.5], "mat": "hare"},
+    {"op": "recolour_below", "y": 9, "from": "hare", "to": "hare_light"},
+    {"op": "ellipsoid", "centre": [16, 20, 10], "radius": [4.9, 5, 6.2], "mat": "hare", "part": "head"},
+    {"op": "ellipsoid", "centre": [16, 15.5, 31.6], "radius": [3.4, 3.4, 3.2], "mat": "white", "part": "tail"}
+  ]
+}

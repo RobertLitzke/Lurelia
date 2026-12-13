@@ -121,6 +121,19 @@ impl Activity for Screenshot {
         ModeId::Screenshot
     }
 
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+
+    /// Screenshot mode looks at whatever it was opened on.
+    fn juice_context(&self) -> Option<crate::juice::Context> {
+        None
+    }
+
     /// The camera flies; the wheel zooms, Q and E tilt, a click takes a
     /// screenshot. All of it once a frame: the world is paused and the
     /// camera is the view, which is smoother moved every frame than stepped.

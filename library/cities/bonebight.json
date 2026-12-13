@@ -46,6 +46,7 @@
     "plaza": "packed_dirt",
     "flat_roof": "roof_tar",
     "church": "cedar_shingle_silver",
-    "trees": ["shore_pine"]
+    "trees": ["shore_pine"],
+    "court": ["tree", "bb_vertebra_well"]
   }
 }

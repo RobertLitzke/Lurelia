@@ -17,23 +17,26 @@
 //! share still abroad at the wrong end of the clock, 0.08 by default.
 
 use crate::world::clock::sun_elevation;
+use crate::world::noise::smoothstep;
 
-/// The part of the day an animal keeps.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum Period {
-    /// Out in daylight. The default, and most of the library.
-    #[default]
-    Diurnal,
-    /// Out after dark: owls, bats, fireflies, the corpse candle.
-    Nocturnal,
-    /// Out at dawn and dusk, and half out in between: deer, rabbits, foxes.
-    Crepuscular,
-    /// Keeps no hours at all (cathemeral): fish, whales, the fae.
-    Cathemeral,
+crate::util::named! {
+    /// The part of the day an animal keeps, as a creature entry names it
+    /// (`behaviour.active`).
+    #[derive(Default)]
+    pub enum Period {
+        /// Out in daylight. The default, and most of the library.
+        #[default]
+        Diurnal = "diurnal",
+        /// Out after dark: owls, bats, fireflies, the corpse candle.
+        Nocturnal = "nocturnal",
+        /// Out at dawn and dusk, and half out in between: deer, rabbits, foxes.
+        Crepuscular = "crepuscular",
+        /// Keeps no hours at all (cathemeral): fish, whales, the fae. An
+        /// entry may write it either way, as it always could.
+        #[serde(alias = "cathemeral")]
+        Cathemeral = "any",
+    }
 }
-
-/// Every period, as a creature entry may name it.
-pub const PERIODS: [&str; 4] = ["diurnal", "nocturnal", "crepuscular", "any"];
 
 /// The share of a species abroad outside its own hours, where its entry
 /// gives no `off_hours` of its own.
@@ -51,25 +54,6 @@ pub fn stays() -> f32 {
 }
 
 impl Period {
-    pub fn name(self) -> &'static str {
-        match self {
-            Period::Diurnal => "diurnal",
-            Period::Nocturnal => "nocturnal",
-            Period::Crepuscular => "crepuscular",
-            Period::Cathemeral => "any",
-        }
-    }
-
-    pub fn parse(s: &str) -> Option<Period> {
-        match s {
-            "diurnal" => Some(Period::Diurnal),
-            "nocturnal" => Some(Period::Nocturnal),
-            "crepuscular" => Some(Period::Crepuscular),
-            "any" | "cathemeral" => Some(Period::Cathemeral),
-            _ => None,
-        }
-    }
-
     /// How active this period is at `hour`, 0 to 1, before `off_hours`: 1
     /// through the hours it keeps, 0 at the far end of the clock. A
     /// crepuscular animal never falls to 0, since it is about by day as well
@@ -85,26 +69,21 @@ impl Period {
     }
 }
 
-fn ramp(lo: f32, hi: f32, x: f32) -> f32 {
-    let t = ((x - lo) / (hi - lo)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
 /// Daylight: full once the sun is up, gone by the end of civil twilight.
 fn day(e: f32) -> f32 {
-    ramp(-7.0, 0.0, e)
+    smoothstep(-7.0, 0.0, e)
 }
 
 /// Dark: full once the sun is well down.
 fn night(e: f32) -> f32 {
-    1.0 - ramp(-9.0, -2.0, e)
+    1.0 - smoothstep(-9.0, -2.0, e)
 }
 
 /// The two edges of the day: from before first light (`clock::dawn()`, the sun
 /// 10.6 degrees down) through the hour after sunrise, and the same in
 /// reverse at the other end.
 fn twilight(e: f32) -> f32 {
-    ramp(-16.0, -10.0, e).min(1.0 - ramp(-1.0, 6.0, e))
+    smoothstep(-16.0, -10.0, e).min(1.0 - smoothstep(-1.0, 6.0, e))
 }
 
 /// The share of a species' biome quota that is abroad at `hour`: all of it
@@ -198,10 +177,12 @@ mod tests {
 
     #[test]
     fn names_round_trip() {
-        for n in PERIODS {
-            assert_eq!(Period::parse(n).unwrap().name(), n);
+        for n in Period::NAMES {
+            assert_eq!(Period::parse(n).unwrap().name(), *n);
         }
-        assert_eq!(Period::parse("cathemeral"), Some(Period::Cathemeral));
-        assert_eq!(Period::parse("twilight"), None);
+        let read = |s: &str| serde_json::from_value::<Period>(serde_json::json!(s)).ok();
+        assert_eq!(read("any"), Some(Period::Cathemeral));
+        assert_eq!(read("cathemeral"), Some(Period::Cathemeral));
+        assert_eq!(read("twilight"), None);
     }
 }

@@ -138,14 +138,14 @@ impl Escarpment {
 }
 
 impl Process for Escarpment {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         if self.path.len() >= 2 {
-            let pts: Vec<Vec2> = self.path.iter().map(|p| cx.pos(p)).collect();
-            return self.along_path(cx, &pts);
+            let pts: Vec<Vec2> = cx.points(&self.path)?;
+            return Ok(self.along_path(cx, &pts));
         }
         let Escarpment { from, to, height, width, reach, .. } = self;
         let (seed, cause) = (cx.seed, cx.cause);
-        let (a, b) = (cx.pos(from), cx.pos(to));
+        let (a, b) = (cx.pos(from)?, cx.pos(to)?);
         let f = &mut cx.f;
         let len = a.distance(b).max(1.0);
         let d = (b - a) / len;
@@ -180,6 +180,6 @@ impl Process for Escarpment {
             }
             f.cause[i] = cause;
         });
-        format!("escarpment {height} m high, {len:.0} m long")
+        Ok(format!("escarpment {height} m high, {len:.0} m long"))
     }
 }

@@ -10,6 +10,7 @@
 //! `head_glow` and `tail_glow` are their gains.
 
 use super::Vehicle;
+use crate::world::noise::smoothstep;
 use crate::world::weather::Sky;
 use glam::Vec3;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -34,15 +35,10 @@ const TAIL_GLOW: f32 = 0.6;
 /// and a storm's dark sky turn them on by day. A drizzle or a thin mist
 /// does not.
 pub fn gloom(sky: &Sky) -> f32 {
-    let fall = smooth(0.3, 0.9, sky.rain.max(sky.snow));
-    let fog = smooth(0.2, 0.55, sky.mist);
-    let storm = smooth(0.3, 0.9, sky.lightning);
+    let fall = smoothstep(0.3, 0.9, sky.rain.max(sky.snow));
+    let fog = smoothstep(0.2, 0.55, sky.mist);
+    let storm = smoothstep(0.3, 0.9, sky.lightning);
     fall.max(fog).max(storm) * 0.8
-}
-
-fn smooth(a: f32, b: f32, x: f32) -> f32 {
-    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
 }
 
 /// This frame's `lit`, set once a frame by the game for the drawing to read

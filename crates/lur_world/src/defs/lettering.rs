@@ -35,10 +35,6 @@ pub enum Idle {
     Shake,
 }
 
-fn one() -> f32 {
-    1.0
-}
-
 #[derive(Deserialize, Debug, Clone)]
 pub struct StyleDef {
     pub name: String,
@@ -74,7 +70,7 @@ pub struct Lettering {
     #[serde(default)]
     pub slant: f32,
     /// Its size against the recipe's.
-    #[serde(default = "one")]
+    #[serde(default = "crate::defaults::one")]
     pub scale: f32,
     #[serde(default)]
     pub enter: Enter,

@@ -1,3 +1,4 @@
+use crate::world::fields::Water;
 use crate::world::material::Mat;
 use crate::world::chronicle::geom::{dir_deg, each_near};
 use crate::world::chronicle::{EventCtx, Process};
@@ -32,7 +33,7 @@ pub struct Mesa {
     talus: f32,
     /// Surface material on the top.
     #[serde(default)]
-    cap: Option<String>,
+    cap: Option<crate::library::MatName>,
     #[serde(default)]
     poi: Option<String>,
     /// Ledges: 0 (the default) is one sheer wall. With n, the wall steps
@@ -55,14 +56,14 @@ fn default_talus() -> f32 {
 }
 
 impl Process for Mesa {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let c = cx.pos(&self.at);
-        let cap_m = self.cap.as_ref().map(|m| cx.mat(m));
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let c = cx.pos(&self.at)?;
+        let cap_m = self.cap.as_ref().map(|m| cx.mat(m)).transpose()?;
         let msg = self.raise(cx, c, cap_m);
         if let Some(name) = &self.poi {
             cx.pois.push(Poi { name: name.clone(), pos: c, cause: cx.cause });
         }
-        msg
+        Ok(msg)
     }
 }
 
@@ -169,8 +170,8 @@ impl Mesa {
                 f.h[i] = want;
                 f.cause[i] = cause;
                 // Rock raised out of a lake's basin is dry ground (an island).
-                if f.water[i] == 1 {
-                    f.water[i] = 0;
+                if f.water[i] == Water::Open {
+                    f.water[i] = Water::None;
                 }
                 cells += 1;
                 if grade != 0.0 {

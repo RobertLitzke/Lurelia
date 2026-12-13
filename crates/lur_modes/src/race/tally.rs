@@ -74,6 +74,31 @@ pub struct Tally {
     /// most metres off) and stalls (where, seconds).
     pub wide: Vec<(f32, f32, f32)>,
     pub stalls: Vec<(f32, f32)>,
+    /// For the results (board.rs): each lap's time, the top speed (m/s),
+    /// the longest drift and the longest time in the air (seconds), slams
+    /// it gave and took, seconds in the lead, hull it lost, and its place
+    /// at the start (from 1; 0 until the start).
+    pub lap_times: Vec<f32>,
+    pub top_speed: f32,
+    pub long_drift: f32,
+    pub big_air: f32,
+    pub slams_given: u32,
+    pub slams_taken: u32,
+    pub lead_s: f32,
+    pub hull_lost: f32,
+    pub grid: usize,
+    /// Times a hit on the bounty kart paid it (BOUNTY ON THE LEADER).
+    pub bounties: u32,
+    #[serde(skip)]
+    pub(super) drift_now: f32,
+    #[serde(skip)]
+    pub(super) air_now: f32,
+    #[serde(skip)]
+    pub(super) lap_from: f32,
+    #[serde(skip)]
+    pub(super) laps_done: u32,
+    #[serde(skip)]
+    pub(super) hull_was: f32,
     #[serde(skip)]
     wide_now: Option<(f32, f32, f32)>,
     #[serde(skip)]
@@ -101,6 +126,20 @@ impl Tally {
                 self.stalls.push(st);
             }
         }
+    }
+
+    /// Items used, all kinds together, and hits landed.
+    pub fn items_used(&self) -> u32 {
+        self.used.iter().sum()
+    }
+
+    pub fn hits_landed(&self) -> u32 {
+        self.hits.iter().sum()
+    }
+
+    /// The best lap, and which (from 1).
+    pub fn best_lap(&self) -> Option<(f32, usize)> {
+        self.lap_times.iter().enumerate().map(|(i, t)| (*t, i + 1)).min_by(|a, b| a.0.total_cmp(&b.0))
     }
 
     /// The stretches still open at the end, closed.
@@ -141,7 +180,7 @@ pub fn ix(item: Item) -> usize {
 fn tuning() -> &'static Option<serde_json::Value> {
     static T: OnceLock<Option<serde_json::Value>> = OnceLock::new();
     T.get_or_init(|| {
-        let path = std::env::var("KART_RULES").ok()?;
+        let path = lur_base::knob::KART_RULES.get()?;
         let text = std::fs::read_to_string(&path).map_err(|e| eprintln!("KART_RULES {path}: {e}")).ok()?;
         serde_json::from_str(&text).map_err(|e| eprintln!("KART_RULES {path}: {e}")).ok()
     })
@@ -169,9 +208,5 @@ pub fn odds(item: Item) -> Option<(f32, f32)> {
         let Some(serde_json::Value::Object(t)) = tuning() else { return HashMap::new() };
         t.get("odds").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default()
     });
-    let name = match item {
-        Item::Well => "well".to_string(),
-        _ => item.name().to_lowercase(),
-    };
-    o.get(&name).copied()
+    o.get(item.key()).copied()
 }

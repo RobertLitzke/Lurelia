@@ -1,0 +1,15 @@
+{
+  "name": "fix_sand",
+  "version": 1,
+  "introduced_by": "fixture",
+  "notes": "Test fixture: the sand of the fixture world's seabed.",
+  "smooth": true,
+  "texture": {
+    "pattern": "noise",
+    "base": [214, 196, 150],
+    "alt": [200, 182, 138],
+    "scale": 4,
+    "contrast": 0.8,
+    "calm": {"base": [214, 196, 150], "alt": [200, 182, 138]}
+  }
+}

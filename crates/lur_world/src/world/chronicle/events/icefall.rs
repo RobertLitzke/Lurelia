@@ -22,10 +22,10 @@ pub struct Icefall {
     from: Pos,
     toward: Pos,
     width: f32,
-    ice: String,
+    ice: crate::library::MatName,
     /// Bands of older, bluer ice.
     #[serde(default)]
-    blue: Option<String>,
+    blue: Option<crate::library::MatName>,
     #[serde(default)]
     stream: Vec<Pos>,
     #[serde(default)]
@@ -33,14 +33,14 @@ pub struct Icefall {
 }
 
 impl Process for Icefall {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let Some(def) = cx.lib.structure("icefall") else {
             cx.warnings.push("icefall: the library has no structure called icefall".into());
-            return "skipped".into();
+            return Ok("skipped".into());
         };
-        let a = cx.pos(&self.from);
-        let b = cx.pos(&self.toward);
-        let ice_m = cx.mat(&self.ice);
+        let a = cx.pos(&self.from)?;
+        let b = cx.pos(&self.toward)?;
+        let ice_m = cx.mat(&self.ice)?;
         let (seed, cause) = (cx.seed, cx.cause);
         let dir = (b - a).normalize_or_zero();
         let side = Vec2::new(-dir.y, dir.x);
@@ -54,7 +54,7 @@ impl Process for Icefall {
         }
         if s >= total {
             cx.warnings.push("icefall: no lip between from and toward".into());
-            return "skipped".into();
+            return Ok("skipped".into());
         }
         // Down the face: where the wall stands at each height.
         let mut face: Vec<(f32, Vec2)> = Vec::new();
@@ -68,7 +68,7 @@ impl Process for Icefall {
         }
         // The ice, in world metres: bulges on the face and icicles off it.
         let blue = self.blue.clone().unwrap_or_else(|| self.ice.clone());
-        let mut parts: Vec<(Vec3, Vec3, bool, String)> = Vec::new(); // (centre or base, radius or (r, len, _), is icicle, mat)
+        let mut parts: Vec<(Vec3, Vec3, bool, crate::library::MatName)> = Vec::new(); // (centre or base, radius or (r, len, _), is icicle, mat)
         let half = self.width * 0.5;
         for (k, (y, p)) in face.iter().enumerate() {
             let n = perlin2(*y * 0.15, 0.0, seed);
@@ -94,7 +94,7 @@ impl Process for Icefall {
             }
         }
         if parts.is_empty() {
-            return "skipped".into();
+            return Ok("skipped".into());
         }
         // The cone at the foot: spray and drips frozen into a heap against
         // the wall, wider than the fall, half in the water.
@@ -122,9 +122,9 @@ impl Process for Icefall {
             .map(|(c, r, icicle, mat)| {
                 let l = (*c - o) * 4.0;
                 if *icicle {
-                    Op::Cylinder { base: [l.x, l.y, l.z], radius: r.x * 4.0, height: r.y * 4.0, mat: mat.clone(), part: None }
+                    Op::Cylinder { base: [l.x, l.y, l.z], radius: r.x * 4.0, height: r.y * 4.0, mat: mat.to_string(), part: None }
                 } else {
-                    Op::Ellipsoid { centre: [l.x, l.y, l.z], radius: [r.x * 4.0, r.y * 4.0, r.z * 4.0], mat: mat.clone(), part: None }
+                    Op::Ellipsoid { centre: [l.x, l.y, l.z], radius: [r.x * 4.0, r.y * 4.0, r.z * 4.0], mat: mat.to_string(), part: None }
                 }
             })
             .collect();
@@ -145,7 +145,7 @@ impl Process for Icefall {
             }
         }
         let mut frozen = 0;
-        let line: Vec<Vec2> = self.stream.iter().map(|p| cx.pos(p)).collect();
+        let line: Vec<Vec2> = cx.points(&self.stream)?;
         let f = &mut cx.f;
         for w in line.windows(2) {
             let len = w[0].distance(w[1]);
@@ -179,6 +179,6 @@ impl Process for Icefall {
         if let Some(name) = &self.poi {
             cx.pois.push(Poi { name: name.clone(), pos: lip, cause });
         }
-        format!("icefall from {top:.0} m at {:.0},{:.0}, {} m down the face, {} pieces ({solid} voxels in {size_v:?} from {origin:?}), stream {frozen} m2", lip.x, lip.y, face.len(), parts.len())
+        Ok(format!("icefall from {top:.0} m at {:.0},{:.0}, {} m down the face, {} pieces ({solid} voxels in {size_v:?} from {origin:?}), stream {frozen} m2", lip.x, lip.y, face.len(), parts.len()))
     }
 }

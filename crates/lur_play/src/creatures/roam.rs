@@ -470,15 +470,15 @@ pub fn update(roam: &mut Roam, world: &mut hecs::World, species: &[Species], gra
     let full: HashMap<u32, f32> = roam.herds.keys().map(|g| (*g, roam.fed_left(*g, clock))).filter(|(_, f)| *f > 0.0).collect();
     let nights: HashMap<u32, Sleep> = roam.herds.iter().map(|(g, m)| (*g, sleep_state(m))).collect();
     let wariness: HashMap<u32, f32> = roam.herds.iter().map(|(g, m)| (*g, m.wary)).collect();
-    for (kin, crit, look, anim, insp) in world
-        .query_mut::<(&super::herd::Kin, &mut Critter, &Look, Option<&mut crate::anim::Anim>, Option<&mut super::inspect::Inspect>)>()
+    for (kin, crit, look, anim, insp, hunter) in world
+        .query_mut::<(&super::herd::Kin, &mut Critter, &Look, Option<&mut crate::anim::Anim>, Option<&mut super::inspect::Inspect>, Option<&mut super::walk::Hunter>)>()
         .without::<&super::zoo::Kept>()
     {
         if let (Some(i), Some((_, l))) = (insp, notes.iter().find(|n| n.0 == kin.group)) {
             i.why(l.clone());
         }
-        if let Some(&f) = full.get(&kin.group) {
-            crit.fed = crit.fed.max(f);
+        if let (Some(&f), Some(h)) = (full.get(&kin.group), hunter) {
+            h.fed = h.fed.max(f);
         }
         crit.sleep = nights.get(&kin.group).copied().unwrap_or_default();
         crit.wary = wariness.get(&kin.group).copied().unwrap_or_default();
@@ -669,7 +669,7 @@ fn think(
         // A bed may be the one it left (last night's), and a hunt goes where
         // its quarry is.
         let skip = m.trip.as_ref().filter(|_| matches!(need, Need::Feed | Need::Drink | Need::Away)).map(|t| t.goal);
-        let grazer = s.beh.movement == "graze";
+        let grazer = s.beh.movement == crate::library::Movement::Graze;
         // A pack hunts, prowls and lies up on its own ground; water it takes
         // where it finds it.
         let within = (m.hunter && matches!(need, Need::Hunt | Need::Rest)).then_some((home, TERRITORY_M));
@@ -843,7 +843,7 @@ struct Bed {
 /// Whether species `s` beds in the open: a grazer that keeps the day's
 /// hours (a crepuscular deer lies up in cover).
 fn open_bedder(s: &Species) -> bool {
-    s.beh.movement == "graze" && s.hunts.is_empty() && s.beh.period() != super::diel::Period::Crepuscular
+    s.beh.movement == crate::library::Movement::Graze && s.hunts.is_empty() && s.beh.period() != super::diel::Period::Crepuscular
 }
 
 /// Where a herd is in its night: on its way to bed, bedded (at its bed,
@@ -868,7 +868,7 @@ fn on_ground(p: Vec3, g: u32, home: Vec3, sp: usize, dens: &[(u32, Vec3, usize)]
 /// drawn or not, to stderr.
 fn log(g: u32, clock: f32, note: &str) {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if *ON.get_or_init(|| std::env::var_os("VG_ROAM_LOG").is_some()) {
+    if *ON.get_or_init(|| lur_base::knob::VG_ROAM_LOG.is_set()) {
         eprintln!("roam {clock:.0} {g:x} {note}");
     }
 }

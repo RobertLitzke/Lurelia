@@ -715,7 +715,7 @@
     },
     "form": {
       "$ref": "#/$defs/Form",
-      "description": "Growth form verb: broad, birch, conifer, columnar, spiral, shrub, snag,\numbrella, weeping, sapling."
+      "description": "Growth form (`flora::Form`, which lists all of them): trees such as\nbroad, birch, conifer and weeping; herbs, vines, canes and cacti;\nmangrove; kelp, corals, sea fans and sponges."
     },
     "height": {
       "items": {
@@ -751,25 +751,6 @@
       "default": null,
       "type": [
         "string",
-        "null"
-      ]
-    },
-    "leaf_alt": {
-      "default": null,
-      "description": "A second leaf material some individuals take (cherry trees not yet in\nblossom). Not for autumn colour: that is `autumn`, so a forest turns\ntogether instead of mixing seasons tree by tree. The older way of\nsaying what `morphs` says: it compiles into two coats.",
-      "maxItems": 2,
-      "minItems": 2,
-      "prefixItems": [
-        {
-          "type": "string"
-        },
-        {
-          "format": "float",
-          "type": "number"
-        }
-      ],
-      "type": [
-        "array",
         "null"
       ]
     },

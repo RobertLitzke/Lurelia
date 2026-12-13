@@ -30,7 +30,7 @@ From the bottom:
 | voxel render | `lur_voxel_render` | base, scene, UI, render, world | Lurelia's renderer, on the shared one's parts: terrain, creatures, plants, particles, water, daylight, textures, post effects |
 | play | `lur_play` | base, scene, world | creatures and how they move and act (`entities.rs` and friends; see `docs/CREATURES.md`); the player, walking, bike, glider, climbing, rope, kayak and four wheels; physics and models; the camera rig every mode hands the renderer; guns, shots, shells, bursts and damage, with no rules about why (`docs/SHOOTER.md`); bots' brains; the models and species of a built world (`worldmodels.rs`); the lifts and portals, stepped through `WorldParts`, which the tournament drives too |
 | modes | `lur_modes` | base, scene, UI, world, play | what a mode is (`modes.rs`); the games a world can be played as: the shooter, with its zombie round, and the race; juice (`docs/JUICE.md`) |
-| app | `src/` | everything | the session (one world, its player, creatures and saves, a fixed 60 Hz step) and whichever mode is being played (`active.rs`); the window and screens (title, launch, settings, loading, playing, pause menu, help, race setup); the games in `library/games/` (`games.rs`); what a run was launched with, key table, CLI and dev tools; the camera (film, tasks, scrapbook) and screenshot mode; the LOOK page (F7) and the EDIT page (F8), which show a creature or plant in a studio with its library entry beside it, written back to `library/` (`docs/LOOK.md`, `docs/EDITOR.md`); Lurelia's sounds (voices, effects and calls, all synthesised) and what the ear gets from the world; the checks on the library (`libcheck.rs`) |
+| app | `src/` | everything | the session (one world, its player, creatures and saves, a fixed 60 Hz step) and whichever mode is being played (a `Box<dyn Activity>` in `Game`); the window and screens (title, launch, settings, loading, playing, pause menu, help, race setup); the games in `library/games/` (`games.rs`); what a run was launched with, key table, CLI and dev tools; the camera (film, tasks, scrapbook) and screenshot mode; the LOOK page (F7) and the EDIT page (F8), which show a creature or plant in a studio with its library entry beside it, written back to `library/` (`docs/LOOK.md`, `docs/EDITOR.md`); Lurelia's sounds (voices, effects and calls, all synthesised) and what the ear gets from the world; the checks on the library (`libcheck.rs`) |
 
 Short paths in this file and the docs (`world/gen.rs`, `shooter/round.rs`) are
 from the `src/` folder of whichever crate has them. Inside a crate,
@@ -122,10 +122,14 @@ gives as their `Lighting`.
 
 - **Stamps.** `world/stamp.rs` holds everything that presses itself into a
   chunk's voxels: a trunk with its branches and leaf blobs, a hanging vine, a
-  crust of moss or a shelf of fungus. `world/gen.rs` hands each one the chunk
-  (`Stamp::press`) and never asks what kind of thing it is, so a new kind of
-  feature is a function there and an arm in `Stamp for Tree`, not another
-  branch in the generator.
+  crust of moss or a shelf of fungus. `world/gen/column.rs` hands each one the
+  chunk (`Stamp::press`) and never asks what kind of thing it is, so a new kind
+  of feature is a function there and an arm in `Stamp for Tree`, not another
+  branch in the generator. The rest of what a world draws into chunks
+  (tunnels, placed structures, a city, ribbons, bones) goes the same way
+  through `world/gen/layers.rs`: a `ColumnLayer` says what it has near a
+  column, how high its chunks must reach and how to draw it, so a new kind is
+  a layer in its own file and a line in `LAYERS`.
 
 - **Lines through the world.** `world/route/` turns a polyline and a kit
   (`library/kits/*.json`) into geometry: `cost.rs` finds the line over the
@@ -204,8 +208,9 @@ gives as their `Lighting`.
 - **The grade.** `world/grade.rs` holds a style's three gradient strips and
   its nineteen knobs. The strips go to the GPU as one 256x3 texture (row 0 by
   distance for the haze, the low sky and the shadowed light; row 1 the
-  luminance tint; row 2 the gradient map) and the knobs as one small uniform,
-  both re-sent each frame, so nothing about the grade is baked into a shader.
+  luminance tint; row 2 the gradient map) and the knobs as one small uniform.
+  The knobs are sent each frame and the strips when they change, so nothing
+  about the grade is baked into a shader.
   `lookpage.rs` is the LOOK page (F7) that edits them live, with a colour
   picker for the stops, and writes the result back to the look file;
   `docs/LOOK.md` explains every value.
@@ -384,13 +389,18 @@ gives as their `Lighting`.
   world.json's `race` block names it
   (`worlds/peregrine`, `worlds/vermilion`). The older `circuit` event lays a road over the land
   without that guarantee. `race/` is the activity; it reaches the
-  player's car through `ActiveMode::race_mut`, which `Game` hands the ride to
-  after each fixed step, since `ActivityCtx` carries no ride.
+  seats' cars through `ActivityCtx` (seat 0's `ride`, the guests' in their
+  `Seat`) in `Activity::after_bodies`, which `Game` calls once the bodies
+  have moved, and writes its own records and ghosts to `ActivityCtx::saves`.
 - **An activity** (a race, another kind of shooter): implement
   `modes::Activity` (tick, camera, HUD, overlay lines, which actions it
-  takes), add a `ModeId` and an `ActiveMode` variant (`src/active.rs`), and
-  start it from `Game::tick`. Anything the app needs from that mode alone is a
-  method on `ActiveMode`, not on `Activity`. Screenshot mode is the small example and `shooter/` the full one, which also shows how
+  takes) and add a `ModeId`. `Game` holds it as a `Box<dyn Activity>` and
+  starts it from `Game::start_activity`, which calls the mode's own `start`
+  in `lur_modes` (`race::start`, `shooter::start`). What `Game` needs from a
+  mode is a hook on `Activity` with an empty default (its combat cues, its
+  flashes, the cars it drives, its juice context, whether it is kept while
+  parked, `outcome`). The sound and the headless tools, which are about one
+  game, downcast with `lur_modes/src/active.rs`. Screenshot mode is the small example and `shooter/` the full one, which also shows how
   `Game::park_activity` keeps an activity aside while another borrows the
   slot.
 - **More than one person at the screen** (`--seats N`, 1 to 4): seat 0 is
@@ -412,12 +422,20 @@ gives as their `Lighting`.
 - **An announcement or effect:** a recipe in `library/juice/` and a line in
   a director (`docs/JUICE.md`, "Adding to it").
 - **A weapon:** JSON in `library/weapons/`; its shape in the hand is a
-  function in `combat/viewmodel.rs` and a name in `SHAPES`.
+  `build` function in `combat/real/` and a row in `combat/real::REAL` (its
+  name in `NAMES` too).
 - **A light indoors:** a `lamp` event in the world's chronicle.
-- **A different set of shooter rules** (one life, no respawn): a second
-  `Activity` beside `shooter/` over the same `combat` layer. The camera is not
-  an activity: its film, tasks and scrapbook outlive putting it away, so
-  `Game` keeps it (`Game::camera`, `camera_actions`).
+- **A different set of shooter rules** (one life, no respawn): a type with
+  the `Rules` trait (`shooter/rules.rs`) in a file of its own beside
+  `shooter/teams.rs`, `ctf.rs` and `zombies.rs`. `Shooter` is the one
+  `Activity`: an `Arena` that runs the fighters, bots, guns, pads, seats and
+  HUD, and the rules it calls wherever the games differ (scoring, respawns,
+  what ends the round, bot orders, what is drawn and told). Every hook has
+  the deathmatch's answer as its default. `rules::for_def` picks the rules
+  from the map's shooter block; rules that need more than that are handed
+  over by a constructor, as `Shooter::zombies` does.
+- The camera is not an activity: its film, tasks and scrapbook outlive
+  putting it away, so `Game` keeps it (`Game::camera`, `camera_actions`).
 - **A photo task need:** a `camera::tasks::Need` variant with its `line`,
   how it is checked (`check` for the whole photo, `holds_for` for the
   subject) and where `make` may offer it. If it needs something the photo
@@ -433,7 +451,7 @@ gives as their `Lighting`.
   the map's rules, the game's and the launch screen's choices are put
   together (`GameDef::shooter_rules`, `race_rules`); `Game` starts the
   activity from the result without knowing which game it is. A new kind of
-  game is a `launch::Mode` variant, an `Activity`, an `ActiveMode` variant, and
+  game is a `launch::Mode` variant, an `Activity` with a `start` beside it, and
   its arm in `games.rs`.
 - **Content that more than one layer reads** (a race's items, a vehicle's
   groups): its definition goes in `defs/` in `lur_world`, and the code that

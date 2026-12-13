@@ -3,6 +3,7 @@
 //! game state and no game's own rules.
 
 pub mod alloc;
+pub mod knob;
 pub mod noise;
 pub mod pacing;
 pub mod sunpath;

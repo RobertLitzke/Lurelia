@@ -34,6 +34,9 @@ pub struct Graph {
     /// The middle of every water crossing laid so far, so the next street
     /// to reach the river crosses it only if no bridge is near.
     pub bridges: Vec<Vec2>,
+    /// Plan 2: the one bearing, spacing and origin every grid district of
+    /// the town shares, set by the first grid laid.
+    pub grid_frame: Option<super::grow::Frame>,
     grid: HashMap<(i32, i32), Vec<u32>>,
 }
 
@@ -57,10 +60,40 @@ impl Graph {
         (self.nodes[s.a as usize], self.nodes[s.b as usize])
     }
 
-    fn index(&mut self, k: usize) {
+    /// Put segment k in the buckets its box touches. Old entries may stay;
+    /// `near` checks what it finds.
+    pub fn index(&mut self, k: usize) {
         let (a, b) = self.ends_of(k);
         for c in Self::cells(a.min(b), a.max(b)) {
-            self.grid.entry(c).or_default().push(k as u32);
+            let l = self.grid.entry(c).or_default();
+            if !l.contains(&(k as u32)) {
+                l.push(k as u32);
+            }
+        }
+    }
+
+    /// The live segments that end at node n, found through the index.
+    pub fn segs_at(&self, n: u32) -> Vec<usize> {
+        let p = self.nodes[n as usize];
+        let mut out: Vec<usize> = Vec::new();
+        if let Some(l) = self.grid.get(&(key(p.x), key(p.y))) {
+            for &k in l {
+                let s = self.segs[k as usize];
+                if s.alive && (s.a == n || s.b == n) && !out.contains(&(k as usize)) {
+                    out.push(k as usize);
+                }
+            }
+        }
+        out.sort_unstable();
+        out
+    }
+
+    /// Move node n, keeping the index right for the segments that end there.
+    pub fn move_node(&mut self, n: u32, p: Vec2) {
+        let ks = self.segs_at(n);
+        self.nodes[n as usize] = p;
+        for k in ks {
+            self.index(k);
         }
     }
 
@@ -373,8 +406,10 @@ impl Graph {
 
     /// Where a road of rank `to` meets one of rank `from`, the `from` road
     /// becomes `to` back to its first junction: a high street ends at a
-    /// crossing, not partway along a road in the open.
-    pub fn hand_over(&mut self, from: u8, to: u8) {
+    /// crossing, not partway along a road in the open. With `inner` set, a
+    /// stretch that runs from one junction to another stays `from`: it is
+    /// inside the town even with no street off it.
+    pub fn hand_over(&mut self, from: u8, to: u8, inner: bool) {
         let adj = self.adjacency();
         let deg = self.degrees();
         for n in 0..self.nodes.len() {
@@ -387,8 +422,9 @@ impl Graph {
                     continue;
                 }
                 let (mut at, mut via) = (n, k0);
+                let mut run = Vec::new();
                 for _ in 0..400 {
-                    self.segs[via].rank = to;
+                    run.push(via);
                     let s = self.segs[via];
                     at = if s.a as usize == at { s.b as usize } else { s.a as usize };
                     if deg[at] != 2 {
@@ -398,6 +434,12 @@ impl Graph {
                         Some(k) => via = k,
                         None => break,
                     }
+                }
+                if inner && deg[n] >= 3 && deg[at] >= 3 {
+                    continue;
+                }
+                for k in run {
+                    self.segs[k].rank = to;
                 }
             }
         }

@@ -9,6 +9,7 @@
 //! world's edge reads that edge. In a single world the one tile lies at the
 //! origin and every answer is the world's own.
 
+use crate::world::fields::Water;
 use crate::library::Library;
 use crate::world::fields::{Fields, World as Land};
 use glam::{Vec2, Vec3};
@@ -146,7 +147,7 @@ impl<'a> Here<'a> {
 
     /// River or lake water by the field (`Fields::water`).
     pub fn water(&self, x: f32, z: f32) -> bool {
-        self.f().water[self.idx(x, z)] == 1
+        self.f().water[self.idx(x, z)] == Water::Open
     }
 
     pub fn river_dist(&self, x: f32, z: f32) -> f32 {
@@ -175,6 +176,11 @@ impl<'a> Here<'a> {
     pub fn sea_at(&self, x: f32, z: f32) -> f32 {
         let (x, z) = self.local(x, z);
         self.f().sea_at(x, z)
+    }
+
+    pub fn sea_low(&self, x: f32, z: f32) -> f32 {
+        let (x, z) = self.local(x, z);
+        self.f().sea_low(x, z)
     }
 
     pub fn current(&self, x: f32, z: f32) -> Vec2 {

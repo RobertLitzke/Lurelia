@@ -276,7 +276,7 @@ fn coarse(cells: &[u8]) -> Mesh {
         }
     }
     let mut mesh = Mesh::default();
-    crate::mesh::mesh_model_t(&g.v, &[], &mut mesh);
+    crate::mesh::mesh(&g.v, &crate::mesh::MeshOpts::model(&[]), &mut mesh);
     for q in mesh.quads.iter_mut() {
         let [px, py, pz] = crate::mesh::quad::pos(q);
         let d = crate::mesh::quad::dir(q);
@@ -424,13 +424,13 @@ impl Grid {
     pub(crate) fn build_bevelled(self, voxel: f32, half_w: f32, height: f32, steps: &[u8], facets: &[u8]) -> Model {
         let ids = |s: &[u8]| -> Vec<u8> { s.iter().map(|&c| PALETTE_BASE as u8 + c).collect() };
         let mut mesh = Mesh::default();
-        crate::world::matlib::with_model_bevel(&ids(steps), &ids(facets), || crate::mesh::mesh_model_bevel(&self.v, &self.threads, &mut mesh));
+        crate::world::matlib::with_model_bevel(&ids(steps), &ids(facets), || crate::mesh::mesh(&self.v, &crate::mesh::MeshOpts::model_bevel(&self.threads), &mut mesh));
         self.model(mesh, voxel, half_w, height)
     }
 
     pub(crate) fn build(self, voxel: f32, half_w: f32, height: f32) -> Model {
         let mut mesh = Mesh::default();
-        crate::mesh::mesh_model_t(&self.v, &self.threads, &mut mesh);
+        crate::mesh::mesh(&self.v, &crate::mesh::MeshOpts::model(&self.threads), &mut mesh);
         self.model(mesh, voxel, half_w, height)
     }
 

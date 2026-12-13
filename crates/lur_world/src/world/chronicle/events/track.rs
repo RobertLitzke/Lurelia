@@ -11,30 +11,26 @@ use serde::Deserialize;
 pub struct Track {
     path: Vec<Pos>,
     width: f32,
-    mat: String,
-    #[serde(default = "one")]
+    mat: crate::library::MatName,
+    #[serde(default = "crate::defaults::one")]
     scale: f32,
     #[serde(default)]
     poi: Option<String>,
 }
 
-fn one() -> f32 {
-    1.0
-}
-
 impl Process for Track {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let Track { path, width, mat, scale, poi } = self;
-        let pts: Vec<Vec2> = path.iter().map(|p| cx.pos(p)).collect();
+        let pts: Vec<Vec2> = cx.points(&path)?;
         let line = spline(&pts, true, 1.0);
-        let m = cx.mat(mat);
+        let m = cx.mat(mat)?;
         let base = smoothed_ground(&cx.f, &line, 30.0, true);
         let (off, bank, built) = track_features(&line, *scale);
         grade_strip(cx, &line, &base, &off, &bank, &Strip { width: *width, mat: m, shoulder: m, margin: 4.0, steps: 0.0 });
         if let Some(name) = poi {
             cx.pois.push(Poi { name: name.clone(), pos: line[0], cause: cx.cause });
         }
-        format!("track {} m loop: {built}", line.len())
+        Ok(format!("track {} m loop: {built}", line.len()))
     }
 }
 

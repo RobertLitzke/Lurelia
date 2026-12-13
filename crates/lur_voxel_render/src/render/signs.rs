@@ -6,7 +6,7 @@
 //! pressed into, lit as that ground is lit. Its groups are laid out like the
 //! particles' (scene, shadow, its own), so it rebinds only group 2.
 
-use super::{PipeDesc, HDR};
+use super::PipeDesc;
 use crate::creatures::sign::{Bed, Kind, Marks};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
@@ -101,7 +101,7 @@ impl Signs {
                 buffers: &[],
                 vs: "vs_sign",
                 fs: Some("fs_sign"),
-                color: Some((HDR, Some(multiply))),
+                color: Some((lur_render::gpu::scene_format(), Some(multiply))),
                 topology: wgpu::PrimitiveTopology::TriangleList,
                 cull: None,
                 depth: Some((false, wgpu::CompareFunction::GreaterEqual, wgpu::DepthBiasState::default())),

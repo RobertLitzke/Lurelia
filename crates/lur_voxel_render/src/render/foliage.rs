@@ -3,7 +3,7 @@
 //! the main pass after the terrain, with depth writes and alpha to coverage
 //! under MSAA, so no sorting is needed. Sprites cast no shadows.
 
-use super::{sprite_tex, DEPTH, HDR};
+use super::{sprite_tex, DEPTH};
 
 /// Distances (m) over which leaf clusters, grass and fill tufts (the extra
 /// grass near the camera) shrink away in foliage.wgsl.
@@ -129,7 +129,10 @@ impl Foliage {
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
-        for (m, level) in sprite_tex::build().iter().enumerate() {
+        let t = std::time::Instant::now();
+        let mips = sprite_tex::take_or_build();
+        let painted = t.elapsed().as_secs_f32() * 1000.0;
+        for (m, level) in mips.iter().enumerate() {
             let s = (sprite_tex::SIZE >> m) as u32;
             for (l, data) in level.iter().enumerate() {
                 queue.write_texture(
@@ -152,6 +155,9 @@ impl Foliage {
                     },
                 );
             }
+        }
+        if lur_base::knob::VOXEL_TIMING.is_set() {
+            eprintln!("sprite textures painted or waited for in {painted:.0} ms, handed over in {:.0} ms", t.elapsed().as_secs_f32() * 1000.0 - painted);
         }
         let view = tex.create_view(&wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::D2Array),
@@ -212,6 +218,8 @@ impl Foliage {
         });
         let module = super::shader(device, "foliage", super::shaders::foliage());
         let a2c = msaa > 1;
+        let t_pipes = std::time::Instant::now();
+        let pipe_cache = lur_render::gpu::pipeline_cache(device);
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("sprites"),
             layout: Some(&layout),
@@ -243,13 +251,13 @@ impl Foliage {
                 entry_point: Some(if a2c { "fs_sprite" } else { "fs_sprite_cut" }),
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState {
-                    format: HDR,
+                    format: lur_render::gpu::scene_format(),
                     blend: None,
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
             }),
             multiview: None,
-            cache: None,
+            cache: pipe_cache.as_ref(),
         });
         // Motes: additive points of light, tested against depth but not written.
         let add = wgpu::BlendComponent {
@@ -293,16 +301,17 @@ impl Foliage {
                 entry_point: Some("fs_mote"),
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState {
-                    format: HDR,
+                    format: lur_render::gpu::scene_format(),
                     blend: Some(wgpu::BlendState { color: add, alpha: keep }),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
             }),
             multiview: None,
-            cache: None,
+            cache: pipe_cache.as_ref(),
         });
-        let on = std::env::var("VOXEL_FOLIAGE").map(|v| v != "0").unwrap_or(true);
-        let ranges = std::env::var("VOXEL_SPRITE_RANGES").map(|v| v != "0").unwrap_or(true);
+        lur_render::gpu::pipelines_since(t_pipes);
+        let on = !lur_base::knob::VOXEL_FOLIAGE.off();
+        let ranges = !lur_base::knob::VOXEL_SPRITE_RANGES.off();
         Self {
             pipeline,
             motes,

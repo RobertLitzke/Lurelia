@@ -34,6 +34,7 @@ pub mod nav;
 pub mod person;
 pub mod senses;
 pub mod steer;
+pub mod switch;
 pub mod team;
 pub mod team_v0;
 pub mod zombie;
@@ -237,9 +238,6 @@ pub enum Role {
     Retrieve,
     /// Walk onto its own flag where it was dropped.
     Return,
-    /// Hold high ground over the middle with a long gun and shoot whoever
-    /// crosses it, without going down to them.
-    Overwatch,
 }
 
 impl Role {
@@ -251,7 +249,6 @@ impl Role {
             Role::Defend => "defend",
             Role::Retrieve => "retrieve",
             Role::Return => "return",
-            Role::Overwatch => "overwatch",
         }
     }
 }
@@ -281,15 +278,6 @@ pub struct Order {
     /// The fighter that matters most to the job, when it can see them: the
     /// enemy carrier, for a bot sent to get its own flag back.
     pub mark: Option<usize>,
-    /// The range to pick a gun for while nobody is in sight, metres: an
-    /// overwatch wants the long one out before anybody shows.
-    pub reach: Option<f32>,
-    /// Changes to how a role is played that are under test, one bit each
-    /// (`TWEAKS`). The team brain never sets them; the shooter stamps a
-    /// side's set on every order it hands out (`Shooter::tweak`), so the
-    /// CTF bench can play one side's roles against the same roles without
-    /// the change, with the jobs dealt the same way.
-    pub tweaks: u32,
 }
 
 impl Order {
@@ -300,67 +288,8 @@ impl Order {
             urgency,
             via: None,
             mark: None,
-            reach: None,
-            tweaks: 0,
         }
     }
-
-    /// Whether the role change `name` (one of `TWEAKS`) is on for this job.
-    pub fn has(&self, name: &str) -> bool {
-        tweak_bit(name).is_some_and(|b| self.tweaks & b != 0)
-    }
-}
-
-/// The role changes the CTF bench can switch on for one side
-/// (docs/BOTS.md "What the bench found"): four tries at each role, and three ways a team
-/// brain sets its side's stance (`team::TeamBrain::tweaks`).
-pub const TWEAKS: [&str; 28] = [
-    "stance",
-    "reset",
-    "group",
-    "lane",
-    "attack1",
-    "attack2",
-    "attack3",
-    "attack4",
-    "carry1",
-    "carry2",
-    "carry3",
-    "carry4",
-    "escort1",
-    "escort2",
-    "escort3",
-    "escort4",
-    "defend1",
-    "defend2",
-    "defend3",
-    "defend4",
-    "retrieve1",
-    "retrieve2",
-    "retrieve3",
-    "retrieve4",
-    "return1",
-    "return2",
-    "return3",
-    "return4",
-];
-
-pub fn tweak_bit(name: &str) -> Option<u32> {
-    TWEAKS.iter().position(|t| *t == name).map(|i| 1 << i)
-}
-
-/// The bits for a comma-separated list of `TWEAKS` names, and any names
-/// that are not one.
-pub fn tweak_mask(list: &str) -> (u32, Vec<String>) {
-    let mut mask = 0;
-    let mut bad = Vec::new();
-    for n in list.split(',').map(str::trim).filter(|n| !n.is_empty()) {
-        match tweak_bit(n) {
-            Some(b) => mask |= b,
-            None => bad.push(n.to_string()),
-        }
-    }
-    (mask, bad)
 }
 
 /// One fighter a bot remembers, as it would tell a teammate: who, where,
@@ -380,82 +309,62 @@ impl Me<'_> {
     }
 }
 
-/// A decision layer. One per kind of game.
-pub trait Brain: Send {
+/// What a brain has been doing, for the headless report and the benches:
+/// counts nothing in the game reads, which are the only way to tell from
+/// outside a bot that has chosen badly from one that has not seen anybody.
+#[derive(Default, Clone, Debug)]
+pub struct BrainReport {
     /// Who it is fighting, how far off it thinks they are, and how many
-    /// fighters it remembers and can see. For the headless report, which is
-    /// the only way to tell a bot that has chosen badly from one that has
-    /// not seen anybody.
-    fn aiming_at(&self) -> (Option<usize>, f32, usize, usize) {
-        (None, 0.0, 0, 0)
-    }
-
+    /// fighters it remembers and can see.
+    pub foe: Option<usize>,
+    pub range: f32,
+    pub known: usize,
+    pub seen: usize,
     /// Routes asked for, routes the graph could not answer, and goals
-    /// actually arrived at. The three numbers that say whether a bot is
-    /// roaming or only intending to.
-    fn wandering(&self) -> (u32, u32, u32) {
-        (0, 0, 0)
-    }
-
+    /// actually arrived at: whether a bot is roaming or only intending to.
+    pub asked: u32,
+    pub failed: u32,
+    pub arrived: u32,
     /// Times it set off toward a noise rather than toward somewhere it had
     /// merely not been lately. Zero says hearing never fired, which is a
     /// different thing from hearing not helping.
-    fn heards(&self) -> u32 {
-        0
-    }
-
-    /// Times it has had to shove itself out of something it was wedged in,
-    /// for the report: a number that should stay small and did not.
-    fn jams(&self) -> u32 {
-        0
-    }
-
+    pub heards: u32,
+    /// Times it had to shove itself out of something it was wedged in.
+    pub jams: u32,
     /// Times it stepped or dodged off the line of a shell it saw coming.
-    fn evades(&self) -> u32 {
-        0
-    }
-
+    pub evades: u32,
+    /// Dodges taken. A dodge is four body steps and is over before anything
+    /// that samples the match could catch it.
+    pub dodges: u32,
+    /// Decisions made and sight checks run.
+    pub decides: u32,
+    pub looks: u32,
+    /// Rounds fired on the left button and on the right: whether bots use
+    /// the second fire mode at all.
+    pub left: u32,
+    pub right: u32,
+    /// Rounds banked off a wall at somebody it could not see
+    /// (`duel::find_bank`).
+    pub banks: u32,
+    /// What its appetite for the floor came to.
+    pub scout: Scouting,
+    /// Decisions spent on a job its side gave it.
+    pub errands: u32,
     /// One line on what it is walking toward and why, for diagnostics.
-    fn note(&self) -> String {
-        String::new()
-    }
+    pub note: String,
+}
 
-    /// Dodges taken, for the report. A dodge is four body steps and is over
-    /// before anything that samples the match could catch it, so whether a
-    /// bot dodges at all is otherwise unanswerable from outside.
-    fn dodges(&self) -> u32 {
-        0
-    }
+/// A decision layer. One per kind of game.
+pub trait Brain: Send {
+    /// Fill in what it has been doing, for the headless report and the
+    /// benches. A brain that keeps none of it leaves `out` alone.
+    fn report(&self, _out: &mut BrainReport) {}
 
-    /// Decisions made and sight checks run, for the report.
-    fn worked(&self) -> (u32, u32) {
-        (0, 0)
-    }
-
-    /// Rounds it has fired on the left button and on the right. For the report,
-    /// because "do bots use the second fire mode at all" is otherwise a
-    /// question nothing can answer from outside.
-    fn triggers(&self) -> (u32, u32) {
-        (0, 0)
-    }
-
-    /// Rounds it has banked off a wall at somebody it could not see
-    /// (`duel::find_bank`), for the report: whether a bot ever shoots round
-    /// a corner is otherwise invisible from outside.
-    fn banks(&self) -> u32 {
-        0
-    }
-
-    /// What its appetite for the floor came to, for the report: the one way
-    /// to tell a bot that does not want a pad from one that wants it and
-    /// cannot get to it.
-    fn scouting(&self) -> Scouting {
-        Scouting::default()
-    }
-
-    /// Decisions it has spent on a job its side gave it, for the report.
-    fn errands(&self) -> u32 {
-        0
+    /// The same, as a value.
+    fn reported(&self) -> BrainReport {
+        let mut r = BrainReport::default();
+        self.report(&mut r);
+        r
     }
 
     /// Everybody it remembers, for the team brain to pool.
@@ -501,6 +410,14 @@ pub struct Score {
     /// the awards at the end of a match.
     pub best_run: u32,
     pub heads: u32,
+    /// The relic (shooter/relic.rs): points earned holding it, which win a
+    /// match played under that mutator.
+    pub relic: u32,
+    /// Seconds spent holding the relic.
+    pub relic_s: f32,
+    /// Damage taken from other fighters: the other side of `dealt`, for the
+    /// final board.
+    pub taken: f32,
 }
 
 /// The rules' half of a fighter: what the match knows about a body, whoever
@@ -550,6 +467,11 @@ pub struct Fighter {
     /// (`shooter::pickup`). Both are lost on dying.
     pub amp: f32,
     pub haste: f32,
+    /// How big the body is, against its own size: 1 unless a mutator grows
+    /// it (the juggernaut, `shooter::juggernaut`). What it scales is what
+    /// can be hit and what is drawn; the body that moves and collides keeps
+    /// its own size, so a grown fighter fits every door it fitted before.
+    pub size: f32,
 }
 
 /// What the damage amp multiplies every blow by.
@@ -584,6 +506,7 @@ impl Fighter {
             team: None,
             amp: 0.0,
             haste: 0.0,
+            size: 1.0,
         }
     }
 
@@ -732,7 +655,7 @@ pub struct Bot {
     /// `Player::update` on the same input struct a human fills in, and that
     /// is the whole guarantee that it cannot do what a player could not.
     pub figure: Figure,
-    /// Which of the avatar's builds it is drawn as (`avatar::BUILDS`),
+    /// Which of the avatar's builds it is drawn as (`avatar::builds`),
     /// picked from its seed and kept for the match.
     pub build: usize,
     /// Times it has found its own box inside solid voxels, and the last
@@ -859,23 +782,5 @@ mod tests {
         assert!(!f.alive() && f.score.deaths == 1);
         f.revive(true);
         assert!(f.alive() && f.health == 100.0 && f.armour == 50.0);
-    }
-}
-
-#[cfg(test)]
-mod tweak_tests {
-    use super::*;
-
-    #[test]
-    fn a_side_s_role_changes_reach_its_orders_by_name() {
-        let (mask, bad) = tweak_mask("attack1, carry2,nonsense");
-        assert_eq!(bad, vec!["nonsense".to_string()]);
-        let o = Order {
-            tweaks: mask,
-            ..Order::new(Role::Attack, Goal::Point(glam::Vec3::ZERO), 0.7)
-        };
-        assert!(o.has("attack1") && o.has("carry2"));
-        assert!(!o.has("attack2") && !o.has("nonsense"));
-        assert!(!Order::new(Role::Carry, Goal::Point(glam::Vec3::ZERO), 1.0).has("carry2"));
     }
 }

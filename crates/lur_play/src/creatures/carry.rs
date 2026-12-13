@@ -30,7 +30,7 @@ pub const CATCH_M: f32 = 1.0;
 /// The catch distance in use. `VG_CATCH_M=12` lets a hunter take prey across
 /// the clearing and prints each kill, for testing without waiting on one.
 pub fn catch_m() -> f32 {
-    std::env::var("VG_CATCH_M").ok().and_then(|v| v.parse().ok()).unwrap_or(CATCH_M)
+    lur_base::knob::VG_CATCH_M.or(CATCH_M)
 }
 /// How long a walker carries a kill before it puts it down to eat.
 pub const CARRY_S: f32 = 12.0;
@@ -106,7 +106,7 @@ pub fn take(world: &mut hecs::World, species: &[Species], models: &[Model], kill
             age.bones_at = f32::MAX;
             age.until = now + super::age::CARCASS_S;
         }
-        if std::env::var_os("VG_CATCH_M").is_some() {
+        if lur_base::knob::VG_CATCH_M.is_set() {
             let who = world.get::<&Creature>(victim).map(|c| species[c.species].name.clone()).unwrap_or_default();
             let by = world.get::<&Creature>(hunter).map(|c| species[c.species].name.clone()).unwrap_or_default();
             eprintln!("VG_CATCH: {by} took a {who}");

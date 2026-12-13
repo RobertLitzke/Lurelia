@@ -95,7 +95,7 @@ pub struct Args {
     pub rivals: Option<u32>,
     /// A kart race's kart for the player, by library name (launch.rs `KARTS`).
     pub kart: Option<String>,
-    /// A kart race's driver for the player, by build (launch.rs `DRIVERS`).
+    /// A kart race's driver for the player, by build (launch.rs `drivers`).
     pub driver: Option<String>,
     /// Start with the juice layer off (juice/).
     pub no_juice: bool,
@@ -194,15 +194,161 @@ pub struct Args {
     pub mode: Option<String>,
     /// `--kit <name>`: the weapon kit for a match, and the guns `--gun-sheet` shows.
     pub kit: Option<String>,
+    /// `--mutators a,b`: play the match with these (`library/mutators/`),
+    /// and `--minutes n`: a relic match's length.
+    pub mutators: Vec<String>,
+    pub minutes: Option<u32>,
     /// `--cup <name>`: play the first round of this arena cup or rotation
     /// (`library/cups/`), with `--world` its first map.
     pub cup: Option<String>,
+    /// `--mission <id>`: race a kart challenge (library/missions/kart.json)
+    /// on `--world`, its course; `adventure` races a new run's first race.
+    pub mission: Option<String>,
     /// `--sheet-guns a,b`: only these weapons on the gun sheet.
     pub sheet_guns: Vec<String>,
     /// What the launch screen chose: the mode and its options (src/launch.rs).
     /// None on the command line and in the headless tools, where the world's
     /// own defaults stand (`launch::Chosen::for_world`).
     pub launch: Option<crate::launch::Chosen>,
+    /// The headless run's dev hooks (src/tools/headless.rs).
+    pub hooks: Hooks,
+}
+
+/// Flags that steer one part of a headless run: the EDIT page, the animal
+/// view, the camera, saves and the ride demo. Each was an environment
+/// switch until 2026-12-12.
+#[derive(Clone, Debug)]
+pub struct Hooks {
+    /// `--edit-pose NAME`: the pose the EDIT page opens in (editor/pose.rs).
+    pub edit_pose: Option<String>,
+    /// `--edit-roll N`: the Nth roll of the subject instead of the first,
+    /// as ROLL does.
+    pub edit_roll: Option<u32>,
+    /// `--edit-orbit DEG[,PITCH[,DIST]]`: turn the studio camera, and scale
+    /// its distance.
+    pub edit_orbit: Option<Vec<f32>>,
+    /// `--edit-secs S`: game seconds the page runs before the shot.
+    pub edit_secs: f32,
+    /// `--edit-repose NAME`: switch pose once the subject is standing, the
+    /// path a click on the POSE row takes.
+    pub edit_repose: Option<String>,
+    /// `--edit-paint SECTION,INDEX,R,G,B`: paint one of the entry's colours
+    /// (0..255), as the picker does.
+    pub edit_paint: Option<Vec<f32>>,
+    /// `--edit-step KNOB,DIR[,TIMES]`: step one of the entry's fields.
+    pub edit_step: Option<Vec<i32>>,
+    /// `--clock-run`: with `--hour`, let the clock run from there.
+    pub clock_run: bool,
+    /// `--map-view X,Z,ZOOM`: the overhead map's view, in atlas metres.
+    pub map_view: Option<[f32; 3]>,
+    /// `--eco-view X,Z,ZOOM` and `--eco-cursor SX,SY`: the animal map's view
+    /// and a mouse over it, for the hover box.
+    pub eco_view: Option<[f32; 3]>,
+    pub eco_cursor: Option<[f32; 2]>,
+    /// `--eco-walk S`: from S seconds in, walk at the pinned animal;
+    /// `--eco-run` runs.
+    pub eco_walk: Option<f32>,
+    pub eco_run: bool,
+    /// `--eco-freeze S`: freeze the animals S seconds in.
+    pub eco_freeze: Option<f32>,
+    /// `--away X,Z,FROM,TO`: the camera at (X, Z), facing away, between
+    /// FROM and TO seconds, and back after.
+    pub away: Option<[f32; 4]>,
+    /// `--load-herds`, `--save-herds`, `--save-game`: read the herds from
+    /// the --save folder at the start, write them at the end, or save the
+    /// whole game at the end.
+    pub load_herds: bool,
+    pub save_herds: bool,
+    pub save_game: bool,
+    /// `--load-game`: read the --save folder at the start, as a window does.
+    pub load_game: bool,
+    /// `--kart-orbit S`: the finish camera S seconds round the car.
+    pub kart_orbit: Option<f32>,
+    /// `--kart-look DEG,DIST,UP[,AIM]`: a fixed camera on the car.
+    pub kart_look: Option<Vec<f32>>,
+    /// `--ride-realtime`: hold each ride tick to 1/60 s, streaming in the
+    /// spare time.
+    pub ride_realtime: bool,
+    /// `--ride-jolts M`: print every jolt over M m/s per tick.
+    pub ride_jolts: Option<f32>,
+    /// `--race-linger`: run on to --ride-secs after everyone is home.
+    pub race_linger: bool,
+    /// `--mirror`: a race drawn mirrored, as the MIRROR option has it.
+    pub mirror: bool,
+    /// `--race-cup`: with `--cup` a kart cup, race on through every course
+    /// after the first, loading each in turn, and print the final table.
+    pub race_cup: bool,
+    /// `--board-at S`: hold a race's results board S seconds into its
+    /// reveal (with `--race-linger`), and `--board-page 1` its second page.
+    pub board_at: Option<f32>,
+    pub board_page: u8,
+    /// `--kart-flat A,B`: the autopilot holds full throttle and no brake
+    /// from A to B metres round the lap, as a player flat out over a jump.
+    pub kart_flat: Option<(f32, f32)>,
+    /// `--race-until WHAT`: stop the race for a shot when WHAT happens
+    /// (`Race::stop_for`: card, danger, out, me-out, final-two, bounty), or
+    /// `air:S` once seat 0 has been S seconds in the air.
+    pub race_until: Option<String>,
+    /// `--frame-trace`: print every rendered frame's time and the sky.
+    pub frame_trace: bool,
+    /// `--sky-at LAP,S`: stop a race S seconds after its sky began to
+    /// change for lap LAP (a cup's plan), for a shot of it.
+    pub sky_at: Option<(u32, f32)>,
+    /// `--kill-me S`: in a match, the player is killed S seconds in by the
+    /// bot most nearly facing them, for the kill camera's shots.
+    pub kill_me: Option<f32>,
+    /// `--end-match S`: the match ends S seconds in, as a clock would end
+    /// it, for the final board's shots.
+    pub end_match: Option<f32>,
+    /// `--tab S`: Tab pressed S seconds in: the stats sheet, or the final
+    /// board's second page.
+    pub tab: Option<f32>,
+    /// `--watch N`: in a match, the camera over bot N's shoulder (1 the
+    /// first bot), to see what it carries.
+    pub watch: Option<u32>,
+}
+
+impl Default for Hooks {
+    fn default() -> Self {
+        Hooks {
+            edit_pose: None,
+            edit_roll: None,
+            edit_orbit: None,
+            edit_secs: 4.0,
+            edit_repose: None,
+            edit_paint: None,
+            edit_step: None,
+            clock_run: false,
+            map_view: None,
+            eco_view: None,
+            eco_cursor: None,
+            eco_walk: None,
+            eco_run: false,
+            eco_freeze: None,
+            away: None,
+            load_herds: false,
+            save_herds: false,
+            save_game: false,
+            load_game: false,
+            kart_orbit: None,
+            kart_look: None,
+            ride_realtime: false,
+            ride_jolts: None,
+            race_linger: false,
+            mirror: false,
+            race_cup: false,
+            board_at: None,
+            board_page: 0,
+            kart_flat: None,
+            race_until: None,
+            frame_trace: false,
+            sky_at: None,
+            kill_me: None,
+            end_match: None,
+            tab: None,
+            watch: None,
+        }
+    }
 }
 
 const HELP: &str = "\
@@ -255,7 +401,10 @@ Headless (no window):
   --show-menu NAME      (headless) draw a menu screen: title, settings, launch, scoreboard,
                         cup-table, cup-final
                         and loading; play, explore, explore-bare (before its pictures), world-page, arena, arena-page, kart, cups, cup-class, race-courses,
-                        race-drivers, race-karts, race, trial-courses and trial for the cards
+                        race-drivers, race-karts, race, trial-courses and trial for the cards,
+                        missions, missions-kart, -start, -map, -pit, -reward, -garage,
+                        -dealer, -roadside, -over, -past, -past-run, -ladder and -arena for
+                        MISSIONS (-map-tip and -past-run-tip hover a map node)
                         over the title pictures (no world is loaded), pause over the world
                         (--show-menu look, look-light, look-ramp, look-tint, look-map,
                         look-grade and look-pick draw the LOOK page and its colour
@@ -284,11 +433,28 @@ Headless (no window):
                         menu card shows, and exit
   --eco-map LAYER       (headless) draw the ecology map (backquote, then P) in the shot; LAYER is creatures,
                         a survey channel (water, cover, ...) or a plant site field (wet, shade, ...)
-  --world-map           (headless) draw the overhead map (;) in the shot; VG_MAP_VIEW=x,z,zoom sets its view
+  --world-map           (headless) draw the overhead map (;) in the shot; --map-view X,Z,ZOOM sets its view
   --eco-pin NAME        (headless) pin the nearest walker whose species has NAME in it
-                        (or nearest) for the inspector; VG_ECO_WALK=S walks at it from
-                        S seconds in, VG_ECO_RUN=1 at a run; VG_ECO_FREEZE=S freezes
+                        (or nearest) for the inspector; --eco-walk S walks at it from
+                        S seconds in, --eco-run at a run; --eco-freeze S freezes
                         the animals S seconds in
+  --eco-view X,Z,ZOOM   (headless) the --eco-map view; --eco-cursor SX,SY a mouse over it
+  --away X,Z,FROM,TO    (headless) the camera at (X, Z), facing away, from FROM to TO seconds
+  --clock-run           (headless) with --hour, let the clock run on from there
+  --load-herds          (headless) read the herds from the --save folder at the start;
+                        --save-herds writes them at the end; --save-game saves everything
+                        at the end and --load-game reads it all at the start
+  --edit-pose NAME      (headless, --edit) also --edit-roll N, --edit-orbit DEG[,PITCH[,DIST]],
+                        --edit-secs S, --edit-repose NAME, --edit-paint SECTION,INDEX,R,G,B
+                        and --edit-step KNOB,DIR[,TIMES]: see docs/EDITOR.md
+  --kart-look DEG,DIST,UP[,AIM]  (headless ride) a fixed camera on the car; --kart-orbit S
+                        circles it; --race-linger runs on after the finish
+  --kill-me S           (headless match) a bot kills the player S seconds in, for the kill
+                        camera; --end-match S ends the match then, for the final board;
+                        --tab S presses Tab then (the stats sheet, the board's second page);
+                        --watch N puts the camera over bot N's shoulder
+  --ride-realtime       (headless ride) hold each tick to 1/60 s; --ride-jolts M prints
+                        every jolt over M m/s per tick
   --eco-dump FILE       (headless) write every animal as one JSON line each --eco-every
                         seconds (default 10)
   --eco-soak HOURS      (headless) run the herd and pack records alone, nothing drawn,
@@ -302,6 +468,7 @@ Headless (no window):
   --season NAME         hold the year at spring, summer, autumn or winter (default: it turns)
   --gazetteer           build the world and print what its chronicle made, then exit
   --validate            check the library and the world, print problems, then exit
+  --knobs               list the environment switches with what each is for, then exit
   --survey              measure the world survey afresh, write survey.bin, print it, then exit
   --site-report         build the world, print each site field's spread by biome and how well each
                         plant's ground suits it, then exit (docs/PLANTS.md)
@@ -337,6 +504,8 @@ Headless (no window):
   --seats N             people on this machine, 1 to 4: the window is split, a view each;
                         no controls for the guests yet, so a bot drives their karts
   --chase               (headless) chase camera while riding
+  --mission ID          race a kart challenge (library/missions/kart.json) with --world its
+                        course, or `adventure` for a new kart adventure run's first race
   --rivals N, --laps N  a race's rivals (1 to 7) and laps
   --kart NAME           a kart race's kart for the player: kart, kart_heavy or kart_quick
   --driver NAME         a kart race's driver for the player: bot_racer, bot_screen, bot_armour,
@@ -485,9 +654,13 @@ pub fn parse_args() -> Args {
         matching: None,
         mode: None,
         kit: None,
+        mutators: Vec::new(),
+        minutes: None,
         cup: None,
+        mission: None,
         sheet_guns: Vec::new(),
         launch: None,
+        hooks: Hooks::default(),
     };
     let v: Vec<String> = std::env::args().skip(1).collect();
     let mut i = 0;
@@ -542,7 +715,62 @@ pub fn parse_args() -> Args {
             }
             out
         };
+        // From `lo` to `hi` numbers separated by commas.
+        let some = |i: &mut usize, lo: usize, hi: usize| -> Vec<f32> {
+            let s = val(i);
+            let out: Vec<f32> = s.split(',').map(|x| x.trim().parse::<f32>().unwrap_or(f32::NAN)).collect();
+            if out.len() < lo || out.len() > hi || out.iter().any(|x| !x.is_finite()) {
+                bad(&format!("wants {lo} to {hi} numbers separated by commas, not {s}"));
+            }
+            out
+        };
+        let h = &mut a.hooks;
         match v[i].as_str() {
+            "--edit-pose" => h.edit_pose = Some(val(&mut i)),
+            "--edit-roll" => h.edit_roll = Some(count(&mut i)),
+            "--edit-orbit" => h.edit_orbit = Some(some(&mut i, 1, 3)),
+            "--edit-secs" => h.edit_secs = span(&mut i, 0.1, 600.0),
+            "--edit-repose" => h.edit_repose = Some(val(&mut i)),
+            "--edit-paint" => h.edit_paint = Some(list(&mut i, 5)),
+            "--edit-step" => h.edit_step = Some(some(&mut i, 2, 3).into_iter().map(|x| x as i32).collect()),
+            "--clock-run" => h.clock_run = true,
+            "--map-view" => h.map_view = Some(list(&mut i, 3).try_into().unwrap()),
+            "--eco-view" => h.eco_view = Some(list(&mut i, 3).try_into().unwrap()),
+            "--eco-cursor" => h.eco_cursor = Some(list(&mut i, 2).try_into().unwrap()),
+            "--eco-walk" => h.eco_walk = Some(span(&mut i, 0.0, 1e6)),
+            "--eco-run" => h.eco_run = true,
+            "--eco-freeze" => h.eco_freeze = Some(span(&mut i, 0.0, 1e6)),
+            "--away" => h.away = Some(list(&mut i, 4).try_into().unwrap()),
+            "--load-herds" => h.load_herds = true,
+            "--save-herds" => h.save_herds = true,
+            "--save-game" => h.save_game = true,
+            "--load-game" => h.load_game = true,
+            "--kart-orbit" => h.kart_orbit = Some(span(&mut i, 0.1, 600.0)),
+            "--kart-look" => h.kart_look = Some(some(&mut i, 3, 4)),
+            "--ride-realtime" => h.ride_realtime = true,
+            "--ride-jolts" => h.ride_jolts = Some(span(&mut i, 0.0, 1e6)),
+            "--race-linger" => h.race_linger = true,
+            "--mirror" => h.mirror = true,
+            "--race-cup" => h.race_cup = true,
+            "--frame-trace" => h.frame_trace = true,
+            "--sky-at" => {
+                let v = val(&mut i);
+                h.sky_at = v.split_once(',').and_then(|(a, b)| Some((a.trim().parse().ok()?, b.trim().parse().ok()?)));
+                if h.sky_at.is_none() {
+                    eprintln!("--sky-at LAP,SECONDS: not {v}");
+                }
+            }
+            "--board-at" => h.board_at = Some(span(&mut i, 0.0, 1e6)),
+            "--board-page" => h.board_page = span(&mut i, 0.0, 2.0) as u8,
+            "--kart-flat" => {
+                let v = some(&mut i, 2, 2);
+                h.kart_flat = Some((v[0], v[1]));
+            }
+            "--race-until" => h.race_until = Some(val(&mut i).into()),
+            "--kill-me" => h.kill_me = Some(span(&mut i, 0.0, 1e6)),
+            "--end-match" => h.end_match = Some(span(&mut i, 0.0, 1e6)),
+            "--tab" => h.tab = Some(span(&mut i, 0.0, 1e6)),
+            "--watch" => h.watch = Some(count(&mut i)),
             "--headless" => a.headless = true,
             "--size" => {
                 let s = val(&mut i);
@@ -609,6 +837,7 @@ pub fn parse_args() -> Args {
             // rest of its options keep their defaults.
             "--sheet-guns" => a.sheet_guns = val(&mut i).split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
             "--cup" => a.cup = Some(val(&mut i)),
+            "--mission" => a.mission = Some(val(&mut i)),
             "--kit" => {
                 let name = val(&mut i);
                 if crate::weapon_kit::get(&name).is_none() {
@@ -627,6 +856,18 @@ pub fn parse_args() -> Args {
                     }
                 }
             }
+            // The launch screen's MUTATORS, by name, and the relic's clock.
+            "--mutators" => {
+                let names: Vec<String> = val(&mut i).split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+                for n in &names {
+                    if crate::mutators::get(n).is_none() {
+                        eprintln!("--mutators: no mutator called {n} in library/mutators");
+                        std::process::exit(2);
+                    }
+                }
+                a.mutators = names;
+            }
+            "--minutes" => a.minutes = Some(span(&mut i, 1.0, 60.0) as u32),
             "--show-help" => a.show_help = true,
             "--show-worlds" => a.show_worlds = true,
             "--show-menu" => a.show_menu = Some(val(&mut i)),
@@ -652,8 +893,8 @@ pub fn parse_args() -> Args {
             }
             "--driver" => {
                 let v = val(&mut i);
-                if !crate::launch::DRIVERS.iter().any(|(d, _)| *d == v) {
-                    let all: Vec<&str> = crate::launch::DRIVERS.iter().map(|(d, _)| *d).collect();
+                if !crate::launch::drivers().iter().any(|(d, _)| *d == v) {
+                    let all: Vec<&str> = crate::launch::drivers().iter().map(|(d, _)| *d).collect();
                     bad(&format!("no driver {v}: {}", all.join(", ")));
                 }
                 a.driver = Some(v);
@@ -729,6 +970,10 @@ pub fn parse_args() -> Args {
             "--threads" => a.threads = (count(&mut i) as usize).max(1),
             "-h" | "--help" => {
                 print!("{HELP}");
+                std::process::exit(0);
+            }
+            "--knobs" => {
+                print!("{}", lur_base::knob::listing());
                 std::process::exit(0);
             }
             other => {

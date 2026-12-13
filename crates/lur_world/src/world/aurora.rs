@@ -10,6 +10,7 @@
 //! display builds after dark, peaks in a substorm an hour either side of
 //! midnight and slackens toward morning.
 
+use crate::world::noise::smoothstep;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
 
@@ -66,13 +67,7 @@ pub fn activity(hour: f32) -> f32 {
 }
 
 fn forced() -> Option<f32> {
-    static F: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
-    *F.get_or_init(|| std::env::var("VG_AURORA").ok().and_then(|v| v.parse().ok()))
-}
-
-fn smooth(e0: f32, e1: f32, x: f32) -> f32 {
-    let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
+    lur_base::knob::VG_AURORA.parse()
 }
 
 /// The Globals `aurora` vec4 for `hour`: x = brightness now (0 by day and
@@ -95,7 +90,7 @@ pub fn uniform(hour: f32) -> [f32; 4] {
     let seed = SEED.load(Ordering::Relaxed);
     // VG_AURORA=0..1 holds tonight's share, for screenshots.
     let share = forced().unwrap_or_else(|| night_share(n, seed));
-    let dark = smooth(-6.0, -13.0, super::clock::sun_elevation(hour));
+    let dark = smoothstep(-6.0, -13.0, super::clock::sun_elevation(hour));
     let now = share * activity(hour);
     [s * now * dark, (now * now * 1.4).min(1.0), hash(n, seed ^ 0x5bd1) * 97.0, 0.0]
 }

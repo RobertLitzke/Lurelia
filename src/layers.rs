@@ -43,6 +43,7 @@ const LAYERS: &[(&str, &[&str])] = &[
             "main",
             "active",
             "games",
+            "mutators",
             "cli",
             "launch",
             "menu",
@@ -614,7 +615,7 @@ fn every_module_only_uses_layers_below_it() {
             );
         }
     }
-    if !report.is_empty() && std::env::var_os("LAYERS_PRINT").is_some() {
+    if !report.is_empty() && lur_base::knob::LAYERS_PRINT.is_set() {
         for ((from, to), refs) in &broken {
             println!("    (\"{from}\", \"{to}\", {}),", refs.len());
         }
@@ -698,4 +699,51 @@ use crate::thing::T;",
     assert_eq!(layer("lur_apple.rs"), None);
     assert_eq!(layer("sound/mod.rs"), Some("app"));
     assert_eq!(layer("sound/fx.rs"), Some("app"));
+}
+
+/// Environment variables that belong to the system or the toolchain, which
+/// code may read directly. Everything else is one of the game's switches and
+/// is a row in `lur_base::knob`.
+const SYSTEM_VARS: &[&str] = &["APPDATA", "LOCALAPPDATA", "USERPROFILE", "HOME", "PATH", "TEMP", "TMP", "OUT_DIR"];
+const SYSTEM_PREFIXES: &[&str] = &["CARGO_", "RUST_", "RUSTC_", "WGPU_", "RAYON_"];
+
+/// Files whose switches are in the table but are still read directly,
+/// because they were being edited when the rest moved. Empty this list once
+/// they have moved too.
+const KNOB_PENDING: &[&str] = &[];
+
+/// The names read straight from the environment in `src`, as (line, name).
+fn direct_reads(src: &str) -> Vec<(usize, String)> {
+    let mut out = Vec::new();
+    for (n, line) in src.lines().enumerate() {
+        if line.trim_start().starts_with("//") {
+            continue;
+        }
+        for call in ["var(\"", "var_os(\""] {
+            for (at, _) in line.match_indices(call) {
+                let name = line[at + call.len()..].split('"').next().unwrap_or("");
+                out.push((n + 1, name.to_string()));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn every_switch_is_read_through_the_knob_table() {
+    let mut found = Vec::new();
+    for (file, src) in read_source() {
+        if file == "lur_base/knob.rs" || file.ends_with("build.rs") || KNOB_PENDING.iter().any(|p| file.starts_with(p)) {
+            continue;
+        }
+        for (line, name) in direct_reads(&src) {
+            if !SYSTEM_VARS.contains(&name.as_str()) && !SYSTEM_PREFIXES.iter().any(|p| name.starts_with(p)) {
+                found.push(format!("{file}:{line} reads {name}"));
+            }
+        }
+    }
+    assert!(found.is_empty(), "read these through lur_base::knob, with a row in its table:\n  {}", found.join("\n  "));
+
+    let sample = "let a = std::env::var(\"VG_X\").is_ok();\n// std::env::var(\"VG_Y\")\nlet b = env::var_os(\"HOME\");";
+    assert_eq!(direct_reads(sample), vec![(1, "VG_X".to_string()), (3, "HOME".to_string())]);
 }

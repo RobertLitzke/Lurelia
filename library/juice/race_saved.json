@@ -1,0 +1,11 @@
+{
+  "name": "race_saved",
+  "version": 1,
+  "introduced_by": "race_mutators",
+  "notes": "ELIMINATION: the player was warned and got out of last place before the point. Relief: a bright rising chime and a green flash.",
+  "color": [90, 255, 120],
+  "say": {"size": 2.8, "hold_s": 1.5, "priority": 5, "style": "race_gold"},
+  "tint": {"alpha": 0.25, "secs": 0.6},
+  "sound": {"chime": "up", "gain": 0.8},
+  "rumble": 0.3
+}

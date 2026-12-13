@@ -1,0 +1,16 @@
+{
+  "name": "fix_pad",
+  "version": 1,
+  "introduced_by": "fixture",
+  "notes": "Test fixture: a half-height slab, for tests that need a slab material and do not care which.",
+  "smooth": false,
+  "slab": true,
+  "texture": {
+    "pattern": "noise",
+    "base": [90, 235, 120],
+    "alt": [60, 190, 92],
+    "scale": 4,
+    "contrast": 0.8,
+    "calm": {"base": [90, 235, 120], "alt": [60, 190, 92]}
+  }
+}

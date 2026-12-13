@@ -71,7 +71,11 @@ is a variant of deathmatch with rules of its own (`library/games/instagib.json`)
 options are src/launch.rs: the animals, the day and night and each way of
 travelling the world allows, then the match's difficulty, bots and target
 score, and in a team match your side (and for capture the flag the captures
-and time limit in place of a target). A line that could change nothing is
+and time limit in place of a target). MUTATORS opens a checklist of
+`library/mutators/` (low gravity, vampire, the relic and the rest, in
+docs/SHOOTER.md "Mutators"); with THE RELIC ticked the target becomes
+MINUTES. `--mutators relic,vampire` and `--minutes N` pick them from the
+command line, and `--show-menu mutators` shoots the checklist. A line that could change nothing is
 left out: ANIMALS where no biome of the world has any, the clock and the
 weather on a map in space, WEATHER where the climate has one kind of day.
 What you pick is kept per world and per game, so each world comes back as you
@@ -162,6 +166,7 @@ sound device) at 0.16.0 for the same reason: 0.17 and later depend on
 | F4 | Free camera (no-clip; Space and Ctrl for up and down) |
 | F | Take the camera out or put it away (see "The camera") |
 | J | Logbook (the photo tasks) and, a page on, the scrapbook; A and D turn pages |
+| Tab | With the camera out, the next frame shape. In an arena match, the stats sheet on or off; on the final board, every fighter's numbers |
 | R | Load a new roll of film when the roll is finished |
 | F2 | Screenshot mode on or off (Esc also leaves it) |
 | Enter, F12 | Save a screenshot: in screenshot mode, or F12 at any time for the view without the HUD. With a camera photo waiting, Enter keeps it in the scrapbook |
@@ -220,7 +225,7 @@ Saves go to `saves/<world>/`: `edits.bin` (every voxel you changed) and
 slopes are on). `--fresh` starts without edits or progress, and `--save DIR`
 uses another folder. An atlas (`--world uberworld`) keeps each tile's edits and herds
 in `saves/uberworld/<tile>/` and one `progress.json`. A headless run never touches saves;
-to test them, `VG_SAVE=1` saves at the end of the run and `VG_LOAD=1` reads the folder at
+to test them, `--save-game` saves at the end of the run and `--load-game` reads the folder at
 the start, always with `--save` naming a test folder. The random island (`--world random`) keeps its
 parameters in `saves/random/world.json`, written with a new seed the first
 time it is played; delete it to roll another island, or edit it to shape one.
@@ -455,7 +460,7 @@ change without a window:
     lurelia --world ribshore --headless --ride drive --ride-secs 8 --chase --screenshot out.png
 
 prints the position and speed every half second and how rough the ride was.
-`RIDE_JOLTS=0.5` also prints every jolt over 0.5 m/s per tick with where it
+`--ride-jolts 0.5` also prints every jolt over 0.5 m/s per tick with where it
 was, to find the bumps in a road (`--ride race` drives a course's lap).
 For numbers to tune against, `TUNE=beach_buggy cargo test --release
 vehicle_report -- --ignored --nocapture` reads the vehicle's file and prints
@@ -481,8 +486,9 @@ The physics is in `crates/lur_play/src/vehicle/`.
 
 ## Kart racing
 
-Three worlds are kart circuits, and RACE is their mode on the launch screen
-(`--world peregrine` opens one that way). Peregrine Ridge (`worlds/peregrine`)
+Fourteen worlds are kart courses (notes/KART_COURSES.md has them all), and
+RACE is their mode on the launch screen (`--world peregrine` opens one that
+way). The first three built were these. Peregrine Ridge (`worlds/peregrine`)
 is 1.4 km across the chalk downs with open verges: a long straight, a banked
 climb up Falcon Crest, a ridge hairpin, a drop into the Chalk Bowl and
 S-bends over West Knoll. Vermilion Mesa (`worlds/vermilion`) is a 1.9 km
@@ -498,7 +504,7 @@ You start at the back of a grid of four karts: three bots, blue, green and
 yellow, and you in red, under a chequered gantry with the grid boxes painted
 on the road. W drives, S brakes, A and D steer. Space hops; held with the
 steering over at speed it drifts, and every 0.8 s of drift charges a tier
-of boost, up to two, that fires when you let go. Let off the throttle and
+of boost, up to three, that fires when you let go. Let off the throttle and
 the kart slows about half again as quick as drag alone would (`coast` in
 `kart.json`). Past the kerb it is dragged down toward 60% of its top speed
 (`verge` in `crates/lur_modes/src/race/laps.rs`). Karts that touch push each other apart by
@@ -544,7 +550,22 @@ restart, a time trial and a headless run go straight to the countdown
 your own driver's brain takes the wheel for a lap of honour at a cruise, and
 the camera swings round the kart, from behind to its front and on round
 slowly, while the results come in as the others do (`orbit_camera` in
-`crates/lur_play/src/ride.rs`); Enter races again. Finished rivals cruise on
+`crates/lur_play/src/ride.rs`); Enter races again.
+
+Once everybody playing is home the results board comes in
+(`crates/lur_modes/src/race/board.rs`): the winner's name, then the rows
+from last place up, each with its time counting up, its best lap and which
+lap it was, and the places it gained or lost from the grid; then three
+awards, each named to a kart (the first three earned of FASTEST LAP,
+CHARGER, SHARPSHOOTER, DRIFT KING, HIGH FLYER and BULLDOZER); then your own
+race: each lap's time, top speed, longest drift, biggest air, slams given
+and taken, items used, hits landed and taken, places gained, time in the
+lead, hull lost and wrecks, and time off the road. Space or an item button
+skips to the end, Enter does what the line at the foot says at any time,
+and Tab turns to a second page with every kart's numbers. In a cup the
+table stands beside the rows, its rows coming in and the new points
+counting up, and your own race is a third page. A time trial keeps its own results: each lap, the run, and the
+best lap and trial against the ghost. Finished rivals cruise on
 too, drawn faint, touching nobody and shedding glitter, so none is mistaken
 for a kart still racing. Crossing the line within 0.3 s of a rival is a photo
 finish (docs/JUICE.md).
@@ -610,11 +631,91 @@ each driver fitted to its kart's grip (`Style::for_kart`). `KART_ARMS=off`
 races with no item boxes, for timing.
 
 The gantry over the line carries four countdown lamps: red at 3, 2 and 1,
-all green at GO. CUP on the launch screen makes it three races on three
-courses, starting on the one picked, with 10, 8, 6, 5, 4, 3, 2 and 1 points
-for the places and the table beside each race's results; Enter there goes
-on to the next course (`crates/lur_modes/src/cup.rs`, which the arena's cups
-share: docs/SHOOTER.md, "Cups and rotations").
+all green at GO. A cup is its courses in turn (`library/cups/`), with 10,
+8, 6, 5, 4, 3, 2 and 1 points for the places and the table beside each
+race's results; Enter there goes on to the next course, and after the last
+to the podium (`crates/lur_modes/src/cup.rs`, which the arena's cups share:
+docs/SHOOTER.md, "Cups and rotations").
+
+The Opal Cup races four courses from the other cups through one day, dawn
+to a snowy night, and each lap of each has its own weather and hour. When
+the middle kart of those still running crosses the line to start a lap,
+the weather blends to that lap's over about four seconds, and every kart's
+grip with it (rain and thunder 0.85 of the dry, snow 0.72; the rivals
+brake and corner by it too). A loud line says so (LAP 2 - DRY STORM, NIGHT
+FALLS, THE FOG LIFTS). The hour moves with how far round the field is,
+through each lap's hour at the middle of that lap, so the sun, the sky, the
+shadows and the lamps go with the race and never back. The plan is
+`library/cup_plans/opal.json`: for each course a list of laps, each a
+`weather` and as wanted an `hour`, a `season` (the first lap's, set as the
+course loads), a `say` and a `blend_s`. The cup's card shows each course's
+weather by the lap, and the HUD shows the next lap's in the last third of a
+lap. A single race and a time trial never change their weather this way.
+A race in the Opal Cup sets no course or lap records, since its laps are
+not raced in one weather.
+
+MIRROR, on the list before a single race, a time trial or a cup (and kept
+like the rest), draws the world, the karts and every effect left for right.
+The HUD and the menus stay the right way round, the steering, the mouse and
+the stick turn over so left turns left on the screen, and the sound's left
+and right swap with the picture. The minimap turns over too. Nothing the
+race does changes, so mirrored laps count for the course's records and
+ghosts as any other. The results say MIRROR. Headless, `--mirror` draws a
+race mirrored.
+
+MUTATORS, on the list before a single race or a cup (never a time trial),
+opens a checklist of race mutators, kept like the other options. They are
+files in `library/mutators/` like the arena's, with `"games": ["race"]`;
+their hooks are `race/mutators.rs` (one `Hook` type each, one line in
+`build`), with every number in the file's hook settings. The card before
+the start names each one and what it does here, and the results board, the
+podium and the cup table name them. A race with any of them on sets no lap
+or course records, as in the Opal Cup; a cup's trophy is still won with
+them on. Headless, `--mutators elimination,bounty` turns them on.
+
+- ELIMINATION: the field less two go out before the final lap, spread
+  evenly: on the start line of laps spread over the race when there are
+  laps enough, else evenly round the lap, moved onto a sector line where one
+  is near. At each point the last kart still running is out once every other
+  has passed it, in a wreck's burst, and takes the last place still open. The
+  next point is a red bar on the minimap, the HUD gives the metres and
+  seconds to it and who is last, and the last kart carries LAST over it. The
+  player in last hears a warning at 250, 120 and 50 m, each higher. A player
+  who is out sees their place and watches the leader; Enter goes to the
+  results. Rivals in last near a point spend what they carry at once.
+- BOUNTY ON THE LEADER: after the first 10 s, the kart that has led 3 s
+  without a break carries the bounty, marked over it for everyone and named
+  on the HUD. It takes nothing from the boxes and keeps what it carries. A
+  hit on it by an item, a slam or a dash pays the hitter 1.5 s of boost, at
+  most every 2 s each. Rivals go for it first.
+- REVERSE GRID: in a cup every race after the first starts in the reverse of
+  the cup table. It is faint in a single race, which already puts the player
+  at the back. The card lists the grid, front first.
+- LOW GRAVITY (`kart_low_gravity.json`): a kart with every wheel off the
+  ground and not on a loop, corkscrew or wall ride falls at 0.6 of its
+  gravity. The ground is untouched, so grip and braking stay the same. It is
+  offered only on the courses in the file's list (notes/KART_COURSES.md has
+  the checks), faint with the reason elsewhere; in a cup it is on for those
+  courses and off for the rest, and the card says which.
+
+A build from before these reads the race mutators' files, finds `race` in
+`games` and never lists them for a match; it prints one line each at start
+for the hook names it does not know. Headless, `--race-until WHAT` stops a
+race for a shot (`card`, `danger`, `out`, `me-out`, `final-two`, `bounty`, or
+`air:S` for seat 0 S seconds in the air), and `--kart-flat A,B` holds the
+autopilot flat out from A to B metres round the lap, as a player over a
+jump.
+
+    lurelia --world bonebight_bay --cup opal --race-cup --headless --ride race --ride-secs 400 --chase
+
+races the whole Opal Cup with a bot in every kart, printing each change of
+sky (`SKY` lines), each kart's laps with their weather (`LAPS`) and the cup
+table after each course (`CUP`). `--board-at S` with `--race-linger` stops S
+seconds into the results board for a shot of it (with `--race-cup`, S
+seconds after the last course is scored), and `--board-page 1` or `2` shows
+its other pages. `--sky-at LAP,S` stops S seconds into the change of sky for
+lap LAP, and `--frame-trace` prints each rendered frame's time with the hour
+and the sky, for a trace through a change (`--sky-at 2,0 --frames 420`).
 
 The racing line polishes in. The road is cut into metre tiles, and every
 kart whose wheels pass over a tile makes it 0.5% faster for whoever comes
@@ -787,7 +888,7 @@ To watch a whole race without a window, with a bot driving your kart:
     lurelia --world peregrine --headless --ride race --ride-secs 200 --chase --screenshot out.png
 
 It prints the standings every second, and stops once every kart is home;
-`RACE_LINGER=1` runs it on to `--ride-secs`, for a shot of the finish. To tune the kart against the bots on
+`--race-linger` runs it on to `--ride-secs`, for a shot of the finish. To tune the kart against the bots on
 the test circuit, made smooth: `BUMPS=0 TUNE=kart cargo test --release
 vehicle_tournament -- --ignored --nocapture`.
 
@@ -807,13 +908,13 @@ grid of 7.5 cm voxels (`kart_grid`), since a 32-voxel grid of 6 cm clips
 anything over 1 m ahead of the body origin. The vehicle
 files all keep `"model": "kart"`, since older builds draw anything else as a
 sand rail. To look at one, `--kart kart_heavy` picks the player's and
-`KART_LOOK=DEG,DIST,UP` holds the camera DEG round from its front (positive to
+`--kart-look DEG,DIST,UP` holds the camera DEG round from its front (positive to
 its left), DIST metres out and UP metres up, aimed at it:
 
-    KART_LOOK=40,3.6,1.7 RACE_LINGER=1 lurelia --world peregrine --headless --ride race --ride-secs 1 --chase --kart kart_heavy --no-hud --screenshot out.png
+    lurelia --kart-look 40,3.6,1.7 --race-linger --world peregrine --headless --ride race --ride-secs 1 --chase --kart kart_heavy --no-hud --screenshot out.png
 
-`KART_ORBIT=S` instead puts the finish camera S seconds round it, and
-`RACE_BUILD=N` seats every driver in bot build N (`avatar::BUILDS`; 3 is the
+`--kart-orbit S` instead puts the finish camera S seconds round it, and
+`RACE_BUILD=N` seats every driver in bot build N (the `fighter` list of `library/bot_roles.json`, counted from 0; 3 is the
 armour). `KART_DRIVERS=racer,armour,...` picks each seat's driver, the
 player's first, as `KART_SEATS` does the karts; each kart's `STATS` line
 names its driver.
@@ -1651,6 +1752,19 @@ None of it is saved: a world opens on ground that suits the sky it opens
 under. `VG_DAMP=wet,pools,frost_shade,frost_sun,fog` (each 0 to 1, any left
 off kept) sets it for a headless shot, for instance
 `VG_DAMP=0,0,0.55,0 --hour 7.4 --season autumn` for a frosty morning.
+
+### Window glass
+
+A material with `"see_through": true` (`window_glass`) is meshed apart from
+the rest of its chunk (`mesh_glass` in `mesh/mod.rs`): the chunk's faces
+treat it as air, so the room behind a window is drawn and the sun shines in
+through it, and its own faces go after the sprites in the chunk's quads.
+They are drawn last of the land, far to near, blended over what is behind
+(`fs_terrain_glass`: the pane's colour with the sky reflected in it, more
+of the sky and less of the room edge on). Bodies, rays and digging still
+treat it as solid. `window_dark` (salted, dusty glass) sets it false, and
+the lamplit windows (`window_warm`, `lamplit_glass`) leave it off, so a
+town still has some dark and lit panes.
 
 ### Sheet floods, reflections and the mirage
 
@@ -2516,7 +2630,15 @@ while screenshot mode borrows the slot, so a look round costs you nothing.
 The left button fires, the right is the alternate fire, 1 to 9 and 0 and the
 wheel pick a weapon. Health is bottom left, the weapon and its rounds bottom right,
 kills and deaths top right. Dying holds the body still for `respawn_s` seconds
-and then puts it back at the next spawn point in the list, whole.
+and then puts it back at the next spawn point in the list, whole. When a bot
+killed you, the wait first replays the last few seconds through its eyes (the
+kill camera; fire or jump skips it, and SETTINGS has KILL CAMERA to turn it
+off). Tab puts up the stats sheet: every fighter's numbers so far and your
+head-to-head with each bot. The game keeps your record against every named
+bot across matches in `rivals.json` in the save folder, and the final board
+shows it under YOUR MATCH, with each award and line coming in one at a time.
+The pause menu has RESTART MATCH and CHANGE MAP. `docs/SHOOTER.md` ("The kill
+camera", "Head to head", "The final board") has the detail.
 
 The split is three layers, and a second kind of shooter should reuse the lower
 two:
@@ -2571,7 +2693,10 @@ second of a fight. It also dodges when somebody lands a shot on it, across the
 line the shot came along rather than on a timer -- which is worth about a
 third of the damage that would otherwise land on it.
 
-`docs/SHOOTER.md` has the design. `--fire N`, `--alt N` and `--weapon N` drive it headless.
+`docs/SHOOTER.md` has the design. `--fire N`, `--alt N` and `--weapon N` drive it headless,
+and `--kill-me S`, `--end-match S` and `--tab S` put up the kill camera, the final board and
+the stats sheet on cue (with `--save` a scratch folder if the record should be written).
+`--watch N` puts the camera over bot N's shoulder, to see what it carries.
 
 The numbers in those files are measured rather than guessed:
 `lurelia --world <w> --duel 8` puts two bots in a world with one gun each,
@@ -2895,7 +3020,11 @@ volcano, ash fall, impact, river and avulsion, deposits, settlements, single
 structures, abandonment, fire, regions, paths, spires (sea stacks, hoodoos and
 the like, one or a field of them), canyons, mesas (buttes, spires, fins),
 routed lines and the settlements laid out on them (see below), and a
-dirt-bike track with berms and jumps. Then each cell gets the highest-priority biome whose rules match.
+dirt-bike track with berms and jumps. Lakes and rivers get their final shape
+and level (`settle_water`) before each settlement event (a town, road, path,
+placed bridge and the like) that has other events before it, so settlement is
+built on the settled water, and once more after the last event
+(docs/TOWNS.md, "Settled water"). Then each cell gets the highest-priority biome whose rules match.
 Where two biomes meet, each one's ground reaches a few metres across the line
 (its `fringe`, 3 m by default), so the edge breaks into interlocking patches
 rather than a clean boundary and the grass growing on the ground fringes with
@@ -4123,9 +4252,9 @@ cargo run --release -- --headless --screenshot shot.png --stats stats.json
   draws the ecology map in the shot, `--eco-pin NAME` pins the nearest walker
   whose species has NAME in it (`nearest` for any), and `--eco-dump FILE`
   writes one JSON line of every animal each `--eco-every` seconds (default
-  10), with the pinned one's senses and decision log. `VG_ECO_WALK=S` walks
-  the player at the pinned animal from S seconds in (`VG_ECO_RUN=1` runs),
-  and `VG_ECO_FREEZE=S` freezes the animals then. `VG_CLOCK_RUN=1` lets the
+  10), with the pinned one's senses and decision log. `--eco-walk S` walks
+  the player at the pinned animal from S seconds in (`--eco-run` runs),
+  and `--eco-freeze S` freezes the animals then. `--clock-run` lets the
   clock run on from `--hour` (night goes by at about 2.7 hours a minute). `--eco-map` also takes any
   world survey channel (`cover`, `open`, `drink`, `pass_person`...; the error
   lists them) or plant site field (`wet`, `soil`, `shade`...), drawn as a
@@ -4149,7 +4278,7 @@ cargo run --release -- --headless --screenshot shot.png --stats stats.json
   an audit; the map layers `links_person`, `links_large` and `links_vehicle`
   draw them. On the map the wheel zooms, a left drag pans, a right click shows
   the whole world again, and hovering shows what is under the cursor;
-  headless, `VG_ECO_VIEW=x,z,zoom` and `VG_ECO_CURSOR=sx,sy` set the view and
+  headless, `--eco-view X,Z,ZOOM` and `--eco-cursor SX,SY` set the view and
   the hover. Herds read the graph (`crates/lur_play/src/creatures/roam.rs`, docs/CREATURES.md
   "Where a herd goes"); the map draws each herd's way and goal, and
   `--eco-dump` lines carry every trip. Prey herds and predators (packs and
@@ -4199,6 +4328,10 @@ cargo run --release -- --headless --screenshot shot.png --stats stats.json
   its crates. Add `--workspace` for the prototypes' too, or `-p` and a crate's
   name for that crate alone.
 
+`lurelia --knobs` lists every environment switch the game reads, with a line
+on what each is for, and marks the ones set in the current shell. They are all
+rows of one table, `crates/lur_base/src/knob.rs`, and a new one goes there.
+
 Environment switches that the sections above do not mention, all for
 comparisons and debugging:
 
@@ -4214,16 +4347,16 @@ comparisons and debugging:
   measures without pushing them apart. `VG_THUMP=k` scales the view's jolt
   at a big animal's footfall (0: off). See docs/CREATURES.md, "Big bodies
   in a herd".
-- `VG_AWAY=x,z,from,to` (headless) moves the camera to (x, z), facing away,
+- `--away X,Z,FROM,TO` (headless) moves the camera to (x, z), facing away,
   between `from` and `to` seconds and back after: are the large animals
   still there on the return (docs/CREATURES.md, "Large animals").
 - `VG_SPAWN_WET=1` lets `VG_SPAWN` set walkers down in rivers, to test
   swimming; `VG_CATCH_M=12` lets a hunter take prey across a clearing and
   prints each kill.
 - `VG_CATALOG_DEBUG=1` prints how `--catalog` framed each subject.
-- `VG_EDIT_POSE`, `VG_EDIT_POSE2`, `VG_EDIT_ORBIT`, `VG_EDIT_SECS`,
-  `VG_EDIT_PAINT` and `VG_EDIT_STEP` drive the EDIT page in a headless
-  `--edit` shot (`src/tools/headless.rs` reads them).
+- `--edit-pose`, `--edit-repose`, `--edit-roll`, `--edit-orbit`,
+  `--edit-secs`, `--edit-paint` and `--edit-step` drive the EDIT page in a
+  headless `--edit` shot (docs/EDITOR.md).
 - `SPRITES_OUT=dir` and `TEXOPTS_OUT=dir` point the two ignored export tests
   (`cargo test -- --ignored export_sprites` and `export_texture_options`) at
   a folder.

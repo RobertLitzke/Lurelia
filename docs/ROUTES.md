@@ -83,25 +83,43 @@ turns it back into air once the trees are in.
 `ground` is `grade` (cut and fill the land to the line), `deck` (a free-standing
 deck at `lift` m over whatever is below, for boardwalks and skywalks),
 `follow` (leave the land alone and sit members on it, for fences) or `none`.
-A graded kit with `steps` (metres) is a stair, with risers that high. Its
-line is not the 60 m smoothed grade a road takes: it follows the ground,
-smoothed over 6 m so the flights run even, and is held to at most 0.5 m over
-the ground at its middle and 0.25 m over the lower of its two edges, so
-across a steep hillside the whole tread is cut in and the uphill side stands
-as a wall. Where the ground climbs steeper than 45 degrees the line is cut
-deeper, never steeper and never flying, so a stair kit spans no gaps.
-Stretches climbing at least 0.3 m a metre (over 2 m each way, runs shorter
-than 3 m merged into their neighbours) are flights: `ribbon::draw` builds
-their treads as voxels in the kit's `deck` material, level across the line,
-solid down through the ground under them and through any air below to
-whatever is solid, and clears 2.5 m of headroom above, which notches the
-flight into a cliff the height field doesn't describe. Gentler stretches
-stay a graded path. Where two flights of a switchback meet, each column
-belongs to the nearest, and the wall between them is the upper flight's fill.
-Give the treads a `deck` of a stone the mesher doesn't smooth: a `smooth`
-surface such as path dirt rounds the risers back into a ramp. `footpath`
-(0.25 m, fieldstone treads) and Jokulgil's `carved_steps` (0.5 m) are stair
-kits; `stone_steps` is the `stairs` event's default.
+A graded kit with `steps` (metres) is a stair, with risers that high, and an
+optional `going` (metres of tread a riser; left out, 0.5 for risers up to
+0.3 m and up to 0.75 for taller). Its line is not the 60 m smoothed grade a
+road takes: it follows the ground, smoothed over 6 m and held to at most
+0.5 m over the ground at its middle and 0.25 m over the lower of its two
+edges, so across a steep hillside the whole tread is cut in and the uphill
+side stands as a wall. `route/stair.rs` then lays it out before anything is
+drawn. Where the line climbs at least 0.3 m a metre over 4 m it starts a
+stair and keeps it until the climb falls under 0.2; a steep stretch too
+short for 6 risers is a ramp if it is gentler than 1 in 3 and otherwise
+joins the stair beside it. Each stair is straight flights of 6 to 14 whole
+risers at one going, the same for every flight of that stair (shortened to
+as little as 0.3 m where the ground is too steep for the kit's own), with a
+level landing of at least 1.5 m between flights, at each end and wherever
+the line bends more than about 10 degrees, so a turn is a landing and never a
+wedge of treads. The risers meet the stair's rise exactly; the half riser
+left over is taken up by the ramp after it, or by its top landing. An end
+within 6 m of another route's deck or treads, a city street or a city deck,
+and within 1.5 m of its height, takes that height so the stair meets it.
+`ribbon::draw` builds the treads as voxels in the kit's `deck` material,
+level across the line, and fills under them, solid through the ground and
+up to 4 m through air (the top voxel deck, the rest the deck's underside
+stone). It clears 2.5 m of headroom over the treads, but only through air
+and ground within 0.25 m of the field height, so a building or bridge deck
+already standing over the line is not cut; a kit that cuts deep
+(`carved_steps`, or any kit with tunnel `clear`) still notches into cliffs
+the height field doesn't describe. A stair more than 3 m under or over the
+ground (`stair::CUT_LIMIT`, `FILL_LIMIT`) warns with the route, the event,
+the year and the place, except for kits that cut deep, and except within
+2 m of where the route's own line already leaves the ground by over a metre
+or within 6 m of where it climbs steeper than 1 in 1 (a gully it crosses).
+Where two flights meet, each column belongs to the nearest. Give the treads
+a `deck` of a stone the mesher doesn't smooth: a `smooth` surface such as
+path dirt rounds the risers back into a ramp. `footpath` (0.25 m, fieldstone
+treads) and Jokulgil's `carved_steps` (0.5 m) are stair kits; `stone_steps`
+is the `stairs` event's default. A route given its heights (`lay_heights`)
+with a stair kit is laid out the same way.
 
 `braces` are struts repeated along the line on a slant across it, each from
 one [across, up] point to another (up measured from the deck surface): a
@@ -118,7 +136,7 @@ so a fence's posts stay evenly spaced across a corner.
 |---|---|
 | `ribbon` | one polyline, one kit — a fence line, a skywalk, a guardrail |
 | `route` | A\* from one place to another with a kit; builds spans where it must |
-| `stairs` | a `route` for a stair kit (default `stone_steps`) at grade 0.9: climbs straight where it can, switches back where the ground is steeper, each corner a level landing; sits on gentle ground and is cut into steep ground |
+| `stairs` | a `route` for a stair kit (default `stone_steps`) at grade 0.9: climbs straight where it can, switches back where the ground is steeper, laid out as flights and landings as above with a landing at top and bottom; sits on gentle ground and is cut into steep ground |
 | `network` | named nodes and links, routed together, junctions resolved |
 | `village` | a layout (grid, radial, organic, linear) as a network, with buildings on its frontages and footpaths to their doors |
 | `town` | a whole town grown from its roads in: districts in their own styles, closed blocks, squares, quays, fields (docs/TOWNS.md) |

@@ -493,7 +493,7 @@
       "centre": [52, 1.5, 30.5],
       "radius": 2.5,
       "thick": 1,
-      "axis": "y",
+      "axis": "z",
       "mat": "carved",
       "part": "floor"
     },
@@ -502,7 +502,7 @@
       "centre": [52, 1.5, 58.5],
       "radius": 2.5,
       "thick": 1,
-      "axis": "y",
+      "axis": "z",
       "mat": "carved",
       "part": "floor"
     },
@@ -511,7 +511,7 @@
       "centre": [52, 1.5, 86.5],
       "radius": 2.5,
       "thick": 1,
-      "axis": "y",
+      "axis": "z",
       "mat": "carved",
       "part": "floor"
     },
@@ -526,11 +526,11 @@
       "centre": [58, 2.5, 66.5],
       "radius": 2.2,
       "thick": 2,
-      "axis": "y",
+      "axis": "z",
       "mat": "carved",
       "part": "floor"
     },
-    {"op": "disc", "centre": [58, 2.5, 66.5], "radius": 1.1, "thick": 2, "axis": "y", "mat": "air", "part": "floor"},
+    {"op": "disc", "centre": [58, 2.5, 66.5], "radius": 1.1, "thick": 2, "axis": "z", "mat": "air", "part": "floor"},
     {"op": "box", "from": [66, 7, 20], "to": [75, 14, 40], "mat": "air", "part": "floor"},
     {"op": "box", "from": [68, 6, 70], "to": [74, 13, 84], "mat": "air", "part": "floor"},
     {"op": "box", "from": [66, 4, 100], "to": [72, 11, 114], "mat": "air", "part": "floor"},
@@ -557,7 +557,7 @@
       "centre": [52, 1.5, 30.5],
       "radius": 2.5,
       "thick": 1,
-      "axis": "y",
+      "axis": "z",
       "mat": "carved",
       "part": "floor"
     },
@@ -566,7 +566,7 @@
       "centre": [52, 1.5, 58.5],
       "radius": 2.5,
       "thick": 1,
-      "axis": "y",
+      "axis": "z",
       "mat": "carved",
       "part": "floor"
     },
@@ -575,7 +575,7 @@
       "centre": [52, 1.5, 86.5],
       "radius": 2.5,
       "thick": 1,
-      "axis": "y",
+      "axis": "z",
       "mat": "carved",
       "part": "floor"
     }

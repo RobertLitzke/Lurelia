@@ -8,7 +8,7 @@ use serde::Deserialize;
 pub struct Landmass {
     centre: Pos,
     radius: f32,
-    #[serde(default = "half")]
+    #[serde(default = "crate::defaults::half")]
     roughness: f32,
     #[serde(default)]
     hills: f32,
@@ -31,15 +31,11 @@ fn deep() -> f32 {
     14.0
 }
 
-fn half() -> f32 {
-    0.5
-}
-
 impl Process for Landmass {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let Landmass { centre, radius, roughness, hills, ridges, shelf, edge_fall } = self;
         let (seed, cause) = (cx.seed, cx.cause);
-        let c = cx.pos(centre);
+        let c = cx.pos(centre)?;
         let noise_at = cx.noise_at;
         let f = &mut cx.f;
         let sea = f.sea;
@@ -63,6 +59,6 @@ impl Process for Landmass {
             f.moist[i] = fbm2(p.x * 0.004 + 300.0, p.y * 0.004, 3, seed + 8) * 0.5 + 0.5;
             f.cause[i] = cause;
         }
-        format!("island r {radius} m around {:.0},{:.0}", c.x, c.y)
+        Ok(format!("island r {radius} m around {:.0},{:.0}", c.x, c.y))
     }
 }

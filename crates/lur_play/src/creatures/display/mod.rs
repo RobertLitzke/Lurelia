@@ -107,14 +107,14 @@ use super::walk::{Critter, Mood};
 use super::{Creature, Look, Species};
 use crate::anim::life::Act;
 use crate::anim::{Pose, Rig, Role};
-use crate::library::{CastDef, DisplayDef, MemberDef};
+use crate::library::{AgeClass, CastDef, DisplayDef, MemberDef, Movement};
 use crate::models::Model;
 use crate::world::noise::Rng;
 use glam::Vec3;
 use std::collections::BTreeMap;
 
 /// Every display, by the name an entry gives it.
-pub static KINDS: [Kind; 71] = [
+pub static KINDS: &[Kind] = &[
     sky_dive::KIND,
     head_butt::KIND,
     nurse::KIND,
@@ -579,11 +579,11 @@ fn parse_from(s: &str) -> Option<From> {
 /// The cast the zoo (creatures/zoo.rs) puts on a stage for display `d`:
 /// the most it takes, each as an (age, sex) filter, the lead first. None
 /// for a kind this build doesn't know.
-pub fn zoo_cast(d: &DisplayDef) -> Option<Vec<(Option<String>, Option<String>)>> {
+pub fn zoo_cast(d: &DisplayDef) -> Option<Vec<(Option<AgeClass>, Option<Sex>)>> {
     let k = kind(&d.kind)?;
     let cast = (k.cast)().over(d.cast.as_ref());
     let n = cast.count[1].clamp(1, 8) as usize;
-    Some((0..n).map(|i| cast.filter(i).map_or((None, None), |f| (f.age.clone(), f.sex.clone()))).collect())
+    Some((0..n).map(|i| cast.filter(i).map_or((None, None), |f| (f.age, f.sex))).collect())
 }
 
 /// Does `m` meet a member filter? "adult" takes in the aged.
@@ -592,14 +592,14 @@ fn fits(m: &Member, f: Option<&MemberDef>) -> bool {
         return false;
     }
     let Some(f) = f else { return true };
-    let age = match f.age.as_deref() {
+    let age = match f.age {
         None => true,
-        Some("adult") => matches!(m.stage, Stage::Adult | Stage::Aged),
-        Some(a) => m.stage.name() == a,
+        Some(AgeClass::Adult) => matches!(m.stage, Stage::Adult | Stage::Aged),
+        Some(a) => m.stage == a.stage(),
     };
-    let sex = match f.sex.as_deref() {
+    let sex = match f.sex {
         None => true,
-        Some(s) => m.sex.map(|x| x.name()) == Some(s),
+        Some(s) => m.sex == Some(s),
     };
     age && sex
 }
@@ -648,13 +648,13 @@ pub fn kind(name: &str) -> Option<&'static Kind> {
 /// The global dial, with the dev override.
 fn dial() -> f32 {
     static D: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
-    *D.get_or_init(|| std::env::var("VG_DISPLAY_RATE").ok().and_then(|s| s.parse().ok()).unwrap_or(DIAL).max(0.0))
+    *D.get_or_init(|| lur_base::knob::VG_DISPLAY_RATE.or(DIAL).max(0.0))
 }
 
 /// `VG_DISPLAY=<kind>`: that kind starts whenever it can.
 fn pushed() -> Option<&'static str> {
     static P: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
-    P.get_or_init(|| std::env::var("VG_DISPLAY").ok().filter(|s| !s.is_empty())).as_deref()
+    P.get_or_init(|| lur_base::knob::VG_DISPLAY.get().filter(|s| !s.is_empty()).map(str::to_string)).as_deref()
 }
 
 struct Running {
@@ -755,7 +755,9 @@ fn member(world: &hecs::World, e: hecs::Entity, w: &World) -> Option<Member> {
     let scale = morph.as_ref().map_or(1.0, |m| m.scale);
     let speed = morph.as_ref().map_or(1.0, |m| m.speed);
     let mover = if let Some(c) = ent.get::<&Critter>() {
-        Mover::Walker { busy: c.mood != Mood::Idle && c.mood != Mood::Walk || c.air.is_some() || c.under > 0.0 }
+        let flying = super::walk::flying(ent.get::<&super::walk::Flusher>().as_deref());
+        let under = ent.get::<&super::walk::Burrow>().is_some_and(|b| b.under > 0.0);
+        Mover::Walker { busy: c.mood != Mood::Idle && c.mood != Mood::Walk || flying || under }
     } else if let Some(h) = ent.get::<&Hummer>() {
         Mover::Hummer { perched: h.perched() }
     } else if let Some(g) = ent.get::<&Gull>() {
@@ -782,7 +784,7 @@ fn member(world: &hecs::World, e: hecs::Entity, w: &World) -> Option<Member> {
     } else if let Some(r) = ent.get::<&super::runner::Runner>() {
         Mover::Runner { grounded: r.grounded(), style: r.style }
     } else if let Some(f) = ent.get::<&super::flock::Flyer>() {
-        let soars = matches!(super::locomotion::verb(&sp.beh.movement).mover, super::locomotion::Mover::Flock { soar: true, .. } | super::locomotion::Mover::Flock { glide: true, .. });
+        let soars = matches!(super::locomotion::verb(sp.beh.movement).mover, super::locomotion::Mover::Flock { soar: true, .. } | super::locomotion::Mover::Flock { glide: true, .. });
         Mover::Flocker { perched: f.perched, soars }
     } else {
         Mover::Other
@@ -943,7 +945,7 @@ impl Shows {
                     continue;
                 }
                 let push = pushed() == Some(k.name);
-                if !def.season.is_empty() && !def.season.iter().any(|s| s == w.season) && !push {
+                if !def.season.is_empty() && !def.season.iter().any(|s| s.name() == w.season) && !push {
                     continue;
                 }
                 let p = if push { 1.0 } else { def.rate.unwrap_or(k.rate) * dial / 3600.0 * dt };
@@ -1095,7 +1097,7 @@ impl Shows {
 
 fn debug() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("VG_DISPLAY").is_some() || std::env::var_os("VG_DISPLAY_LOG").is_some())
+    *ON.get_or_init(|| lur_base::knob::VG_DISPLAY.is_set() || lur_base::knob::VG_DISPLAY_LOG.is_set())
 }
 
 /// Lay a display's overlay on a composed pose. `voxel` is the model's voxel
@@ -1204,7 +1206,7 @@ pub fn keep_up(rig: &Rig, before: &Pose, pose: &mut Pose, o: &Overlay, voxel: f3
 /// The library check: each display names a kind, reads only that kind's
 /// params, names a cast it can use, and the creature has the bone roles and
 /// the mover the display needs.
-pub fn validate(name: &str, defs: &[DisplayDef], movement: &str, roles: &[Role], out: &mut Vec<String>) {
+pub fn validate(name: &str, defs: &[DisplayDef], movement: Movement, roles: &[Role], out: &mut Vec<String>) {
     for d in defs {
         let Some(k) = kind(&d.kind) else {
             out.push(format!("creature {name}: unknown display {}, not one of {:?}", d.kind, KINDS.iter().map(|k| k.name).collect::<Vec<_>>()));
@@ -1276,22 +1278,159 @@ pub fn validate(name: &str, defs: &[DisplayDef], movement: &str, roles: &[Role],
             if c.count.is_some_and(|[lo, hi]| lo == 0 || lo > hi) {
                 out.push(format!("creature {name}: display {}: cast count must be [least, most] with 1 <= least <= most", k.name));
             }
-            for m in &c.members {
-                if m.age.as_deref().is_some_and(|a| !["juvenile", "adult", "aged"].contains(&a)) {
-                    out.push(format!("creature {name}: display {}: member age must be juvenile, adult or aged", k.name));
-                }
-                if m.sex.as_deref().is_some_and(|s| Sex::parse(s).is_none()) {
-                    out.push(format!("creature {name}: display {}: member sex must be female or male", k.name));
-                }
-            }
-        }
-        for s in &d.season {
-            if crate::world::season::Season::parse(s).is_none() {
-                out.push(format!("creature {name}: display {}: unknown season {s}", k.name));
-            }
         }
         if d.rate.is_some_and(|r| r < 0.0) || d.holds.is_some_and(|h| h < 0.0) {
             out.push(format!("creature {name}: display {}: rate and holds can't be negative", k.name));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Flat solid ground 1 m thick, 40 m on a side, with its chunks loaded.
+    fn flat_store() -> crate::world::store::Store {
+        let mut store = crate::world::store::Store::default();
+        for cx in -1..=5 {
+            for cz in -1..=5 {
+                store.insert_column(cx, cz, 2, 0, Vec::new());
+            }
+        }
+        for vx in -8..168 {
+            for vz in -8..168 {
+                for vy in 0..4 {
+                    store.set(vx, vy, vz, 1);
+                }
+            }
+        }
+        store
+    }
+
+    /// Every state a mover can be in, the ones most displays want first.
+    fn movers() -> Vec<Mover> {
+        use super::super::runner::Style;
+        let mut all = vec![Mover::Walker { busy: false }, Mover::Buzzer, Mover::Creeper, Mover::Other];
+        for on in [true, false] {
+            all.extend([
+                Mover::Hummer { perched: on },
+                Mover::Circler { free: on },
+                Mover::Flitter { perched: on },
+                Mover::Clinger { clinging: on },
+                Mover::Paddler { floating: on },
+                Mover::Fish { air: !on },
+                Mover::Whale { surface: on },
+                Mover::Serpent { resting: on },
+                Mover::Flocker { perched: on, soars: false },
+                Mover::Flocker { perched: on, soars: true },
+            ]);
+            for style in [Style::Surf, Style::Patter, Style::Dash, Style::Covey] {
+                all.push(Mover::Runner { grounded: on, style });
+            }
+        }
+        all
+    }
+
+    /// Member `i` of a stub cast: a metre-high animal on the flat, of the
+    /// age and sex its place in the cast asks for, moving as `mover`.
+    fn stub(cast: &Cast, i: usize, mover: Mover) -> Member {
+        let f = cast.filter(i);
+        let stage = f.and_then(|f| f.age).map_or(Stage::Adult, AgeClass::stage);
+        let sex = f.and_then(|f| f.sex).unwrap_or(if i % 2 == 0 { Sex::Male } else { Sex::Female });
+        let a = i as f32 * 2.1;
+        Member {
+            e: hecs::Entity::DANGLING,
+            pos: Vec3::new(20.0 + a.sin() * 3.0, 1.0, 20.0 + a.cos() * 3.0),
+            yaw: a,
+            species: 0,
+            kind_of: 0,
+            stage,
+            sex: Some(sex),
+            kin: Some(1),
+            height: 1.0,
+            half_w: 0.3,
+            snout: 0.6,
+            mover,
+            slow: 1.5,
+            fast: 6.0,
+            wary: 10.0,
+        }
+    }
+
+    /// Do what `out` asks of `m` for one step, the way its mover would.
+    fn obey(m: &mut Member, out: &Out, dt: f32) {
+        match out.drive {
+            Drive::Stay { face } => m.yaw = face.unwrap_or(m.yaw),
+            Drive::Go { to, speed } => {
+                let d = (to - m.pos).with_y(0.0);
+                let step = (speed.max(0.3) * dt).min(d.length());
+                if d.length() > 1e-4 {
+                    m.yaw = face(m.pos, to);
+                    m.pos += d.normalize() * step;
+                }
+            }
+            Drive::Back { speed } => m.pos -= m.facing() * speed * dt,
+            Drive::Place { pos, yaw } | Drive::Sit { pos, yaw } => {
+                m.pos = pos;
+                m.yaw = yaw;
+            }
+        }
+    }
+
+    /// Every display in the table, run on a stub cast over flat ground with
+    /// no generator behind it: each has a mover it will take, each either
+    /// starts or is one that needs land the stub does not have, and each
+    /// that starts ends by itself before the director's cap (`LONGEST_S`).
+    #[test]
+    fn every_display_runs_on_a_stub_cast_and_ends() {
+        let store = flat_store();
+        let terrain = Terrain { store: &store, land: None, sea: 0.0 };
+        let flora = super::super::plants::Flora::default();
+        let dt = 1.0 / 30.0;
+        let none = BTreeMap::new();
+        let mut unstarted = Vec::new();
+        let mut endless = Vec::new();
+        for k in KINDS {
+            let def = (k.cast)();
+            let n = def.count[1].clamp(1, 8) as usize;
+            let mut rng = Rng::new(7);
+            let ctx = Ctx { terrain: &terrain, flora: &flora, dt, player: Vec3::new(30.0, 1.0, 30.0) };
+            // The first way of moving it is ready for that it also starts with.
+            let ready: Vec<Mover> = movers().into_iter().filter(|&m| (k.ready)(&stub(&def, 0, m))).collect();
+            assert!(!ready.is_empty(), "{}: no mover is ready for it", k.name);
+            let started = ready.iter().find_map(|&mover| {
+                let cast: Vec<Member> = (0..n).map(|i| stub(&def, i, mover)).collect();
+                (k.start)(&cast, &Params(&none), &mut rng, &ctx).map(|run| (cast, run))
+            });
+            let Some((mut cast, mut run)) = started else {
+                unstarted.push(k.name);
+                continue;
+            };
+            let mut ended = false;
+            for _ in 0..(LONGEST_S / dt) as usize {
+                match run.step(&cast, &ctx, &mut rng) {
+                    Step::Done => {
+                        ended = true;
+                        break;
+                    }
+                    Step::On(_, outs) => {
+                        assert_eq!(outs.len(), cast.len(), "{}: one Out per member", k.name);
+                        for (m, o) in cast.iter_mut().zip(&outs) {
+                            obey(m, o, dt);
+                        }
+                    }
+                }
+            }
+            if !ended {
+                endless.push(k.name);
+            }
+        }
+        assert!(endless.is_empty(), "these never ended: {endless:?}");
+        // These look for water, a perch or a trunk before they begin, and
+        // the stub has no generator to say where any is. A display that
+        // joins this list has gained such a need; one that leaves it has
+        // lost one.
+        let needs_land = ["rub", "fish", "wash", "sweep", "float_play", "wing_dry", "long_call", "billing", "plunge", "sky_point", "covey_call", "pair_bow", "tandem", "raft"];
+        assert_eq!(unstarted, needs_land, "the displays that did not start");
     }
 }

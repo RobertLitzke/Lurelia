@@ -3,10 +3,14 @@
 //! `Entities` (entities.rs) owns the hecs world and calls into these.
 //!
 //! - locomotion.rs: the movement verbs and which mover runs each.
+//! - movers.rs: the movers as one table, and what each one's update is
+//!   handed.
 //! - terrain.rs: ground, water and sea-bed queries the movers share.
 //! - spawn.rs: keeping each biome's creatures around the player.
 //! - walk.rs, herd.rs: walkers and their family groups.
 //! - crowd.rs: walkers as capsules, kept out of each other.
+//! - near.rs: who is near a walker, found by place instead of by reading
+//!   down the whole list.
 //! - tracked.rs: large animals remembered where the player left them.
 //! - trample.rs: big walkers flattening the shrubs in their way, and the
 //!   shrubs growing back.
@@ -51,6 +55,8 @@ pub mod insects;
 pub mod lands;
 pub mod inspect;
 pub mod locomotion;
+pub mod movers;
+pub mod near;
 pub mod octopus;
 pub mod plants;
 pub mod roam;
@@ -148,7 +154,7 @@ impl Species {
 
     /// How it moves (locomotion.rs).
     pub fn verb(&self) -> &'static locomotion::Verb {
-        locomotion::verb(&self.beh.movement)
+        locomotion::verb(self.beh.movement)
     }
 
     /// Whether it is a large animal: a walker seen, kept and spawned twice

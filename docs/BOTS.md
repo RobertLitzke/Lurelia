@@ -300,8 +300,7 @@ at that range, a shell's reach (fuse times speed), flight time and drop.
   old and over 35% of the magazine left, and halves the aim error.
 - A mode with `bounces` and a `self_hit` is not fired when `shot::comes_back`
   (the same flight, counted from the first bounce) brings the round back
-  within the bot's half-width plus `DISC_BACK_M` (2.5 m) of where it stands
-  (`CTF_OFF=comeback` turns that off).
+  within the bot's half-width plus `DISC_BACK_M` (2.5 m) of where it stands.
 
 ## Aim and difficulty
 
@@ -349,7 +348,7 @@ of the chest and one between the shoulder blades, because the weapon and
 supporting arm cover the rest of the chest. They lie in the dark bands at
 rows 74-78 of `library/creatures/bot.json` and its builds; `avatar::bars`
 finds the chest's front and back on each build's voxels. Every bot is one of
-three builds (`avatar::BUILDS`: courier, a slim android; hardsuit, a diving
+three builds (`avatar::builds`, the `fighter` list of `library/bot_roles.json`: courier, a slim android; hardsuit, a diving
 suit; walker, reverse-kneed) on the same bones and the same collision box as
 the player, drawn smooth like the animals (docs/ANIMATION.md). The team colour goes on a uniform, not the whole
 body: the chest and shoulder plates and the kneepads are their own colour
@@ -521,9 +520,7 @@ a fighter's own round.
 
 Running with nobody to aim at, a bot will not put the other side key down
 within `RUN_FLIP_S` (1.2 s) of one going down; it holds W and lets the head
-turn instead (`CTF_OFF=runflip` turns that off). Changes the league kept
-behind a name can be switched off with `CTF_OFF` in the deathmatch too
-(`brain::team::trying`).
+turn instead.
 
 ## The weapon bench
 
@@ -561,8 +558,8 @@ sent for it:
 | Retrieve | they have its flag | half the side, at least one; in a standoff (both flags out) everybody but the carrier |
 | Pick up | their flag is lying somewhere | one |
 | Escort | it has their flag, and its own is home | one, two in a side of five or more |
-| Defend | otherwise | one in a side of two to four, two above; none while chasing its own flag in a small side, or behind with a minute left. With no enemy seen within 30 m of the flag for 10 s (and at the start) it holds midfield, 40% of the way to the enemy stand, and drops back to the home posts when one is (`CTF_OFF=stance` keeps it home). When the side has seen every enemy die in the last 10 s, the defender attacks too (`CTF_OFF=reset`) |
-| Attack | everybody left | each by a different lane, at urgency 0.85, so they do not break off or chase; within 15 m of the flag it stops fighting and runs for it, shooting on the move (`CTF_OFF=commit` turns that off) |
+| Defend | otherwise | one in a side of two to four, two above; none while chasing its own flag in a small side, or behind with a minute left. With no enemy seen within 30 m of the flag for 10 s (and at the start) it holds midfield, 40% of the way to the enemy stand, and drops back to the home posts when one is. When the side has seen every enemy die in the last 10 s, the defender attacks too |
+| Attack | everybody left | each by a different lane, at urgency 0.85, so they do not break off or chase; within 15 m of the flag it stops fighting and runs for it, shooting on the move |
 
 A bot keeps a job for `HOLD_S` (6 s) unless a flag moves, and the deal favours
 the job a bot already has by 25 m of walk. Without the hold, a side's bots swap
@@ -592,16 +589,14 @@ bot defends, the rest attack, for life), `Rush` (everybody attacks), and `Base`,
 the team brain as it was before the CTF tournament, frozen in `team_v0.rs`.
 The first two still carry a flag home.
 
-There is one more job, `Role::Overwatch`: a bot holds the best vantage on its
-own half (1.5 m or more above its stand, `team::vantages`) with a 6 m leash,
-shoots whatever crosses the middle and picks its gun for 40 m. It lost its
-round in the tournament (a bot on the gantry is a bot not attacking or
-defending), so the plan does not hand it out unless `CTF_ON=overwatch`.
+The tournament's changes have all been judged: the ones kept are plain code,
+and the ones that lost were deleted on 2026-12-12. "What the bench found"
+below has what each one was and what it scored. A new change goes behind a
+switch (`brain::switch`, see "Switches" below) until it has a verdict.
 
-The tournament's changes are each behind a name (`team::trying`). One that is
-kept can be switched off with `CTF_OFF=name,...`; one that lost
-(`team::REJECTED`: overwatch, react, cutoff, lead, hide, reload, stick) can be switched on with
-`CTF_ON`. "What the bench found" below has what each one is and what it scored.
+`Base` and `team_v0.rs` are due for deletion on 2027-03-01 unless a bench run
+has needed them since; the frozen planner is built only for a side coached by
+it.
 
 ## The CTF bench
 
@@ -611,24 +606,33 @@ fixed control and the rush, K bots a side (default 3), each seed twice with the 
 swapped, with no window or GPU. It reports matches won and drawn, captures and
 grabs a minute, the share of carries that score, how long a carry lasts, how
 far from home carriers die, returns, kills, and each side's time by job.
-Matches are played to the clock, not to a capture count. With every
-tournament change switched off (`CTF_OFF`), the `plan v base` row is the twin
-check: the two sides are then the same brain, and on a mirrored map its record
-must come out level.
+Matches are played to the clock, not to a capture count.
 
-`--ctf-skill NAME` sets the bots' difficulty. `tools/ctf_pair.sh ROUND NAME`
-runs the bench at average and adept on both maps with change NAME on and off
-from one build, side by side, and `tools/ctf_score.py` scores the tables. Pair
-every comparison: the bench repeats exactly from one build, but anything else
-that changes between builds moves its numbers by several matches a row.
+`--ctf-skill NAME` sets the bots' difficulty. `tools/ctf_round.sh` runs the
+bench at average and adept on both maps, and `tools/ctf_score.py` scores two
+such tables against each other. Pair every comparison: the bench repeats
+exactly from one build, but anything else that changes between builds moves
+its numbers by several matches a row.
 
-`CTF_AB=attack1,carry2` plays a single row instead: the plan with those role
-changes (`brain::TWEAKS`, carried on each order as `Order::tweaks`) against the
-plan without them. Both sides deal jobs the same way, so only how the jobs are
-played differs; `CTF_AB=none` must come out level. `tools/ctf_ab.sh` runs
-several variants at once over the four settings and `tools/ctf_ab.py` scores
-them; `CTF_SEED0` starts the seeds elsewhere for a check on unseen matches.
-"What the bench found" below has the role changes tried and what they scored.
+`CTF_AB=dodge,evade` plays a single row instead: the plan with those switches
+each turned the other way from how they ship, against the shipping plan. Both
+sides deal jobs the same way, so only how the bots play differs;
+`CTF_AB=none` is the twin check and must come out level. `tools/ctf_ab.sh`
+runs several variants at once over the four settings and `tools/ctf_ab.py`
+scores them; `CTF_SEED0` starts the seeds elsewhere for a check on unseen
+matches.
+
+### Switches
+
+`brain::switch` is the one list of named switches on how a bot plays: the
+seven parts of movement the tournament turns off one at a time
+(`wall_slide`, `unjam`, `circle`, `fetch`, `hearing`, `dodge`, `evade`), and
+any change under test. Each row has a name and whether it ships on. Code
+reads `style.on(Switch::Dodge)`, so a misspelt switch does not compile;
+names are read only at the edges (a bot's `without` and `with` in
+world.json, a tournament entry, `CTF_AB`, `LEAGUE_WITHOUT`), and an unknown
+one is reported. Once a change has a verdict its row goes, and the code it
+guarded is kept as plain code or deleted.
 
 `worlds/ctfbox` is the instrument (a flat roofed room with two pillars a half)
 and `worlds/sluice` the map (three lanes, mirrored). Run both: the standings
@@ -648,7 +652,7 @@ kept:
 - `press`: attackers' urgency is raised to 0.85, over the bar for breaking off
   and for chasing.
 
-The five that lost and are still in the code behind `CTF_ON` are `overwatch`
+The five that lost, deleted on 2026-12-12, were `overwatch`
 (a bot parked on high ground is one not attacking or defending), `react`
 (defenders leave their posts too soon), `cutoff` (heading the thief off
 arrives where it is not yet), `lead` (an escort in front dies first) and
@@ -685,15 +689,15 @@ came out level or worse and are off. Going for ammunition with every gun
 empty, instead of closing, was tried and taken out: on a map with no pads
 for the gun the bot roamed for the rest of the match.
 
-Of the 24 role changes (`brain::TWEAKS`), one is clearly better: `attack1`
+Of the 24 role changes, one is clearly better: `attack1`
 (within 15 m of the flag an attacker stops trading and runs for it, shooting
-on the move). It is now on by default as `commit`. `carry2` (a carrier dodges
+on the move). It is now plain code. `carry2` (a carrier dodges
 while it sees an enemy) and `escort2` (an escort prefers enemies near the
 carrier) scored well at first and fell to noise on unseen seeds. The defend,
 retrieve and return changes were level or worse. Of the stance changes,
 `stance` (the defender holds midfield while home is quiet) and `reset` (the
 defender attacks too after a wipe) were level to slightly positive and are on
-by default because they make a more open game against a player. `group` and
+in the plain code because they make a more open game against a player. `group` and
 `lane` lost badly: attackers spread over the lanes are also the side's screen
 in the middle.
 

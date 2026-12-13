@@ -1,0 +1,9 @@
+{
+  "name": "arena_relic_worth",
+  "version": 1,
+  "introduced_by": "mutators",
+  "notes": "The relic is worth more a second from here on: a gold sweep round the edge and a rising chime.",
+  "say": {"lane": "banner", "size": 2.6, "hold_s": 2.4, "priority": 4, "expire_s": 3.5, "style": "arena_alert"},
+  "tint": {"alpha": 0.35, "attack": 0.1, "secs": 1.0, "sweep": true},
+  "sound": {"chime": "best", "gain": 0.45, "pitch": 1.0}
+}

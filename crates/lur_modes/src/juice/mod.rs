@@ -22,7 +22,7 @@ mod zombies;
 
 pub use announce::Say;
 pub use lettering::StyleDef;
-pub use moment::{ArenaMoment, Feel, FightMoment, Kill, Moment, Moments, Outcome, RaceMoment, Rival, Start, ZombieMoment};
+pub use moment::{ArenaMoment, Feel, FightMoment, Kill, Moment, Moments, Outcome, RaceMoment, Reveal, Rival, Start, ZombieMoment};
 pub use crate::world::drawn::ScreenFx;
 use crate::defs::recipe;
 pub use recipe::{RecipeDef, Slot};
@@ -30,6 +30,7 @@ pub use settings::{Channel, Context, Mix, Settings};
 
 use lur_ui::hud::Hud;
 use crate::rig::Camera;
+use crate::world::noise::smoothstep;
 use announce::Announcer;
 use glam::{Mat4, Quat, Vec3};
 use lettering::{Lettering, When, Words};
@@ -84,13 +85,35 @@ impl Director for Explore {
     fn feel(&mut self, _f: &Feel, _dt: f32, _out: &mut Vec<Play>) {}
 }
 
+/// What juice knows about one way of playing. A new game adds a `Context`,
+/// a director and a row here; its switch is a field of `Settings`.
+pub(super) struct Way {
+    context: Context,
+    /// Its name on the settings page.
+    pub(super) title: &'static str,
+    /// The lettering style its own numbers wear (`Pops::words`), and the
+    /// one a results screen's headline wears (`Pops::headline`).
+    numbers: Option<&'static str>,
+    headline: Option<&'static str>,
+    /// Whether a slow-motion recipe not marked for the race plays here.
+    slows: bool,
+    director: fn() -> Box<dyn Director>,
+}
+
+const WAYS: [Way; 4] = [
+    Way { context: Context::Arena, title: "ARENA", numbers: Some("arena"), headline: Some("arena_win"), slows: true, director: || Box::<arena::Arena>::default() },
+    Way { context: Context::Race, title: "RACING", numbers: Some("race"), headline: Some("race_gold"), slows: false, director: || Box::<race::Race>::default() },
+    Way { context: Context::Zombies, title: "ZOMBIES", numbers: Some("horror"), headline: Some("horror"), slows: true, director: || Box::<zombies::Zombies>::default() },
+    Way { context: Context::Explore, title: "EXPLORING", numbers: None, headline: None, slows: false, director: || Box::new(Explore) },
+];
+
+/// The row for `c`. `every_context_has_a_row` (tests.rs) keeps the table whole.
+pub(super) fn way(c: Context) -> &'static Way {
+    WAYS.iter().find(|w| w.context == c).unwrap_or(&WAYS[WAYS.len() - 1])
+}
+
 fn director(c: Context) -> Box<dyn Director> {
-    match c {
-        Context::Race => Box::<race::Race>::default(),
-        Context::Explore => Box::new(Explore),
-        Context::Arena => Box::<arena::Arena>::default(),
-        Context::Zombies => Box::<zombies::Zombies>::default(),
-    }
+    (way(c).director)()
 }
 
 /// Effects playing at once; past this the oldest goes.
@@ -171,11 +194,6 @@ fn envelope(age: f32, attack: f32, secs: f32) -> f32 {
     left * left
 }
 
-fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
-    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
 /// A part of the HUD as an effect has it now: its size against its own, how
 /// far down it is from its place in HUD units, and a colour over its own by
 /// the fourth number's share.
@@ -204,15 +222,23 @@ pub struct Pops {
     pub running_on: bool,
     /// How `words` are lettered; None for the HUD's own type.
     look: Option<Lettering>,
+    /// How a results screen's headline is lettered (`headline`).
+    head: Option<Lettering>,
 }
 
 impl Default for Pops {
     fn default() -> Self {
-        Pops { slots: [Pop { scale: 1.0, slide: 0.0, ink: [0.0; 4] }; SLOTS], reveal: false, running_on: false, look: None }
+        Pops { slots: [Pop { scale: 1.0, slide: 0.0, ink: [0.0; 4] }; SLOTS], reveal: false, running_on: false, look: None, head: None }
     }
 }
 
 impl Pops {
+    /// Pops with lists revealed line by line and nothing lettered: for a
+    /// results screen's tests.
+    pub fn revealing() -> Pops {
+        Pops { reveal: true, ..Pops::default() }
+    }
+
     pub fn at(&self, s: Slot) -> Pop {
         self.slots[s as usize]
     }
@@ -220,6 +246,52 @@ impl Pops {
     /// How wide `words` draws `text`.
     pub fn width(&self, text: &str, size: f32) -> f32 {
         self.look.map_or_else(|| Hud::text_width(text, size), |l| l.measure(size, text))
+    }
+
+    /// How wide `headline` draws `text`.
+    pub fn headline_width(&self, text: &str, size: f32) -> f32 {
+        self.head.map_or_else(|| Hud::text_width(text, size), |l| l.measure(size, text))
+    }
+
+    /// The lettering a headline wears: the loudest, unless it is to be in
+    /// one colour (a side's), which the numbers' style takes and a rainbow
+    /// would not.
+    fn head_look(&self, ink: Option<[f32; 3]>) -> Option<Lettering> {
+        if ink.is_some() {
+            self.look.or(self.head)
+        } else {
+            self.head
+        }
+    }
+
+    /// How wide `headline` draws `text` in `ink`.
+    pub fn headline_width_in(&self, text: &str, size: f32, ink: Option<[f32; 3]>) -> f32 {
+        self.head_look(ink).map_or_else(|| Hud::text_width(text, size), |l| l.measure(size, text))
+    }
+
+    /// A results screen's headline (the winner's name), top left at (x, y):
+    /// in the game's loudest lettering with announcements on, its letters
+    /// coming in from `age` 0 and moving after, and a plain label without.
+    #[allow(clippy::too_many_arguments)] // as `words`, and its age
+    pub fn headline(&self, hud: &mut Hud, x: f32, y: f32, size: f32, ink: Option<[f32; 3]>, plain: [f32; 4], age: f32, text: &str) {
+        match &self.head_look(ink) {
+            Some(l) => l.draw(hud, x, y + 6.4 * size, size, ink, 1.0, When { age, left: 100.0, out_s: 1.0, motion: 1.0 }, text),
+            None => {
+                hud.label(x, y, size, plain, text);
+            }
+        }
+    }
+
+    /// The same set in the numbers' lettering, its letters coming in from
+    /// `age` 0: a row or a line arriving on a results screen.
+    #[allow(clippy::too_many_arguments)] // as `words`, and its age
+    pub fn words_in(&self, hud: &mut Hud, x: f32, y: f32, size: f32, ink: Option<[f32; 3]>, plain: [f32; 4], age: f32, text: &str) {
+        match &self.look {
+            Some(l) => l.draw(hud, x, y + 6.4 * size, size, ink, plain[3], When { age, left: 100.0, out_s: 1.0, motion: 0.3 }, text),
+            None => {
+                hud.label(x, y, size, plain, text);
+            }
+        }
     }
 
     /// A few words or a number of the activity's own HUD with its top left
@@ -306,8 +378,8 @@ impl Juice {
         let tag = lib as *const _ as usize;
         if tag != self.lib_tag {
             self.lib_tag = tag;
-            self.defs = lib.juice.clone();
-            self.styles = lib.lettering.clone();
+            self.defs = lib.juice.to_vec();
+            self.styles = lib.lettering.to_vec();
             self.live.clear();
         }
     }
@@ -342,8 +414,7 @@ impl Juice {
     pub fn take(&mut self, moments: Vec<Moment>, mix: &Mix) {
         // `VG_JUICE_LOG=1` prints each one, with the juice clock: what a game
         // reports, seen from a headless run.
-        static LOG: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        let log = *LOG.get_or_init(|| std::env::var_os("VG_JUICE_LOG").is_some());
+        let log = lur_base::knob::VG_JUICE_LOG.is_set();
         for m in moments {
             if log {
                 eprintln!("juice {:7.2} {:?} {m:?}", self.t, self.context);
@@ -391,12 +462,7 @@ impl Juice {
 
     /// The style an activity's own numbers wear (`Pops::words`).
     fn numbers(&self) -> Option<Lettering> {
-        self.style(match self.context {
-            Context::Race => "race",
-            Context::Arena => "arena",
-            Context::Zombies => "horror",
-            Context::Explore => return None,
-        })
+        self.style(way(self.context).numbers?)
     }
 
     fn start(&mut self, def: Option<usize>, p: Play, mix: &Mix) {
@@ -423,7 +489,7 @@ impl Juice {
         }
         // Never in a race, where the rivals are still racing.
         // A photo finish is the exception: it slows every kart alike.
-        let slows = |s: &&recipe::SlowDef| (mix.slow && matches!(self.context, Context::Arena | Context::Zombies)) || (s.race && matches!(self.context, Context::Race) && mix.motion > 0.0);
+        let slows = |s: &&recipe::SlowDef| (mix.slow && way(self.context).slows) || (s.race && matches!(self.context, Context::Race) && mix.motion > 0.0);
         if let Some(s) = d.slow.as_ref().filter(slows) {
             self.slow = Some((s.scale.clamp(0.05, 1.0), s.secs));
         }
@@ -629,7 +695,9 @@ impl Juice {
 
     /// How the activity's own HUD is to be drawn.
     pub fn pops(&self, mix: &Mix, ahead: f32) -> Pops {
-        let mut out = Pops { reveal: mix.announce > 0.0, running_on: self.slowing(), look: self.numbers().filter(|_| mix.announce > 0.0), ..Pops::default() };
+        let on = mix.announce > 0.0;
+        let head = way(self.context).headline.and_then(|n| self.style(n));
+        let mut out = Pops { reveal: on, running_on: self.slowing(), look: self.numbers().filter(|_| on), head: head.filter(|_| on), ..Pops::default() };
         for l in &self.live {
             let Some(p) = &self.defs[l.def].pop else { continue };
             let share = if p.slot == Slot::Cross { mix.hits } else { mix.announce };

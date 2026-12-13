@@ -9,7 +9,7 @@ pub struct Deposit {
     at: Pos,
     radius: f32,
     thickness: f32,
-    mat: String,
+    mat: crate::library::MatName,
     /// "dome" eases the layer out to nothing at the rim with no kink, for a
     /// knoll or a low hill; the default thins as 1 - (d/r)^2 and ends in a
     /// slight step at the rim (a fan of silt or scree).
@@ -28,12 +28,12 @@ fn default_depth() -> f32 {
 }
 
 impl Process for Deposit {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let Deposit { at, radius, thickness, mat, shape, depth } = self;
         let dome = shape.as_deref() == Some("dome");
         let cause = cx.cause;
-        let c = cx.pos(at);
-        let m = cx.mat(mat);
+        let c = cx.pos(at)?;
+        let m = cx.mat(mat)?;
         each_near(&mut cx.f, c, *radius, |f: &mut Fields, i, d, _| {
             let k = (1.0 - (d / radius).powi(2)).max(0.0);
             let t = thickness * if dome { k * k } else { k };
@@ -42,6 +42,6 @@ impl Process for Deposit {
                 f.cause[i] = cause;
             }
         });
-        format!("{thickness} m of {mat} at {:.0},{:.0}", c.x, c.y)
+        Ok(format!("{thickness} m of {mat} at {:.0},{:.0}", c.x, c.y))
     }
 }

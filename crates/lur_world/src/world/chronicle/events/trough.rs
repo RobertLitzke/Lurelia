@@ -1,5 +1,6 @@
+use crate::world::fields::Water;
 use crate::world::material::Mat;
-use crate::world::chronicle::geom::{densify, each_near};
+use crate::world::chronicle::geom::each_near;
 use crate::world::chronicle::{EventCtx, Process};
 use crate::world::fields::{Fields, Poi, Pos};
 use crate::world::noise::{perlin2, smoothstep};
@@ -47,7 +48,7 @@ pub struct Trough {
     ledge: f32,
     /// Floor material above the sea (a gravel flat at a fjord's head).
     #[serde(default)]
-    floor_mat: Option<String>,
+    floor_mat: Option<crate::library::MatName>,
     #[serde(default)]
     sill: Option<Sill>,
     #[serde(default)]
@@ -75,14 +76,13 @@ fn default_sill_len() -> f32 {
 }
 
 impl Process for Trough {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let pts: Vec<Vec2> = self.path.iter().map(|p| cx.pos(p)).collect();
-        let line = densify(&pts, self.meander, cx.seed);
-        let floor_m = self.floor_mat.as_ref().map(|m| cx.mat(m));
-        let sill = self.sill.as_ref().map(|s| (cx.pos(&s.at), s.top, s.length.max(1.0)));
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let line = cx.line(&self.path, false, self.meander)?;
+        let floor_m = self.floor_mat.as_ref().map(|m| cx.mat(m)).transpose()?;
+        let sill = self.sill.as_ref().map(|s| Ok::<_, String>((cx.pos(&s.at)?, s.top, s.length.max(1.0)))).transpose()?;
         let (seed, cause) = (cx.seed, cx.cause);
         if line.len() < 2 {
-            return "skipped".into();
+            return Ok("skipped".into());
         }
         let f = &mut cx.f;
         let total: f32 = line.windows(2).map(|w| w[0].distance(w[1])).sum::<f32>().max(1.0);
@@ -108,10 +108,11 @@ impl Process for Trough {
         }
         let wall = Wall { rim: self.rim, side: self.side, shape: self.shape, ledge: self.ledge, floor_mat: floor_m };
         let (cells, deepest) = carve(f, &line, &bed, &halves, &wall, seed, cause);
-        if let (Some(name), Some(&head)) = (&self.poi, pts.first()) {
+        if let (Some(name), Some(head)) = (&self.poi, self.path.first()) {
+            let head = cx.pos(head)?;
             cx.pois.push(Poi { name: name.clone(), pos: head, cause });
         }
-        format!("trough {total:.0} m long, floor {:.0} -> {:.0} m, deepest {deepest:.0} m, {cells} m2 cut", bed[0], bed[bed.len() - 1])
+        Ok(format!("trough {total:.0} m long, floor {:.0} -> {:.0} m, deepest {deepest:.0} m, {cells} m2 cut", bed[0], bed[bed.len() - 1]))
     }
 }
 
@@ -198,8 +199,8 @@ pub fn carve(f: &mut Fields, line: &[Vec2], bed: &[f32], halves: &[f32], w: &Wal
             } else {
                 f.cliff[i] = 0.0;
             }
-            if f.water[i] == 3 {
-                f.water[i] = 0;
+            if f.water[i] == Water::Path {
+                f.water[i] = Water::None;
             }
             f.surface[i] = 0;
             if x <= 2.0 && target > f.sea {

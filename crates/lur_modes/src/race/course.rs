@@ -13,7 +13,7 @@ use glam::{Vec2, Vec3};
 
 use crate::fx::Cue;
 use crate::vehicle::Vehicle;
-use crate::world::fields::{Smash, Zone};
+use crate::world::fields::{Smash, Zone, ZoneKind};
 use crate::world::store::{Cell, Store};
 
 /// Voxels a metre.
@@ -157,7 +157,7 @@ impl Course {
     /// The tide at the leader's `lap`: the sea moved toward that lap's level
     /// over `TIDE_S`, from where the first lap has it at once.
     pub fn tide_step(&mut self, lap: usize, dt: f32) {
-        let Some(z) = self.zones.iter().find(|z| z.kind == "tide" && !z.laps.is_empty()) else { return };
+        let Some(z) = self.zones.iter().find(|z| z.kind == ZoneKind::Tide && !z.laps.is_empty()) else { return };
         let want = z.laps[lap.min(z.laps.len() - 1)].clamp(0.0, 1.0);
         let now = self.tide.unwrap_or(want);
         let step = dt / TIDE_S;
@@ -172,7 +172,7 @@ impl Course {
     /// The shove of a wave breaking over lap distance `s` now, m/s², if
     /// one is.
     fn wave(&self, s: f32) -> Option<Vec3> {
-        self.zones.iter().filter(|z| z.kind == "wave" && z.on(s)).find_map(|z| {
+        self.zones.iter().filter(|z| z.kind == ZoneKind::Wave && z.on(s)).find_map(|z| {
             (self.set_at(z) < WAVE_BREAK).then(|| {
                 let b = z.bearing.to_radians();
                 Vec3::new(b.sin(), 0.0, -b.cos()) * z.value
@@ -190,8 +190,8 @@ impl Course {
         let clock = self.clock;
         for i in 0..self.zones.len() {
             let z = &self.zones[i];
-            match z.kind.as_str() {
-                "event" => {
+            match z.kind {
+                ZoneKind::Event => {
                     if clock < self.ready[i] {
                         continue;
                     }
@@ -212,7 +212,7 @@ impl Course {
                         cues.push(Cue { name: fx_name(name), at, radius: z.gust.max(0.5), dir: Vec3::Y * 4.0, amount: if z.value > 0.0 { z.value } else { 1.0 } });
                     }
                 }
-                "wave" => {
+                ZoneKind::Wave => {
                     let t = self.set_at(z);
                     let was = self.swell[i];
                     self.swell[i] = t;
@@ -258,7 +258,7 @@ impl Course {
     }
 
     /// The zones of `kind` that lap distance `s` is on.
-    fn at<'a>(&'a self, kind: &'a str, s: f32) -> impl Iterator<Item = &'a Zone> + 'a {
+    fn at(&self, kind: ZoneKind, s: f32) -> impl Iterator<Item = &Zone> + '_ {
         self.zones.iter().filter(move |z| z.kind == kind && z.on(s))
     }
 
@@ -283,13 +283,19 @@ impl Course {
     /// The wind on lap distance `s` now (`ahead` = 0) or soon: the push, m/s²,
     /// across the ground.
     pub fn wind(&self, s: f32, ahead: f32) -> Vec3 {
-        self.at("wind", s)
+        self.at(ZoneKind::Wind, s)
             .map(|z| {
                 let b = z.bearing.to_radians();
                 // Bearing clockwise from north; x east, z south.
                 Vec3::new(b.sin(), 0.0, -b.cos()) * z.value * self.blow(z, ahead)
             })
             .fold(Vec3::ZERO, |a, b| a + b)
+    }
+
+    /// Whether the course sets each kart's gravity itself (`drive`), every
+    /// step.
+    pub fn sets_gravity(&self) -> bool {
+        !self.zones.is_empty()
     }
 
     /// Whether kart `k` (0 the player) is gliding.
@@ -311,12 +317,12 @@ impl Course {
         }
         if car.grounded > 0 {
             self.gliding[k] = false;
-        } else if !self.gliding[k] && car.air_time < 0.3 && self.at("glide", s).next().is_some() {
+        } else if !self.gliding[k] && car.air_time < 0.3 && self.at(ZoneKind::Glide, s).next().is_some() {
             self.gliding[k] = true;
         }
         car.gliding = self.gliding[k];
         if self.gliding[k] {
-            let g = self.zones.iter().find(|z| z.kind == "glide").map_or(0.3, |z| z.value.max(0.05));
+            let g = self.zones.iter().find(|z| z.kind == ZoneKind::Glide).map_or(0.3, |z| z.value.max(0.05));
             let flat = Vec3::new(car.b.vel.x, 0.0, car.b.vel.z);
             let fwd = car.forward();
             let nose = Vec3::new(fwd.x, 0.0, fwd.z).normalize_or_zero();
@@ -333,7 +339,7 @@ impl Course {
             if car.b.vel.y < -4.0 {
                 car.b.vel.y += (-4.0 - car.b.vel.y) * (dt * 1.5).min(1.0);
             }
-            for z in self.zones.iter().filter(|z| z.kind == "thermal" && z.at.len() >= 3) {
+            for z in self.zones.iter().filter(|z| z.kind == ZoneKind::Thermal && z.at.len() >= 3) {
                 let d = Vec2::new(car.pos().x - z.at[0], car.pos().z - z.at[1]).length();
                 if d < z.at[2] {
                     car.b.vel.y += z.value * (1.0 - d / z.at[2]).max(0.3) * dt;
@@ -351,7 +357,7 @@ impl Course {
             car.b.vel += w * k * dt;
         }
         if !self.gliding[k] {
-            car.gravity_k = self.at("gravity", s).map(|z| z.value).next().unwrap_or(1.0);
+            car.gravity_k = self.at(ZoneKind::Gravity, s).map(|z| z.value).next().unwrap_or(1.0);
         }
     }
 
@@ -420,7 +426,7 @@ impl Course {
     pub fn flood(&mut self, lap: usize, store: &Store) {
         let Some(water) = self.water else { return };
         for (i, z) in self.zones.iter().enumerate() {
-            if z.kind != "flood" || z.laps.is_empty() {
+            if z.kind != ZoneKind::Flood || z.laps.is_empty() {
                 continue;
             }
             let k = lap.min(z.laps.len() - 1);
@@ -475,7 +481,7 @@ impl Course {
             .iter()
             .zip(&self.zones)
             .enumerate()
-            .filter(|(_, (_, z))| z.kind == "flood")
+            .filter(|(_, (_, z))| z.kind == ZoneKind::Flood)
             .map(|(i, (l, _))| l.map_or("-".into(), |l| format!("{}:{}", l + 1, self.flood_cells[i])))
             .collect();
         if !floods.is_empty() {
@@ -492,7 +498,7 @@ impl Course {
     /// out on the verges as the lap says (`Zone::species`).
     pub fn herds(&mut self, lap: usize, player_s: f32, track: &crate::vehicle::bot::Track) {
         for (i, z) in self.zones.iter().enumerate() {
-            if z.kind != "herd" || z.laps.is_empty() || z.species.is_empty() {
+            if z.kind != ZoneKind::Herd || z.laps.is_empty() || z.species.is_empty() {
                 continue;
             }
             let ahead = (z.from - player_s).rem_euclid(self.length.max(1.0));
@@ -556,7 +562,7 @@ impl Course {
         self.zones
             .iter()
             .enumerate()
-            .find(|(i, z)| z.kind == "flood" && z.on(s) && self.flood_cells.get(*i).is_some_and(|&c| c > 0))
+            .find(|(i, z)| z.kind == ZoneKind::Flood && z.on(s) && self.flood_cells.get(*i).is_some_and(|&c| c > 0))
             .map(|(_, z)| (z.to + 4.0).rem_euclid(self.length.max(1.0)))
     }
 
@@ -575,7 +581,7 @@ impl Course {
         let r = |m: u32| ((crate::world::noise::hash32(seed ^ m.wrapping_mul(0x9e37)) % 1000) as f32 / 1000.0) - 0.5;
         let len = self.length.max(1.0);
         let mut cues = Vec::new();
-        for z in self.zones.iter().filter(|z| z.kind == "thermal" && z.at.len() >= 3) {
+        for z in self.zones.iter().filter(|z| z.kind == ZoneKind::Thermal && z.at.len() >= 3) {
             if Vec2::new(z.at[0] - p.x, z.at[1] - p.z).length() > 250.0 {
                 continue;
             }
@@ -596,7 +602,7 @@ impl Course {
                 amount: 0.6,
             });
         }
-        for z in self.zones.iter().filter(|z| z.kind == "wind" && z.gust > 0.0) {
+        for z in self.zones.iter().filter(|z| z.kind == ZoneKind::Wind && z.gust > 0.0) {
             // Coming and not yet at full strength: the streaks are the warning.
             let soon = self.blow(z, GUST_WARN);
             if soon <= 0.05 || self.blow(z, 0.0) > 0.9 {
@@ -679,7 +685,7 @@ mod tests {
         let zone = Zone {
             from: 100.0,
             to: 140.0,
-            kind: "flood".into(),
+            kind: ZoneKind::Flood,
             laps: vec![0.0, 0.6],
             ..Default::default()
         };
@@ -700,7 +706,7 @@ mod tests {
         let zone = Zone {
             from: 100.0,
             to: 160.0,
-            kind: "herd".into(),
+            kind: ZoneKind::Herd,
             value: 3.0,
             laps: vec![0.0, 6.0, -1.0],
             species: "cow".into(),

@@ -9,14 +9,14 @@ pub struct Ashfall {
     thickness: f32,
     reach: f32,
     depth: f32,
-    mat: String,
+    mat: crate::library::MatName,
 }
 
 impl Process for Ashfall {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let Ashfall { from, thickness, reach, depth, mat } = self;
-        let c = cx.pos(from);
-        let m = cx.mat(mat);
+        let c = cx.pos(from)?;
+        let m = cx.mat(mat)?;
         let f = &mut cx.f;
         let mut cells = 0;
         for i in 0..f.n * f.n {
@@ -30,6 +30,6 @@ impl Process for Ashfall {
                 cells += 1;
             }
         }
-        format!("{mat} band under {cells} m2")
+        Ok(format!("{mat} band under {cells} m2"))
     }
 }

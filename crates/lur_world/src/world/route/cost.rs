@@ -121,7 +121,7 @@ impl Grid {
                 let i = f.idx(p.x, p.y);
                 let k = z * n + x;
                 g.h[k] = f.h[i];
-                g.wet[k] = f.water[i] == 1 || f.h[i] < f.sea;
+                g.wet[k] = f.open_water(i) || f.h[i] < f.sea;
                 g.depth[k] = (f.sea - f.h[i]).max(0.0);
                 g.cliff[k] = f.cliff[i];
                 g.taken[k] = f.occupied[i];
@@ -317,12 +317,9 @@ pub fn simplify(line: &[Vec2], tol: f32) -> Vec<Vec2> {
         return line.to_vec();
     }
     let (a, b) = (line[0], line[line.len() - 1]);
-    let ab = b - a;
-    let l2 = ab.length_squared().max(1e-6);
     let mut worst = (0.0f32, 0usize);
     for (k, p) in line.iter().enumerate().skip(1).take(line.len() - 2) {
-        let t = ((*p - a).dot(ab) / l2).clamp(0.0, 1.0);
-        let d = p.distance(a + ab * t);
+        let d = crate::world::chronicle::geom::seg_foot_e6(a, b, *p).0;
         if d > worst.0 {
             worst = (d, k);
         }

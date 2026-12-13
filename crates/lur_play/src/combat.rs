@@ -1531,6 +1531,16 @@ impl Combat {
         self.sludge.clear_by(who, &mut self.edits);
     }
 
+    /// Every tracer still fading, as a line: its ends, its width and its
+    /// colour now. For a recording of what was in the air (`draw` draws
+    /// the same from the live list).
+    pub fn tracer_lines(&self) -> impl Iterator<Item = (Vec3, Vec3, f32, [f32; 4])> + '_ {
+        self.tracers.iter().map(|t| {
+            let a = (t.left / t.of.max(1e-3)).clamp(0.0, 1.0);
+            (t.a, t.b, t.width, [t.tint[0], t.tint[1], t.tint[2], a * 0.95])
+        })
+    }
+
     /// Draw it all as overlay lines: tracers fading, shells as a bright
     /// streak along their flight.
     /// Overlay lines are ribbons a fixed width in metres, so anything within

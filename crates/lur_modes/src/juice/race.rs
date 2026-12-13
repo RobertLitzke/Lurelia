@@ -1,7 +1,7 @@
 //! The race's director: what each moment of a race looks like. Banners are
 //! the race's own business (GO, laps, the finish), callouts the player's.
 
-use super::moment::{RaceMoment, Rival, Start};
+use super::moment::{RaceMoment, Reveal, Rival, Start};
 use super::{Director, Feel, Moment, Play, Say};
 
 /// Seconds between the beats of an incoming rocket, far off and close. The
@@ -156,6 +156,55 @@ impl Director for Race {
                 Play { say: words, ..Play::of("race_record") }
             }
             RaceMoment::BackOnTrack => Play { say: say("BACK ON THE TRACK", "track", true), ..Play::of("race_back_on_track") },
+            // A cup's sky turning with the lap: the line loud, and a sound
+            // for what is coming. Night falling is darker than any weather.
+            RaceMoment::Sky { text, kind, dark, last } => {
+                let recipe = match *kind {
+                    "rain" => "race_sky_wet",
+                    "thunder" | "storm" => "race_sky_storm",
+                    "snow" => "race_sky_snow",
+                    "fog" => "race_sky_dark",
+                    _ if *dark => "race_sky_dark",
+                    _ => "race_sky_clear",
+                };
+                let amount = if *last { LAST_LAP } else { 1.0 };
+                Play { amount, say: say(text.clone(), "sky", true), ..Play::of(recipe) }
+            }
+            // The results board: a tick a row, rising to first place, and a
+            // chime an award, each a step higher (the arena's board sounds).
+            RaceMoment::Board(r) => match r {
+                Reveal::Winner => Play::of("arena_board_winner"),
+                Reveal::Row { place, mine } => Play {
+                    pitch: (1.0 + 0.07 * (8usize.saturating_sub(*place)) as f32).min(1.8),
+                    amount: if *mine { 1.3 } else { 1.0 },
+                    ..Play::of("arena_board_row")
+                },
+                Reveal::Award { mine, n } => Play {
+                    pitch: 1.0 + 0.12 * *n as f32,
+                    amount: if *mine { 1.3 } else { 1.0 },
+                    ..Play::of("arena_board_award")
+                },
+                Reveal::Rival { .. } => return,
+            },
+            // ELIMINATION: the warning rises a step each time it is told.
+            RaceMoment::Danger { step, metres } => Play {
+                pitch: 1.0 + 0.2 * *step as f32,
+                amount: 0.7 + 0.15 * *step as f32,
+                say: with("YOU ARE LAST", format!("OUT IN {metres} M"), "danger"),
+                ..Play::of("race_danger")
+            },
+            RaceMoment::Saved => Play { say: say("SAVED", "danger", true), ..Play::of("race_saved") },
+            RaceMoment::Out { mine: true, ordinal, .. } => Play { say: with("YOU ARE OUT", ordinal.clone(), "out"), ..Play::of("race_out") },
+            RaceMoment::Out { rival, mine: false, .. } => Play { ink: Some(rival.ink), say: say(format!("{} IS OUT", rival.name), "out", true), ..Play::of("race_out") },
+            RaceMoment::FinalTwo { rival, mine } => {
+                let sub = if *mine { format!("YOU AND {}", rival.name) } else { String::new() };
+                Play { ink: Some(rival.ink), say: with("FINAL TWO", sub, "out"), ..Play::of("race_final_two") }
+            }
+            RaceMoment::BountyOn { mine: true, .. } => Play { say: with("BOUNTY ON YOU", "NO ITEMS FOR THE LEADER", "bounty"), ..Play::of("race_bounty_on") },
+            RaceMoment::BountyOn { rival, mine: false } => Play { ink: Some(rival.ink), say: say(format!("BOUNTY ON {}", rival.name), "bounty", true), ..Play::of("race_bounty_on") },
+            RaceMoment::BountyPaid { rival, mine: true } => Play { ink: Some(rival.ink), say: with("BOUNTY", format!("{} HIT  BOOST", rival.name), "bounty"), ..Play::of("race_bounty_paid") },
+            RaceMoment::BountyPaid { rival, mine: false } => Play { say: say(format!("{} TOOK THE BOUNTY", rival.name), "bounty", false), ..Play::of("race_hit_by") },
+            RaceMoment::Float { secs } => Play { amount: (secs / 3.0).clamp(0.5, 1.0), say: say(format!("HANG TIME {secs:.1} S"), "air", false), ..Play::of("race_float") },
         };
         out.push(play);
     }

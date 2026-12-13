@@ -1,0 +1,13 @@
+{
+  "name": "race_out",
+  "version": 1,
+  "introduced_by": "race_mutators",
+  "notes": "ELIMINATION: a kart is out, in its colour, as a banner everyone sees. When it is the player's own the director says so and the place they took.",
+  "color": [255, 70, 60],
+  "say": {"lane": "banner", "size": 3.4, "hold_s": 2.0, "priority": 5, "style": "race_alert"},
+  "tint": {"alpha": 0.2, "secs": 0.5},
+  "view": {"shake": 0.15, "secs": 0.4},
+  "mark": {"size": 200, "secs": 0.6},
+  "sound": {"chime": "deep", "gain": 0.9, "pitch": 0.85},
+  "rumble": 0.6
+}

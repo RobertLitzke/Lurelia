@@ -154,7 +154,7 @@ pub fn load_atlas(name: &str, survey: bool) -> Result<Loaded, String> {
     let cache: Vec<Option<(std::path::PathBuf, u64)>> = layout
         .tiles
         .iter()
-        .map(|t| crate::world::cache::wanted(&t.world).then(|| (crate::world::cache::tile_path(&t.world, name), crate::world::cache::key(&t.world) ^ lkey.rotate_left(17))))
+        .map(|t| crate::world::cache::key_if_wanted(&crate::worldload::WorldFiles::read(&t.world)).map(|k| (crate::world::cache::tile_path(&t.world, name), k ^ lkey.rotate_left(17))))
         .collect();
     let far: Vec<Vec<crate::world::gen::Tree>> = worlds
         .iter()
@@ -282,7 +282,7 @@ pub fn used_entries(world: &World) -> std::collections::HashSet<String> {
     }
     // The VG_SPAWN dev hook (creatures/spawn.rs) may name a creature no biome
     // here lists, to look at it before any world has it.
-    if let Ok(v) = std::env::var("VG_SPAWN") {
+    if let Some(v) = lur_base::knob::VG_SPAWN.get() {
         used.extend(v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()));
     }
     // Hunters and their prey come along with whoever is listed, and rare
@@ -498,7 +498,7 @@ pub fn creatures_using(world: &World, used: std::collections::HashSet<String>) -
     // use (docs/CREATURES.md "Model resolution and decimation").
     let t0 = std::time::Instant::now();
     models::bake_all(&mut models_out);
-    if std::env::var("LOD_TIMES").is_ok() {
+    if lur_base::knob::LOD_TIMES.is_set() {
         eprintln!("creature levels of detail baked in {:.0} ms", t0.elapsed().as_secs_f64() * 1000.0);
         // Creatures in use that would draw as voxels even in smooth mode.
         // A part with no voxels of its own draws nothing in either mode.
@@ -647,8 +647,8 @@ mod tests {
         assert_eq!(species[swimming].model, species[gator].model, "the same animal, so the same model");
         assert_eq!(species[swimming].quota, gator, "it fills the alligator's place in the biome");
         assert_eq!(species[swimming].water, Some(gator), "and points back, so it can haul out");
-        assert_eq!(species[swimming].beh.movement, "school");
-        assert_eq!(species[gator].beh.movement, "haulout");
+        assert_eq!(species[swimming].beh.movement, crate::library::Movement::School);
+        assert_eq!(species[gator].beh.movement, crate::library::Movement::Haulout);
         // Old Pale is a morph of the alligator itself now, so it can be met
         // basking as well as swimming: both forms carry it.
         let pale = find("old_pale");

@@ -174,12 +174,18 @@ impl Bones {
         }
         out.sort_unstable();
         out.dedup();
+        let (lo, hi) = self.y_range(&out);
+        (out, lo, hi)
+    }
+
+    /// The heights the bones of `list` span, metres.
+    pub fn y_range(&self, list: &[u32]) -> (f32, f32) {
         let (mut lo, mut hi) = (f32::MAX, f32::MIN);
-        for &k in &out {
+        for &k in list {
             lo = lo.min(self.bounds[k as usize].0.y);
             hi = hi.max(self.bounds[k as usize].1.y);
         }
-        (out, lo, hi)
+        (lo, hi)
     }
 
     /// Inside any bone of `list` and outside every carve: (set, round margin,
@@ -301,5 +307,13 @@ impl Bones {
             }
         }
         any
+    }
+}
+
+impl crate::world::chronicle::EventState for Bones {
+    fn finish(self, w: &mut crate::world::fields::World) {
+        let mut b = self;
+        b.index(w.f.size);
+        w.bones = b;
     }
 }

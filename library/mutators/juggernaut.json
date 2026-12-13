@@ -1,0 +1,10 @@
+{
+  "name": "juggernaut",
+  "version": 1,
+  "introduced_by": "mutators",
+  "title": "JUGGERNAUT",
+  "notes": "The leader is easier to hit, never tougher. A fighter grows by step of their height for each point of lead over the lowest score on the board, up to cap. The score is kills; in capture the flag a capture counts capture_points kills; under THE RELIC it is relic points, relic_points to a step. Sizes ease at grow_per_s heights a second. What grows is the hit volume (head included), the model, the gun and whatever is on the back; movement, the eye, health, armour and damage are unchanged, so a grown fighter fits every door it did before.",
+  "help": "The more you lead by, the bigger you get: the leader is the easiest one to hit.",
+  "hooks": {"juggernaut": {"step": 0.08, "cap": 1.8, "relic_points": 25, "capture_points": 3, "grow_per_s": 0.4}},
+  "games": ["deathmatch", "team", "ctf"]
+}

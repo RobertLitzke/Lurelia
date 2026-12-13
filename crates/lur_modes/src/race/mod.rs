@@ -16,6 +16,7 @@
 //! there.
 
 mod arms;
+mod board;
 pub mod brain;
 mod course;
 pub mod drivers;
@@ -24,13 +25,19 @@ mod fight;
 mod hud;
 mod intro;
 mod laps;
+pub mod mutators;
 mod traps;
 mod polish;
 pub mod records;
+pub mod sky;
+mod start;
 mod tally;
+pub mod run;
+#[cfg(test)]
+pub(crate) mod tests;
 
 use crate::juice::{Feel, Moments, RaceMoment as Moment};
-use crate::modes::{Activity, ActivityCtx, ModeId};
+use crate::modes::{Activity, ActivityCtx, Binding, Input, ModeId};
 use crate::player::{MoveInput, Player};
 use crate::ride::Ride;
 use crate::vehicle::bot::{Driver, Place, Rival, Style, Track};
@@ -43,6 +50,8 @@ pub use arms::ItemRules;
 use arms::{Arms, Harm, Item, Slot};
 use brain::{Brain, Lineup, Tier};
 pub use crate::cup::Cup;
+pub use start::{kart_race, start, Entry, KARTS, LEVELS};
+pub use run::{Boss, Card, Report as RunReport, RunRace, Tune};
 use glam::{Vec2, Vec3};
 pub use hud::clock;
 use hud::{ordinal, Map};
@@ -143,6 +152,9 @@ struct Pilot {
     moments: Moments,
     /// Whether their finish has gone to the records (`result`).
     reported: bool,
+    /// Out of an ELIMINATION race and watching the leader until Enter or
+    /// the end (`spectate`).
+    watching: bool,
 }
 
 impl Pilot {
@@ -183,6 +195,7 @@ impl Pilot {
             my_pos: Vec2::ZERO,
             moments: Moments::fresh(),
             reported: false,
+            watching: false,
         }
     }
 
@@ -201,9 +214,9 @@ impl Pilot {
         self.steer = if input.pad { input.stick.x } else { f32::from(u8::from(input.right)) - f32::from(u8::from(input.left)) };
         // The left button uses what the kart carries; with KART_ARMS=all the
         // digits pick the weapon.
-        self.trigger = std::mem::take(&mut actions.dig);
-        self.ahead = std::mem::take(&mut actions.place);
-        if let Some(k) = actions.select.take() {
+        self.trigger = actions.take(Input::Fire);
+        self.ahead = actions.take(Input::AltFire);
+        if let Some(k) = actions.pick() {
             self.pick = k.saturating_sub(1) % Item::WEAPONS.len();
         }
     }
@@ -266,6 +279,7 @@ struct Setup {
     autopilot: Vec<bool>,
     /// The cup this race is one of, as it stood when the race began.
     cup: Option<Cup>,
+    saved: records::Saved,
     /// The course's props and zones (course.rs).
     course: course::Course,
     /// A time trial: no rivals and no item boxes, the clock and the ghost.
@@ -279,6 +293,14 @@ struct Setup {
     perks: Vec<drivers::Perk>,
     /// How many people are playing: karts 0 to `humans - 1` are theirs.
     humans: usize,
+    /// A cup's sky for each lap of this course (sky.rs), and whether the
+    /// race is drawn mirrored (it changes nothing the race does but its
+    /// minimap and its results).
+    plan: Option<sky::CoursePlan>,
+    mirror: bool,
+    /// The race mutators on (mutators.rs), their hooks and their titles.
+    hooks: Vec<Box<dyn mutators::Hook>>,
+    titles: Vec<String>,
 }
 
 /// A time trial's ghost and what the lap being driven will leave of it.
@@ -410,6 +432,8 @@ pub struct Race {
     cup_was: Option<Cup>,
     cup: Option<Cup>,
     next: Option<Cup>,
+    /// What its records, ghost and trophy are kept under (records.rs).
+    pub(super) saved: records::Saved,
     /// A finished cup: seconds the podium has stood, once Enter asks for it
     /// after the last race; whether the finish has gone to the trophies; and
     /// whether Enter on the podium asked to leave (`take_leave`).
@@ -425,6 +449,51 @@ pub struct Race {
     /// each driver brings (drivers.rs).
     riders: Vec<Rider>,
     perks: Vec<drivers::Perk>,
+    /// The cup's sky by the lap on this course (sky.rs) as written and as
+    /// this race runs it, the share of the dry road's grip every kart has
+    /// now, and a line for each switch, for headless runs.
+    plan: Option<sky::CoursePlan>,
+    sky: Option<sky::SkyPlan>,
+    grip_now: f32,
+    sky_log: Vec<String>,
+    /// Drawn mirrored left to right (the game's MIRROR).
+    mirror: bool,
+    /// The results board (board.rs): whether its reveal was skipped, which
+    /// page shows, whether the juice layer stages it (None until it is
+    /// first drawn), and how many of its steps have been told.
+    board_skip: bool,
+    board_page: u8,
+    staged: std::cell::Cell<Option<bool>>,
+    board_told: usize,
+    podium_told: usize,
+    /// The run this race is an event of, if any (run.rs).
+    run: Option<Box<run::RunState>>,
+    /// The race mutators on (mutators.rs): their hooks, taken out while one
+    /// runs, and the titles the card and the board name.
+    hooks: Vec<Box<dyn mutators::Hook>>,
+    titles: Vec<String>,
+    /// Hits this step, by kart on kart (an item, a slam, a dash), for the
+    /// hooks.
+    hits: Vec<(usize, usize)>,
+    /// Karts out of the race (ELIMINATION), in the order they went.
+    gone: Vec<Gone>,
+    /// The karts on the grid, front first.
+    grid: Vec<usize>,
+    /// Who led last step, since when, and how often the lead changed
+    /// hands for a second or more, for headless runs.
+    lead: (Option<usize>, f32, Option<usize>),
+    lead_changes: u32,
+    /// A headless run's stretch of lap (metres round) driven at full
+    /// throttle by the autopilot (`--kart-flat`).
+    flat: Option<(f32, f32)>,
+}
+
+/// A kart out of an ELIMINATION race: which, on what lap, and when.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Gone {
+    pub k: usize,
+    pub lap: u32,
+    pub at: f32,
 }
 
 impl Race {
@@ -436,7 +505,7 @@ impl Race {
     /// places after the people.
     ///
     /// `driver` is the build seat 0's kart is driven by (avatar.rs
-    /// `BUILDS`); None draws it at random like the rivals'. The other seats'
+    /// `builds`); None draws it at random like the rivals'. The other seats'
     /// are drawn.
     #[allow(clippy::too_many_arguments)]
     pub fn new(def: &RaceDef, circuit: &Circuit, spec: Spec, rivals: Vec<Spec>, brain: Brain, grip: f32, base: usize, driver: Option<usize>, humans: usize, lib: &crate::library::Library) -> Race {
@@ -458,9 +527,9 @@ impl Race {
         // colour: seat 0's as chosen, the rest drawn at random.
         let av = crate::brain::avatar::build(Some(lib), &mut crate::models::palette());
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
-        // RACE_BUILD=N puts every driver in build N (avatar.rs `BUILDS`), for
+        // RACE_BUILD=N puts every driver in build N (avatar.rs `builds`), for
         // a look at one in a kart.
-        let fixed = std::env::var("RACE_BUILD").ok().and_then(|v| v.parse::<usize>().ok());
+        let fixed = lur_base::knob::RACE_BUILD.parse::<usize>();
         // The player's own choice of driver, and the rivals in the others
         // where there are others to draw from.
         let mine = driver.filter(|b| *b < av.bots);
@@ -475,9 +544,9 @@ impl Race {
                 };
                 // KART_DRIVERS=racer,armour,...: each kart's driver, the
                 // people's first, for headless tuning runs.
-                let seat = std::env::var("KART_DRIVERS").ok().and_then(|v| v.split(',').nth(k).map(|s| format!("bot_{}", s.trim())));
-                let build = seat.and_then(|s| crate::brain::avatar::BUILDS.iter().position(|b| *b == s)).unwrap_or(build);
-                let perk = drivers::Perk::of_build(crate::brain::avatar::BUILDS.get(build).copied().unwrap_or(""));
+                let seat = lur_base::knob::KART_DRIVERS.get().and_then(|v| v.split(',').nth(k).map(|s| format!("bot_{}", s.trim())));
+                let build = seat.and_then(|s| crate::brain::avatar::builds().iter().position(|b| *b == s)).unwrap_or(build);
+                let perk = drivers::Perk::of_build(crate::brain::avatar::builds().get(build).copied().unwrap_or(""));
                 (Rider::new(av.body(build), crate::vehicle::draw::kart_colour(k)), perk)
             })
             .unzip();
@@ -503,11 +572,16 @@ impl Race {
             races: 0,
             autopilot: vec![false; humans],
             cup: None,
+            saved: records::Saved::default(),
             trial,
             best: None,
             riders,
             perks,
             humans,
+            plan: None,
+            mirror: false,
+            hooks: Vec::new(),
+            titles: Vec::new(),
             course: course::Course::new(
                 circuit.zones.clone(),
                 circuit.smash.clone(),
@@ -516,7 +590,7 @@ impl Race {
                     .iter()
                     .filter(|z| !z.mat.is_empty())
                     .find_map(|z| lib.material(&z.mat))
-                    .or_else(|| lib.material("river_water")),
+                    .or(lib.engine().river_water),
                 circuit.walls.clone(),
                 length,
             ),
@@ -529,6 +603,152 @@ impl Race {
         self.cup = cup;
     }
 
+    /// Race this course under a cup's sky by the lap (sky.rs).
+    pub fn set_plan(&mut self, plan: Option<sky::CoursePlan>) {
+        self.sky = plan.as_ref().and_then(|c| sky::SkyPlan::new(c, self.laps));
+        self.plan = plan;
+        self.grip_now = self.level;
+    }
+
+    /// Draw the race mirrored left to right: its minimap turns over with
+    /// the world, and the results say so.
+    pub fn set_mirror(&mut self, on: bool) {
+        self.mirror = on;
+    }
+
+    /// Race with the race mutators `on` (mutators.rs), on world `world`. A
+    /// race with any saves no records.
+    pub fn set_mutators(&mut self, on: &[crate::world::fields::MutatorOn], world: &str) {
+        self.hooks = mutators::hooks_of(on, world);
+        self.titles = on.iter().map(|m| m.title.clone()).collect();
+    }
+
+    /// Whether any race mutator is on.
+    pub fn mutated(&self) -> bool {
+        !self.titles.is_empty()
+    }
+
+    /// The titles of the mutators on, for headless runs and the board.
+    pub fn mutator_titles(&self) -> &[String] {
+        &self.titles
+    }
+
+    /// Drive the autopilot at full throttle, no brake, between these lap
+    /// distances (a headless run's `--kart-flat`).
+    pub fn set_flat(&mut self, span: Option<(f32, f32)>) {
+        self.flat = span;
+    }
+
+    /// Run `f` with the hooks taken out, so it can be handed the race.
+    fn with_hooks(&mut self, f: impl FnOnce(&mut Race, &mut Vec<Box<dyn mutators::Hook>>)) {
+        let mut hooks = std::mem::take(&mut self.hooks);
+        f(self, &mut hooks);
+        self.hooks = hooks;
+    }
+
+    /// The share of gravity a kart in the air feels under the mutators.
+    fn air_gravity(&self) -> f32 {
+        self.hooks.iter().map(|h| h.air_gravity()).product()
+    }
+
+    /// Whether kart `k` may take from the boxes.
+    fn takes_items(&self, k: usize) -> bool {
+        self.hooks.iter().all(|h| h.takes_items(k))
+    }
+
+    /// The kart the rivals go after first, if a mutator names one.
+    fn wanted(&self) -> Option<usize> {
+        self.hooks.iter().find_map(|h| h.wanted())
+    }
+
+    /// Whether rival `k` should spend what it has now.
+    fn hurry(&self, k: usize) -> bool {
+        self.hooks.iter().any(|h| h.hurry(self, k))
+    }
+
+    /// Kart `k` out of the race (ELIMINATION): it takes the last place
+    /// still open, goes in a wreck's burst, and leaves the road. A person
+    /// out watches the leader (`spectate`).
+    pub(super) fn eliminate(&mut self, w: &mut [Wheel], k: usize) {
+        let place = self.karts() - self.gone.len();
+        let lap = self.laps_of(k).lap(self.track.length, self.laps);
+        self.gone.push(Gone { k, lap, at: self.clock });
+        let at = match self.bot_of(k) {
+            Some(i) => self.bots[i].car.pos(),
+            None => w.get(k).and_then(|wh| wh.ride.car()).map_or(Vec3::ZERO, |c| c.pos()),
+        } + Vec3::Y * 0.6;
+        crate::noises::emit(crate::noises::Noise::at(crate::noises::Kind::Slam, at, 1.0));
+        for (name, amount) in [("burst_flash", 1.5), ("kart_chips", 4.0), ("burst_sparks", 2.5), ("landing_dust", 2.0)] {
+            self.course.burst(name, at, amount);
+        }
+        match self.bot_of(k) {
+            Some(i) => self.bots[i].laps.finish = Some(self.clock),
+            None => {
+                let p = &mut self.pilots[k];
+                p.laps.finish = Some(self.clock);
+                p.watching = true;
+                if let Some(wh) = w.get_mut(k) {
+                    wh.ride.hide = true;
+                    wh.ride.jolt(14.0);
+                }
+            }
+        }
+        for h in 0..self.humans {
+            let m = Moment::Out { rival: self.rival(k), mine: h == k, ordinal: ordinal(place) };
+            self.pilots[h].moments.push(m);
+        }
+    }
+
+    /// Whether `what` is happening now, for a headless run to stop on for
+    /// a shot: "out" a kart near seat 0 just eliminated, "me-out" seat 0
+    /// out a moment, "bounty" the bounty kart a little way ahead of seat 0,
+    /// or what a mutator says ("danger", "final-two").
+    pub fn stop_for(&self, what: &str) -> bool {
+        let gap = |k: usize| self.laps_of(k).progress - self.laps_of(0).progress;
+        match what {
+            "out" => self.gone.last().is_some_and(|g| g.k != 0 && (0.3..1.0).contains(&(self.clock - g.at)) && gap(g.k).abs() < 150.0),
+            // The card on the grid, in a cup from its second race.
+            "card" => matches!(self.phase, Phase::Grid(t) if t < 2.5) && self.cup.as_ref().is_none_or(|c| !c.results.is_empty()),
+            "me-out" => self.gone.iter().any(|g| g.k == 0 && self.clock - g.at > 2.0),
+            "bounty" => self.wanted().is_some_and(|k| k != 0 && (6.0..30.0).contains(&gap(k))),
+            _ => self.hooks.iter().any(|h| h.flag(self, what)),
+        }
+    }
+
+    /// Whether kart `k` is out of the race (ELIMINATION).
+    fn is_gone(&self, k: usize) -> bool {
+        self.gone.iter().any(|g| g.k == k)
+    }
+
+    /// Person `h`, out, watches the leader from behind: the camera the race
+    /// sets (`Ride::shot`), their own kart parked and not drawn.
+    fn spectate(&mut self, h: usize, ride: &mut Ride, store: &Store) {
+        ride.hold = true;
+        ride.hide = true;
+        let lead = self.standings().into_iter().find(|s| s.2.is_none() && !self.is_gone(s.0)).map(|s| s.0);
+        let car = lead.and_then(|k| self.bot_of(k)).map(|i| (self.bots[i].car.pos(), self.bots[i].car.forward(), self.bots[i].laps.place.map_or(0.0, |p| p.s)));
+        let Some((pos, fwd, s)) = car else { return };
+        // The kart, not drawn, kept on the road a little behind the leader,
+        // so the world is loaded where the camera looks and the leader is
+        // driven, not carried round out of sight.
+        if let Some(mine) = ride.car_mut().filter(|c| c.pos().distance(pos) > 30.0) {
+            put_back(mine, &self.track, (s - 15.0).rem_euclid(self.track.length), store);
+        }
+        let flat = Vec3::new(fwd.x, 0.0, fwd.z).normalize_or(Vec3::Z);
+        let eye = pos - flat * 7.5 + Vec3::Y * 3.2;
+        let aim = pos + flat * 5.0 + Vec3::Y * 0.8;
+        let (e0, a0) = ride.shot.map_or((eye, aim), |s| s[1]);
+        // Eased after it, so a bump does not shake the view.
+        let (e1, a1) = (e0.lerp(eye, 0.2), a0.lerp(aim, 0.25));
+        ride.shot = Some([(e0, a0), (e1, a1)]);
+        let _ = h;
+    }
+
+    /// The lines the sky's switches left, once, for headless runs.
+    pub fn sky_lines(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.sky_log)
+    }
+
     /// The cup on its next course, once the player has asked for it on the
     /// results: main.rs loads that course with it.
     pub fn take_next(&mut self) -> Option<Cup> {
@@ -539,6 +759,7 @@ impl Race {
     /// Enter on the results): a new race from the same `Setup`, with nothing
     /// of the last one in it.
     pub fn restart(&mut self) {
+        let run = self.run.take();
         let rival = self.trial.as_ref().filter(|t| !t.follow).map(|t| (t.rival.clone(), t.car.as_ref().map(|c| c.spec.clone())));
         *self = Race::fresh(Setup {
             track: self.track.clone(),
@@ -555,16 +776,22 @@ impl Race {
             races: self.races,
             autopilot: self.pilots.iter().map(|p| p.autopilot.is_some()).collect(),
             cup: self.cup_was.clone(),
+            saved: self.saved.clone(),
             course: self.course.fresh(),
             trial: self.trial.is_some(),
             best: self.trial.as_ref().and_then(|t| t.best.clone()),
             riders: self.riders.clone(),
             perks: self.perks.clone(),
             humans: self.humans,
+            plan: self.plan.clone(),
+            mirror: self.mirror,
+            hooks: std::mem::take(&mut self.hooks),
+            titles: self.titles.clone(),
         });
         if let Some((g, spec)) = rival {
             self.set_rival(g.zip(spec));
         }
+        self.run_restarted(run);
     }
 
     /// A race not yet on its grid (`place_all` puts it there at the next
@@ -585,13 +812,19 @@ impl Race {
             races,
             autopilot,
             cup,
+            saved,
             course,
             trial,
             best,
             riders,
             perks,
             humans,
+            plan,
+            mirror,
+            hooks,
+            titles,
         } = setup;
+        let sky = plan.as_ref().and_then(|c| sky::SkyPlan::new(c, laps));
         let n = rivals.len();
         let split_at = if checkpoints.is_empty() {
             vec![track.length / 3.0, track.length * 2.0 / 3.0]
@@ -678,6 +911,7 @@ impl Race {
             track,
             gate,
             cup_was: cup.clone(),
+            saved,
             cup,
             next: None,
             podium: None,
@@ -699,6 +933,25 @@ impl Race {
             course,
             riders,
             perks,
+            plan,
+            sky,
+            grip_now: level,
+            sky_log: Vec::new(),
+            mirror,
+            board_skip: false,
+            board_page: 0,
+            staged: std::cell::Cell::new(None),
+            board_told: 0,
+            podium_told: 0,
+            run: None,
+            hooks,
+            titles,
+            hits: Vec::new(),
+            gone: Vec::new(),
+            grid: Vec::new(),
+            lead: (None, 0.0, None),
+            lead_changes: 0,
+            flat: None,
         }
     }
 
@@ -755,7 +1008,48 @@ impl Race {
 
     /// Whether everybody playing is home.
     fn all_in(&self) -> bool {
-        self.pilots.iter().all(|p| p.laps.finish.is_some())
+        self.pilots.iter().all(|p| p.laps.finish.is_some() && !p.watching)
+    }
+
+    /// Who leads, and a change of hands once a new leader has held it a
+    /// second, counted for headless runs.
+    fn lead_step(&mut self, dt: f32) {
+        let leader = self.standings().first().filter(|s| s.2.is_none()).map(|s| s.0);
+        if leader != self.lead.0 {
+            self.lead.0 = leader;
+            self.lead.1 = 0.0;
+        } else {
+            self.lead.1 += dt;
+            if self.lead.1 >= 1.0 && leader != self.lead.2 {
+                if self.lead.2.is_some() {
+                    self.lead_changes += 1;
+                }
+                self.lead.2 = leader;
+            }
+        }
+    }
+
+    /// Every kart in the air feels the mutators' share of its gravity
+    /// (LOW GRAVITY), on top of the course's own; on the ground and on a
+    /// ribbon it feels the course's alone.
+    fn air_step(&mut self, w: &mut [Wheel]) {
+        let air = self.air_gravity();
+        let own = self.course.sets_gravity();
+        let set = |car: &mut Vehicle| {
+            let course = if own { car.gravity_k } else { 1.0 };
+            car.gravity_k = mutators::air_factor(course, air, car.grounded, car.riding());
+        };
+        if air == 1.0 && !own {
+            return;
+        }
+        for wh in w.iter_mut() {
+            if let Some(car) = wh.ride.car_mut() {
+                set(car);
+            }
+        }
+        for b in self.bots.iter_mut().filter(|b| !b.ghost) {
+            set(&mut b.car);
+        }
     }
 
     /// Each kart's finish, for a headless lineup (`KART_BRAINS`): place,
@@ -770,10 +1064,24 @@ impl Race {
                     None => &self.spec.name,
                     Some(i) => &self.bots[i].car.spec.name,
                 };
-                let time = fin.map_or(format!("dnf {p:.0}m"), |t| format!("{t:.2}"));
+                let time = match self.gone.iter().find(|g| g.k == who) {
+                    Some(g) => format!("out lap {} {:.2}", g.lap, g.at),
+                    None => fin.map_or(format!("dnf {p:.0}m"), |t| format!("{t:.2}")),
+                };
                 format!("RESULT {} {who} {brain} {} {kart} {time}", place + 1, self.tiers.get(who).map_or('N', |t| t.letter()))
             })
             .collect()
+    }
+
+    /// How often the lead changed hands, the karts out, the grid (front
+    /// first), the bounties paid and the mutators on, one line for headless
+    /// runs.
+    pub fn lead_line(&self) -> String {
+        let out: Vec<String> = self.gone.iter().map(|g| format!("{}@lap{}", self.name(g.k), g.lap)).collect();
+        let titles = if self.titles.is_empty() { "none".to_string() } else { self.titles.join(", ") };
+        let grid: Vec<&str> = self.grid.iter().map(|&k| self.name(k)).collect();
+        let paid: u32 = self.tally.iter().map(|t| t.bounties).sum();
+        format!("LEAD changes {}  out [{}]  grid [{}]  bounties {paid}  mutators {titles}", self.lead_changes, out.join(" "), grid.join(" "))
     }
 
     /// What each kart did (tally.rs), a `STATS` line each, for the same
@@ -931,7 +1239,7 @@ impl Race {
     }
 
     /// A new best trial lap or trial, once, for the save folder.
-    pub fn take_ghost(&mut self) -> Option<records::Ghost> {
+    pub(super) fn take_ghost(&mut self) -> Option<records::Ghost> {
         if self.pilots[0].autopilot.is_some() {
             return None;
         }
@@ -942,7 +1250,7 @@ impl Race {
 
     /// A cup's final table, once its last race is scored: the cup's name and
     /// where the player finished, for the trophies.
-    pub fn cup_final(&mut self) -> Option<(String, records::Finish)> {
+    fn cup_final(&mut self) -> Option<(String, records::Finish)> {
         let c = self.cup.as_ref().filter(|c| c.done())?;
         if self.cup_reported || self.pilots[0].autopilot.is_some() {
             return None;
@@ -1011,32 +1319,46 @@ impl Race {
             })
             .collect();
         let near_y = w.first().map_or(0.0, |w| w.player.pos.y);
-        for i in 0..n {
-            let (p, d, lane, s) = self.slot(i);
-            let at = Vec3::new(p.x, ground(store, p, near_y), p.y);
-            let b = &mut self.bots[i];
-            b.car = Vehicle::new(b.car.spec.clone(), at, yaw_along(d));
-            b.driver.lane = lane;
-            b.laps = Laps::start(s, length);
+        // The grid: the rivals in front, the people behind, unless a
+        // mutator orders it otherwise (REVERSE GRID).
+        let mut order: Vec<usize> = (humans..humans + n).chain(0..humans.min(w.len())).collect();
+        for hk in &self.hooks {
+            hk.grid(self, &mut order);
         }
-        for (h, wh) in w.iter_mut().enumerate() {
-            let (p, d, _, s) = self.slot(n + h);
-            let at = Vec3::new(p.x, ground(store, p, wh.player.pos.y), p.y);
-            wh.ride.clear_race();
-            wh.ride.race_car(wh.player, self.spec_of(h), at, yaw_along(d));
-            wh.ride.rider = self.riders.get(h).cloned();
-            wh.ride.colour = h;
-            self.pilots[h].laps = Laps::start(s, length);
+        for (slot, &k) in order.iter().enumerate() {
+            let (p, d, lane, s) = self.slot(slot);
+            match self.bot_of(k) {
+                Some(i) => {
+                    let at = Vec3::new(p.x, ground(store, p, near_y), p.y);
+                    let b = &mut self.bots[i];
+                    b.car = Vehicle::new(b.car.spec.clone(), at, yaw_along(d));
+                    b.driver.lane = lane;
+                    b.laps = Laps::start(s, length);
+                }
+                None => {
+                    let h = k;
+                    let wh = &mut w[h];
+                    let at = Vec3::new(p.x, ground(store, p, wh.player.pos.y), p.y);
+                    wh.ride.clear_race();
+                    wh.ride.race_car(wh.player, self.spec_of(h), at, yaw_along(d));
+                    wh.ride.rider = self.riders.get(h).cloned();
+                    wh.ride.colour = h;
+                    wh.ride.hide = false;
+                    self.pilots[h].laps = Laps::start(s, length);
+                }
+            }
         }
+        self.grid = order;
+        self.with_hooks(|r, hooks| hooks.iter_mut().for_each(|h| h.reset(r)));
         self.clean_world = true;
         self.placed = true;
         self.walk = self.walks().then_some(0.0);
     }
 
-    /// One fixed step, after the people's own (Game::fixed_step). `w` is
-    /// every seat's ride and body, seat 0 first.
+    /// One fixed step, after the people's own (`Activity::after_bodies`).
+    /// `w` is every seat's ride and body, seat 0 first.
     #[allow(clippy::needless_range_loop)] // each bot reads the others by index
-    pub fn tick(&mut self, w: &mut [Wheel], store: &Store, sea: f32, slopes: bool, dt: f32) {
+    fn tick(&mut self, w: &mut [Wheel], store: &Store, sea: f32, slopes: bool, dt: f32) {
         // A person found out of their car starts the race again.
         if self.placed && w.iter().any(|wh| wh.ride.car().is_none()) {
             self.restart();
@@ -1206,6 +1528,13 @@ impl Race {
                 if let (Some(back), Some(p)) = (unstick(&mut pilot.auto_unstick, pilot.laps.slow, 0.0, dt), mine[h]) {
                     c = Controls { steer: p.off.signum(), ..back };
                 }
+                // A headless run's stretch held flat out (`--kart-flat`).
+                if let (Some((a, b)), Some(p)) = (self.flat, mine[h]) {
+                    if (a..b).contains(&p.s) {
+                        c.throttle = 1.0;
+                        c.brake = 0.0;
+                    }
+                }
                 if let Some(p) = &mine[h] {
                     trace_kart(h, self.clock, p, car, d, &c, &self.track);
                 }
@@ -1234,7 +1563,7 @@ impl Race {
         // The slams a person was in (whose view, who with, where, how big a
         // blow, whether it was theirs), and the rivals' among themselves.
         let mut slams: Vec<(usize, usize, Vec3, f32, bool)> = Vec::new();
-        let mut theirs: Vec<(Vec3, f32)> = Vec::new();
+        let mut theirs: Vec<(Vec3, f32, usize, usize)> = Vec::new();
         let racing = |p: &Pilot| p.laps.finish.is_none() && p.laps.ghost <= 0.0;
         for h in 0..humans {
             if !racing(&self.pilots[h]) {
@@ -1281,14 +1610,16 @@ impl Race {
                 if a[i].ghost || b[0].ghost || a[i].home() || b[0].home() || a[i].laps.ghost > 0.0 || b[0].laps.ghost > 0.0 {
                     continue;
                 }
-                let (Met { hard, blow, .. }, at) = meet(&mut a[i].car, &mut b[0].car, store);
+                let (Met { hard, blow, by_first }, at) = meet(&mut a[i].car, &mut b[0].car, store);
                 if hard > 2.0 && near_anyone(at) {
                     knock_sound(at, hard);
                 }
                 if hard > 0.0 {
                     touched.push((humans + i, humans + j));
                     if blow > SLAM {
-                        theirs.push((at, blow));
+                        // Who ran into whom, for the results.
+                        let (by, to) = if by_first { (humans + i, humans + j) } else { (humans + j, humans + i) };
+                        theirs.push((at, blow, by, to));
                     }
                 }
             }
@@ -1299,7 +1630,18 @@ impl Race {
             }
         }
         let mut thudded: Vec<Vec3> = Vec::new();
+        self.tally.resize(self.karts(), Default::default());
         for (h, who, at, hard, mine) in slams {
+            // Counted for the results: a slam between two people is listed
+            // once for each, so each counts only its own side of it.
+            let (by, to) = if mine { (h, who) } else { (who, h) };
+            self.hits.push((by, to));
+            if by == h || by >= humans {
+                self.tally[by].slams_given += 1;
+            }
+            if to == h || to >= humans {
+                self.tally[to].slams_taken += 1;
+            }
             // A slam between two people is one thud, told to both.
             if !thudded.contains(&at) {
                 self.slammed(at, hard);
@@ -1313,7 +1655,10 @@ impl Race {
                 mine,
             });
         }
-        for (at, hard) in theirs {
+        for (at, hard, by, to) in theirs {
+            self.hits.push((by, to));
+            self.tally[by].slams_given += 1;
+            self.tally[to].slams_taken += 1;
             self.slammed(at, hard);
         }
         self.rammed(w, &touched);
@@ -1324,6 +1669,7 @@ impl Race {
         self.board(w);
         // The course's props, wind, gravity and floods.
         self.course_step(w, &mine, &places, store, dt);
+        self.air_step(w);
 
         // The weapons: where everyone is, the boxes and what is used, and
         // what the hits did.
@@ -1436,14 +1782,40 @@ impl Race {
                 self.person_laps(h, w[h].ride, p, total, store, dt);
             }
         }
+        // The mutators, now the laps are counted.
+        if matches!(self.phase, Phase::Racing) {
+            self.with_hooks(|r, hooks| hooks.iter_mut().for_each(|hk| hk.step(r, w, dt)));
+            self.lead_step(dt);
+        }
+        self.hits.clear();
+        // Out and watching: Enter, or the race over, goes to the results.
+        if self.pilots.iter().any(|p| p.watching) && (self.again || self.bots.iter().all(|b| b.home())) {
+            self.pilots.iter_mut().for_each(|p| p.watching = false);
+            self.again = false;
+        }
+        if matches!(self.phase, Phase::Racing) && self.all_in() {
+            self.phase = Phase::Done(0.0);
+        }
         if let Some(wh) = w.first() {
             self.trial_step(wh.ride);
         }
+        self.sky_step(w);
+        self.stats_step(w, dt);
         for (at, fwd) in bursts {
             self.finish_burst(at, fwd);
         }
         self.trails(w, dt);
         for h in 0..humans {
+            if self.is_gone(h) {
+                if self.pilots[h].watching {
+                    self.spectate(h, w[h].ride, store);
+                } else {
+                    w[h].ride.hold = true;
+                    w[h].ride.hide = true;
+                    w[h].ride.shot = None;
+                }
+                continue;
+            }
             if let Some(home) = self.pilots[h].laps.finish {
                 // A driver takes it round, the camera circling it.
                 self.cruise_me(h, w[h].ride, mine[h].map(|p| p.s), store);
@@ -1467,10 +1839,17 @@ impl Race {
             if let Some(t) = &mut self.podium {
                 *t += dt;
             }
+            self.board_step(since);
             if self.again {
                 // Enter: a cup goes on to its next course, or after its last
                 // race to the podium and then back to the cups; a race on its
                 // own is raced again.
+                // A run's race is reported, never raced again from here.
+                if self.run.is_some() {
+                    self.run_over();
+                    self.again = false;
+                    return;
+                }
                 match &self.cup {
                     Some(c) if c.done() => match self.podium {
                         None => self.podium = Some(0.0),
@@ -1514,7 +1893,11 @@ impl Race {
             }
         }
         let flooded = self.course.past_flood(p.s).is_some() && self.pilots[h].laps.idle > FLOOD_STUCK;
-        let lost = lost || flooded;
+        // A bot at a person's wheel (a headless run, a guest with no
+        // controls) is put back when stuck past backing out, as a rival is,
+        // so a race always finishes. A person driving is never.
+        let given_up = self.pilots[h].autopilot.is_some() && self.pilots[h].laps.slow > BOT_GIVE_UP;
+        let lost = lost || flooded || given_up;
         // A wheel on the kerb at speed: the controller buzzes.
         if ride.car().is_some_and(|c| c.grounded > 0 && c.b.vel.length() > 5.0) && (p.off.abs() - width * 0.5).abs() < 0.6 {
             ride.rumble = ride.rumble.max(0.12);
@@ -1912,7 +2295,7 @@ impl Race {
 
     /// A person's finish, once each: laps, the race time, their best lap and
     /// the kart, for the records.
-    pub fn result(&mut self) -> Option<(u32, f32, Option<f32>, String)> {
+    pub(super) fn result(&mut self) -> Option<(u32, f32, Option<f32>, String)> {
         // A bot driving a person's kart (headless runs) sets no records,
         // and a trial's go in its ghost file instead.
         if self.trial.is_some() {
@@ -1930,7 +2313,7 @@ impl Race {
 
     /// The finish line on the HUD of whoever's finish last went to the
     /// records says what the race beat.
-    pub fn beat(&mut self, b: records::Beaten) {
+    pub(super) fn beat(&mut self, b: records::Beaten) {
         let what = match (b.race, b.lap) {
             (true, true) => "COURSE AND LAP RECORD",
             (true, false) => "COURSE RECORD",
@@ -1951,11 +2334,18 @@ impl Race {
     fn standings(&self) -> Vec<(usize, f32, Option<f32>)> {
         let mut out: Vec<(usize, f32, Option<f32>)> = self.pilots.iter().enumerate().map(|(h, p)| (h, p.laps.progress, p.laps.finish)).collect();
         out.extend(self.bots.iter().enumerate().map(|(i, b)| (self.humans + i, b.laps.progress, b.laps.finish)));
-        out.sort_by(|a, b| match (a.2, b.2) {
-            (Some(x), Some(y)) => x.total_cmp(&y),
-            (Some(_), None) => std::cmp::Ordering::Less,
-            (None, Some(_)) => std::cmp::Ordering::Greater,
-            (None, None) => b.1.total_cmp(&a.1),
+        // Karts out of an ELIMINATION race last, the latest out first.
+        let gone = |k: usize| self.gone.iter().position(|g| g.k == k);
+        out.sort_by(|a, b| match (gone(a.0), gone(b.0)) {
+            (Some(x), Some(y)) => y.cmp(&x),
+            (Some(_), None) => std::cmp::Ordering::Greater,
+            (None, Some(_)) => std::cmp::Ordering::Less,
+            (None, None) => match (a.2, b.2) {
+                (Some(x), Some(y)) => x.total_cmp(&y),
+                (Some(_), None) => std::cmp::Ordering::Less,
+                (None, Some(_)) => std::cmp::Ordering::Greater,
+                (None, None) => b.1.total_cmp(&a.1),
+            },
         });
         out
     }
@@ -1983,11 +2373,6 @@ impl Race {
                 p.my_polish = f / hurt;
             }
         }
-    }
-
-    /// The polish marks laid since last asked, for `Game`'s renderer.
-    pub fn polish_marks(&mut self) -> (bool, Vec<crate::world::polish::Mark>) {
-        self.polish.take_marks()
     }
 
     /// Each kart's checkpoints passed since last step, timed.
@@ -2043,7 +2428,7 @@ fn polish_wheels(car: &Vehicle, ghost: bool) -> Vec<Vec3> {
 fn trace_kart(k: usize, clock: f32, p: &Place, car: &Vehicle, d: &Driver, c: &Controls, track: &Track) {
     static WHO: std::sync::OnceLock<Option<(Vec<usize>, f32, f32)>> = std::sync::OnceLock::new();
     let Some((who, from, to)) = WHO.get_or_init(|| {
-        let v = std::env::var("KART_TRACE").ok()?;
+        let v = lur_base::knob::KART_TRACE.get()?;
         let (ks, span) = v.split_once('@').unwrap_or((&v, "0-9999"));
         let (a, b) = span.split_once('-').unwrap_or(("0", "9999"));
         Some((ks.split(',').filter_map(|x| x.parse().ok()).collect(), a.parse().unwrap_or(0.0), b.parse().unwrap_or(9999.0)))
@@ -2178,16 +2563,6 @@ fn knock_sound(at: Vec3, hard: f32) {
     }
 }
 
-impl Race {
-    /// Calls `f` with each rival's number and car, for their lights and
-    /// their drift smoke.
-    pub fn each_race_kart(&self, f: &mut dyn FnMut(usize, &Vehicle)) {
-        for (i, b) in self.bots.iter().enumerate().filter(|(_, b)| !b.ghost) {
-            f(self.humans + i, &b.car);
-        }
-    }
-}
-
 impl crate::world_parts::Bodies for Race {}
 
 impl Activity for Race {
@@ -2195,25 +2570,95 @@ impl Activity for Race {
         ModeId::Race
     }
 
-    fn cup(&self) -> Option<&Cup> {
-        self.cup.as_ref()
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
     }
 
-    fn take_next_cup(&mut self) -> Option<Cup> {
-        self.take_next()
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
     }
 
-    fn take_leave_cup(&mut self) -> bool {
-        self.take_leave()
+    /// A kart bleeds nothing.
+    fn cues(&mut self, _eye: Vec3, _felt: &mut Vec<crate::juice::Moment>) -> Vec<crate::combat::Cue> {
+        let mut cues = self.combat_cues();
+        cues.retain(|c| !matches!(c, crate::combat::Cue::Flesh { .. }));
+        cues
     }
 
-    fn cup_final(&mut self) -> Option<(String, records::Finish)> {
-        Race::cup_final(self)
+    fn flashes(&self) -> Vec<(Vec3, f32, [f32; 3], f32)> {
+        Race::flashes(self)
+    }
+
+    /// Each rival's number and car, for their lights and their drift smoke.
+    fn vehicles(&self, f: &mut dyn FnMut(usize, &Vehicle)) {
+        for (i, b) in self.bots.iter().enumerate().filter(|(_, b)| !b.ghost) {
+            f(self.humans + i, &b.car);
+        }
+    }
+
+    fn vehicle_shielded(&self, who: usize) -> bool {
+        self.shielded(who)
+    }
+
+    fn vehicle_brush(&mut self, who: usize, bulk: f32) -> bool {
+        self.brush(who, bulk)
+    }
+
+    fn vehicle_bowled(&mut self, seat: usize, at: Vec3) {
+        self.bowled(seat, at);
+    }
+
+    fn juice_context(&self) -> Option<crate::juice::Context> {
+        Some(crate::juice::Context::Race)
+    }
+
+    fn keeps_when_parked(&self) -> bool {
+        true
+    }
+
+    fn restart(&mut self) {
+        Race::restart(self);
+    }
+
+    fn controls(&self) -> Option<crate::modes::Controls> {
+        let mut rows = vec![
+            Binding { input: Input::Fire, does: "USE WHAT THE KART CARRIES" },
+            Binding { input: Input::AltFire, does: "THROW IT AHEAD" },
+        ];
+        if self.arms.all {
+            rows.push(Binding { input: Input::Pick, does: "PICK A WEAPON" });
+        }
+        if self.trial() {
+            rows.push(Binding { input: Input::Restart, does: "BACK TO THE LINE" });
+        }
+        Some(crate::modes::Controls { title: "RACE", rows })
+    }
+
+    fn outcome(&mut self) -> Option<crate::cup::Outcome> {
+        use crate::cup::Outcome;
+        if let Some(r) = self.take_run_report() {
+            return Some(Outcome::Run(Box::new(r)));
+        }
+        if let Some((cup, finish)) = self.cup_final() {
+            // A kart cup's class is the one it was raced at.
+            return Some(Outcome::Trophy { cup, class: self.saved.class.clone(), finish });
+        }
+        if let Some(cup) = self.take_next() {
+            return Some(Outcome::Next(cup));
+        }
+        self.take_leave().then_some(Outcome::Leave)
     }
 
     fn frame(&mut self, cx: &mut ActivityCtx, input: &MoveInput, actions: &mut crate::modes::Actions, _dt: f32) {
         self.skip_walk = input.jump || cx.guests.iter().any(|g| g.input.jump);
         self.again |= std::mem::take(&mut actions.accept);
+        // On the results: Space or the item buttons skip the board's reveal,
+        // Tab skips it or turns its page. Enter still does what it says.
+        if matches!(self.phase, Phase::Done(_)) {
+            let tab = actions.take(Input::Sheet);
+            let skip = input.jump || actions.take(Input::Fire) || actions.take(Input::AltFire);
+            self.board_keys(skip, tab);
+        }
         self.pilots[0].keys(input, actions);
         for (g, p) in cx.guests.iter_mut().zip(self.pilots.iter_mut().skip(1)) {
             self.again |= std::mem::take(&mut g.actions.accept);
@@ -2226,6 +2671,23 @@ impl Activity for Race {
             a.kayak_toggle = false;
             a.glide = false;
         }
+    }
+
+    fn holds_rides(&self) -> bool {
+        true
+    }
+
+    /// The race itself, on every seat's ride and body as this step left
+    /// them, and then what it has to show for it: the polish on the road,
+    /// and a finish or a trial's best lap written to the save folder.
+    fn after_bodies(&mut self, cx: ActivityCtx) {
+        let mut wheels: Vec<Wheel> = std::iter::once(Wheel { ride: cx.ride, player: cx.player })
+            .chain(cx.guests.iter_mut().map(|g| Wheel { ride: &mut g.ride, player: &mut g.player }))
+            .collect();
+        self.tick(&mut wheels, cx.store, cx.sea, cx.slopes, crate::world::clock::STEP);
+        let (cleared, marks) = self.polish.take_marks();
+        cx.polish.take(cleared, marks);
+        self.keep_records(cx.saves);
     }
 
     /// Everything in the air, with the context's store and creatures, which
@@ -2265,7 +2727,18 @@ impl Activity for Race {
     }
 
     fn marks(&self, seat: usize, player: &Player) -> Vec<crate::modes::Mark> {
-        self.lock_mark(seat, player).into_iter().collect()
+        let mut out: Vec<crate::modes::Mark> = self.lock_mark(seat, player).into_iter().collect();
+        // What the mutators mark over a kart for everyone (the bounty, the
+        // kart in last place): over its head, never the seat's own.
+        if matches!(self.phase, Phase::Racing) {
+            for hk in &self.hooks {
+                for (k, word, ink) in hk.marked(self) {
+                    let Some(p) = self.arms.poses.get(k).filter(|p| p.on && k != seat) else { continue };
+                    out.push(crate::modes::Mark { at: p.pos + Vec3::Y * 2.2, ink, label: word.to_string() });
+                }
+            }
+        }
+        out
     }
 
     fn moments(&mut self, seat: usize) -> Vec<crate::juice::Moment> {
@@ -2282,6 +2755,12 @@ impl Activity for Race {
 
     fn tide(&self) -> Option<f32> {
         self.course.tide()
+    }
+
+    fn sky_hold(&self) -> Option<crate::modes::SkyHold> {
+        let plan = self.sky.as_ref()?;
+        let (from, to, t) = plan.weather(self.clock);
+        Some(crate::modes::SkyHold { from, to, t, hour: plan.hour(self.track.length) })
     }
 
     fn feel(&self, seat: usize, feel: &mut Feel) {
@@ -2305,10 +2784,11 @@ impl Activity for Race {
         }
         let _ = seat;
         for (i, b) in self.bots.iter().enumerate() {
-            if b.home() && (b.ghost || b.car.waiting) {
+            let k = self.humans + i;
+            // Out of an ELIMINATION race: gone from the road.
+            if (b.home() && (b.ghost || b.car.waiting)) || self.is_gone(k) {
                 continue;
             }
-            let k = self.humans + i;
             let from = out.len();
             crate::vehicle::draw::instances_ridden(&b.car, alpha, self.base, models, true, false, k, self.riders.get(k), out);
             // Just put back on the track, or home on its lap of honour:
@@ -2330,6 +2810,7 @@ impl Activity for Race {
     fn hud(&self, seat: usize, hud: &mut Hud, pops: &crate::juice::Pops, w: f32, h: f32, s: f32, _fov: f32) {
         if seat < self.humans {
             self.draw_hud(seat, hud, pops, w, h, s);
+            self.run_hud(seat, hud, w, s);
         }
     }
 }

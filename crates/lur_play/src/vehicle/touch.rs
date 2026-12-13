@@ -468,7 +468,7 @@ mod tests {
                 assert_eq!((front.b.pos.y, back.b.pos.y), (floor, floor), "{tag}: left the ground");
                 assert!(front.bounce.hopping() && !back.bounce.hopping(), "{tag}: the wrong kart hops, or none");
                 assert!(pushed <= SHOVE_PUSH + 1e-3, "{tag}: jerked sideways by {pushed:.1} m/s in a step");
-                if std::env::var("KTRACE").is_ok_and(|t| t == "shove") {
+                if lur_base::knob::KTRACE.is("shove") {
                     eprintln!("{tag}: behind {:.1} m/s, in front {:.1}, {touching} steps, {:.1} m aside", -back.b.vel.z, -front.b.vel.z, front.b.pos.x - across);
                 }
                 let (b, f) = (-back.b.vel.z, -front.b.vel.z);
@@ -516,7 +516,7 @@ mod tests {
         assert!(middle.blow > 12.0 && !middle.by_first, "into the side: {middle:?}");
         assert!(end.blow < 0.5 * middle.blow, "off the end of the side: {end:?}");
         assert!(rub.hard > 7.0 && rub.blow < 1.0, "a rub: {rub:?}");
-        if std::env::var("KTRACE").is_ok_and(|t| t == "square") {
+        if lur_base::knob::KTRACE.is("square") {
             eprintln!("behind {full:?}, {most:?}, {corner:?}; side {middle:?}, {end:?}; rub {rub:?}");
         }
     }

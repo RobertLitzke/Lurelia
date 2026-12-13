@@ -12,6 +12,7 @@
 use super::nav::{Able, Path, Reach};
 use super::person::Personality;
 use super::senses::Memory;
+use super::switch::{Switch, Switches};
 use super::{aim, desire, senses, steer, Brain, Ctx, Me, Pilot};
 use crate::combat::shot;
 use crate::combat::weapon::Trigger;
@@ -70,8 +71,6 @@ const CHARGE_REACH_M: f32 = 4.0;
 const PLANT_M: f32 = 10.0;
 const PLANT_SPREAD_DEG: f32 = 0.3;
 const PLANT_LAP: f32 = 0.3;
-/// With nobody in sight a bot reloads a magazine under this share full.
-const RELOAD_UNDER: f32 = 0.5;
 /// A ray worth `HIGH_AIM_MULT` or more in the head, from a gun whose spread
 /// is under `HIGH_AIM_SPREAD_DEG`, is aimed this share of a body's height
 /// above the chest: just under where the head starts (`shot::HEAD_FROM`).
@@ -419,20 +418,8 @@ const MARK_WORTH: f32 = 0.6;
 const DANGER_S: f32 = 4.0;
 const DANGER_M: f32 = 10.0;
 const DANGER_COST_M: f32 = 40.0;
-/// Role changes under test (`brain::TWEAKS`, docs/BOTS.md "What the bench found").
+/// Within this of the flag an attacker stops trading and runs for it.
 const COMMIT_M: f32 = 15.0;
-const DEFEND_REACH_M: f32 = 25.0;
-const COMMIT_FAR_M: f32 = 25.0;
-const LEASH_ESCORT_M: f32 = 10.0;
-/// A defender's leash, tightened (`defend3`).
-const DEFEND_TIGHT_M: f32 = 10.0;
-const HOLD_FIRE_M: f32 = 20.0;
-/// A carrier this close to home takes the short way whoever is about.
-const HOME_RUN_M: f32 = 30.0;
-/// An escort cares most about enemies this close to its carrier.
-const GUARD_M: f32 = 12.0;
-/// A retriever still fights a non-mark this close; further, it runs on.
-const IGNORE_PAST_M: f32 = 8.0;
 /// Within this of a point it steers straight at it rather than routing.
 const STRAIGHT_M: f32 = 4.0;
 /// Within this of its lane's waypoint the lane is done.
@@ -467,31 +454,19 @@ fn turned(dir: Vec3, rad: f32) -> Vec3 {
     Vec3::new(dir.x * c + dir.z * s, dir.y, -dir.x * s + dir.z * c).normalize_or(dir)
 }
 
-/// Which parts of moving are switched on.
+/// Which parts of how it plays are switched on (`brain::switch`), and the
+/// numbers it plays by.
 ///
-/// Everything is, unless a world says otherwise. This exists for the
-/// tournament (`tools/tourney.rs`), which turns one off at a time to find
-/// out what each is actually worth: "the wall slide helps" is a claim, and
-/// a claim about movement can only be settled by running the same bot on
-/// the same map with it and without it. Keeping the switches here rather
-/// than in the tool means the thing being measured is the shipping code
-/// path, not a copy of it.
-#[derive(Clone, Copy, Debug)]
+/// Each switch is as it ships unless a world says otherwise. They exist
+/// for the benches (`tools/tourney.rs`, `tools/ctf.rs`), which turn one at a
+/// time off or on to find out what each is actually worth: "the wall slide
+/// helps" is a claim, and a claim about movement can only be settled by
+/// running the same bot on the same map with it and without it. Keeping the
+/// switches here rather than in the tools means the thing being measured is
+/// the shipping code path, not a copy of it.
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Style {
-    /// Slide along a wall rather than press into it (`steer::around`).
-    pub wall_slide: bool,
-    /// Shove out of whatever it is wedged in (`Duel::unjam`).
-    pub unjam: bool,
-    /// Circle a foe rather than only closing and backing off.
-    pub circle: bool,
-    /// Cross the map for what is lying on the floor.
-    pub fetch: bool,
-    /// Walk toward a gun it heard (`Duel::toward_noise`).
-    pub hearing: bool,
-    /// Break the circle with a dodge while fighting (`Duel::may_dodge`).
-    pub dodge: bool,
-    /// Step off the line of a shell it can see coming (`Duel::incoming`).
-    pub evade: bool,
+    pub switches: Switches,
     /// The numbers, as opposed to the switches: what the league varies to
     /// field five bots at one difficulty that play differently
     /// (`tools::league`). Each default is the shipping constant.
@@ -530,41 +505,17 @@ impl Tuning {
     pub const NAMES: [&'static str; 5] = ["dodge", "weave", "hunt", "greed", "nerve"];
 }
 
-impl Default for Style {
-    fn default() -> Self {
-        Style {
-            wall_slide: true,
-            unjam: true,
-            circle: true,
-            fetch: true,
-            hearing: true,
-            dodge: true,
-            evade: true,
-            tune: Tuning::default(),
-        }
-    }
-}
-
 impl Style {
-    pub const NAMES: [&'static str; 7] = ["wall_slide", "unjam", "circle", "fetch", "hearing", "dodge", "evade"];
+    pub fn on(&self, s: Switch) -> bool {
+        self.switches.on(s)
+    }
 
-    /// Everything on except the named parts. A name nobody knows is
-    /// reported rather than ignored, because a misspelt switch in a
-    /// tournament entry would silently measure the same bot twice.
-    pub fn without(names: &[String], mut warn: impl FnMut(String)) -> Style {
+    /// The shipping bot with the named switches off (`without`) and on
+    /// (`with`). A name nobody knows is reported rather than ignored.
+    pub fn switched<S: AsRef<str>>(without: &[S], with: &[S], mut warn: impl FnMut(String)) -> Style {
         let mut s = Style::default();
-        for n in names {
-            match n.as_str() {
-                "wall_slide" => s.wall_slide = false,
-                "unjam" => s.unjam = false,
-                "circle" => s.circle = false,
-                "fetch" => s.fetch = false,
-                "hearing" => s.hearing = false,
-                "dodge" => s.dodge = false,
-                "evade" => s.evade = false,
-                _ => warn(format!("no movement switch called {n} (one of {:?})", Style::NAMES)),
-            }
-        }
+        s.switches.set_named(without, false, &mut warn);
+        s.switches.set_named(with, true, &mut warn);
         s
     }
 }
@@ -902,30 +853,19 @@ impl Duel {
         use super::Role;
         let now = cx.now;
         let act = self.act;
-        // How far an escort is from its carrier.
-        let from_carrier = match o.goal {
-            super::Goal::Follow(who) => cx.fighters.iter().find(|f| f.who == who && f.alive).map_or(0.0, |f| f.foot.distance(me.foot)),
-            _ => 0.0,
-        };
         let far = self.range > CLOSE_BY_GRAPH_M;
         match o.role {
             // Running is the whole job: no closing, no hunting, no breaking
             // off toward a pad. It shoots whoever it sees as it goes.
             Role::Carry => Act::Errand,
-            Role::Return if o.has("return1") => Act::Errand,
             Role::Return => match act {
                 Act::Fight if self.range < WANT_NEAR * 2.0 => Act::Fight,
                 _ => Act::Errand,
             },
             // Near the flag an attacker stops trading and goes for it,
             // shooting on the move: one that stops to duel the defender at
-            // the stand loses (docs/BOTS.md, attack1). On unless
-            // `CTF_OFF=commit`; `attack1` turns it on for one bench side
-            // when it is off.
-            Role::Attack if (super::team::trying("commit") || o.has("attack1")) && matches!(o.goal, super::Goal::Point(p) if p.distance(me.foot) < COMMIT_M) => Act::Errand,
-            Role::Attack if o.has("attack3") && matches!(o.goal, super::Goal::Point(p) if p.distance(me.foot) < COMMIT_FAR_M) => Act::Errand,
-            // An escort does not get pulled away from its carrier.
-            Role::Escort if o.has("escort3") && from_carrier > LEASH_ESCORT_M => Act::Errand,
+            // the stand loses (docs/BOTS.md, attack1).
+            Role::Attack if matches!(o.goal, super::Goal::Point(p) if p.distance(me.foot) < COMMIT_M) => Act::Errand,
             Role::Attack | Role::Escort => match act {
                 Act::Roam | Act::Hunt => Act::Errand,
                 Act::Close if far => Act::Errand,
@@ -934,14 +874,6 @@ impl Duel {
             },
             // Sent after the carrier: hunting and closing on what it can see
             // is the job, so only the idle act changes.
-            Role::Retrieve if o.has("retrieve2") && matches!(act, Act::Fight | Act::Close | Act::Hunt) && contact.is_some_and(|c| Some(c.who) != o.mark) && self.range > IGNORE_PAST_M => Act::Errand,
-            Role::Retrieve if o.has("retrieve4") && act == Act::Break => {
-                if self.range > WANT_FAR {
-                    Act::Close
-                } else {
-                    Act::Fight
-                }
-            }
             Role::Retrieve => match act {
                 Act::Roam => Act::Errand,
                 Act::Hunt if contact.is_some_and(|c| Some(c.who) != o.mark) => Act::Errand,
@@ -949,9 +881,8 @@ impl Duel {
             },
             // Holding ground: fight what comes within the leash and no
             // further, then go back.
-            Role::Defend | Role::Overwatch => {
+            Role::Defend => {
                 let (post, leash) = match o.goal {
-                    super::Goal::Hold { post, leash, .. } if o.has("defend3") => (post, leash.min(DEFEND_TIGHT_M)),
                     super::Goal::Hold { post, leash, .. } => (post, leash),
                     _ => (me.foot, f32::MAX),
                 };
@@ -971,8 +902,7 @@ impl Duel {
         use super::Goal;
         // Hurt and in no hurry: a pad that mends first, as a roaming bot
         // would. A carrier, or anybody on an urgent job, does not stop.
-        let mends = o.urgency < 0.6 || (o.role == super::Role::Attack && o.has("attack2"));
-        if mends && me.whole() < MEND_FIRST {
+        if o.urgency < 0.6 && me.whole() < MEND_FIRST {
             if let Some((to, at)) = self.worth_fetching(me, cx, true) {
                 if self.path.goal() != Some(to) || self.path.done() {
                     self.head_for_at(me, cx, to, Some(at));
@@ -1001,27 +931,10 @@ impl Duel {
                 // phase picks, so two escorts do not stand in each other.
                 let ahead = Vec3::new(f.vel.x, 0.0, f.vel.z).normalize_or(Vec3::X);
                 let side = Vec3::new(-ahead.z, 0.0, ahead.x) * if self.seed % 2 == 0 { 1.0 } else { -1.0 };
-                // Ahead of the carrier, toward where it is going, so whoever
-                // is in the way meets the escort first; or a step behind.
-                let threat = self
-                    .mem
-                    .of
-                    .iter()
-                    .filter(|c| cx.now - c.seen < DANGER_S)
-                    .map(|c| c.pos)
-                    .min_by(|a, b| a.distance(f.foot).total_cmp(&b.distance(f.foot)));
-                let spot = match threat {
-                    // Between the carrier and the nearest enemy it knows of.
-                    Some(t) if o.has("escort1") => f.foot + Vec3::new(t.x - f.foot.x, 0.0, t.z - f.foot.z).normalize_or(ahead) * 3.0,
-                    _ if super::team::trying("lead") => f.foot + ahead * 3.5 + side * 2.0,
-                    _ => f.foot - ahead * 2.5 + side * FOLLOW_SIDE_M,
-                };
-                let (spot, far) = if o.has("escort4") {
-                    (f.foot + (spot - f.foot) * 0.5, FOLLOW_FAR_M * 0.6)
-                } else {
-                    (spot, FOLLOW_FAR_M)
-                };
-                if f.foot.distance(me.foot) > far {
+                // A step behind the carrier: an escort out in front was the
+                // first thing shot (docs/BOTS.md, `lead`).
+                let spot = f.foot - ahead * 2.5 + side * FOLLOW_SIDE_M;
+                if f.foot.distance(me.foot) > FOLLOW_FAR_M {
                     self.go_toward(me, cx, spot, true);
                 } else {
                     self.path.clear();
@@ -1037,8 +950,7 @@ impl Duel {
                 // At the post: a new spot round it now and then, because a
                 // defender standing on one voxel is the easiest kill there is.
                 self.path.clear();
-                let busy = o.has("defend1") && self.foe.and_then(|f| self.mem.get(f)).is_some_and(|c| c.in_sight);
-                if self.errand_at.is_none() || (cx.now >= self.shuffle_s && !busy) {
+                if self.errand_at.is_none() || cx.now >= self.shuffle_s {
                     let a = self.roll() * std::f32::consts::TAU;
                     let r = self.roll() * HOLD_ROAM_M;
                     self.errand_at = Some(post + Vec3::new(a.cos() * r, 0.0, a.sin() * r));
@@ -1084,34 +996,7 @@ impl Duel {
                 },
                 was,
             ) + match me.order {
-                Some(o) if o.mark == Some(c.who) => {
-                    if o.has("retrieve1") {
-                        MARK_WORTH * 4.0
-                    } else {
-                        MARK_WORTH
-                    }
-                }
-                // A defender wants whoever is nearest what it guards.
-                // An escort wants whoever is near its carrier.
-                Some(super::Order {
-                    role: super::Role::Escort,
-                    goal: super::Goal::Follow(who),
-                    ..
-                }) if me.order.is_some_and(|o| o.has("escort2")) => match cx.fighters.iter().find(|f| f.who == who) {
-                    Some(f) => (1.0 - c.guess(cx.now).distance(f.foot) / GUARD_M).max(0.0) * 1.5,
-                    None => 0.0,
-                },
-                // A returner wants whoever is near its flag.
-                Some(super::Order {
-                    role: super::Role::Return,
-                    goal: super::Goal::Point(p),
-                    ..
-                }) if me.order.is_some_and(|o| o.has("return2")) => (1.0 - c.guess(cx.now).distance(p) / GUARD_M).max(0.0) * 1.5,
-                Some(super::Order {
-                    role: super::Role::Defend,
-                    goal: super::Goal::Hold { post, .. },
-                    ..
-                }) if me.order.is_some_and(|o| o.has("defend1")) => (1.0 - c.guess(cx.now).distance(post) / 25.0).max(0.0) * 1.5,
+                Some(o) if o.mark == Some(c.who) => MARK_WORTH,
                 _ => 0.0,
             };
             if best.is_none_or(|(_, bv)| v > bv) {
@@ -1155,22 +1040,11 @@ impl Duel {
         // Carrying a flag home it routes wide of everybody it knows about:
         // a link that ends near one costs as much as a long way round.
         let danger: Vec<Vec3> = match me.order {
-            Some(super::Order {
-                role: super::Role::Carry,
-                goal: super::Goal::Point(p),
-                tweaks,
-                ..
-            }) if tweaks != 0 && me.order.is_some_and(|o| o.has("carry4")) && p.distance(me.foot) < HOME_RUN_M => Vec::new(),
-            Some(o) if o.role == super::Role::Carry => {
-                let s = if o.has("carry1") { DANGER_S * 2.0 } else { DANGER_S };
-                self.mem.of.iter().filter(|c| cx.now - c.seen < s).map(|c| c.pos).collect()
-            }
+            Some(o) if o.role == super::Role::Carry => self.mem.of.iter().filter(|c| cx.now - c.seen < DANGER_S).map(|c| c.pos).collect(),
             _ => Vec::new(),
         };
-        let wide = me.order.is_some_and(|o| o.has("carry1"));
-        let (dm, dc) = if wide { (DANGER_M * 1.4, DANGER_COST_M * 2.0) } else { (DANGER_M, DANGER_COST_M) };
-        let near_danger = |b: u16| cx.nav.at(b).is_some_and(|n| danger.iter().any(|d| d.distance(n.at) < dm));
-        let extra = |a: u16, b: u16| (if bad.iter().any(|&(x, y, _)| x == a && y == b) { BAD_LINK_M } else { 0.0 }) + if near_danger(b) { dc } else { 0.0 };
+        let near_danger = |b: u16| cx.nav.at(b).is_some_and(|n| danger.iter().any(|d| d.distance(n.at) < DANGER_M));
+        let extra = |a: u16, b: u16| (if bad.iter().any(|&(x, y, _)| x == a && y == b) { BAD_LINK_M } else { 0.0 }) + if near_danger(b) { DANGER_COST_M } else { 0.0 };
         match cx.nav.route_with(from, to, able, extra) {
             Some(steps) => {
                 for w in steps.windows(2) {
@@ -1254,7 +1128,7 @@ impl Duel {
     /// rules, so nothing here knows what it is going for.
     fn worth_fetching(&mut self, me: &Me, cx: &Ctx, busy: bool) -> Option<(u16, Vec3)> {
         self.scout.lures = cx.lures.len() as u32;
-        if !self.style.fetch || cx.lures.is_empty() || cx.nav.is_empty() {
+        if !self.style.on(Switch::Fetch) || cx.lures.is_empty() || cx.nav.is_empty() {
             return None;
         }
         if self.avoid.len() != cx.nav.len() {
@@ -1288,7 +1162,7 @@ impl Duel {
                 .collect();
             let top = r.iter().cloned().fold(0.0f32, f32::max).max(1e-3);
             self.likes = r.iter().map(|x| x / top).collect();
-            if std::env::var("LEAGUE_LIKES").is_ok() {
+            if lur_base::knob::LEAGUE_LIKES.is_set() {
                 let names: Vec<String> = me
                     .guns
                     .guns
@@ -1493,7 +1367,7 @@ impl Duel {
     /// which is both the honest model and the one that cannot hand a bot a
     /// target through a wall.
     fn toward_noise(&mut self, me: &Me, cx: &Ctx) -> Option<u16> {
-        if !self.style.hearing {
+        if !self.style.on(Switch::Hearing) {
             return None;
         }
         let fresh = cx
@@ -1532,7 +1406,7 @@ impl Duel {
             Some(c) if !c.in_sight && self.searched == Some((c.who, c.seen)) => Act::Roam,
             // Hurt, it does not go after somebody who has just hurt it: the
             // league found hurt bots spent a third of the time hunting.
-            Some(c) if !c.in_sight && me.whole() < MEND_FIRST && self.style.fetch => Act::Roam,
+            Some(c) if !c.in_sight && me.whole() < MEND_FIRST && self.style.on(Switch::Fetch) => Act::Roam,
             Some(c) if !c.in_sight && c.stale(cx.now) < self.style.tune.hunt => Act::Hunt,
             // Lost them too long ago to go and look: walk the map instead.
             Some(c) if !c.in_sight => Act::Roam,
@@ -1781,7 +1655,7 @@ impl Duel {
         // the ground whose feet can be seen, and from a bot that leads
         // shells at all.
         let at = match mode.splash.as_ref() {
-            Some(s) if s.radius >= FEET_SPLASH_M && mode.speed > 0.0 && mode.gravity < FEET_MAX_DROP && me.person.leads && super::team::trying("feet") && c.in_sight && c.vel.y.abs() < 1.5 => {
+            Some(s) if s.radius >= FEET_SPLASH_M && mode.speed > 0.0 && mode.gravity < FEET_MAX_DROP && me.person.leads && c.in_sight && c.vel.y.abs() < 1.5 => {
                 let feet = at - Vec3::Y * (me.height * 0.55 - FEET_ABOVE_M);
                 if shot::sees(cx.store, me.eye, feet) {
                     feet
@@ -1796,7 +1670,7 @@ impl Duel {
         // the head: what the aim throws high is a head shot, and what it
         // throws low is still on the body. At the middle of the chest the
         // high half of the misses only ever found a shoulder.
-        let at = if super::team::trying("highaim") && mode.speed <= 0.0 && mode.head_mult >= HIGH_AIM_MULT && mode.spread_deg <= HIGH_AIM_SPREAD_DEG && c.in_sight {
+        let at = if mode.speed <= 0.0 && mode.head_mult >= HIGH_AIM_MULT && mode.spread_deg <= HIGH_AIM_SPREAD_DEG && c.in_sight {
             at + Vec3::Y * me.height * HIGH_AIM_RAISE
         } else {
             at
@@ -1878,7 +1752,7 @@ impl Duel {
         // standing: flown through the world as a bank shot is, from the
         // first bounce on. Asked last and only when it would otherwise fire.
         let disc_comes_back = |dir: Vec3| {
-            mode.bounces > 0 && mode.self_hit > 0.0 && super::team::trying("comeback") && shot::comes_back(cx.store, me.eye, dir, mode, me.foot + Vec3::Y * me.height * 0.5, me.vel) < me.half_w + DISC_BACK_M
+            mode.bounces > 0 && mode.self_hit > 0.0 && shot::comes_back(cx.store, me.eye, dir, mode, me.foot + Vec3::Y * me.height * 0.5, me.vel) < me.half_w + DISC_BACK_M
         };
         let splash_in_my_face = mode
             .splash
@@ -1923,11 +1797,7 @@ impl Duel {
         // Nobody about: a bolt of its own in sight is a round to fetch.
         out.trigger = if recall_worth(me, cx, true) { Trigger::Alt } else { Trigger::Off };
         self.running = true;
-        // Nobody about and the magazine under half: fill it now, not when it
-        // runs dry in the middle of the next fight, which is where a bot
-        // that only ever reloaded empty spent two seconds unable to shoot.
-        out.reload = super::team::trying("reload")
-            && me.guns.current().is_some_and(|g| g.def.mag > 0 && !g.reloading() && (g.loaded as f32) < g.def.mag as f32 * RELOAD_UNDER && g.spare() > 0);
+        out.reload = false;
         // Standing a post with nobody about: look out the way trouble comes
         // from, sweeping either side of it, not along a path it is not on.
         if let (
@@ -2046,7 +1916,7 @@ impl Duel {
     /// that arrives sooner than it could react to is not dodged either, which
     /// is what leaves the fast guns their edge.
     fn incoming(&self, me: &Me, cx: &Ctx, yaw: f32) -> Option<(Vec3, f32)> {
-        if !self.style.evade || me.person.tactics <= 0.0 {
+        if !self.style.on(Switch::Evade) || me.person.tactics <= 0.0 {
             return None;
         }
         let facing = Vec3::new(-yaw.sin(), 0.0, -yaw.cos());
@@ -2434,12 +2304,7 @@ impl Duel {
                     // moment a dodge is worth most -- the distance comes
                     // free and whoever is shooting has to lead it -- and
                     // the one a player watching reads straight away.
-                    let carrying_shot_at = self.act == Act::Errand
-                        && me
-                            .order
-                            .is_some_and(|o| (o.role == super::Role::Carry && o.has("carry2")) || (o.role == super::Role::Return && o.has("return3")))
-                        && foe.is_some_and(|c| c.in_sight);
-                    if self.act == Act::Break || carrying_shot_at {
+                    if self.act == Act::Break {
                         if let Some(way) = steer::Dodge::toward(out.yaw, want.go) {
                             want.dodge = self.may_dodge(me, cx, out.yaw, way, dt);
                         }
@@ -2568,40 +2433,23 @@ impl Duel {
                     // whole fight is pacing across the same few metres and
                     // is the most machine-like thing a bot does.
                     let lap = steer::lurch(self.since + self.lean, self.style.tune.weave, 0.8, self.seed);
-                    let circle = if self.style.circle { 1.0 } else { 0.0 };
+                    let circle = if self.style.on(Switch::Circle) { 1.0 } else { 0.0 };
                     // A blade has to get there: closing with one, it runs
                     // straight in rather than lapping, which only gave the
                     // man it was after more time to shoot back. It circles
                     // once it is inside its reach, like anybody else.
-                    let charge = push > 0.5 && far < CHARGE_REACH_M && super::team::trying("charge");
-                    // Inside its reach a blade stays on the man rather than
-                    // lapping him: a lap at two metres is a step out of reach.
-                    let stick = push <= 0.5 && far < CHARGE_REACH_M && super::team::trying("stick");
-                    let circle = if charge || stick { 0.0 } else { circle };
+                    let charge = push > 0.5 && far < CHARGE_REACH_M;
+                    let circle = if charge { 0.0 } else { circle };
                     // A rifle that puts a round where it is pointed is shot
                     // from a stand at range: the aim pays for the bot's own
                     // motion (`aim::ahead`), and a marksman lapping at
                     // twenty metres is throwing away the one thing the gun
                     // is for. It still moves a little, so it is not a post.
-                    let plant = c.in_sight && self.range > PLANT_M && super::team::trying("plant") && me.guns.current().is_some_and(|g| g.def.fire.speed <= 0.0 && (g.def.zoom > 0.0 || g.def.fire.spread_deg <= PLANT_SPREAD_DEG));
+                    let plant = c.in_sight && self.range > PLANT_M && me.guns.current().is_some_and(|g| g.def.fire.speed <= 0.0 && (g.def.zoom > 0.0 || g.def.fire.spread_deg <= PLANT_SPREAD_DEG));
                     let lap = if plant { lap * PLANT_LAP } else { lap };
                     want.go = flat / d * push + round * lap * (0.4 + 0.6 * me.person.tactics) * circle;
                     want.sprint = push > 0.5;
                     want.strafe = if charge { 0.0 } else { lap * me.person.tactics };
-                    // Fighting on the way to its own flag: the feet keep
-                    // going there, the gun stays on the foe.
-                    if let Some(super::Order {
-                        role: super::Role::Return,
-                        goal: super::Goal::Point(p),
-                        tweaks,
-                        ..
-                    }) = me.order
-                    {
-                        if tweaks != 0 && me.order.is_some_and(|o| o.has("return4")) {
-                            want.go = Vec3::new(p.x - me.foot.x, 0.0, p.z - me.foot.z).normalize_or_zero() + round * lap * 0.4;
-                            want.sprint = true;
-                        }
-                    }
                     // And now and then a dodge instead of another step of
                     // the lap: away from somebody in its face, otherwise
                     // the way it was already going round. It is the one
@@ -2640,8 +2488,7 @@ impl Duel {
         // to two fifths of a map's pads in five minutes while four fifths
         // were of use to them at some point, because they only ever set off
         // for the single best one.
-        let carry_mends = self.act == Act::Errand && me.whole() < MEND_FIRST && me.order.is_some_and(|o| o.role == super::Role::Carry && o.has("carry3"));
-        if (matches!(self.act, Act::Roam | Act::Hunt) || carry_mends) && self.style.fetch {
+        if matches!(self.act, Act::Roam | Act::Hunt) && self.style.on(Switch::Fetch) {
             if let Some(at) = self.in_passing(me, cx, out.yaw) {
                 want.go = Vec3::new(at.x - me.foot.x, 0.0, at.z - me.foot.z);
                 want.strafe = 0.0;
@@ -2659,7 +2506,7 @@ impl Duel {
                 }
                 self.evade = away;
                 self.evade_s = EVADE_HOLD_S;
-                if self.style.dodge && when < EVADE_DODGE_S && self.evade_dodge_in <= 0.0 && me.on_ground && self.roll() < me.person.tactics {
+                if self.style.on(Switch::Dodge) && when < EVADE_DODGE_S && self.evade_dodge_in <= 0.0 && me.on_ground && self.roll() < me.person.tactics {
                     if let Some(way) = steer::Dodge::toward(out.yaw, away) {
                         if self.dodge_ok(me, cx, out.yaw, way) {
                             want.dodge = Some(way);
@@ -2675,7 +2522,7 @@ impl Duel {
             want.sprint = true;
         }
         self.bent = 0;
-        if self.style.wall_slide {
+        if self.style.on(Switch::WallSlide) {
             let was = want.go;
             self.slide_s = (self.slide_s - dt).max(0.0);
             let keep = if self.slide_s > 0.0 { self.slide } else { 0.0 };
@@ -2698,7 +2545,7 @@ impl Duel {
         }
         // While it is shoving, the shove is the plan: the ledge check below
         // must not turn it back into whatever it is escaping from.
-        let shoving = self.unjam(me, cx, &mut want, dt, self.style.unjam);
+        let shoving = self.unjam(me, cx, &mut want, dt, self.style.on(Switch::Unjam));
         if shoving {
             self.bent = 2;
         }
@@ -2756,7 +2603,7 @@ impl Duel {
             steer::drive(out.yaw, &want)
         };
         let side = out.mv.right as i8 - out.mv.left as i8;
-        if self.running && !shoving && super::team::trying("runflip") && side != 0 && self.side_key != 0 && side != self.side_key && cx.now - self.side_at < RUN_FLIP_S {
+        if self.running && !shoving && side != 0 && self.side_key != 0 && side != self.side_key && cx.now - self.side_at < RUN_FLIP_S {
             out.mv.left = false;
             out.mv.right = false;
             out.mv.forward |= !out.mv.back;
@@ -2796,7 +2643,7 @@ impl Duel {
     /// it alive.
     fn may_dodge(&mut self, me: &Me, cx: &Ctx, yaw: f32, way: steer::Dodge, dt: f32) -> Option<steer::Dodge> {
         self.dodge_in -= dt;
-        if !self.style.dodge || !me.on_ground || self.dodge_in > 0.0 {
+        if !self.style.on(Switch::Dodge) || !me.on_ground || self.dodge_in > 0.0 {
             return None;
         }
         self.dodge_in = DODGE_GAP_S;
@@ -2824,7 +2671,7 @@ impl Duel {
     /// of it, because this is the moment a dodge is worth most.
     fn struck_dodge(&mut self, me: &Me, cx: &Ctx, yaw: f32) -> Option<steer::Dodge> {
         let by = me.struck?;
-        if !self.style.dodge || !me.on_ground || self.hit_dodge_in > 0.0 {
+        if !self.style.on(Switch::Dodge) || !me.on_ground || self.hit_dodge_in > 0.0 {
             return None;
         }
         self.hit_dodge_in = HIT_DODGE_GAP_S;
@@ -2875,31 +2722,12 @@ impl Brain for Duel {
             // The gun for the range, asked of the guns themselves.
             // The gun for the fight it is in, or the fight an arena is
             // likely to give it next.
-            let for_range = if self.foe.is_some() {
-                self.range.min(200.0)
-            } else {
-                me.order
-                    .and_then(|o| {
-                        o.reach
-                            .or_else(|| (o.role == super::Role::Defend && o.has("defend2")).then_some(DEFEND_REACH_M))
-                            .or_else(|| (o.role == super::Role::Retrieve && o.has("retrieve3")).then_some(DEFEND_REACH_M))
-                    })
-                    .unwrap_or(ROAM_RANGE)
-            };
+            let for_range = if self.foe.is_some() { self.range.min(200.0) } else { ROAM_RANGE };
             out.want_slot = desire::best(me.guns, for_range, SWAP_MARGIN, me.person.aim).and_then(|i| me.guns.guns.get(i)).map(|g| g.def.slot);
         } else {
             out.want_slot = None;
         }
         self.shoot(me, cx, out, dt);
-        // Not giving itself away: a shot is the only thing anybody hears,
-        // so an attacker on its way in, or a defender waiting for one, keeps
-        // its finger off until they are close or it has been hit.
-        let quiet = me
-            .order
-            .is_some_and(|o| (o.role == super::Role::Attack && o.has("attack4")) || (o.role == super::Role::Defend && o.has("defend4")));
-        if quiet && me.struck.is_none() && self.range > HOLD_FIRE_M {
-            out.trigger = Trigger::Off;
-        }
         self.move_feet(me, cx, out, dt);
     }
 
@@ -2910,69 +2738,46 @@ impl Brain for Duel {
         }
     }
 
-    fn aiming_at(&self) -> (Option<usize>, f32, usize, usize) {
+    fn report(&self, out: &mut super::BrainReport) {
         let (known, seen) = self.contacts();
-        (self.foe, self.range, known, seen)
-    }
-
-    fn jams(&self) -> u32 {
-        self.jams
-    }
-
-    fn evades(&self) -> u32 {
-        self.evades
-    }
-
-    fn note(&self) -> String {
-        format!(
-            "path {}/{} steps {:?} goal {:?} tail {:?} fetch {:?} shove {:.2} ride {:.1} stalls {} bent {}",
-            self.path.at,
-            self.path.steps.len(),
-            &self.path.steps[..self.path.steps.len().min(4)],
-            self.path.goal(),
-            self.path.tail.map(|t| (t.x.round(), t.y.round(), t.z.round())),
-            self.fetch_at.map(|f| f.0),
-            self.shove,
-            self.riding,
-            self.stalls,
-            self.bent
-        )
-    }
-
-    fn dodges(&self) -> u32 {
-        self.dodges
-    }
-
-    fn triggers(&self) -> (u32, u32) {
-        (self.left, self.right)
-    }
-
-    fn banks(&self) -> u32 {
-        self.banks
-    }
-
-    fn wandering(&self) -> (u32, u32, u32) {
-        (self.asked, self.failed, self.reached)
-    }
-
-    fn heards(&self) -> u32 {
-        self.heards
-    }
-
-    fn scouting(&self) -> super::Scouting {
-        self.scout
-    }
-
-    fn errands(&self) -> u32 {
-        self.errands
+        let (decides, looks) = self.counts();
+        *out = super::BrainReport {
+            foe: self.foe,
+            range: self.range,
+            known,
+            seen,
+            asked: self.asked,
+            failed: self.failed,
+            arrived: self.reached,
+            heards: self.heards,
+            jams: self.jams,
+            evades: self.evades,
+            dodges: self.dodges,
+            decides,
+            looks,
+            left: self.left,
+            right: self.right,
+            banks: self.banks,
+            scout: self.scout,
+            errands: self.errands,
+            note: format!(
+                "path {}/{} steps {:?} goal {:?} tail {:?} fetch {:?} shove {:.2} ride {:.1} stalls {} bent {}",
+                self.path.at,
+                self.path.steps.len(),
+                &self.path.steps[..self.path.steps.len().min(4)],
+                self.path.goal(),
+                self.path.tail.map(|t| (t.x.round(), t.y.round(), t.z.round())),
+                self.fetch_at.map(|f| f.0),
+                self.shove,
+                self.riding,
+                self.stalls,
+                self.bent
+            ),
+        };
     }
 
     fn sightings(&self, out: &mut Vec<super::Sighting>) {
         out.extend(self.mem.of.iter().map(|c| super::Sighting { who: c.who, at: c.pos, when: c.seen }));
-    }
-
-    fn worked(&self) -> (u32, u32) {
-        self.counts()
     }
 }
 
@@ -3156,7 +2961,7 @@ pub(crate) mod tests {
         };
         let hit = |skill: &str, without: &[&str]| {
             let p = person::level(skill).unwrap();
-            let mut b = Duel::playing(5, Style::without(&without.iter().map(|s| (*s).to_string()).collect::<Vec<_>>(), |w| panic!("{w}")));
+            let mut b = Duel::playing(5, Style::switched(without, &[], |w| panic!("{w}")));
             let mut out = Pilot::default();
             let mut ways = Vec::new();
             for i in 0..600 {
@@ -3614,13 +3419,13 @@ pub(crate) mod tests {
     #[test]
     fn a_misspelt_switch_is_not_silent() {
         let mut said = Vec::new();
-        let s = Style::without(&["wall_slide".into(), "wallslide".into()], |w| said.push(w));
-        assert!(!s.wall_slide, "the one that was spelt right did not take");
-        assert!(s.unjam && s.circle && s.fetch, "it turned off more than it was asked to");
+        let s = Style::switched(&["wall_slide", "wallslide"], &[], |w| said.push(w));
+        assert!(!s.on(Switch::WallSlide), "the one that was spelt right did not take");
+        assert!(s.on(Switch::Unjam) && s.on(Switch::Circle) && s.on(Switch::Fetch), "it turned off more than it was asked to");
         assert_eq!(said.len(), 1, "{said:?}");
         assert!(said[0].contains("wallslide"), "{said:?}");
         // The default is every part on, which is what a world gets.
         let d = Style::default();
-        assert!(d.wall_slide && d.unjam && d.circle && d.fetch);
+        assert!(Switch::ALL.iter().all(|&w| d.on(w)));
     }
 }

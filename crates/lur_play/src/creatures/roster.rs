@@ -115,7 +115,7 @@ const MAX_DRAWN: u32 = 220;
 /// `MAX_DRAWN`, or what `VG_HERD_CAP` says (a dev hook for measuring).
 pub fn max_drawn() -> u32 {
     static C: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
-    *C.get_or_init(|| std::env::var("VG_HERD_CAP").ok().and_then(|v| v.parse().ok()).unwrap_or(MAX_DRAWN))
+    *C.get_or_init(|| lur_base::knob::VG_HERD_CAP.or(MAX_DRAWN))
 }
 /// The most herds drawn or written back in one go (each is a handful of
 /// entities), so walking into a valley full of herds does not cost a frame.
@@ -300,12 +300,12 @@ impl Roster {
     /// Every half second (Entities::populate): write back the drawn herds
     /// the player has left, draw the ones they have come to, and every few
     /// seconds move the rest along their trips.
-    #[allow(clippy::too_many_arguments)]
     ///
     /// `land` is this roster's tile, `lands` every tile, `graph` the
     /// survey graph over them all, `role` what this roster does now and
     /// `others` the recorded animals other rosters have drawn, which count
     /// against the shared cap.
+    #[allow(clippy::too_many_arguments)]
     pub fn update(
         &mut self,
         world: &mut hecs::World,
@@ -392,9 +392,11 @@ impl Roster {
                 // choice (walk.rs `Sleep`) rather than graze first.
                 let fed = roam.fed_left(self.herds[i].id, now);
                 let night = roam.sleep_of(self.herds[i].id);
-                for (r, crit) in world.query_mut::<(&Recorded, &mut Critter)>() {
+                for (r, crit, hunter) in world.query_mut::<(&Recorded, &mut Critter, Option<&mut super::walk::Hunter>)>() {
                     if r.0 == self.herds[i].id {
-                        crit.fed = crit.fed.max(fed);
+                        if let Some(h) = hunter {
+                            h.fed = h.fed.max(fed);
+                        }
                         crit.sleep = night;
                         if night == super::walk::Sleep::Bedded {
                             crit.timer = crit.timer.min(0.2);
@@ -425,7 +427,7 @@ impl Roster {
         // Dev hook: VG_KILL_SITE=1 lays one kill site 20 m east of the player
         // a few seconds in (a made-up adult of the first herd's kind), to see
         // a kill out of sight put down.
-        if now > 3.0 && self.killed == 0 && std::env::var_os("VG_KILL_SITE").is_some() {
+        if now > 3.0 && self.killed == 0 && lur_base::knob::VG_KILL_SITE.is_set() {
             if let Some(i) = self.herds.iter().position(|h| species[h.species].hunts.is_empty()) {
                 let mut h = self.herds[i].clone();
                 h.members.clear();
@@ -465,7 +467,7 @@ impl Roster {
             roam.killed(pack, quarry, at, now);
             // The pack lies up at the kill.
             self.herds[i].centre = Vec3::new(at.x, 0.0, at.z);
-            if std::env::var_os("VG_ROAM_LOG").is_some() {
+            if lur_base::knob::VG_ROAM_LOG.is_set() {
                 eprintln!("roam {now:.0} {pack:x} {}: killed a {} from herd {quarry:x} out of sight at {:.0}, {:.0}; {left} left", kind(&species[by]), species[victim.species].name, at.x, at.z);
             }
             self.kills.push(KillSite { at: Vec3::new(at.x, 0.0, at.z), victim, by, when: now, ent: None });
@@ -668,7 +670,7 @@ impl Roster {
             roam.adopt(id, home);
             have[s] += size;
             self.replaced += 1;
-            if std::env::var_os("VG_ROAM_LOG").is_some() {
+            if lur_base::knob::VG_ROAM_LOG.is_set() {
                 eprintln!("roam {now:.0} {id:x} {}: {size} {} come in at {:.0}, {:.0} for the ground at {:.0}, {:.0}", kind(&species[s]), species[s].name, at.x, at.z, home.x, home.z);
             }
         }
@@ -685,7 +687,7 @@ impl Roster {
             let size = g.size[0].max(least) + (rng.unit() * (g.size[1].max(least) - g.size[0].max(least) + 1) as f32) as u32;
             self.herds.push(Herd { id: self.next_id, species: s, size, centre: at, drawn: false, members: Vec::new(), home, wary: 0.0, hungry_h: 0.0, last_meal: f32::NEG_INFINITY });
             roam.adopt(self.next_id, home);
-            if std::env::var_os("VG_ROAM_LOG").is_some() {
+            if lur_base::knob::VG_ROAM_LOG.is_set() {
                 eprintln!("roam {now:.0} {:x} {}: {} walked in from the edge at {:.0}, {:.0} ({} of {target})", self.next_id, kind(&species[s]), species[s].name, at.x, at.z, have[s]);
             }
             self.next_id += 2;
@@ -841,6 +843,7 @@ fn draw_herd(world: &mut hecs::World, species: &[Species], models: &[Model], lan
                 Look::new(m.model, pos, m.yaw),
                 Age::new(m.stage),
             ));
+            super::walk::kit(world, e, &species[m.species], None);
             // Its own build, coat and sex, so the same animal comes back
             // (spawn.rs `roll_morphs` leaves one that has a Morph alone).
             if let Some(mo) = m.morph.clone() {

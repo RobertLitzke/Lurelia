@@ -8,7 +8,10 @@
   "buttress": 0.5,
   "crown_radius": [3.4, 4.6],
   "leaf": "gold_leaves",
-  "leaf_alt": ["maple_leaves", 0.3],
+  "morphs": [
+    {"name": "leaf", "weight": 0.7, "notes": "Gone gold."},
+    {"name": "leaf_alt", "weight": 0.3, "notes": "Still green.", "colors": {"leaf": "maple_leaves"}}
+  ],
   "leader": 0.5,
   "fill": 0.55,
   "max_slope": 0.6,

@@ -32,10 +32,10 @@ pub struct Watercourse {
     width: f32,
     depth: f32,
     /// The river bed under the water.
-    bed: String,
+    bed: crate::library::MatName,
     /// Mud or sand along the waterline.
     #[serde(default)]
-    bank: Option<String>,
+    bank: Option<crate::library::MatName>,
     /// How far the channel wanders off the line it found, metres.
     #[serde(default = "default_meander")]
     meander: f32,
@@ -69,7 +69,7 @@ pub struct Watercourse {
 /// `until` of the way to its mouth (0 to 1).
 #[derive(Deserialize, Debug)]
 struct Weed {
-    mat: String,
+    mat: crate::library::MatName,
     #[serde(default = "default_weed_share")]
     share: f32,
     #[serde(default = "default_weed_until")]
@@ -108,8 +108,8 @@ fn default_meander() -> f32 {
 const TAPER: f32 = 0.62;
 
 impl Process for Watercourse {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let (a, b) = (cx.pos(&self.from), cx.pos(&self.to));
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let (a, b) = (cx.pos(&self.from)?, cx.pos(&self.to)?);
         let mut terms = self.terms.over_water();
         if terms.step > 6.0 {
             terms.step = 6.0;
@@ -117,7 +117,7 @@ impl Process for Watercourse {
         let mut grid = cost::Grid::new(&cx.f, terms.step);
         let mut stops = vec![a];
         for v in &self.via {
-            let p = cx.pos(v);
+            let p = cx.pos(v)?;
             stops.push(p);
         }
         stops.push(b);
@@ -125,7 +125,7 @@ impl Process for Watercourse {
         for w in stops.windows(2) {
             let Some(leg) = route::find_line(&grid, w[0], w[1], &terms) else {
                 cx.warnings.push(format!("watercourse {}: no way down from {:.0},{:.0} to {:.0},{:.0}", self.name, w[0].x, w[0].y, w[1].x, w[1].y));
-                return "skipped: no way down".into();
+                return Ok("skipped: no way down".into());
             };
             if trunk.is_empty() {
                 trunk = leg;
@@ -133,8 +133,8 @@ impl Process for Watercourse {
                 trunk.extend(leg.into_iter().skip(1));
             }
         }
-        let bed = cx.mat(&self.bed);
-        let bank = self.bank.as_ref().map_or(0, |x| cx.mat(x));
+        let bed = cx.mat(&self.bed)?;
+        let bank = self.bank.as_ref().map(|x| cx.mat(x)).transpose()?.unwrap_or(0);
         let trunk = wander(&trunk, self.meander, cx.seed);
         let trunk = if self.from_edge { super::river::to_edge(&cx.f, &trunk) } else { trunk };
         let fall = cx.f.height(a.x, a.y) - cx.f.height(b.x, b.y);
@@ -145,7 +145,7 @@ impl Process for Watercourse {
                 r.shallow = Some(d);
             }
         }
-        let weeded = self.weed.as_ref().map_or(0, |w| weed(cx, w, &trunk, self.width, bed));
+        let weeded = self.weed.as_ref().map(|w| weed(cx, w, &trunk, self.width, bed)).transpose()?.unwrap_or(0);
         // The trunk's ground is dear to a branch: a distributary that fell
         // straight back into it would not be one.
         grid.take(&trunk, self.width * 0.5 + 2.0);
@@ -153,7 +153,7 @@ impl Process for Watercourse {
         let mut names = Vec::new();
         for (k, br) in self.branches.iter().enumerate() {
             let head = trunk[((br.at.clamp(0.0, 1.0) * (trunk.len() - 1) as f32) as usize).min(trunk.len() - 1)];
-            let mouth = cx.pos(&br.to);
+            let mouth = cx.pos(&br.to)?;
             let mut bt = terms;
             bt.taken = 3.0;
             let Some(line) = route::find_line(&grid, head, mouth, &bt) else {
@@ -169,7 +169,7 @@ impl Process for Watercourse {
             names.push(br.name.clone());
         }
         let len: f32 = trunk.windows(2).map(|w| w[0].distance(w[1])).sum();
-        format!(
+        Ok(format!(
             "{}: {len:.0} m found down a fall of {fall:.1} m, {width} m wide{}{}",
             self.name,
             if cut_branches == 0 {
@@ -179,15 +179,15 @@ impl Process for Watercourse {
             },
             if weeded > 0 { format!("; {weeded} m2 of {}", self.weed.as_ref().map_or("", |w| w.mat.as_str())) } else { String::new() },
             width = self.width,
-        )
+        ))
     }
 }
 
 /// Lay the patches of a second bed over the trunk's bed from its head to
 /// `until` of its length, in noise blobs a few metres across; the cells
 /// changed.
-fn weed(cx: &mut EventCtx, w: &Weed, trunk: &[Vec2], width: f32, bed: Mat) -> usize {
-    let mat = cx.mat(&w.mat);
+fn weed(cx: &mut EventCtx, w: &Weed, trunk: &[Vec2], width: f32, bed: Mat) -> Result<usize, String> {
+    let mat = cx.mat(&w.mat)?;
     let total: f32 = trunk.windows(2).map(|p| p[0].distance(p[1])).sum();
     let stop = total * w.until.clamp(0.0, 1.0);
     let cut = 1.0 - 2.0 * w.share.clamp(0.0, 1.0);
@@ -215,7 +215,7 @@ fn weed(cx: &mut EventCtx, w: &Weed, trunk: &[Vec2], width: f32, bed: Mat) -> us
             }
         }
     }
-    n
+    Ok(n)
 }
 
 /// Carve a channel and register it, so the water settles into it after the

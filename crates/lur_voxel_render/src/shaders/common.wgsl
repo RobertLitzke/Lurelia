@@ -11,7 +11,7 @@ struct Globals {
     air_sun: vec4<f32>,      // toward the real sun (the key light may be the moon); w = night
     mist: vec4<f32>,         // biome mist scale, mist everywhere, mist height (m), 1 = map set
     water: array<vec4<f32>, 6>, // world shallow, deep, then two alternates; w = 1 where set
-    lamps: vec4<f32>,        // x = how many lamps are in the lamp buffer, y = 1 while the polish map has marks
+    lamps: vec4<f32>,        // x = how many lamps are in the lamp buffer, y = 1 while the polish map has marks, z = the sun's azimuth in the horizon map's layers
     // The weather (world/weather.rs): x = cover added to the cloud deck,
     // y = rain, z = snow, w = the wind's multiplier. All zero and w = 1 on a
     // fair day, which is the sky every one of these was tuned under.
@@ -56,7 +56,8 @@ struct Globals {
     // The baked cloud shadow (render/mod.rs CloudMap): its corner in the
     // drifting field, its width in metres, w = 1 once baked.
     cloud_map: vec4<f32>,
-    // x = where full detail ends, y = where the 50 cm ring ends (m).
+    // x = where full detail ends, y = where the 50 cm ring ends (m);
+    // z = the cross-fades' clock now, w = how long a cross-fade takes (s).
     levels: vec4<f32>,
 };
 
@@ -217,7 +218,7 @@ struct GradeU {
     c: vec4<f32>, // sun glow, crown shading, exposure, tint strength
     d: vec4<f32>, // gradient map, saturation, contrast, vignette
     e: vec4<f32>, // time-of-day tint, ramp curve (1 eased, 0 straight), distance slabs, haze height
-    f: vec4<f32>, // site lushness (scene.wgsl site_lean), spare x3
+    f: vec4<f32>, // site lushness (scene.wgsl site_lean), bloom (post.wgsl), spare x2
 };
 @group(2) @binding(14) var<uniform> gd: GradeU;
 // The land's own skyline (render/horizon.rs): one layer per compass
@@ -909,6 +910,42 @@ fn air_depth(world: vec3<f32>) -> f32 {
     return (exp(-h0) - exp(-h1)) / x;
 }
 
+// The sky's colour by direction, baked once a frame (render/mod.rs
+// `SkyMap`, scene.wgsl fs_sky_bake). The haze stands in front of the sky and
+// takes its colour, and working that out was the dearest part of the haze:
+// about eight `pow` on every terrain pixel, 0.2 to 0.4 ms at 1440p.
+@group(2) @binding(25) var skymap: texture_2d<f32>;
+
+// Where a direction falls on the sky map. Across is the way round: the
+// corner of the diamond |x| + |z| = 1 the direction points through, 0 at +X
+// on through +Z, with no trigonometry. Up is the square root of the height,
+// which spends the rows near the horizon, where the sky changes fastest and
+// most of the haze looks; the horizon is the middle row's centre.
+fn sky_map_uv(dir: vec3<f32>) -> vec2<f32> {
+    let px = dir.x / max(abs(dir.x) + abs(dir.z), 1e-6);
+    let round = select(3.0 + px, 1.0 - px, dir.z >= 0.0);
+    let w = sign(dir.y) * sqrt(abs(dir.y));
+    return vec2<f32>(round * 0.25, ((w * 0.5 + 0.5) * (SKY_MAP_SIZE.y - 1.0) + 0.5) / SKY_MAP_SIZE.y);
+}
+
+// The direction at a place on the sky map: `sky_map_uv` backwards.
+fn sky_map_dir(uv: vec2<f32>) -> vec3<f32> {
+    let w = (uv.y * SKY_MAP_SIZE.y - 0.5) / (SKY_MAP_SIZE.y - 1.0) * 2.0 - 1.0;
+    let y = clamp(sign(w) * w * w, -1.0, 1.0);
+    let round = fract(uv.x) * 4.0;
+    let px = select(round - 3.0, 1.0 - round, round < 2.0);
+    let pz = (1.0 - abs(px)) * select(-1.0, 1.0, round < 2.0);
+    return vec3<f32>(normalize(vec2<f32>(px, pz)) * sqrt(1.0 - y * y), y).xzy;
+}
+
+// The sky's colour behind the haze in direction `dir`.
+fn haze_sky(dir: vec3<f32>) -> vec3<f32> {
+    if (!SKY_MAP_ON) {
+        return sky_color(dir);
+    }
+    return textureSampleLevel(skymap, samp, sky_map_uv(dir), 0.0).rgb;
+}
+
 // Haze between the camera and `world`: rgb = its colour, a = how much of
 // the view it replaces.
 fn haze(world: vec3<f32>) -> vec4<f32> {
@@ -932,7 +969,7 @@ fn haze(world: vec3<f32>) -> vec4<f32> {
         // just above it, and the land's edge cut a hard bright band across
         // the view: at night the sky falls away within a degree of the
         // horizon, and the haze stayed where the horizon was.
-        let sky = sky_color(dir);
+        let sky = haze_sky(dir);
         var c = mix(sky, sky * vec3<f32>(1.02, 0.96, 0.84), 0.4);
         var fa = f;
         if (gd.a.z > 0.0) {
@@ -951,7 +988,7 @@ fn haze(world: vec3<f32>) -> vec4<f32> {
         return vec4<f32>(c + inscatter(dir), clamp(fa, 0.0, 1.0));
     }
     let f = 1.0 - exp(-pow(dist * air_depth(world) * g.fog.x, 1.6));
-    return vec4<f32>(sky_color(dir) + inscatter(dir), clamp(f, 0.0, 1.0));
+    return vec4<f32>(haze_sky(dir) + inscatter(dir), clamp(f, 0.0, 1.0));
 }
 
 // A rainbow in rain lit by a low sun behind the camera, in direction

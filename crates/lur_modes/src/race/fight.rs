@@ -2,7 +2,7 @@
 //! it and where, and what the hits do to the karts. Karts `0..humans` are
 //! the people's, kart `humans + i` is rival `i`.
 
-use super::arms::{assist, Harm, Item, Pose, Slot, BLOCK_GAP, BLOCK_ROW, BLOCK_SHARE, KART_SIZE, TURNED_SECS};
+use super::arms::{assist, Harm, Item, Look, Pose, Slot, BLOCK_GAP, BLOCK_ROW, BLOCK_SHARE, KART_SIZE, TURNED_SECS};
 use super::{boost_kick, Bot, Race, Wheel, NAMES};
 use crate::juice::{RaceMoment as Moment, Rival};
 use crate::player::Player;
@@ -81,8 +81,7 @@ const CHIPS_AT: f32 = 4.0;
 /// `KART_WEAR=1` to `3` draws every kart that battered whatever its hull,
 /// for looking at the battered bodies.
 fn wear_override() -> Option<u8> {
-    static WEAR: std::sync::OnceLock<Option<u8>> = std::sync::OnceLock::new();
-    *WEAR.get_or_init(|| std::env::var("KART_WEAR").ok().and_then(|v| v.parse().ok()))
+    lur_base::knob::KART_WEAR.parse()
 }
 
 /// How far down the field (0 leading, 1 last) the next kart to reach `s`
@@ -256,8 +255,11 @@ impl Race {
         // The pickups: an item into an empty slot, a wrench onto a damaged
         // kart at once. One a kart has no use for stays where it is.
         // A driver with two slots takes one into the second as well.
+        // A kart a mutator bars from the boxes (the bounty) takes nothing:
+        // the box stays for the next.
+        let barred: Vec<bool> = (0..n).map(|k| !self.takes_items(k)).collect();
         let (slots, spare, perks, harm, all) = (&self.slots, &self.spare, &self.perks, &self.harm, self.arms.all);
-        let wants = |k: usize, item: Item| match item {
+        let wants = |k: usize, item: Item| !barred.get(k).copied().unwrap_or(false) && match item {
             Item::Repair => harm.get(k).is_some_and(|h| h.damage > 0.0),
             _ => !all && (slots.get(k) == Some(&Slot::Empty) || (perks.get(k).is_some_and(|p| p.slots > 1) && spare.get(k) == Some(&Slot::Empty))),
         };
@@ -274,9 +276,21 @@ impl Race {
             .collect();
         let (box_at, length) = (&self.box_at, self.track.length);
         let next = |i: usize| next_place(&field, box_at[i].0, length);
+        // A run's deck fills the boxes the player is the next kart to reach
+        // (run.rs).
+        if self.arms.deck.is_some() {
+            let me = self.pilots[0].laps.finish.is_none().then(|| self.lap_s(0));
+            self.arms.deck_next = box_at.iter().map(|b| me.is_some_and(|m| super::run::player_next(&field, m, b.0, length))).collect();
+            self.arms.settle_deck(next);
+        }
         self.arms.look_back = self.pilots.iter().map(|p| p.look_back).collect();
         self.arms.reach = self.perks.iter().map(|p| p.pickup).collect();
         for (k, item) in self.arms.boxes_taken(dt, wants, next) {
+            // A run deck's card: a fault instead of the item.
+            let card = self.arms.card_of(k);
+            if self.card_fault(k, card) {
+                continue;
+            }
             self.tally[k].picked[super::tally::ix(item)] += 1;
             if item == Item::Repair {
                 let mend = self.arms.rules.hull_repair * self.perk(k).mend;
@@ -291,7 +305,7 @@ impl Race {
                 if self.perk(k).slots > 1 && self.spare[k] == Slot::Empty {
                     let back = self.standings().iter().position(|s| s.0 == k).unwrap_or(0) as f32 / (n - 1).max(1) as f32;
                     let more = self.arms.draw_extra(back);
-                    if more != Item::Repair {
+                    if more.row().carried {
                         self.spare[k] = Slot::Have(more, more.uses(&self.arms.rules));
                         self.tally[k].picked[super::tally::ix(more)] += 1;
                     }
@@ -303,6 +317,7 @@ impl Race {
                 let pick = if item == Item::Repair { crate::noises::Pick::Health } else { crate::noises::Pick::Weapon };
                 crate::noises::emit(crate::noises::Noise::ear(crate::noises::Kind::Pickup(pick), 0.6));
             }
+            self.card_plus(k, item, card);
         }
         for k in 0..n {
             // The second item moves up once the first is used.
@@ -405,7 +420,9 @@ impl Race {
             };
             self.held_t[k] += dt;
             if self.reload[k] <= 0.0 {
-                if let Some(aim) = self.bot_wants(k, item) {
+                // Last near an elimination: spend it now, forward.
+                let aim = if self.hurry(k) && !item.row().drops { Some(Aim::Usual) } else { self.bot_wants(k, item) };
+                if let Some(aim) = aim {
                     self.use_item(k, item, None, aim, w);
                 }
             }
@@ -474,8 +491,21 @@ impl Race {
         // Carried long enough: used now, whoever is near.
         // Chasing, what drops behind waits until nobody is close behind.
         if brain.use_by > 0.0 && self.held_t[k] > brain.use_by {
-            let drops = matches!(item, Item::Goo | Item::Block | Item::Well);
-            if !(chasing && drops) || clear_behind() {
+            if !(chasing && item.row().drops) || clear_behind() {
+                return Some(Aim::Usual);
+            }
+        }
+        // A kart a mutator puts a price on (the bounty), ahead and in reach:
+        // that one first.
+        if let Some(t) = self.wanted().filter(|&t| t != k && self.arms.poses.get(t).is_some_and(|p| p.on)) {
+            let reach = match item {
+                Item::Rocket => brain.rocket_range * 1.5,
+                Item::Gun => brain.gun_range,
+                Item::Disc => 40.0,
+                Item::Ripple => 120.0,
+                _ => 0.0,
+            };
+            if (2.0..reach).contains(&self.gap(k, t)) {
                 return Some(Aim::Usual);
             }
         }
@@ -510,7 +540,7 @@ impl Race {
             }
             Item::Boost => usual(straight()),
             Item::Shield => {
-                let armed = |j: usize| matches!(self.slots.get(j), Some(Slot::Have(Item::Gun | Item::Rocket | Item::Disc, _)));
+                let armed = |j: usize| matches!(self.slots.get(j), Some(Slot::Have(i, _)) if i.row().fired_ahead);
                 let threat = brain.shield_react && others().any(|j| (-40.0..-3.0).contains(&self.gap(k, j)) && armed(j));
                 // Battered, it hides behind the shield sooner.
                 let hold = if self.harm[k].hull() < BATTERED { brain.shield_hold * 0.4 } else { brain.shield_hold };
@@ -688,6 +718,16 @@ impl Race {
         let way = if aim == Aim::Back { -nose } else { away.unwrap_or(nose) };
         let from = pose.pos + Vec3::Y * 0.6;
         let cone = if k < self.humans { LOCK_CONE } else { LOCK_CONE_RIVAL };
+        // A rival locks on the bounty kart where it is ahead and anywhere
+        // near the way it fires.
+        if let Some(t) = self.wanted().filter(|&t| t != k && k >= self.humans && aim != Aim::Back) {
+            if let Some(p) = self.arms.poses.get(t).filter(|p| p.on) {
+                let to = p.pos - from;
+                if to.length() < LOCK_RANGE && to.normalize_or_zero().dot(way) > (cone * 2.0).to_radians().cos() {
+                    return (from, to.normalize_or(way), Some(t));
+                }
+            }
+        }
         match assist(&self.arms.poses, k, from, way, cone.to_radians(), LOCK_RANGE) {
             Some((t, w)) => (from, w, Some(t)),
             None => (from, way, None),
@@ -778,12 +818,12 @@ impl Race {
         let up = Vec3::Y;
         // A gun's every round is a use; the rest once a press.
         self.tally[k].used[super::tally::ix(item)] += 1;
-        if matches!(item, Item::Rocket | Item::Goo) {
+        if item.row().blow.is_some() {
             self.last_blast[k] = item;
         }
         // Measured once a burst for the gun: not again while one is.
         let ix = super::tally::ix(item);
-        if !(item == Item::Gun && self.gains.iter().any(|g| g.k == k && g.item == ix)) {
+        if !(item.held() && self.gains.iter().any(|g| g.k == k && g.item == ix)) {
             self.measure(k, ix);
         }
         match item {
@@ -903,6 +943,7 @@ impl Race {
             crate::noises::emit(crate::noises::Noise::at(crate::noises::Kind::Clank, car.pos(), 0.9));
         }
         let at = |k: usize| self.arms.poses.get(k).map_or(Vec3::ZERO, |p| p.pos);
+        self.hits.push((by, who));
         if who < self.humans {
             let m = Moment::HitBy { rival: self.rival(by), at: at(by) };
             self.pilots[who].moments.push(m);
@@ -934,6 +975,7 @@ impl Race {
         if points <= 0.0 && !wrecked {
             return;
         }
+        self.hits.push((by, who));
         let at = self.arms.poses.get(who).map_or(Vec3::ZERO, |p| p.pos) + Vec3::Y * 0.5;
         let vel = kart(&mut self.bots, w, who).map_or(Vec3::ZERO, |c| c.b.vel);
         self.course.burst("impact_sparks", at, (points / 8.0).clamp(0.6, 2.5));
@@ -1376,43 +1418,28 @@ impl Race {
             let spin = t * 1.8;
             let c = b.item.colour();
             let tint = [c[0], c[1], c[2]];
-            let (model, size, glow) = match b.item {
-                Item::Gun => (ammo("bullets"), PICKUP_SIZE, false),
-                Item::Rocket => (ammo("rockets"), PICKUP_SIZE, false),
-                Item::Goo => (ammo("goo"), PICKUP_SIZE, false),
-                Item::Block => (ammo("bore"), PICKUP_SIZE, false),
-                Item::Disc => (ammo("discs"), PICKUP_SIZE, false),
-                Item::Shield => (Some(shells + crate::brain::avatar::ARMOUR_M), 0.9, true),
-                Item::Repair => (Some(shells + crate::brain::avatar::CROSS_M), 0.9, true),
-                Item::Boost | Item::Overdrive => (Some(shells + crate::brain::avatar::PAD_M), 1.3, true),
-                Item::Well => (Some(shells + crate::brain::avatar::PAD_M), 1.0, true),
-                // A little wave and a little train, of blocks, drawn below.
-                Item::Ripple | Item::Rail => (block, 0.0, false),
+            let (model, size, glow, stack): (_, _, _, &[f32]) = match b.item.row().look {
+                Look::Ammo(name) => (ammo(name), PICKUP_SIZE, false, &[0.0]),
+                Look::Lit(model, size, stack) => (Some(shells + model), size, true, stack),
+                // A little wave or a little train, of blocks.
+                Look::Blocks(pieces) => {
+                    let Some(model) = block else { continue };
+                    let yaw = spin;
+                    let along = Vec3::new(-spin.sin(), 0.0, -spin.cos());
+                    for &(a, up, k) in pieces {
+                        if let Some((m, inst)) = hold::sized(model, models, at + along * a * 1.6 + Vec3::Y * (up * 1.6 - 0.2), yaw, Quat::IDENTITY, tint.map(|c| c * 1.6), k * 1.6) {
+                            out.push((m, inst.glass(0.9)));
+                        }
+                    }
+                    if let Some((m, inst)) = hold::sized(shells + crate::brain::avatar::PAD_M, models, at - Vec3::Y * 0.3, spin, Quat::IDENTITY, tint, 0.8) {
+                        out.push((m, inst.glass(0.35)));
+                    }
+                    continue;
+                }
             };
             let Some(model) = model else { continue };
-            if matches!(b.item, Item::Ripple | Item::Rail) {
-                let yaw = spin;
-                let along = Vec3::new(-spin.sin(), 0.0, -spin.cos());
-                let pieces: &[(f32, f32, f32)] = if b.item == Item::Ripple {
-                    // A breaking wave: low at the back, tall at the crest.
-                    &[(-0.6, 0.0, 0.32), (-0.2, 0.05, 0.42), (0.2, 0.2, 0.55), (0.45, 0.55, 0.4)]
-                } else {
-                    // An engine with a cab and two cars behind it.
-                    &[(0.55, 0.0, 0.45), (0.55, 0.32, 0.3), (0.0, 0.0, 0.4), (-0.5, 0.0, 0.4)]
-                };
-                for &(a, up, k) in pieces {
-                    if let Some((m, inst)) = hold::sized(model, models, at + along * a * 1.6 + Vec3::Y * (up * 1.6 - 0.2), yaw, Quat::IDENTITY, tint.map(|c| c * 1.6), k * 1.6) {
-                        out.push((m, inst.glass(0.9)));
-                    }
-                }
-                if let Some((m, inst)) = hold::sized(shells + crate::brain::avatar::PAD_M, models, at - Vec3::Y * 0.3, spin, Quat::IDENTITY, tint, 0.8) {
-                    out.push((m, inst.glass(0.35)));
-                }
-                continue;
-            }
             // In linear light, or the glow washes the colour out.
             let tint = if glow { tint.map(|c| c.powf(2.2)) } else { [1.0; 3] };
-            let stack: &[f32] = if b.item == Item::Overdrive { &[-0.15, 0.3, 0.75] } else { &[0.0] };
             for &up in stack {
                 if let Some((m, inst)) = hold::sized(model, models, at + Vec3::Y * up, spin, Quat::IDENTITY, tint, size) {
                     out.push((m, inst.glass(0.9)));

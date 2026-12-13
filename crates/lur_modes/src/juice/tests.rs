@@ -85,6 +85,25 @@ fn every(c: Context) -> Vec<Moment> {
                     M::PhotoFinish { ordinal: "2ND".into(), rival: BLUE, margin: 0.04, ahead: false },
                     M::Record("COURSE RECORD"),
                     M::BackOnTrack,
+                    M::Sky { text: "LAP 2 - RAIN".into(), kind: "rain", dark: false, last: false },
+                    M::Sky { text: "FINAL LAP - THUNDER".into(), kind: "thunder", dark: false, last: true },
+                    M::Sky { text: "LAP 2 - SNOW".into(), kind: "snow", dark: true, last: false },
+                    M::Sky { text: "NIGHT FALLS".into(), kind: "clouds", dark: true, last: false },
+                    M::Sky { text: "THE FOG LIFTS".into(), kind: "clouds", dark: false, last: false },
+                    M::Danger { step: 0, metres: 240 },
+                    M::Danger { step: 2, metres: 40 },
+                    M::Saved,
+                    M::Out { rival: BLUE, mine: false, ordinal: "8TH".into() },
+                    M::Out { rival: BLUE, mine: true, ordinal: "7TH".into() },
+                    M::FinalTwo { rival: BLUE, mine: true },
+                    M::BountyOn { rival: BLUE, mine: false },
+                    M::BountyOn { rival: BLUE, mine: true },
+                    M::BountyPaid { rival: BLUE, mine: true },
+                    M::BountyPaid { rival: BLUE, mine: false },
+                    M::Float { secs: 2.2 },
+                    M::Board(Reveal::Winner),
+                    M::Board(Reveal::Row { place: 3, mine: true }),
+                    M::Board(Reveal::Award { mine: false, n: 1 }),
                 ]
                 .map(Moment::from),
             );
@@ -94,6 +113,7 @@ fn every(c: Context) -> Vec<Moment> {
             let mut v = fight();
             v.push(FightMoment::Kill(Kill { name: "BOLT".into(), streak: 3, revenge: true, ..Default::default() }).into());
             v.push(FightMoment::Kill(Kill { name: "BOLT".into(), at_once: 2, first_blood: true, range: 50.0, carrier: true, ..Default::default() }).into());
+            v.push(FightMoment::Kill(Kill { name: "SLAG".into(), revenge: true, payback: true, ..Default::default() }).into());
             let flag = |captured| ArenaMoment::Flag { text: "CYAN SCORES".into(), ink: [0.5, 0.8, 0.9], captured };
             let over = |how| ArenaMoment::Over { how, struck: true };
             v.extend(
@@ -110,6 +130,17 @@ fn every(c: Context) -> Vec<Moment> {
                     ArenaMoment::Intro { title: "PORCH".into(), rules: "DEATHMATCH, FIRST TO 15".into() },
                     ArenaMoment::Fight,
                     ArenaMoment::Run { name: "KILN".into(), run: 5 },
+                    ArenaMoment::Relic { text: "KILN HAS THE RELIC".into(), sub: String::new(), ink: [1.0, 0.8, 0.3], worth: false },
+                    ArenaMoment::Relic { text: "THE RELIC IS WORTH 2".into(), sub: "A SECOND".into(), ink: [1.0, 0.8, 0.3], worth: true },
+                    ArenaMoment::SecondsLeft(30),
+                    ArenaMoment::KilledBy { name: "SLAG".into(), sub: "NEMESIS   RAIL   40 HEALTH LEFT   YOU 1 - 3 SLAG".into(), nemesis: true },
+                    ArenaMoment::Reveal(Reveal::Winner),
+                    ArenaMoment::Reveal(Reveal::Row { place: 3, mine: true }),
+                    ArenaMoment::Reveal(Reveal::Award { mine: false, n: 1 }),
+                    ArenaMoment::Reveal(Reveal::Rival { turned: false }),
+                    ArenaMoment::Reveal(Reveal::Rival { turned: true }),
+                    ArenaMoment::Juggernaut { name: "KILN".into(), size: 1.16, grew: false, mine: false, ink: [0.9, 0.3, 0.5] },
+                    ArenaMoment::Juggernaut { name: "KILN".into(), size: 1.24, grew: true, mine: true, ink: [0.9, 0.3, 0.5] },
                 ]
                 .map(Moment::from),
             );
@@ -513,5 +544,12 @@ fn a_held_gun_goes_with_the_view() {
     i.carry(plain.eye, turned, moved.eye);
     for (v, was) in parts.into_iter().zip(before) {
         assert!((seen(&moved, &i, v) - was).length() < 1e-4, "{v} moved on the screen");
+    }
+}
+
+#[test]
+fn every_context_has_a_row() {
+    for c in Context::ALL {
+        assert_eq!(super::way(c).context, c, "{c:?} has no row in WAYS");
     }
 }

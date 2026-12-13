@@ -39,31 +39,31 @@ fn default_wobble() -> f32 {
 }
 
 impl Process for AreaEvent {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let AreaEvent { name, kind, at, radius, wobble, poly, along, inside } = self;
         let kind = if kind.is_empty() { "place".to_string() } else { kind.clone() };
         let mut area = if let Some(b) = along {
             let pts = crate::world::chronicle::race_track::along_band(cx, b);
             if pts.len() < 3 {
-                return "skipped".into();
+                return Ok("skipped".into());
             }
             Area::new(name.clone(), kind, pts, 0.0)
         } else if !poly.is_empty() {
             if poly.len() < 3 {
                 cx.warnings.push(format!("area {name}: an outline needs at least three points"));
-                return "skipped".into();
+                return Ok("skipped".into());
             }
             Area::new(name.clone(), kind, poly.iter().map(|p| Vec2::new(p[0], p[1])).collect(), 0.0)
         } else {
             let Some(at) = at else {
                 cx.warnings.push(format!("area {name}: needs either at and radius, or poly"));
-                return "skipped".into();
+                return Ok("skipped".into());
             };
             if *radius <= 0.0 {
                 cx.warnings.push(format!("area {name}: radius must be more than 0"));
-                return "skipped".into();
+                return Ok("skipped".into());
             }
-            let c = cx.pos(at);
+            let c = cx.pos(at)?;
             Area::disc(name.clone(), kind, c, *radius, *wobble, cx.seed)
         };
         // How far in before it is named: given, else a tenth of the way across.
@@ -71,6 +71,6 @@ impl Process for AreaEvent {
         area.inside_m = inside.unwrap_or((across * 0.1).clamp(4.0, 20.0));
         let (c, m2) = ((area.lo + area.hi) * 0.5, area.area_m2);
         cx.areas.push(area);
-        format!("area {name} round {:.0},{:.0}, {:.1} ha", c.x, c.y, m2 / 10000.0)
+        Ok(format!("area {name} round {:.0},{:.0}, {:.1} ha", c.x, c.y, m2 / 10000.0))
     }
 }

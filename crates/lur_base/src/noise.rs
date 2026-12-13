@@ -1,6 +1,8 @@
 //! Hashing and gradient noise. Everything is a pure function of its inputs and a
 //! seed, so world generation is reproducible on any thread.
 
+use crate::util::lerp;
+
 #[inline]
 pub fn hash32(mut x: u32) -> u32 {
     x ^= x >> 16;
@@ -77,11 +79,6 @@ impl Rng {
 #[inline]
 fn fade(t: f32) -> f32 {
     t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
-}
-
-#[inline]
-fn lerp(a: f32, b: f32, t: f32) -> f32 {
-    a + (b - a) * t
 }
 
 // The diagonals are written out as 0.707_107 rather than FRAC_1_SQRT_2 so the
@@ -219,5 +216,30 @@ mod tests {
         }
         assert!(lo > -1.6 && hi < 1.6, "range {lo}..{hi}");
         assert!(lo < -0.5 && hi > 0.5, "range too narrow {lo}..{hi}");
+    }
+
+    /// World generation used to step its random walks with a closure written
+    /// out at each place. `Rng::walker` replaced them, so it has to give the
+    /// same numbers: both of the closure's spellings are run beside it here.
+    #[test]
+    fn walker_matches_the_closure_it_replaced() {
+        for seed in [0u32, 1, 7, 0x7472_6565, 0x736b_6572, 0x9e37_79b9, 0xdead_beef, u32::MAX] {
+            let mut rng = seed;
+            let mut rnd = || {
+                rng = hash32(rng.wrapping_add(0x6d2b_79f5));
+                unit(rng)
+            };
+            let mut rng2 = seed;
+            let mut rnd2 = || {
+                rng2 = hash32(rng2.wrapping_add(0x6d2b_79f5));
+                (rng2 >> 8) as f32 / 16_777_216.0
+            };
+            let mut w = Rng::walker(seed);
+            for step in 0..500 {
+                let (a, b, c) = (rnd(), rnd2(), w.unit());
+                assert_eq!(a.to_bits(), c.to_bits(), "seed {seed:#x} step {step}");
+                assert_eq!(b.to_bits(), c.to_bits(), "seed {seed:#x} step {step}");
+            }
+        }
     }
 }

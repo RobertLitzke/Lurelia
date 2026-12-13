@@ -1,8 +1,8 @@
 {
   "name": "window_glass",
-  "version": 2,
+  "version": 3,
   "introduced_by": "redrock",
-  "notes": "Dark window glass that glints in the sun. v2: pane_glass, the city's panes, merged in.",
+  "notes": "Clear window glass that glints in the sun. v2: pane_glass, the city's panes, merged in. v3: see-through: drawn over what is behind it and lets the sun in.",
   "was": ["pane_glass"],
   "id": 136,
   "smooth": false,
@@ -13,5 +13,6 @@
     "scale": 2,
     "contrast": 1.0,
     "calm": {"base": [52, 64, 72], "alt": [80, 96, 106]}
-  }
+  },
+  "see_through": true
 }

@@ -200,10 +200,10 @@ pub fn trunk_reach(reach: [f32; 2], rig: &crate::anim::Rig, pivot_z: f32, voxel:
 /// Every walker on its feet, as the crowd sees it.
 pub fn shapes(world: &hecs::World, models: &[Model]) -> Vec<(hecs::Entity, Shape, f32)> {
     world
-        .query::<(hecs::Entity, &Critter, &Body, &Look, Option<&crate::variety::Morph>)>()
+        .query::<(hecs::Entity, &Critter, &Body, &Look, Option<&crate::variety::Morph>, Option<&super::walk::Flusher>)>()
         .iter()
-        .filter(|(_, c, _, _, _)| c.air.is_none())
-        .map(|(e, _, b, l, m)| {
+        .filter(|(.., f)| !super::walk::flying(*f))
+        .map(|(e, _, b, l, m, _)| {
             let s = Shape::of_walker(l, b, models, m);
             // Heavier the bigger it is: width, length and height together.
             let mass = (s.r * 2.0) * (s.bound() * 2.0) * (s.y1 - s.y0).max(0.1);
@@ -252,7 +252,7 @@ pub fn update(world: &mut hecs::World, models: &[Model], store: &Store, dt: f32)
     // anyone.
     static LOG: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
     static TICK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    let log = *LOG.get_or_init(|| std::env::var("VG_CROWD").ok().map(|v| v == "still"));
+    let log = *LOG.get_or_init(|| lur_base::knob::VG_CROWD.get().map(|v| v == "still"));
     if log.is_some() && TICK.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 60 == 0 {
         // And the fastest any big one is turning, for spotting a spin.
         let spin = world

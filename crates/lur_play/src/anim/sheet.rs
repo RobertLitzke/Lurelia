@@ -488,7 +488,7 @@ fn ray_moves(rig: &Rig) -> [Vec<(String, Pose)>; 2] {
 fn bird_moves(rig: &Rig, voxel: f32, verb: &Verb, beh: &crate::library::Behaviour) -> [Vec<(String, Pose)>; 2] {
     use super::flight::{beat_for, Flight, Pattern};
     // The species' own wingbeat and pattern, as the game picks them.
-    let pattern = beh.flight.as_deref().and_then(Pattern::parse).unwrap_or(verb.flight);
+    let pattern = beh.flight.unwrap_or(verb.flight);
     let mut base = Flight::new(pattern, beh.wingbeat.unwrap_or_else(|| beat_for(rig, voxel)), 5);
     // A butterfly that settles rests with its wings shut up over its back.
     base.shuts_up = beh.settle.is_some();

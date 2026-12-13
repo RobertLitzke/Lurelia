@@ -24,7 +24,7 @@ pub struct Dunes {
     wind_bearing: f32,
     /// Sand under the whole field, a few metres deep.
     #[serde(default)]
-    mat: Option<String>,
+    mat: Option<crate::library::MatName>,
     #[serde(default)]
     name: Option<String>,
     #[serde(default)]
@@ -39,10 +39,10 @@ fn default_height() -> f32 {
 }
 
 impl Process for Dunes {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let (seed, cause) = (cx.seed, cx.cause);
-        let c = cx.pos(&self.at);
-        let mat = self.mat.as_ref().map(|m| cx.mat(m));
+        let c = cx.pos(&self.at)?;
+        let mat = self.mat.as_ref().map(|m| cx.mat(m)).transpose()?;
         let region = self.name.as_ref().map(|n| cx.f.region_id(n));
         let f = &mut cx.f;
         let wind = dir_deg(self.wind_bearing);
@@ -92,6 +92,6 @@ impl Process for Dunes {
         if let Some(name) = &self.poi {
             cx.pois.push(Poi { name: name.clone(), pos: c, cause });
         }
-        format!("dune field r {r} m, crests up to {top:.1} m, {cells} m2")
+        Ok(format!("dune field r {r} m, crests up to {top:.1} m, {cells} m2"))
     }
 }

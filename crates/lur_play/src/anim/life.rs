@@ -529,7 +529,7 @@ mod tests {
         };
         let whole = shape::compile_slots(&c.ops, c.grid, &resolve).1;
         let s = super::super::slice::slice(c.rig.as_ref().expect("deer rig"), &c.ops, &whole, crate::anim::slice::Dims(c.grid), &|n| resolve(n).is_some(), c.voxel, c.half_w, c.height);
-        (s.rig, c.voxel, crate::creatures::locomotion::verb(&c.behaviour.movement).routine)
+        (s.rig, c.voxel, crate::creatures::locomotion::verb(c.behaviour.movement).routine)
     }
 
     /// Every default table has a row for each activity, and `Act as usize`

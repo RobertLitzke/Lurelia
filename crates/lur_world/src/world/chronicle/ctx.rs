@@ -1,8 +1,9 @@
 //! What an event works on: the world fields, the lists it adds to, the state
 //! earlier events left, and helpers to resolve names and place structures.
 
+use crate::world::fields::Water;
 use crate::world::material::Mat;
-use crate::library::Library;
+use crate::library::{Base, Library};
 use crate::util::FxHashMap as HashMap;
 use crate::world::fields::*;
 use crate::world::noise::{hash32, smoothstep};
@@ -12,25 +13,44 @@ use std::any::{Any, TypeId};
 use std::path::Path;
 
 /// One event kind's behaviour. Its params struct (read from chronicle.json)
-/// implements this; `apply` changes the world and returns the gazetteer line.
+/// implements this; `apply` changes the world and returns the gazetteer line,
+/// or what stopped it: a place or material nothing is called. The caller
+/// adds which event it was.
 pub trait Process: std::fmt::Debug {
-    fn apply(&self, cx: &mut EventCtx) -> String;
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String>;
 }
 
 /// State an event leaves for later ones (rivers by name, a settlement's
 /// buildings, lava tubes), one value per type. Each event file defines its own
 /// type, so a new kind of state needs no new field here.
 #[derive(Default)]
-pub struct State(HashMap<TypeId, Box<dyn Any>>);
+pub struct State(HashMap<TypeId, (Box<dyn Any>, Finish)>);
+
+/// Hands one state value to the world (`EventState::finish`).
+type Finish = fn(Box<dyn Any>, &mut World);
+
+/// What events keep between them while the chronicle runs (`State`).
+pub trait EventState: Default + 'static {
+    /// Hand what the events gathered to the built world, once it is
+    /// assembled. State only the events use hands over nothing.
+    fn finish(self, _w: &mut World) {}
+}
 
 impl State {
     /// The value of type `T`, made with `Default` the first time.
-    pub fn get<T: Default + 'static>(&mut self) -> &mut T {
-        self.0.entry(TypeId::of::<T>()).or_insert_with(|| Box::new(T::default())).downcast_mut().expect("state type")
+    pub fn get<T: EventState>(&mut self) -> &mut T {
+        let finish: Finish = |b, w| b.downcast::<T>().expect("state type").finish(w);
+        self.0.entry(TypeId::of::<T>()).or_insert_with(|| (Box::new(T::default()), finish)).0.downcast_mut().expect("state type")
     }
     /// Take the value of type `T` out, leaving a default.
-    pub fn take<T: Default + 'static>(&mut self) -> T {
+    pub fn take<T: EventState>(&mut self) -> T {
         std::mem::take(self.get::<T>())
+    }
+    /// Hand every value to the world (`EventState::finish`).
+    pub fn finish(self, w: &mut World) {
+        for (b, finish) in self.0.into_values() {
+            finish(b, w);
+        }
     }
 }
 
@@ -102,20 +122,18 @@ impl<'a> EventCtx<'a> {
 
     /// A position: coordinates, a name (a place an event found, else one
     /// from the chronicle's `places`), an offset from a name, or a place
-    /// beside the race track.
-    pub fn pos(&mut self, p: &Pos) -> Vec2 {
-        match p {
+    /// beside the race track. An unknown name, or a place by the track in a
+    /// world with none, is an error.
+    pub fn pos(&self, p: &Pos) -> Result<Vec2, String> {
+        Ok(match p {
             Pos::At(a) => Vec2::new(a[0], a[1]),
-            Pos::Named(n) => self.named(n),
+            Pos::Named(n) => self.named(n)?,
             Pos::Along { along, left, right } => match &self.track {
                 Some(t) => t.beside(*along, right - left),
-                None => {
-                    self.warnings.push(format!("along {along}: the world has no race track (world.json race.track)"));
-                    Vec2::ZERO
-                }
+                None => return Err(format!("along {along}: the world has no race track (world.json race.track)")),
             },
             Pos::Rel { from, by, .. } => {
-                let base = self.named(from);
+                let base = self.named(from)?;
                 let by = Vec2::new(by[0], by[1]);
                 // Quarter turns clockwise, seen from above (x east, y south).
                 base + match self.turn(p) {
@@ -125,19 +143,30 @@ impl<'a> EventCtx<'a> {
                     _ => by,
                 }
             }
-        }
+        })
     }
 
-    fn named(&mut self, n: &str) -> Vec2 {
+    /// Every position of a path, in order (`pos` of each).
+    pub fn points(&self, path: &[Pos]) -> Result<Vec<Vec2>, String> {
+        path.iter().map(|p| self.pos(p)).collect()
+    }
+
+    /// The line an event cuts along `path`: its points, bent into a smooth
+    /// curve through them first if `curve` (`geom::spline`), then wandering
+    /// `meander` m between them on the event's seed (`geom::densify`).
+    pub fn line(&self, path: &[Pos], curve: bool, meander: f32) -> Result<Vec<Vec2>, String> {
+        let pts = self.points(path)?;
+        let pts = if curve { super::geom::spline(&pts, false, 8.0) } else { pts };
+        Ok(super::geom::densify(&pts, meander, self.seed))
+    }
+
+    fn named(&self, n: &str) -> Result<Vec2, String> {
         if let Some((p, _)) = self.seats.get(n) {
-            return *p;
+            return Ok(*p);
         }
         match self.places.get(n) {
-            Some(a) => Vec2::new(a[0], a[1]),
-            None => {
-                self.warnings.push(format!("unknown place {n}"));
-                Vec2::ZERO
-            }
+            Some(a) => Ok(Vec2::new(a[0], a[1])),
+            None => Err(format!("unknown place {n}")),
         }
     }
 
@@ -169,12 +198,16 @@ impl<'a> EventCtx<'a> {
         self.seats.insert(name.to_string(), (at, faces));
     }
 
-    /// A material's id by name (0, with a warning, if the library lacks it).
-    pub fn mat(&mut self, name: &str) -> Mat {
-        self.lib.material(name).unwrap_or_else(|| {
-            self.warnings.push(format!("unknown material {name}"));
-            0
-        })
+    /// A material's id by name; an error if the library lacks it.
+    /// The material an event's field names.
+    pub fn mat(&self, name: &crate::library::MatName) -> Result<Mat, String> {
+        self.mat_code(name)
+    }
+
+    /// A material named in code: an event's fallback for a field it was not
+    /// given, which `Process` defaults list so `reach` gives it an id.
+    pub fn mat_code(&self, name: &str) -> Result<Mat, String> {
+        self.lib.material(name).ok_or_else(|| format!("unknown material {name}"))
     }
 
     /// Compile a structure with slot overrides (cached), level a pad under it,
@@ -222,9 +255,9 @@ impl<'a> EventCtx<'a> {
         }
         let mut g = ground.unwrap_or(sum.0 / sum.1.max(1) as f32);
         let mut lift = 0;
-        if sd.base.as_deref() == Some("sea") {
+        if sd.base == Some(Base::Sea) {
             g = f.sea - 1.0;
-        } else if sd.base.as_deref() == Some("bed") {
+        } else if sd.base == Some(Base::Bed) {
             // A wreck on the sea floor (docs/UNDERWATER.md): down on the
             // lowest bed under it and half a metre into the sand, so it lies
             // sunk rather than resting on its keel; nothing grows through it.
@@ -242,7 +275,7 @@ impl<'a> EventCtx<'a> {
                     }
                 }
             }
-        } else if sd.base.as_deref() == Some("rim") {
+        } else if sd.base == Some(Base::Rim) {
             // Spans a gap: the anchor voxel's height sits on the highest ground
             // under the footprint, and nothing is levelled.
             let mut hi = f32::MIN;
@@ -289,7 +322,7 @@ impl<'a> EventCtx<'a> {
                     }
                     if out <= 0.0 {
                         f.cause[i] = cause;
-                        if f.surface[i] != 0 && f.water[i] == 0 {
+                        if f.surface[i] != 0 && f.water[i] == Water::None {
                             f.surface[i] = 0;
                         }
                     }

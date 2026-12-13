@@ -120,22 +120,37 @@ impl Pose {
         }
     }
 
+    /// Make this the rest pose of `n` bones, keeping what it has allocated.
+    pub fn set_rest(&mut self, n: usize) {
+        self.root = Vec3::ZERO;
+        self.bones.clear();
+        self.bones.resize(n, Vec3::ZERO);
+        self.tuck.clear();
+        self.sag = 0.0;
+        self.jiggle = Vec3::ZERO;
+    }
+
     pub fn lerp(&self, other: &Pose, t: f32) -> Pose {
+        let mut out = Pose::default();
+        self.lerp_into(other, t, &mut out);
+        out
+    }
+
+    /// `lerp`, written over `out`, which keeps what it has allocated: the
+    /// draw path makes one of these for every animal in view every frame.
+    pub fn lerp_into(&self, other: &Pose, t: f32, out: &mut Pose) {
         let n = self.bones.len().max(other.bones.len());
         let at = |p: &Pose, i: usize| p.bones.get(i).copied().unwrap_or(Vec3::ZERO);
         let tk = |p: &Pose, i: usize| p.tuck.get(i).copied().unwrap_or(0.0);
-        let tuck = if self.tuck.is_empty() && other.tuck.is_empty() {
-            Vec::new()
-        } else {
-            (0..n).map(|i| tk(self, i) + (tk(other, i) - tk(self, i)) * t).collect()
-        };
-        Pose {
-            root: self.root.lerp(other.root, t),
-            bones: (0..n).map(|i| at(self, i).lerp(at(other, i), t)).collect(),
-            tuck,
-            sag: self.sag + (other.sag - self.sag) * t,
-            jiggle: self.jiggle.lerp(other.jiggle, t),
+        out.tuck.clear();
+        if !(self.tuck.is_empty() && other.tuck.is_empty()) {
+            out.tuck.extend((0..n).map(|i| tk(self, i) + (tk(other, i) - tk(self, i)) * t));
         }
+        out.root = self.root.lerp(other.root, t);
+        out.bones.clear();
+        out.bones.extend((0..n).map(|i| at(self, i).lerp(at(other, i), t)));
+        out.sag = self.sag + (other.sag - self.sag) * t;
+        out.jiggle = self.jiggle.lerp(other.jiggle, t);
     }
 }
 
@@ -367,13 +382,8 @@ pub fn validate(c: &CreatureDef, out: &mut Vec<String>) {
         }
     }
     if let Some(s) = &c.behaviour.settle {
-        if c.behaviour.movement != "flutter" {
+        if c.behaviour.movement != crate::library::Movement::Flutter {
             out.push(format!("{what}: settle is only read for movement flutter"));
-        }
-        for n in &s.on {
-            if !crate::library::SETTLE_ON.contains(&n.as_str()) {
-                out.push(format!("{what}: settle: unknown place {n} (one of {:?})", crate::library::SETTLE_ON));
-            }
         }
         if s.fly[0] > s.fly[1] || s.rest[0] > s.rest[1] || s.fly[1] <= 0.0 || s.rest[1] <= 0.0 {
             out.push(format!("{what}: settle: fly and rest are [least, most] seconds"));
@@ -411,11 +421,6 @@ pub fn validate(c: &CreatureDef, out: &mut Vec<String>) {
         }
         if !rig.bones.iter().enumerate().skip(1).all(|(i, b)| b.parent.as_deref() == Some(rig.bones[i - 1].name.as_str())) {
             out.push(format!("{what}: a serpent's bones must form one chain, each the child of the one before it"));
-        }
-    }
-    if let Some(p) = &c.behaviour.flight {
-        if !flight::PATTERNS.contains(&p.as_str()) {
-            out.push(format!("{what}: unknown flight pattern {p}"));
         }
     }
     let mut seen: HashMap<&str, usize> = HashMap::new();

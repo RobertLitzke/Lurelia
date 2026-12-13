@@ -9,7 +9,7 @@ use super::age::{Age, Stage};
 use super::circle::Gull;
 use super::herd::Kin;
 use super::locomotion::Mover;
-use super::terrain::{voxel_ground, water_voxel};
+use super::terrain::{voxel_ground, water_voxel, Terrain};
 use super::walk::Critter;
 use super::{census, flit, flock, swim, Coat, Creature, Look, Species};
 use crate::models::{self, Model};
@@ -235,7 +235,7 @@ pub const HERD_SEEN_LARGE_M: f32 = 350.0;
 fn herd_seen() -> (f32, f32) {
     static R: std::sync::OnceLock<(f32, f32)> = std::sync::OnceLock::new();
     *R.get_or_init(|| {
-        let v: Vec<f32> = std::env::var("VG_HERD_REACH").ok().map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect()).unwrap_or_default();
+        let v: Vec<f32> = lur_base::knob::VG_HERD_REACH.get().map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect()).unwrap_or_default();
         match v[..] {
             [a, b] => (a, b),
             _ => (HERD_SEEN_M, HERD_SEEN_LARGE_M),
@@ -429,7 +429,7 @@ pub fn world_creatures(
     let before: std::collections::HashSet<hecs::Entity> = world.query::<(hecs::Entity, &Creature)>().iter().map(|(e, _)| e).collect();
     // The large animals the player is coming back to, where they were left,
     // before anything new is asked for: they fill their biomes' numbers.
-    tracked.restore(world, store, player);
+    tracked.restore(world, species, store, player);
     // Under a roof the player is in a room the land was laid over -- a
     // buried arena, a cave -- and newcomers are looked for on its floor,
     // not on the land overhead (#377).
@@ -488,13 +488,12 @@ pub fn world_creatures(
     static PENDING: std::sync::Mutex<Option<Vec<String>>> = std::sync::Mutex::new(None);
     if let Ok(mut pending) = PENDING.lock() {
         let list = pending.get_or_insert_with(|| {
-            std::env::var("VG_SPAWN")
+            lur_base::knob::VG_SPAWN.get()
                 .map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect())
                 .unwrap_or_default()
         });
-        let dist: f32 = std::env::var("VG_SPAWN_DIST").ok().and_then(|v| v.parse().ok()).unwrap_or(4.0);
-        let centre = std::env::var("VG_SPAWN_AT")
-            .ok()
+        let dist: f32 = lur_base::knob::VG_SPAWN_DIST.or(4.0);
+        let centre = lur_base::knob::VG_SPAWN_AT.get()
             .and_then(|v| v.split_once(',').and_then(|(x, z)| Some((x.trim().parse::<f32>().ok()?, z.trim().parse::<f32>().ok()?))))
             .unwrap_or((player.x, player.z));
         let mut k = 0;
@@ -739,16 +738,10 @@ fn taste(sp: &Species) -> crate::world::weather::Taste {
 }
 
 /// What broad kind of animal this is, which is what the way it moves says: a
-/// bird's living is made in the air and a fish's is not.
+/// bird's living is made in the air and a fish's is not. Each mover's is in
+/// its row of the table (creatures/movers.rs).
 fn build(sp: &Species) -> crate::world::weather::Build {
-    use crate::world::weather::Build;
-    match sp.verb().mover {
-        // A shorebird or a roadrunner makes its living on its feet.
-        Mover::Walk { .. } | Mover::Slither { .. } | Mover::Run { .. } | Mover::Canopy { .. } => Build::Ground,
-        Mover::Buzz { .. } => Build::Insect,
-        Mover::School | Mover::Breach | Mover::Creep => Build::Swimmer,
-        Mover::Circle { .. } | Mover::Flock { .. } | Mover::Flit | Mover::Paddle | Mover::Cling | Mover::Hum => Build::Flier,
-    }
+    super::movers::of(&sp.verb().mover).build
 }
 
 /// Take away what the hour has put to bed: anything over the species' share
@@ -802,7 +795,7 @@ pub(crate) fn dress(world: &mut hecs::World, species: &[Species], s: usize, pick
         return;
     };
     // Dev hook: VG_COATS=1 says what each group was dressed in.
-    if std::env::var_os("VG_COATS").is_some() {
+    if lur_base::knob::VG_COATS.is_set() {
         let w = &coats[which];
         let r = w.at(at);
         eprintln!(
@@ -894,153 +887,258 @@ pub(crate) fn place(
         }
         _ => s,
     };
-    let sp = &species[s];
-    let mover = sp.verb().mover;
-    let whale = mover == Mover::Breach;
+    let mover = species[s].verb().mover;
+    let row = super::movers::of(&mover);
     // In a room under the land only what keeps to the floor it was put on
     // will do: a walker, a small bird that hops and perches (`flit`), and
     // fish, which read the floor under them from the voxels. The rest steer
     // by the land's height map or by plants growing on it, and would be up
     // through the roof at once.
-    if let Some(near) = room {
-        return match mover {
-            Mover::Walk { wades: false, .. } => walkers(world, species, s, rng, land, store, models, (x, z), size, false, now, Some(near), false),
-            Mover::Flit => {
-                let Some((gy, m)) = super::terrain::ground_near(store, x, z, near) else {
-                    return false;
-                };
-                if water_voxel(m) {
-                    return false;
-                }
-                flit::spawn(world, s, sp, Vec3::new(x, gy, z), size.max(1), hash32(rng.state ^ s as u32 ^ 0xf117));
-                true
-            }
-            // Fish in a sea cave's pool: open water at the surface here, deep
-            // enough down to the floor (swim.rs reads the depth the same way).
-            Mover::School => {
-                let ter = super::terrain::Terrain { store, land: Some(land), sea };
-                let top = f.sea_now();
-                let p = Vec3::new(x, top - 0.3, z);
-                if !store.loaded((x * 4.0).floor() as i32, (p.y * 4.0).floor() as i32, (z * 4.0).floor() as i32) || ter.in_rock(p) {
-                    return false;
-                }
-                let depth = top - ter.bed_under(p);
-                if depth < sp.beh.shallows.unwrap_or(2.0) {
-                    return false;
-                }
-                swim::spawn_school(world, s, species, models, Vec3::new(x, top, z), depth, size.max(1), hash32(rng.state ^ s as u32 ^ 0xf15));
-                true
-            }
-            _ => false,
+    if room.is_some() && !row.indoors {
+        return false;
+    }
+    let mut p = Place {
+        world,
+        species,
+        s,
+        sp: &species[s],
+        mover,
+        rng,
+        here: f,
+        terrain: Terrain { store, land: Some(land), sea },
+        models,
+        plants,
+        x,
+        z,
+        size,
+        now,
+        room,
+        far,
+    };
+    (row.spawn)(&mut p)
+}
+
+/// One group to put down, as a mover's spawn function (creatures/movers.rs
+/// `MoverDef::spawn`) is handed it by `place`.
+pub struct Place<'a> {
+    pub world: &'a mut hecs::World,
+    pub species: &'a [Species],
+    /// The species, in the form the spot calls for (land or water).
+    pub s: usize,
+    pub sp: &'a Species,
+    /// The species' mover, with the settings of its verb.
+    pub mover: Mover,
+    pub rng: &'a mut Rng,
+    /// The tile under the spot.
+    pub here: super::lands::Here<'a>,
+    /// The voxels, the land and the sea level of the tile under the spot.
+    pub terrain: Terrain<'a>,
+    pub models: &'a [Model],
+    pub plants: &'a super::plants::Flora,
+    pub x: f32,
+    pub z: f32,
+    /// How many, where the mover takes a group.
+    pub size: u32,
+    /// Seconds the creatures have run.
+    pub now: f32,
+    /// A point in the room under the land the group is for, when it is.
+    pub room: Option<Vec3>,
+    /// Whether it may be set down past full detail, on the generator's
+    /// ground.
+    pub far: bool,
+}
+
+impl<'a> Place<'a> {
+    /// The group's seed: the spawner's state, the species, and a number of
+    /// the mover's own. The state is read and not advanced.
+    fn seed(&self, salt: u32) -> u32 {
+        hash32(self.rng.state ^ self.s as u32 ^ salt)
+    }
+
+    /// The ground at the spot: the top voxel, or the land's height where
+    /// the voxels have not loaded.
+    fn ground(&self) -> f32 {
+        let store = self.terrain.store;
+        voxel_ground(store, self.x, self.z, store.top_m()).map_or(self.here.height(self.x, self.z), |g| g.0)
+    }
+}
+
+pub(super) fn put_flock(p: &mut Place) -> bool {
+    let Mover::Flock { soar, .. } = p.mover else { return false };
+    let gy = p.here.height(p.x, p.z).max(p.terrain.sea);
+    let seed = p.seed(0x51ed);
+    let n = if soar { 1 } else { p.size.max(1) };
+    flock::spawn(p.world, p.s, p.sp, Vec3::new(p.x, gy, p.z), n, seed);
+    true
+}
+
+pub(super) fn put_swim(p: &mut Place) -> bool {
+    let (x, z, sea, f, sp) = (p.x, p.z, p.terrain.sea, p.here, p.sp);
+    let whale = p.mover == Mover::Breach;
+    let seed = p.seed(0xf15);
+    if p.room.is_some() {
+        // Fish in a sea cave's pool: open water at the surface here, deep
+        // enough down to the floor (swim.rs reads the depth the same way).
+        if whale {
+            return false;
+        }
+        let store = p.terrain.store;
+        let top = f.sea_now();
+        let at = Vec3::new(x, top - 0.3, z);
+        if !store.loaded((x * 4.0).floor() as i32, (at.y * 4.0).floor() as i32, (z * 4.0).floor() as i32) || p.terrain.in_rock(at) {
+            return false;
+        }
+        let depth = top - p.terrain.bed_under(at);
+        if depth < sp.beh.shallows.unwrap_or(2.0) {
+            return false;
+        }
+        swim::spawn_school(p.world, p.s, p.species, p.models, Vec3::new(x, top, z), depth, p.size.max(1), seed);
+        return true;
+    }
+    // Deep enough at low water, so the ebb never strands it.
+    let depth = f.sea_low(x, z) - f.height(x, z);
+    if depth >= if whale { 14.0 } else { sp.beh.shallows.unwrap_or(2.0) } {
+        // At the sea as it stands now: at high water's level, a jellyfish
+        // put down at low tide hung in the air and sank into the sea.
+        let now = f.sea_now();
+        if whale {
+            swim::spawn_whale(p.world, p.s, p.species, p.models, Vec3::new(x, now, z), seed);
+        } else {
+            swim::spawn_school(p.world, p.s, p.species, p.models, Vec3::new(x, now, z), now - f.height(x, z), p.size.max(1), seed);
+        }
+        return true;
+    }
+    // Fish in a river or lake: the deepest water within 30 m.
+    if whale {
+        return false;
+    }
+    let Some((at, d)) = inland_pool(&f, x, z, 30.0) else {
+        return false;
+    };
+    swim::spawn_school(p.world, p.s, p.species, p.models, at, d, p.size.max(1), seed);
+    true
+}
+
+pub(super) fn put_flit(p: &mut Place) -> bool {
+    let store = p.terrain.store;
+    let gy = if let Some(near) = p.room {
+        let Some((gy, m)) = super::terrain::ground_near(store, p.x, p.z, near) else {
+            return false;
         };
+        if water_voxel(m) {
+            return false;
+        }
+        gy
+    } else {
+        let Some((gy, _)) = voxel_ground(store, p.x, p.z, store.top_m()) else {
+            return false;
+        };
+        if gy < p.terrain.sea + 0.4 || p.here.water(p.x, p.z) {
+            return false;
+        }
+        gy
+    };
+    let seed = p.seed(0xf117);
+    flit::spawn(p.world, p.s, p.sp, Vec3::new(p.x, gy, p.z), p.size.max(1), seed);
+    true
+}
+
+pub(super) fn put_circle(p: &mut Place) -> bool {
+    let Mover::Circle { radius, speed } = p.mover else { return false };
+    let (sp, s) = (p.sp, p.s);
+    let rng = &mut *p.rng;
+    let _yaw = rng.unit();
+    let gy = p.here.height(p.x, p.z).max(p.terrain.sea);
+    let centre = Vec3::new(p.x, gy + sp.beh.fly_height.max(1.0) + rng.unit() * 3.0, p.z);
+    let mut radius = radius.0 + rng.unit() * radius.1;
+    let mut speed = speed.0 + rng.unit() * speed.1;
+    if let Some(v) = sp.beh.fly_speed.filter(|v| *v > 0.0) {
+        // A faster flyer goes round a wider circle, so it doesn't wheel
+        // tighter than the gulls do.
+        radius *= (v / speed).max(1.0);
+        speed = v * (0.9 + 0.2 * rng.unit());
     }
-    match mover {
-        Mover::Flock { soar, .. } => {
-            let gy = f.height(x, z).max(sea);
-            let seed = hash32(rng.state ^ s as u32 ^ 0x51ed);
-            let n = if soar { 1 } else { size.max(1) };
-            flock::spawn(world, s, sp, Vec3::new(x, gy, z), n, seed);
-            true
+    let speed = speed * if rng.unit() < 0.5 { 1.0 } else { -1.0 };
+    let angle = rng.unit() * std::f32::consts::TAU;
+    // A settling flutterer with a `group` (sulphurs) comes as the
+    // group, all round one centre, so they puddle together.
+    let n = if sp.beh.settle.is_some() { p.size.max(1) } else { 1 };
+    let spacing = sp.beh.group.as_ref().map_or(1.0, |g| g.spacing);
+    for k in 0..n {
+        let mut g = if k == 0 {
+            Gull::new(centre, radius, angle, speed)
+        } else {
+            let r = radius * (0.6 + 0.8 * rng.unit());
+            let lift = Vec3::Y * (rng.unit() - 0.5) * spacing;
+            Gull::new(centre + lift, r, rng.unit() * std::f32::consts::TAU, speed * (0.8 + 0.4 * rng.unit()))
+        };
+        if let Some(st) = &sp.beh.settle {
+            g.first_settle(st);
         }
-        Mover::School | Mover::Breach => {
-            let seed = hash32(rng.state ^ s as u32 ^ 0xf15);
-            let depth = sea - f.height(x, z);
-            if depth >= if whale { 14.0 } else { sp.beh.shallows.unwrap_or(2.0) } {
-                if whale {
-                    swim::spawn_whale(world, s, species, models, Vec3::new(x, sea, z), seed);
-                } else {
-                    swim::spawn_school(world, s, species, models, Vec3::new(x, sea, z), depth, size.max(1), seed);
-                }
-                return true;
-            }
-            // Fish in a river or lake: the deepest water within 30 m.
-            if whale {
-                return false;
-            }
-            let Some((at, d)) = inland_pool(&f, x, z, 30.0) else {
-                return false;
-            };
-            swim::spawn_school(world, s, species, models, at, d, size.max(1), seed);
-            true
-        }
-        Mover::Flit => {
-            let Some((gy, _)) = voxel_ground(store, x, z, store.top_m()) else {
-                return false;
-            };
-            if gy < sea + 0.4 || f.water(x, z) {
-                return false;
-            }
-            let seed = hash32(rng.state ^ s as u32 ^ 0xf117);
-            flit::spawn(world, s, sp, Vec3::new(x, gy, z), size.max(1), seed);
-            true
-        }
-        Mover::Circle { radius, speed } => {
-            let _yaw = rng.unit();
-            let gy = f.height(x, z).max(sea);
-            let centre = Vec3::new(x, gy + sp.beh.fly_height.max(1.0) + rng.unit() * 3.0, z);
-            let radius = radius.0 + rng.unit() * radius.1;
-            let speed = (speed.0 + rng.unit() * speed.1) * if rng.unit() < 0.5 { 1.0 } else { -1.0 };
-            let angle = rng.unit() * std::f32::consts::TAU;
-            // A settling flutterer with a `group` (sulphurs) comes as the
-            // group, all round one centre, so they puddle together.
-            let n = if sp.beh.settle.is_some() { size.max(1) } else { 1 };
-            let spacing = sp.beh.group.as_ref().map_or(1.0, |g| g.spacing);
-            for k in 0..n {
-                let mut g = if k == 0 {
-                    Gull::new(centre, radius, angle, speed)
-                } else {
-                    let r = radius * (0.6 + 0.8 * rng.unit());
-                    let lift = Vec3::Y * (rng.unit() - 0.5) * spacing;
-                    Gull::new(centre + lift, r, rng.unit() * std::f32::consts::TAU, speed * (0.8 + 0.4 * rng.unit()))
-                };
-                if let Some(st) = &sp.beh.settle {
-                    g.first_settle(st);
-                }
-                world.spawn((g, Creature::of(s), Look::new(sp.model, Vec3::ZERO, 0.0)));
-            }
-            true
-        }
-        Mover::Walk { wades, .. } => walkers(world, species, s, rng, land, store, models, (x, z), size, wades, now, None, far),
-        Mover::Paddle => {
-            let ter = super::terrain::Terrain { store, land: Some(land), sea };
-            let at = Vec3::new(x, sea, z);
-            let Some(w) = super::fowl::water_near(&ter, at, 0.0, 12.0, None, rng).or_else(|| super::fowl::water_near(&ter, at, 0.0, 60.0, None, rng)) else {
-                return false;
-            };
-            super::fowl::spawn(world, s, sp, models, &ter, w, size.max(1), hash32(rng.state ^ s as u32 ^ 0xd0c));
-            true
-        }
-        Mover::Canopy { .. } => {
-            let ter = super::terrain::Terrain { store, land: Some(land), sea };
-            let gy = voxel_ground(store, x, z, store.top_m()).map_or(f.height(x, z), |g| g.0);
-            super::canopy::spawn(world, s, sp, plants, &ter, Vec3::new(x, gy, z), size.max(1), hash32(rng.state ^ s as u32 ^ 0xa70c), f.land.def.zoo.is_some())
-        }
-        Mover::Cling => super::woodpecker::spawn(world, s, sp, plants, Vec3::new(x, f.height(x, z), z), size.max(1), hash32(rng.state ^ s as u32 ^ 0x90d)),
-        Mover::Buzz { water } => {
-            let ter = super::terrain::Terrain { store, land: Some(land), sea };
-            let gy = voxel_ground(store, x, z, store.top_m()).map_or(f.height(x, z), |g| g.0).max(sea);
-            super::insects::spawn(world, s, sp, plants, &ter, Vec3::new(x, gy + 0.8, z), size.max(1), water, hash32(rng.state ^ s as u32 ^ 0xbee))
-        }
-        Mover::Slither { habit } => {
-            let ter = super::terrain::Terrain { store, land: Some(land), sea };
-            let gy = voxel_ground(store, x, z, store.top_m()).map_or(f.height(x, z), |g| g.0);
-            super::snake::spawn(world, s, sp, habit, models, &ter, plants, Vec3::new(x, gy, z), size.max(1), hash32(rng.state ^ s as u32 ^ 0x5bad))
-        }
-        Mover::Creep => {
-            let ter = super::terrain::Terrain { store, land: Some(land), sea };
-            super::octopus::spawn(world, s, sp, models, &ter, (x, z), size.max(1), hash32(rng.state ^ s as u32 ^ 0x0c70))
-        }
-        Mover::Run { style } => {
-            let ter = super::terrain::Terrain { store, land: Some(land), sea };
-            let gy = voxel_ground(store, x, z, store.top_m()).map_or(f.height(x, z), |g| g.0);
-            super::runner::spawn(world, s, sp, style, &ter, Vec3::new(x, gy, z), size.max(1), hash32(rng.state ^ s as u32 ^ 0x5a4d))
-        }
-        Mover::Hum => {
-            let ter = super::terrain::Terrain { store, land: Some(land), sea };
-            let gy = voxel_ground(store, x, z, store.top_m()).map_or(f.height(x, z), |g| g.0).max(sea);
-            super::hummer::spawn(world, s, sp, plants, &plants.blooming, &ter, Vec3::new(x, gy, z), size.max(1), hash32(rng.state ^ s as u32 ^ 0x4a11))
-        }
+        p.world.spawn((g, Creature::of(s), Look::new(sp.model, Vec3::ZERO, 0.0)));
     }
+    true
+}
+
+pub(super) fn put_walk(p: &mut Place) -> bool {
+    let Mover::Walk { wades, .. } = p.mover else { return false };
+    // A wader keeps to the water's edge, which a room has none of, and
+    // nothing in a room is set down past full detail.
+    if p.room.is_some() && wades {
+        return false;
+    }
+    let Some(land) = p.terrain.land else { return false };
+    walkers(p.world, p.species, p.s, p.rng, land, p.terrain.store, p.models, (p.x, p.z), p.size, wades, p.now, p.room, p.far && p.room.is_none())
+}
+
+pub(super) fn put_fowl(p: &mut Place) -> bool {
+    let at = Vec3::new(p.x, p.terrain.sea, p.z);
+    let Some(w) = super::fowl::water_near(&p.terrain, at, 0.0, 12.0, None, p.rng).or_else(|| super::fowl::water_near(&p.terrain, at, 0.0, 60.0, None, p.rng)) else {
+        return false;
+    };
+    let seed = p.seed(0xd0c);
+    super::fowl::spawn(p.world, p.s, p.sp, p.models, &p.terrain, w, p.size.max(1), seed);
+    true
+}
+
+pub(super) fn put_canopy(p: &mut Place) -> bool {
+    let (at, seed) = (Vec3::new(p.x, p.ground(), p.z), p.seed(0xa70c));
+    super::canopy::spawn(p.world, p.s, p.sp, p.plants, &p.terrain, at, p.size.max(1), seed, p.here.land.def.zoo.is_some())
+}
+
+pub(super) fn put_woodpecker(p: &mut Place) -> bool {
+    let (at, seed) = (Vec3::new(p.x, p.here.height(p.x, p.z), p.z), p.seed(0x90d));
+    super::woodpecker::spawn(p.world, p.s, p.sp, p.plants, at, p.size.max(1), seed)
+}
+
+pub(super) fn put_insects(p: &mut Place) -> bool {
+    let Mover::Buzz { water } = p.mover else { return false };
+    let gy = p.ground().max(p.terrain.sea);
+    let seed = p.seed(0xbee);
+    super::insects::spawn(p.world, p.s, p.sp, p.plants, &p.terrain, Vec3::new(p.x, gy + 0.8, p.z), p.size.max(1), water, seed)
+}
+
+pub(super) fn put_snake(p: &mut Place) -> bool {
+    let Mover::Slither { habit } = p.mover else { return false };
+    let (at, seed) = (Vec3::new(p.x, p.ground(), p.z), p.seed(0x5bad));
+    super::snake::spawn(p.world, p.s, p.sp, habit, p.models, &p.terrain, p.plants, at, p.size.max(1), seed)
+}
+
+pub(super) fn put_octopus(p: &mut Place) -> bool {
+    let seed = p.seed(0x0c70);
+    super::octopus::spawn(p.world, p.s, p.sp, p.models, &p.terrain, (p.x, p.z), p.size.max(1), seed)
+}
+
+pub(super) fn put_runner(p: &mut Place) -> bool {
+    let Mover::Run { style } = p.mover else { return false };
+    let (at, seed) = (Vec3::new(p.x, p.ground(), p.z), p.seed(0x5a4d));
+    super::runner::spawn(p.world, p.s, p.sp, style, &p.terrain, at, p.size.max(1), seed)
+}
+
+pub(super) fn put_hummer(p: &mut Place) -> bool {
+    let gy = p.ground().max(p.terrain.sea);
+    let seed = p.seed(0x4a11);
+    super::hummer::spawn(p.world, p.s, p.sp, p.plants, &p.plants.blooming, &p.terrain, Vec3::new(p.x, gy, p.z), p.size.max(1), seed)
 }
 
 /// The deepest river or lake water at least 1.2 m deep within `r` m of
@@ -1073,7 +1171,7 @@ const FAMILY_JUVENILE: f32 = 0.3;
 /// to test swimming.
 fn spawn_wet() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("VG_SPAWN_WET").is_some())
+    *ON.get_or_init(|| lur_base::knob::VG_SPAWN_WET.is_set())
 }
 
 /// A walker, or a family group standing together a few spacings apart, at
@@ -1239,12 +1337,8 @@ fn walkers(
             placed += 1;
             continue;
         }
-        let mut critter = Critter::new(yaw, timer, seed, side);
-        if hole.is_some() {
-            critter.home = Some(pos);
-        }
         let e = world.spawn((
-            critter,
+            Critter::new(yaw, timer, seed, side),
             Creature {
                 species: ms,
                 spawned_for: species[s].quota,
@@ -1253,6 +1347,7 @@ fn walkers(
             Look::new(mmodel, pos, yaw),
             Age::new(stage),
         ));
+        super::walk::kit(world, e, &species[ms], hole.map(|_| pos));
         if let Some(g) = kin {
             let _ = world.insert_one(e, Kin { group: g });
         }
@@ -1275,7 +1370,7 @@ fn burrows_near(here: &super::lands::Here, x: f32, z: f32, reach: f32) -> Vec<gl
         .placed_near(lx - reach, lz - reach, lx + reach, lz + reach)
         .into_iter()
         .map(|k| &land.placed[k as usize])
-        .filter(|p| land.lib.structures[p.def].tags.iter().any(|t| t == "burrow"))
+        .filter(|p| land.lib.structures[p.def].tagged(crate::library::Tag::Burrow))
         .map(|p| {
             let (x0, z0, x1, z1) = p.footprint(&land.shapes);
             glam::Vec2::new((x0 + x1) as f32 * 0.125, (z0 + z1) as f32 * 0.125) + here.at

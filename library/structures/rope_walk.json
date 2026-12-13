@@ -114,18 +114,18 @@
       "centre": [20.5, 4.5, 27.5],
       "radius": 2.5,
       "thick": 1,
-      "axis": "y",
+      "axis": "z",
       "mat": "line",
       "part": "cloth"
     },
-    {"op": "disc", "centre": [20.5, 4.5, 27.5], "radius": 0.8, "thick": 1, "axis": "y", "mat": "air", "part": "cloth"},
+    {"op": "disc", "centre": [20.5, 4.5, 27.5], "radius": 0.8, "thick": 1, "axis": "z", "mat": "air", "part": "cloth"},
     {"op": "box", "from": [10, 13, 18], "to": [22, 16, 22], "mat": "post", "part": "timber"},
     {
       "op": "disc",
       "centre": [13.5, 16.5, 26.5],
       "radius": 2.5,
       "thick": 1,
-      "axis": "y",
+      "axis": "z",
       "mat": "line",
       "part": "cloth"
     },
@@ -134,7 +134,7 @@
       "centre": [13.5, 16.5, 26.5],
       "radius": 0.8,
       "thick": 1,
-      "axis": "y",
+      "axis": "z",
       "mat": "air",
       "part": "cloth"
     },

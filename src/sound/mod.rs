@@ -167,6 +167,10 @@ pub struct Cue {
     pub facing: [f32; 2],
     pub levels: Levels,
     pub duck: f32,
+    /// The world drawn mirrored (a race's MIRROR): what is heard on the
+    /// left comes from the right, as it is seen there. The game's own
+    /// sounds (the UI) stay where they are.
+    pub mirror: bool,
 }
 
 impl Default for Cue {
@@ -175,6 +179,7 @@ impl Default for Cue {
             heard: Heard::default(),
             facing: [0.0, -1.0],
             levels: Levels::default(),
+            mirror: false,
             duck: 0.0,
         }
     }
@@ -539,6 +544,9 @@ impl Synth for Mixer {
             l = self.muffle[0][1].lp(l);
             r = self.muffle[1][0].lp(r);
             r = self.muffle[1][1].lp(r);
+            if self.cue.mirror {
+                std::mem::swap(&mut l, &mut r);
+            }
             left[i] = limit(l + ul[i] * ui);
             right[i] = limit(r + ur[i] * ui);
         }
@@ -599,12 +607,13 @@ impl Sound {
     }
 
     /// Hand over this frame's moment.
-    pub fn update(&mut self, heard: Heard, facing: [f32; 2], duck: f32) {
+    pub fn update(&mut self, heard: Heard, facing: [f32; 2], duck: f32, mirror: bool) {
         self.device.update(Cue {
             heard,
             facing,
             levels: self.levels,
             duck,
+            mirror,
         });
     }
 
@@ -657,6 +666,7 @@ mod tests {
                 ..Levels::default()
             },
             duck: 1.0,
+            mirror: false,
         }
     }
 
@@ -914,7 +924,7 @@ mod tests {
     #[test]
     #[ignore]
     fn bake_the_grass() {
-        let Ok(dir) = std::env::var("LURELIA_FX_WAVS") else { return };
+        let Some(dir) = lur_base::knob::LURELIA_FX_WAVS.get() else { return };
         let mut out = vec![];
         for (wind, gust) in [(0.0, 0.35), (0.0, 0.9), (0.6, 0.35), (0.6, 0.9)] {
             let o = render(
@@ -938,7 +948,7 @@ mod tests {
     #[test]
     #[ignore]
     fn bake_the_creek() {
-        let (Ok(dir), Ok(at)) = (std::env::var("LURELIA_FX_WAVS"), std::env::var("LURELIA_CREEK")) else {
+        let (Some(dir), Some(at)) = (lur_base::knob::LURELIA_FX_WAVS.get(), lur_base::knob::LURELIA_CREEK.get()) else {
             return;
         };
         let mut out = vec![];
@@ -968,7 +978,7 @@ mod tests {
     #[ignore]
     fn bake_the_guns() {
         use crate::noises::{Kind as K, Report as R};
-        let Ok(dir) = std::env::var("LURELIA_FX_WAVS") else { return };
+        let Some(dir) = lur_base::knob::LURELIA_FX_WAVS.get() else { return };
         let dir = std::path::PathBuf::from(dir);
         let guns = [
             ("pistol", K::Shot(R::Pistol)),

@@ -26,10 +26,17 @@ pub struct Bloom {
     p_up: wgpu::RenderPipeline,
     levels: Vec<wgpu::TextureView>,
     steps: Vec<Step>,
+    /// The brightness, before exposure, that starts to glow.
+    from: f32,
 }
 
 impl Bloom {
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, w: u32, h: u32, hdr: &wgpu::TextureView) -> Self {
+        Self::from_brightness(device, queue, w, h, hdr, FROM)
+    }
+
+    /// A chain that glows from brightness `from` up instead of the usual.
+    pub fn from_brightness(device: &wgpu::Device, queue: &wgpu::Queue, w: u32, h: u32, hdr: &wgpu::TextureView, from: f32) -> Self {
         let bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("bloom"),
             entries: &[
@@ -68,7 +75,7 @@ impl Bloom {
             color: wgpu::BlendComponent { src_factor: wgpu::BlendFactor::One, dst_factor: wgpu::BlendFactor::One, operation: wgpu::BlendOperation::Add },
             alpha: wgpu::BlendComponent::REPLACE,
         };
-        let mut b = Self { bgl, sampler, p_down: make("bloom down", "fs_down", None), p_up: make("bloom up", "fs_up", Some(add)), levels: Vec::new(), steps: Vec::new() };
+        let mut b = Self { bgl, sampler, p_down: make("bloom down", "fs_down", None), p_up: make("bloom up", "fs_up", Some(add)), levels: Vec::new(), steps: Vec::new(), from };
         b.resize(device, queue, w, h, hdr);
         b
     }
@@ -99,7 +106,7 @@ impl Bloom {
                 ],
             })
         };
-        let mut steps = vec![Step { group: group(hdr, (w, h), sizes[0], FROM), into: 0, up: false }];
+        let mut steps = vec![Step { group: group(hdr, (w, h), sizes[0], self.from), into: 0, up: false }];
         for i in 1..LEVELS {
             steps.push(Step { group: group(&self.levels[i - 1], sizes[i - 1], sizes[i], 0.0), into: i, up: false });
         }

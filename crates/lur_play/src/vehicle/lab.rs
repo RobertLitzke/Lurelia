@@ -47,9 +47,9 @@ struct Tally {
 #[test]
 #[ignore]
 fn kart_lab() {
-    let name = std::env::var("WORLD").unwrap_or_else(|_| "peregrine".into());
-    let tune = std::env::var("TUNE").unwrap_or_else(|_| "kart".into());
-    let laps: f32 = std::env::var("LAPS").ok().and_then(|s| s.parse().ok()).unwrap_or(3.0);
+    let name = lur_base::knob::WORLD.get().unwrap_or("peregrine").to_string();
+    let tune = lur_base::knob::TUNE.get().unwrap_or("kart").to_string();
+    let laps: f32 = lur_base::knob::LAPS.or(3.0);
     let root = crate::library::data_root();
     let spec = Catalogue::load(&root).get(&tune);
     let t0 = std::time::Instant::now();
@@ -161,14 +161,14 @@ fn kart_lab() {
             let yaw_rate = car.b.ang.y.abs();
             if steer_in[i].abs() > 0.6 && car.grounded > 0 && car.v_fwd() > 12.0 && yaw_rate < 0.15 {
                 numb[i] += dt;
-                if (numb[i] - 0.5).abs() < dt * 0.5 && std::env::var("UNSTEER").is_ok() {
+                if (numb[i] - 0.5).abs() < dt * 0.5 && lur_base::knob::UNSTEER.is_set() {
                     eprintln!("    kart {i} numb at s {:.0} ({:.0},{:.0}) {:.0} km/h steer {:.2} yaw {:.2} grounded {}", pl.s, car.pos().x, car.pos().z, car.v_fwd() * 3.6, steer_in[i], yaw_rate, car.grounded);
                 }
             } else {
                 numb[i] = 0.0;
             }
             // `TRACE=FROM-TO`: the first kart through that stretch, four times a second.
-            if let Some((a, b)) = std::env::var("TRACE").ok().and_then(|v| v.split_once('-').map(|(a, b)| (a.parse::<f32>().unwrap_or(0.0), b.parse::<f32>().unwrap_or(0.0)))) {
+            if let Some((a, b)) = lur_base::knob::TRACE.get().and_then(|v| v.split_once('-').map(|(a, b)| (a.parse::<f32>().unwrap_or(0.0), b.parse::<f32>().unwrap_or(0.0)))) {
                 if i == 0 && pl.s >= a && pl.s <= b && ((t * 4.0).fract() < dt * 4.0) {
                     let f = car.forward();
                     let vel = Vec3::new(car.b.vel.x, 0.0, car.b.vel.z);
@@ -180,7 +180,7 @@ fn kart_lab() {
             let rise = car.pos().y - road - ride[i];
             if rise > 0.3 && !high[i] {
                 tl.launches += 1;
-                if tl.launches <= 3 && std::env::var("WHERE").is_ok() {
+                if tl.launches <= 3 && lur_base::knob::WHERE.is_set() {
                     eprintln!("    kart {i} up {rise:.2} m at s {:.0} off {:.1}, {:.0} km/h, strike {:.1}", pl.s, pl.off, car.v_fwd() * 3.6, car.events.crash);
                 }
             }
@@ -209,7 +209,7 @@ fn kart_lab() {
             upset[i] = if car.up().y < 0.5 { upset[i] + dt } else { 0.0 };
             if slow[i] > 3.0 || upset[i] > 2.0 || off > 8.0 {
                 tl.resets += 1;
-                if std::env::var("UNSTEER").is_ok() {
+                if lur_base::knob::UNSTEER.is_set() {
                     eprintln!("    kart {i} reset at s {:.0}: slow {:.1} upset {:.1} off {:.1}", pl.s, slow[i], upset[i], off);
                 }
                 let (p, d) = track.at(pl.s);

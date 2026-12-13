@@ -1,0 +1,10 @@
+{
+  "name": "arena_juggernaut",
+  "version": 1,
+  "introduced_by": "mutators",
+  "notes": "Under the juggernaut, somebody new is the biggest on the floor: a banner in their colour, a sweep round the edge, a deep drop and a shake of the pad.",
+  "say": {"lane": "banner", "size": 3.0, "hold_s": 2.6, "priority": 4, "expire_s": 3.5, "style": "arena_giant"},
+  "tint": {"alpha": 0.4, "attack": 0.1, "secs": 1.1, "sweep": true},
+  "sound": {"chime": "deep", "gain": 0.6},
+  "rumble": 0.4
+}

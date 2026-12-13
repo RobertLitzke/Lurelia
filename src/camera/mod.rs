@@ -7,10 +7,12 @@
 //! up. A roll holds 12; every
 //! three finds earn a spare roll, and R loads it when the roll is finished.
 //!
-//! Each photo is checked against the five tasks (tasks.rs). One that does a
-//! task goes into the scrapbook with its ribbon and reward; any other can be
-//! kept as a snapshot (Enter) or let go. J opens the logbook (the tasks) and,
-//! a page on, the scrapbook.
+//! Each photo is checked against every brief on the board (tasks.rs, on
+//! `mission::Board`): eight on offer, up to five pinned to the HUD, and a
+//! photo fills any brief it meets, pinned or not. One that does goes into
+//! the scrapbook with its ribbon and reward; any other can be kept as a
+//! snapshot (Enter) or let go. J opens the logbook (the board, where W/S and
+//! Space pin) and, a page on, the scrapbook.
 //!
 //! The camera is kept by Game rather than as a modes::Activity: its film,
 //! tasks and scrapbook outlive taking it out and putting it away, and the
@@ -27,7 +29,21 @@ use scene::Shot;
 use scrapbook::{Entry, Scrapbook};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
+use crate::mission::{Board, Source, PINS};
 use tasks::{Pool, Task};
+
+/// The briefs on the board: drawn from the world's pool by number.
+struct Briefs<'a>(&'a Pool);
+
+impl Source for Briefs<'_> {
+    type M = Task;
+    fn make(&self, seed: u32, n: u32) -> Task {
+        tasks::make(seed, n, self.0)
+    }
+    fn id(m: &Task) -> u32 {
+        m.id
+    }
+}
 
 pub const ROLL: u8 = 12;
 /// Finds per new roll of film.
@@ -42,7 +58,12 @@ pub struct CameraSave {
     pub rolls: u32,
     /// Finds already turned into rolls.
     pub credited: usize,
+    /// The board: the briefs on offer and the ones pinned (mission.rs).
+    pub board: Board<Task>,
+    /// The queue from before the board: read once into it.
+    #[serde(skip_serializing)]
     pub tasks: Vec<Task>,
+    #[serde(skip_serializing)]
     pub next_task: u32,
     pub points: u32,
     pub orient: Orient,
@@ -55,6 +76,7 @@ impl Default for CameraSave {
             film: ROLL,
             rolls: 1,
             credited: 0,
+            board: Board::default(),
             tasks: Vec::new(),
             next_task: 0,
             points: 0,
@@ -91,8 +113,11 @@ pub struct Camera {
     credited: usize,
     /// Seconds left of loading a roll.
     pub reloading: f32,
-    pub tasks: Vec<Task>,
-    next_task: u32,
+    /// The briefs on offer, of which up to `PINS` are pinned to the HUD.
+    /// A photo fills any brief it meets, pinned or not.
+    pub board: Board<Task>,
+    /// The logbook's line on its first page, for pinning.
+    pub book_at: usize,
     pub points: u32,
     pool: Pool,
     seed: u32,
@@ -113,6 +138,8 @@ pub struct Camera {
     pub centre_m: Option<f32>,
     /// Left and right held last tick, to turn pages on a press.
     lr: (bool, bool),
+    /// Up, down and space held last tick, in the logbook.
+    keys: (bool, bool, bool),
     /// Focus set by hand (Q/E); otherwise autofocus on the centre.
     pub manual: bool,
 }
@@ -131,8 +158,13 @@ impl Camera {
             // A save from before the camera: finds already made don't count.
             credited: if fresh { finds } else { s.credited },
             reloading: 0.0,
-            tasks: s.tasks,
-            next_task: s.next_task,
+            board: if s.board.offered.is_empty() && !s.tasks.is_empty() {
+                // A queue from before the board: its five on offer, pinned.
+                Board { offered: s.tasks, pinned: Vec::new(), next: s.next_task }
+            } else {
+                s.board
+            },
+            book_at: 0,
             points: s.points,
             pool,
             seed,
@@ -147,6 +179,7 @@ impl Camera {
             page_labels: Vec::new(),
             centre_m: None,
             lr: (false, false),
+            keys: (false, false, false),
             manual: false,
         };
         c.fill_tasks();
@@ -158,8 +191,9 @@ impl Camera {
             film: self.film,
             rolls: self.rolls,
             credited: self.credited,
-            tasks: self.tasks.clone(),
-            next_task: self.next_task,
+            board: self.board.clone(),
+            tasks: Vec::new(),
+            next_task: 0,
             points: self.points,
             orient: self.orient,
             lens: self.lens,
@@ -167,11 +201,13 @@ impl Camera {
     }
 
     fn fill_tasks(&mut self) {
-        while self.tasks.len() < tasks::QUEUE {
-            let t = tasks::make(self.seed, self.next_task, &self.pool);
-            self.next_task += 1;
-            self.tasks.push(t);
-        }
+        self.board.fill(&Briefs(&self.pool), self.seed, tasks::OFFERED);
+        self.board.pin_some::<Briefs>();
+    }
+
+    /// The pinned briefs, in the order they are on the board.
+    pub fn pinned(&self) -> impl Iterator<Item = &Task> {
+        self.board.offered.iter().filter(|t| self.board.is_pinned::<Briefs>(t))
     }
 
     /// Field of view as a multiple of `normal` while the viewfinder is up.
@@ -295,15 +331,17 @@ impl Camera {
         None
     }
 
-    /// Judge what the shutter saw against the tasks: the best task done (the
-    /// largest reward), or what the nearest miss lacked.
+    /// Judge what the shutter saw against every brief on the board, pinned
+    /// or not: the best one met (the largest reward, a pinned one first on
+    /// a tie), or what the nearest miss lacked.
     pub fn judge(&mut self, shot: Shot) {
         let mut best: Option<usize> = None;
         let mut nearest: Option<Vec<String>> = None;
-        for (i, t) in self.tasks.iter().enumerate() {
+        let rank = |t: &Task| (t.reward, self.board.is_pinned::<Briefs>(t));
+        for (i, t) in self.board.offered.iter().enumerate() {
             match t.check(&shot) {
                 Ok(()) => {
-                    if best.is_none_or(|b| self.tasks[b].reward < t.reward) {
+                    if best.is_none_or(|b| rank(&self.board.offered[b]) < rank(t)) {
                         best = Some(i);
                     }
                 }
@@ -341,9 +379,16 @@ impl Camera {
         };
         match done {
             Some(i) => {
-                let t = self.tasks.remove(i);
+                let Some(t) = self.board.take::<Briefs>(i) else { return (None, String::new()) };
                 self.points += t.reward;
-                self.fill_tasks();
+                // A brief taken off frees its pin for the next one drawn.
+                let before = self.board.offered.len();
+                self.board.fill(&Briefs(&self.pool), self.seed, tasks::OFFERED);
+                if self.board.pinned.len() < PINS && self.board.offered.len() > before {
+                    if let Some(n) = self.board.offered.last().map(|m| m.id) {
+                        self.board.pinned.push(n);
+                    }
+                }
                 let e = Entry {
                     task: Some(t.title.clone()),
                     needs: t.needs.iter().map(|n| n.line()).collect(),
@@ -406,9 +451,24 @@ impl Camera {
         self.page_dirty = true;
     }
 
-    /// The book is open: A and D (or the arrows) turn pages.
+    /// The book is open: A and D (or the arrows) turn pages; on the first,
+    /// W and S move along the board and Space pins or unpins.
     pub fn book_tick(&mut self, input: &crate::player::MoveInput) {
         let Some(page) = self.book else { return };
+        if page == 0 {
+            let (u, d, sp) = (input.forward, input.back, input.jump);
+            let n = self.board.offered.len();
+            if u && !self.keys.0 && self.book_at > 0 {
+                self.book_at -= 1;
+            }
+            if d && !self.keys.1 && self.book_at + 1 < n {
+                self.book_at += 1;
+            }
+            if sp && !self.keys.2 && !self.board.toggle::<Briefs>(self.book_at) {
+                self.push_log("FIVE ARE PINNED: UNPIN ONE FIRST", false);
+            }
+            self.keys = (u, d, sp);
+        }
         let last = self.scrapbook.pages();
         let (l, r) = (input.left, input.right);
         let mut p = page;
@@ -504,10 +564,10 @@ impl Camera {
         // The tasks, top right; small while framing a photo.
         let ts = if self.raised { (s * 0.5).max(1.0).round() } else { s };
         let tl = 10.0 * ts;
-        let x = w - 20.0 - self.tasks.iter().map(|t| Hud::text_width(&t.title, ts)).fold(Hud::text_width("TASKS", ts), f32::max);
+        let x = w - 20.0 - self.pinned().map(|t| Hud::text_width(&t.title, ts)).fold(Hud::text_width("PINNED", ts), f32::max);
         let y0 = 16.0 + 24.0 * s;
-        hud.label(x, y0, ts, quiet, "TASKS");
-        for (i, t) in self.tasks.iter().enumerate() {
+        hud.label(x, y0, ts, quiet, "PINNED");
+        for (i, t) in self.pinned().enumerate() {
             hud.label(x, y0 + (i + 1) as f32 * tl, ts, ink, &t.title);
         }
         if self.pending.is_some() {
@@ -542,8 +602,12 @@ impl Camera {
             );
             hud.label(x0, y + 24.0 * s, s, amber, &head);
             y += 24.0 * s + line * 2.0;
-            for (i, t) in self.tasks.iter().enumerate() {
-                hud.label(x0, y, s, ink, &format!("{}. {}", i + 1, t.title));
+            hud.label(x0, y, s, dim, &format!("THE BOARD: {} PINNED OF {}.  W / S PICK    SPACE PIN    ANY PHOTO FILLS ANY BRIEF", self.board.pinned.len(), PINS));
+            y += line * 1.5;
+            for (i, t) in self.board.offered.iter().enumerate() {
+                let pin = if self.board.is_pinned::<Briefs>(t) { "*" } else { " " };
+                let c = if i == self.book_at { amber } else { ink };
+                hud.label(x0, y, s, c, &format!("{pin} {}. {}", i + 1, t.title));
                 let rw = format!("+{}", t.reward);
                 hud.label(x0 + colw - Hud::text_width(&rw, s), y, s, amber, &rw);
                 y += line;

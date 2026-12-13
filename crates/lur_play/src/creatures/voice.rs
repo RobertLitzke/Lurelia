@@ -33,7 +33,7 @@ use super::age::{Age, Stage};
 use super::sex::Sex;
 use super::walk::{Critter, Mood};
 use super::{Creature, Look, Species};
-use crate::library::CallDef;
+use crate::library::{CallDef, Hours};
 use crate::noises::cry::Cry;
 use crate::util::Rng;
 use glam::Vec3;
@@ -449,33 +449,32 @@ fn dawn(hour: f32) -> f32 {
 }
 
 /// Whether the hours a call names include `hour`.
-pub fn in_hours(hours: &str, hour: f32) -> bool {
+pub fn in_hours(hours: Hours, hour: f32) -> bool {
     let e = crate::world::clock::sun_elevation(hour);
     let twilight = (-14.0..8.0).contains(&e);
     match hours {
-        "day" => e > -4.0,
-        "night" => e < -8.0,
-        "dawn" => twilight && hour < 12.0,
-        "dusk" => twilight && hour >= 12.0,
-        "twilight" => twilight,
-        _ => true,
+        Hours::Day => e > -4.0,
+        Hours::Night => e < -8.0,
+        Hours::Dawn => twilight && hour < 12.0,
+        Hours::Dusk => twilight && hour >= 12.0,
+        Hours::Twilight => twilight,
     }
 }
 
 /// The hour, season, sex and age gates on a call.
 fn allowed(c: &CallDef, now: &Now, stage: Stage, sex: Option<Sex>) -> bool {
-    if c.hours.as_deref().is_some_and(|h| !in_hours(h, now.hour)) {
+    if c.hours.is_some_and(|h| !in_hours(h, now.hour)) {
         return false;
     }
-    if !c.season.is_empty() && !c.season.iter().any(|s| s == now.season) {
+    if !c.season.is_empty() && !c.season.iter().any(|s| s.name() == now.season) {
         return false;
     }
-    if let Some(want) = c.sex.as_deref() {
-        if sex.is_none_or(|s| s.name() != want) {
+    if let Some(want) = c.sex {
+        if sex.is_none_or(|s| s != want) {
             return false;
         }
     }
-    if c.age.as_deref().is_some_and(|a| a != stage.name()) {
+    if c.age.is_some_and(|a| a.stage() != stage) {
         return false;
     }
     true
@@ -483,8 +482,6 @@ fn allowed(c: &CallDef, now: &Now, stage: Stage, sex: Option<Sex>) -> bool {
 
 /// What can go wrong in a voice, for the library check.
 pub fn validate(name: &str, v: &crate::library::VoiceDef, displays: &[crate::library::DisplayDef], out: &mut Vec<String>) {
-    const HOURS: [&str; 5] = ["day", "night", "dawn", "dusk", "twilight"];
-    const SEASONS: [&str; 4] = ["spring", "summer", "autumn", "winter"];
     for c in &v.calls {
         if Cry::parse(&c.cry).is_none() {
             let names: Vec<&str> = crate::noises::cry::CRIES.iter().map(|c| c.name()).collect();
@@ -503,22 +500,6 @@ pub fn validate(name: &str, v: &crate::library::VoiceDef, displays: &[crate::lib
             if !c.on.starts_with("display:") || !["start", "jaw", "cue"].contains(&a) {
                 out.push(format!("creature {name}: voice: at {a} is for a display, \"start\", \"jaw\" or \"cue\""));
             }
-        }
-        if let Some(h) = c.hours.as_deref() {
-            if !HOURS.contains(&h) {
-                out.push(format!("creature {name}: voice: unknown hours {h}, not one of {HOURS:?}"));
-            }
-        }
-        for s in &c.season {
-            if !SEASONS.contains(&s.as_str()) {
-                out.push(format!("creature {name}: voice: unknown season {s}"));
-            }
-        }
-        if c.sex.as_deref().is_some_and(|s| s != "male" && s != "female") {
-            out.push(format!("creature {name}: voice: sex is \"male\" or \"female\""));
-        }
-        if c.age.as_deref().is_some_and(|a| !["juvenile", "adult", "aged"].contains(&a)) {
-            out.push(format!("creature {name}: voice: age is \"juvenile\", \"adult\" or \"aged\""));
         }
         if !(0.0..=1.0).contains(&c.chorus) {
             out.push(format!("creature {name}: voice: chorus is a chance, 0 to 1"));
@@ -547,10 +528,10 @@ mod tests {
 
     #[test]
     fn hours_split_the_day() {
-        assert!(in_hours("day", 12.0));
-        assert!(!in_hours("night", 12.0));
-        assert!(in_hours("night", 1.0));
-        assert!(!in_hours("dusk", 6.0));
+        assert!(in_hours(Hours::Day, 12.0));
+        assert!(!in_hours(Hours::Night, 12.0));
+        assert!(in_hours(Hours::Night, 1.0));
+        assert!(!in_hours(Hours::Dusk, 6.0));
     }
 
     #[test]

@@ -40,7 +40,7 @@ reference gives quad counts for canes).
 2. `./target/release/lurelia --world {WORLD} --validate` until it reports
    nothing about these plants.
 3. Look at it:
-   - three individuals in the studio: `VG_EDIT_ROLL=R ./target/release/lurelia --headless --world {WORLD} --edit NAME --size 960x540 --screenshot FILE` for R = 0, 1, 2 (one tree in front, the entry beside it; each roll is another tree of the same plant). Paste the three side by side with PIL, cropped to the left 540 px, and look at that one image;
+   - three individuals in the studio: `./target/release/lurelia --headless --world {WORLD} --edit NAME --edit-roll R --size 960x540 --screenshot FILE` for R = 0, 1, 2 (one tree in front, the entry beside it; each roll is another tree of the same plant). Paste the three side by side with PIL, cropped to the left 540 px, and look at that one image;
    - a deciduous plant once more with `--season winter` on roll 0.
    Take the same three rolls of the original before your first edit, so you
    can compare.

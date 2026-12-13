@@ -41,6 +41,7 @@
     "rail": "timber_fence",
     "town_wall": "fieldstone_wall",
     "garden": "garden_fence",
-    "hedge": "fieldstone_wall"
+    "hedge": "fieldstone_wall",
+    "court": ["tree", "well", "lamp_post"]
   }
 }

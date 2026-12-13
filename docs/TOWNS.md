@@ -217,11 +217,25 @@ What a town is made of comes from the `town` section of a city kit
 style, trims, street surfaces by rank (`main`, `street`, `lane`, `quay`, ...,
 or `<style>_<rank>`), the plaza, flat roofs, the church, street and park
 trees, route kits for field walls, rail fences, hedges, garden fences and
-the town wall, and the sheds for field corners (`shacks`). `old_town` is a European town, `harbor_town` a New England
+the town wall, the sheds for field corners (`shacks`), and what stands in
+the middle of a court (`court`, plan 2 only). `old_town` is a European town, `harbor_town` a New England
 one, `cotswold_village` a limestone village with dry-stone walls (made for a
 town that stands its world's own cottages on its plots), `settler_village` a
 frontier settlement of dirt lanes, `cane_town` a Gulf-coast cane town of dirt
 streets, white siding and tin roofs.
+
+`court` lists what may stand in a court: `"tree"` is one of the kit's
+`trees` in an unpaved bed 1.5 to 2 m across, and any other name is a library
+structure set in the middle, facing back down the lane. Each court picks one
+by a hash of where it is, so the pick doesn't change between builds; a
+suburb court takes the tree first. A structure has to fit with 2 m to spare
+on each side (a 9 m court takes one up to 5 m across). Left out, the list is
+`["tree"]` for a kit with trees and `["well"]` for one without. `like`
+replaces the whole `town` object, so a kit that defines its own `town` needs
+its own `court`.
+
+`steps` names the stone for the treads of a plan 2 stepped lane (below);
+left out, the lane's own surface.
 
 ## The event
 
@@ -240,7 +254,118 @@ is drawn to water and how far it strings out along the roads in; `gaps`,
 metres between the houses of the closed blocks and at least this between
 library houses; `gradient` (default true),
 plots thinning toward the edge except along the roads in; `irregular`
-(default true), corner buildings filling odd corners.
+(default true), corner buildings filling odd corners; `plan` (default 1),
+which generator grows the town: 2 is the one `notes/TOWNS_PLAN.md` builds
+(see below).
+
+### Plan 2
+
+Plan 2 tidies the street graph before plots are cut, and these differ from
+plan 1:
+
+- A lane that ends in a dead end is a court. Its end widens into a circle
+  paved with the lane's own surface, about 14 m across in suburbs and 9 to
+  11 m elsewhere, levelled flat. The circle shrinks to keep off water, other
+  streets, parks and the town wall, and needs dry ground that falls no more
+  than 2 m across; under 7 m across there is no circle. Something always
+  stands in the middle (from the kit's `court`), and a building is set
+  across the far side facing back down the lane, with more round the circle
+  facing its middle where there is room. A court with no circle still gets
+  the building across its end, or else a tree just past the lane's end.
+  Plan 1's turning circles are not drawn on plan 2.
+- No building is narrower than 5 m on its short side: strips that would be
+  are joined to a neighbour or left out.
+- Where two streets meet at under 50 degrees, the wedge between them is left
+  unbuilt until it is 6 m wide, and paved with the kit's `plaza` where it is
+  small (under about 60 m2).
+- The fixed `streets` are never moved, merged or pruned.
+- Nothing is built within 4 m of a bridge's end on the bank, across the
+  deck's width and a metre more each side (a culvert has no such head).
+- Streets have shapes where they meet and where their width changes
+  (`town/junction.rs`):
+  - Where a street carries on into a narrower one (a high street into a
+    country road, a street into a lane), the wider is tapered to the
+    narrower over 12 to 25 m (longer for a bigger step), on its own side of
+    the node, finishing at least 6 m short of a junction's kerbs. Its
+    pavement narrows to nothing over the taper and never wraps round an end.
+    Where the two differ in rank or style the surface changes at the taper's
+    narrow end, on a line square across the road.
+  - A node of three or more arms is a junction with a pad that the street
+    code reads before the strips. The road that carries on through it (the
+    two most important arms within 35 degrees of a straight line) runs
+    through unbroken. A side street stops at its kerb, a lane or alley
+    behind its pavement (the pavement runs on across the lane's mouth), and
+    each corner's kerbs are joined by an arc of about 1.5 m for lanes,
+    alleys and closes, 3 m for streets and 5 m for main roads, smaller where
+    the arm is short or a building stands on the corner. A street's own
+    pavement runs round the arc. With no road carried through, the arms
+    just meet, the most important on top.
+  - A town street that meets a fixed street gets the arcs too, outside the
+    fixed street's width; the fixed street itself is never narrowed or
+    surfaced.
+  - Grading: each junction is a plane fitted through its arms' ground out
+    to the pad's reach and 4 m on, the through road counting three times,
+    falling no more than 12% along the through road and 3.5% across it.
+    Each street is then smoothed along its line with its ends held to the
+    planes of the junctions it meets (and to a shared height where it
+    carries on into another), and each pad laid flat on its plane last.
+  - No junction is drawn on a paved square: the streets stop at its edge.
+  - The sketch draws the streets as the game will lay them, and
+    `<name>_junctions.png` beside it shows four junctions at 4 px a metre
+    (hand-overs first, then crossings, then the biggest), listed with every
+    junction's arms, plane and ground slope in `<name>_junctions.txt`.
+    `discs` in the measures counts nodes where a wider street's round end
+    shows past the kerbs of the streets it meets (0 on plan 2), and the
+    width step is taken at each way's end at the node, so a taper is no step.
+- A lane, close or alley (never a street, main road, country road or fixed
+  street) that climbs more than 1 in 6 over 8 m is laid as steps, with the
+  layout route stairs use (`route/stair.rs`, see `docs/ROUTES.md`): risers
+  of 0.25 m, one going of 0.5 to 0.75 m, flights of 6 to 14 risers and level
+  landings of at least 1.5 m between them, at bends and where a building's
+  door opens onto the lane (within 1 m of it, when the flights still fit).
+  The steps stop short of each junction's pad, and a stair keeps going until
+  the lane falls under 1 in 8. They take the lane's full width, pavement
+  included, in the kit's `steps` stone or the lane's surface, and the
+  lane's grading is held to the treads, so no tread stands proud of or sunk
+  into the ground beside it. The gentle stretches between stay graded lane.
+  The sketch draws flights purple with a line at each riser and landings
+  pale, and marks in brown each steep lane left a ramp.
+- Where a street is graded more than 1 m under the ground at its edge, the
+  cut is walled: a wall 1 m thick stands just outside the pavement, solid
+  from the street up to the ground as it was, in the stone of the kit's
+  `town_wall` or `field_wall` route kit (else the street's own surface), and
+  the ground behind it is left as it was. Runs shorter than three stations
+  (about 6 m) are not walled, nor stretches by a junction's pad, beside
+  another street or against a building.
+- The measures add `stepped` (metres of lane on steps) and `steep` (metres
+  of lane, close or alley steeper than 1 in 6 over 8 m and not on steps).
+
+### Bridges
+
+Where a street crosses water the game walks its line in quarter metres to
+find the water's edges, so a stream that runs between two points of the line
+is crossed too (where it reaches across the street on both sides, not where
+the street only clips a pond). Each deck starts 1.25 m up the bank and has a
+square end. It rises over the span by a twentieth of its length (0.4 to
+1.5 m) and clears the water by 1.5 m at mid-span. Where the banks are too low
+for that, an end is raised up to 2 m on a filled ramp back along the street
+(1 in 10), surfaced like the street and walled down to the ground. Piers
+stand only in the water, evenly spaced, no span over 12 m; water under 8 m
+needs none. Water under 4 m wide goes under the street in a culvert: the
+street runs on flush with its banks, with no rail. The rail runs the whole
+length on both sides and turns out 1.5 m at each end; where two half
+bridges meet mid river it runs on across the joint. The fixed `streets`
+are never decked by the town; whoever lays them lays their decks.
+
+A bridge placed from the library (`place` with a bridge structure) gets
+landings: each bank is cut or filled to the deck, surfaced like the road
+that joins it, and a fill more than 0.3 m over the ground is walled with the
+bridge's footing, as is a block under the deck's end where the bank falls
+away. The road joined to it leaves the deck straight along its axis for 6 m
+before it curves away to meet the road square. A bridge set on its banks
+(no `height`) is reported by `--validate` when an end is left more than 5 m
+off the ground, or when it is more than 20 degrees off square to the water
+under it (not over a gorge 10 m or more deep).
 
 `streets` lays fixed high streets before anything else grows, for a road the
 town didn't make, such as a race road through it:
@@ -256,6 +381,88 @@ the town's own streets branch off it. The town doesn't pave it: the caller
 does. With `streets` and no `gates`, no roads come in from the country. A
 world that uses `streets` needs an exe built after 2026-12-04: older ones
 ignore the key and grow the town as if it weren't there.
+
+### Settled water
+
+Settlement is built after the water (Rob, 2026-12-12: "the towns should
+conform more to the landscape than the other way"). Before a settlement event
+runs, if any other kind of event has run since the water last settled (or it
+never has), the lakes, rivers and cenotes so far are settled for real
+(`river::Settled`): they take their final shape and level and `f.inland` is
+filled. The settlement events are `town`, `city`, `village`, `settlement`,
+`canopy_town`, `road`, `route`, `path`, `network`, `place`, `fields`,
+`stairs`, `ribbon`, `seat`, `abandon`, `sign`, `lamp`, `flags`, `kites` and
+`area` (`chronicle::SETTLEMENT`). After the last event the water settles once
+more, then the seam stitch runs, as before.
+
+While a settlement event runs it reads the settled water: water is a cell
+whose `f.inland` level stands 0.1 m or more over its ground
+(`Fields::open_water`), or ground under the sea (`Fields::standing_water`
+holds both, with the level). The flagged channel (`Water::Open`) is what the
+events before the water settled carved, and every other event still reads
+it. So a town's water test is the settled water, a deck's clearance and a
+culvert's top are measured from the settled level under the deck (a culvert
+whose bank is lower is raised on a ramp to 0.25 m over it), and routes, placed
+bridges' landings and the route search's cost grid see the same water.
+
+A settle can run any number of times. Each one first puts back, on every cell
+the last settle changed and nothing has changed since, what was there before
+it, so it starts from the same ground and comes out the same. Ground another
+kind of event changed since is taken as it is: a river or lake dated after a
+town still cuts through it and floods it. Ground a settlement event changed
+(graded, paved or took) is kept: a later settle still carves the water's own
+channel, lake bed and plunge pools through it, but does not grade, raise or
+surface it outside them, and reads it as it was before the town when it finds
+a level, so the water keeps the level the town was built to.
+
+`VG_SETTLE_LATE=1` builds as before this: the water settles once, after every
+event, and settlement reads the flagged channel and the old level guess.
+
+### Bridge audit
+
+Every crossing is recorded when it is built (`world/crossing.rs`): a town's
+decks and culverts, a placed bridge structure, a graded route's span. After
+the last event, once the water has its final shape (the last settle and the
+seam stitch), each is measured against the final ground and
+water. Water here is a cell whose `f.inland` level stands 0.1 m or more over
+its ground, or ground under the sea (`Fields::standing_water`). An approach is the street the deck
+carries (a placed bridge's: the road joined to it; a span's: its route) for
+12 m off the end; where it stops sooner, at a junction, it is carried on
+along the widest street there, then the straightest.
+
+| Measure | Fault when |
+|---|---|
+| end step: the deck's end (its slope carried on) against the ground 1 and 2 m along the approach | over 0.3 m |
+| end sunk: ground within the deck's width plus 2 m each side of its last 3 m above the deck | over 0.5 m |
+| end hanging: underside (top less 0.75 m) over the highest ground under the last metre, where there is no fill or abutment | over 0.5 m |
+| approach bend: the approach's first 8 m against the deck's last 8 m | over 20 degrees |
+| approach offset: the approach 1 m out, sideways off the deck's axis | over 0.75 m |
+| approach grade: steepest rise over 8 m of the first 12 m | steeper than 1 in 6 |
+| no approach: nothing to walk on within 3 m off an end (a road or path cell, ground a later `path` event surfaced, a street, a road line, a graded ribbon, another deck) | any |
+| clearance: underside over the water, lowest along the deck (a culvert: its top) | under 0.75 m (a culvert: under 0) |
+| skew: the deck against the line of the water's banks within 25 m | over 30 degrees |
+| piers: a town deck's pier on dry ground; water over 14 m with no pier (town decks and spans) | any |
+| dry bridge: a town deck or culvert with no water under it | any |
+
+An end that meets another deck (half a bridge, or a chain's next bay)
+or stands in the water (a chain's inner end) is not measured. A deck
+with the ground more than 3 m over it along most of its length is in a
+cave, under the surface the height field holds, and is listed as not
+measured. Each town is measured too: metres of
+street centre line over water and under no deck, junctions within 1.5 m of
+water, buildings over water, and metres of street with water within 3 m of
+its edge for more than 8 m without crossing it.
+
+`--gazetteer` prints a line per crossing after the events (`crossing
+<kind> <label> at x,z span S m: ok`, or `: FAULT` and the faults), a line
+per town with a non-zero measure, and `crossings: N ..., with faults: M;
+faults by kind: ...`. These are notes, not warnings. With
+`VG_TOWN_SKETCH=dir` the same lines and each fault's numbers go to
+`dir/<world>_crossings.txt`. `tools/towns/bridges.sh [PLAN]` runs every
+world in `worlds/` and townlab from the scratch copy and prints each one's
+faulty crossings, town lines and totals, then a grand total; a world that
+takes over two minutes or fails to load is skipped and named. The
+thresholds are constants at the top of `crossing.rs`.
 
 ## Replacing an older settlement
 
@@ -296,7 +503,19 @@ replaced them. The steps:
 `VG_TOWN_SKETCH=dir` writes each town's plan flat, a pixel a metre, as
 `dir/<name>_plan.png` while the world builds: districts tinted, streets grey,
 buildings red with their fronts yellow, library structures purple, walls
-brown, hedges green.
+brown, hedges green, a red dot on each street end that joins nothing and an
+orange one on each junction with arms under 50 degrees apart; on plan 2 each
+court's circle is grey with a brown tree bed, a blue dot marks what stands
+in it, and paved wedges are pale. Beside it,
+`<name>_metrics.txt` lists the measures of `town/metrics.rs` (free ends,
+junctions too close or too sharp, small blocks, the longest straight,
+`bare_courts` (courts with nothing in the middle and no building across the
+end), `thin` (buildings under 5 m on their short side) and more) and where
+each end, sharp junction and court circle is; the same numbers end the
+event's line in `--gazetteer`. `VG_TOWN_PLAN=2` grows every town with `plan`
+2 whatever its world says, and
+`tools/towns/bench.sh [PLAN]` prints those lines for Bonebight, Gannet,
+Saurischia and townlab from a scratch copy of the data.
 `local/worlds/townlab` holds three towns for comparing changes, and
 `tools/towns/shots.sh DIR` takes an overhead and a low-angle shot of each;
 `tools/towns/JUDGE.md` is the fixed brief a reviewer scores them against.

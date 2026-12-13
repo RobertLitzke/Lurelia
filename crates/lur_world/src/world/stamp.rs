@@ -56,7 +56,7 @@ pub fn far_crowns() -> bool {
 
 fn far_crown_grow() -> f32 {
     static G: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
-    *G.get_or_init(|| match std::env::var("LUR_FAR_CROWNS").ok().and_then(|v| v.trim().parse::<f32>().ok()) {
+    *G.get_or_init(|| match lur_base::knob::LUR_FAR_CROWNS.parse::<f32>() {
         Some(v) if v > 0.0 && v < 1.0 => v,
         Some(v) if v >= 1.0 => FAR_CLUMP_GROW,
         _ => 0.0,

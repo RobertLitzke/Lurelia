@@ -1,13 +1,43 @@
 //! Two sides: who is on which, and what they look like.
 //!
 //! A match is a team match when the world's rules say so (`teams`, or a
-//! `ctf` block). Everything else about teams is one rule applied in a few
-//! places in `mod.rs`: a teammate is not a target, a teammate's round does
-//! `friendly_fire` of its damage (and all of its push; in full from a weapon
-//! that can hurt its own firer), a teammate's death is
-//! nobody's kill, and a body comes back at its own side's spawns.
+//! `ctf` block), and its rules are `Teams` here or `ctf::Ctf`. Everything
+//! else about teams is one rule applied in a few places in `mod.rs`: a
+//! teammate is not a target, a teammate's round does `friendly_fire` of its
+//! damage (and all of its push; in full from a weapon that can hurt its own
+//! firer), a teammate's death is nobody's kill, and a body comes back at its
+//! own side's spawns.
 
+use super::hud::Seen;
+use super::round::{Goal, Round};
+use super::rules::Rules;
 use crate::world::fields::{BotDef, ShooterDef};
+use lur_ui::hud::Hud;
+
+/// Team deathmatch: two sides, and a side's kills between them win it.
+pub struct Teams;
+
+impl Rules for Teams {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+
+    fn round(&self, def: &ShooterDef) -> Round {
+        Round::playing(Goal::TeamKills, def.target_score, 0.0)
+    }
+
+    fn sides(&self, def: &ShooterDef) -> Option<(u8, Vec<u8>)> {
+        Some(deal(&def.bots, def.player_team))
+    }
+
+    fn hud_standing(&self, v: &Seen, hud: &mut Hud, w: f32, _h: f32, s: f32) {
+        super::hud::team_board(v, hud, w, s, None);
+    }
+}
 
 /// Whether these rules play two sides.
 pub fn active(rules: &ShooterDef) -> bool {
@@ -141,6 +171,7 @@ mod tests {
             bold: 0.0,
             steady: 0.0,
             without: Vec::new(),
+            with: Vec::new(),
             tune: Default::default(),
             team,
         }

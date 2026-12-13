@@ -23,10 +23,8 @@
 //! spread between the rows says which way each knob wants to go. Every
 //! entrant plays every slot on every seed, so where it spawned cancels out.
 
-use super::tourney::{open, Field};
+use super::tourney::{open, Field, Match};
 use crate::cli::Args;
-use crate::player::{MoveInput, Player};
-use crate::shooter::Shooter;
 use crate::world::fields::{BotDef, ShooterDef};
 use crate::world::store::Store;
 use crate::{worldload, Vec3};
@@ -328,13 +326,14 @@ fn bot_def(e: &Entrant, slot: usize) -> BotDef {
         // LEAGUE_WITHOUT=evade,dodge switches parts off for every entrant: the
         // way to value one, since in a mirror match it moves the whole field.
         // LEAGUE_WITHOUT_FOR=house limits that to one entrant: the paired test.
-        without: if std::env::var("LEAGUE_WITHOUT_FOR").map_or(true, |w| w == e.name) {
-            std::env::var("LEAGUE_WITHOUT")
+        without: if lur_base::knob::LEAGUE_WITHOUT_FOR.get().map_or(true, |w| w == e.name) {
+            lur_base::knob::LEAGUE_WITHOUT.get()
                 .map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect())
                 .unwrap_or_default()
         } else {
             Vec::new()
         },
+        with: Vec::new(),
         tune: e.tune.iter().map(|(k, v)| (k.to_string(), *v)).collect(),
         team: None,
     }
@@ -349,21 +348,13 @@ fn play(f: &Field, base: &ShooterDef, store: &mut Store, order: &[usize], second
     let mut rules = base.clone();
     // LEAGUE_STASH=0 plays the old rule, where ammunition for a gun not
     // carried is refused.
-    if std::env::var("LEAGUE_STASH").is_ok_and(|v| v == "0") {
+    if lur_base::knob::LEAGUE_STASH.off() {
         rules.ammo_without_gun = false;
     }
     rules.bots = order.iter().enumerate().map(|(slot, &e)| bot_def(&FIELD[e], slot)).collect();
     rules.target_score = 0;
-    let mut sh = Shooter::repeatable(&f.land.lib, &rules, f.home, store, seed);
-    let plats = crate::platforms::Platforms::new(&f.platform_defs, &f.platforms, 0);
-    let gates = crate::portals::Portals::new(&f.land.def.portals, |_| {});
-    let mut parts = crate::world_parts::WorldParts::new(plats, gates, f.home.0);
-    sh.bench_player();
-    let mut player = Player::new(f.home.0, f.home.1);
-    let mut ents = crate::entities::Entities::new(Default::default(), 1);
-    let mut actions = crate::game::Actions::default();
-    let input = MoveInput::default();
-    let mut shot = false;
+    let mut m = Match::new(f, store, &rules, seed, None);
+    m.sh.bench_player();
     let step = crate::game::STEP;
     let steps = (seconds / step) as usize;
     let n = order.len();
@@ -378,21 +369,8 @@ fn play(f: &Field, base: &ShooterDef, store: &mut Store, order: &[usize], second
     let mut stood: Vec<std::collections::HashSet<usize>> = vec![Default::default(); n];
     let area = |p: Vec3| ((p.x / AREA_M).floor() as i32, (p.y / AREA_UP_M).floor() as i32, (p.z / AREA_M).floor() as i32);
     for _ in 0..steps {
-        parts.step(step, store, None, Some(&mut sh));
-        let mut cx = crate::modes::ActivityCtx {
-            player: &mut player,
-            store,
-            ents: &mut ents,
-            models: &[],
-            sea: 0.0,
-            land: Some(&f.land),
-            slopes: false,
-            screenshot_request: &mut shot,
-            edits: &mut Vec::new(),
-            guests: &mut [],
-        };
-        crate::modes::Activity::frame(&mut sh, &mut cx, &input, &mut actions, step);
-        crate::modes::Activity::step(&mut sh, cx, &input);
+        m.step();
+        let sh = &m.sh;
         t += step;
         // The graph takes a moment to settle and the bots are stood on real
         // ground once it has; nothing before that is play.
@@ -454,8 +432,9 @@ fn play(f: &Field, base: &ShooterDef, store: &mut Store, order: &[usize], second
             let health = b.fighter.health;
             let armour = b.fighter.armour;
             let guns = b.fighter.arsenal.guns.iter().filter(|g| g.have).count();
-            let (foe, range, _, seen_n) = b.brain.aiming_at();
-            let seen = seen_n > 0;
+            let report = b.brain.reported();
+            let (foe, range) = (report.foe, report.range);
+            let seen = report.seen > 0;
             let full = b.fighter.full_health.max(1.0);
             if alive && !k.alive {
                 // A life begins.
@@ -468,8 +447,8 @@ fn play(f: &Field, base: &ShooterDef, store: &mut Store, order: &[usize], second
                 k.win_from = b.pos();
                 k.win_seen = false;
             } else if !alive && k.alive {
-                if std::env::var("LEAGUE_ARM").is_ok() {
-                    eprintln!("died armed{} after {:.1} s guns {} {}", k.armed as u8, t - k.life_t, guns, b.brain.note());
+                if lur_base::knob::LEAGUE_ARM.is_set() {
+                    eprintln!("died armed{} after {:.1} s guns {} {}", k.armed as u8, t - k.life_t, guns, report.note);
                 }
                 if let Some(_since) = k.hurt_since.take() {
                     s.hurt_died += 1.0;
@@ -543,8 +522,8 @@ fn play(f: &Field, base: &ShooterDef, store: &mut Store, order: &[usize], second
             k.seen = seen;
             if let Some(a) = act_index(b.brain.doing()) {
                 s.acts[a] += step;
-                if k.hurt_since.is_some() && std::env::var("LEAGUE_HURT").is_ok() && !seen && ((t * 60.0) as u32) % 30 == 0 {
-                    let sc = b.brain.scouting();
+                if k.hurt_since.is_some() && lur_base::knob::LEAGUE_HURT.is_set() && !seen && ((t * 60.0) as u32) % 30 == 0 {
+                    let sc = report.scout;
                     eprintln!(
                         "hurt {} hp {:.0} want {:.2} blocked {} lures {} reach {}/{} {}",
                         b.brain.doing(),
@@ -554,7 +533,7 @@ fn play(f: &Field, base: &ShooterDef, store: &mut Store, order: &[usize], second
                         sc.lures,
                         sc.reach,
                         sc.nodes,
-                        b.brain.note()
+                        report.note
                     );
                 }
                 if k.hurt_since.is_some() && !seen {
@@ -572,8 +551,8 @@ fn play(f: &Field, base: &ShooterDef, store: &mut Store, order: &[usize], second
                     }
                 }
             }
-            if std::env::var("LEAGUE_TRACE").is_ok() && ((t * 60.0) as u32) % 15 == 0 {
-                eprintln!("trace {i} t{:.2} {} at {:.1},{:.1},{:.1} {}", t, b.brain.doing(), b.pos().x, b.pos().y, b.pos().z, b.brain.note());
+            if lur_base::knob::LEAGUE_TRACE.is_set() && ((t * 60.0) as u32) % 15 == 0 {
+                eprintln!("trace {i} t{:.2} {} at {:.1},{:.1},{:.1} {}", t, b.brain.doing(), b.pos().x, b.pos().y, b.pos().z, report.note);
             }
             // Movement.
             let v = b.vel();
@@ -583,7 +562,7 @@ fn play(f: &Field, base: &ShooterDef, store: &mut Store, order: &[usize], second
             let keys = mv.forward || mv.back || mv.left || mv.right;
             if !keys {
                 s.idle_s += step;
-                if std::env::var("LEAGUE_IDLE").is_ok() {
+                if lur_base::knob::LEAGUE_IDLE.is_set() {
                     eprintln!(
                         "idle {} seen{} ground{} spd {:.1} at {:.1},{:.1},{:.1} {}",
                         b.brain.doing(),
@@ -593,7 +572,7 @@ fn play(f: &Field, base: &ShooterDef, store: &mut Store, order: &[usize], second
                         b.pos().x,
                         b.pos().y,
                         b.pos().z,
-                        b.brain.note()
+                        report.note
                     );
                 }
             }
@@ -606,7 +585,7 @@ fn play(f: &Field, base: &ShooterDef, store: &mut Store, order: &[usize], second
             if on_ground && speed > 2.0 {
                 let facing = Vec3::new(-b.body.yaw.sin(), 0.0, -b.body.yaw.cos());
                 let back = flat.dot(facing) / speed < -0.5;
-                if back && !seen && std::env::var("LEAGUE_DIAG").is_ok() && i == 0 {
+                if back && !seen && lur_base::knob::LEAGUE_DIAG.is_set() && i == 0 {
                     let f = facing;
                     let r = Vec3::new(-f.z, 0.0, f.x);
                     eprintln!(
@@ -646,10 +625,10 @@ fn play(f: &Field, base: &ShooterDef, store: &mut Store, order: &[usize], second
             if side != 0 {
                 if k.side != 0 && side != k.side && t - k.side_up < FLIP_GAP_S {
                     s.flips += 1.0;
-                    if std::env::var("LEAGUE_GAP").is_ok() && i == 0 {
+                    if lur_base::knob::LEAGUE_GAP.is_set() && i == 0 {
                         eprintln!("gap {:.2} held {:.2}", t - k.side_up, t - k.side_from);
                     }
-                    if std::env::var("LEAGUE_FLIP").is_ok() && i == 0 {
+                    if lur_base::knob::LEAGUE_FLIP.is_set() && i == 0 {
                         eprintln!(
                             "flip {} seen{} f{} b{} hp{:.0} at {:.1},{:.1},{:.1} {}",
                             b.brain.doing(),
@@ -660,7 +639,7 @@ fn play(f: &Field, base: &ShooterDef, store: &mut Store, order: &[usize], second
                             b.pos().x,
                             b.pos().y,
                             b.pos().z,
-                            b.brain.note()
+                            report.note
                         );
                     }
                 }
@@ -678,7 +657,7 @@ fn play(f: &Field, base: &ShooterDef, store: &mut Store, order: &[usize], second
                     s.windows += 1.0;
                     if b.pos().distance(k.win_from) < LOST_M {
                         s.lost_windows += 1.0;
-                        if std::env::var("LEAGUE_LOST").is_ok() {
+                        if lur_base::knob::LEAGUE_LOST.is_set() {
                             eprintln!(
                                 "lost {} at {:.1},{:.1},{:.1} keys{} idle-ish speed {:.1} jams {} {}",
                                 b.brain.doing(),
@@ -687,10 +666,10 @@ fn play(f: &Field, base: &ShooterDef, store: &mut Store, order: &[usize], second
                                 b.pos().z,
                                 keys as u8,
                                 speed,
-                                b.brain.jams(),
-                                b.brain.note()
+                                report.jams,
+                                report.note
                             );
-                            if std::env::var("LEAGUE_NODES").is_ok() {
+                            if lur_base::knob::LEAGUE_NODES.is_set() {
                                 for (j, nd) in sh.nav().nodes.iter().enumerate() {
                                     if Vec3::new(nd.at.x - b.pos().x, 0.0, nd.at.z - b.pos().z).length() < 4.0 {
                                         eprintln!("   node {j} at {:.1},{:.1},{:.1}", nd.at.x, nd.at.y, nd.at.z);
@@ -706,7 +685,8 @@ fn play(f: &Field, base: &ShooterDef, store: &mut Store, order: &[usize], second
             }
         }
     }
-    if std::env::var("LEAGUE_PADS").is_ok() {
+    let sh = &m.sh;
+    if lur_base::knob::LEAGUE_PADS.is_set() {
         for (pi, p) in sh.pads().iter().enumerate() {
             let by = stood.iter().filter(|s| s.contains(&pi)).count();
             let near = sh
@@ -761,11 +741,11 @@ fn play(f: &Field, base: &ShooterDef, store: &mut Store, order: &[usize], second
         tally[i].deaths = sc.deaths as f32;
         tally[i].own = sc.own_deaths as f32;
         tally[i].dealt = b.fighter.score.dealt;
-        tally[i].meant = b.brain.dodges() as f32;
-        tally[i].evades = b.brain.evades() as f32;
-        let (asked, failed, _) = b.brain.wandering();
-        tally[i].routes = asked as f32;
-        tally[i].refused = failed as f32;
+        let r = b.brain.reported();
+        tally[i].meant = r.dodges as f32;
+        tally[i].evades = r.evades as f32;
+        tally[i].routes = r.asked as f32;
+        tally[i].refused = r.failed as f32;
         tally[i].shots = sc.shots as f32;
     }
     // Back into entrant order.

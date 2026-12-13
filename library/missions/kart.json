@@ -1,0 +1,18 @@
+{
+  "notes": "The kart challenge ladder (src/missions/ladder.rs). `race`: one race on `course` with `objectives` (crates/lur_modes/src/mission/mod.rs `Objective`: place, lap_under, no_items, hits, rams, drifts, pickups, no_wrecks, margin, clean), and optionally class, kart, driver, rivals, laps, hour (a clock preset: DAWN, MORNING, MIDDAY, AFTERNOON, GOLDEN HOUR, SUNSET, DUSK, TWILIGHT, NIGHT), sky (a weather), season, mirror, and deck (the only cards the boxes give). `cup`: a kart cup from library/cups at a class, to finish at `place` or better. A challenge opens when everything in `needs` is met.",
+  "version": 1,
+  "items": [
+    {"id": "first_win", "title": "FIRST WIN", "blurb": "Win a race on the chalk downs.", "kind": "race", "course": "peregrine", "class": "Easy", "objectives": [{"kind": "place", "at_most": 1}]},
+    {"id": "rocketeer", "title": "ROCKETEER", "blurb": "The boxes give only rockets. Land three.", "kind": "race", "course": "ribstrand", "deck": ["rocket", "rocket", "rocket+"], "objectives": [{"kind": "place", "at_most": 3}, {"kind": "hits", "item": "rocket", "count": 3}], "needs": ["first_win"]},
+    {"id": "clean_hands", "title": "CLEAN HANDS", "blurb": "Finish on the podium without using a single item.", "kind": "race", "course": "vermilion", "objectives": [{"kind": "place", "at_most": 3}, {"kind": "no_items"}], "needs": ["first_win"]},
+    {"id": "night_owl", "title": "NIGHT OWL", "blurb": "Gannet Harbor at night, in the rain. Win it.", "kind": "race", "course": "gannet_harbor", "hour": "NIGHT", "sky": "rain", "objectives": [{"kind": "place", "at_most": 1}], "needs": ["rocketeer", "clean_hands"]},
+    {"id": "drift_king", "title": "DRIFT KING", "blurb": "Fire twelve drift boosts and finish in the top two.", "kind": "race", "course": "hemlow_lanes", "objectives": [{"kind": "place", "at_most": 2}, {"kind": "drifts", "count": 12}], "needs": ["first_win"]},
+    {"id": "looking_glass", "title": "LOOKING GLASS", "blurb": "Lowmouth Bayou, mirrored. Win without being wrecked.", "kind": "race", "course": "lowmouth_bayou", "mirror": true, "objectives": [{"kind": "place", "at_most": 1}, {"kind": "no_wrecks"}], "needs": ["drift_king"]},
+    {"id": "bulldozer", "title": "BULLDOZER", "blurb": "In the heavy kart: land four rams and finish in the top three.", "kind": "race", "course": "kitehold_rock", "kart": "kart_heavy", "objectives": [{"kind": "place", "at_most": 3}, {"kind": "rams", "count": 4}], "needs": ["drift_king"]},
+    {"id": "chalk_gold", "title": "CHALK GOLD", "blurb": "Win the Chalk Cup on Medium.", "kind": "cup", "cup": "chalk", "class": "Medium", "place": 1, "needs": ["night_owl"]},
+    {"id": "runaway", "title": "RUNAWAY", "blurb": "Win Thornpan Delta by five seconds clear.", "kind": "race", "course": "thornpan_delta", "class": "Hard", "objectives": [{"kind": "place", "at_most": 1}, {"kind": "margin", "secs": 5.0}], "needs": ["looking_glass", "bulldozer"]},
+    {"id": "sandstone_gold", "title": "SANDSTONE GOLD", "blurb": "Win the Sandstone Cup on Hard.", "kind": "cup", "cup": "sandstone", "class": "Hard", "place": 1, "needs": ["chalk_gold", "runaway"]},
+    {"id": "whiteout", "title": "WHITEOUT", "blurb": "Kaldvik Fjord in a winter storm: off the road for under ten seconds, top two.", "kind": "race", "course": "kaldvik_fjord", "sky": "snow", "season": "winter", "class": "Hard", "objectives": [{"kind": "place", "at_most": 2}, {"kind": "clean", "secs": 10.0}], "needs": ["sandstone_gold"]},
+    {"id": "basalt_gold", "title": "BASALT GOLD", "blurb": "Win the Basalt Cup on Hard.", "kind": "cup", "cup": "basalt", "class": "Hard", "place": 1, "needs": ["whiteout"]}
+  ]
+}

@@ -7121,7 +7121,6 @@
    "width": 5,
    "depth": 1.0,
    "bed": "white_sand",
-   "water": "river_water",
    "meander": 14,
    "seed": 418
   },

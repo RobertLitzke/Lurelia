@@ -1,3 +1,4 @@
+use crate::library::{Base, Tag};
 use crate::util::FxHashMap as HashMap;
 use crate::world::chronicle::{EventCtx, Process};
 use crate::world::fields::{Fields, Poi, Pos};
@@ -16,7 +17,7 @@ pub struct Place {
     bearing: Option<f32>,
     #[serde(default)]
     face: Option<Pos>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::library::record_mats")]
     slots: HashMap<String, String>,
     /// Years of neglect for decay.
     #[serde(default)]
@@ -34,17 +35,17 @@ pub struct Place {
 }
 
 impl Process for Place {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let Place { structure, at, bearing, face, slots, age, poi, height, when } = self;
         let (seed, cause) = (cx.seed, cx.cause);
-        let p = cx.pos(at);
+        let p = cx.pos(at)?;
         let Some(d) = cx.lib.structure(structure) else {
             cx.warnings.push(format!("place: unknown structure {structure}"));
-            return "skipped".into();
+            return Ok("skipped".into());
         };
         let b = match (bearing, face, at) {
             (Some(b), _, _) => *b + 90.0 * cx.turn(at) as f32,
-            (None, Some(t), _) => crate::util::bearing(cx.pos(t) - p).to_degrees(),
+            (None, Some(t), _) => crate::util::bearing(cx.pos(t)? - p).to_degrees(),
             // Beside the race track: facing the road.
             (None, None, Pos::Along { along, .. }) => match &cx.track {
                 Some(t) => crate::util::bearing(t.at(*along).0 - p).to_degrees(),
@@ -63,14 +64,14 @@ impl Process for Place {
         // A bridge meets the land and the road at both ends.
         let sd = &cx.lib.structures[d];
         let fit = match k {
-            Some(k) if sd.base.as_deref() == Some("rim") && sd.tags.iter().any(|t| t == "bridge") => fit_bridge(cx, k, height.is_none()),
+            Some(k) if sd.base == Some(Base::Rim) && sd.tagged(Tag::Bridge) => fit_bridge(cx, k, height.is_none()),
             _ => String::new(),
         };
         if let (Some(k), Some(w)) = (k, when) {
             cx.when.push((k as u32, w.clone()));
         }
         cx.pois.push(Poi { name: poi.clone().unwrap_or(structure.clone()), pos: p, cause });
-        format!("{structure} at {:.0},{:.0} facing {b:.0} deg{fit}", p.x, p.y)
+        Ok(format!("{structure} at {:.0},{:.0} facing {b:.0} deg{fit}", p.x, p.y))
     }
 }
 
@@ -80,6 +81,10 @@ struct Tip {
     at: Vec2,
     out: Vec2,
     row: i32,
+    /// What its walking surface is made of, and the lowest solid under it:
+    /// the surface and the wall of a landing's fill.
+    deck: crate::world::material::Mat,
+    foot: crate::world::material::Mat,
 }
 
 /// The ground just off a bridge tip: mean height over the 0.5 to 3 m beyond
@@ -97,6 +102,51 @@ fn ground_off(f: &Fields, t: &Tip, hw: f32) -> Option<f32> {
         }
     }
     (n > 0).then(|| sum / n as f32)
+}
+
+/// How many degrees a bridge's axis (tip to tip) is off square to the water
+/// it crosses, when that is more than 20. The water's line is the long axis
+/// of its banks (water cells beside dry ones) within 25 m of either end of
+/// the bridge; None where they don't run clearly one way (a lake, a bay).
+fn off_square(f: &Fields, tips: &[Tip]) -> Option<f32> {
+    let [a, .., b] = tips else { return None };
+    let axis = (b.at - a.at).normalize_or_zero();
+    let c = (a.at + b.at) * 0.5;
+    let r = a.at.distance(b.at) * 0.5 + 25.0;
+    let cell = f.size / f.n as f32;
+    let wet = |x: i64, z: i64| x < 0 || z < 0 || x >= f.n as i64 || z >= f.n as i64 || route::wet(f, z as usize * f.n + x as usize);
+    let (x0, z0) = (((c.x - r) / cell).floor() as i64, ((c.y - r) / cell).floor() as i64);
+    let (x1, z1) = (((c.x + r) / cell).ceil() as i64, ((c.y + r) / cell).ceil() as i64);
+    let mut bank = Vec::new();
+    for z in z0..=z1 {
+        for x in x0..=x1 {
+            let p = Vec2::new((x as f32 + 0.5) * cell, (z as f32 + 0.5) * cell);
+            if p.distance(c) <= r && wet(x, z) && [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().any(|(dx, dz)| !wet(x + dx, z + dz)) {
+                bank.push(p);
+            }
+        }
+    }
+    if bank.len() < 12 {
+        return None;
+    }
+    let m = bank.iter().copied().sum::<Vec2>() / bank.len() as f32;
+    let (mut sxx, mut sxz, mut szz) = (0.0f32, 0.0f32, 0.0f32);
+    for p in &bank {
+        let d = *p - m;
+        sxx += d.x * d.x;
+        sxz += d.x * d.y;
+        szz += d.y * d.y;
+    }
+    // The covariance's eigenvalues and its main axis.
+    let (tr, det) = (sxx + szz, sxx * szz - sxz * sxz);
+    let disc = (tr * tr * 0.25 - det).max(0.0).sqrt();
+    let (l1, l2) = (tr * 0.5 + disc, tr * 0.5 - disc);
+    if l1 < 2.5 * l2.max(1e-3) {
+        return None;
+    }
+    let along = if sxz.abs() > 1e-6 { Vec2::new(l1 - szz, sxz).normalize_or_zero() } else if sxx >= szz { Vec2::X } else { Vec2::Y };
+    let off = axis.dot(along).abs().clamp(0.0, 1.0).asin().to_degrees();
+    (off > 20.0).then_some(off)
 }
 
 /// The tips of placed structure `k`, a bridge whose long axis is local X or
@@ -149,14 +199,31 @@ fn tips(cx: &EventCtx, k: usize) -> (Vec<Tip>, f32) {
             hw = hw.max(((c - across).abs() as f32 + 0.5) * 0.25);
         }
         let at = world(x, z);
-        out.push(Tip { at, out: (at - centre).normalize_or_zero(), row });
+        let deck = sh.get(x, row - 1, z).0;
+        let foot = (0..row).map(|y| sh.get(x, y, z).0).find(|&m| !matches!(m, AIR | KEEP_AIR)).unwrap_or(deck);
+        out.push(Tip { at, out: (at - centre).normalize_or_zero(), row, deck, foot });
     }
     (out, hw.clamp(1.0, 8.0))
 }
 
-/// Seat a bridge on its banks. Without a given height its deck is set to
-/// the mean of the ground just off its two tips (the highest ground under
-/// the whole footprint, the `rim` default, leaves a lip at the lower end).
+/// The most a free bridge's lower bank is built up to meet its deck, metres.
+/// Past this the higher bank is cut for the rest.
+const SEAT_FILL: f32 = 3.5;
+
+/// The deck height for a bridge set on its banks, from the ground off each
+/// tip: level with the higher bank, so that end is never sunk in a cutting,
+/// and the lower bank gets a walled approach. Where the banks differ by more
+/// than `SEAT_FILL` the deck stands that far over the lower one.
+fn seat_height(ground: &[f32]) -> f32 {
+    let hi = ground.iter().copied().fold(f32::MIN, f32::max);
+    let lo = ground.iter().copied().fold(f32::MAX, f32::min);
+    hi.min(lo + SEAT_FILL)
+}
+
+/// Seat a bridge on its banks. Without a given height its deck is set level
+/// with the higher of the ground just off its two tips (`seat_height`; the
+/// mean of the two sank the higher end in a cutting, and the highest ground
+/// under the whole footprint, the `rim` default, can be a knoll mid-span).
 /// Then the ground at each end is cut or filled to the deck and eased back
 /// over a ramp, and the nearest graded road on that bank within 45 m is
 /// carried on to the tip with its own kit. An end whose ground is more than
@@ -170,7 +237,7 @@ fn fit_bridge(cx: &mut EventCtx, k: usize, free: bool) -> String {
     if free {
         let gs: Vec<(f32, i32)> = tips.iter().filter_map(|t| ground_off(&cx.f, t, hw).map(|g| (g, t.row))).collect();
         if !gs.is_empty() {
-            let want = gs.iter().map(|(g, _)| g).sum::<f32>() / gs.len() as f32;
+            let want = seat_height(&gs.iter().map(|(g, _)| *g).collect::<Vec<_>>());
             let row = gs.iter().map(|(_, r)| *r as f32).sum::<f32>() / gs.len() as f32;
             let was = cx.placed[k].origin[1];
             cx.placed[k].origin[1] = (want * 4.0 - row).round() as i32;
@@ -178,9 +245,12 @@ fn fit_bridge(cx: &mut EventCtx, k: usize, free: bool) -> String {
         }
     }
     let oy = cx.placed[k].origin[1];
+    let mut audit: Vec<crate::world::crossing::PlacedEnd> = Vec::new();
     for t in &tips {
         let top = (oy + t.row) as f32 * 0.25;
+        audit.push(crate::world::crossing::PlacedEnd { at: t.at, out: t.out, top, open: false, held: false, road: None });
         let Some(g) = ground_off(&cx.f, t, hw) else {
+            audit.last_mut().unwrap().open = true;
             // Free-standing in the water at a chain's inner end is fine;
             // a bridge set on the ground should land on both banks.
             if free {
@@ -189,13 +259,48 @@ fn fit_bridge(cx: &mut EventCtx, k: usize, free: bool) -> String {
             }
             continue;
         };
-        if (g - top).abs() > 5.0 || !route::grade_landing(cx, t.at, t.out, top, hw) {
+        let landing = if (g - top).abs() > 5.0 { None } else { route::landing(cx, t.at, t.out, top, hw, true) };
+        let Some(landing) = landing else {
             note += "; an end left at a drop";
+            // A bay of a chain set at a given height may end over a drop
+            // where the next bay takes over; one set on its banks should not.
+            let name = &cx.lib.structures[cx.placed[k].def].name;
+            if free {
+                cx.warnings.push(format!("bridge {name} at {:.0},{:.0}: an end is left at a drop of {:.1} m (more than 5 m off the ground)", t.at.x, t.at.y, top - g));
+            }
             continue;
-        }
-        if let Some(d) = route::join_road(cx, t.at, t.out, top) {
-            note += &format!("; road joined over {d:.0} m");
-        }
+        };
+        // The landing is surfaced like the road that joins it, or like the
+        // bridge's own deck, and walled with the bridge's footing.
+        cx.state.get::<crate::world::crossing::Crossings>().joined = None;
+        let joined = route::join_road(cx, t.at, t.out, top);
+        let end = audit.last_mut().unwrap();
+        end.held = true;
+        end.road = cx.state.get::<crate::world::crossing::Crossings>().joined.take();
+        let surface = match joined {
+            Some((d, mat)) => {
+                note += &format!("; road joined over {d:.0} m");
+                mat
+            }
+            None => t.deck,
+        };
+        let face = if t.foot != AIR { t.foot } else { crate::world::material::STONE };
+        let under = tips.iter().map(|u| (u.at - t.at).dot(-t.out)).fold(0.0f32, f32::max) * 0.5;
+        route::face_landing(cx, &landing, surface, face, under);
+    }
+    let name = cx.lib.structures[cx.placed[k].def].name.clone();
+    crate::world::crossing::placed(cx, &name, hw, audit);
+    // A bridge high over a gorge spans the gorge, not the water in it.
+    let low = {
+        let (a, b) = (tips[0].at, tips[tips.len() - 1].at);
+        let n = a.distance(b).ceil().max(1.0) as usize;
+        (0..=n).map(|j| a.lerp(b, j as f32 / n as f32)).map(|p| cx.f.height(p.x, p.y)).fold(f32::MAX, f32::min)
+    };
+    let top = (oy + tips[0].row) as f32 * 0.25;
+    if let Some(off) = off_square(&cx.f, &tips).filter(|_| free && top - low < 10.0) {
+        let name = &cx.lib.structures[cx.placed[k].def].name;
+        let c = (tips[0].at + tips[tips.len() - 1].at) * 0.5;
+        cx.warnings.push(format!("bridge {name} at {:.0},{:.0}: {off:.0} degrees off square to the water it crosses", c.x, c.y));
     }
     // The deck and a landing 8 m off each end are taken, so a town builds
     // no house across the head of the bridge and nothing grows on it.
@@ -212,4 +317,22 @@ fn fit_bridge(cx: &mut EventCtx, k: usize, free: bool) -> String {
         });
     }
     note
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_free_bridge_sits_on_its_higher_bank() {
+        // Level banks: on them.
+        assert_eq!(seat_height(&[40.0, 40.0]), 40.0);
+        // Unequal banks: level with the higher, never sunk into it.
+        assert_eq!(seat_height(&[38.0, 40.5]), 40.5);
+        assert_eq!(seat_height(&[40.5, 38.0]), 40.5);
+        // Far apart: the lower bank is built up by SEAT_FILL and no more.
+        assert_eq!(seat_height(&[30.0, 40.0]), 30.0 + SEAT_FILL);
+        // One end in the water: the other bank alone.
+        assert_eq!(seat_height(&[12.0]), 12.0);
+    }
 }

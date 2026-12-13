@@ -10,6 +10,7 @@
 //! and the flags on top. North is up.
 
 use crate::cli::Args;
+use crate::util::mix3;
 use crate::world::store::Cell;
 use std::path::PathBuf;
 
@@ -41,10 +42,6 @@ struct Spot {
     /// Far from anywhere the bots walk: the shell round the map, faded.
     outside: bool,
     water: bool,
-}
-
-fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
-    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
 }
 
 pub fn run(args: &Args) -> i32 {
@@ -136,12 +133,12 @@ pub fn run(args: &Args) -> i32 {
         for px in 0..W {
             let s = at(px, py).unwrap_or_default();
             let mut c = match (s.floor, s.water) {
-                (Some(f), _) => mix(LOW, HIGH, (f - lo) as f32 / span),
+                (Some(f), _) => mix3(LOW, HIGH, (f - lo) as f32 / span),
                 (None, true) => WATER,
                 _ => BACK,
             };
             if s.upper {
-                c = mix(c, UPPER, 0.3);
+                c = mix3(c, UPPER, 0.3);
             }
             // A line where this floor and the one right or below differ.
             let edge = [(px + 1, py), (px, py + 1)].iter().any(|&(qx, qy)| {
@@ -159,7 +156,7 @@ pub fn run(args: &Args) -> i32 {
                 c = LINE;
             }
             if s.outside {
-                c = mix(c, BACK, 0.75);
+                c = mix3(c, BACK, 0.75);
             }
             put(px, py, c);
         }

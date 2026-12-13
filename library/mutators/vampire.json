@@ -1,0 +1,9 @@
+{
+  "name": "vampire",
+  "version": 1,
+  "introduced_by": "mutators",
+  "title": "VAMPIRE",
+  "notes": "Damage dealt to somebody else heals the attacker by a share of it, up to the most health a fighter can hold. Not off a teammate, not off yourself.",
+  "help": "A share of the damage you deal comes back to you as health.",
+  "hooks": {"vampire": {"share": 0.3}}
+}

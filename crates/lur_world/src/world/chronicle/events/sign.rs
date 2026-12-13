@@ -24,7 +24,7 @@ pub struct SignEvent {
     #[serde(default)]
     face: Option<Pos>,
     /// Slot overrides for the post structure.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::library::record_mats")]
     slots: HashMap<String, String>,
     /// Years of neglect, for the post's decay.
     #[serde(default)]
@@ -37,20 +37,29 @@ pub struct SignEvent {
 
 /// The sign style where the event names none (`events::defaults_used`).
 pub const STYLE: &str = "timber_sign";
+
+/// What this event falls back on (`events::Defaults`).
+pub fn defaults_used(e: &serde_json::Value, _: &crate::library::Library) -> Vec<&'static str> {
+    if super::left_out(e, "style") {
+        vec![STYLE]
+    } else {
+        Vec::new()
+    }
+}
 fn default_style() -> String {
     STYLE.to_string()
 }
 
 impl Process for SignEvent {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let SignEvent { at, text, style, bearing, face, slots, age, centre_m } = self;
-        let asked = cx.pos(at);
+        let asked = cx.pos(at)?;
         let Some(si) = cx.lib.sign_style(style) else {
             cx.warnings.push(format!("sign: unknown style {style}"));
-            return "skipped".into();
+            return Ok("skipped".into());
         };
         let sd = cx.lib.signs[si].clone();
-        let face_at = face.as_ref().map(|t| cx.pos(t));
+        let face_at = face.as_ref().map(|t| cx.pos(t)).transpose()?;
         let b0 = match face_at {
             Some(t) => crate::util::bearing(t - asked).to_degrees(),
             None => *bearing,
@@ -111,7 +120,7 @@ impl Process for SignEvent {
         let board = front + glam::Vec2::new(r.sin(), -r.cos()) * (sd.thickness * 0.5 + sd.offset_m);
         cx.signs.push(Sign { at: Vec3::new(board.x, y, board.y), bearing: b, style: si, text: text.clone() });
         let moved = if p.distance(asked) > 0.1 { format!(" (moved {:.0} m off a building)", p.distance(asked)) } else { String::new() };
-        format!("sign \"{}\" at {:.0},{:.0} facing {b:.0} deg{moved}", text.join(" / "), p.x, p.y)
+        Ok(format!("sign \"{}\" at {:.0},{:.0} facing {b:.0} deg{moved}", text.join(" / "), p.x, p.y))
     }
 }
 

@@ -8,7 +8,7 @@
 //! are things you have to read off an opponent to fight it.
 //!
 //! Nothing about the shape is written here. The bodies are library creatures
-//! (`BUILDS`, children of `bot`, which is built on `humanoid`),
+//! (`builds`, children of `bot`, which is built on `humanoid`),
 //! compiled the way the EDIT page compiles the entry it is showing: on
 //! demand, into models of their own, so a bot looks the same in every world
 //! whether or not that world's biomes have ever heard of it.
@@ -33,16 +33,113 @@ use glam::{Quat, Vec3};
 /// The library creature the builds are children of, and what is drawn when
 /// none of them is there.
 pub const SPECIES: &str = "bot";
-/// The bodies a bot may be drawn as: a slim android, a diving hardsuit, a
-/// kart racer in a helmet and one-piece suit, a suit of blocky plate armour,
-/// and a little robot with a screen for a face (library/creatures/bot_*.json).
-pub const BUILDS: [&str; 5] = ["bot_courier", "bot_hardsuit", "bot_racer", "bot_armour", "bot_screen"];
-/// The bodies a zombie may be drawn as (library/creatures/zombie_*.json),
-/// after the bots' in `Avatar::bodies`. Same eighteen bones, so a figure and
-/// a corpse work on either; no uniform and no lamps, and each build keeps
-/// its own colours in a palette block of its own, because an office shirt
-/// and a hiker's jacket are both `body` and differ.
-pub const ZOMBIE_BUILDS: [&str; 3] = ["zombie_office", "zombie_hiker", "zombie_labourer"];
+/// How many bones every build has: a figure is posed on one rig and a corpse
+/// falls on it, whichever build it is.
+pub const BONES: usize = 18;
+
+/// What the builds may be used as, as `library/bot_roles.json` lists them.
+/// The lists keep the file's order, and the order matters: a bot's body is
+/// its place in `fighters`, the models are appended in `fighters` order and
+/// then `zombies` order, and the menus show `drivers` as written.
+#[derive(Default)]
+pub struct Roles {
+    /// The bodies a bot may be drawn as, in a match or at a kart's wheel
+    /// (library/creatures/bot_*.json).
+    pub fighters: Vec<&'static str>,
+    /// The bodies a zombie may be drawn as (library/creatures/zombie_*.json),
+    /// after the bots' in `Avatar::bodies`. Same eighteen bones, so a figure
+    /// and a corpse work on either; no uniform and no lamps, and each build
+    /// keeps its own colours in a palette block of its own, because an office
+    /// shirt and a hiker's jacket are both `body` and differ.
+    pub zombies: Vec<&'static str>,
+    /// The builds a kart race offers the player, each with the name the
+    /// menus give it. Every one is a fighter too.
+    pub drivers: Vec<(&'static str, &'static str)>,
+    /// What is wrong with the file, for `--validate`.
+    pub problems: Vec<String>,
+}
+
+/// `library/bot_roles.json` as written. A key it does not know is passed
+/// over, so a later build may add one without breaking this one.
+#[derive(serde::Deserialize, Default)]
+#[serde(default)]
+struct RolesFile {
+    fighter: Vec<String>,
+    zombie: Vec<String>,
+    driver: Vec<DriverRow>,
+}
+
+#[derive(serde::Deserialize)]
+struct DriverRow {
+    build: String,
+    driver_name: String,
+}
+
+impl Roles {
+    fn of(text: &str) -> Roles {
+        let file: RolesFile = match serde_json::from_str(text) {
+            Ok(f) => f,
+            Err(e) => return Roles { problems: vec![format!("library/bot_roles.json: {e}")], ..Roles::default() },
+        };
+        // Read once and kept for the life of the program, so the names can
+        // be plain `&'static str` as they were when they were constants.
+        let keep = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
+        let mut roles = Roles {
+            fighters: file.fighter.into_iter().map(keep).collect(),
+            zombies: file.zombie.into_iter().map(keep).collect(),
+            drivers: file.driver.into_iter().map(|d| (keep(d.build), keep(d.driver_name))).collect(),
+            problems: Vec::new(),
+        };
+        // A driver is seated by its place among the fighters (`Race::new`),
+        // so one that is not a fighter could never be put in a kart.
+        for (d, _) in &roles.drivers {
+            if !roles.fighters.contains(d) {
+                roles.problems.push(format!("library/bot_roles.json: driver {d} is not a fighter"));
+            }
+        }
+        let mut seen: Vec<&str> = Vec::new();
+        for n in roles.fighters.iter().chain(&roles.zombies) {
+            if seen.contains(n) {
+                roles.problems.push(format!("library/bot_roles.json: {n} is listed twice"));
+            }
+            seen.push(n);
+        }
+        roles
+    }
+}
+
+/// The builds' roles, read from the library once. The file is read from the
+/// same root as the rest of the library (`library::data_root`) and not kept
+/// in `Library`, because the menus and the command line ask for the drivers
+/// where no library is loaded.
+pub fn roles() -> &'static Roles {
+    static ROLES: std::sync::OnceLock<Roles> = std::sync::OnceLock::new();
+    ROLES.get_or_init(|| {
+        let path = crate::library::data_root().join("library").join("bot_roles.json");
+        match std::fs::read_to_string(&path) {
+            Ok(text) => Roles::of(&text),
+            Err(e) => Roles { problems: vec![format!("{}: {e}", path.display())], ..Roles::default() },
+        }
+    })
+}
+
+/// The bodies a bot may be drawn as: today a slim android, a diving
+/// hardsuit, a kart racer in a helmet and one-piece suit, a suit of blocky
+/// plate armour, and a little robot with a screen for a face.
+pub fn builds() -> &'static [&'static str] {
+    &roles().fighters
+}
+
+/// The bodies a zombie may be drawn as (`Roles::zombies`).
+pub fn zombie_builds() -> &'static [&'static str] {
+    &roles().zombies
+}
+
+/// The builds a kart race offers and the menus' names for them
+/// (`Roles::drivers`).
+pub fn drivers() -> &'static [(&'static str, &'static str)] {
+    &roles().drivers
+}
 
 /// Palette slots the avatar may fill: the guns take 18..38
 /// (combat/viewmodel.rs) and the ride's start at 48. The robot names seven
@@ -81,9 +178,12 @@ pub const BUBBLE_M: usize = 7;
 /// cross: a spiked star for the damage amp, stacked arrowheads for haste.
 pub const AMP_M: usize = 8;
 pub const HASTE_M: usize = 9;
+/// The relic (shooter/relic.rs): a lit crystal in a ring, the mutator's
+/// one prize, carried on a back as a flag is.
+pub const RELIC_M: usize = 10;
 /// How many models come before the rigs' parts.
 #[cfg(test)]
-pub const WHOLE: usize = 10;
+pub const WHOLE: usize = 11;
 
 /// The bots' bodies: the models to draw them with, and one `Body` per build.
 pub struct Avatar {
@@ -176,7 +276,42 @@ const DEFAULT_BARS: [Vec3; 2] = [Vec3::new(0.0, 4.5, -2.0), Vec3::new(0.0, 4.5, 
 
 /// The models every build shares, after the given whole body.
 fn shared(whole: Model) -> Vec<Model> {
-    vec![whole, lamp_model(), pad_model(), cross_model(), armour_model(), flag_model(), stand_model(), bubble_model(), amp_model(), haste_model()]
+    vec![whole, lamp_model(), pad_model(), cross_model(), armour_model(), flag_model(), stand_model(), bubble_model(), amp_model(), haste_model(), relic_model()]
+}
+
+/// The relic: a tall eight-sided crystal, a point at each end, with a ring
+/// round its waist that stands off it, so it reads as one thing worth having
+/// and not as a pad's blob. About 1.1 m from point to point.
+fn relic_model() -> Model {
+    let mut g = Grid::new();
+    // The crystal: a square section that swells to its waist and back.
+    for y in 4..28i32 {
+        let t = 1.0 - ((y as f32 + 0.5 - 16.0) / 12.0).abs();
+        let r = (5.0 * t.sqrt()).round() as i32;
+        if r <= 0 {
+            continue;
+        }
+        for z in 16 - r..16 + r {
+            for x in 16 - r..16 + r {
+                // Corners cut, so it has eight sides rather than four.
+                let (dx, dz) = ((x as f32 + 0.5 - 16.0).abs(), (z as f32 + 0.5 - 16.0).abs());
+                if dx + dz <= r as f32 * 1.4 {
+                    g.set(x, y, z, LAMP);
+                }
+            }
+        }
+    }
+    // The ring, a voxel thick, clear of the crystal by two.
+    for z in 0..32 {
+        for x in 0..32 {
+            let d = ((x as f32 + 0.5 - 16.0).powi(2) + (z as f32 + 0.5 - 16.0).powi(2)).sqrt();
+            if (8.0..9.5).contains(&d) {
+                g.set(x, 15, z, LAMP);
+                g.set(x, 16, z, LAMP);
+            }
+        }
+    }
+    g.build(LAMP_VOX, 0.14, 1.75)
 }
 
 /// The lamp across a bot's chest, drawn as its own instance so its colour
@@ -388,10 +523,10 @@ fn build_with(lib: Option<&Library>, palette: &mut Vec<[f32; 4]>, bake: bool) ->
     // much past half an exposure of glow reads white whatever it is tinted.
     palette[LAMP as usize] = srgb(255, 255, 255, 0.5);
     let creatures = lib.map(|l| l.creatures.as_slice()).unwrap_or(&[]);
-    let mut defs: Vec<_> = BUILDS.iter().filter_map(|n| creatures.iter().find(|c| c.name == *n)).collect();
-    let mut problems = Vec::new();
-    if defs.len() < BUILDS.len() {
-        let missing: Vec<&str> = BUILDS.iter().copied().filter(|n| !creatures.iter().any(|c| c.name == *n)).collect();
+    let mut defs: Vec<_> = builds().iter().filter_map(|n| creatures.iter().find(|c| c.name == *n)).collect();
+    let mut problems = roles().problems.clone();
+    if defs.len() < builds().len() {
+        let missing: Vec<&str> = builds().iter().copied().filter(|n| !creatures.iter().any(|c| c.name == *n)).collect();
         problems.push(format!("bot builds missing from the library: {}", missing.join(", ")));
     }
     if defs.is_empty() {
@@ -503,7 +638,7 @@ fn build_with(lib: Option<&Library>, palette: &mut Vec<[f32; 4]>, bake: bool) ->
     let bots = bodies.len();
     // The zombies: each whole, in a palette block of its own appended to
     // the palette (as the vehicles' are), and drawn as `base` alone.
-    for name in ZOMBIE_BUILDS {
+    for &name in zombie_builds() {
         let Some(def) = creatures.iter().find(|c| c.name == name) else {
             problems.push(format!("zombie build {name} missing from the library"));
             continue;
@@ -803,6 +938,31 @@ mod tests {
         build(Some(&lib), &mut p)
     }
 
+    /// The roles read from the library are the lists that were constants
+    /// here and in launch.rs, in the same order. The order is what a
+    /// headless match is compared on between builds of the game: a bot's
+    /// body is its place among the fighters, so a reordering redraws it.
+    #[test]
+    fn the_roles_are_the_old_lists_in_the_old_order() {
+        let r = roles();
+        assert!(r.problems.is_empty(), "{:?}", r.problems);
+        assert_eq!(builds(), ["bot_courier", "bot_hardsuit", "bot_racer", "bot_armour", "bot_screen"]);
+        assert_eq!(zombie_builds(), ["zombie_office", "zombie_hiker", "zombie_labourer"]);
+        assert_eq!(drivers(), [("bot_racer", "Racer"), ("bot_screen", "Screen"), ("bot_armour", "Armour"), ("bot_courier", "Courier"), ("bot_hardsuit", "Hardsuit")]);
+    }
+
+    /// A roles file that is wrong says how, and one with a key from a later
+    /// build still reads.
+    #[test]
+    fn a_bad_roles_file_is_reported() {
+        let r = Roles::of(r#"{"fighter": ["a", "a"], "zombie": ["z"], "driver": [{"build": "b", "driver_name": "B"}], "later": 1}"#);
+        assert_eq!((r.fighters.len(), r.zombies.len(), r.drivers.len()), (2, 1, 1));
+        assert!(r.problems.iter().any(|p| p.contains("driver b is not a fighter")), "{:?}", r.problems);
+        assert!(r.problems.iter().any(|p| p.contains("a is listed twice")), "{:?}", r.problems);
+        let r = Roles::of("not json");
+        assert!(r.fighters.is_empty() && r.problems.len() == 1);
+    }
+
     /// The bots have their builds, each with a bone for every part of it
     /// and the same bones as the others, none taller than a little over the
     /// player's own collision box.
@@ -810,13 +970,21 @@ mod tests {
     fn the_bot_builds_from_the_library() {
         let av = built();
         assert!(av.problems.is_empty(), "{:?}", av.problems);
-        assert_eq!(av.bots, BUILDS.len());
-        assert_eq!(av.bodies.len(), BUILDS.len() + ZOMBIE_BUILDS.len());
+        assert_eq!(av.bots, builds().len());
+        assert_eq!(av.bodies.len(), builds().len() + zombie_builds().len());
         assert!(av.bodies[av.bots..].iter().all(|b| !b.lit), "a zombie wears lamps");
         let mut parts = WHOLE;
-        for body in &av.bodies {
+        // The bodies are in the roles' order, the fighters and then the
+        // zombies, and every build with a role is one of the two: a driver
+        // is a fighter (`Roles::of` reports one that is not).
+        let names: Vec<&str> = builds().iter().chain(zombie_builds()).copied().collect();
+        for (d, _) in drivers() {
+            assert!(builds().contains(d), "driver {d} is not a fighter");
+        }
+        for (body, name) in av.bodies.iter().zip(names) {
+            assert_eq!(body.rig.bones.len(), BONES, "{name} has not the avatar's bones");
             assert_eq!(body.rig.plan, Some(Plan::Biped));
-            if std::env::var("VG_RIG_DUMP").is_ok() {
+            if lur_base::knob::VG_RIG_DUMP.is_set() {
                 let mut fk = Vec::new();
                 crate::anim::forward(&body.rig, &body.figure(1).at(1.0), body.voxel, body.pivot, &mut fk);
                 for (i, b) in body.rig.bones.iter().enumerate() {
@@ -855,7 +1023,7 @@ mod tests {
             let knee_ahead = joint("thigh_l")[2] - joint("shin_l")[2];
             (across(70), deep(70), knee_ahead, s.top as f32 * def.voxel)
         };
-        let [courier, hardsuit, racer, armour, screen] = BUILDS.map(measure);
+        let [courier, hardsuit, racer, armour, screen] = ["bot_courier", "bot_hardsuit", "bot_racer", "bot_armour", "bot_screen"].map(measure);
         assert!(hardsuit.0 > courier.0 && hardsuit.0 > racer.0, "the hardsuit is not wider than the courier and racer: {courier:?} {hardsuit:?} {racer:?}");
         assert!(armour.0 > courier.0, "the armour is not wider than the courier: {courier:?} {armour:?}");
         assert!(hardsuit.1 > courier.1, "the hardsuit is not deeper than the courier: {courier:?} {hardsuit:?}");
@@ -902,6 +1070,7 @@ mod tests {
                 BUBBLE_M => "the shield bubble",
                 AMP_M => "the damage amp's star",
                 HASTE_M => "haste's arrowheads",
+                RELIC_M => "the relic",
                 _ => "a bone",
             };
             assert!(!m.mesh.quads.is_empty(), "{what} (model {i}) has no voxels in it");

@@ -382,7 +382,17 @@ impl ShadowMaps {
                         }
                     }
                 }
-                self.blend[k] = st.slice as f32 / n as f32;
+                // Two shown maps drawn from one place, sun and state of the
+                // world hold the same still things, so the shader is told to
+                // read the newer alone: four taps, not eight. What moves is
+                // then a step of one cycle behind instead of a cross-fade
+                // between two. It needs the camera and the sun both still.
+                // Off unless LUR_SHADOW_STILL=1: it measured no gain (2.38 against
+                // 2.37 ms of terrain in Jadewater).
+                let (a, b) = (self.cascades[st.shown[0]], self.cascades[st.shown[1]]);
+                let same = st.shown[0] == st.shown[1]
+                    || (lur_base::knob::LUR_SHADOW_STILL.on() && a.sun == b.sun && a.centre == b.centre && a.radius == b.radius && a.changes == b.changes);
+                self.blend[k] = if same { 1.0 } else { st.slice as f32 / n as f32 };
                 self.sliced[k] = st;
             }
         } else {

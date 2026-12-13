@@ -1056,10 +1056,69 @@ fn coverage(img: &Img, scale: f32) -> f32 {
     img.iter().filter(|p| p[3] * scale >= 0.5).count() as f32 / img.len() as f32
 }
 
+/// The textures being painted ahead of the renderer (`prepaint`).
+static AHEAD: std::sync::Mutex<Option<std::thread::JoinHandle<Vec<Vec<Vec<u8>>>>>> = std::sync::Mutex::new(None);
+
+/// Start painting the sprite textures on a thread of their own, for the
+/// renderer to take when it is made (`take_or_build`) rather than paint
+/// them on the main thread: about 300 ms. They are the same for every
+/// world, so the game starts this before it opens a window or loads a world.
+pub fn prepaint() {
+    let mut slot = AHEAD.lock().unwrap_or_else(|e| e.into_inner());
+    if slot.is_none() {
+        let paint = || {
+            let t = std::time::Instant::now();
+            let mips = build();
+            if lur_base::knob::VOXEL_TIMING.is_set() {
+                eprintln!("sprite textures painted in {:.0} ms on their own thread", t.elapsed().as_secs_f32() * 1000.0);
+            }
+            mips
+        };
+        *slot = std::thread::Builder::new().name("sprite textures".into()).spawn(paint).ok();
+    }
+}
+
+/// `build()`, from the thread `prepaint` started if there is one, waiting
+/// for it to finish.
+pub fn take_or_build() -> Vec<Vec<Vec<u8>>> {
+    let ahead = AHEAD.lock().unwrap_or_else(|e| e.into_inner()).take();
+    ahead.and_then(|h| h.join().ok()).unwrap_or_else(build)
+}
+
 /// RGBA8 sRGB data for every mip of every layer: `out[mip][layer]`.
+/// The layers are painted on several threads; each is its own picture, so
+/// the result does not depend on how many.
 pub fn build() -> Vec<Vec<Vec<u8>>> {
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 8);
+    let next = std::sync::atomic::AtomicU32::new(0);
+    let work = || {
+        let mut mine = Vec::new();
+        loop {
+            let l = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if l >= layer::COUNT {
+                break mine;
+            }
+            mine.push((l, layer_mips(l)));
+        }
+    };
+    let mut layers: Vec<(u32, Vec<Vec<u8>>)> = std::thread::scope(|s| {
+        let jobs: Vec<_> = (0..threads).map(|_| s.spawn(work)).collect();
+        jobs.into_iter().flat_map(|j| j.join().expect("sprite painting")).collect()
+    });
+    layers.sort_by_key(|(l, _)| *l);
     let mut mips = vec![Vec::new(); MIPS as usize];
-    for l in 0..layer::COUNT {
+    for (_, layer) in layers {
+        for (m, bytes) in layer.into_iter().enumerate() {
+            mips[m].push(bytes);
+        }
+    }
+    mips
+}
+
+/// Layer `l`'s RGBA8 sRGB data for every mip, largest first.
+fn layer_mips(l: u32) -> Vec<Vec<u8>> {
+    let mut mips = Vec::with_capacity(MIPS as usize);
+    {
         let mut img = layer_image(l);
         // Transparent texels take the mean colour, so filtering never pulls in black.
         let (mut sum, mut wsum) = ([0f32; 3], 0f32);
@@ -1119,7 +1178,7 @@ pub fn build() -> Vec<Vec<Vec<u8>>> {
                 }
                 bytes[i * 4 + 3] = ((p[3] * scale).clamp(0.0, 1.0) * 255.0).round() as u8;
             }
-            mips[m].push(bytes);
+            mips.push(bytes);
         }
     }
     mips
@@ -1294,8 +1353,8 @@ mod tests {
     #[test]
     #[ignore]
     fn export_sprites() {
-        let over = std::env::var("SPRITES_OVERWRITE").is_ok();
-        let dir = std::env::var("SPRITES_OUT").map(std::path::PathBuf::from).unwrap_or_else(|_| sprite_dir());
+        let over = lur_base::knob::SPRITES_OVERWRITE.is_set();
+        let dir = lur_base::knob::SPRITES_OUT.get().map(std::path::PathBuf::from).unwrap_or_else(sprite_dir);
         for f in export(&dir, over).unwrap() {
             println!("wrote {f}");
         }

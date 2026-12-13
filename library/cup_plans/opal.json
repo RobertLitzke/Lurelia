@@ -1,0 +1,38 @@
+{
+  "name": "opal",
+  "notes": "The Opal Cup's sky by the lap (crates/lur_modes/src/race/sky.rs). Each lap: weather (a kind this world's world.json lists), and as wanted hour (the launch screen's clock: sunset 17.75), season (the first lap's only, set as the course loads), say (the line when the field starts the lap) and blend_s (seconds the change takes, 4 by default). A race with more laps than the plan holds its last lap's sky over the extra ones, and its last lap is always the plan's last.",
+  "courses": [
+    {
+      "world": "bonebight_bay",
+      "laps": [
+        {"weather": "fog", "hour": 5.9, "season": "spring"},
+        {"weather": "clouds", "hour": 7.2, "say": "THE FOG LIFTS", "blend_s": 6.0},
+        {"weather": "rain", "hour": 8.4, "say": "FINAL LAP - RAIN"}
+      ]
+    },
+    {
+      "world": "cinderhorn_falls",
+      "laps": [
+        {"weather": "heat", "hour": 15.0, "season": "summer"},
+        {"weather": "storm", "hour": 16.4, "say": "LAP 2 - DRY STORM"},
+        {"weather": "thunder", "hour": 17.4, "say": "FINAL LAP - THUNDER"}
+      ]
+    },
+    {
+      "world": "gannet_harbor",
+      "laps": [
+        {"weather": "clouds", "hour": 17.0, "season": "autumn"},
+        {"weather": "fog", "hour": 18.1, "say": "LAP 2 - SUNSET"},
+        {"weather": "rain", "hour": 20.6, "say": "NIGHT FALLS"}
+      ]
+    },
+    {
+      "world": "hemlow_lanes",
+      "laps": [
+        {"weather": "clouds", "hour": 19.4, "season": "winter"},
+        {"weather": "fog", "hour": 21.0, "say": "LAP 2 - FOG ROLLS IN"},
+        {"weather": "snow", "hour": 23.0, "say": "FINAL LAP - SNOW", "blend_s": 5.0}
+      ]
+    }
+  ]
+}

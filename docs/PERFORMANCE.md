@@ -83,7 +83,9 @@ the camera stood a frame ago:
   one frame late. At walking speed and 100+ fps that's a sliver a few pixels
   wide for 5-10 ms.
 - A jump (a teleport, loading a new world, resizing the window) skips the
-  culling for one frame and draws everything.
+  culling for one frame and draws everything. So does any move of more than
+  2 m between frames (`MAX_MOVE`): fast flight on a slow frame draws
+  everything, which is worth knowing when timing a flight.
 
 It is checked by rendering the same views with culling on and off and
 comparing the images: zero pixels differ. Facing a dense forest at a 256 m
@@ -125,7 +127,8 @@ a dense forest and 5.1 ms in a managed wood.
 
 ## The material table is published, not locked
 
-Chunks are generated and meshed on eight background threads, so the world
+Chunks are generated and meshed on background threads (the cores less four,
+from one to eight: `--threads`), so the world
 keeps loading while you move. The mesher asks one lookup table about every
 voxel of every chunk: for each material, whether it grows grass or leaf
 sprites, or is a plant drawn only as sprites.
@@ -274,6 +277,15 @@ cost:
   shader: the haze and mist, the land's normal under stepped ground, the
   texture read, and the per-voxel jitter and leaf turns. The savings don't
   add up, so turn off one at a time.
+- `LUR_TERRAIN_NOISE=0` drops the broad colour fields of the ground (two
+  value noises a pixel), `LUR_SKY_LOOKUP=0` works the sky's colour behind
+  the haze out per pixel in place of reading the baked sky map, and
+  `LUR_SOFTEN_DISTANCE=0` turns off the light blur of the distance in the
+  post pass. `LUR_SHADOW_STILL=1` reads one map, not two, for an outer
+  shadow cascade while the camera and sun are still; it measured no gain.
+- `LUR_SCENE_FORMAT=rg11b10` draws the scene in the 32-bit float format,
+  to time what the 64-bit one costs under MSAA. Standing water loses its
+  reflections with it, and dark skies band a little.
 - `VOXEL_EXP=name,name=value` sets the renderer experiments (`render/exp.rs`,
   the LOOK page's EXPERIMENTS list), and the stats file lists the ones not
   at their default. notes/DETAIL_AND_SPEED_IDEAS.md has what each measured.
@@ -281,7 +293,8 @@ cost:
 `--threads 1` shows how generation scales, and `VOXEL_PACING=0`, `VOXEL_OCCLUSION=0`,
 `VOXEL_FRINGE=0`, `VOXEL_GRAIN=0` and `VOXEL_COLUMN_CULL=0` turn individual
 features off for comparisons. `VOXEL_BUILD_THREADS=1` runs the world build's
-per-cell stages as a single pass.
+per-cell stages as a single pass. `lurelia --knobs` prints the full list of
+switches with what each does.
 
 A fourth thing to hold in mind when reading a headless number: **the headless
 loop waits for the GPU every frame.** It builds a frame, submits it and polls
@@ -512,11 +525,11 @@ full-detail columns, 12.8M quads resident, 2.9M drawn (6.3M), 6,600 draws
 (15,900), median frame 11.9 ms (20.0), level with Bonebight Bay.
 
 A free-running headless race outruns the streamer whatever the world, so
-measure streaming with `RIDE_REALTIME=1`, which holds each tick to 1/60 s
+measure streaming with `--ride-realtime`, which holds each tick to 1/60 s
 and streams in the spare time:
 
 ```bash
-RIDE_REALTIME=1 KART_ARMS=off VOXEL_TRACE=1 target/release/lurelia --world jadewater_caves --headless --ride race --ride-secs 90 --chase --frames 60 --stats s.json
+KART_ARMS=off VOXEL_TRACE=1 target/release/lurelia --ride-realtime --world jadewater_caves --headless --ride race --ride-secs 90 --chase --frames 60 --stats s.json
 ```
 
 ## Building a world

@@ -4,8 +4,9 @@
 //! spawning, individual variation, walkers, herds, flocks, flitting birds,
 //! swimmers, pickups, circlers, then bird wing animation.
 
+use crate::creatures::movers::{step_through, StepCtx, MOVERS};
 use crate::creatures::terrain::{voxel_ground, Terrain};
-use crate::creatures::{birds, carry, census, circle, flit, flock, fowl, herd, hummer, insects, octopus, runner, snake, spawn, swim, walk, woodpecker};
+use crate::creatures::{birds, carry, census, herd, spawn, swim, walk};
 use crate::models::{self, Instance, Model};
 use crate::util::{FxHashMap as HashMap, FxHashSet as HashSet};
 use crate::creatures::lands::Lands;
@@ -395,87 +396,71 @@ impl Entities {
         if let Some(z) = self.zoo.as_mut() {
             z.restage(world, &mut self.shows, &dw, dt);
         }
-        let mut stats = self.pathing;
         let tr = lur_base::trace::start();
-        walk::update(
+        // Who is near whom, as they stand before anyone moves this step.
+        let near = crate::creatures::near::Nearby::of(world, dt);
+        let mut cx = StepCtx {
             world,
             species,
-            &self.plants,
-            &terrain,
-            dt,
-            threat,
-            slopes,
             models,
-            self.hour,
-            &self.sky,
-            self.clock,
-            &mut stats,
-            &mut self.cues,
-            &mut self.steps,
-            &mut self.crush,
-        );
+            flora: &self.plants,
+            terrain: &terrain,
+            near: &near,
+            threat,
+            sky: &self.sky,
+            hour: self.hour,
+            now: self.clock,
+            dt,
+            slopes,
+            stats: &mut self.pathing,
+            swim: &mut self.swim,
+            cues: &mut self.cues,
+            steps: &mut self.steps,
+            crush: &mut self.crush,
+        };
+        // The movers run in the table's order (creatures/movers.rs). What
+        // is not a mover keeps its place between them by name below.
+        let mut rows = MOVERS.iter();
+        step_through(&mut rows, "walk", &mut cx);
         lur_base::trace::end("c.walk", tr);
         let tr = lur_base::trace::start();
         // Herds pick where to go on the survey's graph (roam.rs) and steer
         // toward their next waypoint among themselves (herd.rs).
         let graph = self.graph.as_ref().or_else(|| land.as_deref().and_then(|l| l.main().survey.as_ref()).map(|s| &s.graph));
-        crate::creatures::roam::update(&mut self.roam, world, species, graph, &self.live, player, self.hour, self.clock, dt);
+        crate::creatures::roam::update(&mut self.roam, cx.world, species, graph, &self.live, player, self.hour, self.clock, dt);
         lur_base::trace::end("c.roam", tr);
         let tr = lur_base::trace::start();
         let waypoints = self.roam.waypoints();
-        herd::update(world, species, models, dt, &waypoints);
+        herd::update(cx.world, species, models, dt, &waypoints);
         lur_base::trace::end("c.herd", tr);
-        stats.jostled += 2 * crate::creatures::crowd::update(world, models, store, dt);
-        let groups: Vec<flock::Group> = species.iter().map(|s| s.beh.group.clone().unwrap_or_default()).collect();
-        let kills = flock::update(world, species, &groups, &self.plants, dt, threat, &terrain);
-        carry::take(world, species, models, &kills, self.clock);
-        flit::update(world, species, dt, threat, &terrain);
-        fowl::update(world, species, models, dt, threat, &terrain);
-        woodpecker::update(world, species, &self.plants, dt, threat, &terrain);
-        snake::update(world, species, &self.plants, models, dt, threat, &terrain, &mut stats);
-        octopus::update(world, species, models, dt, threat, &terrain);
-        insects::update(world, species, &self.plants, dt, threat, &terrain);
-        let mut caught = Vec::new();
-        runner::update(world, species, dt, threat, &terrain, &mut caught);
-        carry::take(world, species, models, &caught, self.clock);
-        for &(hunter, _) in &caught {
-            let _ = world.insert_one(hunter, carry::Beak { until: self.clock + carry::CARRY_S });
-        }
-        hummer::update(world, species, &self.plants, &self.plants.blooming, dt, threat, &terrain);
-        crate::creatures::canopy::update(world, species, models, &self.plants, dt, threat, &terrain, self.hour);
-        census::count_sitting(world, &terrain, &mut stats);
-        let mut swim = swim::Stats {
-            leaps: self.swim.leaps,
-            spouts: self.swim.spouts,
-            breaches: self.swim.breaches,
-            shallow: self.swim.shallow,
-            ..Default::default()
-        };
-        swim::update(world, species, &groups, models, dt, threat, &terrain, &mut swim, &mut self.cues);
-        self.swim = swim;
+        cx.stats.jostled += 2 * crate::creatures::crowd::update(cx.world, models, store, dt);
+        step_through(&mut rows, "canopy", &mut cx);
+        census::count_sitting(cx.world, &terrain, cx.stats);
+        step_through(&mut rows, "swim", &mut cx);
 
-        for (cell, what) in crate::items::collect(world, dt, player) {
+        for (cell, what) in crate::items::collect(cx.world, dt, player) {
             self.gems_collected.insert(cell);
             self.just_collected += 1;
             self.last_found = what;
         }
 
-        carry::update(world, models, dt, self.clock, &terrain);
+        carry::update(cx.world, models, dt, self.clock, &terrain);
         // The carcasses still in the air or still sliding, which is every
         // body a shot made until it has come to rest.
-        crate::creatures::flung::update(world, models, store, dt);
+        crate::creatures::flung::update(cx.world, models, store, dt);
         // Bodies on the ground still settling, tugged at by what eats them,
         // or turning to bones (creatures/carcass.rs).
-        crate::creatures::carcass::update(world, models, &terrain, dt, self.clock);
+        crate::creatures::carcass::update(cx.world, models, &terrain, dt, self.clock);
         if !self.roosts.is_empty() {
-            crate::creatures::roost::release(world, species, &self.roosts, &mut self.roost_runs, self.hour, dt, player, &mut self.rng);
+            crate::creatures::roost::release(cx.world, species, &self.roosts, &mut self.roost_runs, self.hour, dt, player, &mut self.rng);
         }
-        crate::creatures::roost::rise(world, dt);
-        circle::update(world, species, &terrain, &self.plants, self.hour, dt, threat, &mut stats, &mut self.cues);
+        crate::creatures::roost::rise(cx.world, dt);
+        step_through(&mut rows, "circle", &mut cx);
+        debug_assert!(rows.next().is_none(), "a mover after the last one stepped never runs");
         // Last of what moves them: an animal a kart has sent into the air
         // is where it was sent, wherever its mover put it.
-        crate::creatures::tossed::update(world, store, dt);
-        self.pathing = stats;
+        crate::creatures::tossed::update(cx.world, store, dt);
+        let world = cx.world;
         birds::animate(world, species, dt, models);
         let now = crate::creatures::voice::Now {
             hour: self.hour,
@@ -616,12 +601,20 @@ impl Entities {
         Some((t, name, census::doing(&self.world, e), e))
     }
 
+    /// Everything drawn as model instances, in no order: the renderer sorts
+    /// what it is given by model (render/mod.rs).
+    ///
     /// `ground` is the height of the surface under (x, z), land or sea, when
     /// it is known: a creature's shadow fades with its height above it.
-    pub fn instances(&self, alpha: f32, models: &[Model], ground: &dyn Fn(f32, f32) -> Option<f32>, out: &mut Vec<(usize, Instance)>) {
+    ///
+    /// `seen` says whether a ball (centre, radius) could be drawn this
+    /// frame, in the view or casting a shadow into it. It is asked once for
+    /// each animal, of a ball that holds every part of it, before the animal
+    /// is posed, so one out of view costs that test and nothing more.
+    pub fn instances(&self, alpha: f32, models: &[Model], ground: &dyn Fn(f32, f32) -> Option<f32>, seen: &dyn Fn(Vec3, f32) -> bool, scratch: &mut Scratch, out: &mut Vec<(usize, Instance)>) {
         out.clear();
-        let mut fk = Vec::new();
-        for (e, look, anim, morph, cr, age, appear) in self
+        let Scratch { pose, fk, chain } = scratch;
+        for (e, look, anim, morph, cr, age, appear, (show, tossed)) in self
             .world
             .query::<(
                 hecs::Entity,
@@ -631,21 +624,42 @@ impl Entities {
                 Option<&crate::creatures::Creature>,
                 Option<&crate::creatures::age::Age>,
                 Option<&spawn::Appear>,
+                (Option<&crate::creatures::display::Show>, Option<&crate::creatures::tossed::Tossed>),
             )>()
             .iter()
         {
+            let m = &models[look.model];
+            let p = look.prev_pos.lerp(look.pos, alpha);
+            let lift = look.prev_lift + (look.lift - look.prev_lift) * alpha;
+            let at = Vec3::new(p.x, p.y + look.bob + lift, p.z);
+            // The deceased are drawn with the bones inside them, in the bones'
+            // own colours, once the body has gone.
+            let bones = age.is_some_and(|a| a.boned(self.clock));
+            let skeleton = bones.then(|| m.skeleton.as_ref()).flatten();
+            let rig = skeleton.or(m.rig.as_ref());
+            let food = show.filter(|s| s.out.held).and_then(|s| s.food);
+            // One a kart has sent spinning is turned about its middle after
+            // it is posed, and food in a mouth is a model of its own, so the
+            // ball below holds neither: those few are always drawn.
+            if tossed.is_none() && food.is_none() {
+                let (scale, head) = morph.map_or((1.0, 1.0), |m| (m.scale, m.head));
+                let r = match rig {
+                    Some(rig) => rig_ball(rig, anim, models, m, scale, head, chain),
+                    None => ball(m, scale),
+                };
+                if !seen(at, r) {
+                    continue;
+                }
+            }
             let (scale, tint, shift) = morph.map_or((1.0, [1.0; 3], [0.0; 3]), |m| (m.scale, m.tint, m.shift));
             // A coat's gain on the glow, less one (models.rs `Instance::glow`).
             let gain = morph.map_or(0.0, |m| m.glow - 1.0);
             let head = morph.map_or(1.0, |m| m.head);
-            // The deceased are drawn with the bones inside them, in the bones'
-            // own colours, once the body has gone.
-            let bones = age.is_some_and(|a| a.boned(self.clock));
             // tint.w: above 0 a white flash (startled); below 0 how far its
             // glowing colours are dimmed (scene.wgsl fs_entity), for blinkers.
             let blink = cr.map_or(0.0, |c| self.species[c.species].beh.blink);
             // A display (fireflies flashing together) sets the glow itself.
-            let told = self.world.get::<&crate::creatures::display::Show>(e).ok().map(|s| s.out);
+            let told = show.map(|s| s.out);
             let shown = told.and_then(|o| o.flash);
             let pale = told.map_or(0.0, |o| o.pale);
             let flash = if pale > 0.0 {
@@ -662,11 +676,7 @@ impl Entities {
                 let on = if t < 0.22 { (t / 0.22 * std::f32::consts::PI).sin() } else { 0.0 };
                 -(1.0 - on).max(0.02)
             };
-            let m = &models[look.model];
-            let p = look.prev_pos.lerp(look.pos, alpha);
-            let lift = look.prev_lift + (look.lift - look.prev_lift) * alpha;
             let yaw = look.prev_yaw + crate::util::wrap_angle(look.yaw - look.prev_yaw) * alpha;
-            let skeleton = bones.then(|| m.skeleton.as_ref()).flatten();
             let fade = ground(p.x, p.z).map_or(1.0, |g| shadow_fade(p.y + look.bob + lift - g, m.voxel * scale * 32.0));
             // Dissolving in after it was set down, or out at the far edge of
             // where it is kept in view (spawn.rs `dissolved`).
@@ -675,18 +685,19 @@ impl Entities {
                 spawn::dissolved(appear.map(|a| self.clock - a.0), d, spawn::reach(&self.species[c.species], models).1)
             });
             let first = out.len();
-            let tossed = self.world.get::<&crate::creatures::tossed::Tossed>(e).ok().map(|t| t.rot(alpha));
+            let tossed = tossed.map(|t| t.rot(alpha));
             let middle = Vec3::new(p.x, p.y + m.height * scale * 0.5, p.z);
-            if let Some(rig) = skeleton.or(m.rig.as_ref()) {
-                // Rigged creatures draw one instance per part (anim/).
-                let pose = match anim {
-                    Some(a) => a.prev.lerp(&a.pose, alpha),
-                    None => crate::anim::Pose::rest(rig.bones.len()),
-                };
-                let at = Vec3::new(p.x, p.y + look.bob + lift, p.z);
+            if let Some(rig) = rig {
+                // Rigged creatures draw one instance per part (anim/). The
+                // pose between steps is written over one kept from call to
+                // call, not made anew for each animal.
+                match anim {
+                    Some(a) => a.prev.lerp_into(&a.pose, alpha, pose),
+                    None => pose.set_rest(rig.bones.len()),
+                }
                 // Bones are their own colours: no coat, no tint.
                 let (tint, shift) = if skeleton.is_some() { ([1.0; 3], [0.0; 3]) } else { (tint, shift) };
-                crate::anim::push_parts(rig, &pose, models, m.voxel, scale, head, m.pivot, at, yaw, [tint[0], tint[1], tint[2], flash], shift, &mut fk, out);
+                crate::anim::push_parts(rig, pose, models, m.voxel, scale, head, m.pivot, at, yaw, [tint[0], tint[1], tint[2], flash], shift, fk, out);
                 if fade < 1.0 {
                     out[first..].iter_mut().for_each(|(_, i)| i.shift[3] = -fade);
                 }
@@ -697,9 +708,8 @@ impl Entities {
                 if let Some(by) = tossed {
                     crate::creatures::tossed::turned(&mut out[first..], by, middle);
                 }
-                let food = self.world.get::<&crate::creatures::display::Show>(e).ok().filter(|s| s.out.held).and_then(|s| s.food);
                 if let (Some(f), false) = (food, skeleton.is_some()) {
-                    let mouth = at + Quat::from_rotation_y(yaw) * mouth_at(rig, &fk, m.voxel * scale * head, m.height * scale);
+                    let mouth = at + Quat::from_rotation_y(yaw) * mouth_at(rig, fk, m.voxel * scale * head, m.height * scale);
                     push_food(models, f, m.height * scale, mouth, yaw, gone, out);
                 }
                 continue;
@@ -721,8 +731,56 @@ impl Entities {
                 crate::creatures::tossed::turned(&mut out[first..], by, middle);
             }
         }
-        out.sort_by_key(|(m, _)| *m);
     }
+}
+
+/// What `Entities::instances` works in, kept by its caller from frame to
+/// frame so the draw path allocates nothing once it has run.
+#[derive(Default)]
+pub struct Scratch {
+    /// The pose between two steps of the animal being drawn.
+    pose: crate::anim::Pose,
+    /// Where its bones came out (anim `forward`).
+    fk: Vec<(Vec3, Quat)>,
+    /// How far each bone's joint can be from the pivot (`rig_ball`).
+    chain: Vec<f32>,
+}
+
+/// The radius of the ball about an instance's position that the game tests
+/// against the view (src/game.rs `cull_instances`): the model's own size at
+/// scale `s`, and half a metre.
+fn ball(m: &Model, s: f32) -> f32 {
+    let s = if m.voxel > 0.0 { s.abs().max(0.01) } else { 1.0 };
+    (m.half_w.max(m.height) * s + 0.5).max(0.5)
+}
+
+/// The radius of a ball about a rigged animal's pivot that holds the ball
+/// of every one of its parts, however it is posed. A joint is no further
+/// from its parent's than the rig sets it (`forward` in anim/, which also
+/// draws a tucked joint in toward the root's), so the lengths down a chain
+/// add up to the furthest a joint can be, and the root itself is moved by
+/// no more than the further of the two poses it is drawn between.
+fn rig_ball(rig: &crate::anim::Rig, anim: Option<&crate::anim::Anim>, models: &[Model], m: &Model, scale: f32, head: f32, chain: &mut Vec<f32>) -> f32 {
+    let root = anim.map_or(0.0, |a| a.prev.root.length().max(a.pose.root.length()));
+    let voxel = m.voxel * scale;
+    // The head, jaw and ears are drawn `head` times larger again; every
+    // part is given the larger of the two scales.
+    let part = scale * head.max(1.0);
+    chain.clear();
+    let mut far = 0.0f32;
+    for (i, b) in rig.bones.iter().enumerate() {
+        let d = match b.parent.filter(|&p| p < i) {
+            None => (b.joint - m.pivot).length(),
+            Some(p) => {
+                let from = rig.bones[p].joint;
+                chain[p] + (b.joint - from).length().max((rig.bones[0].joint - from).length())
+            }
+        };
+        chain.push(d);
+        far = far.max(d * voxel + models.get(b.model).map_or(0.5, |pm| ball(pm, part)));
+    }
+    // A centimetre over, so rounding never leaves a part's ball outside.
+    far + root + 0.01
 }
 
 /// Where a rigged creature's mouth is, from its posed parts `fk` (model

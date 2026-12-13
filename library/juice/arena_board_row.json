@@ -1,0 +1,7 @@
+{
+  "name": "arena_board_row",
+  "version": 1,
+  "introduced_by": "arena_records",
+  "notes": "A row of the final board arriving, last place first. Each sounds higher than the one before; the player's is louder.",
+  "sound": {"chime": "tick", "gain": 0.35}
+}

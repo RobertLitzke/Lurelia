@@ -104,7 +104,7 @@
       "default": {}
     },
     "tags": {
-      "description": "Free labels for people and tools (`settler`, `house`). The engine reads\ntwo: `ruin` lets vines cover it fully, and `anomaly` lists it in the\ngazetteer though it does not decay.",
+      "description": "Free labels for people and tools (`settler`, `house`). The engine reads\nthe ones `Tag` names (`StructureDef::tagged`).",
       "type": "array",
       "default": [],
       "items": {

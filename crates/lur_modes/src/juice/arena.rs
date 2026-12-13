@@ -2,7 +2,7 @@
 //! (the lead, the flags, the end), callouts the player's own kills.
 
 use super::fight::Fight;
-use super::moment::{ArenaMoment, FightMoment, Kill, Outcome};
+use super::moment::{ArenaMoment, FightMoment, Kill, Outcome, Reveal};
 use super::{extra, needed, Director, Feel, Moment, Play};
 
 #[derive(Default)]
@@ -15,53 +15,14 @@ pub struct Arena {
 const STEP_UP: f32 = 0.12;
 const TOP: f32 = 1.8;
 
-/// A kill from this far is a long shot, metres.
-const LONG_M: f32 = 40.0;
-
-/// What a kill earned, most telling first.
-fn medals(k: &Kill) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    match k.at_once {
-        0 | 1 => {}
-        2 => out.push("TWO WITH ONE".into()),
-        3 => out.push("THREE WITH ONE".into()),
-        n => out.push(format!("{n} WITH ONE")),
-    }
-    if k.first_blood {
-        out.push("FIRST BLOOD".into());
-    }
-    match k.streak {
-        0 | 1 => {}
-        2 => out.push("DOUBLE KILL".into()),
-        3 => out.push("TRIPLE KILL".into()),
-        4 => out.push("FOUR IN A ROW".into()),
-        5 => out.push("FIVE IN A ROW".into()),
-        n => out.push(format!("{n} IN A ROW")),
-    }
-    for (earned, name) in [
-        (k.carrier, "CARRIER DOWN"),
-        (k.pushed, "PUSHED IN"),
-        (k.midair, "OUT OF THE AIR"),
-        (k.aloft, "FROM ABOVE"),
-        (k.range >= LONG_M, "LONG SHOT"),
-        (k.revenge, "REVENGE"),
-        (k.rival, "RIVAL"),
-        (k.ended_run, "RUN ENDED"),
-        (k.close_call, "CLOSE CALL"),
-    ] {
-        if earned {
-            out.push(name.into());
-        }
-    }
-    if k.run > 0 && k.run.is_multiple_of(5) {
-        out.push(format!("{} WITHOUT DYING", k.run));
-    }
-    out
-}
-
 fn kill(k: &Kill) -> Play {
-    let medals = medals(k);
-    let recipe = if medals.is_empty() { "arena_kill" } else { "arena_medal" };
+    let medals = k.medals();
+    // Payback on the nemesis is louder than any medal.
+    let recipe = match (k.payback, medals.is_empty()) {
+        (true, _) => "arena_payback",
+        (false, true) => "arena_kill",
+        (false, false) => "arena_medal",
+    };
     // Two fit under the name.
     let sub = medals.into_iter().take(2).collect::<Vec<_>>().join("   ");
     let pitch = (1.0 + STEP_UP * k.streak.saturating_sub(1) as f32).min(TOP);
@@ -120,6 +81,68 @@ impl Director for Arena {
                     ..Play::of(recipe)
                 }
             }
+            // The relic's news is the flag's, and as needed: who has it is
+            // the match. Its step up in worth has a recipe of its own.
+            ArenaMoment::Relic { text, sub, ink, worth } => {
+                let recipe = if *worth { "arena_relic_worth" } else { "arena_flag" };
+                Play {
+                    ink: Some(*ink),
+                    say: needed(text.clone(), sub.clone(), "flag"),
+                    ..Play::of(recipe)
+                }
+            }
+            // Through the killer's eyes: who, with what, and the score
+            // between the two of you.
+            ArenaMoment::KilledBy { name, sub, nemesis } => Play {
+                say: needed(format!("KILLED BY {name}"), sub.clone(), "killcam"),
+                amount: if *nemesis { 1.3 } else { 1.0 },
+                ..Play::of("arena_killed_by")
+            },
+            // The final board coming in: a tick a row, rising to the top
+            // place, a chime an award, and the head-to-head lines.
+            ArenaMoment::Reveal(r) => match r {
+                Reveal::Winner => Play::of("arena_board_winner"),
+                Reveal::Row { place, mine } => Play {
+                    pitch: (1.0 + 0.07 * (8usize.saturating_sub(*place)) as f32).min(TOP),
+                    amount: if *mine { 1.3 } else { 1.0 },
+                    ..Play::of("arena_board_row")
+                },
+                Reveal::Award { mine, n } => Play {
+                    pitch: 1.0 + STEP_UP * *n as f32,
+                    amount: if *mine { 1.3 } else { 1.0 },
+                    ..Play::of("arena_board_award")
+                },
+                Reveal::Rival { turned } => Play::of(if *turned { "arena_board_turned" } else { "arena_board_rival" }),
+            },
+            // The juggernaut: a new one is a banner in their colour, and
+            // each step they grow a callout. Either is louder when it is the
+            // player, who has just become everybody's biggest target.
+            ArenaMoment::Juggernaut { name, size, grew, mine, ink } => {
+                let pct = ((size - 1.0) * 100.0).round().max(0.0);
+                if *grew {
+                    let text = if *mine { "YOU GROW".to_string() } else { format!("{name} GROWS") };
+                    Play {
+                        ink: Some(*ink),
+                        amount: if *mine { 1.3 } else { 1.0 },
+                        pitch: (1.0 + (size - 1.0) * 0.5).min(TOP),
+                        say: extra(text, format!("{pct:.0}% BIGGER"), "juggernaut"),
+                        ..Play::of("arena_juggernaut_grow")
+                    }
+                } else {
+                    let text = if *mine { "YOU ARE THE JUGGERNAUT".to_string() } else { format!("{name} IS THE JUGGERNAUT") };
+                    let sub = if *mine { "EVERYBODY CAN HIT YOU NOW" } else { "BIGGER AND EASIER TO HIT" };
+                    Play {
+                        ink: Some(*ink),
+                        amount: if *mine { 1.3 } else { 1.0 },
+                        say: needed(text, sub, "juggernaut"),
+                        ..Play::of("arena_juggernaut")
+                    }
+                }
+            }
+            ArenaMoment::SecondsLeft(n) => Play {
+                say: extra(format!("{n} SECONDS LEFT"), "", "time"),
+                ..Play::of("arena_minute")
+            },
             ArenaMoment::Over { how, struck } => {
                 if *struck {
                     out.push(Play::of("arena_last_blow"));
@@ -165,12 +188,20 @@ mod tests {
             range: 55.0,
             ..Default::default()
         };
-        assert_eq!(medals(&k), ["TWO WITH ONE", "FIRST BLOOD", "DOUBLE KILL", "LONG SHOT"]);
+        assert_eq!(k.medals(), ["TWO WITH ONE", "FIRST BLOOD", "DOUBLE KILL", "LONG SHOT"]);
         let near = Kill {
             range: 12.0,
             pushed: true,
             ..Default::default()
         };
-        assert_eq!(medals(&near), ["PUSHED IN"]);
+        assert_eq!(near.medals(), ["PUSHED IN"]);
+        // Payback says revenge and more, and comes before it.
+        let back = Kill {
+            revenge: true,
+            payback: true,
+            close_call: true,
+            ..Default::default()
+        };
+        assert_eq!(back.medals(), ["PAYBACK", "CLOSE CALL"]);
     }
 }

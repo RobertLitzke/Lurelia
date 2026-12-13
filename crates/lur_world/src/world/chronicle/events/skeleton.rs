@@ -9,6 +9,7 @@
 mod dino;
 mod ribcage;
 
+use crate::world::fields::Water;
 use crate::world::material::Mat;
 use crate::world::bones::{Bone, BoneSet, Bones};
 use crate::world::chronicle::geom::{cumulative, smoothed_ground, spline};
@@ -18,6 +19,37 @@ use crate::world::noise::{hash32, unit};
 use glam::{Vec2, Vec3};
 use serde::Deserialize;
 use std::f32::consts::PI;
+
+crate::util::named! {
+    /// What kind of animal the bones were (`kind`).
+    pub enum Kind {
+        Toothed = "toothed",
+        Baleen = "baleen",
+        Sauropod = "sauropod",
+        Theropod = "theropod",
+        Ribcage = "ribcage",
+    }
+}
+
+impl Default for Kind {
+    fn default() -> Kind {
+        Kind::Toothed
+    }
+}
+
+crate::util::named! {
+    /// How a dinosaur lies (`pose`).
+    pub enum Pose {
+        Side = "side",
+        Belly = "belly",
+    }
+}
+
+impl Default for Pose {
+    fn default() -> Pose {
+        Pose::Side
+    }
+}
 
 #[derive(Deserialize, Debug)]
 pub struct Skeleton {
@@ -32,13 +64,13 @@ pub struct Skeleton {
     /// proportions and ignore `vertebrae` and `ribs`; or "ribcage", the
     /// ribs alone in two rows either side of an open lane down `path`
     /// (`gap`), curling in over it.
-    #[serde(default = "default_kind")]
-    kind: String,
+    #[serde(default)]
+    kind: Kind,
     /// Dinosaurs only: "side" (the default) lies on the `belly`-ward side,
     /// the upper ribs arching over and the legs lying out toward the belly;
     /// "belly" lies face down, ribs hooped out either side, legs splayed.
     #[serde(default)]
-    pose: Option<String>,
+    pose: Pose,
     /// The skull's share of the length (0.2 for a whale, 0.035 for a
     /// sauropod, 0.12 for a theropod).
     #[serde(default)]
@@ -67,7 +99,7 @@ pub struct Skeleton {
     #[serde(default)]
     colony: Vec<String>,
     /// Ribcage only: slot swaps for `colony`; each colony takes one.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::library::record_mats")]
     colony_slots: Vec<crate::util::FxHashMap<String, String>>,
     /// Ribcage only: the chance each of three spots up each rib's lower bow
     /// carries a `colony`.
@@ -105,33 +137,30 @@ pub struct Skeleton {
     /// Sand drifted into the gaps between the vertebrae, level with their
     /// worn tops, so the spine can be walked (or ridden) end to end.
     #[serde(default)]
-    sand: Option<String>,
-    bone: String,
-    marrow: String,
+    sand: Option<crate::library::MatName>,
+    bone: crate::library::MatName,
+    marrow: crate::library::MatName,
     #[serde(default)]
-    pits: Option<String>,
+    pits: Option<crate::library::MatName>,
     #[serde(default)]
-    lichen: Option<String>,
+    lichen: Option<crate::library::MatName>,
     #[serde(default = "default_lichen_share")]
     lichen_share: f32,
     #[serde(default)]
-    wet: Option<String>,
+    wet: Option<crate::library::MatName>,
     #[serde(default = "default_wet_depth")]
     wet_depth: f32,
     #[serde(default)]
-    deep: Option<String>,
+    deep: Option<crate::library::MatName>,
     /// Teeth or baleen.
     #[serde(default)]
-    teeth: Option<String>,
+    teeth: Option<crate::library::MatName>,
     #[serde(default)]
     poi: Option<String>,
 }
 
 fn default_hang_share() -> f32 {
     0.5
-}
-fn default_kind() -> String {
-    "toothed".into()
 }
 fn default_vertebrae() -> usize {
     50
@@ -172,25 +201,25 @@ fn v3(p: Vec2, y: f32) -> Vec3 {
 }
 
 /// The id of a material the event may leave out; 0 without one.
-fn opt_mat(cx: &mut EventCtx, m: &Option<String>) -> Mat {
-    m.as_ref().map_or(0, |n| cx.mat(n))
+fn opt_mat(cx: &mut EventCtx, m: &Option<crate::library::MatName>) -> Result<Mat, String> {
+    Ok(m.as_ref().map(|n| cx.mat(n)).transpose()?.unwrap_or(0))
 }
 
 impl Skeleton {
     /// The bones' materials as the event names them, the hard outside of
     /// each bone `shell` thick.
-    fn bone_set(&self, cx: &mut EventCtx, shell: f32) -> BoneSet {
-        BoneSet {
-            bone: cx.mat(&self.bone),
-            marrow: cx.mat(&self.marrow),
-            pits: opt_mat(cx, &self.pits),
-            lichen: opt_mat(cx, &self.lichen),
+    fn bone_set(&self, cx: &mut EventCtx, shell: f32) -> Result<BoneSet, String> {
+        Ok(BoneSet {
+            bone: cx.mat(&self.bone)?,
+            marrow: cx.mat(&self.marrow)?,
+            pits: opt_mat(cx, &self.pits)?,
+            lichen: opt_mat(cx, &self.lichen)?,
             lichen_share: self.lichen_share,
-            wet: opt_mat(cx, &self.wet),
+            wet: opt_mat(cx, &self.wet)?,
             wet_depth: self.wet_depth,
-            deep: opt_mat(cx, &self.deep),
+            deep: opt_mat(cx, &self.deep)?,
             shell,
-        }
+        })
     }
 }
 
@@ -219,21 +248,21 @@ fn bent_bone(list: &mut Vec<Bone>, pt: impl Fn(f32) -> Vec3, segs: usize, end: f
 }
 
 impl Process for Skeleton {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let pts: Vec<Vec2> = self.path.iter().map(|p| cx.pos(p)).collect();
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let pts: Vec<Vec2> = cx.points(&self.path)?;
         if pts.len() < 2 {
             cx.warnings.push(format!("skeleton {}: a path needs two points", self.name));
-            return format!("skeleton {}: no path", self.name);
+            return Ok(format!("skeleton {}: no path", self.name));
         }
-        if self.kind == "sauropod" || self.kind == "theropod" {
+        if matches!(self.kind, Kind::Sauropod | Kind::Theropod) {
             return dino::lay(self, cx, &pts);
         }
-        if self.kind == "ribcage" {
+        if self.kind == Kind::Ribcage {
             return ribcage::lay(self, cx, &pts);
         }
-        let set = self.bone_set(cx, 0.9);
-        let tooth_mat = opt_mat(cx, &self.teeth);
-        let sand = opt_mat(cx, &self.sand);
+        let set = self.bone_set(cx, 0.9)?;
+        let tooth_mat = opt_mat(cx, &self.teeth)?;
+        let sand = opt_mat(cx, &self.sand)?;
         let mut dice = Dice(cx.seed ^ 0x5ce1);
         let (cause, sea) = (cx.cause, cx.f.sea);
 
@@ -250,7 +279,7 @@ impl Process for Skeleton {
         // Baleen plates are about a voxel thin: they keep their own material
         // in and out of the water, since the barnacled bone is rounded and
         // rounding a plate that thin pinches it into a twisted ribbon.
-        let plates = self.kind == "baleen" && tooth_mat != 0;
+        let plates = self.kind == Kind::Baleen && tooth_mat != 0;
         let teeth_set = bones.add_set(BoneSet {
             bone: if tooth_mat != 0 { tooth_mat } else { set.bone },
             marrow: if tooth_mat != 0 { tooth_mat } else { set.marrow },
@@ -355,7 +384,7 @@ impl Process for Skeleton {
                         let flat = r * 0.8;
                         let want = if dist <= flat { top } else { top - (dist - flat) * 0.55 };
                         let j = f.idx(q.x, q.y);
-                        if want > f.h[j] && f.h[j] > sea - 1.0 && f.water[j] != 1 {
+                        if want > f.h[j] && f.h[j] > sea - 1.0 && f.water[j] != Water::Open {
                             f.h[j] = want;
                             f.surface[j] = sand;
                             f.cliff[j] = 0.0;
@@ -448,7 +477,7 @@ impl Process for Skeleton {
             let (p, d, _) = at(s);
             let bl = belly_of(d);
             let out = (bl * 0.7 - d * 0.7).normalize();
-            let root = self.flipper_at.as_ref().map(|q| cx.pos(q)).unwrap_or(p + bl * (r * 2.0 + 0.04 * len));
+            let root = self.flipper_at.as_ref().map(|q| cx.pos(q)).transpose()?.unwrap_or(p + bl * (r * 2.0 + 0.04 * len));
             let lay = |cx: &EventCtx, q: Vec2, lift: f32| v3(q, cx.f.height(q.x, q.y) + lift);
             let hl = 0.03 * len;
             let hr = 0.0055 * len;
@@ -476,7 +505,7 @@ impl Process for Skeleton {
             places.push((format!("{}_flipper", self.name), elbow));
             // The shoulder blade: a dish lying face up, rim proud of the
             // sand; at the waterline the sea stands in it.
-            let sc = self.scapula_at.as_ref().map(|q| cx.pos(q)).unwrap_or(root - out * hl * 0.9 + bl * hl * 0.3);
+            let sc = self.scapula_at.as_ref().map(|q| cx.pos(q)).transpose()?.unwrap_or(root - out * hl * 0.9 + bl * hl * 0.3);
             let sr = 0.032 * len;
             let gy = cx.f.height(sc.x, sc.y);
             let axis = v3(out, 0.0) * sr * 0.25;
@@ -538,7 +567,7 @@ impl Process for Skeleton {
         }
         let bh = back.lerp(front, 0.3);
         push(carve(bh + Vec3::Y * 0.2 * rc, bh + Vec3::Y * 1.0 * rc, 0.1 * rc, 0.1 * rc));
-        let baleen = self.kind == "baleen";
+        let baleen = self.kind == Kind::Baleen;
         let snout_len = (1.0 - 0.32) * skull_len;
         // The upper jaw, lifted about twenty degrees: the mouth stands open.
         let (snout0, tip) = if baleen {
@@ -658,13 +687,13 @@ impl Process for Skeleton {
         if let Some(poi) = &self.poi {
             cx.pois.push(Poi { name: poi.clone(), pos: cxz, cause });
         }
-        format!(
+        Ok(format!(
             "skeleton {}: {:.0} m long, {count} bones, {n} vertebrae, {nr} ribs, tallest {:.0} m over the sea{eye_note}; places {}",
             self.name,
             len,
             tallest,
             names.join(", ")
-        )
+        ))
     }
 }
 

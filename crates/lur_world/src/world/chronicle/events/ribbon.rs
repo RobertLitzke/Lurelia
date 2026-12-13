@@ -22,7 +22,7 @@ pub struct Ribbon {
     #[serde(default)]
     closed: bool,
     /// Round the corners through a curve instead of turning sharply.
-    #[serde(default = "yes")]
+    #[serde(default = "crate::defaults::yes")]
     curve: bool,
     /// How far the line wanders off the points, metres (a sheep track).
     #[serde(default)]
@@ -39,24 +39,21 @@ pub struct Ribbon {
     poi: Option<String>,
 }
 
-fn yes() -> bool {
-    true
-}
 fn default_smooth() -> f32 {
     40.0
 }
 
 impl Process for Ribbon {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let pts: Vec<Vec2> = match &self.along {
             Some(a) => crate::world::chronicle::race_track::along_run(cx, a),
-            None => self.path.iter().map(|p| cx.pos(p)).collect(),
+            None => cx.points(&self.path)?,
         };
         if pts.len() < 2 {
-            return "skipped: a ribbon needs two points".into();
+            return Ok("skipped: a ribbon needs two points".into());
         }
         let Some(k) = route::kit_index(cx, &self.kit) else {
-            return format!("skipped: unknown kit {}", self.kit);
+            return Ok(format!("skipped: unknown kit {}", self.kit));
         };
         let mut line = if self.curve { spline(&pts, self.closed, 1.0) } else { pts.clone() };
         if self.closed && !self.curve {
@@ -73,13 +70,13 @@ impl Process for Ribbon {
                 cause: cx.cause,
             });
         }
-        format!(
+        Ok(format!(
             "{} {:.0} m in {} segments{}{}",
             self.kit,
             laid.length,
             laid.segs,
             if laid.spans.is_empty() { String::new() } else { format!(", {} spans", laid.spans.len()) },
             if laid.piers == 0 { String::new() } else { format!(", {} piers", laid.piers) },
-        )
+        ))
     }
 }

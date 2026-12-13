@@ -3,7 +3,7 @@
 //! draws over it: the solid particles, which write depth and go in with the
 //! sign boards, and the soft ones, which blend and go in after the water.
 
-use super::{PipeDesc, HDR};
+use super::PipeDesc;
 use lur_scene::particles::{Particle, ParticleList, ParticleSource, MAX_PARTICLES};
 
 pub struct Particles {
@@ -62,7 +62,7 @@ impl Particles {
                     buffers: &[],
                     vs: "vs_particle",
                     fs: Some(fs),
-                    color: Some((HDR, blend)),
+                    color: Some((lur_render::gpu::scene_format(), blend)),
                     topology: wgpu::PrimitiveTopology::TriangleList,
                     cull: None,
                     depth: Some((write, ge, nobias)),

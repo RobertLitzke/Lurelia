@@ -1,6 +1,5 @@
 //! Biomes: what grows, stands and lives where, and how it is placed.
 
-#[allow(unused_imports)]
 use super::*;
 
 /// A placement rule: which verb, and its parameters.

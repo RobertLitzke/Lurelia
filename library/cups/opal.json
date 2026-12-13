@@ -1,0 +1,13 @@
+{
+  "name": "opal",
+  "version": 1,
+  "title": "OPAL CUP",
+  "notes": "Four courses from the other cups raced through one day, dawn to a snowy night. Each lap has its own weather and hour, which change as the middle kart of the field crosses the line: library/cup_plans/opal.json, crates/lur_modes/src/race/sky.rs.",
+  "order": 5,
+  "courses": [
+    "bonebight_bay",
+    "cinderhorn_falls",
+    "gannet_harbor",
+    "hemlow_lanes"
+  ]
+}

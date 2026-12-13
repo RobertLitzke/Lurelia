@@ -20,10 +20,10 @@ pub struct Volcano {
 }
 
 impl Process for Volcano {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let Volcano { at, radius, height, crater_radius, crater_depth, flows } = self;
         let (seed, cause) = (cx.seed, cx.cause);
-        let c = cx.pos(at);
+        let c = cx.pos(at)?;
         let f = &mut cx.f;
         let sea = f.sea;
         let mut summit = 0.0f32;
@@ -81,6 +81,6 @@ impl Process for Volcano {
             });
         }
         cx.pois.push(Poi { name: "volcano summit".into(), pos: c, cause });
-        format!("cone {height} m high, r {radius} m, {flows} flows")
+        Ok(format!("cone {height} m high, r {radius} m, {flows} flows"))
     }
 }

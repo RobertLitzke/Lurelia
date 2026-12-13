@@ -33,7 +33,9 @@ use allowed::{Allowed, ModeId};
 use crate::physics::{hits, move_body, move_body_with};
 use crate::player::{smooth_damp, MoveInput, Player};
 use crate::rig::{Camera, Chase, ChaseSpec};
+use crate::util::{seg_near3, yaw_of};
 use crate::world::material::{self, AIR};
+use crate::world::noise::smoothstep;
 use crate::world::store::{Cell, Store};
 use glam::{Mat3, Quat, Vec3};
 
@@ -211,7 +213,7 @@ pub struct Ride {
     /// aim): the walk down the grid before a race. The frame is drawn
     /// between the two.
     pub shot: Option<[(Vec3, Vec3); 2]>,
-    /// A headless look at the car (KART_LOOK, tools/headless.rs): degrees
+    /// A headless look at the car (`--kart-look`, tools/headless.rs): degrees
     /// round from straight ahead of it (positive to its left), metres out
     /// and metres up, aimed this many metres over the car's middle.
     pub showcase: Option<[f32; 4]>,
@@ -363,16 +365,6 @@ fn wrap(a: f32) -> f32 {
 
 fn dir_of(yaw: f32) -> Vec3 {
     Vec3::new(-yaw.sin(), 0.0, -yaw.cos())
-}
-
-/// The yaw whose `dir_of` is the horizontal part of `d`.
-fn yaw_of(d: Vec3) -> f32 {
-    (-d.x).atan2(-d.z)
-}
-
-fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
-    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
 }
 
 /// One step of a damped spring toward 0 (`freq` in Hz, `zeta` below 1
@@ -1635,13 +1627,11 @@ fn seg(g: &mut Grid, a: [f32; 3], b: [f32; 3], r: f32, c: u8) {
     let (a, b) = (Vec3::from(a), Vec3::from(b));
     let lo = a.min(b) - Vec3::splat(r + 1.0);
     let hi = a.max(b) + Vec3::splat(r + 1.0);
-    let ab = b - a;
     for y in lo.y.floor() as i32..=hi.y.ceil() as i32 {
         for z in lo.z.floor() as i32..=hi.z.ceil() as i32 {
             for x in lo.x.floor() as i32..=hi.x.ceil() as i32 {
                 let pt = Vec3::new(x as f32 + 0.5, y as f32 + 0.5, z as f32 + 0.5);
-                let t = ((pt - a).dot(ab) / ab.length_squared().max(1e-6)).clamp(0.0, 1.0);
-                if (a + ab * t - pt).length() <= r {
+                if (seg_near3(a, b, pt).0 - pt).length() <= r {
                     g.set(x, y, z, c);
                 }
             }

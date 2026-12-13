@@ -449,14 +449,6 @@ pub fn snap_down(store: &Store, pos: &mut Vec3, b: &mut Body, max: f32, hits: im
     0.0
 }
 
-/// What a body does once nobody is driving it: a dead fighter, a shot
-/// animal. It keeps the box it had and gravity and the walls do the rest --
-/// it falls off the gantry it was shot on, it is thrown across the room by a
-/// rocket, it hits the wall and comes off it, and it slides to a stop. The
-/// pose is not this function's business: the limbs are a ragdoll
-/// (`anim::ragdoll`), driven by the same velocity.
-/// It falls under the world's gravity, as a living body does.
-
 /// How much of the speed into a surface comes back out of it. A body is not
 /// a ball: it hits, it gives, and most of the speed stays in the floor.
 const BOUNCE: f32 = 0.3;
@@ -477,6 +469,14 @@ const DEAD_STILL: f32 = 0.25;
 /// Terminal speed, so a body dropped down a shaft stays simulable.
 const FASTEST: f32 = 50.0;
 
+/// What a body does once nobody is driving it: a dead fighter, a shot
+/// animal. It keeps the box it had and gravity and the walls do the rest --
+/// it falls off the gantry it was shot on, it is thrown across the room by a
+/// rocket, it hits the wall and comes off it, and it slides to a stop. The
+/// pose is not this function's business: the limbs are a ragdoll
+/// (`anim::ragdoll`), driven by the same velocity.
+/// It falls under the world's gravity, as a living body does.
+///
 /// One step of a body with nobody in it. True while it is still moving:
 /// false is a body that has come to rest and can be left alone. The caller
 /// keeps `prev` for drawing, since what it is drawn from differs.
@@ -541,10 +541,6 @@ pub(crate) mod tests {
             .expect("the library has a water material in it");
         (m, table)
     }
-
-    /// Any material the library flags as a slab, with the table lock held
-    /// for as long as the id is used (see `water_material`).
-    
 
     fn floor_store() -> Store {
         let mut s = Store::default();

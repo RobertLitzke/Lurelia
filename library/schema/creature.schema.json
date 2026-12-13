@@ -28,6 +28,15 @@
       ],
       "type": "object"
     },
+    "AgeClass": {
+      "description": "The ages a display or a call may ask for (`MemberDef::age`,\n`CallDef::age`): the living ones, since the dead take part in nothing.",
+      "enum": [
+        "juvenile",
+        "adult",
+        "aged"
+      ],
+      "type": "string"
+    },
     "Ages": {
       "description": "Which ages of a creature turn up, and what they look like. Every field is\noptional: left out, it follows from the creature's `height`\n(creatures::age::Stages::resolve), so most entries need no block at all.",
       "properties": {
@@ -84,12 +93,16 @@
           ]
         },
         "active": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Period"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "default": null,
-          "description": "The part of the day it keeps: \"diurnal\" (the default), \"nocturnal\",\n\"crepuscular\" or \"any\". Outside those hours few of it are abroad and\nthe ones that are, if they sleep where they stand, are bedded down\n(creatures/diel.rs).",
-          "type": [
-            "string",
-            "null"
-          ]
+          "description": "The part of the day it keeps: \"diurnal\" (the default), \"nocturnal\",\n\"crepuscular\" or \"any\". Outside those hours few of it are abroad and\nthe ones that are, if they sleep where they stand, are bedded down\n(creatures/diel.rs)."
         },
         "awash": {
           "default": false,
@@ -157,12 +170,16 @@
           "type": "array"
         },
         "flight": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FlightPattern"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "default": null,
-          "description": "Wingbeat pattern for rigged birds (anim/flight.rs): flap, flap_glide,\nbound, soar, hover. Defaults from the movement.",
-          "type": [
-            "string",
-            "null"
-          ]
+          "description": "Wingbeat pattern for rigged birds (anim/flight.rs): flap, flap_glide,\nbound, soar, hover. Defaults from the movement."
         },
         "flightiness": {
           "default": 1.0,
@@ -180,6 +197,15 @@
           "description": "Flying height above the ground or sea, metres (circle, flutter, flock, soar).",
           "format": "float",
           "type": "number"
+        },
+        "fly_speed": {
+          "default": null,
+          "description": "Circlers: cruising speed in the air, metres a second. Unset, the\nmovement's own (6 to 9 for `circle`): right for a gull, slow for a\ncormorant, which flies low and fast on whirring wings.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "ground": {
           "default": 0.0,
@@ -199,12 +225,16 @@
           "description": "Moving as a group: a flock (movement \"flock\") or a family group of\nwalkers. See flock.rs."
         },
         "habit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SwimHabit"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "default": null,
-          "description": "Swimmers (`school`): how it lives (creatures/swim.rs `Habit`): \"open\"\n(the default: a school wandering open water), \"cloud\" (a tight cloud\nover one coral head that drops into it when startled), \"hover\" (one\nor two hanging near a home, pausing, turning to look), \"patrol\" (long\nslow passes, minding nobody), \"rest\" (lying on the sand, gliding off\nwhen disturbed), \"bait\" (a bait ball that swirls and parts round the\ndiver), \"pulse\" (a jellyfish drifting), \"burrow\" (garden eels risen\nout of the sand, sinking back as the diver comes) or \"cruise\" (one\nhuge, slow, fearless animal you can hold on to).",
-          "type": [
-            "string",
-            "null"
-          ]
+          "description": "Swimmers (`school`): how it lives (creatures/swim.rs `Habit`): \"open\"\n(the default: a school wandering open water), \"cloud\" (a tight cloud\nover one coral head that drops into it when startled), \"hover\" (one\nor two hanging near a home, pausing, turning to look), \"patrol\" (long\nslow passes, minding nobody), \"rest\" (lying on the sand, gliding off\nwhen disturbed), \"bait\" (a bait ball that swirls and parts round the\ndiver), \"pulse\" (a jellyfish drifting), \"burrow\" (garden eels risen\nout of the sand, sinking back as the diver comes) or \"cruise\" (one\nhuge, slow, fearless animal you can hold on to)."
         },
         "heat": {
           "default": null,
@@ -243,8 +273,8 @@
           "type": "number"
         },
         "movement": {
-          "description": "Movement verb, one of creatures::locomotion::MOVEMENTS.",
-          "type": "string"
+          "$ref": "#/$defs/Movement",
+          "description": "Movement verb: what kind of animal the engine treats it as."
         },
         "off_hours": {
           "default": null,
@@ -493,12 +523,16 @@
       "description": "One call a species makes.",
       "properties": {
         "age": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgeClass"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "default": null,
-          "description": "Only one age calls: \"juvenile\", \"adult\" or \"aged\".",
-          "type": [
-            "string",
-            "null"
-          ]
+          "description": "Only one age calls: \"juvenile\", \"adult\" or \"aged\"."
         },
         "at": {
           "default": null,
@@ -557,12 +591,16 @@
           ]
         },
         "hours": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hours"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "default": null,
-          "description": "The hours it calls in: \"day\", \"night\", \"dawn\", \"dusk\" or \"twilight\"\n(dawn and dusk). Left out, any hour it is awake.",
-          "type": [
-            "string",
-            "null"
-          ]
+          "description": "The hours it calls in: \"day\", \"night\", \"dawn\", \"dusk\" or \"twilight\"\n(dawn and dusk). Left out, any hour it is awake."
         },
         "on": {
           "description": "What sets it off: \"idle\" (now and then while it goes about its day),\n\"flee\" (as it bolts), \"chase\" (as it starts after prey), \"takeoff\"\n(a perched bird flying up), \"warn\" (a snake that `warns` holding its\nground, again as each call ends), or \"display:KIND\" (as one of its\ndisplays starts, with `at: \"jaw\"` each time the display opens its\njaw, or with `at: \"cue\"` at each sound moment it marks).",
@@ -577,17 +615,21 @@
           "default": [],
           "description": "Seasons it calls in; empty is all year.",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/Season"
           },
           "type": "array"
         },
         "sex": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sex"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "default": null,
-          "description": "Only one sex calls: \"male\" or \"female\".",
-          "type": [
-            "string",
-            "null"
-          ]
+          "description": "Only one sex calls: \"male\" or \"female\"."
         },
         "size": {
           "default": null,
@@ -684,7 +726,7 @@
           ]
         },
         "kind": {
-          "description": "Which display: one of creatures::display::KINDS.",
+          "description": "Which display: one of creatures::display::KINDS. A name and not an\nenum, because a display this build does not know is skipped and the\ncreature kept, where a word an enum does not have throws out the\nwhole creature.",
           "type": "string"
         },
         "on_approach": {
@@ -714,7 +756,7 @@
           "default": [],
           "description": "Seasons it happens in (\"spring\", \"summer\", \"autumn\", \"winter\");\nempty is all year.",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/Season"
           },
           "type": "array"
         }
@@ -723,6 +765,41 @@
         "kind"
       ],
       "type": "object"
+    },
+    "FlightPattern": {
+      "description": "Wingbeat patterns for rigged birds (`behaviour.flight`; lur_play's\nanim/flight.rs moves the wings).",
+      "oneOf": [
+        {
+          "const": "flap",
+          "description": "Steady beats (pigeons, ducks).",
+          "type": "string"
+        },
+        {
+          "const": "flap_glide",
+          "description": "A few beats, then a glide (crows, gulls, starlings).",
+          "type": "string"
+        },
+        {
+          "const": "bound",
+          "description": "A burst of beats, then wings folded and a dip (sparrows, finches).",
+          "type": "string"
+        },
+        {
+          "const": "soar",
+          "description": "Wings held in a shallow V, a rare beat (eagles).",
+          "type": "string"
+        },
+        {
+          "const": "sail",
+          "description": "Wings held out flat, a beat or two in half a minute (albatrosses).",
+          "type": "string"
+        },
+        {
+          "const": "hover",
+          "description": "Fast shallow beats (moths, kestrels).",
+          "type": "string"
+        }
+      ]
     },
     "Forms": {
       "additionalProperties": false,
@@ -800,6 +877,25 @@
       },
       "type": "object"
     },
+    "Hours": {
+      "description": "The hours a call is made in (`CallDef::hours`).",
+      "oneOf": [
+        {
+          "enum": [
+            "day",
+            "night",
+            "dawn",
+            "dusk"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "twilight",
+          "description": "Dawn and dusk.",
+          "type": "string"
+        }
+      ]
+    },
     "MatRef": {
       "description": "What an op draws with: a slot named in the entry's `slots`, a library\nmaterial by name, `\"air\"` (empties the structure's own voxels and leaves\nthe terrain there) or `\"carve\"` (removes the terrain too: alcoves, adits,\narches worn through rock). In a creature or collectible model, a colour\nnamed in its palette.",
       "type": "string"
@@ -809,20 +905,28 @@
       "description": "What one member of a display's cast must be.",
       "properties": {
         "age": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgeClass"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "default": null,
-          "description": "\"juvenile\", \"adult\" or \"aged\"; left out, any living one.",
-          "type": [
-            "string",
-            "null"
-          ]
+          "description": "\"juvenile\", \"adult\" or \"aged\"; left out, any living one."
         },
         "sex": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sex"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "default": null,
-          "description": "\"female\" or \"male\"; left out, either.",
-          "type": [
-            "string",
-            "null"
-          ]
+          "description": "\"female\" or \"male\"; left out, either."
         }
       },
       "type": "object"
@@ -863,6 +967,48 @@
         "name"
       ],
       "type": "object"
+    },
+    "Movement": {
+      "description": "The movement verbs a creature may name (`behaviour.movement`). What\neach means to the game is the row of its name in lur_play's\ncreatures/locomotion.rs `VERBS`, which has one for every verb here.",
+      "enum": [
+        "graze",
+        "hop",
+        "splash",
+        "skulk",
+        "wade",
+        "circle",
+        "flutter",
+        "drift",
+        "still",
+        "flock",
+        "soar",
+        "glide",
+        "flit",
+        "school",
+        "breach",
+        "plod",
+        "bask",
+        "haulout",
+        "undulate",
+        "paddle",
+        "cling",
+        "buzz",
+        "dart",
+        "slither",
+        "climb",
+        "swim",
+        "creep",
+        "scurry",
+        "patter",
+        "dash",
+        "covey",
+        "hum",
+        "canopy",
+        "scamper",
+        "lounge",
+        "burrow"
+      ],
+      "type": "string"
     },
     "Op": {
       "description": "One step of a shape program, in voxel units with y up. Later steps override\nearlier ones; `mat: \"air\"` carves.\n\nAn op is internally tagged, which `parse_known` cannot see inside, so a key\nan op does not have is refused here instead: the entry fails to load,\nnaming the key, rather than drawing without it.\n\nThese doc comments are also the descriptions in\n`library/schema/structure.schema.json`; see `structure_schema_is_current`.",
@@ -1533,6 +1679,31 @@
       "description": "What the voxels are for. In a structure, how they decay with age: `roof`,\n`cloth` and `glass` fail in whole sections; `floor` never decays; every\nother part (`timber`, `frame`, `wall`, `stone`, `metal`, any other name,\nor none) crumbles from the top of each column at its material's own rate\nin a `ruin_climate` world (its substance's `weathering`,\n`library/substances/`: timber 1, brick under half, granite an eighth),\nat timber's elsewhere (`gen::crumbled`), slowed by the entry's\n`weathering`; on a `massive`\nentry `stone` loses its facing in patches instead. `stone` and `wall`\ngrow moss.\nIn a creature, the body part the voxels move with (`head`, `tail`, ...).",
       "type": "string"
     },
+    "Period": {
+      "description": "The part of the day an animal keeps, as a creature entry names it\n(`behaviour.active`).",
+      "oneOf": [
+        {
+          "const": "diurnal",
+          "description": "Out in daylight. The default, and most of the library.",
+          "type": "string"
+        },
+        {
+          "const": "nocturnal",
+          "description": "Out after dark: owls, bats, fireflies, the corpse candle.",
+          "type": "string"
+        },
+        {
+          "const": "crepuscular",
+          "description": "Out at dawn and dusk, and half out in between: deer, rabbits, foxes.",
+          "type": "string"
+        },
+        {
+          "const": "any",
+          "description": "Keeps no hours at all (cathemeral): fish, whales, the fae. An\nentry may write it either way, as it always could.",
+          "type": "string"
+        }
+      ]
+    },
     "Plan": {
       "description": "Body plans: posture tables and default activities. A rig that names\nnone moves as a quadruped.",
       "oneOf": [
@@ -1643,6 +1814,24 @@
       ],
       "type": "string"
     },
+    "Season": {
+      "description": "A part of the year.",
+      "oneOf": [
+        {
+          "enum": [
+            "spring",
+            "autumn",
+            "winter"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "summer",
+          "description": "The long green afternoon the game was tuned in, and the baseline every\nother season is stated against.",
+          "type": "string"
+        }
+      ]
+    },
     "SettleDef": {
       "additionalProperties": false,
       "description": "Where and how a `flutter` creature comes down to rest (`Behaviour::settle`).",
@@ -1666,9 +1855,9 @@
             "flower",
             "leaf"
           ],
-          "description": "What it lands on, any of `SETTLE_ON`: \"flower\" (a plant that affords\n`nectar` or has a `flower` material, or meadow wildflowers), \"leaf\"\n(the top of a shrub or tree), \"ground\" (bare or grassy ground) and\n\"puddle\" (wet sand or mud at the water's edge).",
+          "description": "What it lands on, any of `SettleOn`: \"flower\" (a plant that affords\n`nectar` or has a `flower` material, or meadow wildflowers), \"leaf\"\n(the top of a shrub or tree), \"ground\" (bare or grassy ground) and\n\"puddle\" (wet sand or mud at the water's edge).",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/SettleOn"
           },
           "type": "array"
         },
@@ -1704,6 +1893,38 @@
         }
       },
       "type": "object"
+    },
+    "SettleOn": {
+      "description": "What a settling creature can land on (`SettleDef::on`).",
+      "enum": [
+        "flower",
+        "leaf",
+        "ground",
+        "puddle"
+      ],
+      "type": "string"
+    },
+    "Sex": {
+      "enum": [
+        "female",
+        "male"
+      ],
+      "type": "string"
+    },
+    "SwimHabit": {
+      "description": "How a school of swimmers lives (`behaviour.habit`; lur_play's\ncreatures/swim.rs). See `Behaviour::habit` for what each is.",
+      "enum": [
+        "open",
+        "cloud",
+        "hover",
+        "patrol",
+        "rest",
+        "bait",
+        "pulse",
+        "burrow",
+        "cruise"
+      ],
+      "type": "string"
     },
     "Vary": {
       "description": "Spreads, each a fraction either side of the species' own value.",

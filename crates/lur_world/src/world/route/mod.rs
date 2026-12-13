@@ -12,9 +12,11 @@ pub mod cost;
 pub mod kit;
 pub mod plan;
 pub mod ribbon;
+pub mod stair;
 
+use crate::world::fields::Water;
 use crate::world::material::Mat;
-use crate::world::chronicle::geom::{grade_strip, smoothed_ground, Strip};
+use crate::world::chronicle::geom::{grade_strip, seg_foot_e6, smoothed_ground, Strip};
 use crate::world::chronicle::EventCtx;
 use crate::world::fields::Fields;
 use glam::{Vec2, Vec3};
@@ -24,12 +26,11 @@ use ribbon::{Pier, Ribbons, Seg};
 /// Ground more than this far under the grade line is a gap the route spans.
 const GAP: f32 = 3.0;
 
-/// A stair kit's line climbing at least this steep (rise over run) is drawn
-/// as stairs; gentler stretches stay a smooth graded path.
-pub const STAIR_FROM: f32 = 0.3;
-/// The steepest a stair climbs, rise over run: 45 degrees. Ground steeper
-/// than this is cut into, never flown over.
-pub const STAIR_PITCH: f32 = 1.0;
+/// A stair's end within this many metres of a road, a street, a deck or
+/// another path takes its height from it (`end_height`).
+const STAIR_JOIN: f32 = 6.0;
+/// ...when its height is within this many metres of the stair's own there.
+const STAIR_JOIN_RISE: f32 = 1.5;
 
 /// A deck standing this far over the ground leaves it to grow: a canopy
 /// walk 20 m up should not strip the ferns off the forest floor under it.
@@ -64,6 +65,29 @@ pub fn kit_index(cx: &mut EventCtx, name: &str) -> Option<usize> {
     r.kits.push(k);
     let ix = r.kits.len() - 1;
     cx.state.get::<Kits>().0.push((name.to_string(), ix));
+    Some(ix)
+}
+
+/// A stair kit for a town's stepped lane, made on the spot and kept by its
+/// name: `width` m of treads of `tread` (solid under them too), risers of
+/// `riser`, and the lane's `surface` where it is not stepped.
+pub fn steps_kit(cx: &mut EventCtx, width: f32, surface: &str, tread: &str, riser: f32) -> Option<usize> {
+    let name = format!("town steps {surface}/{tread} {width:.2}");
+    if let Some(&(_, k)) = cx.state.get::<Kits>().0.iter().find(|(n, _)| *n == name) {
+        return Some(k);
+    }
+    let def: kit::KitDef = serde_json::from_value(serde_json::json!({
+        "name": name, "ground": "grade", "width": width, "mat": surface, "margin": 0.0,
+        "deck": {"thick": 0.5, "mat": tread}, "steps": riser
+    }))
+    .ok()?;
+    let mut warnings = Vec::new();
+    let k = Kit::build(&def, cx.lib, &mut |w| warnings.push(w));
+    cx.warnings.extend(warnings);
+    let r = cx.state.get::<Ribbons>();
+    r.kits.push(k);
+    let ix = r.kits.len() - 1;
+    cx.state.get::<Kits>().0.push((name, ix));
     Some(ix)
 }
 
@@ -227,14 +251,16 @@ fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heigh
         (line, heights)
     };
     let at = heights.is_some();
-    // A graded kit with risers is a stair: its line hugs the ground and is
-    // cut into it where it must, and never leaves it.
-    let stair = kit.ground == Ground::Grade && kit.steps > 0.0 && !at;
+    // A graded kit with risers is a stair: its line hugs the ground (or
+    // the heights given) and is laid out in flights and landings where it
+    // climbs steeply enough.
+    if kit.ground == Ground::Grade && kit.steps > 0.0 {
+        return lay_stair(cx, line, kit_ix, &kit, heights);
+    }
     let length: f32 = line.windows(2).map(|w| w[0].distance(w[1])).sum();
     // The height the surface runs at, point by point.
     let base: Vec<f32> = match (heights, kit.ground) {
         (Some(h), _) => h,
-        _ if stair => stair_profile(&cx.f, line, kit.half),
         _ => match kit.ground {
             Ground::Grade => smoothed_ground(&cx.f, line, smooth, false),
             Ground::Deck => {
@@ -247,7 +273,6 @@ fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heigh
     // Where the land falls away from the line: those stretches fly.
     let airborne: Vec<bool> = match kit.ground {
         Ground::Bore | Ground::None | Ground::Follow if at => vec![false; line.len()],
-        _ if stair => vec![false; line.len()],
         Ground::Grade => line.iter().enumerate().map(|(k, p)| cx.f.height(p.x, p.y) < base[k] - GAP).collect(),
         Ground::Deck => line.iter().enumerate().map(|(k, p)| cx.f.height(p.x, p.y) < base[k] - 0.5).collect(),
         _ => vec![false; line.len()],
@@ -259,7 +284,7 @@ fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heigh
     let skip: Vec<bool> = if kit.ground == Ground::Follow {
         let sea = cx.f.sea;
         let heads = cx.state.get::<BridgeHeads>().0.clone();
-        line.iter().map(|p| cx.f.height(p.x, p.y) < sea + 0.3 || cx.f.water[cx.f.idx(p.x, p.y)] == 1 || heads.iter().any(|h| h.covers(*p))).collect()
+        line.iter().map(|p| cx.f.height(p.x, p.y) < sea + 0.3 || cx.f.open_water(cx.f.idx(p.x, p.y)) || heads.iter().any(|h| h.covers(*p))).collect()
     } else {
         vec![false; line.len()]
     };
@@ -271,9 +296,7 @@ fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heigh
             mat: kit.mat,
             shoulder: kit.shoulder,
             margin: kit.margin,
-            // Stair treads are voxels (`ribbon::draw`); the land under them
-            // is graded smooth.
-            steps: if stair { 0.0 } else { kit.steps },
+            steps: kit.steps,
         };
         spans = grade_strip(cx, line, &base, &off, &[], &strip);
     } else if kit.ground == Ground::Deck || kit.ground == Ground::Follow {
@@ -290,9 +313,12 @@ fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heigh
     }
     // Sag an airborne run toward its middle, so a rope bridge hangs.
     let base = sagged(&base, &airborne, kit.sag);
-    let flight = if stair { flights(line, &base) } else { vec![false; line.len()] };
-    let segs = emit(cx, line, &base, &airborne, &skip, kit_ix, &kit, &flight);
+    let segs = emit(cx, line, &base, &airborne, &skip, kit_ix, &kit, false, 0.0);
+    let pier_from = cx.state.get::<Ribbons>().piers.len();
     let piers = piers(cx, line, &base, &airborne, &kit);
+    if kit.ground == Ground::Grade {
+        crate::world::crossing::route_spans(cx, line, &base, &airborne, &kit, pier_from);
+    }
     // A deck held at a given height (a wharf, a landing stage) that starts or
     // ends on land meets it: the ground under the deck where it is on land
     // is cut or filled to the deck, a ramp graded off its end, and the
@@ -337,9 +363,10 @@ fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heigh
 }
 
 /// Water for a landing: a river or lake, or ground under the sea (the sea
-/// is not flagged cell by cell).
+/// is not flagged cell by cell). On settled water, the water that stands
+/// there (`Fields::open_water`).
 pub fn wet(f: &Fields, i: usize) -> bool {
-    f.water[i] == 1 || f.h[i] < f.sea
+    f.open_water(i) || f.h[i] < f.sea
 }
 
 /// Grade the ground where a deck lands: at `tip`, the deck's surface `top`
@@ -349,6 +376,25 @@ pub fn wet(f: &Fields, i: usize) -> bool {
 /// and ground already taken are left alone. Returns false, changing nothing, when the ground just off the
 /// tip is all water or more than 5 m off the deck (a cliff, a canyon rim).
 pub fn grade_landing(cx: &mut EventCtx, tip: Vec2, out: Vec2, top: f32, half: f32) -> bool {
+    landing(cx, tip, out, top, half, false).is_some()
+}
+
+/// What `landing` graded, for `face_landing`: the ground there before.
+pub struct Landing {
+    tip: Vec2,
+    out: Vec2,
+    half: f32,
+    ramp: f32,
+    /// The deck's surface, metres.
+    top: f32,
+    /// Each cell it may have moved, and its height before.
+    was: Vec<(usize, f32)>,
+}
+
+/// `grade_landing`, keeping what the ground was. `faced`: beside the deck's
+/// width, fill rises no more than 1 m over the ground (a wall faces the
+/// rest, `face_landing`), so the ramp is no steep wedge of bare ground.
+pub fn landing(cx: &mut EventCtx, tip: Vec2, out: Vec2, top: f32, half: f32, faced: bool) -> Option<Landing> {
     let side = Vec2::new(-out.y, out.x);
     let f = &cx.f;
     let (mut sum, mut n) = (0.0, 0);
@@ -362,14 +408,15 @@ pub fn grade_landing(cx: &mut EventCtx, tip: Vec2, out: Vec2, top: f32, half: f3
         }
     }
     if n == 0 {
-        return false;
+        return None;
     }
     let g = sum / n as f32;
     if (g - top).abs() > 5.0 {
-        return false;
+        return None;
     }
     let ramp = ((g - top).abs() * 5.0).clamp(6.0, 24.0);
     let cause = cx.cause;
+    let mut was = Vec::new();
     crate::world::chronicle::geom::each_near(&mut cx.f, tip + out * (ramp * 0.5), ramp + half + 4.0, |f, i, _, p| {
         // Water, and ground something already stands on (a quay's houses).
         if wet(f, i) || f.occupied[i] {
@@ -385,43 +432,191 @@ pub fn grade_landing(cx: &mut EventCtx, tip: Vec2, out: Vec2, top: f32, half: f3
             return;
         }
         let orig = f.h[i];
-        let target = if s <= 0.0 { top } else { top + (orig - top) * crate::world::noise::smoothstep(0.0, ramp, s) };
-        f.h[i] = orig + (target - orig) * w;
+        was.push((i, orig));
+        let mut target = if s <= 0.0 { top } else { top + (orig - top) * crate::world::noise::smoothstep(0.0, ramp, s) };
+        if faced && c > half + 0.5 {
+            target = target.min(orig + 1.0);
+        }
+        f.h[i] = (orig + (target - orig) * w).max(f.bank_floor(i));
         f.cliff[i] *= 1.0 - w;
         if w > 0.5 {
             f.occupied[i] = true;
             f.cause[i] = cause;
         }
     });
-    true
+    Some(Landing { tip, out, half, ramp, top, was })
+}
+
+/// Finish a faced landing once the road has joined it: its ground surfaced
+/// with `top` (the road's), and wherever it stands more than 0.3 m over the
+/// ground it was, a fill as wide as the deck, walled with `face` down to the
+/// ground beside it. Ground beside the deck that the join raised more than
+/// 1 m goes back to 1 m over what it was, so the wall shows. Under the
+/// deck's end, back toward the water as far as `under` m or the water's
+/// edge, an abutment of `face` a metre wider than the deck each side stands
+/// from the ground to just under the deck, where the bank falls away below
+/// it.
+pub fn face_landing(cx: &mut EventCtx, l: &Landing, top: Mat, face: Mat, under: f32) {
+    let side = Vec2::new(-l.out.y, l.out.x);
+    let core = l.half + 0.5;
+    let mut was_at: std::collections::HashMap<usize, f32> = std::collections::HashMap::new();
+    for &(i, h0) in &l.was {
+        was_at.insert(i, h0);
+        let v = cx.f.centre(i) - l.tip;
+        let (s, c) = (v.dot(l.out), v.dot(side).abs());
+        if c > core + 0.1 {
+            if cx.f.h[i] > h0 + 1.0 {
+                cx.f.h[i] = h0 + 1.0;
+            }
+        } else if s >= 0.0 && !wet(&cx.f, i) {
+            cx.f.surface[i] = top;
+        }
+    }
+    // The fill along the centre line, a station a metre, from just under
+    // the deck's end (the bridge itself stands on the rest).
+    let n = (l.ramp + 0.25).ceil() as usize;
+    let mut run: Vec<Vec3> = Vec::new();
+    let mut decks = Vec::new();
+    for j in 0..=n {
+        let s = -0.25 + (l.ramp + 0.25) * j as f32 / n as f32;
+        let p = l.tip + l.out * s;
+        let i = cx.f.idx(p.x, p.y);
+        let y = cx.f.height(p.x, p.y);
+        let filled = was_at.get(&i).is_some_and(|&h0| y > h0 + 0.3);
+        if filled {
+            run.push(Vec3::new(p.x, y, p.y));
+        }
+        if !filled || j == n {
+            let xz = |v: Vec3| Vec2::new(v.x, v.z);
+            let m = run.len();
+            let clip = if m >= 2 {
+                [Some((xz(run[0]), (xz(run[1]) - xz(run[0])).normalize_or_zero())), Some((xz(run[m - 1]), (xz(run[m - 2]) - xz(run[m - 1])).normalize_or_zero()))]
+            } else {
+                [None; 2]
+            };
+            for (k, w) in run.windows(2).enumerate() {
+                decks.push(crate::world::city::Deck {
+                    square: [k == 0, k + 2 == run.len()],
+                    clip,
+                    fill: true,
+                    rail: false,
+                    top,
+                    body: face,
+                    ..crate::world::city::Deck::plain(w[0], w[1], core)
+                });
+            }
+            run.clear();
+        }
+    }
+    // The abutment: stations back under the deck while the bank is dry and
+    // was more than half a metre under it.
+    let xz = |v: Vec3| Vec2::new(v.x, v.z);
+    let mut back: Vec<Vec3> = Vec::new();
+    let mut s = -0.25;
+    while s >= -under {
+        let p = l.tip + l.out * s;
+        let i = cx.f.idx(p.x, p.y);
+        let g = was_at.get(&i).copied().unwrap_or(cx.f.h[i]);
+        if wet(&cx.f, i) {
+            break;
+        }
+        if g > l.top - 0.5 {
+            if !back.is_empty() {
+                break;
+            }
+            s -= 0.5;
+            continue;
+        }
+        back.push(Vec3::new(p.x, l.top - 0.25, p.y));
+        s -= 0.5;
+    }
+    if back.len() >= 2 {
+        let m = back.len();
+        let clip = [Some((xz(back[0]), (xz(back[1]) - xz(back[0])).normalize_or_zero())), Some((xz(back[m - 1]), (xz(back[m - 2]) - xz(back[m - 1])).normalize_or_zero()))];
+        for (k, w) in back.windows(2).enumerate() {
+            decks.push(crate::world::city::Deck {
+                square: [k == 0, k + 2 == m],
+                clip,
+                fill: true,
+                rail: false,
+                top: face,
+                body: face,
+                ..crate::world::city::Deck::plain(w[0], w[1], core + 1.0)
+            });
+        }
+    }
+    cx.state.get::<crate::world::city::City>().decks.extend(decks);
+}
+
+/// How far a join runs straight off a bridge's end along its axis before it
+/// turns toward the road it joins, metres.
+pub const JOIN_LEAD: f32 = 6.0;
+
+/// The line of a join from point `q` on a road running along `road` to a
+/// bridge's `tip`, left toward `out`, a point about every metre: straight
+/// along the bridge's axis for its last `JOIN_LEAD` m, and before that a
+/// smooth curve that leaves the road square to it and comes into the
+/// straight without a kink. A road that passes within the lead of the tip
+/// is met by a straight line.
+pub fn join_line(q: Vec2, road: Vec2, tip: Vec2, out: Vec2) -> Vec<Vec2> {
+    let straight = |a: Vec2, b: Vec2| -> Vec<Vec2> {
+        let n = a.distance(b).ceil().max(1.0) as usize;
+        (0..=n).map(|j| a.lerp(b, j as f32 / n as f32)).collect()
+    };
+    let lead = tip + out * JOIN_LEAD;
+    if (q - tip).dot(out) < JOIN_LEAD + 1.0 || road.length_squared() < 1e-6 {
+        return straight(q, tip);
+    }
+    // Off the road along its normal, on the side the bridge is.
+    let mut n = Vec2::new(-road.y, road.x).normalize_or_zero();
+    if (lead - q).dot(n) < 0.0 {
+        n = -n;
+    }
+    let k = q.distance(lead) * 0.4;
+    let (c1, c2) = (q + n * k, lead + out * k);
+    let steps = (q.distance(lead) * 1.2).ceil().max(2.0) as usize;
+    let mut line: Vec<Vec2> = (0..steps)
+        .map(|j| {
+            let t = j as f32 / steps as f32;
+            let s = 1.0 - t;
+            q * (s * s * s) + c1 * (3.0 * s * s * t) + c2 * (3.0 * s * t * t) + lead * (t * t * t)
+        })
+        .collect();
+    line.extend(straight(lead, tip));
+    line
 }
 
 /// Carry the nearest road on the landing's own side (within 45 m, not back
 /// across the water) on to a deck's `tip`, whose surface is `top` m and
 /// which is left toward `out`: a graded route road (`network`, `route`,
-/// `ribbon`) or a town street. The join runs from the road's nearest point,
-/// easing from the road's height to the deck's and holding the deck's over
-/// its last few metres. A route road gets a line of its own kit, and an
-/// apron where a road passing by meets it; a town street gets a street
-/// piece of its own surface on ground graded to the same heights. Returns
-/// the join's length.
-pub fn join_road(cx: &mut EventCtx, tip: Vec2, out: Vec2, top: f32) -> Option<f32> {
+/// `ribbon`) or a town street. The join leaves the deck straight along its
+/// axis and curves to meet the road square to it (`join_line`), or where
+/// that would cross water or a house runs straight from the road's nearest
+/// point; it eases from the road's height to the deck's, holding the deck's
+/// over its last few metres. A route road gets a line of its own kit, and
+/// an apron where a road passing by meets it; a town street gets street
+/// pieces of its own surface on ground graded to the same heights. Returns
+/// the join's length and its surface.
+pub fn join_road(cx: &mut EventCtx, tip: Vec2, out: Vec2, top: f32) -> Option<(f32, Mat)> {
     enum From {
         Kit(usize),
         Street(f32, Mat),
     }
     let from = tip + out;
-    let mut cands: Vec<(f32, Vec2, f32, From)> = Vec::new();
-    let consider = |q: Vec2, y: f32, src: From, cands: &mut Vec<(f32, Vec2, f32, From)>| {
+    let lead = tip + out * JOIN_LEAD;
+    // Each road: how far, the nearest point to the tip, the point the
+    // curve leaves from, its height and its direction there.
+    let mut cands: Vec<(f32, Vec2, Vec2, f32, Vec2, From)> = Vec::new();
+    let consider = |q: Vec2, ql: Vec2, y: f32, dir: Vec2, src: From, cands: &mut Vec<(f32, Vec2, Vec2, f32, Vec2, From)>| {
         let d = q.distance(tip);
         if d <= 45.0 && (q - tip).dot(out) >= -1.0 {
-            cands.push((d, q, y, src));
+            cands.push((d, q, ql, y, dir, src));
         }
     };
     let nearest = |a: Vec2, b: Vec2| {
-        let ab = b - a;
-        let u = ((from - a).dot(ab) / ab.length_squared().max(1e-6)).clamp(0.0, 1.0);
-        (a + ab * u, u)
+        let (_, q, u) = seg_foot_e6(a, b, from);
+        let (_, ql, _) = seg_foot_e6(a, b, lead);
+        (q, ql, u)
     };
     {
         let r = cx.state.get::<Ribbons>();
@@ -430,8 +625,9 @@ pub fn join_road(cx: &mut EventCtx, tip: Vec2, out: Vec2, top: f32) -> Option<f3
             if seg.decked || kit.ground != Ground::Grade || kit.half < 0.8 {
                 continue;
             }
-            let (q, u) = nearest(Vec2::new(seg.a.x, seg.a.z), Vec2::new(seg.b.x, seg.b.z));
-            consider(q, seg.a.y + (seg.b.y - seg.a.y) * u, From::Kit(seg.kit as usize), &mut cands);
+            let (a, b) = (Vec2::new(seg.a.x, seg.a.z), Vec2::new(seg.b.x, seg.b.z));
+            let (q, ql, u) = nearest(a, b);
+            consider(q, ql, seg.a.y + (seg.b.y - seg.a.y) * u, b - a, From::Kit(seg.kit as usize), &mut cands);
         }
     }
     let city = cx.state.get::<crate::world::city::City>();
@@ -440,12 +636,13 @@ pub fn join_road(cx: &mut EventCtx, tip: Vec2, out: Vec2, top: f32) -> Option<f3
     // until the chronicle has run).
     let houses: Vec<(Vec2, Vec2)> = city.buildings.iter().filter(|b| b.lo.distance(tip) < 120.0).map(|b| (b.lo, b.hi)).collect();
     for (a, b, half, mat) in streets {
-        let (q, _) = nearest(a, b);
-        consider(q, cx.f.height(q.x, q.y), From::Street(half, mat), &mut cands);
+        let (q, ql, _) = nearest(a, b);
+        consider(q, ql, cx.f.height(q.x, q.y), b - a, From::Street(half, mat), &mut cands);
     }
     cands.sort_by(|a, b| a.0.total_cmp(&b.0));
     // The nearest whose join stays off the water (a road on the other side)
-    // and out of the houses.
+    // and out of the houses: curved in along the axis if it can be, else
+    // straight from the nearest point.
     let f = &cx.f;
     let line_to = |q: Vec2, d: f32| -> Vec<Vec2> {
         let n = d.ceil().max(1.0) as usize;
@@ -454,20 +651,35 @@ pub fn join_road(cx: &mut EventCtx, tip: Vec2, out: Vec2, top: f32) -> Option<f3
     let clear = |line: &[Vec2]| {
         line[..line.len().saturating_sub(2)].iter().all(|p| !wet(f, f.idx(p.x, p.y)) && !houses.iter().any(|(lo, hi)| p.x > lo.x - 0.5 && p.x < hi.x + 0.5 && p.y > lo.y - 0.5 && p.y < hi.y + 0.5))
     };
-    let (d, q, y, src) = cands.into_iter().find(|(d, q, _, _)| clear(&line_to(*q, *d)))?;
-    if d < 1.5 {
+    let (q, line, y, src) = cands.into_iter().find_map(|(d, q, ql, y, dir, src)| {
+        if d < 1.5 {
+            return Some((q, Vec::new(), y, src));
+        }
+        let curved = join_line(ql, dir, tip, out);
+        if ql.distance(tip) <= 45.0 && clear(&curved) {
+            return Some((ql, curved, y, src));
+        }
+        let line = line_to(q, d);
+        clear(&line).then_some((q, line, y, src))
+    })?;
+    if line.len() < 2 {
         return None;
     }
-    let line = line_to(q, d);
+    let along: Vec<f32> = line.iter().scan((0.0f32, line[0]), |(s, prev), p| {
+        *s += prev.distance(*p);
+        *prev = *p;
+        Some(*s)
+    }).collect();
+    let d = along[along.len() - 1];
     let flat = (d * 0.3).min(3.0);
-    let heights: Vec<f32> = line
+    let heights: Vec<f32> = along
         .iter()
-        .map(|p| {
-            let u = (p.distance(q) / (d - flat).max(0.5)).min(1.0);
+        .map(|&s| {
+            let u = (s / (d - flat).max(0.5)).min(1.0);
             y + (top - y) * crate::world::noise::smoothstep(0.0, 1.0, u)
         })
         .collect();
-    match src {
+    let surface = match src {
         From::Kit(kit) => {
             let r = cx.state.get::<Ribbons>();
             let (half, mat) = (r.kits[kit].half, r.kits[kit].mat);
@@ -477,6 +689,7 @@ pub fn join_road(cx: &mut EventCtx, tip: Vec2, out: Vec2, top: f32) -> Option<f3
             if !end {
                 junction(cx, q, half + 1.5, mat);
             }
+            mat
         }
         From::Street(half, mat) => {
             let cause = cx.cause;
@@ -494,19 +707,27 @@ pub fn join_road(cx: &mut EventCtx, tip: Vec2, out: Vec2, top: f32) -> Option<f3
                     }
                 });
             }
-            cx.state.get::<crate::world::city::City>().streets.push(crate::world::city::Street {
-                a: q,
-                b: tip,
-                half,
-                strip: 0.0,
-                walk: 0.0,
-                mat,
-                square_a: false,
-                square_b: true,
-            });
+            let last = line.len() - 2;
+            let city = cx.state.get::<crate::world::city::City>();
+            for (j, w) in line.windows(2).enumerate() {
+                city.streets.push(crate::world::city::Street {
+                    a: w[0],
+                    b: w[1],
+                    half,
+                    strip: 0.0,
+                    walk: 0.0,
+                    half_b: half,
+                    walk_b: 0.0,
+                    mat,
+                    square_a: false,
+                    square_b: j == last,
+                });
+            }
+            mat
         }
-    }
-    Some(d)
+    };
+    cx.state.get::<crate::world::crossing::Crossings>().joined = Some(line);
+    Some((d, surface))
 }
 
 /// Where each bridge placed so far lands: its tip, the way off it, and its
@@ -559,18 +780,16 @@ fn take(f: &mut Fields, line: &[Vec2], low: &[bool], r: f32) {
     }
 }
 
-/// The height a stair runs at along `line`, `half` m each side of it. It
-/// follows the ground, lightly smoothed so the flights run even, but never
-/// stands more than half a metre over the ground at its middle, nor a
-/// quarter over the lower of its two edges: across a steep hillside the
-/// whole tread is cut in and the uphill side stands as a wall. Where the
-/// ground climbs steeper than `STAIR_PITCH` the line is cut deeper rather
-/// than steeper, from both ends, so it never flies and never turns to a
-/// ladder. Landings come from the line itself: a switchback's corner is level.
-pub fn stair_profile(f: &Fields, line: &[Vec2], half: f32) -> Vec<f32> {
+/// The height a stair kit's line wants along `line`, `half` m each side of
+/// it: the ground lightly smoothed so the flights run even, but never more
+/// than half a metre over the ground at its middle, nor a quarter over the
+/// lower of its two edges, so across a steep hillside the whole tread is
+/// cut in and the uphill side stands as a wall. `stair::lay_out` makes
+/// flights and landings of it.
+pub fn stair_ground(f: &Fields, line: &[Vec2], half: f32) -> Vec<f32> {
     let n = line.len();
     let smooth = crate::world::chronicle::geom::smoothed_ground(f, line, 6.0, false);
-    let mut h: Vec<f32> = (0..n)
+    (0..n)
         .map(|k| {
             let p = line[k];
             let dir = (line[(k + 1).min(n - 1)] - line[k.saturating_sub(1)]).normalize_or_zero();
@@ -578,51 +797,174 @@ pub fn stair_profile(f: &Fields, line: &[Vec2], half: f32) -> Vec<f32> {
             let edge = f.height(p.x + left.x, p.y + left.y).min(f.height(p.x - left.x, p.y - left.y));
             smooth[k].min(f.height(p.x, p.y) + 0.5).min(edge + 0.25)
         })
-        .collect();
-    for k in 1..n {
-        let d = line[k - 1].distance(line[k]);
-        h[k] = h[k].min(h[k - 1] + STAIR_PITCH * d);
-    }
-    for k in (0..n.saturating_sub(1)).rev() {
-        let d = line[k + 1].distance(line[k]);
-        h[k] = h[k].min(h[k + 1] + STAIR_PITCH * d);
-    }
-    h
+        .collect()
 }
 
-/// Which points of a stair's line are on a flight: where it climbs at least
-/// `STAIR_FROM` over the 2 m each side. A flight or a gentle stretch shorter
-/// than 3 m joins what is round it, so a path does not flicker between a
-/// few treads and a ramp.
-fn flights(line: &[Vec2], base: &[f32]) -> Vec<bool> {
+/// The surface height of the nearest thing laid before within `STAIR_JOIN`
+/// m of `p`, measured from its edge: a road or path (a ribbon on the ground
+/// or a deck), a town street or a deck. What a stair's end meets.
+fn end_height(cx: &mut EventCtx, p: Vec2) -> Option<f32> {
+    let mut best: Option<(f32, f32)> = None;
+    let mut take = |d: f32, y: f32| {
+        if d <= STAIR_JOIN && best.is_none_or(|b| d < b.0) {
+            best = Some((d, y));
+        }
+    };
+    {
+        let r = cx.state.get::<Ribbons>();
+        for seg in &r.segs {
+            let kit = &r.kits[seg.kit as usize];
+            if !matches!(kit.ground, Ground::Grade | Ground::Deck) || kit.half <= 0.0 {
+                continue;
+            }
+            let (a, b) = (Vec2::new(seg.a.x, seg.a.z), Vec2::new(seg.b.x, seg.b.z));
+            let (d, _, t) = seg_foot_e6(a, b, p);
+            let len = a.distance(b);
+            let y = if seg.stair { stair::tread_height(seg.a.y, seg.b.y, len, kit.steps, t * len) } else { seg.a.y + (seg.b.y - seg.a.y) * t };
+            take((d - kit.half).max(0.0), y);
+        }
+    }
+    let city = cx.state.get::<crate::world::city::City>();
+    let streets: Vec<(f32, Vec2)> = city.streets.iter().map(|s| {
+        let (d, q, _) = seg_foot_e6(s.a, s.b, p);
+        ((d - s.half.max(s.half_b)).max(0.0), q)
+    }).collect();
+    let decks: Vec<(f32, f32)> = city.decks.iter().map(|dk| {
+        let (a, b) = (Vec2::new(dk.a.x, dk.a.z), Vec2::new(dk.b.x, dk.b.z));
+        let (d, _, t) = seg_foot_e6(a, b, p);
+        ((d - dk.half_w).max(0.0), dk.a.y + (dk.b.y - dk.a.y) * t)
+    }).collect();
+    for (d, q) in streets {
+        take(d, cx.f.height(q.x, q.y));
+    }
+    for (d, y) in decks {
+        take(d, y);
+    }
+    best.map(|b| b.1)
+}
+
+/// Lay a line of a stair kit: its heights (the ground's, or those given),
+/// each end held to what it meets, laid out in ramps, flights and landings
+/// (`stair::lay_out`); the ground graded to the walking line under it; and
+/// a warning where a tread stands deeper under the ground it was laid on, or
+/// higher over it, than the limits allow.
+fn lay_stair(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, kit: &Kit, given: Option<Vec<f32>>) -> Laid {
     let n = line.len();
     let mut along = vec![0.0f32; n];
     for k in 1..n {
         along[k] = along[k - 1] + line[k - 1].distance(line[k]);
     }
-    let mut out: Vec<bool> = (0..n)
-        .map(|k| {
-            let i = along.partition_point(|&s| s < along[k] - 2.0).min(k);
-            let j = (along.partition_point(|&s| s <= along[k] + 2.0)).saturating_sub(1).max(k);
-            j > i && (base[j] - base[i]).abs() >= STAIR_FROM * (along[j] - along[i])
-        })
-        .collect();
-    // Short runs first take the side of whichever stretch is longer.
-    for _ in 0..2 {
-        let mut k = 0;
-        while k < n {
-            let a = k;
-            while k < n && out[k] == out[a] {
-                k += 1;
+    let length = along[n - 1];
+    let held = given.is_none();
+    let mut target = given.unwrap_or_else(|| stair_ground(&cx.f, line, kit.half));
+    // Each end meets the road, street, deck or path it joins at that
+    // thing's own height, eased in over the last few metres.
+    if held {
+        for e in 0..2 {
+            let end = if e == 0 { 0 } else { n - 1 };
+            let Some(y) = end_height(cx, line[end]) else { continue };
+            let dh = y - target[end];
+            // A deck overhead or a road down a bank is not what it meets.
+            if dh.abs() > STAIR_JOIN_RISE {
+                continue;
             }
-            if along[k - 1] - along[a] < 3.0 && (a > 0 || k < n) {
-                for v in &mut out[a..k] {
-                    *v = !*v;
+            for k in 0..n {
+                let d = if e == 0 { along[k] } else { length - along[k] };
+                if d < STAIR_JOIN {
+                    target[k] += dh * (1.0 - d / STAIR_JOIN);
                 }
             }
         }
     }
-    out
+    let rule = stair::Rule::route(kit.steps, kit.going);
+    let pieces = stair::lay_out(line, &target, &rule);
+    if !kit.cuts_deep() {
+        let f = &cx.f;
+        // Judged against the ground, but not within 2 m of where the line's
+        // own grading already leaves it by more than a metre (a gully it
+        // bridges, a bank it cuts), nor within 6 m of where it climbs
+        // steeper than 1 in 1, which no stair can: the route chose that,
+        // not the stair, and the stair needs room to climb out.
+        let sheer = |i: usize| i + 1 < line.len() && (target[i + 1] - target[i]).abs() > line[i].distance(line[i + 1]).max(0.5);
+        let judge = |q: Vec2| {
+            let off = (0..line.len()).any(|i| {
+                let d2 = line[i].distance_squared(q);
+                (d2 <= 4.0 && (f.height(line[i].x, line[i].y) - target[i]).abs() > 1.0) || (d2 <= 36.0 && sheer(i))
+            });
+            if off {
+                f32::NAN
+            } else {
+                f.height(q.x, q.y)
+            }
+        };
+        let (cut, cut_at, fill, fill_at) = stair::worst(&pieces, kit.steps, judge);
+        let when = (cx.cause, cx.year);
+        if cut > stair::CUT_LIMIT + 0.05 {
+            cx.warnings.push(format!(
+                "route {} (event {}, year {}): stairs at {:.0},{:.0} stand {:.1} m under the ground, past the {} m limit",
+                kit.name, when.0, when.1, cut_at.x, cut_at.y, cut, stair::CUT_LIMIT
+            ));
+        }
+        if fill > stair::FILL_LIMIT + 0.05 {
+            cx.warnings.push(format!(
+                "route {} (event {}, year {}): stairs at {:.0},{:.0} stand {:.1} m over the ground, past the {} m limit",
+                kit.name, when.0, when.1, fill_at.x, fill_at.y, fill, stair::FILL_LIMIT
+            ));
+        }
+    }
+    let (pts, hs) = stair::walking_line(&pieces, 0.5);
+    let strip = Strip { width: kit.half * 2.0, mat: kit.mat, shoulder: kit.shoulder, margin: kit.margin, steps: 0.0 };
+    let off = vec![0.0; pts.len()];
+    let spans = grade_strip(cx, &pts, &hs, &off, &[], &strip);
+    let segs = emit_pieces(cx, &pieces, kit_ix, kit, true);
+    if kit.half > 0.8 {
+        cx.state.get::<RoadLines>().0.push((line.to_vec(), kit.half));
+    }
+    Laid { length, segs, spans, piers: 0 }
+}
+
+/// Emit a laid-out line as ribbon segments: each flight one stair segment,
+/// each run of landings level stair segments, and each run of ramps (when
+/// `ramps`; a town lane draws its own) a graded line.
+pub fn emit_pieces(cx: &mut EventCtx, pieces: &[stair::Piece], kit_ix: usize, kit: &Kit, ramps: bool) -> usize {
+    use stair::Kind;
+    let class = |p: &stair::Piece| match p.kind {
+        Kind::Ramp => 0,
+        Kind::Landing => 1,
+        Kind::Flight(_) => 2,
+    };
+    let (mut segs, mut s0, mut k) = (0, 0.0f32, 0);
+    while k < pieces.len() {
+        let mut j = k + 1;
+        if class(&pieces[k]) != 2 {
+            while j < pieces.len() && class(&pieces[j]) == class(&pieces[k]) {
+                j += 1;
+            }
+        }
+        let run = &pieces[k..j];
+        let len: f32 = run.iter().map(|p| p.a.distance(p.b)).sum();
+        match run[0].kind {
+            Kind::Flight(_) => {
+                let p = &run[0];
+                cx.state.get::<Ribbons>().segs.push(Seg { a: Vec3::new(p.a.x, p.ya, p.a.y), b: Vec3::new(p.b.x, p.yb, p.b.y), kit: kit_ix as u16, s0, decked: false, stair: true });
+                segs += 1;
+            }
+            Kind::Ramp if !ramps => {}
+            kind => {
+                let mut pts = vec![run[0].a];
+                let mut hs = vec![run[0].ya];
+                for p in run {
+                    pts.push(p.b);
+                    hs.push(p.yb);
+                }
+                let none = vec![false; pts.len()];
+                segs += emit(cx, &pts, &hs, &none, &none, kit_ix, kit, kind == Kind::Landing, s0);
+            }
+        }
+        s0 += len;
+        k = j;
+    }
+    segs
 }
 
 /// Drop each airborne run toward its middle by up to `sag` m.
@@ -654,11 +996,11 @@ fn sagged(base: &[f32], airborne: &[bool], sag: f32) -> Vec<f32> {
 /// extended while it stays within 0.3 m of the points it covers, in plan and
 /// in height, and does not change between ground and air.
 #[allow(clippy::too_many_arguments)]
-fn emit(cx: &mut EventCtx, line: &[Vec2], base: &[f32], airborne: &[bool], skip: &[bool], kit_ix: usize, kit: &Kit, flight: &[bool]) -> usize {
+fn emit(cx: &mut EventCtx, line: &[Vec2], base: &[f32], airborne: &[bool], skip: &[bool], kit_ix: usize, kit: &Kit, stair: bool, s_start: f32) -> usize {
     let span_ix = kit.span.unwrap_or(kit_ix);
     let decked_kit = |fly: bool| if fly { span_ix } else { kit_ix };
     let mut out: Vec<Seg> = Vec::new();
-    let mut s0 = 0.0f32;
+    let mut s0 = s_start;
     let mut a = 0usize;
     let mut k = 1usize;
     while a + 1 < line.len() {
@@ -672,17 +1014,14 @@ fn emit(cx: &mut EventCtx, line: &[Vec2], base: &[f32], airborne: &[bool], skip:
         // Extend while the straight line from `a` still describes the points.
         while k + 1 < line.len() {
             let n = k + 1;
-            // A stair breaks where a flight gives way to a gentle stretch.
-            if airborne[n] != fly || skip[n] || flight[n] != flight[a] || line[a].distance(line[n]) > 32.0 {
+            if airborne[n] != fly || skip[n] || line[a].distance(line[n]) > 32.0 {
                 break;
             }
             let (pa, pb) = (line[a], line[n]);
             let (ya, yb) = (base[a], base[n]);
-            let ab = pb - pa;
-            let l2 = ab.length_squared().max(1e-6);
             let ok = (a..=n).all(|j| {
-                let t = ((line[j] - pa).dot(ab) / l2).clamp(0.0, 1.0);
-                line[j].distance(pa + ab * t) < 0.3 && (base[j] - (ya + (yb - ya) * t)).abs() < 0.3
+                let (d, _, t) = seg_foot_e6(pa, pb, line[j]);
+                d < 0.3 && (base[j] - (ya + (yb - ya) * t)).abs() < 0.3
             });
             if !ok {
                 break;
@@ -698,7 +1037,7 @@ fn emit(cx: &mut EventCtx, line: &[Vec2], base: &[f32], airborne: &[bool], skip:
             // A ground run of a decked kit still needs its slab: only a
             // graded line lets the land be the surface.
             decked: fly || kit.ground != Ground::Grade,
-            stair: flight[a],
+            stair,
         });
         s0 += len;
         a = k;
@@ -748,14 +1087,14 @@ pub fn junction(cx: &mut EventCtx, at: Vec2, r: f32, mat: Mat) {
     let base = cx.f.height(at.x, at.y);
     let cause = cx.cause;
     crate::world::chronicle::geom::each_near(&mut cx.f, at, r + 3.0, |f: &mut Fields, i, d, _| {
-        if f.water[i] == 1 {
+        if f.open_water(i) {
             return;
         }
         if d <= r {
             f.h[i] = base;
             f.surface[i] = mat;
             f.occupied[i] = true;
-            f.water[i] = 3;
+            f.water[i] = Water::Path;
             f.cliff[i] = 0.0;
             f.cause[i] = cause;
         } else {
@@ -805,7 +1144,7 @@ pub fn junction_fit(cx: &mut EventCtx, at: Vec2, r: f32, mat: Mat, ends: &[Vec2]
     };
     let cause = cx.cause;
     crate::world::chronicle::geom::each_near(&mut cx.f, at, r + 3.0, |f: &mut Fields, i, d, q| {
-        if f.water[i] == 1 {
+        if f.open_water(i) {
             return;
         }
         let target = base + grad.dot(q - at);
@@ -813,7 +1152,7 @@ pub fn junction_fit(cx: &mut EventCtx, at: Vec2, r: f32, mat: Mat, ends: &[Vec2]
             f.h[i] = target;
             f.surface[i] = mat;
             f.occupied[i] = true;
-            f.water[i] = 3;
+            f.water[i] = Water::Path;
             f.cliff[i] = 0.0;
             f.cause[i] = cause;
         } else {
@@ -822,4 +1161,39 @@ pub fn junction_fit(cx: &mut EventCtx, at: Vec2, r: f32, mat: Mat, ends: &[Vec2]
             f.cliff[i] *= 1.0 - t;
         }
     });
+}
+
+impl crate::world::chronicle::EventState for Kits {}
+
+impl crate::world::chronicle::EventState for BridgeHeads {}
+
+impl crate::world::chronicle::EventState for RoadLines {}
+
+#[cfg(test)]
+mod join_tests {
+    use super::*;
+
+    /// A road running along x, 20 m south of a bridge whose deck ends at
+    /// (5, 30) facing south: the join leaves the deck straight along its
+    /// axis for `JOIN_LEAD` m, then curves, and meets the road square.
+    #[test]
+    fn join_leaves_along_the_axis() {
+        let tip = Vec2::new(5.0, 30.0);
+        let out = Vec2::new(0.0, -1.0);
+        let q = Vec2::new(-4.0, 10.0);
+        let line = join_line(q, Vec2::new(1.0, 0.0), tip, out);
+        assert!(line.first().unwrap().distance(q) < 1e-4 && line.last().unwrap().distance(tip) < 1e-4);
+        // Every point within JOIN_LEAD of the tip lies on the axis.
+        for p in &line {
+            if (*p - tip).dot(out) <= JOIN_LEAD - 0.01 {
+                assert!((p.x - tip.x).abs() < 1e-3, "{p:?} off the axis");
+            }
+        }
+        // The first step off the road is at 60 degrees or more to it.
+        let d = (line[1] - line[0]).normalize();
+        assert!(d.dot(Vec2::new(1.0, 0.0)).abs() <= 0.5, "meets the road at a slant: {d:?}");
+        // Close to the deck it is one straight line.
+        let near = join_line(Vec2::new(5.0, 25.0), Vec2::new(1.0, 0.0), tip, out);
+        assert!(near.iter().all(|p| (p.x - 5.0).abs() < 1e-4));
+    }
 }

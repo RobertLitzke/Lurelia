@@ -14,7 +14,7 @@
 //! view on them if they are far off, while the HUD says who it was, what
 //! they hold and how much health they kept.
 
-use super::Shooter;
+use super::{Arena, Shooter};
 use crate::combat::shot::sees;
 use crate::juice::ArenaMoment;
 use crate::player::Player;
@@ -120,13 +120,16 @@ fn turn(a: Vec3, b: Vec3, k: f32) -> Vec3 {
 
 impl Shooter {
     /// Open the match with its shot, under these words. Not for a bench
-    /// match, which nobody watches.
+    /// match, which nobody watches, nor under rules that have no use for
+    /// one.
     pub fn set_intro(&mut self, title: String, rules: String) {
-        if !self.bench && self.zed.is_none() {
-            self.intro = Some(Intro::new(title, rules));
+        if !self.bench && self.rules.opens_with_shot() {
+            self.arena.intro = Some(Intro::new(title, rules));
         }
     }
+}
 
+impl Arena {
     /// One step of the opening shot. True while it holds the match back.
     pub(super) fn intro_step(&mut self, player: &Player, store: &Store, dt: f32) -> bool {
         let standing = self.me_to_the_field == 0;
@@ -164,7 +167,7 @@ impl Shooter {
     /// crane shot back and up from behind them, as far as the room allows.
     fn intro_start(&self, store: &Store, eye: Vec3, fwd: Vec3) -> Vec3 {
         let mut spots: Vec<Vec3> = Vec::new();
-        for s in &self.rules.spawns {
+        for s in &self.def.spawns {
             let (at, found) = self.floor_at(store, s.at[0], s.at[1], s.ceiling, self.home.0.y);
             if found {
                 spots.push(at);

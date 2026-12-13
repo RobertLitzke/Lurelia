@@ -10,8 +10,9 @@
 use crate::world::material::Mat;
 use super::fields::{Fields, BUCKET, CELL};
 use crate::util::FxHashMap as HashMap;
-use crate::world::chronicle::geom::seg_dist;
+use crate::world::chronicle::geom::{in_ring, seg_dist};
 use crate::world::material::AIR;
+use crate::world::town::junction::{Pad, Surface};
 use glam::{Vec2, Vec3};
 use serde::Deserialize;
 
@@ -39,6 +40,10 @@ pub struct CityFile {
     /// Named stretches of the map: neighbourhoods, parks, streets.
     #[serde(default)]
     pub regions: Vec<RegionDef>,
+    /// Junction pads (towns on plan 2), each surface a material name: read
+    /// before the street strips.
+    #[serde(default)]
+    pub pads: Vec<Pad<String>>,
 }
 
 /// One sign the importer places: the post goes in as a structure and the
@@ -186,6 +191,15 @@ pub struct TownKit {
     /// (`field_shed` and `field_shack` where the kit names none).
     #[serde(default)]
     pub shacks: Vec<String>,
+    /// What may stand in the middle of a court (plan 2 towns): `"tree"`,
+    /// one of `trees` in a small bed, or a library structure's name. Left
+    /// out: a tree, or a well where the kit has no trees.
+    #[serde(default)]
+    pub court: Vec<String>,
+    /// The treads of a stepped lane (plan 2 towns); left out, the lane's
+    /// own surface.
+    #[serde(default)]
+    pub steps: Option<String>,
 }
 
 /// What a town or a farm is made of where its kit names nothing. A world
@@ -362,6 +376,7 @@ impl Kit {
         .chain(self.town.flat_roof.iter())
         .chain(self.town.church.iter())
         .chain(self.town.trees.iter())
+        .chain(self.town.steps.iter())
     }
 }
 
@@ -393,7 +408,7 @@ pub struct BuildingDef {
     pub eave: Option<f32>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 pub struct StreetDef {
     pub pts: Vec<[f32; 2]>,
     pub width: f32,
@@ -404,12 +419,41 @@ pub struct StreetDef {
     /// Planting strip between the kerb and the pavement, each side.
     #[serde(default)]
     pub strip: f32,
+    /// A width that changes along the line: the carriageway's half-width
+    /// and the pavement at each point (empty: `width` and `walk` all along).
+    #[serde(default)]
+    pub halves: Vec<f32>,
+    #[serde(default)]
+    pub walks: Vec<f32>,
+    /// The first (last) point stops square even where it meets another
+    /// street: a side street ending at a junction's pad.
+    #[serde(default)]
+    pub cut: [bool; 2],
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 pub struct DeckDef {
     pub pts: Vec<[f32; 3]>,
     pub width: f32,
+    /// A town bridge, as against a jetty or an imported deck: its rail runs
+    /// unbroken round the joints and stops where it meets another deck.
+    #[serde(default)]
+    pub bridge: bool,
+    /// The first (last) point is a bank end: cut square across the deck,
+    /// the rail turned outward there.
+    #[serde(default)]
+    pub ends: [bool; 2],
+    /// Per segment: on dry ground, so solid down to it (an abutment, or a
+    /// ramp's fill).
+    #[serde(default)]
+    pub fill: Vec<bool>,
+    /// The surface on the filled segments (the street's); the rest take
+    /// the kit's `deck_top`.
+    #[serde(default)]
+    pub top: Option<String>,
+    /// A culvert over a stream: no rail, and `top` all along.
+    #[serde(default)]
+    pub culvert: bool,
 }
 
 #[derive(Deserialize)]
@@ -485,7 +529,79 @@ pub struct Deck {
     pub a: Vec3,
     pub b: Vec3,
     pub half_w: f32,
+    /// One segment of a bridge (`DeckDef::bridge`): the rail is drawn round
+    /// its ends too, except where another deck's surface is.
+    pub joined: bool,
+    /// Cut square across at `a` (`b`), with a short wing of rail turned
+    /// outward from each side there.
+    pub square: [bool; 2],
+    /// The square ends of the bridge it is part of, as a point and the way
+    /// into the deck: nothing of it is drawn past them (the round ends of
+    /// its joints would show past a square end).
+    pub clip: [Option<(Vec2, Vec2)>; 2],
+    /// Solid from the deck down to the ground: on the bank.
+    pub fill: bool,
+    /// Whether it has a rail at all.
+    pub rail: bool,
+    /// Its surface and its body; 0 takes the city's `deck_top` and `deck`.
+    pub top: Mat,
+    pub body: Mat,
 }
+
+impl Deck {
+    /// A plain deck: rails along its sides, round ends, the city's materials.
+    pub fn plain(a: Vec3, b: Vec3, half_w: f32) -> Deck {
+        Deck { a, b, half_w, joined: false, square: [false; 2], clip: [None; 2], fill: false, rail: true, top: 0, body: 0 }
+    }
+
+    /// How far below its surface it may reach: its slab, or down to the
+    /// ground under a fill or a wing (no fill is made deeper than this).
+    fn depth(&self) -> f32 {
+        if self.fill || self.square.iter().any(|&s| s) {
+            7.5
+        } else {
+            1.5
+        }
+    }
+
+    /// How far outside `half_w` anything of it is drawn: the wings.
+    fn reach(&self) -> f32 {
+        if self.square.iter().any(|&s| s) && self.rail {
+            WING + 0.3
+        } else {
+            0.0
+        }
+    }
+
+    /// Is `p` on this deck's surface, at least `inset` m in from its edge
+    /// (square ends cut it off)? Its surface height there if so.
+    fn surface(&self, p: Vec2, inset: f32) -> Option<f32> {
+        let (a, b) = (Vec2::new(self.a.x, self.a.z), Vec2::new(self.b.x, self.b.z));
+        let ab = b - a;
+        let tu = (p - a).dot(ab) / ab.length_squared().max(1e-6);
+        if (tu < 0.0 && self.square[0]) || (tu > 1.0 && self.square[1]) || self.clip.iter().flatten().any(|&(c, n)| (p - c).dot(n) < 0.0) {
+            return None;
+        }
+        let (d, t) = seg_dist(a, b, p);
+        (d <= self.half_w - inset).then(|| self.a.y + (self.b.y - self.a.y) * t)
+    }
+
+    /// The wing at end `e` on side `s` (-1 or 1): from the rail's end out
+    /// and back onto the bank at 45 degrees.
+    fn wing(&self, e: usize, s: f32) -> (Vec2, Vec2) {
+        let (a, b) = (Vec2::new(self.a.x, self.a.z), Vec2::new(self.b.x, self.b.z));
+        let (at, u) = if e == 0 { (a, (b - a).normalize_or_zero()) } else { (b, (a - b).normalize_or_zero()) };
+        let n = Vec2::new(-u.y, u.x) * s;
+        let c = at + n * (self.half_w - 0.15);
+        (c, c + (n - u).normalize_or_zero() * WING)
+    }
+}
+
+/// How far a bridge's rail turns outward at a bank end, metres.
+const WING: f32 = 1.5;
+
+/// How thick a bridge's deck is over the water, metres (other decks are 1).
+pub const BRIDGE_SLAB: f32 = 0.75;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Pier {
@@ -498,9 +614,13 @@ pub struct Pier {
 pub struct Street {
     pub a: Vec2,
     pub b: Vec2,
+    /// Half-width and pavement at `a`; at `b` they are `half_b` and
+    /// `walk_b`, changing evenly between (a taper).
     pub half: f32,
     pub strip: f32,
     pub walk: f32,
+    pub half_b: f32,
+    pub walk_b: f32,
     pub mat: Mat,
     /// The street stops square at `a` (or `b`): an end of its line that
     /// meets no other street, where a round end would wrap the pavement
@@ -527,8 +647,11 @@ pub struct City {
     pub porch_floor: Mat,
     pub ivy: f32,
     pub ivy_mat: Mat,
+    /// Junction pads, read before the streets.
+    pub pads: Vec<Pad<Mat>>,
     grid: HashMap<(i32, i32), Vec<u32>>,
     street_grid: HashMap<(i32, i32), Vec<u32>>,
+    pad_grid: HashMap<(i32, i32), Vec<u32>>,
 }
 
 const KIND_SHIFT: u32 = 30;
@@ -569,10 +692,25 @@ impl City {
             *self = other;
             return;
         }
+        // What came before was laid without a kit (a placed bridge's landing,
+        // a street carried to a bridge): this city's materials stand.
+        if self.buildings.is_empty() && self.deck == AIR && self.pavement == AIR {
+            let keep = std::mem::take(self);
+            let City { buildings, decks, piers, streets, trees, pads, .. } = keep;
+            *self = other;
+            self.buildings.splice(0..0, buildings);
+            self.decks.splice(0..0, decks);
+            self.piers.splice(0..0, piers);
+            self.streets.splice(0..0, streets);
+            self.trees.splice(0..0, trees);
+            self.pads.splice(0..0, pads);
+            return;
+        }
         self.buildings.extend(other.buildings);
         self.decks.extend(other.decks);
         self.piers.extend(other.piers);
         self.streets.extend(other.streets);
+        self.pads.extend(other.pads);
         self.trees.extend(other.trees);
     }
 
@@ -590,18 +728,24 @@ impl City {
         }
         for (k, d) in self.decks.iter().enumerate() {
             let (lo, hi) = (Vec2::new(d.a.x.min(d.b.x), d.a.z.min(d.b.z)), Vec2::new(d.a.x.max(d.b.x), d.a.z.max(d.b.z)));
-            add(&mut grid, lo - Vec2::splat(d.half_w), hi + Vec2::splat(d.half_w), DECK | k as u32);
+            let r = Vec2::splat(d.half_w + d.reach());
+            add(&mut grid, lo - r, hi + r, DECK | k as u32);
         }
         for (k, p) in self.piers.iter().enumerate() {
             add(&mut grid, p.at - Vec2::splat(p.r), p.at + Vec2::splat(p.r), PIER | k as u32);
         }
         let mut sgrid = HashMap::default();
         for (k, s) in self.streets.iter().enumerate() {
-            let r = Vec2::splat(s.half + s.strip + s.walk);
+            let r = Vec2::splat(s.half.max(s.half_b) + s.strip + s.walk.max(s.walk_b));
             add(&mut sgrid, s.a.min(s.b) - r, s.a.max(s.b) + r, k as u32);
+        }
+        let mut pgrid = HashMap::default();
+        for (k, p) in self.pads.iter().enumerate() {
+            add(&mut pgrid, p.at - Vec2::splat(p.reach), p.at + Vec2::splat(p.reach), k as u32);
         }
         self.grid = grid;
         self.street_grid = sgrid;
+        self.pad_grid = pgrid;
     }
 
     /// Items whose bounds may touch the box, metres.
@@ -624,12 +768,28 @@ impl City {
 
     /// The street surface at a point: a carriageway or path's own material,
     /// the pavement, or 0 (the planting strip and everything off the street).
-    /// Decided per voxel column so kerbs are straight.
+    /// Decided per voxel column so kerbs are straight. A junction's pad
+    /// (plan-2 towns) is asked first: where it draws a carriageway that is
+    /// what lies there; its pavement gives way to any street's carriageway.
     pub fn street_at(&self, x: f32, z: f32) -> Mat {
-        let Some(list) = self.street_grid.get(&(bucket(x), bucket(z))) else {
-            return 0;
-        };
         let p = Vec2::new(x, z);
+        let mut pad_walk = false;
+        if let Some(list) = self.pad_grid.get(&(bucket(x), bucket(z))) {
+            for &k in list {
+                match self.pads[k as usize].at(p) {
+                    Some(Surface::Road(m)) => return m,
+                    Some(Surface::Walk) => {
+                        pad_walk = true;
+                        break;
+                    }
+                    Some(Surface::Defer) => break,
+                    None => {}
+                }
+            }
+        }
+        let Some(list) = self.street_grid.get(&(bucket(x), bucket(z))) else {
+            return if pad_walk { self.pavement } else { 0 };
+        };
         let (mut road, mut road_half, mut walk) = (0 as Mat, 0.0f32, 0 as Mat);
         for &k in list {
             let s = &self.streets[k as usize];
@@ -638,18 +798,22 @@ impl City {
             if (t < 0.0 && s.square_a) || (t > 1.0 && s.square_b) {
                 continue;
             }
-            let (d, _) = seg_dist(s.a, s.b, p);
-            if d <= s.half {
-                if s.half > road_half {
+            let (d, tc) = seg_dist(s.a, s.b, p);
+            // A taper's width where p is level with it.
+            let (half, sw) = if s.half_b == s.half && s.walk_b == s.walk { (s.half, s.walk) } else { (s.half + (s.half_b - s.half) * tc, s.walk + (s.walk_b - s.walk) * tc) };
+            if d <= half {
+                if half > road_half {
                     road = s.mat;
-                    road_half = s.half;
+                    road_half = half;
                 }
-            } else if s.walk > 0.0 && d >= s.half + s.strip && d <= s.half + s.strip + s.walk {
+            } else if sw > 0.0 && d >= half + s.strip && d <= half + s.strip + sw {
                 walk = self.pavement;
             }
         }
         if road != 0 {
             road
+        } else if pad_walk {
+            self.pavement
         } else {
             walk
         }
@@ -668,7 +832,7 @@ impl City {
                 }
                 DECK => {
                     let d = &self.decks[k];
-                    lo = lo.min(d.a.y.min(d.b.y) - 1.5);
+                    lo = lo.min(d.a.y.min(d.b.y) - d.depth());
                     hi = hi.max(d.a.y.max(d.b.y) + 1.5);
                 }
                 _ => {
@@ -684,20 +848,10 @@ impl City {
 
 // ---- geometry -------------------------------------------------------------------------
 
+/// Is `p` inside the outline, counting every ring: inside the outer wall
+/// and not in a courtyard.
 fn inside(rings: &[Vec<Vec2>], p: Vec2) -> bool {
-    let mut odd = false;
-    for r in rings {
-        let n = r.len();
-        let mut j = n - 1;
-        for i in 0..n {
-            let (a, b) = (r[i], r[j]);
-            if (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x {
-                odd = !odd;
-            }
-            j = i;
-        }
-    }
-    odd
+    rings.iter().fold(false, |odd, r| odd != in_ring(r, p))
 }
 
 /// Distance to the nearest wall, which ring and edge it is, how far along the
@@ -718,6 +872,50 @@ fn nearest_edge(rings: &[Vec<Vec2>], p: Vec2) -> (f32, usize, usize, f32, f32) {
         }
     }
     best
+}
+
+/// The segments of each street line, its ends squared where it meets no
+/// other street or where the file says so (`cut`). `mat` gives each
+/// material name's code.
+pub fn streets_from(defs: &[StreetDef], mut mat: impl FnMut(&str) -> Mat) -> Vec<Street> {
+    let mut streets = Vec::new();
+    let mut lines: Vec<std::ops::Range<usize>> = Vec::with_capacity(defs.len());
+    for s in defs {
+        let m = mat(&s.mat);
+        let first = streets.len();
+        let n = s.pts.len();
+        // Per-point widths only when there is one for every point.
+        let half = |k: usize| if s.halves.len() == n { s.halves[k] } else { s.width * 0.5 };
+        let walk = |k: usize| if s.walks.len() == n { s.walks[k] } else { s.walk };
+        for (k, w) in s.pts.windows(2).enumerate() {
+            streets.push(Street {
+                a: Vec2::new(w[0][0], w[0][1]),
+                b: Vec2::new(w[1][0], w[1][1]),
+                half: half(k),
+                strip: s.strip,
+                walk: walk(k),
+                half_b: half(k + 1),
+                walk_b: walk(k + 1),
+                mat: m,
+                square_a: false,
+                square_b: false,
+            });
+        }
+        lines.push(first..streets.len());
+    }
+    square_ends(&mut streets, &lines);
+    for (s, r) in defs.iter().zip(&lines) {
+        if r.is_empty() {
+            continue;
+        }
+        if s.cut[0] {
+            streets[r.start].square_a = true;
+        }
+        if s.cut[1] {
+            streets[r.end - 1].square_b = true;
+        }
+    }
+    streets
 }
 
 /// Mark the ends of each street line (`lines`, ranges of `streets`) that
@@ -1048,7 +1246,7 @@ pub fn draw(c: &City, list: &[u32], v: &mut [Mat], o: Vec3, vsize: f32, pad: usi
                 }
                 DECK => {
                     let dk = &c.decks[k];
-                    (dk.a.y.min(dk.b.y) - 1.5, dk.a.y.max(dk.b.y) + 1.5)
+                    (dk.a.y.min(dk.b.y) - dk.depth(), dk.a.y.max(dk.b.y) + 1.5)
                 }
                 _ => (f32::MIN, c.piers[k].top + 0.5),
             };
@@ -1099,20 +1297,60 @@ pub fn draw(c: &City, list: &[u32], v: &mut [Mat], o: Vec3, vsize: f32, pad: usi
                     DECK => {
                         let dk = &c.decks[k];
                         let (a, b) = (Vec2::new(dk.a.x, dk.a.z), Vec2::new(dk.b.x, dk.b.z));
-                        let (d, t) = seg_dist(a, b, p);
-                        if d > dk.half_w {
-                            continue;
+                        let (top, body) = (if dk.top != AIR { dk.top } else { c.deck_top }, if dk.body != AIR { dk.body } else { c.deck });
+                        // A bank end's wings: rail from the ground up to a
+                        // rail's height over the end.
+                        if dk.rail {
+                            for e in 0..2 {
+                                if !dk.square[e] {
+                                    continue;
+                                }
+                                let y = if e == 0 { dk.a.y } else { dk.b.y };
+                                for s in [-1.0, 1.0] {
+                                    let (w0, w1) = dk.wing(e, s);
+                                    if seg_dist(w0, w1, p).0 > 0.2 {
+                                        continue;
+                                    }
+                                    for py in 0..pady {
+                                        let ym = o.y + (py as f32 + 0.5) * vsize;
+                                        if ym >= g.min(y) - 0.5 && ym < y + 1.0 {
+                                            v[idx(px, py, pz)] = c.rail;
+                                            any = true;
+                                        }
+                                    }
+                                }
+                            }
                         }
-                        let y = dk.a.y + (dk.b.y - dk.a.y) * t;
-                        // Railings along the sides only: at a segment's ends the
-                        // distance is round the end point and would draw a ring.
-                        let edge = d > dk.half_w - 0.3 && t > 0.0 && t < 1.0;
+                        let Some(y) = dk.surface(p, 0.0) else { continue };
+                        let (d, t) = seg_dist(a, b, p);
+                        // Railings along the sides. A plain deck has them only
+                        // between its ends, where the distance is not round an
+                        // end point (that would draw a ring); a bridge's run
+                        // round its joints too, so the outside of a bend is
+                        // closed, but not across another deck's surface (the
+                        // inside of the bend, or a deck that meets it).
+                        let edge = dk.rail
+                            && d > dk.half_w - 0.3
+                            && if dk.joined {
+                                !list.iter().any(|&(o, _)| {
+                                    o != id && o & !ID_MASK == DECK && {
+                                        let od = &c.decks[(o & ID_MASK) as usize];
+                                        od.joined && od.surface(p, 0.3).is_some_and(|oy| (oy - y).abs() < 1.5)
+                                    }
+                                })
+                            } else {
+                                t > 0.0 && t < 1.0
+                            };
+                        // On the bank it stands on its fill, never on a gap.
+                        // A bridge's slab is a crown 0.75 m thick (`BRIDGE_SLAB`).
+                        let slab = if dk.joined { BRIDGE_SLAB } else { 1.0 };
+                        let floor = if dk.fill { (g - 0.5).min(y - slab) } else { y - slab };
                         for py in 0..pady {
                             let ym = o.y + (py as f32 + 0.5) * vsize;
                             let m = if ym < y && ym >= y - vsize {
-                                c.deck_top
-                            } else if ym < y && ym >= y - 1.0 {
-                                c.deck
+                                top
+                            } else if ym < y && ym >= floor {
+                                body
                             } else if edge && ym >= y && ym < y + 1.0 {
                                 c.rail
                             } else {
@@ -1234,31 +1472,33 @@ pub fn build(f: &mut Fields, file: &CityFile, kit: &Kit, cause: u16, seed: u32, 
     };
     // Streets: kept as segments (the generator draws the surface per voxel
     // column); the fields only learn that nothing grows there.
-    let mut lines: Vec<std::ops::Range<usize>> = Vec::with_capacity(file.streets.len());
+    city.streets = streets_from(&file.streets, &mut mat);
     for s in &file.streets {
-        let m = mat(&s.mat);
-        let first = city.streets.len();
-        for w in s.pts.windows(2) {
-            city.streets.push(Street {
-                a: Vec2::new(w[0][0], w[0][1]),
-                b: Vec2::new(w[1][0], w[1][1]),
-                half: s.width * 0.5,
-                strip: s.strip,
-                walk: s.walk,
-                mat: m,
-                square_a: false,
-                square_b: false,
-            });
-        }
-        lines.push(first..city.streets.len());
-        paint_line(f, &s.pts, s.width * 0.5 + s.strip + s.walk, |f, i| {
+        let wide = s.halves.iter().fold(s.width * 0.5, |a, &b| a.max(b)) + s.strip + s.walks.iter().fold(s.walk, |a, &b| a.max(b));
+        paint_line(f, &s.pts, wide, |f, i| {
             if f.h[i] > sea {
                 f.occupied[i] = true;
                 f.cause[i] = cause;
             }
         });
     }
-    square_ends(&mut city.streets, &lines);
+    // Junction pads: their ground is street ground too.
+    for pd in &file.pads {
+        let pad = pd.map(|name| mat(name));
+        let r = pad.reach;
+        let n = f.n as i32;
+        let (lo, hi) = (pad.at - Vec2::splat(r), pad.at + Vec2::splat(r));
+        for z in ((lo.y / CELL).floor() as i32).max(0)..=((hi.y / CELL).ceil() as i32).min(n - 1) {
+            for x in ((lo.x / CELL).floor() as i32).max(0)..=((hi.x / CELL).ceil() as i32).min(n - 1) {
+                let i = z as usize * f.n + x as usize;
+                if f.h[i] > sea && matches!(pad.at(f.centre(i)), Some(Surface::Road(_) | Surface::Walk)) {
+                    f.occupied[i] = true;
+                    f.cause[i] = cause;
+                }
+            }
+        }
+        city.pads.push(pad);
+    }
     // Buildings.
     let doors: Vec<Mat> = kit.doors.iter().map(|d| mat(d)).collect();
     let plinths: Vec<Mat> = kit.plinths.iter().map(|d| mat(d)).collect();
@@ -1423,11 +1663,31 @@ pub fn build(f: &mut Fields, file: &CityFile, kit: &Kit, cause: u16, seed: u32, 
         });
     }
     for d in &file.decks {
-        for w in d.pts.windows(2) {
+        let top = match &d.top {
+            Some(n) => mat(n),
+            None => AIR,
+        };
+        let last = d.pts.len().saturating_sub(2);
+        let xz = |p: [f32; 3]| Vec2::new(p[0], p[2]);
+        let clip = if d.pts.len() >= 2 {
+            let (n, m) = (d.pts.len() - 1, d.pts.len() - 2);
+            [
+                d.ends[0].then(|| (xz(d.pts[0]), (xz(d.pts[1]) - xz(d.pts[0])).normalize_or_zero())),
+                d.ends[1].then(|| (xz(d.pts[n]), (xz(d.pts[m]) - xz(d.pts[n])).normalize_or_zero())),
+            ]
+        } else {
+            [None; 2]
+        };
+        for (j, w) in d.pts.windows(2).enumerate() {
+            let fill = d.fill.get(j).copied().unwrap_or(false);
             city.decks.push(Deck {
-                a: Vec3::from(w[0]),
-                b: Vec3::from(w[1]),
-                half_w: d.width * 0.5 + 0.6,
+                joined: d.bridge,
+                square: [j == 0 && d.ends[0], j == last && d.ends[1]],
+                clip,
+                fill,
+                rail: !d.culvert,
+                top: if fill || d.culvert { top } else { AIR },
+                ..Deck::plain(Vec3::from(w[0]), Vec3::from(w[1]), d.width * 0.5 + 0.6)
             });
         }
         // Nothing grows under a deck: crowns would come up through it.
@@ -1509,5 +1769,11 @@ mod kit_tests {
             let known = lib.materials.iter().any(|m| &m.name == n) || lib.plants.iter().any(|p| &p.name == n);
             assert!(known, "faerie kit names {n}, which is neither a material nor a plant");
         }
+    }
+}
+
+impl crate::world::chronicle::EventState for City {
+    fn finish(self, w: &mut crate::world::fields::World) {
+        w.city = self;
     }
 }

@@ -1,3 +1,4 @@
+use crate::world::fields::Water;
 use super::lava_tube::Tubes;
 use crate::world::chronicle::geom::each_near;
 use crate::world::chronicle::{EventCtx, Process};
@@ -37,10 +38,10 @@ pub struct Cenote {
     bell_from: f32,
     /// The hill's own rock (left out: the world's strata).
     #[serde(default)]
-    rock: Option<String>,
+    rock: Option<crate::library::MatName>,
     /// The shaft's floor.
     #[serde(default = "default_bed")]
-    bed: String,
+    bed: crate::library::MatName,
     #[serde(default)]
     poi: Option<String>,
 }
@@ -66,7 +67,7 @@ fn default_bell() -> f32 {
 fn default_bell_from() -> f32 {
     0.35
 }
-fn default_bed() -> String {
+fn default_bed() -> crate::library::MatName {
     "sand".into()
 }
 
@@ -90,17 +91,17 @@ pub fn settle(f: &mut Fields, c: &Cenotes) {
             f.inland.insert(i, Wet { level: pool.level, flow: [0.0, 0.0], ebb: 0.0 });
         }
         for &i in &pool.open {
-            f.water[i as usize] = 1;
+            f.water[i as usize] = Water::Open;
         }
     }
 }
 
 impl Process for Cenote {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let (seed, cause) = (cx.seed, cx.cause);
-        let c = cx.pos(&self.at);
-        let bed = cx.mat(&self.bed);
-        let rock = self.rock.as_ref().map_or(0, |m| cx.mat(m));
+        let c = cx.pos(&self.at)?;
+        let bed = cx.mat(&self.bed)?;
+        let rock = self.rock.as_ref().map(|m| cx.mat(m)).transpose()?.unwrap_or(0);
         let sea = cx.f.sea;
         let ground = cx.f.height(c.x, c.y);
         let rim = ground + self.hill;
@@ -120,7 +121,7 @@ impl Process for Cenote {
                 // The shaft: a sandy floor, a little lower in the middle.
                 f.h[i] = floor - 0.8 * (1.0 - (d / m).powi(2)) + perlin2(p.x * 0.2, p.y * 0.2, seed ^ 0x11) * 0.3;
                 f.surface[i] = bed;
-                f.water[i] = 1;
+                f.water[i] = Water::Open;
                 open.push(i as u32);
             } else {
                 // The hill: flat-topped round the shaft, falling away on a
@@ -168,6 +169,8 @@ impl Process for Cenote {
         cx.state.get::<Tubes>().0.extend(tubes);
         cx.state.get::<Cenotes>().0.push(Pool { cells, level, open });
         cx.pois.push(Poi { name: self.poi.clone().unwrap_or_else(|| self.name.clone()), pos: c, cause });
-        format!("{}: hill {:.0} m over {:.0} m ground, water at {level:.1} m, {depth:.0} m deep, bell to {:.0} m across", self.name, self.hill, ground, (self.radius + self.bell) * 2.0)
+        Ok(format!("{}: hill {:.0} m over {:.0} m ground, water at {level:.1} m, {depth:.0} m deep, bell to {:.0} m across", self.name, self.hill, ground, (self.radius + self.bell) * 2.0))
     }
 }
+
+impl crate::world::chronicle::EventState for Cenotes {}

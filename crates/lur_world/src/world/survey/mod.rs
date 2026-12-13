@@ -258,12 +258,12 @@ impl Survey {
 /// `--survey`: build world `name`, measure its survey afresh, write it
 /// beside the world and print each channel. The exit code.
 pub fn command(name: &str) -> i32 {
-    let dir = crate::worldload::world_dir(name);
-    let (edges, _) = crate::worldload::edges_for(name);
+    let files = crate::worldload::WorldFiles::read(name);
+    let (edges, _) = crate::worldload::edges_for(&files);
     // The world's own material table, installed last (ground materials are
     // part of the key).
-    let (lib, _) = crate::worldload::library_for(name);
-    let w = match super::chronicle::build_world_with(&dir, lib, &edges) {
+    let (lib, _) = crate::worldload::library_for(&files);
+    let w = match super::chronicle::build_world_with(&files, lib, &edges) {
         Ok(w) => w,
         Err(e) => {
             eprintln!("world {name}: {e}");
@@ -271,7 +271,7 @@ pub fn command(name: &str) -> i32 {
         }
     };
     let s = Survey::build(&w);
-    let path = dir.join(FILE);
+    let path = files.dir.join(FILE);
     if let Err(e) = write(&s, &path) {
         eprintln!("could not write {}: {e}", path.display());
         return 1;
@@ -364,7 +364,7 @@ pub fn key(w: &World) -> u64 {
         }
         h.bytes(&b);
     }
-    h.bytes(&f.water);
+    h.bytes(&f.water.iter().map(|&w| w as u8).collect::<Vec<_>>());
     h.bytes(&f.surface.iter().flat_map(|m| m.to_le_bytes()).collect::<Vec<_>>());
     h.bytes(&f.biome);
     h.bytes(&f.occupied.iter().map(|&o| o as u8).collect::<Vec<_>>());

@@ -208,14 +208,15 @@ cargo run -- --headless --world hemlow --edit deer --screenshot shots/edit.png -
 `--edit NAME:3:world` drops the platform for the biome view, and
 `--edit NAME:0:drop` leaves the entry list open under its row. The run prints
 what it loaded and anything the page is complaining about;
-`VG_EDIT_STEP="KNOB,DIR,TIMES"` steps a field before the shot, so a screenshot
+`--edit-step KNOB,DIR,TIMES` steps a field before the shot, so a screenshot
 can show an edit rather than only the entry as it is on disk,
-`VG_EDIT_POSE=walk` sets the pose, `VG_EDIT_ORBIT="110,18,1.4"` turns the
-camera that many degrees (yaw, then pitch) and multiplies its distance, and
-`VG_EDIT_SECS` sets how long the page runs first (four seconds by default).
-`VG_EDIT_POSE2=name` switches pose once the subject is standing and
-`VG_EDIT_PAINT="SECTION,INDEX,R,G,B"` paints one of its colours; both, and
-`VG_EDIT_STEP`, print what the edit cost and whether the individual standing
+`--edit-pose walk` sets the pose, `--edit-orbit 110,18,1.4` turns the
+camera that many degrees (yaw, then pitch) and multiplies its distance,
+`--edit-roll N` shows the Nth roll of the subject, and `--edit-secs S` sets
+how long the page runs first (four seconds by default).
+`--edit-repose NAME` switches pose once the subject is standing and
+`--edit-paint SECTION,INDEX,R,G,B` paints one of its colours; both, and
+`--edit-step`, print what the edit cost and whether the individual standing
 in the studio survived it, which is how the rebuild budget is checked:
 
 ```

@@ -3,12 +3,8 @@
 //! metre, so a 0.25 m voxel face shows 8x8 texels. The calm style uses the
 //! recipe's calm colours when given and softens every pattern.
 
-use crate::library::Recipe;
+use crate::library::{Recipe, TexPattern};
 use crate::world::noise::{hash2, unit};
-
-pub const PATTERNS: [&str; 16] = [
-    "flat", "noise", "speckle", "strata", "columns", "cracks", "blotch", "planks", "coursed", "glass", "ripples", "grain", "rings", "thatch", "gravel", "stars",
-];
 
 const SIZE: usize = 32;
 type Rgb = [f32; 3];
@@ -41,18 +37,20 @@ fn th(x: i32, y: i32, seed: u32) -> f32 {
     unit(hash2(x, y, seed))
 }
 
-fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
-    let t = t.clamp(0.0, 1.0);
-    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+/// A colour between two, `t` held to 0..1. The classic set (texsets.rs)
+/// mixes with it too.
+pub(super) fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
+    crate::util::mix3(a, b, t.clamp(0.0, 1.0))
 }
 
 fn scale(a: Rgb, s: f32) -> Rgb {
     [a[0] * s, a[1] * s, a[2] * s]
 }
 
-fn seed_of(r: &Recipe) -> u32 {
+/// A recipe's own seed, from its pattern and base colour (FNV-1a).
+pub(super) fn seed_of(r: &Recipe) -> u32 {
     let mut h = 0x811c_9dc5u32;
-    for b in r.pattern.bytes().chain(r.base.iter().flat_map(|v| (*v as u32).to_le_bytes())) {
+    for b in r.pattern.name().bytes().chain(r.base.iter().flat_map(|v| (*v as u32).to_le_bytes())) {
         h = (h ^ b as u32).wrapping_mul(0x0100_0193);
     }
     h
@@ -67,7 +65,7 @@ pub fn texel(r: &Recipe, calm: bool, x: usize, y: usize) -> Rgb {
     };
     // The calm block may also swap the pattern and scale its contrast.
     let calm_block = if calm { r.calm.as_ref() } else { None };
-    let pattern = calm_block.and_then(|c| c.pattern.as_deref()).unwrap_or(r.pattern.as_str());
+    let pattern = calm_block.and_then(|c| c.pattern).unwrap_or(r.pattern);
     let calm_k = calm_block.and_then(|c| c.contrast).unwrap_or(1.0);
     // The calm style keeps patterns but pulls the two colours together.
     let k = if calm { 0.4 * r.contrast * calm_k } else { r.contrast };
@@ -77,11 +75,11 @@ pub fn texel(r: &Recipe, calm: bool, x: usize, y: usize) -> Rgb {
     let (xf, yf) = (x as f32, y as f32);
     let grain = if calm { 0.0 } else { (th(xi, yi, seed ^ 7) - 0.5) * 10.0 * k.min(1.0) };
     let c = match pattern {
-        "flat" => base,
-        "noise" => mix(base, alt, tfbm(xf, yf, cells, 3, seed)),
+        TexPattern::Flat => base,
+        TexPattern::Noise => mix(base, alt, tfbm(xf, yf, cells, 3, seed)),
         // Sparse single points of `alt` (about 3% of texels) on dark, noisy
         // `base`: glow-worms on a cave roof.
-        "stars" => {
+        TexPattern::Stars => {
             let n = tfbm(xf, yf, cells, 2, seed);
             if th(xi, yi, seed + 1) < 0.03 {
                 alt
@@ -89,7 +87,7 @@ pub fn texel(r: &Recipe, calm: bool, x: usize, y: usize) -> Rgb {
                 mix(base, scale(base, 1.4), n)
             }
         }
-        "speckle" => {
+        TexPattern::Speckle => {
             let n = tfbm(xf, yf, cells, 2, seed);
             let c = mix(base, alt, n * 0.4);
             if th(xi, yi, seed + 1) < 0.12 {
@@ -98,7 +96,7 @@ pub fn texel(r: &Recipe, calm: bool, x: usize, y: usize) -> Rgb {
                 c
             }
         }
-        "strata" => {
+        TexPattern::Strata => {
             let band = vnoise(xf / SIZE as f32 * 2.0, yf / SIZE as f32 * cells as f32 * 2.0, (cells * 2).max(1), seed);
             let c = mix(base, alt, band);
             if (yi * cells / 8) % 4 == 3 && th(xi / 4, yi, seed + 2) > 0.3 {
@@ -107,7 +105,7 @@ pub fn texel(r: &Recipe, calm: bool, x: usize, y: usize) -> Rgb {
                 c
             }
         }
-        "columns" => {
+        TexPattern::Columns => {
             // Vertical joints like columnar basalt, each column a slightly different tone.
             let w = (SIZE as i32 / cells).max(2);
             let col = xi.div_euclid(w);
@@ -121,7 +119,7 @@ pub fn texel(r: &Recipe, calm: bool, x: usize, y: usize) -> Rgb {
                 c
             }
         }
-        "cracks" => {
+        TexPattern::Cracks => {
             // Cell edges of a jittered grid read as cracks.
             let w = (SIZE as f32 / cells as f32).max(2.0);
             let (gx, gy) = ((xf / w).floor() as i32, (yf / w).floor() as i32);
@@ -151,7 +149,7 @@ pub fn texel(r: &Recipe, calm: bool, x: usize, y: usize) -> Rgb {
                 c
             }
         }
-        "blotch" => {
+        TexPattern::Blotch => {
             let n = tfbm(xf, yf, cells, 2, seed);
             let t = ((n - 0.42) / 0.16).clamp(0.0, 1.0);
             let c = mix(base, alt, t * t * (3.0 - 2.0 * t));
@@ -161,7 +159,7 @@ pub fn texel(r: &Recipe, calm: bool, x: usize, y: usize) -> Rgb {
                 c
             }
         }
-        "planks" => {
+        TexPattern::Planks => {
             let row = yi / 4;
             let joint = (th(0, row, seed) * SIZE as f32) as i32;
             let g = vnoise(xf / SIZE as f32 * 4.0, yf / SIZE as f32 * 32.0, 32, seed + 5);
@@ -172,7 +170,7 @@ pub fn texel(r: &Recipe, calm: bool, x: usize, y: usize) -> Rgb {
                 c
             }
         }
-        "coursed" => {
+        TexPattern::Coursed => {
             // Courses of dressed or rough stone with paler joints.
             let row = yi / 8;
             let off = if row % 2 == 0 { 0 } else { 5 };
@@ -185,7 +183,7 @@ pub fn texel(r: &Recipe, calm: bool, x: usize, y: usize) -> Rgb {
                 scale(mix(base, alt, th(block, row, seed)), 0.92 + 0.12 * tfbm(xf, yf, 4, 2, seed + 6))
             }
         }
-        "glass" => {
+        TexPattern::Glass => {
             // Dark, nearly uniform, with bright diagonal streaks.
             let streak = ((xf + yf * 0.6) / SIZE as f32 * cells as f32 * std::f32::consts::TAU).sin();
             let n = tfbm(xf, yf, 2, 2, seed);
@@ -196,12 +194,12 @@ pub fn texel(r: &Recipe, calm: bool, x: usize, y: usize) -> Rgb {
                 c
             }
         }
-        "ripples" => {
+        TexPattern::Ripples => {
             let n = tfbm(xf, yf, 4, 2, seed);
             let r = ((yf + n * 6.0) / SIZE as f32 * cells as f32 * std::f32::consts::TAU).sin();
             mix(base, alt, r * 0.5 + 0.5)
         }
-        "grain" => {
+        TexPattern::Grain => {
             let n = vnoise(xf / SIZE as f32 * 16.0, yf / SIZE as f32 * 2.0, 16, seed);
             let c = mix(base, alt, n);
             if th(xi, yi / 4, seed + 1) < 0.1 {
@@ -210,7 +208,7 @@ pub fn texel(r: &Recipe, calm: bool, x: usize, y: usize) -> Rgb {
                 c
             }
         }
-        "rings" => {
+        TexPattern::Rings => {
             let (vx, vy) = ((xi % 8) as f32 + 0.5 - 4.0, (yi % 8) as f32 + 0.5 - 4.0);
             let d = (vx * vx + vy * vy).sqrt();
             if d > 3.3 {
@@ -219,7 +217,7 @@ pub fn texel(r: &Recipe, calm: bool, x: usize, y: usize) -> Rgb {
                 mix(base, alt, (d * 2.1).sin() * 0.5 + 0.5)
             }
         }
-        "thatch" => {
+        TexPattern::Thatch => {
             let s = ((xf * 0.7 + yf) / SIZE as f32 * 24.0 + th(xi / 2, 0, seed) * 3.0).sin();
             let row = yi / 6;
             let c = mix(base, alt, s * 0.5 + 0.5);
@@ -229,8 +227,7 @@ pub fn texel(r: &Recipe, calm: bool, x: usize, y: usize) -> Rgb {
                 scale(c, 0.95 + 0.1 * th(row, xi / 6, seed))
             }
         }
-        "gravel" => super::texsets::gravel(base, alt, cells, seed, xf + 0.5, yf + 0.5),
-        _ => [255.0, 0.0, 255.0],
+        TexPattern::Gravel => super::texsets::gravel(base, alt, cells, seed, xf + 0.5, yf + 0.5),
     };
     [c[0] + grain, c[1] + grain, c[2] + grain]
 }

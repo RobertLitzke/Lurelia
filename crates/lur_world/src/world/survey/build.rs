@@ -10,9 +10,11 @@
 //! channels (rise, built, openness, the distances) are worked out on the
 //! 4 m grid after that.
 
+use crate::world::fields::Water;
 use super::{water, Chan, CELL_M};
 use crate::creatures::affordance::Affordance;
 use crate::creatures::sign::{tread_of, Takes};
+use crate::world::chronicle::geom::in_ring;
 use crate::world::fields::{World, CELL};
 use crate::world::gen::{TreeKind, VOXEL};
 use crate::world::matlib::{self, flag};
@@ -157,7 +159,7 @@ pub(super) fn grids(w: &World) -> (usize, Vec<Vec<u8>>, Ground) {
                     let dry = c.depth <= 0.05;
                     browse += c.browse as usize;
                     nectar += c.nectar as usize;
-                    graze += (dry && grass[m as usize] && c.built < 0.3 && f.water[i] != 3) as usize;
+                    graze += (dry && grass[m as usize] && c.built < 0.3 && f.water[i] != Water::Path) as usize;
                     roof += c.roof as usize;
                     canopy += (c.crowns > 0) as usize;
                     under += (c.under > 0.5) as usize;
@@ -169,7 +171,7 @@ pub(super) fn grids(w: &World) -> (usize, Vec<Vec<u8>>, Ground) {
                     } else {
                         loud_sum += water_tread;
                     }
-                    paths += (f.water[i] == 3) as usize;
+                    paths += (f.water[i] == Water::Path) as usize;
                 }
             }
             let cnt = count.max(1);
@@ -348,7 +350,7 @@ fn one_metre(w: &World) -> Vec<Cell> {
         for z in (b.lo.y.max(0.0) as usize)..(b.hi.y.ceil().max(0.0) as usize).min(n1) {
             for x in (b.lo.x.max(0.0) as usize)..(b.hi.x.ceil().max(0.0) as usize).min(n1) {
                 let p = glam::Vec2::new(x as f32 + 0.5, z as f32 + 0.5);
-                if inside(outline, p) && !b.rings[1..].iter().any(|r| inside(r, p)) {
+                if in_ring(outline, p) && !b.rings[1..].iter().any(|r| in_ring(r, p)) {
                     let i = z * n1 + x;
                     cells[i].built = cells[i].built.max(b.wall_top - f.h[i]);
                     cells[i].tall = cells[i].tall.max(b.wall_top - f.h[i]);
@@ -457,20 +459,6 @@ fn shape_columns(s: &crate::world::shape::Shape, doors: &[crate::world::material
         }
     }
     out
-}
-
-/// Point in a polygon (even-odd).
-pub(super) fn inside(ring: &[glam::Vec2], p: glam::Vec2) -> bool {
-    let mut odd = false;
-    let mut j = ring.len().wrapping_sub(1);
-    for i in 0..ring.len() {
-        let (a, b) = (ring[i], ring[j]);
-        if (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x {
-            odd = !odd;
-        }
-        j = i;
-    }
-    odd
 }
 
 /// Distance from the nearest seed cell, in cells (a two-pass chamfer, 1 and
@@ -670,7 +658,7 @@ mod tests {
     #[test]
     fn a_point_is_inside_a_square_and_not_beside_it() {
         let sq = [glam::Vec2::new(0.0, 0.0), glam::Vec2::new(2.0, 0.0), glam::Vec2::new(2.0, 2.0), glam::Vec2::new(0.0, 2.0)];
-        assert!(inside(&sq, glam::Vec2::new(1.0, 1.0)));
-        assert!(!inside(&sq, glam::Vec2::new(3.0, 1.0)));
+        assert!(in_ring(&sq, glam::Vec2::new(1.0, 1.0)));
+        assert!(!in_ring(&sq, glam::Vec2::new(3.0, 1.0)));
     }
 }

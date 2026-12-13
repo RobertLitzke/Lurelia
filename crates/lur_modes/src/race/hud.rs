@@ -3,19 +3,13 @@
 
 use super::arms::{Item, Slot, HULL};
 use super::laps::AWAY_SECS;
-use super::{Phase, Race, PODIUM_HOLD, RUN_IN, WRONG_AFTER};
+use super::{Phase, Race, PODIUM_HOLD, WRONG_AFTER};
 use crate::juice::{Pops, Slot as Part};
 use crate::vehicle::bot::Track;
 use crate::vehicle::draw::kart_colour;
 use glam::Vec2;
 use lur_ui::hud::Hud;
 
-/// With the juice layer's announcements on, the results come in from the
-/// last place up, this long after the finish and this far apart, and a
-/// cup's new points are counted up over this long.
-const REVEAL_AFTER: f32 = 0.4;
-const REVEAL_GAP: f32 = 0.15;
-const COUNT_SECS: f32 = 1.2;
 /// Seconds a split stays on the HUD.
 const SPLIT_SECS: f32 = 3.0;
 
@@ -116,6 +110,56 @@ impl Race {
         }
     }
 
+    /// On the grid: the mutators on, each with what it does here, and the
+    /// grid's order where REVERSE GRID set it.
+    fn mutator_card(&self, seat: usize, hud: &mut Hud, w: f32, h: f32, s: f32) {
+        if self.titles.is_empty() {
+            return;
+        }
+        let gold = [1.0, 0.8, 0.2, 1.0];
+        let lines: Vec<String> = if self.titles.len() == self.hooks.len() {
+            self.titles
+                .iter()
+                .zip(&self.hooks)
+                .map(|(t, hk)| match hk.card(self) {
+                    Some(c) => format!("{}: {c}", t.to_uppercase()),
+                    None => t.to_uppercase(),
+                })
+                .collect()
+        } else {
+            vec![self.titles.join(", ").to_uppercase()]
+        };
+        // Low on the left, clear of the controls line and the rocket meter.
+        let (x0, mut y) = (24.0 * s, h * 0.45);
+        let wide = lines.iter().map(|l| Hud::text_width(l, s * 1.2)).fold(Hud::text_width("MUTATORS", s * 1.6), f32::max);
+        let rows = lines.len() as f32 + if self.reverse_grid() { 2.0 } else { 0.0 };
+        hud.rect(x0 - 8.0 * s, y - 8.0 * s, wide + 16.0 * s, 26.0 * s + rows * 15.0 * s + 6.0 * s, [0.0, 0.0, 0.0, 0.45]);
+        hud.label(x0, y, s * 1.6, gold, "MUTATORS");
+        y += 24.0 * s;
+        for l in &lines {
+            hud.label(x0, y, s * 1.2, [1.0, 1.0, 1.0, 0.95], l);
+            y += 15.0 * s;
+        }
+        if self.reverse_grid() {
+            y += 6.0 * s;
+            hud.label(x0, y, s * 1.0, [0.85, 0.9, 0.95, 0.9], "GRID, FRONT FIRST");
+            y += 13.0 * s;
+            let mut x = x0;
+            for (i, &k) in self.grid.iter().enumerate() {
+                let t = format!("{} {}", i + 1, self.name(k));
+                let ink = if k == seat { gold } else { kart_colour(k) };
+                hud.label(x, y, s * 1.1, ink, &t);
+                x += Hud::text_width(&t, s * 1.1) + 9.0 * s;
+            }
+        }
+        let _ = w;
+    }
+
+    /// Whether REVERSE GRID is on.
+    pub(super) fn reverse_grid(&self) -> bool {
+        self.hooks.iter().any(|hk| hk.name() == super::mutators::ReverseGrid::NAME)
+    }
+
     /// The rocket start's window under the countdown, `t` seconds before GO:
     /// a bar of the last three seconds, red while the throttle is too early,
     /// amber for a clean start and green for the rocket, a mark at now, and
@@ -200,40 +244,80 @@ impl Race {
             let tw = Hud::text_width(t, size);
             hud.label((edge - tw).floor(), y, size, c, t);
         };
-        // The lap, the race clock, and the last and best laps.
-        let lap = me.lap(self.track.length, self.laps);
-        let mut y = 20.0 + 34.0 * s;
-        if lap == self.laps && self.laps > 1 && me.finish.is_none() {
-            right(hud, y, s * 1.4, warm, "FINAL LAP");
-        } else {
-            right(hud, y, s * 1.4, white, &format!("LAP {lap}/{}", self.laps));
-        }
-        y += 16.0 * s;
-        right(hud, y, s * 1.3, white, &clock(me.finish.unwrap_or(self.clock), 1));
-        y += 15.0 * s;
-        if let (Some(last), Some(best)) = (p.times.last(), self.best_lap(seat)) {
-            let bright = [0.92, 0.95, 1.0, 0.92];
-            right(hud, y, s * 1.1, bright, &format!("LAST {}", clock(*last, 1)));
-            y += 12.0 * s;
-            right(hud, y, s * 1.1, bright, &format!("BEST {}", clock(best, 1)));
-            y += 12.0 * s;
-        }
-        // A trial: the lap the ghost drives.
-        if let Some(g) = self.trial_ghost() {
-            right(hud, y, s * 1.1, [0.75, 0.95, 1.0, 0.92], &format!("GHOST {}", clock(g.lap, 2)));
-            y += 12.0 * s;
-        }
-        // The last split or lap against the best, for a few seconds: green
-        // quicker, red slower.
-        if let Some((d, at)) = p.split {
-            if self.clock - at < SPLIT_SECS {
-                let (ink, sign) = if d <= 0.0 { ([0.45, 1.0, 0.5, 1.0], "-") } else { ([1.0, 0.42, 0.36, 1.0], "+") };
-                right(hud, y, s * 1.3, ink, &format!("{sign}{:.2}", d.abs()));
-                y += 15.0 * s;
+        // The lap and the standings give way to the results board, which
+        // has them all.
+        let board = matches!(self.phase, Phase::Done(_)) && !self.trial();
+        if !board {
+            // The lap, the race clock, and the last and best laps.
+            let lap = me.lap(self.track.length, self.laps);
+            let mut y = 20.0 + 34.0 * s;
+            if lap == self.laps && self.laps > 1 && me.finish.is_none() {
+                right(hud, y, s * 1.4, warm, "FINAL LAP");
+            } else {
+                right(hud, y, s * 1.4, white, &format!("LAP {lap}/{}", self.laps));
+            }
+            y += 16.0 * s;
+            // Under a cup's sky by the lap, the next lap's weather once a third
+            // of this one is left, where it will change.
+            if let (Some(plan), None) = (&self.sky, me.finish) {
+                let into = me.progress - (lap - 1) as f32 * self.track.length;
+                let (now, next) = (plan.lap(lap), plan.lap(lap + 1));
+                if let (Some(a), Some(b), true) = (now, next, lap < self.laps && into > self.track.length * 2.0 / 3.0) {
+                    if a.kind != b.kind {
+                        right(hud, y, s * 1.1, [0.7, 0.85, 1.0, 0.95], &format!("NEXT LAP {}", b.kind.name().to_uppercase()));
+                        y += 12.0 * s;
+                    }
+                }
+            }
+            right(hud, y, s * 1.3, white, &clock(me.finish.unwrap_or(self.clock), 1));
+            y += 15.0 * s;
+            if let (Some(last), Some(best)) = (p.times.last(), self.best_lap(seat)) {
+                let bright = [0.92, 0.95, 1.0, 0.92];
+                right(hud, y, s * 1.1, bright, &format!("LAST {}", clock(*last, 1)));
+                y += 12.0 * s;
+                right(hud, y, s * 1.1, bright, &format!("BEST {}", clock(best, 1)));
+                y += 12.0 * s;
+            }
+            // A trial: the lap the ghost drives.
+            if let Some(g) = self.trial_ghost() {
+                right(hud, y, s * 1.1, [0.75, 0.95, 1.0, 0.92], &format!("GHOST {}", clock(g.lap, 2)));
+                y += 12.0 * s;
+            }
+            // The last split or lap against the best, for a few seconds: green
+            // quicker, red slower.
+            if let Some((d, at)) = p.split {
+                if self.clock - at < SPLIT_SECS {
+                    let (ink, sign) = if d <= 0.0 { ([0.45, 1.0, 0.5, 1.0], "-") } else { ([1.0, 0.42, 0.36, 1.0], "+") };
+                    right(hud, y, s * 1.3, ink, &format!("{sign}{:.2}", d.abs()));
+                    y += 15.0 * s;
+                }
+            }
+            if !self.trial() {
+                self.standings_panel(seat, hud, edge, y + 6.0 * s, s, white, warm);
+                // The mutators' own lines under it: the next elimination,
+                // who carries the bounty.
+                let mut y = y + 6.0 * s + 13.0 * s * self.karts() as f32 + 10.0 * s;
+                if matches!(self.phase, Phase::Racing) {
+                    // Large on a dark bar each, to read over a bright sky.
+                    let size = s * 1.6;
+                    for hk in &self.hooks {
+                        for (text, ink) in hk.hud(self, seat) {
+                            let tw = Hud::text_width(&text, size);
+                            hud.rect(edge - tw - 6.0 * s, y - 3.0 * s, tw + 9.0 * s, 17.0 * s, [0.0, 0.0, 0.0, 0.45]);
+                            right(hud, y, size, ink, &text);
+                            y += 20.0 * s;
+                        }
+                    }
+                }
             }
         }
-        if !self.trial() {
-            self.standings_panel(seat, hud, edge, y + 6.0 * s, s, white, warm);
+        // Out of an ELIMINATION race, watching the leader.
+        if p.watching {
+            let red = [1.0, 0.3, 0.25, 1.0];
+            let place = self.standings().iter().position(|r| r.0 == seat).map_or(0, |i| i + 1);
+            centre(hud, h * 0.22, s * 3.4, red, "YOU ARE OUT");
+            centre(hud, h * 0.22 + 44.0 * s, s * 2.0, warm, &ordinal(place));
+            centre(hud, h - 40.0 * s, s * 1.2, white, "WATCHING THE LEADER   ENTER FOR THE RESULTS");
         }
         self.minimap(seat, hud, w, h, s);
         let red = [1.0, 0.36, 0.26, 1.0];
@@ -242,7 +326,7 @@ impl Race {
                 centre(hud, h * 0.38, s * 3.0, red, "WRONG WAY");
             }
             // Which way to turn round, the shorter way.
-            let turn = if p.wrong_turn < 0.0 { "<<  TURN LEFT" } else { "TURN RIGHT  >>" };
+            let turn = if (p.wrong_turn < 0.0) != self.mirror { "<<  TURN LEFT" } else { "TURN RIGHT  >>" };
             centre(hud, h * 0.38 + 34.0 * s, s * 1.4, white, turn);
         }
         // Off the road: a word once the kart is 2 m past the road's edge
@@ -295,8 +379,12 @@ impl Race {
             centre(hud, h - 50.0 * s, s * 1.2, [0.7, 0.9, 1.0, 0.95], "SLIPSTREAM");
         }
         match self.phase {
-            Phase::Grid(_) if self.walk.is_some() => self.walk_hud(seat, hud, w, h, s),
+            Phase::Grid(_) if self.walk.is_some() => {
+                self.walk_hud(seat, hud, w, h, s);
+                self.mutator_card(seat, hud, w, h, s);
+            }
             Phase::Grid(t) => {
+                self.mutator_card(seat, hud, w, h, s);
                 self.rocket_meter(seat, hud, t, w, h, s);
                 let left = t.ceil() as u32;
                 let say = if left > 3 { "READY".to_string() } else { left.to_string() };
@@ -334,56 +422,7 @@ impl Race {
             }
             Phase::Racing => {}
             Phase::Done(_) if self.trial() => self.trial_results(seat, hud, w, h, s, white, dim, warm),
-            Phase::Done(since) => {
-                // The results, as they come in; in a cup, the points table
-                // beside them.
-                let y0 = h * 0.26;
-                let (bw, bh) = (200.0 * s, (58.0 + 14.0 * n as f32) * s);
-                let mid = if self.cup.is_some() { w * 0.5 - bw * 0.5 - 6.0 * s } else { w * 0.5 };
-                let at = |hud: &mut Hud, x: f32, y: f32, size: f32, c: [f32; 4], t: &str| {
-                    let tw = Hud::text_width(t, size);
-                    hud.label((x - tw * 0.5).floor(), y, size, c, t);
-                };
-                hud.rect((mid - bw * 0.5).floor(), y0 - 8.0 * s, bw, bh, [0.0, 0.0, 0.0, 0.5]);
-                at(hud, mid, y0, s * 1.8, white, "RESULTS");
-                for (k, (who, _, fin)) in self.standings().iter().enumerate() {
-                    if pops.reveal && since < REVEAL_AFTER + REVEAL_GAP * (n - 1 - k) as f32 {
-                        continue;
-                    }
-                    let time = fin.map_or_else(|| if since > RUN_IN { "DNF".to_string() } else { "RACING".to_string() }, |t| clock(t, 1));
-                    let c = if *who == seat { warm } else { white };
-                    at(hud, mid, y0 + (22.0 + 14.0 * k as f32) * s, s * 1.2, c, &format!("{}  {:<6}  {}", ordinal(k + 1), self.name(*who), time));
-                }
-                if let Some(best) = self.best_lap(seat) {
-                    at(hud, mid, y0 + (24.0 + 14.0 * n as f32) * s, s, dim, &format!("YOUR BEST LAP {}", clock(best, 1)));
-                }
-                let enter = match &self.cup {
-                    None => "ENTER TO RACE AGAIN".to_string(),
-                    Some(c) if c.last() => "ENTER FOR THE PODIUM".to_string(),
-                    Some(c) => format!("ENTER FOR RACE {}: {}", c.at + 2, c.stops.get(c.at + 1).map_or(String::new(), |s| s.title.to_uppercase())),
-                };
-                centre(hud, y0 + bh + 2.0 * s, s, dim, &enter);
-                if let Some(c) = &self.cup {
-                    let x = w * 0.5 + bw * 0.5 + 6.0 * s;
-                    hud.rect((x - bw * 0.5).floor(), y0 - 8.0 * s, bw, bh, [0.0, 0.0, 0.0, 0.5]);
-                    let title = if c.done() { "FINAL TABLE".to_string() } else { format!("RACE {}/{}", c.at + 1, c.len()) };
-                    at(hud, x, y0, s * 1.8, white, &title);
-                    if !c.scored() {
-                        at(hud, x, y0 + 22.0 * s, s * 1.1, dim, "POINTS WHEN ALL ARE HOME");
-                    }
-                    let counted = match self.scored_at {
-                        Some(at) if pops.reveal => ((since - at) / COUNT_SECS).clamp(0.0, 1.0),
-                        _ => 1.0,
-                    };
-                    for (k, (who, pts)) in c.table().iter().enumerate().filter(|_| c.scored()) {
-                        // Up from what it had before this race.
-                        let had = self.cup_was.as_ref().and_then(|c| c.points.get(*who)).copied().unwrap_or(0).min(*pts);
-                        let pts = had + ((pts - had) as f32 * counted).round() as u32;
-                        let ink = if *who == seat { warm } else { white };
-                        at(hud, x, y0 + (22.0 + 14.0 * k as f32) * s, s * 1.2, ink, &format!("{}  {:<6}  {pts:>2} PTS", ordinal(k + 1), self.name(*who)));
-                    }
-                }
-            }
+            Phase::Done(since) => self.draw_board(seat, hud, pops, w, h, s, since),
         }
     }
 
@@ -452,6 +491,16 @@ impl Race {
         hud.rect(0.0, 0.0, w, h, [0.0, 0.0, 0.0, 0.35]);
         let mid = w * 0.5;
         at(hud, mid, h * 0.14, s * 2.6, [1.0, 0.82, 0.35, 1.0], &c.title);
+        let mut under: Vec<String> = Vec::new();
+        if self.mirror {
+            under.push("MIRROR".into());
+        }
+        if !self.titles.is_empty() {
+            under.push(self.titles.join(", ").to_uppercase());
+        }
+        if !under.is_empty() {
+            at(hud, mid, h * 0.14 + 30.0 * s, s * 1.2, dim, &under.join("   "));
+        }
         // The steps: second on the left, first in the middle, third on the
         // right, each kart's colour on its front.
         let table = c.table();
@@ -585,11 +634,13 @@ impl Race {
         hud.rect(x0 - 6.0 * s, y0 - 4.0 * s, pw + 6.0 * s, line * rows.len() as f32 + 6.0 * s, [0.0, 0.0, 0.0, 0.3]);
         for (k, &(who, _, fin)) in rows.iter().enumerate() {
             let y = y0 + k as f32 * line;
-            let ink = if who == seat { warm } else { white };
+            let out = self.is_gone(who);
+            let ink = if who == seat { warm } else if out { [1.0, 0.4, 0.35, 0.8] } else { white };
             let chip = 6.0 * s;
             hud.rect(x0, y + 1.0 * s, chip, chip, kart_colour(who));
             hud.label(x0 + chip + 4.0 * s, y, size, ink, &format!("{} {}", k + 1, self.name(who)));
             let gap = match (fin, k) {
+                (Some(_), _) if out => "OUT".to_string(),
                 (Some(t), _) => clock(t, 1),
                 (None, 0) => String::new(),
                 (None, _) => self.check_gap(rows[k - 1].0, who).map_or(String::new(), |g| format!("+{:.1}", g.max(0.0))),
@@ -606,7 +657,11 @@ impl Race {
     fn minimap(&self, seat: usize, hud: &mut Hud, w: f32, h: f32, s: f32) {
         let m = (96.0 * s).min(h * 0.3).floor();
         let (x0, y0) = (w - m - 24.0, h - m - 24.0);
-        let at = |u: Vec2| (x0 + u.x * m, y0 + u.y * m);
+        // Mirrored, the map turns over with the world on the screen.
+        let at = |u: Vec2| {
+            let x = if self.mirror { 1.0 - u.x } else { u.x };
+            (x0 + x * m, y0 + u.y * m)
+        };
         let dot = |hud: &mut Hud, (x, y): (f32, f32), d: f32, c: [f32; 4]| hud.rect((x - d * 0.5).floor(), (y - d * 0.5).floor(), d, d, c);
         let road = (2.5 * s).max(3.0);
         // The road, with a gap in it where it runs under itself.
@@ -660,7 +715,24 @@ impl Race {
         for (i, j) in [(0.0f32, 0.0f32), (1.0, 1.0)] {
             hud.rect((sx - q + i * q).floor(), (sy - q + j * q).floor(), q, q, [0.05, 0.05, 0.05, 1.0]);
         }
+        // The mutators' points round the lap (the next elimination), as a
+        // thick bar across the road in their colour.
+        for hk in &self.hooks {
+            for (r, ink) in hk.map_points(self) {
+                let (q, dir) = self.track.at(r);
+                let across = Vec2::new(-dir.y, dir.x);
+                let half = self.track.width_at(r) * 0.5 + 10.0;
+                let mut o = -half;
+                while o <= half {
+                    dot(hud, at(self.map.unit(q + across * o)), road * 1.6, ink);
+                    o += 1.0;
+                }
+            }
+        }
         for (i, b) in self.bots.iter().enumerate().rev() {
+            if self.is_gone(self.bot_k(i)) {
+                continue;
+            }
             let p = at(self.map.unit(Vec2::new(b.car.pos().x, b.car.pos().z)));
             dot(hud, p, 5.5 * s, [0.0, 0.0, 0.0, 0.8]);
             dot(hud, p, 4.0 * s, kart_colour(self.bot_k(i)));

@@ -120,7 +120,7 @@ pub fn build(pose: Pose, sp: &Species, model: &Model, seed: u32) -> Option<Anim>
     }
     let verb = sp.verb();
     if verb.flies() {
-        let pattern = sp.beh.flight.as_deref().and_then(flight::Pattern::parse).unwrap_or(verb.flight);
+        let pattern = sp.beh.flight.unwrap_or(verb.flight);
         let beat = sp.beh.wingbeat.unwrap_or_else(|| flight::beat_for(rig, model.voxel));
         return Some(Anim::flying(rig, flight::Flight::new(pattern, beat, seed | 1)));
     }
@@ -160,6 +160,7 @@ pub fn drive(anim: &mut Anim, model: &Model, sp: &Species, pose: Pose, at: Vec3,
                 perched,
                 landing: false,
                 cling: false,
+                afloat: false,
             },
         );
         return;

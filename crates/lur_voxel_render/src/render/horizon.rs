@@ -38,6 +38,55 @@ pub fn blank() -> Vec<u8> {
     v
 }
 
+/// A map being baked ahead of `Renderer::set_world` (`prebake`), and the
+/// heights it is baked from, which say whether it is the map asked for.
+struct Ahead {
+    heights: std::sync::Arc<Vec<f32>>,
+    n: usize,
+    world_size: f32,
+    side: usize,
+    job: Option<std::thread::JoinHandle<Vec<u8>>>,
+    texels: Option<Vec<u8>>,
+}
+
+static AHEAD: std::sync::Mutex<Option<Ahead>> = std::sync::Mutex::new(None);
+
+/// Start baking the map for `heights` (as `bake` takes them) on a thread of
+/// its own, for `take_or_bake` to hand `Renderer::set_world`: a world's
+/// loader calls this once the land is built, so the bake (80 ms for a 1.5 km
+/// world, 650 for the atlas) is not done on the main thread.
+pub fn prebake(heights: Vec<f32>, n: usize, world_size: f32, side: usize) {
+    let heights = std::sync::Arc::new(heights);
+    let from = heights.clone();
+    let job = std::thread::Builder::new().name("horizon map".into()).spawn(move || bake(&from, n, world_size, side)).ok();
+    *AHEAD.lock().unwrap_or_else(|e| e.into_inner()) = Some(Ahead { heights, n, world_size, side, job, texels: None });
+}
+
+/// Wait for the bake `prebake` started, if one is running: a loader thread
+/// calls this last, so the main thread is handed a finished map.
+pub fn wait() {
+    let mut slot = AHEAD.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(a) = slot.as_mut() {
+        if let Some(job) = a.job.take() {
+            a.texels = job.join().ok();
+        }
+    }
+}
+
+/// `bake`, from what `prebake` started if that was for these same heights.
+pub fn take_or_bake(heights: &[f32], n: usize, world_size: f32, side: usize) -> Vec<u8> {
+    wait();
+    let ahead = AHEAD.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some(a) = ahead {
+        if a.n == n && a.side == side && a.world_size == world_size && a.heights[..] == *heights {
+            if let Some(texels) = a.texels {
+                return texels;
+            }
+        }
+    }
+    bake(heights, n, world_size, side)
+}
+
 /// Bake the map from `heights`, an `n` x `n` grid of ground heights in metres
 /// over a world `world_size` metres across (what `Renderer::set_world` is
 /// given), into a map `side` cells across (`HORIZON_N` for one world, more
@@ -172,6 +221,24 @@ mod tests {
         // The corner is far from the hill and sees nearly all of the sky.
         assert!(map[AZIMUTHS * plane + idx(2, 2)] > 230, "open ground sees the sky");
         assert!(map[AZIMUTHS * plane + idx(hx, hz)] < map[AZIMUTHS * plane + idx(2, 2)], "ground under the hill sees less of it");
+    }
+
+    /// A map baked ahead is handed over only for the heights it was baked
+    /// from; any other land is baked when asked for.
+    #[test]
+    fn a_map_baked_ahead_is_only_for_its_own_heights() {
+        let (n, size, side) = (32usize, 256.0f32, 16usize);
+        let hill: Vec<f32> = (0..n * n).map(|i| ((i % n) as f32 - 16.0).abs() * 3.0).collect();
+        let flat = vec![0.0f32; n * n];
+        let want = bake(&hill, n, size, side);
+        assert_ne!(want, bake(&flat, n, size, side));
+        prebake(hill.clone(), n, size, side);
+        wait();
+        assert_eq!(take_or_bake(&hill, n, size, side), want);
+        assert!(AHEAD.lock().unwrap().is_none(), "taken once");
+        prebake(flat, n, size, side);
+        assert_eq!(take_or_bake(&hill, n, size, side), want, "another land's map was handed over");
+        assert_eq!(take_or_bake(&hill, n, size, side), want);
     }
 
     #[test]

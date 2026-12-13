@@ -62,13 +62,7 @@ impl Grid {
     /// A coarse field read between its cell centres.
     pub fn sample(&self, v: &[f32], p: Vec2) -> f32 {
         let c = self.cell();
-        let (gx, gz) = ((p.x / c - 0.5).clamp(0.0, self.n as f32 - 1.0), (p.y / c - 0.5).clamp(0.0, self.n as f32 - 1.0));
-        let (x0, z0) = (gx as usize, gz as usize);
-        let (x1, z1) = ((x0 + 1).min(self.n - 1), (z0 + 1).min(self.n - 1));
-        let (u, w) = (gx - x0 as f32, gz - z0 as f32);
-        let a = v[z0 * self.n + x0] * (1.0 - u) + v[z0 * self.n + x1] * u;
-        let b = v[z1 * self.n + x0] * (1.0 - u) + v[z1 * self.n + x1] * u;
-        a * (1.0 - w) + b * w
+        crate::util::bilinear(v, self.n, p.x / c - 0.5, p.y / c - 0.5)
     }
 
     /// Give the fields what changed here since `before`, so the fine detail

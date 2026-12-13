@@ -392,9 +392,9 @@ impl Catalogue {
         // KART_SPECS=file.json lays numbers over vehicles by name
         // ({"kart_heavy": {"top_speed": 32.5}}), for tuning from headless
         // runs without touching the library.
-        let over: serde_json::Map<String, serde_json::Value> = std::env::var("KART_SPECS")
-            .ok()
-            .and_then(|p| std::fs::read_to_string(&p).map_err(|e| eprintln!("KART_SPECS {p}: {e}")).ok())
+        let over: serde_json::Map<String, serde_json::Value> = lur_base::knob::KART_SPECS
+            .get()
+            .and_then(|p| std::fs::read_to_string(p).map_err(|e| eprintln!("KART_SPECS {p}: {e}")).ok())
             .and_then(|t| serde_json::from_str(&t).map_err(|e| eprintln!("KART_SPECS: {e}")).ok())
             .unwrap_or_default();
         for (file, mut v) in crate::inherit::resolve(entries, &mut errors) {

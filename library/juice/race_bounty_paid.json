@@ -1,0 +1,13 @@
+{
+  "name": "race_bounty_paid",
+  "version": 1,
+  "introduced_by": "race_mutators",
+  "notes": "BOUNTY ON THE LEADER: the player's hit on the bounty kart paid a boost. Big gold words, a coin chime, and the rush of the boost.",
+  "color": [255, 215, 60],
+  "say": {"size": 3.0, "hold_s": 1.5, "priority": 5, "style": "race_gold"},
+  "tint": {"alpha": 0.25, "secs": 0.5},
+  "view": {"fov": 0.05, "attack": 0.02, "secs": 0.5},
+  "rush": {"blur": 0.4, "fringe": 0.6, "attack": 0.02, "secs": 0.5},
+  "sound": {"chime": "best", "gain": 0.8},
+  "rumble": 0.4
+}

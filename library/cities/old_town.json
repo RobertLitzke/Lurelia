@@ -60,6 +60,7 @@
     "rail": "timber_fence",
     "town_wall": "town_wall",
     "garden": "garden_hedge",
-    "hedge": "hedgerow"
+    "hedge": "hedgerow",
+    "court": ["tree", "well", "market_cross"]
   }
 }

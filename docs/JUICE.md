@@ -62,10 +62,44 @@ who killed the player last, the lead). The match's rules write to it and never r
   (`race_photo_finish`): a white flash, the world all but stopped for 1.3 s, and the margin
   under PHOTO FINISH. The gold burst and glitter off a finished kart are the race's own
   (`finish_burst`, `finish_trail` in `library/fx/`), not juice.
+  In a cup with a sky by the lap (the Opal Cup, `race/sky.rs`) each change of weather is
+  `RaceMoment::Sky`: its line as a banner and a sound for what is coming, `race_sky_wet` for
+  rain, `race_sky_storm` for a storm or thunder (a deep note and a rumble), `race_sky_snow`,
+  `race_sky_dark` for fog or a lap after dusk, and `race_sky_clear` for the rest. The last lap's
+  lands harder. The results board (`race/board.rs`) comes in as the arena's does and sends
+  `RaceMoment::Board` for each step, played on the arena's board recipes: the winner, each row
+  from last place up rising in pitch, each award a step higher. A cup's podium sends a row for
+  each step and an award for the trophy line.
+  The race mutators (GUIDE.md, "Kart racing") have their own moments. ELIMINATION sends
+  `RaceMoment::Danger` to a player in last as the point nears (`race_danger`: YOU ARE LAST
+  and the metres, a warning chime that rises a step at each of the three warnings),
+  `Saved` when the point passes and someone else went (`race_saved`), `Out` for each kart
+  out (`race_out`: NAME IS OUT in the kart's colour, or YOU ARE OUT with the place), and
+  `FinalTwo` when two are left (`race_final_two`, a fanfare). BOUNTY ON THE LEADER sends
+  `BountyOn` when the bounty moves (`race_bounty_on`, gold) and `BountyPaid` to the kart
+  that hit it (`race_bounty_paid`: BOUNTY, the boost sound); the holder hears the hit as
+  `race_hit_by`. LOW GRAVITY sends `Float` on landing after 1.6 s or more in the air
+  (`race_float`, HANG TIME and the seconds), since the jump moments do not scale with
+  air time.
 - **The arena** is crisp. Kills go up with up to two medals (docs/SHOOTER.md, "The dead"), and
   each kill of a streak sounds higher. The map's name over the opening shot, FIGHT, the lead,
   match point, the last minute, flags and the result are banners, and a bot on a run is a
-  callout.
+  callout. THE RELIC (docs/SHOOTER.md) sends `ArenaMoment::Relic`: taken, dropped and back
+  use the flag's recipe (`arena_flag`), and a step up in its value uses `arena_relic_worth`, a
+  gold sweep with a chime. Its last 30 seconds are `ArenaMoment::SecondsLeft` on the last
+  minute's recipe. Killing the player's nemesis is `arena_payback`, louder than a medal. The
+  kill camera's caption is `ArenaMoment::KilledBy` (`arena_killed_by`), a banner that clears
+  the lane. The final board's reveal sends `ArenaMoment::Reveal` a step at a time: the
+  winner (`arena_board_winner`), each row from last place up (`arena_board_row`, rising in
+  pitch to the top), each award (`arena_board_award`, a step higher each) and each
+  head-to-head line (`arena_board_rival`, or `arena_board_turned` where the lead changed
+  hands). These are sounds only; the board draws itself (docs/SHOOTER.md, "The final
+  board"). They are told after the match is over (`Feats::tell_after`), which nothing else is.
+  JUGGERNAUT (docs/SHOOTER.md) sends `ArenaMoment::Juggernaut`: a new juggernaut is
+  `arena_juggernaut`, a big banner in acid green and magenta (lettering `arena_giant`) with a
+  deep chime and a rumble, louder when it is the player; each step it grows after that is
+  `arena_juggernaut_grow`, a callout whose chime rises with the size. Both use the fighter's
+  own colour.
 - **The zombie round** keeps quiet so that hordes land. An ordinary kill is only felt. Danger
   (how many are after the player, and how near) darkens the edges quickly and lifts slowly, with
   a heartbeat. Being held closes the view in and pulls it about. A refuge is warmer and quieter.
@@ -85,7 +119,10 @@ Russo One and the zombie round Creepster (all OFL, `library/fonts/`). A director
 as a rival's, replaces the gradient. The words never take the recipe's `color`, which is for
 the edges and rings and may be nearly black. `crates/lur_modes/src/juice/lettering.rs` works out each letter and
 `Hud::fancy` draws it. The race's countdown, place and drift marks and the damage numbers are
-lettered too (`Pops::words`). With announcements off, all of it is plain type again.
+lettered too (`Pops::words`). A results screen's headline wears the game's loudest style
+(`Pops::headline`: the arena's `arena_win`, the race's `race_gold`), its letters coming in
+as the screen does, and `Pops::words_in` letters a line arriving. With announcements off,
+all of it is plain type again.
 
 A new face goes in `library/fonts/` with its licence, then in `bake_atlas.py` and `font::Face`.
 

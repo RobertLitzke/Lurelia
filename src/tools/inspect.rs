@@ -23,7 +23,7 @@ pub fn profile_gen(args: &Args) {
     // The most materials one chunk's palette held, and how many fell past
     // its 255th and were drawn as another.
     let (mut widest, mut over) = (0usize, 0u64);
-    let hashing = std::env::var_os("GEN_HASH").is_some();
+    let hashing = lur_base::knob::GEN_HASH.is_set();
     let (mut voxel_hash, mut mesh_hash) = (crate::util::FxHasher::default(), crate::util::FxHasher::default());
     let t = Instant::now();
     let mut n = 0;
@@ -122,7 +122,7 @@ pub fn atlas_map(name: &str, path: &std::path::Path) -> i32 {
     for line in world::tiles::seam_report(&layout, &worlds) {
         println!("{line}");
     }
-    let m_px = std::env::var("VG_MAP_M").ok().and_then(|v| v.parse().ok()).unwrap_or(4.0f32);
+    let m_px = lur_base::knob::VG_MAP_M.or(4.0f32);
     let (w, h, img) = world::tiles::map_image(&layout, &worlds, m_px);
     match lur_base::util::save_png(path, w as u32, h as u32, &img) {
         Ok(()) => {
@@ -206,21 +206,21 @@ pub fn write_map(args: &Args, path: &std::path::Path) {
 /// the library. Returns the exit code (1 when anything is wrong).
 pub fn check_world(args: &Args) -> i32 {
     let name = worldload::selected();
-    let (edges, seam_problems) = worldload::edges_for(&name);
+    let files = worldload::WorldFiles::read(&name);
+    let (edges, seam_problems) = worldload::edges_for(&files);
     // Every entry is checked, and then the world is built as the game
     // builds it, with only its own biomes and its neighbours'.
-    let (mut lib, errors) = worldload::whole_library_for(&name);
+    let (mut lib, errors) = worldload::whole_library_for(&files);
     let mut problems: Vec<String> = errors;
     problems.extend(seam_problems);
     problems.extend(crate::libcheck::validate(&lib));
     let summary = lib.summary();
-    let dir = worldload::world_dir(&name);
-    if let Some(mine) = worldload::held_biomes(&dir) {
+    if let Some(mine) = worldload::held_biomes(&files) {
         lib.keep_biomes(&mine);
     }
     problems.extend(crate::brain::avatar::build(Some(&lib), &mut crate::models::palette()).problems);
     println!("library: {summary}; {} biomes and {} texture layers for this world", lib.biomes.len(), world::matlib::layer_count());
-    match world::chronicle::build_world_with(&dir, lib, &edges) {
+    match world::chronicle::build_world_with(&files, lib, &edges) {
         Ok(w) => {
             if args.gazetteer {
                 println!("{}", world::chronicle::gazetteer(&w));
@@ -228,7 +228,7 @@ pub fn check_world(args: &Args) -> i32 {
             problems.extend(w.warnings.iter().map(|x| format!("world {name}: {x}")));
             problems.extend(w.def.gravity.problem().map(|x| format!("world {name}: {x}")));
             if crate::launch::explorable(&name) {
-                problems.extend(world::survey::Survey::check(&w, &dir).map(|x| format!("world {name}: {x}")));
+                problems.extend(world::survey::Survey::check(&w, &files.dir).map(|x| format!("world {name}: {x}")));
             }
             if let Some(sh) = w.def.shooter.as_ref() {
                 problems.extend(crate::shooter::teams::check(sh).into_iter().map(|x| format!("world {name}: {x}")));
@@ -301,7 +301,8 @@ pub fn seam(path: &std::path::Path) -> i32 {
     use glam::Vec2;
     use world::seam::{Edge, Side};
     let name = worldload::selected();
-    let (near, problems) = worldload::neighbours_of(&name);
+    let files = worldload::WorldFiles::read(&name);
+    let (near, problems) = worldload::neighbours_of(&files);
     for p in &problems {
         eprintln!("{p}");
     }
@@ -309,14 +310,11 @@ pub fn seam(path: &std::path::Path) -> i32 {
         eprintln!("world {name} names no neighbours that build");
         return 1;
     }
-    let dir = worldload::world_dir(&name);
-    let def: serde_json::Value = std::fs::read_to_string(dir.join("world.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-    let size = def["size_m"].as_f64().unwrap_or(0.0) as f32;
-    let sea = def["sea_level_m"].as_f64().unwrap_or(0.0) as f32;
+    let (size, sea) = (files.num("size_m"), files.num("sea_level_m"));
     let n = (size / world::fields::CELL).round() as usize;
     let edges: Vec<Edge> = near.iter().map(|(s, o, w)| Edge::take(w, *s, *o, n, sea)).collect();
-    let (lib, _) = worldload::library_for(&name);
-    let w = match world::chronicle::build_world_with(&dir, lib, &edges) {
+    let (lib, _) = worldload::library_for(&files);
+    let w = match world::chronicle::build_world_with(&files, lib, &edges) {
         Ok(w) => w,
         Err(e) => {
             eprintln!("world {name}: {e}");
@@ -330,7 +328,7 @@ pub fn seam(path: &std::path::Path) -> i32 {
         println!("{}", world::seam::report(&w, e));
     }
     // Each world's corner in this world's metres, then one canvas round all.
-    let per_m: f32 = std::env::var("VG_MAP_PX_PER_M").ok().and_then(|v| v.parse().ok()).unwrap_or(0.5);
+    let per_m: f32 = lur_base::knob::VG_MAP_PX_PER_M.or(0.5);
     let mut tiles: Vec<(Vec2, &world::fields::World)> = vec![(Vec2::ZERO, &w)];
     for (side, off, far) in &near {
         let fs = far.f.size;

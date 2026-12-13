@@ -9,16 +9,16 @@ pub struct Path {
     from: Pos,
     to: Pos,
     width: f32,
-    mat: String,
+    mat: crate::library::MatName,
 }
 
 impl Process for Path {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let Path { from, to, width, mat } = self;
-        let (a, b) = (cx.pos(from), cx.pos(to));
-        let m = cx.mat(mat);
+        let (a, b) = (cx.pos(from)?, cx.pos(to)?);
+        let m = cx.mat(mat)?;
         let line = densify(&[a, b], 4.0, cx.seed);
         stamp_path(&mut cx.f, &line, *width, m);
-        format!("path {:.0} m", a.distance(b))
+        Ok(format!("path {:.0} m", a.distance(b)))
     }
 }

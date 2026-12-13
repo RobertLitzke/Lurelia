@@ -1,0 +1,39 @@
+{
+  "places": {
+    "cairn": [128.0, 150.0]
+  },
+  "events": [
+    {
+      "year": -1000,
+      "event": "terrain",
+      "cause": "A level lawn six metres over the sea, with the sea along the south edge so the world has a shore and a seabed.",
+      "base": 16,
+      "hills": 2,
+      "ridges": 0,
+      "rough": 0,
+      "vary": 0,
+      "warp": 1,
+      "shelf": 3,
+      "sea": [{"edge": "south", "reach": 60, "bays": 0, "skerries": 0}]
+    },
+    {
+      "year": -10,
+      "event": "place",
+      "cause": "A cairn on the lawn, so the world has a placed structure and a point of interest.",
+      "structure": "fix_cairn",
+      "at": "cairn",
+      "bearing": 0,
+      "poi": "the cairn"
+    },
+    {
+      "year": -9,
+      "event": "lamp",
+      "cause": "A lamp on the cairn, so the world has a light.",
+      "at": "cairn",
+      "points": [[0.0, 0.0, 2.0]],
+      "reach": 8.0,
+      "strength": 1.0,
+      "colour": [255, 240, 214]
+    }
+  ]
+}

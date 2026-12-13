@@ -44,6 +44,27 @@ impl Stage {
     }
 }
 
+crate::util::named! {
+    /// The ages a display or a call may ask for (`MemberDef::age`,
+    /// `CallDef::age`): the living ones, since the dead take part in nothing.
+    pub enum AgeClass {
+        Juvenile = "juvenile",
+        Adult = "adult",
+        Aged = "aged",
+    }
+}
+
+impl AgeClass {
+    /// The stage of an individual of this age.
+    pub fn stage(self) -> Stage {
+        match self {
+            AgeClass::Juvenile => Stage::Juvenile,
+            AgeClass::Adult => Stage::Adult,
+            AgeClass::Aged => Stage::Aged,
+        }
+    }
+}
+
 /// What this creature's individuals carry, resolved from the library entry and
 /// its size.
 #[derive(Clone, Copy, Debug)]
@@ -102,14 +123,14 @@ pub const BONES_LAST_S: f32 = 750.0;
 /// How long a fresh kill stays a body before it is bones.
 pub const CARCASS_S: f32 = 60.0;
 
-fn share(var: &str, default: f32) -> f32 {
-    std::env::var(var).ok().and_then(|s| s.parse().ok()).map_or(default, |v: f32| v.clamp(0.0, 1.0))
+fn share(var: &lur_base::knob::Knob, default: f32) -> f32 {
+    var.parse().map_or(default, |v: f32| v.clamp(0.0, 1.0))
 }
 
 /// The shares in use, with the dev overrides applied. `VG_DEAD_SHARE=0.3`
 /// fills a field with skeletons to look at them.
 pub fn shares() -> (f32, f32, f32) {
-    (share("VG_JUVENILE_SHARE", JUVENILE_SHARE), share("VG_AGED_SHARE", AGED_SHARE), share("VG_DEAD_SHARE", DEAD_SHARE))
+    (share(&lur_base::knob::VG_JUVENILE_SHARE, JUVENILE_SHARE), share(&lur_base::knob::VG_AGED_SHARE, AGED_SHARE), share(&lur_base::knob::VG_DEAD_SHARE, DEAD_SHARE))
 }
 
 /// One individual's stage from a roll in 0..1. The bands are fixed, so turning

@@ -19,8 +19,8 @@ const POST: &str = include_str!("../shaders/post.wgsl");
 
 /// Constants the shaders share with Rust.
 /// A comparison switch: on unless its variable is set to "0".
-fn env_on(var: &str) -> bool {
-    std::env::var(var).map(|v| v != "0").unwrap_or(true)
+fn env_on(var: &lur_base::knob::Knob) -> bool {
+    !var.off()
 }
 
 fn prelude() -> String {
@@ -45,43 +45,52 @@ fn prelude() -> String {
         // How a card's growing-in is spread over its fade (foliage.wgsl
         // grow). Below 1 it rises fast while the card is far off and eases
         // as you walk up; VOXEL_GROW_CURVE=1 is the old straight ramp.
-        format!("const GROW_CURVE: f32 = {:?};", std::env::var("VOXEL_GROW_CURVE").ok().and_then(|v| v.parse().ok()).unwrap_or(0.4f32)),
+        format!("const GROW_CURVE: f32 = {:?};", lur_base::knob::VOXEL_GROW_CURVE.or(0.4f32)),
         // The baked skyline map (render/horizon.rs): its shadow and its sky
         // occlusion, and the shadow the clouds throw (scene.wgsl). All three
         // are what the distance is lit by, so each has a switch for
         // comparisons: VOXEL_HORIZON=0, VOXEL_SKY_OCCLUSION=0, VOXEL_CLOUD_SHADOW=0.
         format!("const HORIZON_AZIMUTHS: i32 = {};", super::horizon::AZIMUTHS),
-        format!("const HORIZON_ON: bool = {};", env_on("VOXEL_HORIZON")),
-        format!("const SKY_OCCLUSION_ON: bool = {};", env_on("VOXEL_SKY_OCCLUSION")),
-        format!("const CLOUD_SHADOW_ON: bool = {};", env_on("VOXEL_CLOUD_SHADOW")),
+        format!("const HORIZON_ON: bool = {};", env_on(&lur_base::knob::VOXEL_HORIZON)),
+        format!("const SKY_OCCLUSION_ON: bool = {};", env_on(&lur_base::knob::VOXEL_SKY_OCCLUSION)),
+        format!("const CLOUD_SHADOW_ON: bool = {};", env_on(&lur_base::knob::VOXEL_CLOUD_SHADOW)),
         // The sun stopped at the land's surface, so it does not reach through
         // rock into a cave or a buried room (scene.wgsl under_land);
         // VOXEL_SUNK_SHADOW=0 for comparisons.
-        format!("const SUNK_ON: bool = {};", env_on("VOXEL_SUNK_SHADOW")),
+        format!("const SUNK_ON: bool = {};", env_on(&lur_base::knob::VOXEL_SUNK_SHADOW)),
         // Parts of fs_terrain, each with a switch for timing what it costs:
         // the haze and mist (VOXEL_TERRAIN_FOG=0), the land's normal under
         // stepped ground (VOXEL_LAND_NORMAL=0), the texture read
         // (VOXEL_TERRAIN_TEXTURE=0) and the per-voxel jitter and leaf turns
         // (VOXEL_TERRAIN_JITTER=0).
-        format!("const T_FOG_ON: bool = {};", env_on("VOXEL_TERRAIN_FOG")),
-        format!("const T_LAND_N_ON: bool = {};", env_on("VOXEL_LAND_NORMAL")),
-        format!("const T_TEX_ON: bool = {};", env_on("VOXEL_TERRAIN_TEXTURE")),
-        format!("const T_JITTER_ON: bool = {};", env_on("VOXEL_TERRAIN_JITTER")),
+        format!("const T_FOG_ON: bool = {};", env_on(&lur_base::knob::VOXEL_TERRAIN_FOG)),
+        format!("const T_LAND_N_ON: bool = {};", env_on(&lur_base::knob::VOXEL_LAND_NORMAL)),
+        format!("const T_TEX_ON: bool = {};", env_on(&lur_base::knob::VOXEL_TERRAIN_TEXTURE)),
+        format!("const T_JITTER_ON: bool = {};", env_on(&lur_base::knob::VOXEL_TERRAIN_JITTER)),
+        // More parts with a switch for timing: the broad colour fields of
+        // calm_tint and classic_patch (LUR_TERRAIN_NOISE=0) and the blur of
+        // the distance (LUR_SOFTEN_DISTANCE=0, post.wgsl).
+        format!("const T_NOISE_ON: bool = {};", env_on(&lur_base::knob::LUR_TERRAIN_NOISE)),
+        // The sky's colour by direction, baked each frame for the haze
+        // (common.wgsl haze_sky); LUR_SKY_LOOKUP=0 works it out per pixel.
+        format!("const SKY_MAP_ON: bool = {};", env_on(&lur_base::knob::LUR_SKY_LOOKUP)),
+        format!("const SKY_MAP_SIZE: vec2<f32> = {};", v2([super::SKY_MAP_W as f32, super::SKY_MAP_H as f32])),
+        format!("const SOFTEN_ON: bool = {};", env_on(&lur_base::knob::LUR_SOFTEN_DISTANCE)),
         // VOXEL_FLAT_TERRAIN=1: the terrain's pixels skip all their work and
         // come out one flat colour (scene.wgsl fs_terrain), with the vertex
         // shader untouched, to tell the cost of the pixels from the corners.
-        format!("const FLAT_TERRAIN: bool = {};", std::env::var("VOXEL_FLAT_TERRAIN").is_ok_and(|v| v != "0")),
+        format!("const FLAT_TERRAIN: bool = {};", lur_base::knob::VOXEL_FLAT_TERRAIN.on()),
         // How much of the sky fill a closed-in hollow loses.
         format!("const SKY_OPENNESS: f32 = {:?};", 0.55f32),
         // The grass understory (scene.wgsl); VOXEL_UNDERSTORY=0 for comparisons.
-        format!("const UNDER_ON: bool = {};", std::env::var("VOXEL_UNDERSTORY").map(|v| v != "0").unwrap_or(true)),
+        format!("const UNDER_ON: bool = {};", !lur_base::knob::VOXEL_UNDERSTORY.off()),
         format!("const M_FOLIAGE_FW: u32 = {}u;", flag::FOLIAGE),
         format!("const M_GROWS: u32 = {}u;", flag::GROWS),
         // Distant canopies broken into clumps of sun and shade (scene.wgsl);
         // VOXEL_DAPPLE=0 for comparisons.
-        format!("const DAPPLE_ON: bool = {};", std::env::var("VOXEL_DAPPLE").map(|v| v != "0").unwrap_or(true)),
+        format!("const DAPPLE_ON: bool = {};", !lur_base::knob::VOXEL_DAPPLE.off()),
         // VOXEL_CROWN_TINT=0 for comparisons.
-        format!("const CROWN_TINT_ON: bool = {};", std::env::var("VOXEL_CROWN_TINT").map(|v| v != "0").unwrap_or(true)),
+        format!("const CROWN_TINT_ON: bool = {};", !lur_base::knob::VOXEL_CROWN_TINT.off()),
         // Per-voxel jitter for the classic style's texture set (render/texsets.rs).
         format!("const TEX_JITTER: f32 = {:?};", super::texsets::JITTER),
         // Material flags in mats[m].w (world/matlib.rs flag).
@@ -126,7 +135,7 @@ fn prelude() -> String {
 /// onto them. The saturated style's default is a pushed golden hour (pal3); VOXEL_GRADE=legacy
 /// turns the lot off for comparison.
 pub fn grade_variant(key: &str) -> u32 {
-    let v = std::env::var("VOXEL_GRADE").unwrap_or_default();
+    let v = lur_base::knob::VOXEL_GRADE.get().unwrap_or_default();
     if v.split(',').any(|t| t.trim() == "legacy") {
         return 0;
     }

@@ -5,10 +5,26 @@
 use super::Process;
 use serde::de::DeserializeOwned;
 
-/// One event kind: its name in chronicle.json and how to read its fields.
+/// One event kind: its name in chronicle.json, how to read its fields, and
+/// the library entries it falls back on for fields an event leaves out
+/// (`Defaults`), which no file spells, so `worldload::reach` adds them.
 pub struct EventType {
     pub name: &'static str,
     pub parse: Parse,
+    pub defaults: Defaults,
+}
+
+/// The library entries event `e` (its object in chronicle.json) uses without
+/// naming them.
+pub type Defaults = fn(&serde_json::Value, &crate::library::Library) -> Vec<&'static str>;
+
+fn no_defaults(_: &serde_json::Value, _: &crate::library::Library) -> Vec<&'static str> {
+    Vec::new()
+}
+
+/// Whether event `e` leaves `field` out.
+pub(crate) fn left_out(e: &serde_json::Value, field: &str) -> bool {
+    e.get(field).is_none_or(|v| v.is_null())
 }
 
 /// Reads an event's own fields, passing each key it doesn't know to the
@@ -20,12 +36,19 @@ fn parse<T: DeserializeOwned + Process + 'static>(v: serde_json::Value, unknown:
 }
 
 /// `module: Type` per event kind: declares `mod module;` and registers `Type`
-/// under the name `module`.
+/// under the name `module`. `module: Type => defaults` names the function
+/// that lists what it falls back on (`Defaults`).
 macro_rules! registry {
-    ($($name:ident: $ty:ident,)*) => {
+    ($($name:ident: $ty:ident $(=> $defaults:path)?,)*) => {
         $(pub mod $name;)*
-        pub const EVENTS: &[EventType] = &[$(EventType { name: stringify!($name), parse: parse::<$name::$ty> },)*];
+        pub const EVENTS: &[EventType] = &[$(EventType {
+            name: stringify!($name),
+            parse: parse::<$name::$ty>,
+            defaults: registry!(@defaults $($defaults)?),
+        },)*];
     };
+    (@defaults $d:path) => { $d };
+    (@defaults) => { no_defaults };
 }
 
 registry! {
@@ -58,25 +81,25 @@ registry! {
     mesa: Mesa,
     road: Road,
     track: Track,
-    circuit: Circuit,
+    circuit: Circuit => circuit::defaults_used,
     spires: Spires,
     reef: Reef,
     dunes: Dunes,
     heightmap: Heightmap,
-    city: City,
+    city: City => city::defaults_used,
     subside: Subside,
     bayou: Bayou,
     earthwork: Earthwork,
     area: AreaEvent,
-    sign: SignEvent,
+    sign: SignEvent => sign::defaults_used,
     lamp: LampEvent,
     ribbon: Ribbon,
     route: Route,
     stairs: Stairs,
     network: Network,
     village: Village,
-    town: Town,
-    fields: FieldsEvent,
+    town: Town => town::defaults_used,
+    fields: FieldsEvent => town::defaults_used,
     watercourse: Watercourse,
     trough: Trough,
     cirque: Cirque,
@@ -85,8 +108,8 @@ registry! {
     dip: Dip,
     sea_ice: SeaIce,
     icefall: Icefall,
-    coral_reef: CoralReef,
-    atoll: Atoll,
+    coral_reef: CoralReef => coral_reef::defaults_used,
+    atoll: Atoll => atoll::defaults_used,
     cenote: Cenote,
     vent: Vent,
     terrain: Terrain,
@@ -107,17 +130,7 @@ registry! {
 /// No file spells these, so `worldload::reach` adds them to the world's
 /// reach. An event that names a library entry in code lists it here.
 pub fn defaults_used(e: &serde_json::Value, lib: &crate::library::Library) -> Vec<&'static str> {
-    let left_out = |field: &str| e.get(field).is_none_or(|v| v.is_null());
-    let town_kit = || e.get("kit").and_then(|k| k.as_str()).and_then(|k| lib.city_kit(k));
-    match e.get("event").and_then(|v| v.as_str()).unwrap_or("") {
-        "town" | "fields" => town_kit().map(|k| k.town.defaults_used()).unwrap_or_default(),
-        "circuit" => circuit::DEFAULTS.to_vec(),
-        "atoll" if left_out("rock") => vec![atoll::ROCK],
-        "coral_reef" if left_out("rock") => vec![coral_reef::ROCK],
-        "sign" if left_out("style") => vec![sign::STYLE],
-        "city" if left_out("kit") => vec![city::KIT],
-        _ => Vec::new(),
-    }
+    e.get("event").and_then(|v| v.as_str()).and_then(find).map(|t| (t.defaults)(e, lib)).unwrap_or_default()
 }
 
 pub fn find(name: &str) -> Option<&'static EventType> {

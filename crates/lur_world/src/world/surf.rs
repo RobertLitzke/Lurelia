@@ -12,6 +12,7 @@
 //! same numbers (`Shore::swell_at`), so what floats rides the waves it shows.
 
 use super::fields::Fields;
+use super::noise::smoothstep;
 use glam::Vec2;
 use serde::Deserialize;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -188,7 +189,7 @@ impl Shore {
         if h < 0.02 {
             return 0.0;
         }
-        let up = smooth(0.0, 0.16, f) * (1.0 - smooth(0.22, 0.8, f));
+        let up = smoothstep(0.0, 0.16, f) * (1.0 - smoothstep(0.22, 0.8, f));
         h * 0.4 * up * (0.75 + 0.5 * vnoise2(x * 0.12, z * 0.12))
     }
 
@@ -211,14 +212,14 @@ impl Shore {
 /// aliased. scene.wgsl `swell` is the same.
 #[allow(clippy::too_many_arguments)]
 pub fn swell(p: Vec2, t: f32, heading: Vec2, height: f32, length: f32, wind: f32, open: f32, depth: f32, spacing: f32) -> (f32, Vec2) {
-    let a = height * 0.5 * wind.clamp(0.5, 2.0) * open * smooth(0.4, 4.0, depth);
+    let a = height * 0.5 * wind.clamp(0.5, 2.0) * open * smoothstep(0.4, 4.0, depth);
     if a <= 0.0 {
         return (0.0, Vec2::ZERO);
     }
     let (mut y, mut slope) = (0.0, Vec2::ZERO);
     for (i, &(ls, turn, share)) in SWELL.iter().enumerate() {
         let len = length * ls;
-        let keep = 1.0 - smooth(len * 0.12, len * 0.25, spacing);
+        let keep = 1.0 - smoothstep(len * 0.12, len * 0.25, spacing);
         if keep <= 0.0 {
             continue;
         }
@@ -232,11 +233,6 @@ pub fn swell(p: Vec2, t: f32, heading: Vec2, height: f32, length: f32, wind: f32
         slope -= d * (amp * k * phase.sin());
     }
     (y, slope)
-}
-
-fn smooth(e0: f32, e1: f32, x: f32) -> f32 {
-    let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
 }
 
 /// Which way the swell runs: in from the open sea, the opposite of the way

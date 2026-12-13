@@ -30,6 +30,9 @@ pub struct Item<C> {
     pub changed: bool,
     /// The heading this line is the first under, in an open dropdown.
     pub group: Option<&'static str>,
+    /// A line that cannot be picked as things stand (a mutator that clashes
+    /// with one already on): drawn faint. Choosing it is the app's to refuse.
+    pub dim: bool,
     pub choice: C,
 }
 
@@ -46,6 +49,7 @@ impl<C> Item<C> {
             button: false,
             changed: false,
             group: None,
+            dim: false,
             choice,
         }
     }
@@ -435,7 +439,13 @@ pub fn draw_menu<C>(hud: &mut Hud, menu: &mut Menu, heading: &str, items: &[Item
         let base = (ry + 0.62 * size + cap).round();
         let mid = base - cap * 0.5;
         let lt = line_type(u, lit);
-        let ink = if lit { Ink::Grad(&p.lit) } else { Ink::Flat(p.ink) };
+        let ink = if it.dim {
+            Ink::Flat(with_a(p.ink, if lit { 0.55 } else { 0.35 }))
+        } else if lit {
+            Ink::Grad(&p.lit)
+        } else {
+            Ink::Flat(p.ink)
+        };
         let halo = if lit { 0.9 } else { 0.7 };
         let lw = Hud::measure(lt, &it.label);
         if place == Place::Centre && !tabled {
@@ -485,12 +495,14 @@ pub fn draw_menu<C>(hud: &mut Hud, menu: &mut Menu, heading: &str, items: &[Item
             right = if lit {
                 let aw = Hud::measure(vt, "\u{2039}  ") + 1.2 * u;
                 minus = [vx - 0.6 * u, ry, aw, line_h];
-                let end = vx + hud.set_lit(vt, vx, base, Ink::Flat(p.apricot), 0.6, &format!("\u{2039}  {v}  \u{203a}"));
+                let ink = if it.dim { with_a(p.apricot, 0.45) } else { p.apricot };
+                let end = vx + hud.set_lit(vt, vx, base, Ink::Flat(ink), 0.6, &format!("\u{2039}  {v}  \u{203a}"));
                 plus = [end - aw + 0.6 * u, ry, aw, line_h];
                 end
             } else {
                 let vx = vx + Hud::measure(vt, "\u{2039}  ") + vt.track * vt.size;
-                vx + hud.set_lit(vt, vx, base, Ink::Flat(p.ink_value), 0.6, v)
+                let ink = if it.dim { with_a(p.ink_value, 0.35) } else { p.ink_value };
+                vx + hud.set_lit(vt, vx, base, Ink::Flat(ink), 0.6, v)
             };
             // What the value comes to, under it where the value starts.
             if let Some(sub) = &it.sub {

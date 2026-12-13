@@ -311,8 +311,8 @@ struct Counts {
 #[test]
 #[ignore]
 fn ground_count() {
-    let name = std::env::var("WORLD").unwrap_or_else(|_| "kitehold".into());
-    let at: Vec<f32> = std::env::var("AT").unwrap_or_else(|_| "560,1300".into()).split(',').filter_map(|s| s.parse().ok()).collect();
+    let name = lur_base::knob::WORLD.get().unwrap_or("kitehold").to_string();
+    let at: Vec<f32> = lur_base::knob::AT.get().unwrap_or("560,1300").split(',').filter_map(|s| s.parse().ok()).collect();
     let _lock = crate::world::matlib::table_lock();
     crate::worldload::select(&name);
     let world = crate::worldload::build(&name, false).expect("world loads");
@@ -325,14 +325,13 @@ fn ground_count() {
         let span = 8.0 * (1u32 << lod) as f32;
         let (cx, cz) = ((at[0] / span).floor() as i32, (at[1] / span).floor() as i32);
         let mut c = Counts::default();
-        crate::mesh::set_mesh_lod(lod);
         for dz in -3..=3 {
             for dx in -3..=3 {
                 let key = ColKey { lod, x: cx + dx, z: cz + dz };
                 let mut ground: Vec<Option<Top>> = vec![None; N * N];
                 let mut layers: crate::util::FxHashMap<i32, Vec<Option<Top>>> = Default::default();
                 g.gen_column_with(key, None, &mut scratch, |cy, padded, colh| {
-                    mesh_chunk_t(padded, true, Some(colh), lod <= 1, &[], &[], &mut m);
+                    mesh(padded, &MeshOpts { colh: Some(colh), leaf_blocks: lod <= 1, lod, ..Default::default() }, &mut m);
                     c.all += m.quads.len();
                     // One chunk's tops for the heightfield rectangles; a
                     // column with two tops keeps them as they are.

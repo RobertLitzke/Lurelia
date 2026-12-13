@@ -64,7 +64,6 @@ use super::terrain::Terrain;
 use super::{Creature, Look, Species};
 use crate::anim::life::{Act, Input};
 use crate::anim::Anim;
-use crate::models::Model;
 use crate::util::FxHashMap as HashMap;
 use crate::world::noise::{hash32, Rng};
 use crate::world::store::Cell;
@@ -323,9 +322,6 @@ impl Canopy {
             },
         }
     }
-    fn rand(&mut self) -> f32 {
-        self.rng.unit()
-    }
 }
 
 /// The top of a leaf or branch voxel in column (x, z) between `lo` and `hi`
@@ -512,19 +508,19 @@ fn water_near(t: &Terrain, c: &Crown, rng: &mut Rng) -> Option<Vec3> {
 fn rest(c: &mut Canopy, awake: bool, alarmed: bool, down: bool) -> State {
     c.racing = false;
     if alarmed {
-        let timer = if c.lead { 0.3 + c.rand() * 0.7 } else { 2.0 + c.rand() * 3.0 };
+        let timer = if c.lead { 0.3 + c.rng.unit() * 0.7 } else { 2.0 + c.rng.unit() * 3.0 };
         return State::Sit { timer, act: Act::Look };
     }
     // On the ground at dusk with a tree to go to: up it before long.
     if !awake && down && c.crown.is_some() {
-        return State::Sit { timer: 0.5 + c.rand(), act: Act::Look };
+        return State::Sit { timer: 0.5 + c.rng.unit(), act: Act::Look };
     }
     if !awake {
-        return State::Sit { timer: (120.0 + c.rand() * 280.0) * c.rests, act: Act::Lie };
+        return State::Sit { timer: (120.0 + c.rng.unit() * 280.0) * c.rests, act: Act::Lie };
     }
     // Foraging on the ground: mostly feeding, heads up now and then.
     if down {
-        let r = c.rand();
+        let r = c.rng.unit();
         let act = if r < 0.55 {
             Act::Graze
         } else if r < 0.8 {
@@ -532,10 +528,10 @@ fn rest(c: &mut Canopy, awake: bool, alarmed: bool, down: bool) -> State {
         } else {
             Act::Sit
         };
-        let timer = if c.solo { 2.0 + c.rand() * 8.0 } else { 8.0 + c.rand() * 30.0 };
+        let timer = if c.solo { 2.0 + c.rng.unit() * 8.0 } else { 8.0 + c.rng.unit() * 30.0 };
         return State::Sit { timer, act };
     }
-    let r = c.rand();
+    let r = c.rng.unit();
     let act = if r < 0.45 {
         Act::Sit
     } else if r < 0.7 {
@@ -545,7 +541,7 @@ fn rest(c: &mut Canopy, awake: bool, alarmed: bool, down: bool) -> State {
     } else {
         Act::Look
     };
-    let timer = if c.lead { 40.0 + c.rand() * 110.0 } else { 20.0 + c.rand() * 70.0 };
+    let timer = if c.lead { 40.0 + c.rng.unit() * 110.0 } else { 20.0 + c.rng.unit() * 70.0 };
     // A squirrel never sits as long as a howler; an iguana basks.
     let timer = if c.solo && !c.drops { timer * 0.35 } else { timer } * c.rests;
     State::Sit { timer, act }
@@ -719,7 +715,7 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, flora: &Flora, t: 
             rng: Rng::new(hash32(seed ^ k.wrapping_mul(0x9e37_79b9)) | 1),
         };
         // Some of a foraging kind start on the ground.
-        let go_down = c.ground > 0.0 && c.rand() < c.ground;
+        let go_down = c.ground > 0.0 && c.rng.unit() < c.ground;
         let start_down = crown.filter(|_| go_down).and_then(|cr| forage_spot(t, cr.base, 2.0, 7.0, (cr.base, 12.0), &mut c.rng));
         let pos = match crown {
             _ if start_down.is_some() => {
@@ -734,15 +730,15 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, flora: &Flora, t: 
             }
             None => {
                 c.down = true;
-                let a = c.rand() * TAU;
-                let r = 0.5 + c.rand() * 2.5;
+                let a = c.rng.unit() * TAU;
+                let r = 0.5 + c.rng.unit() * 2.5;
                 let (x, z) = (at.x + a.sin() * r, at.z + a.cos() * r);
                 Vec3::new(x, ground(t, x, z, at.y), z)
             }
         };
         let down = c.down;
         c.state = rest(&mut c, true, false, down);
-        let yaw = c.rand() * TAU;
+        let yaw = c.rng.unit() * TAU;
         world.spawn((c, Creature::of(s), Look::new(sp.model, pos, yaw)));
     }
     true
@@ -761,11 +757,12 @@ struct Troop {
 }
 
 /// Step every monkey.
-#[allow(clippy::too_many_arguments)]
-pub fn update(world: &mut hecs::World, species: &[Species], models: &[Model], flora: &Flora, dt: f32, threat: &super::startle::Threat, t: &Terrain, hour: f32) {
+pub fn update(cx: &mut super::movers::StepCtx) {
+    let (species, models, flora, dt, threat, t, hour) = (cx.species, cx.models, cx.flora, cx.dt, cx.threat, cx.terrain, cx.hour);
+    let world = &mut *cx.world;
     // VG_CANOPY_SCARE=x,z: a threat standing there, for every one within
     // 25 m, to watch them flee from it.
-    let scare = std::env::var("VG_CANOPY_SCARE").ok().and_then(|v| {
+    let scare = lur_base::knob::VG_CANOPY_SCARE.get().and_then(|v| {
         let mut it = v.split(',').map(|n| n.trim().parse::<f32>().ok());
         Some(Vec3::new(it.next()??, threat.pos.y, it.next()??))
     });
@@ -793,10 +790,9 @@ pub fn update(world: &mut hecs::World, species: &[Species], models: &[Model], fl
     let mut troops: HashMap<u32, Troop> = HashMap::default();
     let mut leaders: HashMap<u32, hecs::Entity> = HashMap::default();
     for (e, c, look, me, morph) in world.query::<(hecs::Entity, &Canopy, &Look, &Creature, Option<&crate::variety::Morph>)>().iter() {
-        let nerve = super::startle::Nerve::of(&species[me.species], morph, super::age::Stage::Adult);
         let near = match scare {
             Some(p) => flat(look.pos - p).length() < 25.0,
-            None => flat(look.pos - player).length() < super::startle::reach(&nerve, threat, look.pos, 4.0),
+            None => flat(look.pos - player).length() < super::startle::sense(&species[me.species], morph, None, threat, look.pos, 4.0),
         };
         let tr = troops.entry(c.troop).or_insert(Troop { crown: None, lead_on_ground: false, down: None, alarm: false, seen: None });
         if near {
@@ -834,7 +830,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], models: &[Model], fl
 
     chases(world, species, flora, t, dt, hour);
 
-    let log = std::env::var_os("VG_CANOPY").is_some();
+    let log = lur_base::knob::VG_CANOPY.is_set();
     for (look, c, me, morph, anim, show) in world.query_mut::<(&mut Look, &mut Canopy, &Creature, Option<&crate::variety::Morph>, Option<&mut Anim>, Option<&super::display::Show>)>() {
         look.begin_step();
         let sp = &species[me.species];
@@ -873,7 +869,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], models: &[Model], fl
                 let gone = gone || (!c.lead && c.ground > 0.0 && awake && !alarmed && tr.down.is_some() != on_ground);
                 if gone && !c.called {
                     c.called = true;
-                    let lag = if alarmed { 0.2 + c.rand() * 1.3 } else { 1.0 + c.rand() * 6.0 };
+                    let lag = if alarmed { 0.2 + c.rng.unit() * 1.3 } else { 1.0 + c.rng.unit() * 6.0 };
                     timer = timer.min(lag);
                 }
                 // Startled: a leader goes at once, and so does one on the ground.
@@ -892,8 +888,8 @@ pub fn update(world: &mut hecs::World, species: &[Species], models: &[Model], fl
                             }
                         }
                     }
-                    if act != Act::Lie && c.rand() < dt * 0.05 {
-                        look.yaw += (c.rand() - 0.5) * 2.0;
+                    if act != Act::Lie && c.rng.unit() < dt * 0.05 {
+                        look.yaw += (c.rng.unit() - 0.5) * 2.0;
                     }
                     if let Some(p) = tr.seen.filter(|_| act != Act::Lie) {
                         look.yaw = crate::util::turn_toward(look.yaw, face(look.pos, p), (dt * 2.0).min(1.0));
@@ -1051,7 +1047,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], models: &[Model], fl
         if log {
             c.log -= dt;
             if c.log <= 0.0 {
-                c.log = std::env::var("VG_CANOPY_EVERY").ok().and_then(|v| v.parse().ok()).unwrap_or(10.0);
+                c.log = lur_base::knob::VG_CANOPY_EVERY.or(10.0);
                 let up = look.pos.y - t.height(look.pos.x, look.pos.z).unwrap_or(look.pos.y);
                 let (fx, fy, fz) = ((look.pos.x * 4.0).floor() as i32, ((look.pos.y - 0.5) * 4.0).floor() as i32, (look.pos.z * 4.0).floor() as i32);
                 let under = (fy - 2..=fy + 1).map(|y| format!("{:?}", t.store.cell(fx, y, fz))).collect::<Vec<_>>().join("/");
@@ -1079,7 +1075,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], models: &[Model], fl
 /// sitting within 8 m, and the two race round and up the nearest trunk
 /// (`chase_up`). `VG_CANOPY_CHASE=1` makes it every few seconds.
 fn chases(world: &mut hecs::World, species: &[Species], flora: &Flora, t: &Terrain, dt: f32, hour: f32) {
-    let every = if std::env::var_os("VG_CANOPY_CHASE").is_some() { 5.0 } else { CHASE_EVERY_S };
+    let every = if lur_base::knob::VG_CANOPY_CHASE.is_set() { 5.0 } else { CHASE_EVERY_S };
     let mut free: Vec<(hecs::Entity, usize, Vec3, bool)> = Vec::new();
     for (e, c, look, me) in world.query_mut::<(hecs::Entity, &mut Canopy, &Look, &Creature)>() {
         if !c.solo || c.drops || !c.down || c.alarm > 0.0 || !matches!(c.state, State::Sit { act, .. } if act != Act::Look) {
@@ -1088,7 +1084,7 @@ fn chases(world: &mut hecs::World, species: &[Species], flora: &Flora, t: &Terra
         if species[me.species].beh.period().activity(hour) <= 0.3 {
             continue;
         }
-        let starts = c.rand() < dt / every;
+        let starts = c.rng.unit() < dt / every;
         free.push((e, me.species, look.pos, starts));
     }
     let mut taken: Vec<hecs::Entity> = Vec::new();
@@ -1132,14 +1128,14 @@ fn decide(c: &mut Canopy, at: Vec3, tr: &Troop, flora: &Flora, t: &Terrain, awak
                 return Some(round_trunk(t, at, &to, threat, &mut c.rng));
             }
             // No tree: off along the ground, away from it.
-            let to = at + away * (4.0 + c.rand() * 4.0);
+            let to = at + away * (4.0 + c.rng.unit() * 4.0);
             return forage_spot(t, to, 0.0, 1.5, (c.home, c.range + 8.0), &mut c.rng).map(|p| vec![Leg::go(p, Way::Ground)]);
         }
         // Foraging on: a hop to another spot near its tree (or near a
         // leader that is down), or with no tree (a zoo pen), near home.
         if awake && !alarmed && c.ground > 0.0 {
             let follower = !c.lead && !c.solo;
-            let stay = if follower { tr.down.is_some() } else { c.rand() < c.ground.powf(0.3) };
+            let stay = if follower { tr.down.is_some() } else { c.rng.unit() < c.ground.powf(0.3) };
             if stay {
                 let keep = here.map_or((c.home, c.range), |cr| (cr.base, 14.0));
                 let (centre, lo, hi) = match tr.down.filter(|_| follower) {
@@ -1183,12 +1179,12 @@ fn decide(c: &mut Canopy, at: Vec3, tr: &Troop, flora: &Flora, t: &Terrain, awak
             return None;
         }
         // Now and then on a warm afternoon, down to drink.
-        if (12.0..17.0).contains(&hour) && c.rand() < 0.06 {
+        if (12.0..17.0).contains(&hour) && c.rng.unit() < 0.06 {
             if let Some(w) = water_near(t, &cr, &mut c.rng) {
                 let dir = w - cr.base;
                 let foot = cr.bark(cr.base.y, dir);
                 let foot = Vec3::new(foot.x, ground(t, foot.x, foot.z, cr.base.y), foot.z);
-                let hold = 8.0 + c.rand() * 10.0;
+                let hold = 8.0 + c.rng.unit() * 10.0;
                 return Some(vec![
                     Leg::climb(cr.bark(cr.low(), dir), Way::Limb, &cr),
                     Leg::climb(foot, Way::Down, &cr),
@@ -1201,22 +1197,22 @@ fn decide(c: &mut Canopy, at: Vec3, tr: &Troop, flora: &Flora, t: &Terrain, awak
             }
         }
         // A foraging kind: down to the ground round its foot.
-        if c.ground > 0.0 && c.rand() < c.ground.sqrt() {
+        if c.ground > 0.0 && c.rng.unit() < c.ground.sqrt() {
             if let Some(p) = forage_spot(t, cr.base, 2.0, 7.0, (cr.base, 12.0), &mut c.rng) {
                 return Some(climb_down(t, &cr, p));
             }
         }
         // Mostly on to the next crown; sometimes a shift within this one.
-        if c.rand() < 0.7 {
+        if c.rng.unit() < 0.7 {
             if let Some((to, across)) = next_crown(flora, &cr, c.home, None, c.leap, &mut c.rng) {
                 // Across open ground only when it must, and not every time.
-                if !across || c.rand() < 0.3 {
+                if !across || c.rng.unit() < 0.3 {
                     c.crown = Some(to);
                     return Some(route(t, at, Some(&cr), &to, false, false, c.leap, &mut c.rng));
                 }
             }
         }
-        return (c.rand() < 0.5).then(|| vec![Leg::go(seat(t, &cr, false, &mut c.rng).0, Way::Limb)]);
+        return (c.rng.unit() < 0.5).then(|| vec![Leg::go(seat(t, &cr, false, &mut c.rng).0, Way::Limb)]);
     }
     // A follower: down after a leader foraging on the ground.
     if let Some(p) = tr.down.filter(|_| c.ground > 0.0 && awake && !alarmed) {
@@ -1230,9 +1226,9 @@ fn decide(c: &mut Canopy, at: Vec3, tr: &Troop, flora: &Flora, t: &Terrain, awak
         return Some(route(t, at, Some(&cr), &l, alarmed, alarmed, c.leap, &mut c.rng));
     }
     if alarmed {
-        return (c.rand() < 0.5).then(|| vec![Leg::go(seat(t, &cr, true, &mut c.rng).0, Way::Limb)]);
+        return (c.rng.unit() < 0.5).then(|| vec![Leg::go(seat(t, &cr, true, &mut c.rng).0, Way::Limb)]);
     }
-    (awake && c.rand() < 0.3).then(|| vec![Leg::go(seat(t, &cr, false, &mut c.rng).0, Way::Limb)])
+    (awake && c.rng.unit() < 0.3).then(|| vec![Leg::go(seat(t, &cr, false, &mut c.rng).0, Way::Limb)])
 }
 
 #[cfg(test)]

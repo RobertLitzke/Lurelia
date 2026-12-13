@@ -34,6 +34,15 @@ use glam::Vec3;
 
 pub use crate::defs::group::Group;
 
+/// How a species groups up: its entry's `group`, or the defaults where it
+/// gives none. Borrowed from the species, so a step makes no copy of them.
+pub fn group_of(sp: &Species) -> std::borrow::Cow<'_, Group> {
+    match &sp.beh.group {
+        Some(g) => std::borrow::Cow::Borrowed(g),
+        None => std::borrow::Cow::Owned(Group::default()),
+    }
+}
+
 /// The boids acceleration for one member at `p` moving at `v`, from its
 /// neighbours' positions and velocities (itself excluded).
 /// `others` may include the member itself; it is skipped by distance.
@@ -122,9 +131,6 @@ pub struct Flyer {
 }
 
 impl Flock {
-    fn rand(&mut self) -> f32 {
-        self.rng.unit()
-    }
 }
 
 /// Spawn a flock of `n` (or a soaring bird, n = 1) of species `s` above `at`.
@@ -148,14 +154,14 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, at: Vec3, n: u32, 
         hold: 0.0,
         rng: Rng::new(seed | 1),
     };
-    f.timer = 20.0 + f.rand() * 30.0;
-    f.phase = f.rand() * std::f32::consts::TAU;
-    f.full = 20.0 + f.rand() * 60.0;
+    f.timer = 20.0 + f.rng.unit() * 30.0;
+    f.phase = f.rng.unit() * std::f32::consts::TAU;
+    f.full = 20.0 + f.rng.unit() * 60.0;
     let height = sp.beh.fly_height.max(3.0);
     let mut members = Vec::new();
     for _ in 0..n.max(1) {
-        let off = Vec3::new(f.rand() - 0.5, f.rand() * 0.5, f.rand() - 0.5) * (2.0 + n as f32 * 0.25);
-        let a = f.rand() * std::f32::consts::TAU;
+        let off = Vec3::new(f.rng.unit() - 0.5, f.rng.unit() * 0.5, f.rng.unit() - 0.5) * (2.0 + n as f32 * 0.25);
+        let a = f.rng.unit() * std::f32::consts::TAU;
         let pos = at + Vec3::Y * height + off;
         let vel = Vec3::new(a.sin(), 0.0, a.cos()) * sp.beh.walk_speed.max(2.0);
         members.push((pos, vel));
@@ -170,16 +176,10 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, at: Vec3, n: u32, 
 
 /// Step every flock. Birds keep above `terrain.surface` (trees included, so
 /// they can perch in them) and never come down where `terrain.wet`.
-/// Returns the kills made this step, (hunter, prey), for carry::take.
-pub fn update(
-    world: &mut hecs::World,
-    species: &[Species],
-    groups: &[Group],
-    flora: &super::plants::Flora,
-    dt: f32,
-    threat: &super::startle::Threat,
-    terrain: &Terrain,
-) -> Vec<(hecs::Entity, hecs::Entity)> {
+/// The kills made this step, (hunter, prey), go to carry::take.
+pub fn update(cx: &mut super::movers::StepCtx) {
+    let (species, flora, dt, threat, terrain) = (cx.species, cx.flora, cx.dt, cx.threat, cx.terrain);
+    let world = &mut *cx.world;
     let player = threat.pos;
     let ground = |x: f32, z: f32| terrain.surface(x, z);
     let wet = |x: f32, z: f32| terrain.wet(x, z);
@@ -218,8 +218,7 @@ pub fn update(
         let centre = m.iter().fold(Vec3::ZERO, |a, x| a + x.0) / n;
         // The whole flock bursts together, so its flightiness moves the
         // radius rather than building alarm in each bird.
-        let nerve = super::startle::Nerve::of(sp, None, super::age::Stage::Adult);
-        let near_player = m.iter().any(|x| (x.0 - player).length() < super::startle::reach(&nerve, threat, x.0, 6.0));
+        let near_player = m.iter().any(|x| (x.0 - player).length() < super::startle::sense(sp, None, None, threat, x.0, 6.0));
         f.timer -= dt;
         f.phase += dt * if f.mode == Mode::Soar || f.glide { 0.12 } else { 0.18 };
         f.full -= dt;
@@ -231,7 +230,7 @@ pub fn update(
                 let r = 45.0;
                 f.goal = f.home + Vec3::new(f.phase.cos() * r, 0.0, f.phase.sin() * r);
                 if hunters[f.species] && f.full <= 0.0 && f.hold <= 0.0 && f.look_t <= 0.0 && !near_player {
-                    f.look_t = 3.0 + f.rand() * 3.0;
+                    f.look_t = 3.0 + f.rng.unit() * 3.0;
                     // The nearest thing it eats in reach and below it.
                     let mut best: Option<(f32, hecs::Entity)> = None;
                     for q in &quarry {
@@ -254,7 +253,7 @@ pub fn update(
                     // tall trees in reach, never with the player close.
                     // With a kill it always looks for a tree to eat it in.
                     let mut best: Option<(f32, Vec3)> = None;
-                    if (f.hold > 0.0 || f.rand() < 0.4) && !near_player {
+                    if (f.hold > 0.0 || f.rng.unit() < 0.4) && !near_player {
                         for t in flora.near(centre.x, centre.z, PERCH_REACH_M, Some(super::affordance::Affordance::Perch)) {
                             if t.height < PERCH_TREE_M {
                                 continue;
@@ -269,16 +268,16 @@ pub fn update(
                         }
                     }
                     if let Some((_, top)) = best {
-                        if std::env::var_os("VG_CATCH_M").is_some() {
+                        if lur_base::knob::VG_CATCH_M.is_set() {
                             eprintln!("VG_CATCH: to a tree top at {:.0},{:.0},{:.0}{}", top.x, top.y, top.z, if f.hold > 0.0 { " with a kill" } else { "" });
                         }
                         f.goal = top;
                         f.mode = Mode::Land;
                         f.timer = 50.0;
                     } else {
-                        let (dx, dz) = (f.rand() - 0.5, f.rand() - 0.5);
+                        let (dx, dz) = (f.rng.unit() - 0.5, f.rng.unit() - 0.5);
                         f.home += Vec3::new(dx, 0.0, dz) * 60.0;
-                        f.timer = 40.0 + f.rand() * 40.0;
+                        f.timer = 40.0 + f.rng.unit() * 40.0;
                     }
                 }
             }
@@ -298,9 +297,9 @@ pub fn update(
                         // Gone, out of the open, or taken too long.
                         f.prey = None;
                         f.mode = Mode::Soar;
-                        f.full = 10.0 + f.rand() * 20.0;
+                        f.full = 10.0 + f.rng.unit() * 20.0;
                         f.home = centre;
-                        f.timer = 20.0 + f.rand() * 20.0;
+                        f.timer = 20.0 + f.rng.unit() * 20.0;
                     }
                 }
             }
@@ -310,15 +309,15 @@ pub fn update(
                 if f.timer <= 0.0 {
                     // Gliders keep the air like vultures and come down seldom.
                     let lands = if f.glide { 0.1 } else { 0.5 };
-                    if f.rand() < lands && !near_player {
+                    if f.rng.unit() < lands && !near_player {
                         // Come down somewhere near; gliders on the highest
                         // dry ground of a few looks round within sight of the
                         // sea, a ridge, a rock or a bone, but never a tree.
                         let tries = if f.glide { 10 } else { 1 };
                         let mut best: Option<Vec3> = None;
                         for _ in 0..tries {
-                            let a = f.rand() * std::f32::consts::TAU;
-                            let reach = if f.glide { 15.0 + f.rand() * 45.0 } else { 10.0 + f.rand() * 20.0 };
+                            let a = f.rng.unit() * std::f32::consts::TAU;
+                            let reach = if f.glide { 15.0 + f.rng.unit() * 45.0 } else { 10.0 + f.rng.unit() * 20.0 };
                             let p = centre + Vec3::new(a.cos(), 0.0, a.sin()) * reach;
                             let leafy = f.glide && terrain.ground(p.x, p.z, terrain.store.top_m()).is_some_and(|g| crate::mesh::sprites::leafy(g.1));
                             let inland = f.glide && terrain.coast(p.x, p.z).is_some_and(|d| d > 40.0);
@@ -337,24 +336,24 @@ pub fn update(
                             f.timer = 20.0;
                         }
                     } else {
-                        let (dx, dz) = (f.rand() - 0.5, f.rand() - 0.5);
+                        let (dx, dz) = (f.rng.unit() - 0.5, f.rng.unit() - 0.5);
                         f.home = centre + Vec3::new(dx, 0.0, dz) * if f.glide { 160.0 } else { 50.0 };
-                        f.timer = 15.0 + f.rand() * 25.0;
+                        f.timer = 15.0 + f.rng.unit() * 25.0;
                     }
                 }
             }
             Mode::Land => {
                 if m.iter().all(|x| x.2) {
-                    if f.soar && std::env::var_os("VG_CATCH_M").is_some() {
+                    if f.soar && lur_base::knob::VG_CATCH_M.is_set() {
                         eprintln!("VG_CATCH: perched at {:.0},{:.0},{:.0}", m[0].0.x, m[0].0.y, m[0].0.z);
                     }
                     f.mode = Mode::Perch;
                     f.timer = if f.soar {
-                        45.0 + f.rand() * 90.0
+                        45.0 + f.rng.unit() * 90.0
                     } else if f.glide {
-                        30.0 + f.rand() * 70.0
+                        30.0 + f.rng.unit() * 70.0
                     } else {
-                        12.0 + f.rand() * 30.0
+                        12.0 + f.rng.unit() * 30.0
                     };
                 } else if f.timer <= 0.0 || near_player {
                     flushed.push(fe);
@@ -372,7 +371,7 @@ pub fn update(
             f.home = centre + away * 40.0;
             f.goal = f.home;
             f.mode = if f.soar { Mode::Soar } else { Mode::Fly };
-            f.timer = 20.0 + f.rand() * 25.0;
+            f.timer = 20.0 + f.rng.unit() * 25.0;
         }
     }
     let flocks: std::collections::HashMap<hecs::Entity, (Mode, Vec3, usize, bool, Option<hecs::Entity>)> =
@@ -387,7 +386,8 @@ pub fn update(
             continue;
         };
         let sp = &species[s];
-        let g = &groups[s];
+        let g = group_of(sp);
+        let g = &*g;
         let cruise = sp.beh.walk_speed.max(2.0) * pace;
         // In a display: where it says, its velocity kept from the move so
         // it flies on smoothly when handed back.
@@ -523,7 +523,7 @@ pub fn update(
             Reach::Sitting => TAKE_SITTING,
             Reach::Flying => TAKE_FLYING,
         };
-        let took = f.rand() < chance;
+        let took = f.rng.unit() < chance;
         f.prey = None;
         f.mode = Mode::Soar;
         f.home = goal_after_strike(&f);
@@ -534,15 +534,15 @@ pub fn update(
             // Off to a tree with it soon.
             f.timer = 2.0;
         } else {
-            f.full = 8.0 + f.rand() * 20.0;
-            f.timer = 20.0 + f.rand() * 20.0;
+            f.full = 8.0 + f.rng.unit() * 20.0;
+            f.timer = 20.0 + f.rng.unit() * 20.0;
         }
-        if std::env::var_os("VG_CATCH_M").is_some() {
+        if lur_base::knob::VG_CATCH_M.is_set() {
             let at = world.get::<&Look>(hunter).map(|l| l.pos).unwrap_or_default();
             eprintln!("VG_CATCH: stoop on a {how:?} {} at {:.0},{:.0},{:.0}", if took { "took it" } else { "missed" }, at.x, at.y, at.z);
         }
     }
-    kills
+    super::carry::take(world, species, cx.models, &kills, cx.now);
 }
 
 /// Where a hunter wheels round after a strike: about where it struck.

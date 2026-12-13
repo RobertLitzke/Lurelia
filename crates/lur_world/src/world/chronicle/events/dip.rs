@@ -27,8 +27,8 @@ pub struct Dip {
 }
 
 impl Process for Dip {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let c = cx.pos(&self.at);
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let c = cx.pos(&self.at)?;
         let seed = cx.seed;
         let b = self.bearing.to_radians();
         // Toward the bearing (0 north, -z), the beds go down.
@@ -44,6 +44,6 @@ impl Process for Dip {
             most = most.max(lift.abs());
             cells += 1;
         });
-        format!("dip toward {:.0} at {:.3}, beds moved up to {most:.0} m over {cells} m2", self.bearing, grade)
+        Ok(format!("dip toward {:.0} at {:.3}, beds moved up to {most:.0} m over {cells} m2", self.bearing, grade))
     }
 }

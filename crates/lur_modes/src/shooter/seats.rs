@@ -12,7 +12,8 @@
 
 use super::hold::Hold;
 use super::hud::Seen;
-use super::{avatar, draw_bot, figure, viewmodel, Shooter};
+use super::rules::Rules;
+use super::{avatar, draw_bot_sized, figure, viewmodel, Arena};
 use crate::models::{Instance, Model};
 use crate::player::Player;
 use glam::{Quat, Vec3};
@@ -27,22 +28,23 @@ pub(crate) struct Guest {
 /// How the first seat's body looks to the other seats: the build it is
 /// drawn as, its pose, and where it was over the last step.
 pub(crate) struct Body {
-    build: usize,
-    figure: figure::Figure,
+    pub(super) build: usize,
+    pub(super) figure: figure::Figure,
     prev: Vec3,
     pos: Vec3,
     yaw: f32,
 }
 
-impl Shooter {
+impl Arena {
     /// Give `guests` people besides the first a fighter each, once: each
     /// claims a bot nobody else has, on the first seat's side if it has one,
-    /// never a zombie. With too few bots the rest go without, and their
-    /// view stays where they stand.
-    pub(super) fn seat_guests(&mut self, guests: usize) {
+    /// and only one the rules count as the match's own (never a zombie).
+    /// With too few bots the rest go without, and their view stays where
+    /// they stand.
+    pub(super) fn seat_guests(&mut self, rules: &dyn Rules, guests: usize) {
         while self.guests.len() < guests {
             let taken: Vec<usize> = self.guests.iter().map(|g| g.bot).collect();
-            let free = |i: &usize| !taken.contains(i) && !self.is_zombie(i + 1);
+            let free = |i: &usize| !taken.contains(i) && rules.contender(i + 1);
             let mine = self.me.team;
             let pick = (0..self.bots.len()).filter(free).find(|&i| mine.is_none() || self.bots[i].fighter.team == mine).or_else(|| (0..self.bots.len()).find(free));
             let Some(i) = pick else { break };
@@ -74,10 +76,10 @@ impl Shooter {
         }
     }
 
-    /// The first seat's body stepped as a bot's is, for the guests to see:
-    /// only while there are any.
+    /// The first seat's body stepped as a bot's is, for the guests to see
+    /// and for the recording (tape.rs): only while either wants it.
     pub(super) fn pose_me(&mut self, player: &Player) {
-        if self.guests.is_empty() {
+        if self.guests.is_empty() && !self.taping() {
             return;
         }
         let av = &self.avatar;
@@ -112,7 +114,7 @@ impl Shooter {
         let tint = [side[0], side[1], side[2], self.me.hurt / crate::brain::HURT_S];
         let gun = self.me.arsenal.current().map(|g| viewmodel::shape(&g.def.view));
         let mut fk = Vec::new();
-        draw_bot(self.avatar.body(me.build), &me.figure, me.prev.lerp(me.pos, alpha), me.yaw, alpha, tint, lit, gun, base, models, &mut fk, out);
+        draw_bot_sized(self.avatar.body(me.build), &me.figure, me.prev.lerp(me.pos, alpha), me.yaw, alpha, tint, lit, gun, self.me.size, base, models, &mut fk, out);
     }
 
     /// A guest's gun in its hands, for its own view.
@@ -127,12 +129,13 @@ impl Shooter {
     }
 
     /// What seat `seat`'s HUD reads of its own fighter.
-    pub(super) fn seen(&self, seat: usize) -> Seen<'_> {
+    pub(super) fn seen<'a>(&'a self, rules: &'a dyn Rules, seat: usize) -> Seen<'a> {
         match self.guest_bot(seat) {
             Some(i) => {
                 let b = &self.bots[i];
                 Seen {
                     sh: self,
+                    rules,
                     seat,
                     me: &b.fighter,
                     mark: 0.0,
@@ -148,6 +151,7 @@ impl Shooter {
             }
             None => Seen {
                 sh: self,
+                rules,
                 seat: 0,
                 me: &self.me,
                 mark: self.mark,

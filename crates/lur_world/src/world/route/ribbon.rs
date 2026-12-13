@@ -24,8 +24,10 @@ pub struct Seg {
     pub s0: f32,
     /// The surface is a deck in the air, not graded land.
     pub decked: bool,
-    /// A flight of stairs: level treads drawn as voxels, solid down to the
-    /// ground and cleared above (`route::stair_profile`).
+    /// A flight or a landing of a stair laid out by `route::stair`: level
+    /// treads drawn as voxels, solid down to the ground and cleared above.
+    /// A level segment is a landing; a sloping one is a flight of as many
+    /// risers as its rise holds, each going an even share of its length.
     pub stair: bool,
 }
 
@@ -201,32 +203,36 @@ impl Ribbons {
     }
 }
 
-/// Deepest a stair's treads are built up under them, metres. The line keeps
-/// within half a metre of the ground, so a deep fill is the wall between
-/// two flights of a switchback, where the lower one's cut took the ground
-/// out from under the upper: it goes all the way down, a retaining wall.
-const STAIR_FILL: f32 = 12.0;
-/// Headroom a stair clears above each tread, metres: a stair cut into rock
-/// (a cliff's overhang, a tower's flank) is a notch, not a ramp over it.
+/// Deepest a stair's treads are built up under them, metres: the most a
+/// stair may stand over the ground it was laid on (`stair::FILL_LIMIT`),
+/// and a metre more for the ground graded under it.
+const STAIR_FILL: f32 = super::stair::FILL_LIMIT + 1.0;
+/// Headroom a stair clears above each tread, metres.
 const STAIR_CLEAR: f32 = 2.5;
 
-/// One column of a stair: the tread is level, at the riser step nearest the
-/// line's height, solid stair down into the ground under it and clear above
-/// it; past the tread's edge only the kit's own members (rails, posts).
-/// Treads are the kit's `deck` material (its surface if it has none): a
-/// graded stair never flies, and a surface the mesher smooths (path dirt)
-/// would round its risers back into a ramp.
+/// One column of a stair: the tread level at its step (`stair::tread_height`,
+/// `along` m from the segment's start along it), solid down into the ground
+/// under it and clear above it; past the tread's edge only the kit's own
+/// members (rails, posts). Treads are the kit's `deck` material (its surface
+/// if it has none) over a fill of the deck's body: a graded stair never
+/// flies, and a surface the mesher smooths (path dirt) would round its
+/// risers back into a ramp. The headroom is cut out of the ground and kept
+/// clear of trees, but what stands over the stair (a building, a deck, a
+/// placed structure) is left, unless the kit cuts deep (`Kit::cuts_deep`):
+/// a stair carved into rock is a notch in it.
 #[allow(clippy::too_many_arguments)]
-fn stair_column(kit: &Kit, s: &Seg, t: f32, across: f32, s_m: f32, g: f32, v: &mut [Mat], o: Vec3, vsize: f32, pady: usize, idx: impl Fn(usize) -> usize) -> bool {
-    let line = s.a.y + (s.b.y - s.a.y) * t;
-    let tread = (line / kit.steps).round() * kit.steps;
+fn stair_column(kit: &Kit, s: &Seg, along: f32, across: f32, s_m: f32, g: f32, v: &mut [Mat], o: Vec3, vsize: f32, pady: usize, idx: impl Fn(usize) -> usize) -> bool {
+    let len = Vec2::new(s.a.x, s.a.z).distance(Vec2::new(s.b.x, s.b.z));
+    let tread = super::stair::tread_height(s.a.y, s.b.y, len, kit.steps, along);
     let inside = across.abs() <= kit.half;
+    let clear = STAIR_CLEAR.max(kit.clear);
+    let deep = kit.cuts_deep();
     // The tread is solid at least down to the land's height under it; below
     // that, on down through air to whatever is solid (rock a cliff's
     // shaping cut back under the height field), so it never hangs.
     let firm = g.min(tread) - 0.5;
     let lo = if inside { tread - STAIR_FILL } else { tread - kit.drop };
-    let hi = tread + kit.rise.max(if inside { STAIR_CLEAR.max(kit.clear) } else { 0.0 });
+    let hi = tread + kit.rise.max(if inside { clear } else { 0.0 });
     let py0 = ((lo - o.y) / vsize).floor().max(0.0) as usize;
     let py1 = ((hi - o.y) / vsize).ceil().clamp(0.0, pady as f32) as usize;
     let mut any = false;
@@ -240,11 +246,12 @@ fn stair_column(kit: &Kit, s: &Seg, t: f32, across: f32, s_m: f32, g: f32, v: &m
             if kit.deck_mat == AIR {
                 continue;
             }
+            let m = if up > -0.3 { kit.deck_mat } else { kit.deck_under };
             if ym >= firm {
-                v[i] = kit.deck_mat;
+                v[i] = m;
                 any = true;
             } else if open && (v[i] == AIR || v[i] == KEEP_AIR) {
-                v[i] = kit.deck_mat;
+                v[i] = m;
                 any = true;
             } else {
                 open = false;
@@ -252,7 +259,7 @@ fn stair_column(kit: &Kit, s: &Seg, t: f32, across: f32, s_m: f32, g: f32, v: &m
         } else if let Some(m) = kit.voxel(across, up, s_m, false) {
             v[i] = m;
             any = true;
-        } else if inside && up < STAIR_CLEAR.max(kit.clear) {
+        } else if inside && up < clear && (deep || v[i] == AIR || ym <= g + 0.25) {
             v[i] = KEEP_AIR;
         }
     }
@@ -314,7 +321,7 @@ pub fn draw(r: &Ribbons, list: &[u32], v: &mut [Mat], o: Vec3, vsize: f32, pad: 
                         let dir = (b - a).normalize_or_zero();
                         let across = (p - (a + (b - a) * t)).dot(Vec2::new(dir.y, -dir.x));
                         let s_m = s.s0 + t * a.distance(b);
-                        any |= stair_column(kit, s, t, across, s_m, g, v, o, vsize, pady, |py| idx(px, py, pz));
+                        any |= stair_column(kit, s, (p - a).dot(dir), across, s_m, g, v, o, vsize, pady, |py| idx(px, py, pz));
                     }
                     continue;
                 }
@@ -363,4 +370,12 @@ pub fn draw(r: &Ribbons, list: &[u32], v: &mut [Mat], o: Vec3, vsize: f32, pad: 
         }
     }
     any
+}
+
+impl crate::world::chronicle::EventState for Ribbons {
+    fn finish(self, w: &mut crate::world::fields::World) {
+        let mut r = self;
+        r.index();
+        w.ribbons = r;
+    }
 }

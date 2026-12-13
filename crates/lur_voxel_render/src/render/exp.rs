@@ -27,6 +27,7 @@ pub struct Def {
     pub remesh: bool,
 }
 
+// For the next on/off experiment: no entry uses one today.
 #[allow(dead_code)]
 const fn switch(name: &'static str, label: &'static str, help: &'static str) -> Def {
     Def { name, label, default: 0.0, lo: 0.0, hi: 1.0, step: 1.0, help, remesh: false }
@@ -72,7 +73,7 @@ fn init() {
         for (i, d) in DEFS.iter().enumerate() {
             VALS[i].store(d.default.to_bits(), Ordering::Relaxed);
         }
-        let env = std::env::var("VOXEL_EXP").unwrap_or_default();
+        let env = lur_base::knob::VOXEL_EXP.get().unwrap_or_default();
         for t in env.split(',').map(str::trim).filter(|t| !t.is_empty()) {
             let (name, v) = match t.split_once('=') {
                 Some((n, v)) => (n.trim(), v.trim().parse().unwrap_or(1.0)),

@@ -1,0 +1,15 @@
+{
+  "name": "fix_leaf",
+  "version": 1,
+  "introduced_by": "fixture",
+  "notes": "Test fixture: the leaves of the fixture tree.",
+  "smooth": false,
+  "texture": {
+    "pattern": "noise",
+    "base": [70, 120, 54],
+    "alt": [58, 104, 46],
+    "scale": 4,
+    "contrast": 0.8,
+    "calm": {"base": [70, 120, 54], "alt": [58, 104, 46]}
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "bounty",
+  "version": 1,
+  "introduced_by": "race_mutators",
+  "title": "BOUNTY ON THE LEADER",
+  "notes": "After after_s seconds, the kart that has led for hold_s without a break carries the bounty, until another has led as long. It is marked for everyone, takes nothing from the boxes (they stay for the next kart) and keeps what it already carries. Any hit on it, by an item, a slam or a dash, pays whoever landed it boost_s seconds of boost with a kick of kick times a full drift's, no more often than every again_s for the same kart. Rivals with something to fire go for it first.",
+  "help": "The leader is marked and gets no items; hitting it pays you a boost.",
+  "hooks": {"bounty": {"after_s": 10, "hold_s": 3, "boost_s": 1.5, "kick": 1.2, "again_s": 2}},
+  "games": ["race"]
+}

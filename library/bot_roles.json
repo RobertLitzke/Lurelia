@@ -1,0 +1,12 @@
+{
+  "notes": "What each bot and zombie build (library/creatures/bot_*.json, zombie_*.json) may be used as, read by crates/lur_play/src/brain/avatar.rs `roles`. `fighter`: the bodies a shooter bot or a kart driver is drawn as. `zombie`: the bodies of the zombie round. `driver`: the builds a kart race offers the player, each with the name the menus give it; a driver must also be a fighter. The order of each list is kept: a bot's body is picked by its place in `fighter`, the models are built in `fighter` order and then `zombie` order, and the menus show `driver` in the order written, so add a new build at the end of a list. A driver's perk is in crates/lur_modes/src/race/drivers.rs, by build name; one with no perk there drives as the racer. The roles are here and not in the creature entries because builds of the game from before this file refuse a creature key they do not know in the EDIT page and in --validate.",
+  "fighter": ["bot_courier", "bot_hardsuit", "bot_racer", "bot_armour", "bot_screen"],
+  "zombie": ["zombie_office", "zombie_hiker", "zombie_labourer"],
+  "driver": [
+    {"build": "bot_racer", "driver_name": "Racer"},
+    {"build": "bot_screen", "driver_name": "Screen"},
+    {"build": "bot_armour", "driver_name": "Armour"},
+    {"build": "bot_courier", "driver_name": "Courier"},
+    {"build": "bot_hardsuit", "driver_name": "Hardsuit"}
+  ]
+}

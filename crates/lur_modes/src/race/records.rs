@@ -105,6 +105,42 @@ pub(crate) fn write_json<T: Serialize>(path: &Path, value: &T, what: &str) {
 
 pub use crate::cup::{Finish, Trophies};
 
+/// What a race's records, ghost and trophy are kept under: the course by
+/// its world's name, and the class a cup is raced at.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Saved {
+    pub world: String,
+    pub class: String,
+}
+
+impl super::Race {
+    /// Keep this race's records under `world`, and a cup's trophy under
+    /// `class`. A race never told goes by "", as a test's does.
+    pub fn save_as(&mut self, world: &str, class: &str) {
+        self.saved = Saved { world: world.to_string(), class: class.to_string() };
+    }
+
+    /// Write what this step finished to the save folder `root`: a finish
+    /// goes to the records the course cards read, and a trial's new best
+    /// lap is its ghost, kept by course and kart.
+    pub(super) fn keep_records(&mut self, root: &Path) {
+        // A race under a cup's changing sky (sky.rs) is not the course's
+        // race: its times would stand against races in one weather. Its
+        // finish is still taken, so it is told only once.
+        // Nor is one under race mutators.
+        let changing = self.sky.is_some() || self.mutated();
+        if let Some((laps, race, lap, kart)) = self.result().filter(|_| !changing) {
+            let mut recs = Records::load(root);
+            let beaten = recs.note(&self.saved.world, laps, race, lap, &kart);
+            recs.save(root);
+            self.beat(beaten);
+        }
+        if let Some(g) = self.take_ghost() {
+            g.save(root, &self.saved.world, self.kart());
+        }
+    }
+}
+
 /// Seconds between the samples of a ghost lap.
 pub const GHOST_DT: f32 = 0.1;
 

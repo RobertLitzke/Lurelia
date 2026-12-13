@@ -18,13 +18,13 @@
 //!
 //!     lurelia --world ctfbox --ctf 4 --ctf-seconds 300 --ctf-size 3
 
+use crate::brain::switch::{self, Switches};
 use crate::brain::team::Coach;
 use crate::cli::Args;
-use crate::player::{MoveInput, Player};
 use crate::shooter::flag::Event;
-use crate::shooter::Shooter;
 use crate::tools::tourney;
 use crate::world::fields::BotDef;
+use crate::world::store::Store;
 use crate::{worldload, Vec3};
 
 const NAMES: [&str; 8] = ["RILL", "WEIR", "SUMP", "FLUE", "GULLY", "LEAT", "DRAIN", "SLUE"];
@@ -75,20 +75,25 @@ fn coach_name(c: Coach) -> &'static str {
     }
 }
 
-/// One match: `coaches[t]` runs team `t`. Adds what each side did to `out[t]`.
+/// One match: `coaches[t]` runs team `t`, its bots playing with
+/// `switches[t]`. Adds what each side did to `out[t]`.
 #[allow(clippy::too_many_arguments)]
-fn play(f: &tourney::Field, coaches: [Coach; 2], tweaks: [u32; 2], skill: &str, size: usize, seconds: f32, seed: u32, out: [&mut Side; 2]) {
+fn play(f: &tourney::Field, store: &mut Store, coaches: [Coach; 2], switches: [Switches; 2], skill: &str, size: usize, seconds: f32, seed: u32, out: [&mut Side; 2]) {
     let mut rules = f.rules.clone();
     rules.bots = (0..size * 2)
-        .map(|i| BotDef {
-            name: NAMES[i % NAMES.len()].to_string(),
-            skill: skill.to_string(),
-            colour: None,
-            bold: 0.0,
-            steady: 0.0,
-            without: Vec::new(),
-            tune: Default::default(),
-            team: Some((i % 2) as u8),
+        .map(|i| {
+            let (off, on): (Vec<String>, Vec<String>) = switches[i % 2].changes().into_iter().partition(|c| c.starts_with('-'));
+            BotDef {
+                name: NAMES[i % NAMES.len()].to_string(),
+                skill: skill.to_string(),
+                colour: None,
+                bold: 0.0,
+                steady: 0.0,
+                without: off.into_iter().map(|c| c[1..].to_string()).collect(),
+                with: on,
+                tune: Default::default(),
+                team: Some((i % 2) as u8),
+            }
         })
         .collect();
     rules.teams = true;
@@ -98,46 +103,25 @@ fn play(f: &tourney::Field, coaches: [Coach; 2], tweaks: [u32; 2], skill: &str, 
         c.captures = 0;
         c.time_s = 0.0;
     }
-    let mut sh = Shooter::repeatable(&f.land.lib, &rules, f.home, &f.store, seed);
-    sh.bench_player();
-    sh.coach(0, coaches[0]);
-    sh.coach(1, coaches[1]);
-    sh.tweak(0, tweaks[0]);
-    sh.tweak(1, tweaks[1]);
     let away = f.home.0 + Vec3::new(200.0, 0.0, 200.0);
-    let mut player = Player::new(away, f.home.1);
-    let mut ents = crate::entities::Entities::new(Default::default(), 1);
-    let mut actions = crate::game::Actions::default();
-    let input = MoveInput::default();
-    let mut shot = false;
+    let mut m = tourney::Match::new(f, store, &rules, seed, Some(away));
+    m.sh.bench_player();
+    m.sh.coach(0, coaches[0]);
+    m.sh.coach(1, coaches[1]);
     let step = crate::game::STEP;
     let steps = (seconds / step) as usize;
     let mut doing: [std::collections::BTreeMap<&'static str, f32>; 2] = Default::default();
     let mut both_out = 0.0f32;
     let mut stalled = [0.0f32; 2];
     for _ in 0..steps {
-        player.pos = away;
-        player.prev_pos = away;
-        let mut cx = crate::modes::ActivityCtx {
-            player: &mut player,
-            store: &f.store,
-            ents: &mut ents,
-            models: &[],
-            sea: 0.0,
-            land: Some(&f.land),
-            slopes: false,
-            screenshot_request: &mut shot,
-            edits: &mut Vec::new(),
-            guests: &mut [],
-        };
-        crate::modes::Activity::frame(&mut sh, &mut cx, &input, &mut actions, step);
-        crate::modes::Activity::step(&mut sh, cx, &input);
+        m.step();
+        let (sh, player) = (&m.sh, &m.player);
         for (team, what) in sh.doings() {
             if let Some(t) = team {
                 *doing[t as usize].entry(what).or_default() += step;
             }
         }
-        let (f0, f1) = (sh.flag_now(0, &player), sh.flag_now(1, &player));
+        let (f0, f1) = (sh.flag_now(0, player), sh.flag_now(1, player));
         if let (Some((s0, _)), Some((s1, _))) = (f0, f1) {
             let home = crate::shooter::flag::State::Home;
             if s0 != home && s1 != home {
@@ -155,6 +139,7 @@ fn play(f: &tourney::Field, coaches: [Coach; 2], tweaks: [u32; 2], skill: &str, 
             }
         }
     }
+    let sh = &m.sh;
     let caps = sh.captures();
     let stands: Vec<Vec3> = (0..2u8).map(|t| sh.flag_stand(t).unwrap_or(Vec3::ZERO)).collect();
     let sides = sh.sides();
@@ -167,7 +152,7 @@ fn play(f: &tourney::Field, coaches: [Coach; 2], tweaks: [u32; 2], skill: &str, 
     // CTF_LOG=1: every flag event, with where it happened against the two
     // stands (x, z from each, and height over the stand), to see where a
     // map's carries end.
-    if std::env::var_os("CTF_LOG").is_some() {
+    if lur_base::knob::CTF_LOG.is_set() {
         eprintln!("seed {seed}: stands {:?} {:?}", stands[0], stands[1]);
         for &(t, e) in sh.flag_log() {
             let at = match e {
@@ -236,13 +221,15 @@ fn play(f: &tourney::Field, coaches: [Coach; 2], tweaks: [u32; 2], skill: &str, 
 }
 
 pub fn run(args: &Args) {
-    let field = match tourney::open(args) {
+    let mut field = match tourney::open(args) {
         Ok(f) => f,
         Err(e) => {
             eprintln!("ctf: {e}");
             std::process::exit(1);
         }
     };
+    // One store serves every match; each puts back what it changed.
+    let mut store = std::mem::take(&mut field.store);
     if field.rules.ctf.is_none() {
         eprintln!("ctf: {} has no ctf block in its shooter rules", worldload::selected());
         std::process::exit(1);
@@ -255,35 +242,37 @@ pub fn run(args: &Args) {
         eprintln!("ctf: no difficulty called {skill}");
         std::process::exit(1);
     }
+    // CTF_AB=dodge,evade: one row only, the plan with those switches
+    // (`brain::switch`) each turned the other way from how they ship,
+    // against the shipping plan. Same coach both sides, so who does which
+    // job is dealt the same way and only how the bots play differs.
+    // CTF_AB=none is the twin check: it must come out level.
+    let ab = lur_base::knob::CTF_AB.get().map(|v| {
+        let (s, bad) = switch::flipped(&v);
+        if !bad.is_empty() {
+            eprintln!("ctf: no switch called {}", bad.join(", "));
+            std::process::exit(1);
+        }
+        s
+    });
     println!("{}: {size} a side, {skill}, {seeds} seeds x both sides, {seconds:.0} s a match", worldload::selected());
     println!(
         "\n{:<15}{:>7}{:>7}{:>7}{:>8}{:>8}{:>9}{:>9}{:>9}{:>8}{:>7}{:>8}   jobs",
         "coach v coach", "won", "drawn", "caps/m", "grabs/m", "scored", "carry s", "fell at", "rets/m", "kills/m", "both", "stalled"
     );
-    // CTF_AB=attack1,carry2: one row only, the plan with those role changes
-    // (`brain::TWEAKS`) against the plan without them. Same coach both sides,
-    // so who does which job is dealt the same way and only how the jobs are
-    // played differs. CTF_AB=none is the twin check: it must come out level.
-    let ab = std::env::var("CTF_AB").ok().map(|v| {
-        let (mask, bad) = crate::brain::tweak_mask(&v);
-        if !bad.is_empty() && v != "none" {
-            eprintln!("ctf: no role change called {}", bad.join(", "));
-            std::process::exit(1);
-        }
-        mask
-    });
     let others: &[Coach] = if ab.is_some() { &[Coach::Plan] } else { &[Coach::Base, Coach::Fixed, Coach::Rush] };
-    let mask = ab.unwrap_or(0);
+    let ship = Switches::default();
+    let tried = ab.unwrap_or(ship);
     // CTF_SEED0=N starts the seeds at N, for a check on matches a variant was
     // not chosen on.
-    let first: u32 = std::env::var("CTF_SEED0").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+    let first: u32 = lur_base::knob::CTF_SEED0.or(0);
     for &other in others {
         let mut us = Side::default();
         let mut them = Side::default();
         for r in first..first + seeds {
             let seed = field.seed ^ (r as u32 + 1).wrapping_mul(0x9e37_79b9);
-            play(&field, [Coach::Plan, other], [mask, 0], &skill, size, seconds, seed, [&mut us, &mut them]);
-            play(&field, [other, Coach::Plan], [0, mask], &skill, size, seconds, seed, [&mut them, &mut us]);
+            play(&field, &mut store, [Coach::Plan, other], [tried, ship], &skill, size, seconds, seed, [&mut us, &mut them]);
+            play(&field, &mut store, [other, Coach::Plan], [ship, tried], &skill, size, seconds, seed, [&mut them, &mut us]);
         }
         let ours = if ab.is_some() { "ab v plan".to_string() } else { format!("plan v {}", coach_name(other)) };
         for (label, s) in [(ours, &us), (format!("  {} side", coach_name(other)), &them)] {

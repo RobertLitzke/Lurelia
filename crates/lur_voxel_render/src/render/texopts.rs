@@ -10,14 +10,14 @@
 #![cfg(test)]
 
 use super::texsets;
-use crate::library::Recipe;
+use crate::library::{Recipe, TexPattern};
 
 type Rgb = [f32; 3];
 const N: usize = 64;
 
-fn recipe(pattern: &str, base: Rgb, alt: Rgb, scale: f32, contrast: f32) -> Recipe {
+fn recipe(pattern: TexPattern, base: Rgb, alt: Rgb, scale: f32, contrast: f32) -> Recipe {
     Recipe {
-        pattern: pattern.to_string(),
+        pattern,
         base,
         alt: Some(alt),
         scale,
@@ -79,23 +79,23 @@ fn options() -> Vec<(&'static str, Recipe)> {
     // distance between the two tones, not the shapes.
     let near = [162.0, 155.0, 141.0];
     vec![
-        ("1_now_gravel_11_c50", recipe("gravel", base, alt, 11.0, 0.5)),
-        ("2_gravel_11_c22", recipe("gravel", base, alt, 11.0, 0.22)),
-        ("3_gravel_6_c35", recipe("gravel", base, alt, 6.0, 0.35)),
-        ("4_gravel_4_c30", recipe("gravel", base, alt, 4.0, 0.3)),
-        ("5_gravel_6_c20_near", recipe("gravel", base, near, 6.0, 0.2)),
-        ("6_speckle_8_c25", recipe("speckle", base, alt, 8.0, 0.25)),
-        ("7_blotch_3_c30", recipe("blotch", base, alt, 3.0, 0.3)),
-        ("8_noise_5_c25", recipe("noise", base, alt, 5.0, 0.25)),
-        ("9_cracks_4_c25", recipe("cracks", base, alt, 4.0, 0.25)),
-        ("10_grain_6_c20", recipe("grain", base, near, 6.0, 0.2)),
+        ("1_now_gravel_11_c50", recipe(TexPattern::Gravel, base, alt, 11.0, 0.5)),
+        ("2_gravel_11_c22", recipe(TexPattern::Gravel, base, alt, 11.0, 0.22)),
+        ("3_gravel_6_c35", recipe(TexPattern::Gravel, base, alt, 6.0, 0.35)),
+        ("4_gravel_4_c30", recipe(TexPattern::Gravel, base, alt, 4.0, 0.3)),
+        ("5_gravel_6_c20_near", recipe(TexPattern::Gravel, base, near, 6.0, 0.2)),
+        ("6_speckle_8_c25", recipe(TexPattern::Speckle, base, alt, 8.0, 0.25)),
+        ("7_blotch_3_c30", recipe(TexPattern::Blotch, base, alt, 3.0, 0.3)),
+        ("8_noise_5_c25", recipe(TexPattern::Noise, base, alt, 5.0, 0.25)),
+        ("9_cracks_4_c25", recipe(TexPattern::Cracks, base, alt, 4.0, 0.25)),
+        ("10_grain_6_c20", recipe(TexPattern::Grain, base, near, 6.0, 0.2)),
     ]
 }
 
 #[test]
 #[ignore]
 fn export_texture_options() {
-    let dir = std::path::PathBuf::from(std::env::var("TEXOPTS_OUT").unwrap_or_else(|_| "texopts".into()));
+    let dir = std::path::PathBuf::from(lur_base::knob::TEXOPTS_OUT.get().unwrap_or("texopts"));
     std::fs::create_dir_all(&dir).unwrap();
     for (name, r) in options() {
         let t = tile_of(&r);

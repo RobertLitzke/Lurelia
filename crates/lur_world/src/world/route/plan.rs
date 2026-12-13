@@ -7,7 +7,7 @@
 //! street, where the plots are, which way their buildings face, and where the
 //! door path meets the kerb.
 
-use crate::world::fields::Fields;
+use crate::world::fields::{Fields, Water};
 use crate::world::noise::{hash32, perlin2, unit};
 use glam::Vec2;
 
@@ -205,7 +205,7 @@ pub fn site_ok(f: &Fields, p: Vec2, half: f32) -> bool {
     for dz in [-half, 0.0, half] {
         for dx in [-half, 0.0, half] {
             let i = f.idx(p.x + dx, p.y + dz);
-            if f.water[i] != 0 || f.occupied[i] {
+            if matches!(f.water[i], Water::Bed | Water::Path) || f.open_water(i) || f.occupied[i] {
                 return false;
             }
             lo = lo.min(f.h[i]);
@@ -231,11 +231,11 @@ pub fn plot_ok(f: &Fields, at: Vec2, kerb: Vec2, half: f32) -> bool {
             let q = at + Vec2::new(dx, dz);
             let i = f.idx(q.x, q.y);
             // Open water and an old channel refuse a plot wherever they are.
-            if f.water[i] == 1 || f.water[i] == 2 {
+            if f.open_water(i) || f.water[i] == Water::Bed {
                 return false;
             }
             // Behind the frontage the ground must be free.
-            if Vec2::new(dx, dz).dot(front) <= 0.0 && (f.water[i] != 0 || f.occupied[i]) {
+            if Vec2::new(dx, dz).dot(front) <= 0.0 && (matches!(f.water[i], Water::Bed | Water::Path) || f.open_water(i) || f.occupied[i]) {
                 return false;
             }
             lo = lo.min(f.h[i]);

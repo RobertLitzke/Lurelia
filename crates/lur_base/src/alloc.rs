@@ -49,7 +49,7 @@ unsafe impl GlobalAlloc for Split {
 /// the difference.
 pub fn own_heap() {
     #[cfg(windows)]
-    if std::env::var_os("LURELIA_ONE_HEAP").is_none() {
+    if !crate::knob::LURELIA_ONE_HEAP.is_set() {
         win::own_heap();
     }
 }

@@ -36,7 +36,7 @@ pub struct Terrain {
     #[serde(default = "default_warp")]
     warp: f32,
     /// Stretch every hill and ridge by this (1: hills about 200 m across).
-    #[serde(default = "one")]
+    #[serde(default = "crate::defaults::one")]
     scale: f32,
     /// High ground and basins.
     #[serde(default)]
@@ -109,9 +109,6 @@ fn default_vary() -> f32 {
 fn default_warp() -> f32 {
     60.0
 }
-fn one() -> f32 {
-    1.0
-}
 fn default_shelf() -> f32 {
     14.0
 }
@@ -124,19 +121,19 @@ fn default_rise() -> f32 {
 const SKETCH: usize = 4;
 
 impl Process for Terrain {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let (seed, cause) = (cx.seed, cx.cause);
         let noise_at = cx.noise_at;
         let bumps: Vec<(Vec2, f32, f32, Option<(Vec2, f32)>)> =
-            self.relief.iter().map(|b| (cx.pos(&b.at), b.radius.max(1.0), b.height, b.stretch.map(|s| (dir_deg(s[0]), s[1].max(1.0))))).collect();
+            self.relief.iter().map(|b| Ok((cx.pos(&b.at)?, b.radius.max(1.0), b.height, b.stretch.map(|s| (dir_deg(s[0]), s[1].max(1.0)))))).collect::<Result<_, String>>()?;
         let courses: Vec<(Vec<Vec2>, f32, f32, f32, f32)> = self
             .courses
             .iter()
             .map(|c| {
-                let pts: Vec<Vec2> = c.path.iter().map(|p| cx.pos(p)).collect();
-                (spline(&pts, false, 12.0), c.width.max(1.0), c.depth, c.depth_end.unwrap_or(c.depth), c.walls.clamp(0.0, 1.0))
+                let pts: Vec<Vec2> = cx.points(&c.path)?;
+                Ok((spline(&pts, false, 12.0), c.width.max(1.0), c.depth, c.depth_end.unwrap_or(c.depth), c.walls.clamp(0.0, 1.0)))
             })
-            .collect();
+            .collect::<Result<_, String>>()?;
         let f = &mut cx.f;
         let (n, size, sea) = (f.n, f.size, f.sea);
         // The sketch on its coarse grid.
@@ -267,6 +264,6 @@ impl Process for Terrain {
             f.cause[i] = cause;
             top = top.max(f.h[i]);
         }
-        format!("land about {:.0} m, highest {top:.0} m, {} rises and basins, {} courses, sea on {} edges", self.base, bumps.len(), courses.len(), coasts.len())
+        Ok(format!("land about {:.0} m, highest {top:.0} m, {} rises and basins, {} courses, sea on {} edges", self.base, bumps.len(), courses.len(), coasts.len()))
     }
 }

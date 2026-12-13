@@ -44,9 +44,9 @@ pub struct Atoll {
     #[serde(default)]
     fore: Fore,
     #[serde(default = "default_rock")]
-    rock: String,
+    rock: crate::library::MatName,
     #[serde(default = "default_sand")]
-    sand: String,
+    sand: crate::library::MatName,
     #[serde(default)]
     poi: Option<String>,
     /// A prefix for the regions it paints: `"fw"` names them `fw_reef_flat`,
@@ -84,10 +84,19 @@ fn default_pass_width() -> f32 {
 }
 /// The reef's rock where the event names none (`events::defaults_used`).
 pub const ROCK: &str = "reef_rock";
-fn default_rock() -> String {
+
+/// What this event falls back on (`events::Defaults`).
+pub fn defaults_used(e: &serde_json::Value, _: &crate::library::Library) -> Vec<&'static str> {
+    if super::left_out(e, "rock") {
+        vec![ROCK]
+    } else {
+        Vec::new()
+    }
+}
+fn default_rock() -> crate::library::MatName {
     ROCK.into()
 }
-fn default_sand() -> String {
+fn default_sand() -> crate::library::MatName {
     "sand".into()
 }
 
@@ -98,11 +107,11 @@ fn ang(a: f32, b: f32) -> f32 {
 }
 
 impl Process for Atoll {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let (seed, cause) = (cx.seed, cx.cause);
-        let c = cx.pos(&self.at);
-        let rock = cx.mat(&self.rock);
-        let sand = cx.mat(&self.sand);
+        let c = cx.pos(&self.at)?;
+        let rock = cx.mat(&self.rock)?;
+        let sand = cx.mat(&self.sand)?;
         let pre = self.regions.clone().unwrap_or_default();
         let sea = cx.f.sea;
         let fore = self.fore;
@@ -283,7 +292,7 @@ impl Process for Atoll {
         if let Some((hc, _)) = hole {
             cx.pois.push(Poi { name: "the blue hole".into(), pos: hc, cause });
         }
-        format!(
+        Ok(format!(
             "atoll {:.0} m across at {:.0},{:.0}: {} motu ({motu_cells} cells), {} passes, {} patch reefs, blue hole {}, {ncaves} cave sections",
             r0 * 2.0,
             c.x,
@@ -292,7 +301,7 @@ impl Process for Atoll {
             passes.len(),
             patches.len(),
             if hole.is_some() { "yes" } else { "no" }
-        )
+        ))
     }
 }
 

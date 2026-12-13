@@ -499,6 +499,149 @@ over it (`Flags::keep_stands`, 1.5 m round and 2.5 m up), which covers the
 maps whose stands are only a flag on the floor (Megalith, Starfall). A round
 that pierces walls stops at an unbreakable one.
 
+## Mutators
+
+A mutator changes a match without being a game of its own. Each is a file in
+`library/mutators/`, read by `src/mutators.rs`:
+
+```json
+{
+  "name": "one_gun",
+  "title": "ONE GUN",
+  "help": "Everybody carries one gun; every gun pad hands out its rounds.",
+  "rules": {"pickups": false},
+  "hooks": {"one_gun": {"gun": "rocket_launcher"}},
+  "excludes": ["no_pickups"],
+  "games": ["deathmatch", "team"]
+}
+```
+
+`rules` takes the same keys a game file in `library/games/` takes
+(`weapon_tune`, `terrain_pace`, `pickups`, `gravity` and the rest), and goes
+on after the game's own. A mutator that only sets keys needs no Rust.
+`hooks` names behaviours written in Rust, each with its params; a missing
+params object means the defaults, and an unknown param is refused when the
+library loads. `excludes` lists mutators that cannot run with this one (either
+side may name the other), and `games` the games it is offered for (all when
+missing).
+
+A hook is a type that implements `Hook` in
+`crates/lur_modes/src/shooter/mutators.rs`, plus one line in `build` there.
+The match's `Rules` are wrapped in `Mutated`, which asks the game first and
+then each hook, so a hook can change a hit before it lands (`judge`), react to
+one (`landed`) or to a kill (`killed`), arm a spawn (`shape`), take the round
+over (`round`, `totals`) and draw over the HUD. Gravity is the one rule the
+shooter does not hold: `gravity` multiplies the world's own, applied when the
+match starts.
+
+The ones there are:
+
+- LOW GRAVITY: `gravity` 0.4.
+- VAMPIRE: a share (0.3) of the damage you land comes back as health, up to
+  your maximum. Not off a teammate or yourself.
+- HEADSHOTS ONLY: a hit anywhere but the head lands at a quarter of its
+  damage, and guns that pay for a head pay twice as much there. Your own blast
+  hurts in full. Bots rarely aim at a head, so a bot-only match under it has
+  few kills.
+- NO PICKUPS: a bare floor and every gun from the start.
+- ONE GUN: everybody carries `gun` (the rocket launcher); weapon and ammo pads
+  hand out its rounds.
+- FRAGILE WALLS: every gun's craters four times the size.
+- THE RELIC, below.
+- JUGGERNAUT, below.
+
+The launch screen and the arena page have a MUTATORS line when the game has
+any to offer. It opens a checklist: tick as many as you like, and one that
+clashes with a ticked one is greyed out. The choice is kept per world and
+game. The opening banner and the scoreboard heading name what is on.
+`--mutators a,b` picks them from the command line.
+
+There is no weather mutator: the weather comes from the launch screen's own
+lines rather than the shooter's rules, so it would need a path of its own.
+Instagib stays a game, because it replaces the whole armoury.
+
+## The relic
+
+THE RELIC is a mutator that changes how a match is won. One relic rests on a
+point. Touch it and you carry it, drawn on your back and marked to everybody
+through walls. Die and you drop it where you fell; it goes back to its point if
+it falls out of the map, into hurting or burning ground, or lies untouched for
+`return_s` (20 s).
+
+The match runs for a fixed time (`minutes`, 5, with a MINUTES line on the
+launch screen while the relic is on) and has no kill target. The holder earns
+relic points each second, 1 in the first third of the match, 2 in the second
+and 3 in the last (`rates`), with a banner at each step. Killing the holder
+pays a `bounty` of 10. The most relic points wins, a side's total in a team
+game. A tie goes to whoever holds the relic at the end (or their side), then
+to the most kills, then the fewest deaths; a team game level on all of that is
+a draw. Kills still show on the board, which sorts by relic and has a RELIC
+column.
+
+The point is chosen on its own: the damage amp's pad if the map has one, or
+else the nav node nearest the middle of the spawns that is more than 4 m from
+any of them. A map can name its own in the mutator's file,
+`"points": {"porch": [x, y, z]}` (or `[x, z]`) inside the hook's params.
+
+Bots treat a loose relic as an errand worth more than any pickup. The holder
+runs to a node clear of the others and fights less; its teammates escort it;
+everybody else knows where it is and goes for it. In a five-minute bot match
+on Porch the relic was taken nine times and the three bots finished on 320,
+206 and 121.
+
+The HUD shows the clock, the relic's state (AT REST, HELD BY name, DOWN with
+the seconds before it goes back) with its rate, and your score against the
+leader's. Taken, dropped and back use the flag's sounds and banners; each step
+up in value, the last 30 seconds and the result have their own
+(`docs/JUICE.md`).
+
+## The juggernaut
+
+JUGGERNAUT makes the leader bigger and so easier to hit. It gives no extra
+health, armour or damage, and does not change speed or fire rate. It is
+`library/mutators/juggernaut.json` and `crates/lur_modes/src/shooter/juggernaut.rs`.
+
+A fighter's size follows its lead over the lowest score on the board: one
+`step` (0.08) bigger per point of lead, up to `cap` (1.8, ten steps). In a
+deathmatch a point is a kill. Under THE RELIC it is `relic_points` (25) relic
+points, and in capture the flag a capture counts as `capture_points` (3)
+kills. In a team game each fighter is sized by its own score, never the side's.
+A benched player is left out of the lowest. Size eases toward its target at
+`grow_per_s` (0.4 a second), stays through death and goes back to 1 at a new
+match.
+
+The size multiplies the hit box (`Hitbox` height and width), so the head zone,
+splash and the bots' aim point (`Foe` height, so `chest()`) grow with it. The
+drawn body, the held gun, its lamps, the carried flag and the relic on the back
+scale too. The moving body does not: movement, step-up, crouching and the eye
+keep the normal size, so a grown fighter goes through every door and tunnel a
+normal one does. In a low tunnel the drawn head can go into the ceiling.
+
+The fighter with the most steps, at least one, is the juggernaut. A tie keeps
+the one there is, or makes none. Becoming it gets a banner (NAME IS THE
+JUGGERNAUT) and a feed line; each further step gets a GROWS callout. The final
+board marks the juggernaut's row with JUGGERNAUT in pink.
+
+Ten-minute bot-only matches, one run a map with and without (no player, the
+leader's deaths a minute, then the gap between first and second):
+
+| Map | Plain | Juggernaut |
+|---|---|---|
+| ctfbox | 3.0, 4 | 3.9, 2 |
+| megalith | 0.4, 3 | 0.5, 0 |
+| porch | 0.9, 1 | 1.0, 2 |
+| sluice | 1.9, 3 | 2.3, 2 |
+| starfall | 0.9, 0 | 0.8, 0 |
+| transmission | 0.6, 3 | 0.4, 3 |
+
+The leader died more often on four of six maps (1.28 against 1.48 a minute on
+average) and the gap at the top narrowed from 2.3 to 1.5 kills. A headless run
+is repeatable, so each map had one run and the numbers are a hint, not a
+measurement.
+
+`--bot-sheet --mutators juggernaut` poses pairs of the same build, one normal
+and one at the cap, for checking how a grown fighter looks in a doorway.
+
 ## How a body moves in an arena
 
 The arena's movement is `crates/lur_play/src/player.rs`, behind one flag. `Player::arena` is
@@ -561,8 +704,11 @@ The feats, most telling first: two or more with one blast (TWO WITH ONE),
 FIRST BLOOD, the streak, CARRIER DOWN on a fighter holding a flag, PUSHED IN
 when the slag or the void finished what the player's blow started, OUT OF THE
 AIR on a bot caught off the ground, FROM ABOVE when the player had been in
-the air most of a second, LONG SHOT from 40 m or more, REVENGE, RIVAL, RUN
-ENDED, CLOSE CALL, and every fifth kill without dying. Two fit under the
+the air most of a second, LONG SHOT from 40 m or more, PAYBACK on the
+player's nemesis (below), REVENGE, RIVAL, RUN ENDED, CLOSE CALL, and every
+fifth kill without dying. The same list is worked out for every fighter's
+kills (`Kill::earned`), so the final board can count anyone's medals, but
+only the player's are told. Two fit under the
 name. A bot's run is news to everyone: every fifth kill it makes without
 dying puts NAME IS ON A RUN up as a callout.
 
@@ -574,6 +720,91 @@ health they kept, low on the screen so the killer stays clear. A death to
 the player's own blast, or to the floor with nobody to blame, keeps looking
 the way it was facing.
 Being hurt shows as red arcs round the crosshair toward what did it.
+
+### The kill camera
+
+When another fighter kills the player, the respawn wait first shows the last
+3.5 s again through the killer's eyes, ending on the kill
+(`shooter/killcam.rs`). It is a real replay, not a camera following the
+killer live. The arena records itself 30 times a second into a ring of the
+last 6 s (`crate::replay::Ring`, with the arena's samples in
+`shooter/tape.rs`): every fighter's place, facing, eye, pose, gun in hand,
+colour and lamps, every shell in the air and every tracer and beam. The
+replay draws the fighters and the shots from that recording, the killer
+left out so the view is clean, and the world as it is now. Nothing is
+rewound: holes blown since stay blown, and the match goes on underneath
+with the respawn clock untouched. The last second narrows the view a
+little onto the kill. A bar along the bottom shows how far it has got.
+
+The caption is the juice layer's (`ArenaMoment::KilledBy`, recipe
+`arena_killed_by`): KILLED BY NAME in the banner lane, and under it
+NEMESIS where it applies, the gun, the killer's health left and this
+match's score between the two ("YOU 2 - 3 SLAG"). With juice off it is
+plain text. The HUD adds KILL CAMERA and FIRE OR JUMP TO SKIP, which leaves
+it for the ordinary death view above. It never delays a respawn: it is
+fitted inside the wait, and a wait or a recording too short for a second of
+it shows none.
+
+There is none for a death to the void or the floor, a fighter's own blast,
+in the zombie round (`Rules::kill_camera`), for a benched player or in a
+`--no-player` run, or with KILL CAMERA off in SETTINGS (`Settings::kill_camera`,
+on by default). The recorder knows nothing of the kill camera, so a play of
+the match or a kart highlight can read the same kind of ring. Headless,
+`--kill-me S` has the bot most nearly facing the player kill them S seconds
+in; run the same command with several `--frames` counts to get frames through
+the replay.
+
+## Head to head
+
+The player has a record against every bot with a name of its own, kept in
+`rivals.json` in the save folder beside the race records (`saves/rivals.json`
+by default; `shooter/rivals.rs`). A bot is known by its name whatever its
+skill, so the record follows it from map to map, with the split by skill
+kept under it. Numbered stand-ins (BOT2) and a guest's seat (P2) are not
+kept. For each bot it holds matches played together, matches the player
+finished above it on the final board, the player's kills of it and its kills
+of the player, how the last match went and the run of matches going the
+same way.
+
+Kills go in as they happen, so a match left early still counts them; a
+match counts as played only once it is over. Team games and capture the flag
+count, against the other side's bots; the zombie round does not
+(`Rules::records`). A headless run keeps no record unless `--save` names a
+folder other than `saves`. An older file, or none, loads as an empty record.
+
+A bot that has killed the player twice or more without being killed back is
+their nemesis; the one with most such kills if several. The word goes beside
+it on the stats sheet, the final board and the kill camera's caption.
+Killing it is PAYBACK (`Kill::payback`, recipe `arena_payback`), which says
+REVENGE and more, so it takes REVENGE's place.
+
+Tab during a match puts up the stats sheet (`shooter/sheet.rs`): every
+fighter's numbers so far, best first, with the player's own row picked out,
+and the head-to-head with each bot under it, this match and all time. Tab
+again takes it down.
+
+## The final board
+
+The board comes in a step at a time with juice announcements on
+(`round::Round::timeline`): the winner's name in the arena's victory
+lettering, then the rows from last place up, each sliding in with its
+numbers counting up, then the player's own numbers counting up in a YOUR
+MATCH panel down the left, the awards one at a time, and last the
+head-to-head lines under that panel. Each step has a sound through the
+juice layer (`ArenaMoment::Reveal`, recipes `arena_board_*`), a lead that
+changed hands this match louder than the rest ("YOU NOW LEAD SLAG 14-12").
+Fire, jump or Enter finishes it at once. With juice off everything is up
+together.
+
+YOUR MATCH has damage dealt and taken, accuracy, the best streak, the
+favourite gun (most kills), the medals earned and the best of them, and
+flag takes, captures and returns in capture the flag, or relic points and
+time held under the relic. Tab turns to every fighter's numbers in one
+table, the same as the stats sheet. The lines under the board, ENTER
+REMATCH and ESC CHANGE MAP OR QUIT, are up from the start; a cup's say what
+its next round is. The pause menu in a match has RESTART MATCH and CHANGE
+MAP, which opens the arena's worlds (the zombie round's, in the zombie
+round).
 A death in the slag within half a second of another fighter's hit is that
 fighter's kill (`Fighter::blame`).
 
@@ -621,7 +852,8 @@ kills or more with a head shot (`Score::heads`). Capture the flag adds FLAG
 RUNNER (captures) and DEFENDER (returns). A team match names its MOST
 VALUABLE player first, by kills plus three a capture, two a return and one a
 grab. A tie goes to whoever is higher on the board. With juice
-announcements on they come in one by one after the board's last row.
+announcements on they come in one by one after the board's last row, each
+rising into place with a chime a step higher than the one before.
 
 ## Cups and rotations
 
@@ -653,7 +885,7 @@ When a round is over the cup scores it by name (`Cup::score_names`), 10, 8,
 board puts the winning side first, so everyone who won places above
 everyone who lost. The board shows the cup's table beside it, with what
 the round gave each and who the player is chasing (`Cup::rival`). Enter goes
-on to the next round's map (`Activity::take_next_cup`, which main.rs loads),
+on to the next round's map (`Activity::outcome` answers `Outcome::Next`, which main.rs loads),
 not this one again. After the last round Enter brings up the final table and
 the trophy, kept in `trophies.json` under the cup's name and class `Cup`.
 Enter again goes back to the arena's cards. `shooter/series.rs` does all of

@@ -1,3 +1,4 @@
+use crate::world::fields::Water;
 use crate::world::chronicle::geom::each_near;
 use crate::world::chronicle::{EventCtx, Process};
 use crate::world::fields::{Fields, Pos, WorldVent};
@@ -20,10 +21,10 @@ pub struct Spring {
     #[serde(default = "default_ring")]
     ring: f32,
     /// The crust round it.
-    sinter: String,
+    sinter: crate::library::MatName,
     /// Patches of this in the crust (the orange and green of the algae mats).
     #[serde(default)]
-    stain: Option<String>,
+    stain: Option<crate::library::MatName>,
     #[serde(default = "default_vents")]
     vents: u32,
     #[serde(default = "default_steam")]
@@ -43,10 +44,10 @@ fn default_steam() -> f32 {
 }
 
 impl Process for Spring {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let c = cx.pos(&self.at);
-        let sinter = cx.mat(&self.sinter);
-        let stain = self.stain.as_ref().map(|m| cx.mat(m));
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let c = cx.pos(&self.at)?;
+        let sinter = cx.mat(&self.sinter)?;
+        let stain = self.stain.as_ref().map(|m| cx.mat(m)).transpose()?;
         let (seed, cause) = (cx.seed, cx.cause);
         let (r, ring) = (self.radius.max(1.0), self.ring.max(0.0));
         let mut low = f32::MAX;
@@ -60,7 +61,7 @@ impl Process for Spring {
                 return;
             }
             low = low.min(f.h[i]);
-            if f.water[i] != 0 {
+            if f.water[i] != Water::None {
                 return;
             }
             // Low terraces of sinter, stepping down away from the pool.
@@ -85,6 +86,6 @@ impl Process for Spring {
                 spread: (r * 0.35).max(0.8),
             });
         }
-        format!("spring r {r:.0} m at {:.0},{:.0}: {crusted} m2 of sinter, {} vents", c.x, c.y, self.vents)
+        Ok(format!("spring r {r:.0} m at {:.0},{:.0}: {crusted} m2 of sinter, {} vents", c.x, c.y, self.vents))
     }
 }

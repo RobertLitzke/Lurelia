@@ -1378,7 +1378,7 @@ pub fn doors_in(world: &crate::world::fields::World) -> Vec<PlatformDef> {
 /// and a structure file says `"mat": "door"`, which the slot resolves to one
 /// of them, so this needs no new field in the library.
 fn door_ids(lib: &Library) -> Vec<Mat> {
-    lib.materials.iter().filter(|m| m.name.starts_with("door_")).filter_map(|m| lib.material(&m.name)).collect()
+    lib.materials.iter().filter(|m| m.is_door()).filter_map(|m| lib.material(&m.name)).collect()
 }
 
 /// One door box, placed in the world.

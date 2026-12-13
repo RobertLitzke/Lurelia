@@ -1,6 +1,5 @@
 //! Collectibles: the things a world scatters to be found.
 
-#[allow(unused_imports)]
 use super::*;
 
 /// A small thing on (or in) the ground the player can pick up.

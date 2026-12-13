@@ -24,15 +24,13 @@ use glam::Vec3;
 
 /// The finest level drawn from far copies.
 pub fn far_lod() -> u8 {
-    static L: std::sync::OnceLock<u8> = std::sync::OnceLock::new();
-    *L.get_or_init(|| std::env::var("LUR_FAR_LOD").ok().and_then(|v| v.parse().ok()).unwrap_or(2))
+    lur_base::knob::LUR_FAR_LOD.or(2)
 }
 
 /// Whether coarse levels draw from far copies (`LUR_FAR_TREES=0` turns it
 /// off, to compare against the whole trees).
 pub fn on() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LUR_FAR_TREES").map_or(true, |v| v != "0"))
+    !lur_base::knob::LUR_FAR_TREES.off()
 }
 
 /// The far copy of `t`, a tree of a world built with `lib`, whose generator

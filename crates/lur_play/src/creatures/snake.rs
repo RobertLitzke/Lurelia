@@ -20,9 +20,9 @@
 use super::age::{Age, Stage};
 use super::locomotion::Habit;
 use super::plants::Flora;
-use super::startle::{self, Nerve, Threat};
+use super::startle::{self, Nerve};
 use super::terrain::{voxel_ground, water_voxel, Terrain};
-use super::{Creature, Look, Pathing, Species};
+use super::{Creature, Look, Species};
 use crate::anim::spine::{self, Chain, Spine, Wave};
 use crate::anim::Anim;
 use crate::models::Model;
@@ -270,7 +270,9 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, habit: Habit, mode
 
 /// Step every snake.
 #[allow(clippy::too_many_arguments)]
-pub fn update(world: &mut hecs::World, species: &[Species], flora: &Flora, models: &[Model], dt: f32, threat: &Threat, terrain: &Terrain, stats: &mut Pathing) {
+pub fn update(cx: &mut super::movers::StepCtx) {
+    let (species, flora, models, dt, threat, terrain) = (cx.species, cx.flora, cx.models, cx.dt, cx.threat, cx.terrain);
+    let (world, stats) = (&mut *cx.world, &mut *cx.stats);
     for (serp, look, me, morph, anim, age, show) in world.query_mut::<(&mut Serpent, &mut Look, &Creature, Option<&crate::variety::Morph>, &mut Anim, Option<&Age>, Option<&super::display::Show>)>() {
         look.begin_step();
         // A display (creatures/display: two males rising and twining, a
@@ -645,6 +647,7 @@ fn away_from_water(terrain: &Terrain, at: Vec3, heading: f32) -> f32 {
 mod tests {
     use super::*;
     use crate::creatures::locomotion;
+    use crate::creatures::startle::Threat;
     use crate::world::store::Store;
 
     /// Flat solid ground with its surface at `GROUND`, a hundred metres
@@ -735,13 +738,13 @@ mod tests {
         let (e, ch) = put(&mut world, &models[0], Mode::Crawl, Vec3::new(50.0, GROUND, 50.0), 7);
         let threat = Threat::new(Vec3::new(200.0, GROUND, 200.0), Vec3::ZERO, crate::ride::Mode::Foot);
         let dt = 1.0 / 30.0;
-        let mut stats = Pathing::default();
+        let mut bench = crate::creatures::movers::Bench::new();
         let (mut moved, mut worst) = (0u32, 0.0f32);
         let mut where_worst = String::new();
         let mut prev: Option<crate::anim::Pose> = None;
         let steps = 300 * 30;
         for step in 0..steps {
-            update(&mut world, std::slice::from_ref(&sp), &Flora::default(), &models, dt, &threat, &terrain, &mut stats);
+            update(&mut bench.cx(&mut world, std::slice::from_ref(&sp), &models, &terrain, &threat, dt, 0.0));
             let serp = world.get::<&Serpent>(e).unwrap();
             for i in 1..serp.spine.pts.len() {
                 let d = (serp.spine.pts[i] - serp.spine.pts[i - 1]).length();
@@ -788,9 +791,9 @@ mod tests {
         let (e, _) = put(&mut world, &models[0], Mode::Rest { coiled: false }, head, 3);
         let threat = Threat::new(head + Vec3::new(1.2, 0.0, 0.0), Vec3::new(-0.5, 0.0, 0.0), crate::ride::Mode::Foot);
         let dt = 1.0 / 30.0;
-        let mut stats = Pathing::default();
+        let mut bench = crate::creatures::movers::Bench::new();
         for _ in 0..120 {
-            update(&mut world, std::slice::from_ref(&sp), &Flora::default(), &models, dt, &threat, &terrain, &mut stats);
+            update(&mut bench.cx(&mut world, std::slice::from_ref(&sp), &models, &terrain, &threat, dt, 0.0));
         }
         let serp = world.get::<&Serpent>(e).unwrap();
         assert!(serp.rattle > 0.5, "it is not buzzing: {}", serp.rattle);
@@ -814,10 +817,10 @@ mod tests {
         let (e, _) = put(&mut world, &models[0], Mode::Rest { coiled: true }, head, 11);
         let threat = Threat::new(head + Vec3::new(1.5, 0.0, 0.0), Vec3::new(-1.0, 0.0, 0.0), crate::ride::Mode::Foot);
         let dt = 1.0 / 30.0;
-        let mut stats = Pathing::default();
+        let mut bench = crate::creatures::movers::Bench::new();
         let mut left = false;
         for _ in 0..300 {
-            update(&mut world, std::slice::from_ref(&sp), &Flora::default(), &models, dt, &threat, &terrain, &mut stats);
+            update(&mut bench.cx(&mut world, std::slice::from_ref(&sp), &models, &terrain, &threat, dt, 0.0));
             left |= !matches!(world.get::<&Serpent>(e).unwrap().mode, Mode::Rest { .. });
         }
         assert!(left, "it sat there with someone standing over it");
@@ -847,10 +850,10 @@ mod tests {
         let (e, _) = put(&mut world, &models[0], Mode::Drape { tree, h: 3.5, angle: 0.0 }, anchor, 5);
         let threat = Threat::new(anchor.with_y(GROUND), Vec3::new(0.0, 0.0, -0.4), crate::ride::Mode::Foot);
         let dt = 1.0 / 30.0;
-        let mut stats = Pathing::default();
+        let mut bench = crate::creatures::movers::Bench::new();
         let (mut fell, mut limp) = (false, false);
         for _ in 0..600 {
-            update(&mut world, std::slice::from_ref(&sp), &Flora::default(), &models, dt, &threat, &terrain, &mut stats);
+            update(&mut bench.cx(&mut world, std::slice::from_ref(&sp), &models, &terrain, &threat, dt, 0.0));
             let serp = world.get::<&Serpent>(e).unwrap();
             if matches!(serp.mode, Mode::Fall { .. }) {
                 fell = true;
@@ -867,7 +870,8 @@ mod tests {
 
     #[test]
     fn the_verbs_name_this_mover() {
-        for (name, habit) in [("slither", Habit::Ground), ("climb", Habit::Tree), ("swim", Habit::Water)] {
+        use crate::library::Movement;
+        for (name, habit) in [(Movement::Slither, Habit::Ground), (Movement::Climb, Habit::Tree), (Movement::Swim, Habit::Water)] {
             assert_eq!(locomotion::verb(name).mover, locomotion::Mover::Slither { habit }, "{name}");
         }
     }

@@ -594,6 +594,7 @@ pub const HELP: &[HelpBox] = &[
             acts(&[Action::Reload], "RELOAD", ModeId::Shooter),
             keys("JUMP TWICE", "DOUBLE JUMP", Some(ModeId::Shooter)),
             keys("AIM AT YOUR FEET", "ROCKET JUMP", Some(ModeId::Shooter)),
+            acts(&[Action::Frame], "STATS SHEET ON AND OFF; EVERY NUMBER ON THE FINAL BOARD", ModeId::Shooter),
         ],
     },
 ];
@@ -622,6 +623,39 @@ pub fn help_boxes(allowed: Allowed) -> Vec<(&'static str, Vec<(String, &'static 
         })
         .filter(|(_, rows)| !rows.is_empty())
         .collect()
+}
+
+/// The same, with the game being played's own box (`Activity::controls`)
+/// in place of the fixed box of that title, or added where there is none.
+/// The keys beside each line are the ones bound now.
+pub fn help_boxes_for(allowed: Allowed, game: Option<crate::modes::Controls>) -> Vec<(&'static str, Vec<(String, &'static str)>)> {
+    use crate::modes::Input;
+    let mut boxes = help_boxes(allowed);
+    let Some(game) = game else { return boxes };
+    let bound = |a: Action| BINDINGS.iter().find(|b| b.action == a).map_or("", |b| b.name).to_string();
+    let rows: Vec<(String, &'static str)> = game
+        .rows
+        .iter()
+        .map(|b| {
+            let keys = match b.input {
+                Input::Fire => "LEFT CLICK / RT".to_string(),
+                Input::AltFire => "RIGHT CLICK / LT".to_string(),
+                Input::Pick => "1-9".to_string(),
+                Input::Wheel => "WHEEL".to_string(),
+                Input::Reload => bound(Action::Reload),
+                Input::Order => bound(Action::Bike),
+                Input::Restart => "BACKSPACE".to_string(),
+                Input::Sheet => bound(Action::Frame),
+                Input::Note(k) => k.to_string(),
+            };
+            (keys, b.does)
+        })
+        .collect();
+    match boxes.iter_mut().find(|(t, _)| *t == game.title) {
+        Some(b) => b.1 = rows,
+        None => boxes.push((game.title, rows)),
+    }
+    boxes
 }
 
 /// What a key does on the vehicle tuning panel, if anything.
@@ -669,5 +703,25 @@ mod tests {
         let walk_only = help_boxes(Allowed::from_names(&[], |_| {}));
         assert!(!walk_only.iter().any(|(t, _)| *t == "BIKE"), "a walking world has no bike box");
         assert!(walk_only.iter().any(|(t, _)| *t == "ON FOOT"));
+    }
+
+    /// The game being played puts its own box on the help screen: over the
+    /// fixed box of the same title, or as a new one, with the keys bound now.
+    #[test]
+    fn a_games_controls_are_its_help_box() {
+        use crate::modes::{Binding, Controls, Input};
+        let arena = Controls {
+            title: "ARENA",
+            rows: vec![Binding { input: Input::Fire, does: "FIRE" }, Binding { input: Input::Order, does: "HOLD" }],
+        };
+        let boxes = help_boxes_for(Allowed::all(), Some(arena));
+        let found: Vec<_> = boxes.iter().filter(|(t, _)| *t == "ARENA").collect();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].1, vec![("LEFT CLICK / RT".to_string(), "FIRE"), ("X".to_string(), "HOLD")]);
+        let race = Controls { title: "RACE", rows: vec![Binding { input: Input::Restart, does: "BACK TO THE LINE" }] };
+        assert!(race.takes(Input::Restart) && !race.takes(Input::Fire));
+        let boxes = help_boxes_for(Allowed::all(), Some(race));
+        assert_eq!(boxes.last().map(|b| b.0), Some("RACE"));
+        assert_eq!(help_boxes_for(Allowed::all(), None).len(), help_boxes(Allowed::all()).len());
     }
 }

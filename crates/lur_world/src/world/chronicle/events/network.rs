@@ -72,12 +72,12 @@ fn default_smooth() -> f32 {
 }
 
 impl Process for Network {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         // Where each end lies: the network's own nodes first, then the
         // chronicle's places.
         let mut at: HashMap<String, Vec2> = HashMap::default();
         for (n, p) in &self.nodes {
-            let v = cx.pos(p);
+            let v = cx.pos(p)?;
             at.insert(n.clone(), v);
         }
         let mut ends = Vec::new();
@@ -85,7 +85,7 @@ impl Process for Network {
             for n in [&l.from, &l.to] {
                 if !at.contains_key(n) {
                     let v = cx.pos(&Pos::Named(n.clone()));
-                    at.insert(n.clone(), v);
+                    at.insert(n.clone(), v?);
                 }
             }
             ends.push((at[&l.from], at[&l.to]));
@@ -273,7 +273,7 @@ impl Process for Network {
                 crossings.push(p);
             }
         }
-        format!(
+        Ok(format!(
             "{laid} links, {total:.0} m, {junctions} junctions{}{}{}",
             if crossings.is_empty() {
                 String::new()
@@ -282,7 +282,7 @@ impl Process for Network {
             },
             if spans == 0 { String::new() } else { format!(", {spans} spans") },
             if failed == 0 { String::new() } else { format!(", {failed} with no way through") },
-        )
+        ))
     }
 }
 

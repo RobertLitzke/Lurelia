@@ -3,6 +3,7 @@
 //! structures, walkways, buried items and the spawn point. `--map out.png`
 //! writes it.
 
+use crate::world::fields::Water;
 use crate::world::material::Mat;
 use super::fields::World;
 use super::gen::VPM;
@@ -109,11 +110,11 @@ pub fn image(w: &World, px: usize) -> Vec<u8> {
                 }
             }
             match f.water[i] {
-                1 => c = [70.0, 130.0, 190.0],
-                2 => c = [170.0, 150.0, 120.0],
+                Water::Open => c = [70.0, 130.0, 190.0],
+                Water::Bed => c = [170.0, 150.0, 120.0],
                 _ => {}
             }
-            if f.water[i] == 0 && f.surface[i] != 0 && f.occupied[i] && h > f.sea {
+            if f.water[i] == Water::None && f.surface[i] != 0 && f.occupied[i] && h > f.sea {
                 c = [200.0, 180.0, 140.0];
             }
             let street = if h > f.sea { w.city.street_at(wx, wz) } else { 0 };

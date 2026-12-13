@@ -25,6 +25,13 @@ fn fs_cloud_bake(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     return vec4<f32>(cloud_fbm(at - drift, 4, CLOUD_SHADOW_FREQ), 0.0, 0.0, 1.0);
 }
 
+// Bakes the sky's colour by direction into the sky map (common.wgsl
+// `haze_sky`): each texel is the sky in the direction its centre stands for.
+@fragment
+fn fs_sky_bake(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    return vec4<f32>(sky_color(sky_map_dir(pos.xy / SKY_MAP_SIZE)), 1.0);
+}
+
 fn cloud_fbm(p: vec2<f32>, octaves: i32, freq: f32) -> f32 {
     let drift = vec2<f32>(g.cam_pos.w * 2.0, g.cam_pos.w * 0.7);
     var sum = 0.0;
@@ -143,11 +150,12 @@ fn horizon_shadow(world: vec3<f32>) -> f32 {
         return 1.0;
     }
     // Azimuth 0 points along +Z and they run round through +X, as the bake
-    // lays them out.
-    let a = atan2(s.x, s.z) / 6.2831853 * f32(HORIZON_AZIMUTHS);
+    // lays them out. The sun's place among them is the same for every
+    // pixel, so the frame works it out (`g.lamps.z`, 0 to HORIZON_AZIMUTHS).
+    let a = g.lamps.z;
     let b = floor(a);
     let t = a - b;
-    let k0 = i32(b - floor(b / f32(HORIZON_AZIMUTHS)) * f32(HORIZON_AZIMUTHS));
+    let k0 = i32(b) % HORIZON_AZIMUTHS;
     let k1 = (k0 + 1) % HORIZON_AZIMUTHS;
     let sin_h = mix(
         textureSampleLevel(horizonmap, samp, h.xy, k0, 0.0).r,
@@ -279,6 +287,14 @@ fn light(albedo: vec3<f32>, world: vec3<f32>, n: vec3<f32>, ao: f32, emissive: f
     // The per-voxel occlusion is metres across; the baked one is hundreds,
     // and is what sets a valley floor below the ridge it lies under.
     var ambient = hemi_ambient(n) * ao_amb * sky_openness(world);
+    if (leafy) {
+        // Light through the leaves when the camera looks toward the sun, as
+        // the leaf cards have it (foliage.wgsl `sprite_light`): without it a
+        // crown against a low sun, or past the cards' fade, went dark olive
+        // where its cards glowed. Less of it deep in the crown.
+        let toward = pow(max(dot(normalize(world - g.cam_pos.xyz), sun), 0.0), 4.0);
+        direct += g.sun_color.rgb * g.sun_color.w * toward * 0.35 * mix(0.5, 1.0, a);
+    }
     if (calm && gd.b.z > 0.0) {
         ambient = flat_shade(ambient, world);
     }
@@ -335,30 +351,41 @@ const SLOPE_SOFTEN: f32 = 0.5;
 struct TerrainOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) world: vec3<f32>,
-    @location(1) @interpolate(flat) face_mat: vec2<u32>,
-    @location(2) ao: f32,
-    @location(3) @interpolate(flat) vscale: f32,
-    @location(4) nominal: vec3<f32>,
-    @location(5) @interpolate(flat) sloped: u32,
-    @location(6) blend: f32,
-    @location(7) @interpolate(flat) blend_mat: u32,
-    // A sloped ground quad's own normal: the cross of its diagonals, the
-    // average of its two triangles (zero for other quads).
-    @location(8) @interpolate(flat) patch_n: vec3<f32>,
-    // 1 for a quad drawn off its voxel face: a tube (mesh/lean.rs), drawn
-    // along its stem's own line, or a rounded one (trees, faceted rock),
-    // whose corners move. Its voxel face direction says little about which
-    // way it faces, or where it casts from (shadow.wgsl).
-    @location(9) @interpolate(flat) moved: u32,
-    // A crisp border (a road's or kerb's edge): its materials in order across
-    // it and the level across it, drawn as straight edges.
-    // Low | mid << 16, and high (0 for no border).
-    @location(10) @interpolate(flat) crisp_mats: vec2<u32>,
-    @location(11) crisp: f32,
-    // The chunk's place in a level swap's cross-fade (render/mod.rs
+    // What is the same all over a quad, packed: thirteen varyings were five
+    // too many to carry for it.
+    // x: the material | << 16 the other one: a crisp border's low material,
+    //    else the neighbouring ground material (0 for none).
+    // y: a crisp border's middle material | high << 16 (0 for no border). A
+    //    crisp border is a road's or kerb's edge, drawn as straight edges.
+    // z: the face | sloped << 3 | moved << 4. Moved is 1 for a quad drawn
+    //    off its voxel face: a tube (mesh/lean.rs), drawn along its stem's
+    //    own line, or a rounded one (trees, faceted rock), whose corners
+    //    move. Its voxel face direction says little about which way it
+    //    faces, or where it casts from (shadow.wgsl).
+    // w: the chunk's voxel size (m), as its bits.
+    @location(1) @interpolate(flat) bits: vec4<u32>,
+    // What varies across it: the occlusion, the other material's share and
+    // the level across a crisp border.
+    @location(2) shares: vec3<f32>,
+    @location(3) nominal: vec3<f32>,
+    // xyz: a sloped ground quad's own normal, the cross of its diagonals,
+    // the average of its two triangles (zero for other quads).
+    // w: the chunk's place in a level swap's cross-fade (render/mod.rs
     // `set_fades`): 0 for none, + fading in, - fading out.
-    @location(12) @interpolate(flat) fade: f32,
+    @location(4) @interpolate(flat) patch_fade: vec4<f32>,
 };
+
+// `chunk_mat` for a caller that has the palette's start and its first record
+// in hand: a quad asks for up to five materials, nearly all of them among
+// the first eight.
+fn pal_mat(base: u32, row0: vec4<u32>, l: u32) -> u32 {
+    var r = row0;
+    if (l >= 8u) {
+        r = quads[base + (l >> 3u)];
+    }
+    let w = r[(l >> 1u) & 3u];
+    return (w >> ((l & 1u) * 16u)) & 65535u;
+}
 
 // Whether a fading chunk leaves this pixel to the other side of its swap:
 // the two share one screen dither, so between them every pixel is drawn
@@ -375,33 +402,40 @@ fn vs_terrain(@builtin(vertex_index) vi: u32) -> TerrainOut {
     let slot = q.y >> 16u;
     let ch = chunks[slot * 2u];
     let world = ch.xyz + qv.local * ch.w;
-    // The quad's material fields index the chunk's palette.
-    let mat = chunk_mat(slot, qv.mat);
+    // The quad's material fields index the chunk's palette (`chunk_mat`).
+    let ch1 = chunks[slot * 2u + 1u];
+    let pal = bitcast<u32>(ch1.x);
+    let row0 = quads[pal];
+    let mat = pal_mat(pal, row0, qv.mat);
+    var other = pal_mat(pal, row0, qv.blend_mat);
+    var crisp_mats = 0u;
+    if (qv.crisp_mats != 0u) {
+        let cm = qv.crisp_mats;
+        let hi = pal_mat(pal, row0, cm >> 16u);
+        if (hi != 0u) {
+            other = pal_mat(pal, row0, cm & 255u);
+            crisp_mats = pal_mat(pal, row0, (cm >> 8u) & 255u) | hi << 16u;
+        }
+    }
+    let moved = ((q.x >> Q_TUBE_BIT) & 1u) | qv.rounded;
     var out: TerrainOut;
     out.clip = g.view_proj * vec4<f32>(world, 1.0);
     out.world = world;
-    out.face_mat = vec2<u32>(qv.face, mat);
-    out.ao = qv.ao;
-    out.vscale = ch.w;
+    out.bits = vec4<u32>(mat | other << 16u, crisp_mats, qv.face | qv.sloped << 3u | moved << 4u, bitcast<u32>(ch.w));
+    out.shares = vec3<f32>(qv.ao, qv.blend, qv.crisp);
     out.nominal = ch.xyz + qv.nominal * ch.w;
-    out.sloped = qv.sloped;
-    out.blend = qv.blend;
-    out.blend_mat = chunk_mat(slot, qv.blend_mat);
-    out.crisp_mats = vec2<u32>(0u);
-    if (qv.crisp_mats != 0u) {
-        let cm = qv.crisp_mats;
-        out.crisp_mats = vec2<u32>(chunk_mat(slot, cm & 255u) | chunk_mat(slot, (cm >> 8u) & 255u) << 16u, chunk_mat(slot, cm >> 16u));
-    }
-    out.crisp = qv.crisp;
-    out.fade = chunks[slot * 2u + 1u].y;
-    out.patch_n = vec3<f32>(0.0);
-    out.moved = ((q.x >> Q_TUBE_BIT) & 1u) | qv.rounded;
+    // When the chunk's cross-fade began, on the clock in `levels.z`, signed
+    // by its direction; 0 for none. How far along it is, is worked out here
+    // so the row is written once and not every frame.
+    let fade_t0 = ch1.y;
+    let fade = select(sign(fade_t0) * clamp((g.levels.z - abs(fade_t0)) / g.levels.w, 0.0001, 1.0), 0.0, fade_t0 == 0.0);
+    var patch_n = vec3<f32>(0.0);
     let o = q.z & 65535u;
     let smooth_n = quad_normal(q);
     if (dot(smooth_n, smooth_n) > 0.5) {
         // Foliage lit by the crown's smoothed shape, not its facets; the
         // length 2 tells the fragment shader to use it as it is.
-        out.patch_n = smooth_n * 2.0;
+        patch_n = smooth_n * 2.0;
     } else if (qv.sloped == 1u && qv.rounded == 0u) {
         let d = qv.face;
         let up = vec3<f32>(0.0, 1.0, 0.0);
@@ -411,7 +445,7 @@ fn vs_terrain(@builtin(vertex_index) vi: u32) -> TerrainOut {
         let d1 = u + v + up * (slope_offset(o, 2u) - slope_offset(o, 0u));
         let d2 = v - u + up * (slope_offset(o, 3u) - slope_offset(o, 1u));
         let pn = normalize(cross(d1, d2));
-        out.patch_n = select(-pn, pn, dot(pn, dir_normal(d)) > 0.0);
+        patch_n = select(-pn, pn, dot(pn, dir_normal(d)) > 0.0);
     } else if (qv.rounded == 1u && (mats[mat].w & M_FACET) != 0u) {
         // Faceted rock: light the whole quad by its diagonals' normal, as
         // sloped ground is, so a wall reads as broad planes, not lumps.
@@ -420,8 +454,9 @@ fn vs_terrain(@builtin(vertex_index) vi: u32) -> TerrainOut {
         let c2 = decode_corner(q, 2u).local;
         let c3 = decode_corner(q, 3u).local;
         let pn = normalize(cross(c2 - c0, c3 - c1));
-        out.patch_n = select(-pn, pn, dot(pn, dir_normal(qv.face)) > 0.0);
+        patch_n = select(-pn, pn, dot(pn, dir_normal(qv.face)) > 0.0);
     }
+    out.patch_fade = vec4<f32>(patch_n, fade);
     return out;
 }
 
@@ -533,7 +568,10 @@ fn grassy(f: u32) -> bool {
 // in place of per-texel detail. Grass drifts between sage and ochre meadow,
 // greener on lush ground and more ochre on dry (`site_lean`).
 fn calm_tint(albedo: vec3<f32>, mat: u32, world: vec3<f32>) -> vec3<f32> {
-    var t = vnoise2(world.xz * 0.012) * 0.6 + vnoise2(world.xz * 0.045 + vec2<f32>(13.0, 7.0)) * 0.4;
+    var t = 0.5;
+    if (T_NOISE_ON) {
+        t = vnoise2(world.xz * 0.012) * 0.6 + vnoise2(world.xz * 0.045 + vec2<f32>(13.0, 7.0)) * 0.4;
+    }
     let f = mats[mat].w;
     let d = drift_of(mat, 0u);
     if (grassy(f)) {
@@ -566,7 +604,10 @@ fn calm_tint(albedo: vec3<f32>, mat: u32, world: vec3<f32>) -> vec3<f32> {
 // the ground (fs_terrain) and the grass standing on it (foliage.wgsl) read
 // the same. A material's own declared pair stands in for the shared ramp.
 fn classic_patch(albedo: vec3<f32>, mat: u32, world: vec3<f32>) -> vec3<f32> {
-    let t = vnoise2(world.xz * 0.025) * 0.65 + vnoise2(world.xz * 0.11) * 0.35;
+    var t = 0.5;
+    if (T_NOISE_ON) {
+        t = vnoise2(world.xz * 0.025) * 0.65 + vnoise2(world.xz * 0.11) * 0.35;
+    }
     let d = drift_of(mat, 1u);
     let lean = select(0.0, site_lean(world.xz), grassy(mats[mat].w));
     if (d.on) {
@@ -845,9 +886,30 @@ fn fs_terrain(in: TerrainOut) -> @location(0) vec4<f32> {
 
 // The chunks in a level swap's cross-fade, drawn on their own: a discard
 // anywhere in fs_terrain cost every terrain pixel its early depth test.
+// Window glass (`flag::SEE_THROUGH`): the face shaded as any other, laid
+// over what is behind it thinly face on and more thickly at a glancing
+// angle, the way a pane turns to a mirror edge on.
+@fragment
+fn fs_terrain_glass(in: TerrainOut) -> @location(0) vec4<f32> {
+    let c = terrain_shade(in);
+    let v = normalize(g.cam_pos.xyz - in.world);
+    // The face's own direction: 0 +X, 1 -X, 2 +Y, 3 -Y, 4 +Z, 5 -Z.
+    let f = in.bits.z & 7u;
+    let sgn = select(1.0, -1.0, (f & 1u) == 1u);
+    let n = vec3<f32>(select(0.0, sgn, f / 2u == 0u), select(0.0, sgn, f / 2u == 1u), select(0.0, sgn, f / 2u == 2u));
+    // The sky in it, more of it edge on: without it a pane over a dark room
+    // read as a black hole in the wall.
+    var r = reflect(-v, n);
+    r.y = abs(r.y);
+    let fres = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+    let sky = sky_color(r) * sky_openness(in.world);
+    let col = mix(c.rgb * 0.7, sky, 0.45 + 0.5 * fres);
+    return vec4<f32>(col, clamp(0.3 + 0.6 * fres, 0.0, 0.92));
+}
+
 @fragment
 fn fs_terrain_fade(in: TerrainOut) -> @location(0) vec4<f32> {
-    if (fade_cut(in.fade, in.clip.xy)) {
+    if (fade_cut(in.patch_fade.w, in.clip.xy)) {
         discard;
     }
     return terrain_shade(in);
@@ -856,32 +918,37 @@ fn fs_terrain_fade(in: TerrainOut) -> @location(0) vec4<f32> {
 fn terrain_shade(in: TerrainOut) -> vec4<f32> {
     if (FLAT_TERRAIN) {
         // Every input read, so the vertex shader keeps all its work.
-        let k = dot(in.world, vec3<f32>(1.0)) + f32(in.face_mat.x + in.face_mat.y + in.sloped + in.blend_mat + in.moved + in.crisp_mats.x + in.crisp_mats.y)
-            + in.ao + in.vscale + dot(in.nominal, vec3<f32>(1.0)) + in.blend + dot(in.patch_n, vec3<f32>(1.0)) + in.crisp;
+        let k = dot(in.world, vec3<f32>(1.0)) + f32(in.bits.x + in.bits.y + in.bits.z + in.bits.w)
+            + dot(in.shares, vec3<f32>(1.0)) + dot(in.nominal, vec3<f32>(1.0)) + dot(in.patch_fade.xyz, vec3<f32>(1.0));
         return vec4<f32>(vec3<f32>(0.4, 0.45, 0.35) + vec3<f32>(fract(k) * 1e-6), 1.0);
     }
-    let face = in.face_mat.x;
-    var mat = in.face_mat.y;
-    if (in.crisp_mats.y != 0u) {
+    let face = in.bits.z & 7u;
+    let in_sloped = (in.bits.z >> 3u) & 1u;
+    let in_moved = (in.bits.z >> 4u) & 1u;
+    let in_vscale = bitcast<f32>(in.bits.w);
+    let in_patch_n = in.patch_fade.xyz;
+    let in_ao = in.shares.x;
+    var mat = in.bits.x & 65535u;
+    if (in.bits.y != 0u) {
         // A crisp border: the level across it cut at 0.5 and 1.5 (at 1 with
         // no middle material). The level is the same field seen from every
         // cell round a corner, so the edges run on unbroken and straight
         // across the cells where a road runs at an angle to the grid.
-        let lo = in.crisp_mats.x & 65535u;
-        let mid = in.crisp_mats.x >> 16u;
-        let hi = in.crisp_mats.y;
-        let l = in.crisp;
+        let lo = in.bits.x >> 16u;
+        let mid = in.bits.y & 65535u;
+        let hi = in.bits.y >> 16u;
+        let l = in.shares.z;
         if (mid == 0u) {
             mat = select(hi, lo, l < 1.0);
         } else {
             mat = select(select(hi, mid, l < 1.5), lo, l < 0.5);
         }
-    } else if (in.blend_mat != 0u) {
+    } else if ((in.bits.x >> 16u) != 0u) {
         // Two ground materials meet here. The share of the higher-numbered one
         // is the same field seen from either side of the border, so testing it
         // against one noisy threshold draws a single continuous, wavy edge.
-        let other = in.blend_mat;
-        let f = select(1.0 - in.blend, in.blend, other > mat);
+        let other = in.bits.x >> 16u;
+        let f = select(1.0 - in.shares.y, in.shares.y, other > mat);
         let th = 0.5 + (vnoise2(in.world.xz * 2.2) - 0.5) * 0.55 + (vnoise2(in.world.xz * 7.0 + vec2<f32>(3.1, 8.7)) - 0.5) * 0.25;
         mat = select(min(mat, other), max(mat, other), f > th);
     }
@@ -907,7 +974,7 @@ fn terrain_shade(in: TerrainOut) -> vec4<f32> {
     let dw_y = dpdy(in.world);
     // A sloped quad is two flat triangles; take each one's own normal.
     var n = n0;
-    if (in.sloped == 1u) {
+    if (in_sloped == 1u) {
         let fn_ = normalize(cross(dw_x, dw_y));
         n = select(-fn_, fn_, dot(fn_, n0) > 0.0);
     }
@@ -915,17 +982,17 @@ fn terrain_shade(in: TerrainOut) -> vec4<f32> {
     // the face direction: the two triangles of a quad otherwise light apart
     // and a hillside facing away from a low sun turns into dark sawtooth stripes.
     var n_light = n;
-    if (dot(in.patch_n, in.patch_n) > 3.0) {
-        n_light = normalize(in.patch_n);
-    } else if (dot(in.patch_n, in.patch_n) > 0.5) {
-        n_light = normalize(mix(in.patch_n, n0, SLOPE_SOFTEN));
+    if (dot(in_patch_n, in_patch_n) > 3.0) {
+        n_light = normalize(in_patch_n);
+    } else if (dot(in_patch_n, in_patch_n) > 0.5) {
+        n_light = normalize(mix(in_patch_n, n0, SLOPE_SOFTEN));
     }
     // Gentle ground is a staircase: one voxel of rise over a long run is a
     // steep little facet in land that is nearly flat, and it catches the sun
     // as a bright diamond among its flat neighbours. Where the land's own
     // slope, read over several metres, is much gentler than the facet, light
     // by the land instead.
-    if (T_LAND_N_ON && dot(in.patch_n, in.patch_n) > 0.5) {
+    if (T_LAND_N_ON && dot(in_patch_n, in_patch_n) > 0.5) {
         let land = land_normal(in.world.xz);
         let gentle = smoothstep(0.93, 0.995, land.y);
         let steep = smoothstep(0.1, 0.5, 1.0 - dot(n_light, land));
@@ -940,7 +1007,7 @@ fn terrain_shade(in: TerrainOut) -> vec4<f32> {
     // round, about the tile's centre), which breaks the rows and costs one
     // hash. The gradients turn with it, so the filtering is unchanged.
     if (T_JITTER_ON && (m.w & (M_FOLIAGE_FW | M_GROWS)) != 0u) {
-        let tv = vec3<i32>(floor((in.nominal - n0 * 0.5 * in.vscale) / in.vscale));
+        let tv = vec3<i32>(floor((in.nominal - n0 * 0.5 * in_vscale) / in_vscale));
         let th = hash3u(tv + vec3<i32>(9157, 311, 7703));
         let cell = floor(uv);
         var t = uv - cell - 0.5;
@@ -981,7 +1048,7 @@ fn terrain_shade(in: TerrainOut) -> vec4<f32> {
         albedo = textureSampleGrad(tex, samp, uvs, i32(layer), duv_x, duv_y).rgb;
     }
     // Per-voxel brightness and hue jitter so repeated tiles never read as tiles.
-    let vox = vec3<i32>(floor((in.nominal - n0 * 0.5 * in.vscale) / in.vscale));
+    let vox = vec3<i32>(floor((in.nominal - n0 * 0.5 * in_vscale) / in_vscale));
     let h = hash3u(vox);
     let j = f32(h & 255u) / 255.0 - 0.5;
     let j2 = f32((h >> 8u) & 255u) / 255.0 - 0.5;
@@ -1023,10 +1090,10 @@ fn terrain_shade(in: TerrainOut) -> vec4<f32> {
     // the tight bias striped a dome along its shadow line (2026-11-21,
     // Saltmirror). It takes the tight bias only where the sun meets it
     // squarely.
-    let squarely = in.sloped == 0u || dot(n_light, g.sun_dir.xyz) > 0.35;
+    let squarely = in_sloped == 0u || dot(n_light, g.sun_dir.xyz) > 0.35;
     // Leaves keep the legacy bias: they cast from 0.5 m leaf cells, not the
     // voxels drawn, and a crown's underside streaked even at a voxel's.
-    shadow_kind = select(SHADOW_VOXEL, SHADOW_TIGHT, dot(n0, g.sun_dir.xyz) > 0.0 && in.moved == 0u && squarely);
+    shadow_kind = select(SHADOW_VOXEL, SHADOW_TIGHT, dot(n0, g.sun_dir.xyz) > 0.0 && in_moved == 0u && squarely);
     if (leafy) {
         shadow_kind = SHADOW_LEGACY;
     }
@@ -1097,7 +1164,7 @@ fn terrain_shade(in: TerrainOut) -> vec4<f32> {
         let snow = select(vec3<f32>(0.86, 0.89, 0.94), vec3<f32>(0.9, 0.92, 0.96), calm);
         albedo = mix(albedo, snow, s);
     }
-    var col = light(albedo, in.world, n_light, in.ao, glow);
+    var col = light(albedo, in.world, n_light, in_ao, glow);
     if (dmp.sheen > 0.0 || dmp.pool > 0.0 || dmp.frost > 0.0) {
         col = damp_light(col, in.world, n_light, dmp, max(length(dw_x), length(dw_y)));
     }
@@ -1928,7 +1995,15 @@ fn fs_water(in: WaterOut, @builtin(front_facing) front: bool) -> @location(0) ve
     // ambient instead of a fixed floor, or a shallow flood glows white
     // under a night sky darker than the water.
     let amb = max(max(g.sky_ambient.r, g.sky_ambient.g), g.sky_ambient.b);
-    let open_k = max(dot(sun, vec3<f32>(0.0, 1.0, 0.0)), 0.0) * g.sun_color.w * 0.45 + clamp(amb * 0.9, 0.05, 0.35);
+    // What shades the land shades the water: a cloud's patch crosses the
+    // shore, and a cliff or a tower lays its shadow on the lagoon. Taken on
+    // the flat plane, not the ripples, so the edge of a shadow does not
+    // shimmer.
+    var sun_sh = 1.0;
+    if (cave < 1.0 && g.sun_color.w > 0.0) {
+        sun_sh = shadow_factor(in.world, vec3<f32>(0.0, 1.0, 0.0));
+    }
+    let open_k = max(dot(sun, vec3<f32>(0.0, 1.0, 0.0)), 0.0) * g.sun_color.w * 0.45 * sun_sh + clamp(amb * 0.9, 0.05, 0.35);
     let lightk = mix(open_k, 0.08 + dot(lamps, vec3<f32>(0.3, 0.5, 0.2)) * 0.6, cave);
     if (river) {
         // River water: clear and a little green over its stones, never the
@@ -1943,12 +2018,12 @@ fn fs_water(in: WaterOut, @builtin(front_facing) front: bool) -> @location(0) ve
     let tinted = max(select(0.0, wm.b, g.water[2].w > 0.5), select(0.0, wm.a, g.water[4].w > 0.5));
     body = mix(body, shallow * 0.4 * clamp(open_k * 2.0, 0.12, 1.0), cave * tinted);
     // No sun under a roof: no highlight and no glints.
-    let spec = pow(max(dot(reflect(view, n), sun), 0.0), 260.0) * g.sun_color.rgb * 6.0 * (1.0 - cave);
+    let spec = pow(max(dot(reflect(view, n), sun), 0.0), 260.0) * g.sun_color.rgb * 6.0 * (1.0 - cave) * sun_sh;
     var col = mix(body, refl, fres) + spec;
     // No glints on the thin film where the plane runs just over low shore
     // land: only where there is real water under them.
     let glint = water_glints(in.world.xz, t, view, n, max(0.18, footprint * 2.0)) * smoothstep(0.08, 0.35, depth) * (1.0 - cave);
-    col += g.sun_color.rgb * g.sun_color.w * glint * 14.0;
+    col += g.sun_color.rgb * g.sun_color.w * glint * 14.0 * sun_sh;
     // Clear enough to see fish a couple of metres down; rivers clearer still.
     var alpha = clamp(1.0 - exp(-depth * select(select(0.75, 0.5, river), 2.6, still)), 0.0, 1.0);
     alpha = max(alpha, min(glint * 4.0, 1.0));

@@ -1,0 +1,26 @@
+{
+  "notes": "Kart adventure parts (src/adventure/catalog.rs `Part`): one fits each slot (engine, tyres, chassis, rig) in the pit before a race. `tune` holds shares on the driver's perk and the kart (crates/lur_modes/src/race/run.rs `Tune`), 1 leaving a share as it is: harm (hull a hit takes), mend, ram, kick, dash_cool, drift_charge (seconds a drift tier takes), drift_boost, tow_reach/catch/push, sling, knock (speed a hit takes), spin (how long a spin lasts), rough (drag off the road), pickup (reach for a box), slots (items carried, where over the driver's own), top_speed, force, grip, mass. `rarity` common, rare or fault: a fault part is a penalty, bolted on over its slot and kept fitted until a garage scraps it or a dealer takes it away. `price` is the dealer's.",
+  "version": 1,
+  "items": [
+    {"name": "bored_engine", "title": "BORED-OUT ENGINE", "slot": "engine", "about": "Pulls harder out of corners.", "price": 70, "tune": {"force": 1.08}},
+    {"name": "long_gears", "title": "LONG GEARS", "slot": "engine", "about": "A higher top speed, slower to get there.", "price": 70, "tune": {"top_speed": 1.04, "force": 0.96}},
+    {"name": "nitro_line", "title": "NITRO LINE", "slot": "engine", "about": "Drift boosts kick a fifth harder.", "price": 75, "tune": {"drift_boost": 1.2}},
+    {"name": "race_engine", "title": "RACE ENGINE", "slot": "engine", "rarity": "rare", "about": "Faster everywhere.", "price": 140, "tune": {"top_speed": 1.04, "force": 1.08}},
+    {"name": "soft_tyres", "title": "SOFT TYRES", "slot": "tyres", "about": "More grip in the bends.", "price": 60, "tune": {"grip": 1.06}},
+    {"name": "drift_tyres", "title": "DRIFT TYRES", "slot": "tyres", "about": "Drift tiers charge a quarter sooner; a little less grip.", "price": 65, "tune": {"drift_charge": 0.75, "grip": 0.97}},
+    {"name": "knobbly_tyres", "title": "KNOBBLY TYRES", "slot": "tyres", "about": "Grass, sand and mud drag far less.", "price": 55, "tune": {"rough": 0.55}},
+    {"name": "slicks", "title": "SLICKS", "slot": "tyres", "rarity": "rare", "about": "Grip and drift charge both better; off the road they bog down.", "price": 130, "tune": {"grip": 1.08, "drift_charge": 0.85, "rough": 1.3}},
+    {"name": "ram_plate", "title": "RAM PLATE", "slot": "chassis", "about": "Rams hurt more and hits knock you about less; heavier.", "price": 60, "tune": {"ram": 1.4, "knock": 0.85, "mass": 1.08}},
+    {"name": "roll_cage", "title": "ROLL CAGE", "slot": "chassis", "about": "Hits take less hull and spins end sooner.", "price": 70, "tune": {"harm": 0.85, "spin": 0.75}},
+    {"name": "light_frame", "title": "LIGHT FRAME", "slot": "chassis", "about": "Lighter and quicker; hits hurt more.", "price": 65, "tune": {"mass": 0.88, "force": 1.04, "harm": 1.15}},
+    {"name": "armour_plating", "title": "ARMOUR PLATING", "slot": "chassis", "rarity": "rare", "about": "Hits take a third less hull.", "price": 135, "tune": {"harm": 0.65, "mass": 1.06}},
+    {"name": "fourth_rack", "title": "FOURTH RACK", "slot": "rig", "about": "Carry four items at once.", "price": 80, "tune": {"slots": 4}},
+    {"name": "magnet", "title": "BOX MAGNET", "slot": "rig", "about": "Reach item boxes from further off.", "price": 55, "tune": {"pickup": 1.6}},
+    {"name": "wind_fin", "title": "WIND FIN", "slot": "rig", "about": "The slipstream reaches further and slings you further out of it.", "price": 60, "tune": {"tow_reach": 1.35, "sling": 1.3}},
+    {"name": "tool_kit", "title": "TOOL KIT", "slot": "rig", "about": "Everything that mends mends half again.", "price": 65, "tune": {"mend": 1.5}},
+    {"name": "quick_dash", "title": "QUICK DASH", "slot": "rig", "rarity": "rare", "about": "The dash comes back in two thirds the time, and kicks harder.", "price": 120, "tune": {"dash_cool": 0.66, "kick": 1.2}},
+    {"name": "sticky_throttle", "title": "STICKY THROTTLE", "slot": "engine", "rarity": "fault", "about": "Fast but wild: grip suffers.", "price": 0, "tune": {"top_speed": 1.02, "grip": 0.92}},
+    {"name": "bent_axle", "title": "BENT AXLE", "slot": "tyres", "rarity": "fault", "about": "Drifts charge slowly.", "price": 0, "tune": {"drift_charge": 1.35}},
+    {"name": "rusted_panels", "title": "RUSTED PANELS", "slot": "chassis", "rarity": "fault", "about": "Hits take a quarter more hull.", "price": 0, "tune": {"harm": 1.25}}
+  ]
+}

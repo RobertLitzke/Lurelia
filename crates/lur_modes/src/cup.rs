@@ -399,6 +399,23 @@ impl Trophies {
     }
 }
 
+/// What an activity asks the app to do about the series it is an event of
+/// (`Activity::outcome`).
+#[derive(Clone, Debug)]
+pub enum Outcome {
+    /// The series' last event is scored: its name and where the player
+    /// finished, for the trophies.
+    Trophy { cup: String, class: String, finish: Finish },
+    /// The player asked for the next event on the results: the app loads
+    /// that world with the cup as it now stands.
+    Next(Cup),
+    /// Enter on the final table: back to where the series was chosen.
+    Leave,
+    /// Enter on the results of a race run as a mission's event (race/run.rs):
+    /// how it went, for the app to judge.
+    Run(Box<crate::race::RunReport>),
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

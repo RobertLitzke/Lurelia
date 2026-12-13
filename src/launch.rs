@@ -403,11 +403,11 @@ pub fn options(world: &str, game: &crate::games::GameDef) -> Vec<Opt> {
             "driver",
             "DRIVER",
             "Who drives your kart: each is good at one thing and bad at another. The rivals' drivers are drawn from the others.",
-            &DRIVERS.map(|(_, n)| n),
+            &drivers().iter().map(|(_, n)| *n).collect::<Vec<_>>(),
             0,
         ));
         if let Some(o) = out.last_mut() {
-            o.each = DRIVER_PERKS.iter().map(|d| d.says).collect();
+            o.each = drivers().iter().map(|(b, _)| driver_perk(b).says).collect();
         }
         out.push(Opt::pick(
             "kart",
@@ -459,6 +459,14 @@ pub fn options(world: &str, game: &crate::games::GameDef) -> Vec<Opt> {
             )
             .under(if info.weathers > 1 { format!("{sky} to start") } else { sky }),
         );
+        // Kept under an id of its own, which an older build passes over as
+        // an option it does not offer.
+        out.push(Opt::switch(
+            "mirror",
+            "MIRROR",
+            "The course drawn the other way round, left for right. Left still steers left on the screen. Times count for the course as usual.",
+            false,
+        ));
         if !trial {
             out.push(Opt::pick(
                 "difficulty",
@@ -472,73 +480,64 @@ pub fn options(world: &str, game: &crate::games::GameDef) -> Vec<Opt> {
     out
 }
 
-/// The karts a race offers: library name and how the launch screen shows it.
-pub const KARTS: [(&str, &str); 3] = [("kart", "Kart"), ("kart_heavy", "Heavy kart"), ("kart_quick", "Quick kart")];
+pub use crate::race::{kart_race, KARTS, LEVELS as RACE_LEVELS};
 
-/// The drivers a kart race offers: the bot build (`brain::avatar::BUILDS`,
-/// library/creatures) and how the menus name it. The racer first, as it was
-/// made for the karts.
-pub const DRIVERS: [(&str, &str); 5] = [
-    ("bot_racer", "Racer"),
-    ("bot_screen", "Screen"),
-    ("bot_armour", "Armour"),
-    ("bot_courier", "Courier"),
-    ("bot_hardsuit", "Hardsuit"),
-];
+/// The drivers a kart race offers: the bot build (library/creatures) and
+/// how the menus name it, as the `driver` list of library/bot_roles.json
+/// gives them. The racer first, as it was made for the karts.
+pub fn drivers() -> &'static [(&'static str, &'static str)] {
+    crate::brain::avatar::drivers()
+}
 
-/// What each of `DRIVERS` is good and bad at (race/drivers.rs `Perk`), in
-/// the same order: a short tag for each, for the driver cards, and a
-/// sentence of both, for the foot and the launch screen.
+/// What a driver is good and bad at (race/drivers.rs `Perk`): a short tag
+/// for each, for the driver cards, and a sentence of both, for the foot and
+/// the launch screen.
 pub struct DriverPerk {
     pub pro: &'static str,
     pub con: &'static str,
     pub says: &'static str,
 }
 
-pub const DRIVER_PERKS: [DriverPerk; 5] = [
-    DriverPerk {
-        pro: "DRIFT BOOST",
-        con: "FRAGILE",
-        says: "Drift boosts charge half again as fast and kick harder, but every hit does a quarter more damage.",
-    },
-    DriverPerk {
-        pro: "TWO ITEMS",
-        con: "NO RAM DASH",
-        says: "Carries two items, grabs boxes from further away, and a box taken with both slots empty fills both, but it has no ram dash at all.",
-    },
-    DriverPerk {
-        pro: "TOUGH",
-        con: "SLOW TO MEND",
-        says: "Hits do 40% less damage and never spin it, and its rams hurt twice as much, but it mends at half the rate.",
-    },
-    DriverPerk {
-        pro: "SLIPSTREAM",
-        con: "SLOW DASH",
-        says: "Catches slipstreams from twice as far back, rides them faster and slingshots out, but its dash is slow to come back.",
-    },
-    DriverPerk {
-        pro: "STEADY",
-        con: "WEAK DRIFT",
-        says: "Goo, wells, blocks, shoves and rough ground barely slow it and its spins are short, but its drift boost is slow and weak.",
-    },
-];
-
-/// Whether a race written for the library vehicle `vehicle` is a kart race:
-/// the player picks one of `KARTS` and the rivals drive all three. The
-/// launch screen and the race both ask here. It goes by the name because the
-/// ATV has the kart's handling and drift too, and a race in ATVs is not one.
-pub fn kart_race(vehicle: &str) -> bool {
-    KARTS.iter().any(|(k, _)| *k == vehicle)
+/// The words for the build `build`'s perk. They go by the part it plays
+/// (`Perk::of_build`), so a build with no perk of its own reads as the racer
+/// it drives as.
+pub fn driver_perk(build: &str) -> &'static DriverPerk {
+    use crate::race::drivers::{Driver, Perk};
+    match Perk::of_build(build).driver {
+        Driver::Racer => &DriverPerk {
+            pro: "DRIFT BOOST",
+            con: "FRAGILE",
+            says: "Drift boosts charge half again as fast and kick harder, but every hit does a quarter more damage.",
+        },
+        Driver::Screen => &DriverPerk {
+            pro: "TWO ITEMS",
+            con: "NO RAM DASH",
+            says: "Carries two items, grabs boxes from further away, and a box taken with both slots empty fills both, but it has no ram dash at all.",
+        },
+        Driver::Armour => &DriverPerk {
+            pro: "TOUGH",
+            con: "SLOW TO MEND",
+            says: "Hits do 40% less damage and never spin it, and its rams hurt twice as much, but it mends at half the rate.",
+        },
+        Driver::Courier => &DriverPerk {
+            pro: "SLIPSTREAM",
+            con: "SLOW DASH",
+            says: "Catches slipstreams from twice as far back, rides them faster and slingshots out, but its dash is slow to come back.",
+        },
+        Driver::Hardsuit => &DriverPerk {
+            pro: "STEADY",
+            con: "WEAK DRIFT",
+            says: "Goo, wells, blocks, shoves and rough ground barely slow it and its spins are short, but its drift boost is slow and weak.",
+        },
+    }
 }
+
 /// A trial's ghost (`Chosen::ghost`): as shown, and as `Chosen` names it.
 const GHOSTS: [&str; 3] = ["Your kart", "Fastest", "Off"];
 const GHOST_NAMES: [&str; 3] = ["mine", "fastest", "off"];
 const RIVALS: [&str; 8] = [DEFAULT, "1", "2", "3", "4", "5", "6", "7"];
 const LAPS: [&str; 6] = [DEFAULT, "1", "2", "3", "4", "5"];
 const SKIES: [&str; 6] = [DEFAULT, "Sun", "Clouds", "Rain", "Snow", "Fog"];
-/// A race's difficulty levels: the rivals' brain at each is
-/// `race::Brain::level` of its name.
-pub const RACE_LEVELS: [&str; 3] = ["Easy", "Medium", "Hard"];
 
 /// The games a world offers, the one it is built for first.
 ///
@@ -845,7 +844,7 @@ impl Launch {
     pub fn resolve(&self) -> Chosen {
         // A game the world offers, whatever settings.json kept.
         let game = self.def();
-        let opts = options(&self.world, game);
+        let opts = self.opts();
         let on = |id: &str| opts.iter().find(|o| o.id == id).is_some_and(|o| self.value(o) == "On");
         // A line that was not offered has nothing to switch off, except the
         // clock of a map in space, which is held.
@@ -903,7 +902,7 @@ impl Launch {
             driver: opts
                 .iter()
                 .find(|o| o.id == "driver")
-                .and_then(|o| DRIVERS.iter().find(|(_, n)| *n == self.value(o)))
+                .and_then(|o| drivers().iter().find(|(_, n)| *n == self.value(o)))
                 .map(|(d, _)| d.to_string()),
             rivals,
             ghost: opts
@@ -917,9 +916,64 @@ impl Launch {
             cup,
             condition: condition.map(|c| c.title().to_string()),
             kit: pick("kit").and_then(|t| crate::weapon_kit::catalogue().kits.iter().find(|k| k.title == t)).map(|k| k.name.clone()),
+            mutators: self.mutators(),
+            mirror: on_or("mirror", false),
+            run: None,
         }
     }
+
+    /// The mutators ticked for this world and game, that it can be played
+    /// with: kept as one line of names under the option id `mutators`, which
+    /// an older build passes over as an option it does not offer.
+    pub fn mutators(&self) -> Vec<String> {
+        let kept: Vec<String> = self.kept.get(&self.key()).and_then(|m| m.get(MUTATORS)).map(|s| s.split(',').filter(|n| !n.is_empty()).map(str::to_string).collect()).unwrap_or_default();
+        crate::mutators::chosen(&kept, self.def().kind).iter().map(|m| m.name.clone()).collect()
+    }
+
+    /// Whether mutator `name` can be ticked now: it fits the game and
+    /// clashes with none that are on.
+    pub fn mutator_free(&self, name: &str) -> bool {
+        let on = self.mutators();
+        crate::mutators::get(name).is_some_and(|m| m.fits(self.def().kind) && !on.iter().filter_map(|n| crate::mutators::get(n)).any(|o| o.clashes(m)))
+    }
+
+    /// Tick or untick mutator `name`. One that clashes with a mutator on is
+    /// left off.
+    pub fn toggle_mutator(&mut self, name: &str) {
+        let mut on = self.mutators();
+        if let Some(k) = on.iter().position(|n| n == name) {
+            on.remove(k);
+        } else if self.mutator_free(name) {
+            on.push(name.to_string());
+        } else {
+            return;
+        }
+        let key = self.key();
+        self.kept.entry(key).or_default().insert(MUTATORS.to_string(), on.join(","));
+    }
+
+    /// The option lines on offer now: `options`, with the relic's clock in
+    /// place of the target score while the relic is on.
+    pub fn opts(&self) -> Vec<Opt> {
+        let game = self.def();
+        let mut out = options(&self.world, game);
+        if self.mutators().iter().any(|m| m == crate::shooter::relic::NAME) {
+            let at = out.iter().position(|o| o.id == "target");
+            out.retain(|o| o.id != "target");
+            let o = Opt::pick("minutes", "MINUTES", "How long a relic match lasts. Whoever holds the relic longest, by points, wins when it runs out.", &RELIC_MINUTES, 1);
+            match at {
+                Some(k) => out.insert(k.min(out.len()), o),
+                None => out.push(o),
+            }
+        }
+        out
+    }
 }
+
+/// The option id the ticked mutators are kept under.
+const MUTATORS: &str = "mutators";
+/// The relic's match lengths, in minutes.
+const RELIC_MINUTES: [&str; 5] = ["3", "5", "8", "10", "15"];
 
 /// A resolved launch: what the loading thread is handed, and what the running
 /// game keeps so it can answer "is the clock running", "are there animals"
@@ -957,7 +1011,7 @@ pub struct Chosen {
     /// laps (None takes the course's own).
     pub kart: Option<String>,
     /// A kart race: who drives the player's kart, a build by library name
-    /// (`DRIVERS`). None leaves it to chance, as for the rivals.
+    /// (`drivers`). None leaves it to chance, as for the rivals.
     pub driver: Option<String>,
     pub rivals: Option<u32>,
     /// A time trial's ghost: "mine" (the best lap in this kart), "fastest"
@@ -976,6 +1030,13 @@ pub struct Chosen {
     /// A zombie round's condition (`shooter::zombies::Condition`), by title;
     /// already rolled where the screen left it to chance.
     pub condition: Option<String>,
+    /// The mutators a match is played with (mutators.rs), by name.
+    pub mutators: Vec<String>,
+    /// A race drawn mirrored left to right (render/mod.rs `FrameParams`).
+    pub mirror: bool,
+    /// A kart adventure race (src/adventure): the parts, deck, rivals and
+    /// objectives it is run with. None for every other race.
+    pub run: Option<crate::race::RunRace>,
 }
 
 /// Names and shell colours for the bots a match is asked for, in the order
@@ -1063,6 +1124,9 @@ impl Chosen {
             cup: None,
             kit: None,
             condition: None,
+            mutators: Vec::new(),
+            mirror: false,
+            run: None,
         }
     }
 
@@ -1088,9 +1152,27 @@ impl Chosen {
             self.minutes = stop.minutes.unwrap_or(0);
             self.side = None;
             self.kit = None;
+            // A cup is played as its rounds are written.
+            self.mutators.clear();
         }
         self.cup = Some(cup);
+        self.cup_sky();
         self
+    }
+
+    /// A cup with a sky by the lap (`library/cup_plans/`, race/sky.rs)
+    /// opens each of its courses in the first lap's weather, hour and
+    /// season, with the clock and the weather held: the race moves them.
+    pub fn cup_sky(&mut self) {
+        let Some(cup) = &self.cup else { return };
+        let Some(plan) = crate::race::sky::CupPlan::load(&crate::library::data_root(), &cup.name) else { return };
+        let Some(c) = plan.course(&self.world) else { return };
+        self.sky = c.laps.first().map(|l| l.weather.clone());
+        self.hour = c.laps.iter().find_map(|l| l.hour).or(self.hour);
+        if let Some(s) = c.season() {
+            self.season = Some(s.to_string());
+        }
+        self.day_night = false;
     }
 
     /// The first round of an arena cup or rotation from the library.
@@ -1143,6 +1225,7 @@ impl Chosen {
                 bold: BOT_BOLD[i],
                 steady: BOT_STEADY[i],
                 without: Vec::new(),
+                with: Vec::new(),
                 tune: Default::default(),
                 team: None,
             })
@@ -1681,6 +1764,7 @@ mod tests {
                 bold: 0.0,
                 steady: 0.0,
                 without: Vec::new(),
+                with: Vec::new(),
                 tune: Default::default(),
                 team: None,
             })

@@ -167,7 +167,7 @@ mod tests {
             let at = world.get::<&Look>(e).unwrap().pos;
             let secs = steps as f32 / 60.0;
             assert!(secs * 25.0 > 6.0, "bulk {bulk}: up for only {secs:.2} s");
-            if std::env::var("KTRACE").is_ok_and(|t| t == "toss") {
+            if lur_base::knob::KTRACE.is("toss") {
                 eprintln!("bulk {bulk}: up {high:.1} m for {secs:.2} s, {:.0} m on", at.x);
             }
             assert!(high > if bulk < 2000.0 { 1.3 } else { 0.5 }, "bulk {bulk}: only {high:.2} m up");

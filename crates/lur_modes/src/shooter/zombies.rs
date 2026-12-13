@@ -2,9 +2,11 @@
 //! cross an explore world in three legs, two to refuges and the last to an
 //! extraction, through zombies a director sends.
 //!
-//! It is the shooter's rules played on an open world, so everything a match
-//! has is here for nothing: real guns, health, pads, corpses, the HUD. What
-//! this file adds:
+//! It is the shooter's arena played on an open world, so everything a match
+//! has is here for nothing: real guns, health, pads, corpses, the HUD. The
+//! round is `Run`, the arena's `Rules` for this game (rules.rs): the arena
+//! holds no zombie state and calls the hooks `Run` answers. What this file
+//! adds:
 //!
 //! - the leg: a start near where the player stands and a refuge 400-750 m
 //!   away by a walking route, both taken from the world survey's anchors,
@@ -21,11 +23,15 @@
 //! zombie slots. A slot that is not in play is a dead fighter whose respawn
 //! never comes; the director revives it somewhere and lets it die again.
 
-use super::{new_fighter, stand, Shooter};
+use super::hud::Seen;
+use super::rules::{Deathmatch, Rules};
+use super::{new_fighter, stand, Arena, Shooter};
 use crate::brain::{self, companion::Companion, person, zombie, Bot, Goal, Order, Role};
+use crate::combat::Hit;
 use crate::creatures::terrain::voxel_ground;
-use crate::juice::ZombieMoment;
+use crate::juice::{Pops, ZombieMoment};
 use crate::library::Library;
+use crate::modes::{Actions, Binding, Input, Mark};
 use crate::player::Player;
 use crate::weapon_kit::KitDef;
 use crate::world::fields::{PickupDef, ShooterDef, World};
@@ -34,6 +40,7 @@ use crate::world::store::Store;
 use crate::world::survey::graph::Kind;
 use crate::world::survey::{Chan, Survey, CELL_M};
 use glam::Vec3;
+use lur_ui::hud::Hud;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
@@ -1095,9 +1102,9 @@ struct Headless {
 impl Headless {
     fn read() -> Headless {
         Headless {
-            walk: std::env::var_os("VG_ZOMBIE_WALK").is_some(),
-            jump: std::env::var_os("VG_ZOMBIE_JUMP").is_some(),
-            finale_s: std::env::var("VG_ZOMBIE_FINALE_S").ok().and_then(|v| v.parse().ok()),
+            walk: lur_base::knob::VG_ZOMBIE_WALK.is_set(),
+            jump: lur_base::knob::VG_ZOMBIE_JUMP.is_set(),
+            finale_s: lur_base::knob::VG_ZOMBIE_FINALE_S.parse(),
         }
     }
 }
@@ -1295,7 +1302,7 @@ impl Run {
     }
 
     /// What the run earned on the end screen, from its numbers.
-    pub fn tags(&self, sh: &Shooter) -> Vec<&'static str> {
+    pub fn tags(&self, sh: &Arena) -> Vec<&'static str> {
         let mut out = Vec::new();
         let made = matches!(self.over, Some((Outcome::Made, _)));
         let minutes = (self.clock / 60.0).max(1.0);
@@ -1317,7 +1324,7 @@ impl Run {
         out
     }
 
-    pub fn zombies_up(&self, sh: &Shooter) -> usize {
+    pub fn zombies_up(&self, sh: &Arena) -> usize {
         sh.bots.iter().skip(self.party).filter(|b| b.fighter.alive()).count()
     }
 
@@ -1326,7 +1333,7 @@ impl Run {
     }
 
     /// The party still standing, the player included, and how many it started as.
-    pub fn standing(&self, sh: &Shooter) -> (usize, usize) {
+    pub fn standing(&self, sh: &Arena) -> (usize, usize) {
         let up = usize::from(sh.me.alive()) + sh.bots.iter().take(self.party).filter(|b| b.fighter.alive()).count();
         (up, self.party + 1)
     }
@@ -1360,7 +1367,8 @@ impl Shooter {
         let roster = std::mem::take(&mut rules.bots);
         rules.target_score = 0;
         rules.teams = false;
-        let mut sh = if repeat { Shooter::repeatable(lib, &rules, home, store, seed) } else { Shooter::new(lib, &rules, home, store, seed) };
+        let mut shooter = if repeat { Shooter::repeatable(lib, &rules, home, store, seed) } else { Shooter::new(lib, &rules, home, store, seed) };
+        let sh = &mut shooter.arena;
         sh.me.team = Some(0);
         let base = person::level(difficulty).or_else(|| person::level("average")).expect("average is a level");
         // The party: each with a long gun and the pistol, full.
@@ -1414,124 +1422,352 @@ impl Shooter {
             Rng::new(crate::world::noise::hash32(seed ^ 0xdead) | 1),
             false,
         );
-        sh.zed = Some(Box::new(run));
-        sh
+        shooter.rules = Box::new(run);
+        shooter
     }
 
-    /// Whether a blow to fighter `who` draws blood: a zombie's does, a
-    /// robot's and your own (which you would only see on the screen) do not.
-    pub fn bleeds(&self, who: usize) -> bool {
-        self.is_zombie(who)
+    /// The zombie round, when this match is one.
+    pub fn zombie_round(&self) -> Option<&Run> {
+        self.rules.as_any().downcast_ref()
     }
 
-    /// Whether bot fighter `who` is a zombie slot.
+    /// Whether fighter `who` is a zombie slot.
     pub fn is_zombie(&self, who: usize) -> bool {
-        self.zed.as_ref().is_some_and(|z| who > z.party)
+        self.zombie_round().is_some_and(|z| z.is_zombie(who))
     }
 
     /// For bot `k` (an index into `bots`), if it is a zombie that is up:
     /// whether it is after the party. For the sound (sound/watch.rs).
     pub fn zombie_chasing(&self, k: usize) -> Option<bool> {
-        let z = self.zed.as_ref()?;
-        let slot = z.slots.get(k.checked_sub(z.party)?)?;
-        self.bots[k].fighter.alive().then_some(slot.chasing)
+        self.zombie_round()?.chasing(&self.arena, k)
+    }
+
+    /// The round for the headless report.
+    pub fn zombie_report(&self) -> Option<serde_json::Value> {
+        Some(self.zombie_round()?.report(&self.arena))
+    }
+}
+
+/// The round as the arena's rules (rules.rs): each hook is one of the
+/// places the arena used to ask whether this was a zombie round.
+impl Rules for Run {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+
+    /// The round starts where the player stands, with no shot to open it.
+    fn opens_with_shot(&self) -> bool {
+        false
+    }
+
+    /// The party is stood round the player and a zombie comes up where the
+    /// director puts it, so nobody is sent to a spawn point.
+    fn fields_bots(&self) -> bool {
+        false
+    }
+
+    fn bindings(&self) -> Vec<Binding> {
+        vec![Binding { input: Input::Order, does: "THE PARTY HOLDS HERE, OR FOLLOWS AGAIN" }]
+    }
+
+    /// The bike's key (there is no bike) tells the party to hold where you
+    /// stand, or to follow again.
+    fn keys(&mut self, arena: &mut Arena, player: &Player, actions: &mut Actions) {
+        if actions.take(Input::Order) {
+            self.hold = match self.hold {
+                Some(_) => None,
+                None => Some(player.pos),
+            };
+            arena.note = Some(if self.hold.is_some() { "PARTY: HOLD HERE".into() } else { "PARTY: FOLLOW ME".into() });
+        }
+    }
+
+    fn party(&self) -> Option<usize> {
+        Some(self.party)
+    }
+
+    fn plan(&mut self, arena: &mut Arena, player: &mut Player, store: &Store, land: Option<&World>, dt: f32) {
+        arena.no_orders();
+        self.direct(arena, player, store, land, dt);
+    }
+
+    fn after_bodies(&mut self, arena: &mut Arena, player: &mut Player, store: &Store, dt: f32) {
+        self.vaults(arena, player, store, dt);
+        self.strikes(arena, player);
+    }
+
+    /// A bot's stray round never hurts the party, and any blow to a
+    /// zombie's head drops it, unless it wears a hard hat.
+    fn judge(&self, arena: &Arena, h: &mut Hit, friend: bool) {
+        if friend && h.by != 0 {
+            h.damage = 0.0;
+        }
+        let hatted = arena.bots.get(h.who.wrapping_sub(1)).is_some_and(|b| arena.avatar.body(b.build).hard_head);
+        if h.head && self.is_zombie(h.who) && !hatted && h.damage > 0.0 {
+            h.damage = h.damage.max(HEADSHOT);
+        }
+    }
+
+    /// A word for a blast that took down several.
+    fn after_hits(&self, arena: &mut Arena) {
+        arena.tell_blasts();
+    }
+
+    fn corpse_s(&self, _def: &ShooterDef) -> f32 {
+        CORPSE_S
+    }
+
+    fn killed_by_me(&self, arena: &mut Arena, who: usize) {
+        self.tell_saved(arena, who);
+    }
+
+    /// A zombie went down: counted, and its slot forgets what it was doing.
+    fn fell(&mut self, _arena: &Arena, who: usize) {
+        if who > self.party {
+            self.kills += 1;
+            self.slots[who - 1 - self.party] = Slot::default();
+        }
+    }
+
+    /// A zombie going down is not news, and nobody at the screen plays one.
+    fn contender(&self, who: usize) -> bool {
+        !self.is_zombie(who)
+    }
+
+    /// The party is on a side with no second side to count against, so
+    /// there is no lead, no match point and no rival to call.
+    fn commentary(&self) -> bool {
+        false
+    }
+
+    /// No record against the party's bots, and no replay of a zombie's bite.
+    fn records(&self) -> bool {
+        false
+    }
+
+    fn kill_camera(&self) -> bool {
+        false
+    }
+
+    fn feel(&self, arena: &Arena, feel: &mut crate::juice::Feel) {
+        self.danger(arena, feel);
+    }
+
+    fn juice_context(&self) -> crate::juice::Context {
+        crate::juice::Context::Zombies
+    }
+
+    /// A zombie's blow draws blood; a robot's and your own (which you would
+    /// only see on the screen) do not.
+    fn bleeds(&self, who: usize) -> bool {
+        self.is_zombie(who)
+    }
+
+    /// A zombie slot not in play is no body at all.
+    fn embodied(&self, i: usize, alive: bool) -> bool {
+        alive || i < self.party
+    }
+
+    /// The round lists the party, not forty zombies.
+    fn row(&self, arena: &Arena, i: usize) -> Option<String> {
+        if self.is_zombie(i + 1) {
+            return None;
+        }
+        let b = arena.bots.get(i)?;
+        Some(if b.fighter.alive() { b.name.to_uppercase() } else { format!("{} (DOWN)", b.name.to_uppercase()) })
+    }
+
+    fn marks(&self, arena: &Arena, player: &Player) -> Vec<Mark> {
+        self.round_marks(arena, player)
+    }
+
+    /// The round says how it ended itself, so the arena's death screen stays
+    /// down.
+    fn hud_round(&self, v: &Seen, hud: &mut Hud, pops: &Pops, w: f32, h: f32, s: f32) -> bool {
+        self.readouts(v, hud, pops, w, h, s);
+        true
+    }
+}
+
+impl Run {
+    /// Whether fighter `who` is a zombie slot.
+    pub fn is_zombie(&self, who: usize) -> bool {
+        who > self.party
+    }
+
+    /// For bot `k` (an index into `bots`), if it is a zombie that is up:
+    /// whether it is after the party.
+    fn chasing(&self, arena: &Arena, k: usize) -> Option<bool> {
+        let slot = self.slots.get(k.checked_sub(self.party)?)?;
+        arena.bots[k].fighter.alive().then_some(slot.chasing)
+    }
+
+    /// The zombie round's readouts: the way to the refuge, the party, the time,
+    /// and across the middle how it ended.
+    fn readouts(&self, v: &Seen, hud: &mut Hud, pops: &Pops, w: f32, h: f32, s: f32) {
+        let (up, of) = self.standing(v.sh);
+        let clock = format!("{}:{:02}", (self.clock / 60.0) as u32, (self.clock % 60.0) as u32);
+        let (cx, cy) = ((w * 0.5).floor(), (h * 0.5).floor());
+        let line = 10.0 * s;
+        // Across the top, where a match keeps its score.
+        let stage = match self.stage {
+            Stage::Leg if self.last_leg() => format!("LEG {}/{}: TO THE EXTRACTION", self.leg + 1, self.legs.len()),
+            Stage::Leg => format!("LEG {}/{}: TO THE REFUGE", self.leg + 1, self.legs.len()),
+            Stage::Refuge => "SAFE FOR NOW: LEAVE WHEN READY".to_string(),
+            Stage::Finale => {
+                let left = (self.finale_len - self.stage_t).max(0.0) as u32;
+                format!("HOLD OUT {}:{:02}", left / 60, left % 60)
+            }
+            Stage::Out => "THE WAY OUT IS OPEN".to_string(),
+        };
+        let top = [
+            (format!("PARTY {up}/{of}    {clock}"), s * 1.4, [0.85, 1.0, 0.85, 0.9]),
+            (format!("{stage}    {}", self.condition.title().to_uppercase()), s, [0.85, 1.0, 0.85, 0.8]),
+            (
+                if self.hold.is_some() {
+                    "X: THE PARTY HOLDS HERE".to_string()
+                } else {
+                    "X: THE PARTY FOLLOWS".to_string()
+                },
+                s,
+                [1.0, 0.95, 0.9, 0.65],
+            ),
+        ];
+        let mut y = (8.0 * s).floor();
+        for (text, k, ink) in &top {
+            let wt = Hud::text_width(text, *k);
+            hud.label(cx - wt * 0.5 + s, y + s, *k, [0.0, 0.0, 0.0, 0.5], text);
+            hud.label(cx - wt * 0.5, y, *k, *ink, text);
+            y += 10.0 * k + 4.0 * s;
+        }
+        let Some((how, since)) = self.over else { return };
+        let (msg, tint) = match how {
+            Outcome::Made => ("YOU MADE IT", [0.7, 1.0, 0.75, 0.95]),
+            Outcome::Lost => ("THE DEAD GOT YOU", [1.0, 0.86, 0.8, 0.95]),
+        };
+        let wm = Hud::text_width(msg, s * 3.0);
+        hud.label(cx - wm * 0.5, cy - line * 5.0, s * 3.0, tint, msg);
+        // Who made it, by name.
+        let mut made: Vec<String> = Vec::new();
+        if v.sh.me.alive() {
+            made.push(if v.sh.guests.is_empty() { "YOU" } else { "P1" }.to_string());
+        }
+        made.extend(v.sh.bots.iter().take(self.party).filter(|b| b.fighter.alive()).map(|b| b.name.clone()));
+        let first = match how {
+            Outcome::Made => format!("{clock}   {}   MADE IT: {}", self.condition.title().to_uppercase(), made.join(", ")),
+            Outcome::Lost => format!("{clock}   {}   LOST ON LEG {} OF {}", self.condition.title().to_uppercase(), self.leg + 1, self.legs.len()),
+        };
+        let tags = self.tags(v.sh);
+        let mut lines = vec![first, format!("HEALTH SPENT {:.0}   {} ZOMBIES DOWN   {} HORDES   NOISE {:.0}", self.hurt, self.kills, self.hordes, self.noise)];
+        if !tags.is_empty() {
+            lines.push(tags.join("   "));
+        }
+        lines.push("ENTER FOR ANOTHER GO".to_string());
+        for (k, l) in lines.iter().enumerate() {
+            // One by one, all of them up before Enter is taken.
+            if pops.reveal && since < 0.3 + 0.3 * k as f32 {
+                continue;
+            }
+            let wl = Hud::text_width(l, s);
+            hud.label(cx - wl * 0.5, cy - line * (2.5 - 1.4 * k as f32), s, [1.0, 0.95, 0.9, 0.85], l);
+        }
     }
 
     /// The round's step, before the brains think: place the party, refresh
     /// the flow field, run the director, and hand every bot its order.
-    pub(super) fn direct_zombies(&mut self, player: &mut Player, store: &Store, land: Option<&World>, dt: f32) {
-        let Some(mut z) = self.zed.take() else { return };
+    fn direct(&mut self, arena: &mut Arena, player: &mut Player, store: &Store, land: Option<&World>, dt: f32) {
         let survey = land.and_then(|w| w.survey.as_ref());
         // Enter after the round is over: another go at the same leg.
-        let again = std::mem::take(&mut self.again);
-        if z.over.is_some_and(|(_, t)| t > 1.5) && again {
-            self.restart_zombies(&mut z, player, store);
+        let again = std::mem::take(&mut arena.again);
+        if self.over.is_some_and(|(_, t)| t > 1.5) && again {
+            self.restart(arena, player, store);
         }
-        if let (true, Some(w)) = (z.places.is_empty(), land) {
+        if let (true, Some(w)) = (self.places.is_empty(), land) {
             let name = |l: &Leg| crate::world::places::naming(&w.areas, glam::Vec2::new(l.goal.x, l.goal.z), None).map(|i| w.areas[i].name.to_uppercase());
-            z.places = z.legs.iter().map(name).collect();
+            self.places = self.legs.iter().map(name).collect();
         }
-        if !z.placed {
+        if !self.placed {
             // Wait until the match has stood the player on the start.
-            if self.me_to_the_field == 0 {
-                self.place_party(&z, player, store);
-                self.arm_me();
-                z.placed = true;
-                self.tell_leg(&z);
+            if arena.me_to_the_field == 0 {
+                self.place_party(arena, player, store);
+                arm_me(arena);
+                self.placed = true;
+                self.tell_leg(arena);
             }
-            self.zed = Some(z);
             return;
         }
-        if let Some((_, t)) = &mut z.over {
+        if let Some((_, t)) = &mut self.over {
             *t += dt;
         } else {
-            z.clock += dt;
+            self.clock += dt;
         }
         let Some(s) = survey else {
-            self.zed = Some(z);
             return;
         };
         // Headless only: walk the player down the planned route, so a whole
         // leg can be run and measured without anybody at the keys.
-        if let (true, Some(w)) = (z.headless.walk && self.me.alive() && z.over.is_none(), land) {
+        if let (true, Some(w)) = (self.headless.walk && arena.me.alive() && self.over.is_none(), land) {
             // It cannot fight, so it is kept whole: what is measured is
             // the route, the director and the arrival.
-            self.me.health = self.me.full_health;
-            let mut walk = std::mem::replace(&mut z.walk, (Near::empty(), 0.0));
-            walk_route(&mut z, &mut walk, player, store, w, dt);
-            z.walk = walk;
+            arena.me.health = arena.me.full_health;
+            let mut walk = std::mem::replace(&mut self.walk, (Near::empty(), 0.0));
+            walk_route(self, &mut walk, player, store, w, dt);
+            self.walk = walk;
         }
         // Headless only: after ten seconds on a leg, stand the player at its
         // goal, so the refuges and the finale can be run through without a
         // whole round's walking (`VG_ZOMBIE_FINALE_S` shortens the holdout).
-        if z.headless.jump && z.over.is_none() && z.stage == Stage::Leg && z.stage_t > 10.0 {
-            stand(player, z.goal + Vec3::Y * 0.6, player.yaw);
-            z.stage_t = 0.0;
+        if self.headless.jump && self.over.is_none() && self.stage == Stage::Leg && self.stage_t > 10.0 {
+            stand(player, self.goal + Vec3::Y * 0.6, player.yaw);
+            self.stage_t = 0.0;
         }
-        let survivors = self.survivors(player, &z);
-        if self.me.alive() && z.trail.last().is_none_or(|t| t.distance(player.pos) > 0.75) {
-            z.trail.push(player.pos);
-            if z.trail.len() > 120 {
-                z.trail.remove(0);
+        let survivors = self.survivors(arena, player);
+        if arena.me.alive() && self.trail.last().is_none_or(|t| t.distance(player.pos) > 0.75) {
+            self.trail.push(player.pos);
+            if self.trail.len() > 120 {
+                self.trail.remove(0);
             }
         }
         // The flow field, from wherever the party is.
-        z.flow_due -= dt;
-        if z.flow_due <= 0.0 && !survivors.is_empty() {
-            z.flow_due = 0.75;
+        self.flow_due -= dt;
+        if self.flow_due <= 0.0 && !survivors.is_empty() {
+            self.flow_due = 0.75;
             let (cx, cz) = Flow::cell(player.pos);
             let feet: Vec<Vec3> = survivors.iter().map(|(_, p)| *p).collect();
-            z.flow = Flow::build(s, cx - FLOW_W / 2, cz - FLOW_W / 2, FLOW_W, &feet);
+            self.flow = Flow::build(s, cx - FLOW_W / 2, cz - FLOW_W / 2, FLOW_W, &feet);
             if let Some(w) = land {
-                z.near = Near::build(store, w, &mut z.floors, &mut z.edges, player.pos, &feet, 1, true);
+                self.near = Near::build(store, w, &mut self.floors, &mut self.edges, player.pos, &feet, 1, true);
             }
         }
-        if z.over.is_none() {
+        if self.over.is_none() {
             if player.swimming {
-                z.swim_s += dt;
+                self.swim_s += dt;
             }
-            self.hear_shots(&mut z, dt);
-            match z.stage {
-                Stage::Leg => self.run_director(&mut z, s, player, store, &survivors, dt),
+            self.hear_shots(arena, dt);
+            match self.stage {
+                Stage::Leg => self.run_director(arena, s, player, store, &survivors, dt),
                 // Nothing new comes to a refuge.
                 Stage::Refuge => {}
-                Stage::Finale | Stage::Out => self.run_finale(&mut z, s, player, store, &survivors, dt),
+                Stage::Finale | Stage::Out => self.run_finale(arena, s, player, store, &survivors, dt),
             }
-            self.watch_horde(&mut z, player, dt);
-            self.end_of_round(&mut z, player, store, dt);
+            self.watch_horde(arena, player, dt);
+            self.end_of_round(arena, player, store, dt);
         }
-        self.orders_for(&mut z, player, store, &survivors, dt);
-        self.party_care(&z, player, store, dt);
-        self.zed = Some(z);
+        self.orders_for(arena, player, store, &survivors, dt);
+        self.party_care(arena, player, store, dt);
     }
 
     /// Everyone on the party's side who is up, as (fighter, foot).
-    fn survivors(&self, player: &Player, z: &Run) -> Vec<(usize, Vec3)> {
-        let mut out = Vec::with_capacity(z.party + 1);
-        if self.me.alive() {
+    fn survivors(&self, arena: &Arena, player: &Player) -> Vec<(usize, Vec3)> {
+        let mut out = Vec::with_capacity(self.party + 1);
+        if arena.me.alive() {
             out.push((0, player.pos));
         }
-        for (i, b) in self.bots.iter().enumerate().take(z.party) {
+        for (i, b) in arena.bots.iter().enumerate().take(self.party) {
             if b.fighter.alive() {
                 out.push((i + 1, b.pos()));
             }
@@ -1539,27 +1775,11 @@ impl Shooter {
         out
     }
 
-    /// The player's start: the melee weapon, and the pistol, shotgun and
-    /// assault rifle with as much as each can carry; the rifle out.
-    fn arm_me(&mut self) {
-        let a = &mut self.me.arsenal;
-        for g in &mut a.guns {
-            if matches!(g.def.role.as_str(), "sidearm" | "spread" | "midrange") {
-                g.have = true;
-                g.ammo = g.def.ammo_max;
-                g.loaded = g.def.mag.min(g.ammo);
-            }
-        }
-        if let Some(i) = a.guns.iter().position(|g| g.have && g.def.role == "midrange") {
-            a.held = i;
-        }
-    }
-
     /// Stand the party bots round the player.
-    fn place_party(&mut self, z: &Run, player: &Player, store: &Store) {
+    fn place_party(&self, arena: &mut Arena, player: &Player, store: &Store) {
         let back = -player.forward();
         let side = Vec3::new(-back.z, 0.0, back.x);
-        for i in 0..z.party {
+        for i in 0..self.party {
             // Beside or behind the player where there is room, else on the
             // player's own spot (the shove apart sorts that out): never on
             // the far side of a wall.
@@ -1570,7 +1790,7 @@ impl Shooter {
                 Some((y, _)) if (y - player.pos.y).abs() < 0.6 && clear(Vec3::new(at.x, y, at.z)) => at.y = y + 0.05,
                 _ => at = player.pos,
             }
-            let b = &mut self.bots[i];
+            let b = &mut arena.bots[i];
             stand(&mut b.body, at, player.yaw);
             b.pilot = brain::Pilot { yaw: player.yaw, ..Default::default() };
         }
@@ -1578,33 +1798,33 @@ impl Shooter {
 
     /// Count the rounds fired since last time: the player's at full weight,
     /// the party's at half. Every idle zombie within earshot wakes.
-    fn hear_shots(&mut self, z: &mut Run, dt: f32) {
-        z.shots_seen.resize(z.party + 1, 0);
+    fn hear_shots(&mut self, arena: &mut Arena, dt: f32) {
+        self.shots_seen.resize(self.party + 1, 0);
         let mut loud = Vec::new();
-        for who in 0..=z.party {
-            let (shots, at) = if who == 0 { (self.me.score.shots, None) } else { (self.bots[who - 1].fighter.score.shots, Some(self.bots[who - 1].pos())) };
-            let new = shots.saturating_sub(z.shots_seen[who]);
-            z.shots_seen[who] = shots;
+        for who in 0..=self.party {
+            let (shots, at) = if who == 0 { (arena.me.score.shots, None) } else { (arena.bots[who - 1].fighter.score.shots, Some(arena.bots[who - 1].pos())) };
+            let new = shots.saturating_sub(self.shots_seen[who]);
+            self.shots_seen[who] = shots;
             if new > 0 {
-                let w = if who == 0 { 1.0 } else { 0.5 } * z.condition.noise();
-                if who == 0 && self.me.arsenal.current().is_some_and(|g| matches!(g.def.role.as_str(), "explosive" | "lobber" | "breacher")) {
-                    z.blasts += new;
+                let w = if who == 0 { 1.0 } else { 0.5 } * self.condition.noise();
+                if who == 0 && arena.me.arsenal.current().is_some_and(|g| matches!(g.def.role.as_str(), "explosive" | "lobber" | "breacher")) {
+                    self.blasts += new;
                 }
-                z.heat += new as f32 * w;
-                z.noise += new as f32 * w;
+                self.heat += new as f32 * w;
+                self.noise += new as f32 * w;
                 loud.push(at);
             }
         }
-        z.heat *= (-dt / HEAT_FADE_S).exp();
+        self.heat *= (-dt / HEAT_FADE_S).exp();
         if loud.is_empty() {
             return;
         }
-        let me_at = self.noises.iter().find(|n| n.by == 0).map(|n| n.at);
+        let me_at = arena.noises.iter().find(|n| n.by == 0).map(|n| n.at);
         for at in loud {
             let Some(at) = at.or(me_at) else { continue };
-            for (k, b) in self.bots.iter().enumerate().skip(z.party) {
-                if b.fighter.alive() && b.pos().distance(at) < SHOT_WAKES_M * z.condition.noise() {
-                    let slot = &mut z.slots[k - z.party];
+            for (k, b) in arena.bots.iter().enumerate().skip(self.party) {
+                if b.fighter.alive() && b.pos().distance(at) < SHOT_WAKES_M * self.condition.noise() {
+                    let slot = &mut self.slots[k - self.party];
                     slot.chasing = true;
                     if !slot.sighted {
                         slot.known = Some(at);
@@ -1616,96 +1836,96 @@ impl Shooter {
     }
 
     /// The director: what comes, when, and from where.
-    fn run_director(&mut self, z: &mut Run, s: &Survey, player: &Player, store: &Store, survivors: &[(usize, Vec3)], dt: f32) {
-        z.phase_t += dt;
-        z.since_horde += dt;
-        let up = z.zombies_up(self);
+    fn run_director(&mut self, arena: &mut Arena, s: &Survey, player: &Player, store: &Store, survivors: &[(usize, Vec3)], dt: f32) {
+        self.phase_t += dt;
+        self.since_horde += dt;
+        let up = self.zombies_up(arena);
         // How hard the party is pressed: the player's health, and what is
         // already on top of them.
-        let close = self.bots.iter().skip(z.party).filter(|b| b.fighter.alive() && b.pos().distance(player.pos) < PRESSED_M).count();
-        let whole = self.me.health / self.me.full_health.max(1.0);
+        let close = arena.bots.iter().skip(self.party).filter(|b| b.fighter.alive() && b.pos().distance(player.pos) < PRESSED_M).count();
+        let whole = arena.me.health / arena.me.full_health.max(1.0);
         let pressed = whole < PRESSED_HEALTH || close >= PRESSED_CROWD;
         // The first minute is gentle, whatever the phase.
-        let early = (z.clock / 60.0).min(1.0);
-        match z.phase {
+        let early = (self.clock / 60.0).min(1.0);
+        match self.phase {
             Phase::Build => {
                 // Held back while the party is pressed, but not for long.
-                if z.phase_t > z.phase_len && (!pressed || z.phase_t > z.phase_len + PRESSED_WAIT_S) {
-                    z.phase = Phase::Peak;
-                    z.phase_t = 0.0;
-                    z.phase_len = z.draw(PEAK_S);
-                    z.waves = PEAK_WAVES;
-                    z.wave_due = 0.0;
-                    z.wave_from = None;
-                    z.hordes += 1;
-                    z.untold = Some(false);
+                if self.phase_t > self.phase_len && (!pressed || self.phase_t > self.phase_len + PRESSED_WAIT_S) {
+                    self.phase = Phase::Peak;
+                    self.phase_t = 0.0;
+                    self.phase_len = self.draw(PEAK_S);
+                    self.waves = PEAK_WAVES;
+                    self.wave_due = 0.0;
+                    self.wave_from = None;
+                    self.hordes += 1;
+                    self.untold = Some(false);
                 }
             }
             Phase::Peak => {
-                if z.phase_t > z.phase_len || (whole < PEAK_BAIL.0 && z.phase_t > PEAK_BAIL.1) {
-                    z.phase = Phase::Relax;
-                    z.phase_t = 0.0;
-                    z.phase_len = z.draw(RELAX_S);
-                    z.waves = 0;
+                if self.phase_t > self.phase_len || (whole < PEAK_BAIL.0 && self.phase_t > PEAK_BAIL.1) {
+                    self.phase = Phase::Relax;
+                    self.phase_t = 0.0;
+                    self.phase_len = self.draw(RELAX_S);
+                    self.waves = 0;
                 }
             }
             Phase::Relax => {
-                if z.phase_t > z.phase_len {
-                    z.phase = Phase::Build;
-                    z.phase_t = 0.0;
-                    z.phase_len = z.draw(BUILD_S);
+                if self.phase_t > self.phase_len {
+                    self.phase = Phase::Build;
+                    self.phase_t = 0.0;
+                    self.phase_len = self.draw(BUILD_S);
                 }
             }
         }
         // A peak's hordes, its waves all from one direction.
-        if z.waves > 0 {
-            z.wave_due -= dt;
-            if z.wave_due <= 0.0 {
-                z.waves -= 1;
-                z.wave_due = WAVE_GAP_S;
-                let size = ((z.draw((WAVE_SIZE.0, WAVE_SIZE.1)) + WAVE_SIZE.2 * early) * z.press()).round() as usize;
-                self.horde(z, s, player, store, survivors, size);
-                z.since_horde = 0.0;
+        if self.waves > 0 {
+            self.wave_due -= dt;
+            if self.wave_due <= 0.0 {
+                self.waves -= 1;
+                self.wave_due = WAVE_GAP_S;
+                let size = ((self.draw((WAVE_SIZE.0, WAVE_SIZE.1)) + WAVE_SIZE.2 * early) * self.press()).round() as usize;
+                self.horde(arena, s, player, store, survivors, size);
+                self.since_horde = 0.0;
             }
         }
         // Noise buys a horde of its own, out of the cycle.
-        if z.heat > NOISE_HORDE && z.since_horde > NOISE_GAP_S && z.phase != Phase::Relax {
-            z.heat -= NOISE_COST;
-            z.since_horde = 0.0;
-            z.wave_from = None;
-            z.hordes += 1;
-            z.untold = Some(true);
-            let size = (z.draw(NOISE_SIZE) * z.press()).round() as usize;
-            self.horde(z, s, player, store, survivors, size);
+        if self.heat > NOISE_HORDE && self.since_horde > NOISE_GAP_S && self.phase != Phase::Relax {
+            self.heat -= NOISE_COST;
+            self.since_horde = 0.0;
+            self.wave_from = None;
+            self.hordes += 1;
+            self.untold = Some(true);
+            let size = (self.draw(NOISE_SIZE) * self.press()).round() as usize;
+            self.horde(arena, s, player, store, survivors, size);
         }
         // The ambient ones: how many there should be about now.
-        let want = match z.phase {
-            Phase::Build => AMBIENT_BUILD.0 + early * (AMBIENT_BUILD.1 + AMBIENT_BUILD.2 * (z.phase_t / z.phase_len).min(1.0)),
+        let want = match self.phase {
+            Phase::Build => AMBIENT_BUILD.0 + early * (AMBIENT_BUILD.1 + AMBIENT_BUILD.2 * (self.phase_t / self.phase_len).min(1.0)),
             Phase::Peak => AMBIENT_PEAK.0 + AMBIENT_PEAK.1 * early,
             // The floor: even in a breather there are a couple about.
             Phase::Relax => AMBIENT_FLOOR,
         };
-        let want = (want * z.press()).round() as usize;
-        z.spawn_due -= dt;
-        if z.spawn_due <= 0.0 {
-            z.spawn_due = if z.phase == Phase::Relax { RELAX_SPAWN_GAP_S } else { SPAWN_GAP_S };
-            let near = self.bots.iter().skip(z.party).filter(|b| b.fighter.alive() && b.pos().distance(player.pos) < AMBIENT_M).count();
+        let want = (want * self.press()).round() as usize;
+        self.spawn_due -= dt;
+        if self.spawn_due <= 0.0 {
+            self.spawn_due = if self.phase == Phase::Relax { RELAX_SPAWN_GAP_S } else { SPAWN_GAP_S };
+            let near = arena.bots.iter().skip(self.party).filter(|b| b.fighter.alive() && b.pos().distance(player.pos) < AMBIENT_M).count();
             if near < want && up < MOST_UP {
                 // Some milling ahead along the way to the refuge, the rest
                 // already after the party.
-                let chasing = z.rng.unit() < 0.35 + 0.3 * early;
-                let toward = (z.rng.unit() < AHEAD_SHARE).then(|| z.route_ahead(player.pos, AHEAD_M));
-                if let Some(at) = self.find_spot(z, s, player, store, survivors, toward) {
-                    let crawler = z.rng.unit() < CRAWLER_SHARE;
-                    self.wake(z, at, chasing, false, crawler);
+                let chasing = self.rng.unit() < 0.35 + 0.3 * early;
+                let toward = (self.rng.unit() < AHEAD_SHARE).then(|| self.route_ahead(player.pos, AHEAD_M));
+                if let Some(at) = self.find_spot(s, player, store, survivors, toward) {
+                    let crawler = self.rng.unit() < CRAWLER_SHARE;
+                    self.wake(arena, at, chasing, false, crawler);
                 }
             }
         }
         // Put back the ones left far behind.
-        let next = z.route_ahead(player.pos, 30.0) - player.pos;
+        let next = self.route_ahead(player.pos, 30.0) - player.pos;
         let ahead = Vec3::new(next.x, 0.0, next.z).normalize_or(Vec3::Z);
-        for k in z.party..self.bots.len() {
-            let b = &self.bots[k];
+        for k in self.party..arena.bots.len() {
+            let b = &arena.bots[k];
             if !b.fighter.alive() {
                 continue;
             }
@@ -1713,122 +1933,123 @@ impl Shooter {
             let off = b.pos() - player.pos;
             let behind = far > BEHIND_M && Vec3::new(off.x, 0.0, off.z).dot(ahead) < -0.5 * far && !crate::combat::shot::sees(store, player.eye(1.0), b.pos() + Vec3::Y * 1.2);
             if far > LOSE_M || behind || b.pos().y < -20.0 {
-                self.sleep(z, k);
-                z.culled += 1;
+                self.sleep(arena, k);
+                self.culled += 1;
             }
         }
     }
 
     /// A pack of `size` from one place, after the party.
-    fn horde(&mut self, z: &mut Run, s: &Survey, player: &Player, store: &Store, survivors: &[(usize, Vec3)], size: usize) {
-        let from = match z.wave_from {
+    fn horde(&mut self, arena: &mut Arena, s: &Survey, player: &Player, store: &Store, survivors: &[(usize, Vec3)], size: usize) {
+        let from = match self.wave_from {
             Some(p) => Some(p),
             None => {
-                let toward = (z.stage == Stage::Leg && z.rng.unit() < AHEAD_SHARE).then(|| z.route_ahead(player.pos, AHEAD_M));
-                self.find_spot(z, s, player, store, survivors, toward)
+                let toward = (self.stage == Stage::Leg && self.rng.unit() < AHEAD_SHARE).then(|| self.route_ahead(player.pos, AHEAD_M));
+                self.find_spot(s, player, store, survivors, toward)
             }
         };
         let Some(from) = from else { return };
-        z.wave_from = Some(from);
+        self.wave_from = Some(from);
         let mut placed = 0;
         for _ in 0..size * 4 {
-            if placed >= size || z.zombies_up(self) >= MOST_UP {
+            if placed >= size || self.zombies_up(arena) >= MOST_UP {
                 break;
             }
-            let a = z.rng.unit() * std::f32::consts::TAU;
-            let r = 1.0 + z.rng.unit() * 7.0;
+            let a = self.rng.unit() * std::f32::consts::TAU;
+            let r = 1.0 + self.rng.unit() * 7.0;
             let (x, zz) = (from.x + a.cos() * r, from.z + a.sin() * r);
             let Some(y) = spawn_ground(store, x, zz, from.y + 4.0) else { continue };
             if (y - from.y).abs() > 4.0 || s.byte(Chan::PassPerson, x, zz) < 128 {
                 continue;
             }
-            if z.near.cell(Vec3::new(x, y, zz)).is_some() && z.near.ahead(Vec3::new(x, y, zz), 1).is_none() {
+            if self.near.cell(Vec3::new(x, y, zz)).is_some() && self.near.ahead(Vec3::new(x, y, zz), 1).is_none() {
                 continue;
             }
-            let runner = z.rng.unit() < RUNNER_SHARE;
-            self.wake(z, Vec3::new(x, y + 0.05, zz), true, runner, false);
+            let runner = self.rng.unit() < RUNNER_SHARE;
+            self.wake(arena, Vec3::new(x, y + 0.05, zz), true, runner, false);
             placed += 1;
         }
         if placed == 0 {
             return;
         }
-        let (kills, came) = z.horde_up.map_or((z.kills, 0), |(k, n, _)| (k, n));
-        z.horde_up = Some((kills, came + placed, 0.0));
+        let (kills, came) = self.horde_up.map_or((self.kills, 0), |(k, n, _)| (k, n));
+        self.horde_up = Some((kills, came + placed, 0.0));
         // Told of once its first wave is really there, with what it sounds
         // like from where it is.
-        if let Some(heard) = z.untold.take() {
+        if let Some(heard) = self.untold.take() {
             crate::noises::emit(crate::noises::Noise::at(crate::noises::Kind::Horde, from, HORDE_LOUD));
-            self.feats.horde(from, heard);
+            arena.feats.horde(from, heard);
         }
     }
 
     /// The horde under way is beaten once most of it is dead and none is
     /// left near the player for a few seconds.
-    fn watch_horde(&mut self, z: &mut Run, player: &Player, dt: f32) {
-        let Some((kills, came, clear)) = z.horde_up else { return };
-        let near = (z.party..self.bots.len()).any(|k| self.bots[k].fighter.alive() && z.slots[k - z.party].chasing && self.bots[k].pos().distance(player.pos) < HORDE_NEAR_M);
-        let clear = if near || z.waves > 0 { 0.0 } else { clear + dt };
-        z.horde_up = Some((kills, came, clear));
+    fn watch_horde(&mut self, arena: &mut Arena, player: &Player, dt: f32) {
+        let Some((kills, came, clear)) = self.horde_up else { return };
+        let near = (self.party..arena.bots.len()).any(|k| arena.bots[k].fighter.alive() && self.slots[k - self.party].chasing && arena.bots[k].pos().distance(player.pos) < HORDE_NEAR_M);
+        let clear = if near || self.waves > 0 { 0.0 } else { clear + dt };
+        self.horde_up = Some((kills, came, clear));
         if clear > HORDE_CLEAR_S {
-            z.horde_up = None;
-            if (z.kills - kills) as usize * 2 >= came {
-                self.feats.tell(ZombieMoment::HordeBeaten);
+            self.horde_up = None;
+            if (self.kills - kills) as usize * 2 >= came {
+                arena.feats.tell(ZombieMoment::HordeBeaten);
             }
         }
     }
 
     /// The leg the party has just set out on.
-    fn tell_leg(&mut self, z: &Run) {
-        let what = if z.last_leg() { "THE EXTRACTION" } else { "THE REFUGE" };
-        let to = match z.places.get(z.leg) {
+    fn tell_leg(&self, arena: &mut Arena) {
+        let what = if self.last_leg() { "THE EXTRACTION" } else { "THE REFUGE" };
+        let to = match self.places.get(self.leg) {
             Some(Some(place)) => format!("{what}, {place}"),
             _ => what.to_string(),
         };
-        let condition = z.condition.title();
-        self.feats.tell(ZombieMoment::Leg { leg: z.leg + 1, of: z.legs.len(), to, condition });
+        let condition = self.condition.title();
+        arena.feats.tell(ZombieMoment::Leg { leg: self.leg + 1, of: self.legs.len(), to, condition });
     }
 
     /// The player killed zombie `who`: if it was the only one holding a
     /// party member, that one was saved.
-    pub(super) fn tell_saved(&mut self, who: usize) {
-        let Some(z) = self.zed.as_ref() else { return };
-        let held = z.grabs.iter().find(|g| g.2 == who && g.0 > 0).map(|g| g.0);
-        let Some(friend) = held.filter(|&f| !z.grabs.iter().any(|g| g.0 == f && g.2 != who)) else { return };
-        if self.bots.get(friend - 1).is_some_and(|b| b.fighter.alive()) {
-            let name = self.name_of(friend);
-            self.feats.tell(ZombieMoment::Saved(name));
+    fn tell_saved(&self, arena: &mut Arena, who: usize) {
+        let held = self.grabs.iter().find(|g| g.2 == who && g.0 > 0).map(|g| g.0);
+        let Some(friend) = held.filter(|&f| !self.grabs.iter().any(|g| g.0 == f && g.2 != who)) else { return };
+        if arena.bots.get(friend - 1).is_some_and(|b| b.fighter.alive()) {
+            let name = arena.name_of(friend);
+            arena.feats.tell(ZombieMoment::Saved(name));
         }
     }
 
     /// The zombie round's part of how things feel: how many are after the
     /// player and how near, who has hold of them, and whether they are at a
     /// refuge.
-    pub(super) fn zombie_feel(&self, feel: &mut crate::juice::Feel) {
-        let Some(z) = self.zed.as_ref().filter(|z| z.over.is_none()) else { return };
-        let me = self.me_at.0;
-        let press: f32 = (z.party..self.bots.len())
-            .filter(|&k| self.bots[k].fighter.alive() && z.slots[k - z.party].chasing)
-            .map(|k| (1.0 - self.bots[k].pos().distance(me) / DANGER_M).max(0.0))
+    fn danger(&self, arena: &Arena, feel: &mut crate::juice::Feel) {
+        if self.over.is_some() {
+            return;
+        }
+        let me = arena.me_at.0;
+        let press: f32 = (self.party..arena.bots.len())
+            .filter(|&k| arena.bots[k].fighter.alive() && self.slots[k - self.party].chasing)
+            .map(|k| (1.0 - arena.bots[k].pos().distance(me) / DANGER_M).max(0.0))
             .sum();
         feel.danger = (press / DANGER_FULL + 0.3 * feel.hurt).min(1.0);
-        feel.held = z.grabs.iter().filter(|g| g.0 == 0).count() as u32;
-        feel.safe = z.stage == Stage::Refuge;
+        feel.held = self.grabs.iter().filter(|g| g.0 == 0).count() as u32;
+        feel.safe = self.stage == Stage::Refuge;
     }
 
     /// Somewhere to put a zombie: on ground a person can walk, connected to
     /// the party, unlit, out of the player's sight, and 42-85 m off. Biased
     /// toward `toward` when given: within about 45 degrees of it.
-    fn find_spot(&mut self, z: &mut Run, s: &Survey, player: &Player, store: &Store, survivors: &[(usize, Vec3)], toward: Option<Vec3>) -> Option<Vec3> {
+    fn find_spot(&mut self, s: &Survey, player: &Player, store: &Store, survivors: &[(usize, Vec3)], toward: Option<Vec3>) -> Option<Vec3> {
         let eye = player.eye(1.0);
         let lean = toward.map(|t| (t.z - player.pos.z).atan2(t.x - player.pos.x));
         for _ in 0..30 {
             let a = match lean {
-                Some(l) => l + (z.rng.unit() - 0.5) * 1.6,
-                None => z.rng.unit() * std::f32::consts::TAU,
+                Some(l) => l + (self.rng.unit() - 0.5) * 1.6,
+                None => self.rng.unit() * std::f32::consts::TAU,
             };
             // Ahead, mostly just out of sight rather than at the far edge.
-            let u = z.rng.unit();
-            let lo = z.condition.spawn_near();
+            let u = self.rng.unit();
+            let lo = self.condition.spawn_near();
             let r = lo + if lean.is_some() { u * u } else { u } * (SPAWN_FAR - lo);
             let (x, zz) = (player.pos.x + a.cos() * r, player.pos.z + a.sin() * r);
             if x < 2.0 || zz < 2.0 || x > s.size - 2.0 || zz > s.size - 2.0 {
@@ -1838,7 +2059,7 @@ impl Shooter {
                 continue;
             }
             let p = Vec3::new(x, player.pos.y, zz);
-            if z.flow.of(p) == u32::MAX {
+            if self.flow.of(p) == u32::MAX {
                 continue;
             }
             let Some(y) = spawn_ground(store, x, zz, player.pos.y + 30.0) else { continue };
@@ -1851,7 +2072,7 @@ impl Shooter {
             }
             // Ground the fine field reaches: a zombie put behind a hedge
             // with no gap in it would stand there all round.
-            if z.near.cell(at).is_some() && z.near.ahead(at, 1).is_none() {
+            if self.near.cell(at).is_some() && self.near.ahead(at, 1).is_none() {
                 continue;
             }
             if crate::combat::shot::sees(store, eye, at + Vec3::Y * 1.4) {
@@ -1863,11 +2084,11 @@ impl Shooter {
     }
 
     /// Bring a zombie slot up at `at`. A crawler is never a runner.
-    fn wake(&mut self, z: &mut Run, at: Vec3, chasing: bool, runner: bool, crawler: bool) {
-        let Some(k) = (z.party..self.bots.len()).find(|&k| !self.bots[k].fighter.alive() && !self.corpses.iter().any(|c| c.bot == k)) else { return };
+    fn wake(&mut self, arena: &mut Arena, at: Vec3, chasing: bool, runner: bool, crawler: bool) {
+        let Some(k) = (self.party..arena.bots.len()).find(|&k| !arena.bots[k].fighter.alive() && !arena.corpses.iter().any(|c| c.bot == k)) else { return };
         let runner = runner && !crawler;
-        let yaw = z.rng.unit() * std::f32::consts::TAU;
-        let b = &mut self.bots[k];
+        let yaw = self.rng.unit() * std::f32::consts::TAU;
+        let b = &mut arena.bots[k];
         stand(&mut b.body, at, yaw);
         b.body.pitch = 0.0;
         b.body.stand_h = if crawler { CRAWL_H } else { crate::player::STAND_H };
@@ -1878,74 +2099,74 @@ impl Shooter {
         b.figure.revive();
         // Its gait: a runner runs, a crawler crawls, the rest shamble or
         // lurch (anim/undead.rs).
-        b.figure.walk = crate::anim::figure::Walk::for_zombie((k as u32).wrapping_mul(0x9e37_79b9) ^ z.spawned, runner, crawler);
-        z.slots[k - z.party] = Slot { chasing, runner, crawler, cool: 0.5, last: at, ..Slot::default() };
-        z.spawned += 1;
+        b.figure.walk = crate::anim::figure::Walk::for_zombie((k as u32).wrapping_mul(0x9e37_79b9) ^ self.spawned, runner, crawler);
+        self.slots[k - self.party] = Slot { chasing, runner, crawler, cool: 0.5, last: at, ..Slot::default() };
+        self.spawned += 1;
     }
 
     /// Put a zombie slot back in the pool, with no body left behind.
-    fn sleep(&mut self, z: &mut Run, k: usize) {
-        let b = &mut self.bots[k];
+    fn sleep(&mut self, arena: &mut Arena, k: usize) {
+        let b = &mut arena.bots[k];
         b.fighter.health = 0.0;
         b.fighter.respawn = f32::INFINITY;
         b.fighter.fell = b.body.pos;
-        z.slots[k - z.party] = Slot::default();
+        self.slots[k - self.party] = Slot::default();
     }
 
     /// Where the round goes next: a refuge reached, left, the extraction
     /// reached, held, got out of; or the player down.
-    fn end_of_round(&mut self, z: &mut Run, player: &Player, store: &Store, dt: f32) {
-        if !self.me.alive() {
-            z.over = Some((Outcome::Lost, 0.0));
-            self.tell_over(false);
+    fn end_of_round(&mut self, arena: &mut Arena, player: &Player, store: &Store, dt: f32) {
+        if !arena.me.alive() {
+            self.over = Some((Outcome::Lost, 0.0));
+            arena.tell_over(false);
             return;
         }
-        z.stage_t += dt;
-        if z.stage == Stage::Finale {
+        self.stage_t += dt;
+        if self.stage == Stage::Finale {
             // Half way, and then as the end comes.
-            let left = z.finale_len - z.stage_t;
-            let half = Some(z.finale_len * 0.5).filter(|&h| h > 45.0);
-            if let Some(mark) = [half, Some(30.0), Some(10.0)].into_iter().flatten().find(|&m| m < z.finale_len && left <= m && left + dt > m) {
-                self.feats.tell(ZombieMoment::HoldOut(mark.round() as u32));
+            let left = self.finale_len - self.stage_t;
+            let half = Some(self.finale_len * 0.5).filter(|&h| h > 45.0);
+            if let Some(mark) = [half, Some(30.0), Some(10.0)].into_iter().flatten().find(|&m| m < self.finale_len && left <= m && left + dt > m) {
+                arena.feats.tell(ZombieMoment::HoldOut(mark.round() as u32));
             }
         }
-        let at_goal = |z: &Run, m: f32| z.to_goal(player.pos) < m && (player.pos.y - z.goal.y).abs() < 4.0;
-        match z.stage {
-            Stage::Leg if at_goal(z, ARRIVE_M) => {
-                z.stage_t = 0.0;
-                if z.last_leg() {
-                    z.stage = Stage::Finale;
-                    z.finale_len = FINALE_S.0 + z.rng.unit() * FINALE_S.1;
-                    if let Some(t) = z.headless.finale_s {
-                        z.finale_len = t;
+        let at_goal = |r: &Run, m: f32| r.to_goal(player.pos) < m && (player.pos.y - r.goal.y).abs() < 4.0;
+        match self.stage {
+            Stage::Leg if at_goal(self, ARRIVE_M) => {
+                self.stage_t = 0.0;
+                if self.last_leg() {
+                    self.stage = Stage::Finale;
+                    self.finale_len = FINALE_S.0 + self.rng.unit() * FINALE_S.1;
+                    if let Some(t) = self.headless.finale_s {
+                        self.finale_len = t;
                     }
                     // The first horde soon after the call.
-                    z.since_horde = FINALE_HORDE_S - 6.0;
-                    self.feats.tell(ZombieMoment::Finale(z.finale_len as u32));
+                    self.since_horde = FINALE_HORDE_S - 6.0;
+                    arena.feats.tell(ZombieMoment::Finale(self.finale_len as u32));
                 } else {
-                    z.stage = Stage::Refuge;
-                    self.at_refuge(z, player, store);
-                    z.horde_up = None;
-                    self.feats.tell(ZombieMoment::Refuge);
+                    self.stage = Stage::Refuge;
+                    self.at_refuge(arena, player, store);
+                    self.horde_up = None;
+                    arena.feats.tell(ZombieMoment::Refuge);
                 }
             }
             Stage::Refuge => {
                 // Out of the door and on. The test walker stands at the goal,
                 // so it is sent on after a few seconds.
-                let walker = z.headless.walk && z.stage_t > 8.0;
-                if z.to_goal(player.pos) > REFUGE_LEAVE_M || walker {
-                    z.enter_leg(z.leg + 1);
-                    self.tell_leg(z);
+                let walker = self.headless.walk && self.stage_t > 8.0;
+                if self.to_goal(player.pos) > REFUGE_LEAVE_M || walker {
+                    self.enter_leg(self.leg + 1);
+                    self.tell_leg(arena);
                 }
             }
-            Stage::Finale if z.stage_t >= z.finale_len => {
-                z.stage = Stage::Out;
-                z.stage_t = 0.0;
-                self.feats.tell(ZombieMoment::WayOut);
+            Stage::Finale if self.stage_t >= self.finale_len => {
+                self.stage = Stage::Out;
+                self.stage_t = 0.0;
+                arena.feats.tell(ZombieMoment::WayOut);
             }
-            Stage::Out if at_goal(z, OUT_M) => {
-                z.over = Some((Outcome::Made, 0.0));
-                self.tell_over(true);
+            Stage::Out if at_goal(self, OUT_M) => {
+                self.over = Some((Outcome::Made, 0.0));
+                arena.tell_over(true);
             }
             _ => {}
         }
@@ -1953,16 +2174,16 @@ impl Shooter {
 
     /// A refuge reached: whoever of the party is down comes back at half
     /// health beside the player, and the zombies nobody can see are let go.
-    fn at_refuge(&mut self, z: &mut Run, player: &Player, store: &Store) {
+    fn at_refuge(&mut self, arena: &mut Arena, player: &Player, store: &Store) {
         let eye = player.eye(1.0);
-        for k in z.party..self.bots.len() {
-            if self.bots[k].fighter.alive() && !crate::combat::shot::sees(store, eye, self.bots[k].pos() + Vec3::Y * 1.2) {
-                self.sleep(z, k);
+        for k in self.party..arena.bots.len() {
+            if arena.bots[k].fighter.alive() && !crate::combat::shot::sees(store, eye, arena.bots[k].pos() + Vec3::Y * 1.2) {
+                self.sleep(arena, k);
             }
         }
         let back = -player.forward();
-        for i in 0..z.party {
-            if self.bots[i].fighter.alive() {
+        for i in 0..self.party {
+            if arena.bots[i].fighter.alive() {
                 continue;
             }
             let side = Vec3::new(-back.z, 0.0, back.x) * (1.1 * (i as f32 - 1.0));
@@ -1971,54 +2192,54 @@ impl Shooter {
                 Some((y, _)) if (y - player.pos.y).abs() < 0.6 && crate::combat::shot::sees(store, player.pos + Vec3::Y, Vec3::new(at.x, y + 1.0, at.z)) => at.y = y + 0.05,
                 _ => at = player.pos,
             }
-            let b = &mut self.bots[i];
+            let b = &mut arena.bots[i];
             b.fighter.revive(true);
             b.fighter.health = b.fighter.full_health * 0.5;
             b.figure.revive();
             stand(&mut b.body, at, player.yaw);
-            self.corpses.retain(|c| c.bot != i);
+            arena.corpses.retain(|c| c.bot != i);
         }
     }
 
     /// The finale: hordes from every side at a steady rate, and a crowd about
     /// between them, until the way out opens and after.
-    fn run_finale(&mut self, z: &mut Run, s: &Survey, player: &Player, store: &Store, survivors: &[(usize, Vec3)], dt: f32) {
-        z.since_horde += dt;
-        if z.since_horde > FINALE_HORDE_S {
-            z.since_horde = 0.0;
-            z.wave_from = None;
-            z.hordes += 1;
-            z.untold = Some(false);
-            let size = (z.draw(FINALE_SIZE) * z.press()).round() as usize;
-            self.horde(z, s, player, store, survivors, size);
+    fn run_finale(&mut self, arena: &mut Arena, s: &Survey, player: &Player, store: &Store, survivors: &[(usize, Vec3)], dt: f32) {
+        self.since_horde += dt;
+        if self.since_horde > FINALE_HORDE_S {
+            self.since_horde = 0.0;
+            self.wave_from = None;
+            self.hordes += 1;
+            self.untold = Some(false);
+            let size = (self.draw(FINALE_SIZE) * self.press()).round() as usize;
+            self.horde(arena, s, player, store, survivors, size);
         }
-        z.spawn_due -= dt;
-        if z.spawn_due <= 0.0 {
-            z.spawn_due = FINALE_SPAWN_GAP_S;
-            let near = self.bots.iter().skip(z.party).filter(|b| b.fighter.alive() && b.pos().distance(player.pos) < AMBIENT_M).count();
-            if near < (FINALE_CROWD * z.press()).round() as usize && z.zombies_up(self) < MOST_UP {
-                if let Some(at) = self.find_spot(z, s, player, store, survivors, None) {
-                    let runner = z.rng.unit() < RUNNER_SHARE;
-                    self.wake(z, at, true, runner, false);
+        self.spawn_due -= dt;
+        if self.spawn_due <= 0.0 {
+            self.spawn_due = FINALE_SPAWN_GAP_S;
+            let near = arena.bots.iter().skip(self.party).filter(|b| b.fighter.alive() && b.pos().distance(player.pos) < AMBIENT_M).count();
+            if near < (FINALE_CROWD * self.press()).round() as usize && self.zombies_up(arena) < MOST_UP {
+                if let Some(at) = self.find_spot(s, player, store, survivors, None) {
+                    let runner = self.rng.unit() < RUNNER_SHARE;
+                    self.wake(arena, at, true, runner, false);
                 }
             }
         }
-        for k in z.party..self.bots.len() {
-            let b = &self.bots[k];
+        for k in self.party..arena.bots.len() {
+            let b = &arena.bots[k];
             if b.fighter.alive() && (b.pos().distance(player.pos) > LOSE_M || b.pos().y < -20.0) {
-                self.sleep(z, k);
-                z.culled += 1;
+                self.sleep(arena, k);
+                self.culled += 1;
             }
         }
     }
 
     /// Every bot's order this step: the party follows or holds, and every
     /// zombie that is up heads for the nearest survivor along the flow.
-    fn orders_for(&mut self, z: &mut Run, player: &Player, store: &Store, survivors: &[(usize, Vec3)], dt: f32) {
-        self.orders.resize(self.bots.len(), None);
+    fn orders_for(&mut self, arena: &mut Arena, player: &Player, store: &Store, survivors: &[(usize, Vec3)], dt: f32) {
+        arena.orders.resize(arena.bots.len(), None);
         // Which way the party is going: along the last few metres of the
         // player's trail, else the way the player faces.
-        let ahead = match (z.trail.len() >= 4).then(|| player.pos - z.trail[z.trail.len() - 4]) {
+        let ahead = match (self.trail.len() >= 4).then(|| player.pos - self.trail[self.trail.len() - 4]) {
             Some(d) if d.x.hypot(d.z) > 0.5 => Vec3::new(d.x, 0.0, d.z).normalize(),
             _ => {
                 let f = player.forward();
@@ -2026,7 +2247,7 @@ impl Shooter {
             }
         };
         let right = Vec3::new(-ahead.z, 0.0, ahead.x);
-        for i in 0..z.party {
+        for i in 0..self.party {
             // Its place in the formation where it can walk there and see
             // the player from it; else a little back along the trail, which
             // is somewhere the player has just been.
@@ -2034,38 +2255,38 @@ impl Shooter {
             let want = player.pos + right * sx + ahead * sz;
             let spot = voxel_ground(store, want.x, want.z, player.pos.y + 1.0).map(|(y, _)| Vec3::new(want.x, y, want.z)).filter(|p| {
                 (p.y - player.pos.y).abs() < 0.8
-                    && z.near.walk_m(*p).is_some_and(|m| m < sx.hypot(sz) * 1.6 + 2.0)
+                    && self.near.walk_m(*p).is_some_and(|m| m < sx.hypot(sz) * 1.6 + 2.0)
                     && crate::combat::shot::sees(store, player.pos + Vec3::Y * 1.2, *p + Vec3::Y * 1.2)
             });
             let lag = 2.2 + 1.3 * i as f32;
             let mut back = player.pos;
             let mut gone = 0.0;
-            for t in z.trail.iter().rev() {
+            for t in self.trail.iter().rev() {
                 gone += t.distance(back);
                 back = *t;
                 if gone >= lag {
                     break;
                 }
             }
-            self.orders[i] = Some(match z.hold {
+            arena.orders[i] = Some(match self.hold {
                 Some(post) => Order::new(Role::Defend, Goal::Hold { post, leash: 8.0, watch: post + player.forward() }, 0.5),
-                None if self.me.alive() => Order::new(Role::Escort, Goal::Point(spot.unwrap_or(back)), 0.5),
+                None if arena.me.alive() => Order::new(Role::Escort, Goal::Point(spot.unwrap_or(back)), 0.5),
                 None => Order::new(Role::Escort, Goal::Follow(0), 0.5),
             });
         }
-        let won = matches!(z.over, Some((Outcome::Made, _)));
+        let won = matches!(self.over, Some((Outcome::Made, _)));
         let mut stuck = Vec::new();
-        for k in z.party..self.bots.len() {
-            let slot = &mut z.slots[k - z.party];
+        for k in self.party..arena.bots.len() {
+            let slot = &mut self.slots[k - self.party];
             slot.cool = (slot.cool - dt).max(0.0);
-            let b = &mut self.bots[k];
+            let b = &mut arena.bots[k];
             if !b.fighter.alive() || won {
-                self.orders[k] = None;
+                arena.orders[k] = None;
                 continue;
             }
             let at = b.pos();
             let Some(&(who, foot)) = survivors.iter().min_by(|a, c| a.1.distance(at).total_cmp(&c.1.distance(at))) else {
-                self.orders[k] = None;
+                arena.orders[k] = None;
                 continue;
             };
             let d = foot.distance(at);
@@ -2074,8 +2295,8 @@ impl Shooter {
             // A blow wakes it, and so does anybody close or in plain view.
             // Downwind of the party, close enough, it smells them.
             let off = Vec3::new(at.x - foot.x, 0.0, at.z - foot.z);
-            let smelt = off.length() < z.condition.scent_m() && off.dot(z.wind) > 0.7 * off.length();
-            let (close, sight) = (z.condition.close_m(), z.condition.sight_m());
+            let smelt = off.length() < self.condition.scent_m() && off.dot(self.wind) > 0.7 * off.length();
+            let (close, sight) = (self.condition.close_m(), self.condition.sight_m());
             if !slot.chasing && (b.fighter.struck.is_some() || d < close || smelt || (d < sight && see(foot))) {
                 slot.chasing = true;
                 slot.known = Some(foot);
@@ -2085,7 +2306,7 @@ impl Shooter {
             let idle = if slot.crawler { CRAWL_IDLE_MPS } else { IDLE_MPS };
             if !slot.chasing {
                 b.body.walk_speed = Some(idle);
-                self.orders[k] = None;
+                arena.orders[k] = None;
                 continue;
             }
             slot.mark = Some(who);
@@ -2097,7 +2318,7 @@ impl Shooter {
                 b.body.walk_speed = Some(0.0);
                 let mut o = Order::new(Role::Attack, Goal::Point(at), 0.5);
                 o.mark = Some(who);
-                self.orders[k] = Some(o);
+                arena.orders[k] = Some(o);
                 continue;
             }
             // Looking for them, every second or few. Close in it hears them
@@ -2107,11 +2328,11 @@ impl Shooter {
                 slot.known = Some(foot);
                 slot.sighted = true;
             } else if slot.look <= 0.0 || slot.known.is_none() {
-                slot.look = LOOK_S.0 + z.rng.unit() * LOOK_S.1;
-                slot.sighted = d < z.condition.track_m() && see(foot);
+                slot.look = LOOK_S.0 + self.rng.unit() * LOOK_S.1;
+                slot.sighted = d < self.condition.track_m() && see(foot);
                 if slot.sighted || slot.known.is_none() {
                     slot.known = Some(foot);
-                    slot.angle = (z.rng.unit() * 2.0 - 1.0) * OFF_LINE;
+                    slot.angle = (self.rng.unit() * 2.0 - 1.0) * OFF_LINE;
                     slot.search = 0.0;
                 }
             }
@@ -2122,21 +2343,21 @@ impl Shooter {
             let searching = !slot.sighted && to_known < 2.5 || slot.search > 0.0;
             if searching {
                 if slot.search == 0.0 {
-                    slot.search_len = SEARCH_S.0 + z.rng.unit() * SEARCH_S.1;
+                    slot.search_len = SEARCH_S.0 + self.rng.unit() * SEARCH_S.1;
                     slot.poke_t = 0.0;
                 }
                 slot.search += dt;
                 slot.poke_t -= dt;
                 if slot.poke_t <= 0.0 {
-                    let a = z.rng.unit() * std::f32::consts::TAU;
-                    let r = 2.0 + z.rng.unit() * 5.0;
+                    let a = self.rng.unit() * std::f32::consts::TAU;
+                    let r = 2.0 + self.rng.unit() * 5.0;
                     slot.poke = known + Vec3::new(a.cos() * r, 0.0, a.sin() * r);
-                    slot.poke_t = 2.0 + z.rng.unit() * 1.5;
+                    slot.poke_t = 2.0 + self.rng.unit() * 1.5;
                 }
                 if slot.search > slot.search_len {
                     *slot = Slot { runner: slot.runner, crawler: slot.crawler, ..Slot::default() };
                     b.body.walk_speed = Some(idle);
-                    self.orders[k] = None;
+                    arena.orders[k] = None;
                     continue;
                 }
             }
@@ -2171,7 +2392,7 @@ impl Shooter {
             } else if searching {
                 slot.poke
             } else if known.distance(foot) < 4.0 {
-                z.near.ahead(at, 5).or_else(|| z.flow.ahead(at, 3)).unwrap_or(known)
+                self.near.ahead(at, 5).or_else(|| self.flow.ahead(at, 3)).unwrap_or(known)
             } else {
                 known
             };
@@ -2185,20 +2406,20 @@ impl Shooter {
             let urgency = if searching { 0.45 } else if slot.runner { zombie::RUN } else { 0.5 };
             let mut o = Order::new(Role::Attack, Goal::Point(goal), urgency);
             o.mark = (!searching).then_some(who);
-            self.orders[k] = Some(o);
+            arena.orders[k] = Some(o);
         }
         for k in stuck {
-            self.orders[k] = None;
-            self.sleep(z, k);
-            z.culled += 1;
+            arena.orders[k] = None;
+            self.sleep(arena, k);
+            self.culled += 1;
         }
     }
 
     /// The party bots: rounds to spare, a reload in a lull, and one left far
     /// behind brought up to the player.
-    fn party_care(&mut self, z: &Run, player: &Player, store: &Store, _dt: f32) {
-        for i in 0..z.party {
-            let b = &mut self.bots[i];
+    fn party_care(&self, arena: &mut Arena, player: &Player, store: &Store, _dt: f32) {
+        for i in 0..self.party {
+            let b = &mut arena.bots[i];
             if !b.fighter.alive() {
                 continue;
             }
@@ -2211,7 +2432,7 @@ impl Shooter {
             if b.fighter.arsenal.current().is_some_and(|g| g.loaded == 0 && g.reload <= 0.0) {
                 b.fighter.arsenal.reload();
             }
-            if z.hold.is_none() && b.pos().distance(player.pos) > 60.0 && self.me.alive() {
+            if self.hold.is_none() && b.pos().distance(player.pos) > 60.0 && arena.me.alive() {
                 let back = -player.forward();
                 let at = player.pos + Vec3::new(back.x, 0.0, back.z) * 3.0;
                 if let Some((y, _)) = voxel_ground(store, at.x, at.z, player.pos.y + 1.0) {
@@ -2225,24 +2446,23 @@ impl Shooter {
     /// enough climbs over it, and one already climbing is moved along its
     /// climb, whatever its keys did this step. Zombies and the party alike:
     /// a hedge stops neither.
-    pub(super) fn zombie_vaults(&mut self, player: &Player, store: &Store, dt: f32) {
-        let Some(mut z) = self.zed.take() else { return };
-        let n = self.bots.len();
-        z.vaults.resize(n, None);
-        z.held_up.resize(n, (Vec3::ZERO, 0.0));
+    fn vaults(&mut self, arena: &mut Arena, player: &Player, store: &Store, dt: f32) {
+        let n = arena.bots.len();
+        self.vaults.resize(n, None);
+        self.held_up.resize(n, (Vec3::ZERO, 0.0));
         for k in 0..n {
-            let b = &mut self.bots[k];
+            let b = &mut arena.bots[k];
             if !b.fighter.alive() {
-                z.vaults[k] = None;
+                self.vaults[k] = None;
                 b.figure.vault = None;
                 continue;
             }
-            if let Some(v) = z.vaults[k].as_mut() {
+            if let Some(v) = self.vaults[k].as_mut() {
                 v.t += dt;
                 b.body.pos = v.at();
                 b.body.body.vel = Vec3::ZERO;
                 if v.t >= v.len {
-                    z.vaults[k] = None;
+                    self.vaults[k] = None;
                     b.figure.vault = None;
                     b.body.body.on_ground = true;
                 } else {
@@ -2251,222 +2471,201 @@ impl Shooter {
                 continue;
             }
             // Where it is trying to get to.
-            let goal = match self.orders.get(k).copied().flatten().map(|o| o.goal) {
+            let goal = match arena.orders.get(k).copied().flatten().map(|o| o.goal) {
                 Some(Goal::Point(p)) => Some(p),
                 Some(Goal::Hold { post, .. }) => Some(post),
                 Some(Goal::Follow(0)) => Some(player.pos),
                 _ => None,
             };
             let at = b.body.pos;
-            let (last, held) = z.held_up[k];
+            let (last, held) = self.held_up[k];
             let want = goal.map(|g| Vec3::new(g.x - at.x, 0.0, g.z - at.z)).filter(|w| w.length() > 1.0);
             let moved = Vec3::new(at.x - last.x, 0.0, at.z - last.z).length();
             let held = if want.is_some() && moved < 0.5 * dt { held + dt } else { 0.0 };
-            z.held_up[k] = (at, held);
-            let crawler = k >= z.party && z.slots.get(k - z.party).is_some_and(|s| s.crawler);
+            self.held_up[k] = (at, held);
+            let crawler = k >= self.party && self.slots.get(k - self.party).is_some_and(|s| s.crawler);
             let (Some(w), true) = (want, held > VAULT_AFTER_S && b.body.body.on_ground && !crawler) else { continue };
             let dir = w.normalize();
             if let Some((top, to)) = vault_over(store, at, dir, b.body.body.half_w, b.body.body.height) {
                 // Quicker for a runner and for the party; longer the higher.
-                let quick = if k < z.party || z.slots.get(k - z.party).is_some_and(|s| s.runner) { 0.75 } else { 1.0 };
-                z.vaults[k] = Some(Vault { from: at, top, to, t: 0.0, len: (0.7 + 0.35 * (top - at.y)) * quick });
-                z.held_up[k] = (to, 0.0);
+                let quick = if k < self.party || self.slots.get(k - self.party).is_some_and(|s| s.runner) { 0.75 } else { 1.0 };
+                self.vaults[k] = Some(Vault { from: at, top, to, t: 0.0, len: (0.7 + 0.35 * (top - at.y)) * quick });
+                self.held_up[k] = (to, 0.0);
                 b.figure.vault = Some(0.0);
             }
         }
-        self.zed = Some(z);
     }
 
     /// After the bodies have moved: every zombie in reach of a survivor and
     /// past its cooldown lands a blow.
-    pub(super) fn zombie_strikes(&mut self, player: &mut Player) {
-        let Some(mut z) = self.zed.take() else { return };
-        if z.over.is_none() {
-            let survivors = self.survivors(player, &z);
-            for k in z.party..self.bots.len() {
-                if !self.bots[k].fighter.alive() || z.slots[k - z.party].cool > 0.0 || z.vaults.get(k).is_some_and(|v| v.is_some()) {
+    fn strikes(&mut self, arena: &mut Arena, player: &mut Player) {
+        if self.over.is_none() {
+            let survivors = self.survivors(arena, player);
+            for k in self.party..arena.bots.len() {
+                if !arena.bots[k].fighter.alive() || self.slots[k - self.party].cool > 0.0 || self.vaults.get(k).is_some_and(|v| v.is_some()) {
                     continue;
                 }
-                let at = self.bots[k].pos();
+                let at = arena.bots[k].pos();
                 let hit = survivors.iter().copied().find(|(_, p)| (p.x - at.x).hypot(p.z - at.z) < REACH_M && (p.y - at.y).abs() < 1.6);
                 let Some((who, p)) = hit else { continue };
-                z.slots[k - z.party].cool = BLOW_S * (0.85 + 0.3 * z.rng.unit());
-                z.slots[k - z.party].pause = GRAB_S;
-                z.grabs.push((who, GRAB_S, k + 1));
+                self.slots[k - self.party].cool = BLOW_S * (0.85 + 0.3 * self.rng.unit());
+                self.slots[k - self.party].pause = GRAB_S;
+                self.grabs.push((who, GRAB_S, k + 1));
                 let push = Vec3::new(p.x - at.x, 0.0, p.z - at.z).normalize_or_zero() * 0.8;
                 let (f, body) = if who == 0 {
-                    (&mut self.me, &mut player.body)
+                    (&mut arena.me, &mut player.body)
                 } else {
-                    let b = &mut self.bots[who - 1];
+                    let b = &mut arena.bots[who - 1];
                     (&mut b.fighter, &mut b.body.body)
                 };
                 body.vel += push;
                 f.blame = Some((k + 1, brain::BLAME_S));
                 f.struck = Some(k + 1);
-                z.hurt += z.blow.min(f.health.max(0.0));
-                let share = z.blow / f.full_health.max(1.0);
-                let dead = f.take(z.blow);
+                self.hurt += self.blow.min(f.health.max(0.0));
+                let share = self.blow / f.full_health.max(1.0);
+                let dead = f.take(self.blow);
                 if who == 0 {
-                    self.feats.hurt(share, Some(at));
+                    arena.feats.hurt(share, Some(at));
                 }
                 if dead {
-                    self.down(who, k + 1, player, push, false);
+                    // Settled by the arena's plain rules, as it always has
+                    // been: the round used to be lifted out of the match
+                    // while its blows landed, so a party member a zombie
+                    // kills lies as long as an arena's dead do and the death
+                    // is told the way an arena tells it.
+                    arena.down(&mut Deathmatch, who, k + 1, player, push, false);
                 }
             }
         }
         // Whoever is held is slowed, more for each zombie holding them.
         let dt = crate::world::clock::STEP;
-        for g in &mut z.grabs {
+        for g in &mut self.grabs {
             g.1 -= dt;
         }
-        z.grabs.retain(|g| g.1 > 0.0 && z.over.is_none());
-        let held = |who: usize| z.grabs.iter().filter(|g| g.0 == who).count() as f32;
+        self.grabs.retain(|g| g.1 > 0.0 && self.over.is_none());
+        let held = |who: usize| self.grabs.iter().filter(|g| g.0 == who).count() as f32;
         player.slowed = (1.0 - HELD_PACE * held(0)).max(HELD_LEAST);
-        for i in 0..z.party {
-            self.bots[i].body.slowed = (1.0 - HELD_PACE * held(i + 1)).max(HELD_LEAST);
-        }
-        self.zed = Some(z);
-    }
-
-    /// A zombie went down: counted, and its slot forgets what it was doing.
-    pub(super) fn zombie_down(&mut self, who: usize) {
-        if let Some(z) = self.zed.as_mut() {
-            if who > z.party {
-                z.kills += 1;
-                z.slots[who - 1 - z.party] = Slot::default();
-            }
-        }
-    }
-
-    /// X: the party holds where the player stands, or follows again.
-    pub(super) fn toggle_hold(&mut self, at: Vec3) {
-        if let Some(z) = self.zed.as_mut() {
-            z.hold = match z.hold {
-                Some(_) => None,
-                None => Some(at),
-            };
-            self.note = Some(if z.hold.is_some() { "PARTY: HOLD HERE".into() } else { "PARTY: FOLLOW ME".into() });
+        for i in 0..self.party {
+            arena.bots[i].body.slowed = (1.0 - HELD_PACE * held(i + 1)).max(HELD_LEAST);
         }
     }
 
     /// Another go at the same round: everybody back at the start, whole, the
     /// zombies gone, the caches full again, the world as it was.
-    fn restart_zombies(&mut self, z: &mut Run, player: &mut Player, store: &Store) {
-        for k in z.party..self.bots.len() {
-            self.sleep(z, k);
+    fn restart(&mut self, arena: &mut Arena, player: &mut Player, store: &Store) {
+        for k in self.party..arena.bots.len() {
+            self.sleep(arena, k);
         }
-        let floor = voxel_ground(store, z.start.x, z.start.z, z.start.y + 1.0).map_or(z.start, |(y, _)| Vec3::new(z.start.x, y + 0.1, z.start.z));
-        let to = z.legs[0].goal - z.start;
+        let floor = voxel_ground(store, self.start.x, self.start.z, self.start.y + 1.0).map_or(self.start, |(y, _)| Vec3::new(self.start.x, y + 0.1, self.start.z));
+        let to = self.legs[0].goal - self.start;
         stand(player, floor, (-to.x).atan2(-to.z));
         player.pitch = 0.0;
-        self.me.revive(false);
-        self.arm_me();
-        self.me.score = brain::Score::default();
-        for i in 0..z.party {
-            let b = &mut self.bots[i];
+        arena.me.revive(false);
+        arm_me(arena);
+        arena.me.score = brain::Score::default();
+        for i in 0..self.party {
+            let b = &mut arena.bots[i];
             b.fighter.revive(true);
             b.fighter.score = brain::Score::default();
             b.figure.revive();
         }
-        self.place_party(z, player, store);
-        self.corpses.clear();
-        self.gibs.clear();
-        self.combat.clear();
-        self.feed.clear();
-        self.feats = super::feats::Feats::fresh();
-        self.clean_world = true;
+        self.place_party(arena, player, store);
+        arena.corpses.clear();
+        arena.gibs.clear();
+        arena.combat.clear();
+        arena.feed.clear();
+        arena.feats = super::feats::Feats::fresh();
+        arena.clean_world = true;
         // The pads go down again on the nav clock (`settle_nav`).
-        self.pickups = super::pickup::Pickups::default();
-        self.nav_tries = super::NAV_TRIES;
-        self.nav_due = 0;
-        let (legs, places) = (std::mem::take(&mut z.legs), std::mem::take(&mut z.places));
-        *z = Run::begin(z.start, legs, z.party, z.blow, z.crowd, z.condition, Rng::new(z.rng.state), true);
-        z.places = places;
-        self.tell_leg(z);
+        arena.pickups = super::pickup::Pickups::default();
+        arena.nav_tries = super::NAV_TRIES;
+        arena.nav_due = 0;
+        let (legs, places) = (std::mem::take(&mut self.legs), std::mem::take(&mut self.places));
+        *self = Run::begin(self.start, legs, self.party, self.blow, self.crowd, self.condition, Rng::new(self.rng.state), true);
+        self.places = places;
+        self.tell_leg(arena);
     }
 
     /// The round for the headless report.
-    pub fn zombie_report(&self) -> Option<serde_json::Value> {
-        let z = self.zed.as_ref()?;
-        let (up, of) = z.standing(self);
-        Some(serde_json::json!({
-            "start": [z.start.x, z.start.y, z.start.z],
-            "legs": z.legs.iter().map(|l| serde_json::json!({"goal": [l.goal.x, l.goal.y, l.goal.z], "zone": l.name, "route_m": l.route_m})).collect::<Vec<_>>(),
-            "leg": z.leg + 1,
-            "stage": format!("{:?}", z.stage),
-            "stage_t": z.stage_t,
-            "finale_s": z.finale_len,
-            "condition": z.condition.title(),
-            "my_ground": self.me_ground,
-            "hurt": z.hurt,
-            "blasts": z.blasts,
-            "swim_s": z.swim_s,
-            "tags": z.tags(self),
-            "goal": [z.goal.x, z.goal.y, z.goal.z],
-            "goal_zone": z.goal_name,
-            "route_m": z.route_m,
-            "route_points": z.route.len(),
-            "clock_s": z.clock,
-            "phase": z.phase_name(),
-            "heat": z.heat,
-            "noise": z.noise,
-            "hordes": z.hordes,
-            "zombies_up": z.zombies_up(self),
-            "spawned": z.spawned,
-            "culled": z.culled,
-            "cache_pads": self.pickups.pads.iter().filter(|p| matches!(p.kind, super::pickup::Kind::Weapon)).map(|p| serde_json::json!({"gun": p.weapon, "at": [p.at.x, p.at.y, p.at.z], "placed": p.placed, "ready": p.ready()})).collect::<Vec<_>>(),
-            "kills": z.kills,
+    pub fn report(&self, arena: &Arena) -> serde_json::Value {
+        let (up, of) = self.standing(arena);
+        serde_json::json!({
+            "start": [self.start.x, self.start.y, self.start.z],
+            "legs": self.legs.iter().map(|l| serde_json::json!({"goal": [l.goal.x, l.goal.y, l.goal.z], "zone": l.name, "route_m": l.route_m})).collect::<Vec<_>>(),
+            "leg": self.leg + 1,
+            "stage": format!("{:?}", self.stage),
+            "stage_t": self.stage_t,
+            "finale_s": self.finale_len,
+            "condition": self.condition.title(),
+            "my_ground": arena.me_ground,
+            "hurt": self.hurt,
+            "blasts": self.blasts,
+            "swim_s": self.swim_s,
+            "tags": self.tags(arena),
+            "goal": [self.goal.x, self.goal.y, self.goal.z],
+            "goal_zone": self.goal_name,
+            "route_m": self.route_m,
+            "route_points": self.route.len(),
+            "clock_s": self.clock,
+            "phase": self.phase_name(),
+            "heat": self.heat,
+            "noise": self.noise,
+            "hordes": self.hordes,
+            "zombies_up": self.zombies_up(arena),
+            "spawned": self.spawned,
+            "culled": self.culled,
+            "cache_pads": arena.pickups.pads.iter().filter(|p| matches!(p.kind, super::pickup::Kind::Weapon)).map(|p| serde_json::json!({"gun": p.weapon, "at": [p.at.x, p.at.y, p.at.z], "placed": p.placed, "ready": p.ready()})).collect::<Vec<_>>(),
+            "kills": self.kills,
             "party_standing": [up, of],
-            "player_health": self.me.health,
-            "over": z.over.map(|(o, _)| format!("{o:?}")),
-            "my_guns": self.me.arsenal.guns.iter().filter(|g| g.have).map(|g| format!("{} {}+{}", g.def.name, g.loaded, g.ammo)).collect::<Vec<_>>(),
-            "party": self.bots.iter().take(z.party).map(|b| serde_json::json!({
+            "player_health": arena.me.health,
+            "over": self.over.map(|(o, _)| format!("{o:?}")),
+            "my_guns": arena.me.arsenal.guns.iter().filter(|g| g.have).map(|g| format!("{} {}+{}", g.def.name, g.loaded, g.ammo)).collect::<Vec<_>>(),
+            "party": arena.bots.iter().take(self.party).map(|b| serde_json::json!({
                 "name": b.name, "alive": b.fighter.alive(), "health": b.fighter.health, "pos": [b.pos().x, b.pos().y, b.pos().z],
                 "doing": b.brain.doing(), "kills": b.fighter.score.kills, "shots": b.fighter.score.shots,
             })).collect::<Vec<_>>(),
-            "zombies": self.bots.iter().enumerate().skip(z.party).filter(|(_, b)| b.fighter.alive()).map(|(k, b)| serde_json::json!({
-                "pos": [b.pos().x, b.pos().y, b.pos().z], "doing": b.brain.doing(), "chasing": z.slots[k - z.party].chasing,
+            "zombies": arena.bots.iter().enumerate().skip(self.party).filter(|(_, b)| b.fighter.alive()).map(|(k, b)| serde_json::json!({
+                "pos": [b.pos().x, b.pos().y, b.pos().z], "doing": b.brain.doing(), "chasing": self.slots[k - self.party].chasing,
             })).collect::<Vec<_>>(),
-        }))
+        })
     }
 
     /// The refuge, marked through walls, while the round is on.
-    pub(super) fn zombie_marks(&self, player: &Player) -> Vec<crate::modes::Mark> {
-        let Some(z) = self.zed.as_ref() else { return Vec::new() };
-        if z.over.is_some() {
+    fn round_marks(&self, arena: &Arena, player: &Player) -> Vec<crate::modes::Mark> {
+        if self.over.is_some() {
             return Vec::new();
         }
-        let d = z.to_goal(player.pos);
+        let d = self.to_goal(player.pos);
         let green = [0.55, 1.0, 0.6, 0.95];
         let mut out = Vec::new();
-        let label = match z.stage {
-            Stage::Leg if z.last_leg() => format!("EXTRACTION {d:.0} M"),
+        let label = match self.stage {
+            Stage::Leg if self.last_leg() => format!("EXTRACTION {d:.0} M"),
             Stage::Leg => format!("REFUGE {d:.0} M"),
             Stage::Refuge => "REFUGE".to_string(),
             Stage::Finale => {
-                let left = (z.finale_len - z.stage_t).max(0.0) as u32;
+                let left = (self.finale_len - self.stage_t).max(0.0) as u32;
                 format!("HOLD OUT {}:{:02}", left / 60, left % 60)
             }
             Stage::Out => format!("WAY OUT {d:.0} M"),
         };
-        out.push(crate::modes::Mark { at: z.goal + Vec3::Y * 1.5, ink: green, label });
+        out.push(crate::modes::Mark { at: self.goal + Vec3::Y * 1.5, ink: green, label });
         // At a refuge, where the next leg goes; and the extraction is shown
         // from the start, so the party can scout it on the way.
-        if z.stage == Stage::Refuge {
-            if let Some(next) = z.legs.get(z.leg + 1) {
+        if self.stage == Stage::Refuge {
+            if let Some(next) = self.legs.get(self.leg + 1) {
                 let m = (next.goal - player.pos).length();
-                let what = if z.leg + 2 >= z.legs.len() { "EXTRACTION" } else { "NEXT REFUGE" };
+                let what = if self.leg + 2 >= self.legs.len() { "EXTRACTION" } else { "NEXT REFUGE" };
                 out.push(crate::modes::Mark { at: next.goal + Vec3::Y * 1.5, ink: green, label: format!("{what} {m:.0} M") });
             }
         }
-        if !z.last_leg() {
-            if let Some(end) = z.legs.last() {
+        if !self.last_leg() {
+            if let Some(end) = self.legs.last() {
                 let m = (end.goal - player.pos).length();
                 out.push(crate::modes::Mark { at: end.goal + Vec3::Y * 1.5, ink: [0.55, 1.0, 0.6, 0.5], label: format!("EXTRACTION {m:.0} M") });
             }
         }
         // Each cache whose gun is still there, within reach of a detour.
-        for p in self.pickups.pads.iter().filter(|p| p.ready() && matches!(p.kind, super::pickup::Kind::Weapon)) {
+        for p in arena.pickups.pads.iter().filter(|p| p.ready() && matches!(p.kind, super::pickup::Kind::Weapon)) {
             let m = (p.at - player.pos).length();
             if m < CACHE_SHOWN_M {
                 let gun = p.weapon.as_deref().unwrap_or("gun").replace('_', " ").to_uppercase();
@@ -2474,6 +2673,22 @@ impl Shooter {
             }
         }
         out
+    }
+}
+
+/// The player's start: the melee weapon, and the pistol, shotgun and
+/// assault rifle with as much as each can carry; the rifle out.
+fn arm_me(arena: &mut Arena) {
+    let a = &mut arena.me.arsenal;
+    for g in &mut a.guns {
+        if matches!(g.def.role.as_str(), "sidearm" | "spread" | "midrange") {
+            g.have = true;
+            g.ammo = g.def.ammo_max;
+            g.loaded = g.def.mag.min(g.ammo);
+        }
+    }
+    if let Some(i) = a.guns.iter().position(|g| g.have && g.def.role == "midrange") {
+        a.held = i;
     }
 }
 
@@ -2514,7 +2729,7 @@ fn walk_route(z: &mut Run, walk: &mut (Near, f32), player: &mut Player, store: &
 pub const CORPSE_S: f32 = 20.0;
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::world::survey::graph::Anchor;
 
@@ -2540,7 +2755,7 @@ mod tests {
     /// A 1.6 km square anybody can walk anywhere on, with a refuge at the
     /// start, two more 600 m on each, an extraction 600 m past those, and a
     /// nook beside each of the first two legs for a cache.
-    fn open_land() -> (Survey, Vec3) {
+    pub(crate) fn open_land() -> (Survey, Vec3) {
         let mut s = Survey::empty(400);
         s.chan_mut(Chan::PassPerson).fill(255);
         s.graph.anchors = vec![

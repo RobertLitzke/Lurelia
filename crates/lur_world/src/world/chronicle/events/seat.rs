@@ -50,8 +50,8 @@ fn ring(f: &Fields, p: Vec2, r: f32, mut g: impl FnMut(Vec2, f32)) {
 }
 
 impl Process for Seat {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let near = cx.pos(&self.near);
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let near = cx.pos(&self.near)?;
         let f = &cx.f;
         let sea = f.sea;
         let r = self.within.max(4.0);
@@ -135,7 +135,7 @@ impl Process for Seat {
                     }
                     other => {
                         cx.warnings.push(format!("seat {}: no rule called {other}", self.name));
-                        return "skipped".into();
+                        return Ok("skipped".into());
                     }
                 };
                 if best.is_none_or(|b| score < b.0) {
@@ -146,12 +146,12 @@ impl Process for Seat {
         match best {
             Some((_, p, faces)) => {
                 cx.seat(&self.name, p, faces);
-                format!("{} ({}) at {:.0},{:.0}, {:.0} m from where it was asked for", self.name, self.rule, p.x, p.y, p.distance(near))
+                Ok(format!("{} ({}) at {:.0},{:.0}, {:.0} m from where it was asked for", self.name, self.rule, p.x, p.y, p.distance(near)))
             }
             None => {
                 cx.warnings.push(format!("seat {}: nowhere within {r:.0} m fits rule {}", self.name, self.rule));
                 cx.seat(&self.name, near, None);
-                format!("{}: nothing fits, left where it was asked for", self.name)
+                Ok(format!("{}: nothing fits, left where it was asked for", self.name))
             }
         }
     }

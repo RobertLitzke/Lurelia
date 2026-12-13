@@ -9,7 +9,9 @@
 
 use super::{Look, Sun};
 use crate::sunpath::SunPath;
+use crate::util::mix3;
 use crate::world::clock::{path, sun_dir};
+use crate::world::noise::smoothstep;
 use glam::Vec3;
 
 /// The axis the sun turns about through the day (`SunPath::axis`).
@@ -189,10 +191,6 @@ const MOON: [f32; 3] = [0.66, 0.72, 0.98];
 const MOON_GAIN: f32 = 0.22;
 const MOON_NIGHT: f32 = 0.5;
 
-fn smooth(e0: f32, e1: f32, x: f32) -> f32 {
-    let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
 
 /// What the time of day adds beyond the style's sky and sun.
 #[derive(Clone, Copy, Debug)]
@@ -262,9 +260,6 @@ pub fn palette_study(lk: &mut Look, sun: &mut Sun, air: &mut Air) {
     }
 }
 
-fn mix3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
-    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
-}
 
 /// What the weather does to the hour's light (world/weather.rs). Run after
 /// `apply`, over whatever the time of day decided, so a wet dusk is still a
@@ -376,19 +371,19 @@ pub fn apply(mut lk: Look, base: &Sun, hour: f32) -> (Look, Sun, Air) {
         let (a, b) = (GLOW[gi - 1], GLOW[gi]);
         Vec3::from(a.1).lerp(Vec3::from(b.1), (elev - a.0) / (b.0 - a.0))
     };
-    let low = smooth(-6.0, 6.0, elev) * (1.0 - smooth(6.0, 30.0, elev));
-    let deep = smooth(-11.0, -18.0, elev);
+    let low = smoothstep(-6.0, 6.0, elev) * (1.0 - smoothstep(6.0, 30.0, elev));
+    let deep = smoothstep(-11.0, -18.0, elev);
     let mut air = Air {
         glow,
-        inscatter: 0.3 + 0.7 * smooth(32.0, 6.0, elev),
+        inscatter: 0.3 + 0.7 * smoothstep(32.0, 6.0, elev),
         sun: dir,
-        night: smooth(-3.5, -10.0, elev),
+        night: smoothstep(-3.5, -10.0, elev),
         // Mornings are mistier than evenings, and the night mistier still.
-        mist_scale: 1.0 + (if hour < 12.0 { 0.8 } else { 0.45 }) * smooth(14.0, 0.0, elev) + 0.5 * deep,
-        mist_floor: 0.14 * smooth(5.0, -3.0, elev) + 0.04 * low + 0.08 * deep,
+        mist_scale: 1.0 + (if hour < 12.0 { 0.8 } else { 0.45 }) * smoothstep(14.0, 0.0, elev) + 0.5 * deep,
+        mist_floor: 0.14 * smoothstep(5.0, -3.0, elev) + 0.04 * low + 0.08 * deep,
         // Below -1 the grade turns from violet twilight to the night's pale
         // blue (post.wgsl).
-        warmth: smooth(-3.0, 3.0, elev) * (1.0 - smooth(14.0, 26.0, elev)) - smooth(-4.0, -10.0, elev) - 0.5 * deep,
+        warmth: smoothstep(-3.0, 3.0, elev) * (1.0 - smoothstep(14.0, 26.0, elev)) - smoothstep(-4.0, -10.0, elev) - 0.5 * deep,
     };
     if cold > 0.0 {
         // No golden grade; the warm pool round the sun turns rose-white.
@@ -399,7 +394,7 @@ pub fn apply(mut lk: Look, base: &Sun, hour: f32) -> (Look, Sun, Air) {
     if elev < -3.0 {
         // The moon fades in as the sun's light fades out, and out again as the
         // sun comes back.
-        let m = smooth(-3.0, -7.0, elev);
+        let m = smoothstep(-3.0, -7.0, elev);
         let dir = moon_dir(hour);
         let moon = Sun {
             dir,

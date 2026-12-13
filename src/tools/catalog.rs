@@ -8,6 +8,7 @@
 //! `--match` re-renders only some entries and keeps the rest of an existing
 //! catalogue, so one fix can be checked without waiting for the whole world.
 
+use crate::world::fields::Water;
 use crate::anim::Plan;
 use crate::cli::Args;
 use crate::creatures::locomotion::Mover;
@@ -190,7 +191,7 @@ fn survey(w: &World) -> Biomes {
         if heart[b].is_none_or(|(_, v)| d[i] > v) {
             heart[b] = Some((i, d[i]));
         }
-        if (f.h[i] < f.sea - 1.5 || f.water[i] == 1) && wet[b].is_none_or(|(_, v)| d[i] > v) {
+        if (f.h[i] < f.sea - 1.5 || f.water[i] == Water::Open) && wet[b].is_none_or(|(_, v)| d[i] > v) {
             wet[b] = Some((i, d[i]));
         }
     }
@@ -287,7 +288,7 @@ fn frame(st: &mut Studio, game: &mut Game, at: Vec3, d: f32, rise: f32, clear: f
             best = (c, free);
         }
     }
-    if std::env::var("VG_CATALOG_DEBUG").is_ok() {
+    if lur_base::knob::VG_CATALOG_DEBUG.is_set() {
         eprintln!("  frame at {at:.1} d {d:.1}: cam {:.1} free {:.1}", best.0, best.1);
     }
     if best.0 != first {

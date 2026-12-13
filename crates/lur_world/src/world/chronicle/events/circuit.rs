@@ -33,29 +33,29 @@ pub struct Circuit {
     name: String,
     path: Vec<Pos>,
     width: f32,
-    mat: String,
-    kerb: String,
+    mat: crate::library::MatName,
+    kerb: crate::library::MatName,
     #[serde(default)]
     rise: Vec<f32>,
-    #[serde(default = "one")]
+    #[serde(default = "crate::defaults::one")]
     bank: f32,
     #[serde(default)]
     wall: f32,
     #[serde(default)]
-    wall_mat: Option<String>,
+    wall_mat: Option<crate::library::MatName>,
     #[serde(default)]
     gate: Gate,
     #[serde(default)]
     level: Vec<Option<f32>>,
     #[serde(default = "concrete")]
-    deck_mat: String,
+    deck_mat: crate::library::MatName,
     /// Lamps along the circuit after dark, one every this many metres,
     /// alternating sides, over the walls (0 for none).
     #[serde(default)]
     lights: f32,
 }
 
-fn concrete() -> String {
+fn concrete() -> crate::library::MatName {
     "concrete".into()
 }
 
@@ -69,6 +69,11 @@ pub(crate) const LAMP_HEAD: &str = "lantern_glass";
 /// The library materials a circuit uses without its event naming them
 /// (`events::defaults_used`).
 pub const DEFAULTS: [&str; 5] = [GATE_LIGHT, GATE_DARK, WALL_MAT, LAMP_POST, LAMP_HEAD];
+
+/// What this event falls back on (`events::Defaults`).
+pub fn defaults_used(_: &serde_json::Value, _: &crate::library::Library) -> Vec<&'static str> {
+    DEFAULTS.to_vec()
+}
 /// The structures that name a gantry's and a deck piece's placement; their
 /// voxels are built here.
 const GATE_STRUCTURE: &str = "race_gate";
@@ -81,9 +86,9 @@ const DECK_STRUCTURE: &str = "race_deck";
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct Gate {
     pub(crate) on: bool,
-    pub(crate) light: String,
-    pub(crate) dark: String,
-    pub(crate) post: String,
+    pub(crate) light: crate::library::MatName,
+    pub(crate) dark: crate::library::MatName,
+    pub(crate) post: crate::library::MatName,
     pub(crate) height: f32,
     /// Grid boxes painted behind the line, one per kart, two abreast 6 m
     /// apart, where the race puts them (`race::Race::slot`).
@@ -96,17 +101,13 @@ impl Default for Gate {
     }
 }
 
-fn one() -> f32 {
-    1.0
-}
-
 impl Process for Circuit {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let pts: Vec<Vec2> = self.path.iter().map(|p| cx.pos(p)).collect();
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let pts: Vec<Vec2> = cx.points(&self.path)?;
         let line = spline(&pts, true, 1.0);
         let n = line.len();
-        let m = cx.mat(&self.mat);
-        let kerb = cx.mat(&self.kerb);
+        let m = cx.mat(&self.mat)?;
+        let kerb = cx.mat(&self.kerb)?;
         let base = smoothed_ground(&cx.f, &line, 40.0, true);
 
         // The ground as it was, before the road: what the decks stand over.
@@ -178,7 +179,7 @@ impl Process for Circuit {
         let walls = vec![self.wall; n];
         grade_strip_except(cx, &line, &base, &off, &bank, &Strip { width: self.width, mat: m, shoulder: kerb, margin: 12.0, steps: 0.0 }, &deck);
         if self.wall > 0.0 {
-            let wm = cx.mat(self.wall_mat.as_deref().unwrap_or(WALL_MAT));
+            let wm = cx.mat_code(self.wall_mat.as_deref().unwrap_or(WALL_MAT))?;
             build_walls(cx, &line, &road_y, &halfs, &walls, wm, &deck);
         }
         let decks = if deck.iter().any(|&d| d) {
@@ -194,7 +195,7 @@ impl Process for Circuit {
             ));
         }
         let gate = if self.gate.on {
-            lay_gate(cx, &line, &road_y, self.width, m, &self.gate)
+            lay_gate(cx, &line, &road_y, self.width, m, &self.gate)?
         } else {
             String::new()
         };
@@ -230,7 +231,7 @@ impl Process for Circuit {
         let runs = if decks > 0 { format!(" ({})", deck_runs(&line, &deck)) } else { String::new() };
         let beam = self.gate.on.then_some(self.gate.height);
         cx.state.get::<Circuits>().0.push(Line { name: self.name.clone(), points: line, heights: road_y, width: self.width, gate: beam, ..Default::default() });
-        format!(
+        Ok(format!(
             "circuit {}: {:.0} m round, {:.0} m from its lowest to highest, steepest grade {:.0}% {} {:.0} m round{gate}{}",
             self.name,
             length,
@@ -239,7 +240,7 @@ impl Process for Circuit {
             if worst > 0.0 { "up" } else { "down" },
             along,
             if decks > 0 { format!(", {decks} m on decks{runs}") } else { String::new() }
-        )
+        ))
     }
 }
 
@@ -272,10 +273,10 @@ pub struct Circuits(pub Vec<Line>);
 /// Paint the chequer and the grid boxes into the road (cells of road `road`
 /// only, so the kerbs keep their colours), and build the gantry over the
 /// line as voxels. Returns a note for the event's line.
-pub(crate) fn lay_gate(cx: &mut EventCtx, line: &[Vec2], heights: &[f32], width: f32, road: Mat, g: &Gate) -> String {
+pub(crate) fn lay_gate(cx: &mut EventCtx, line: &[Vec2], heights: &[f32], width: f32, road: Mat, g: &Gate) -> Result<String, String> {
     let (along, len) = cumulative(line, true);
     let half = width * 0.5;
-    let (light, dark) = (cx.mat(&g.light), cx.mat(&g.dark));
+    let (light, dark) = (cx.mat(&g.light)?, cx.mat(&g.dark)?);
     let c = line[0];
     let d = (line[1] - line[0]).normalize_or(Vec2::X);
     // Across the road in the race's own sense (`Race::slot`), so the grid
@@ -311,7 +312,7 @@ pub(crate) fn lay_gate(cx: &mut EventCtx, line: &[Vec2], heights: &[f32], width:
     // chequered in half-metre squares.
     let Some(def) = cx.lib.structure(GATE_STRUCTURE) else {
         cx.warnings.push("circuit: the library has no structure called race_gate, so no gantry".into());
-        return ", chequer and grid painted".into();
+        return Ok(", chequer and grid painted".into());
     };
     let h0 = heights[0];
     let post_at = half + 1.6;
@@ -348,7 +349,7 @@ pub(crate) fn lay_gate(cx: &mut EventCtx, line: &[Vec2], heights: &[f32], width:
                 } else {
                     continue;
                 };
-                ops.push(Op::Set { at: [lx, ly, lz], mat: mat.clone(), part: None });
+                ops.push(Op::Set { at: [lx, ly, lz], mat: mat.to_string(), part: None });
             }
         }
     }
@@ -361,7 +362,7 @@ pub(crate) fn lay_gate(cx: &mut EventCtx, line: &[Vec2], heights: &[f32], width:
     for k in [-1.0f32, 1.0] {
         each_near(&mut cx.f, c + side * post_at * k, 1.0, |f, i, _, _| f.occupied[i] = true);
     }
-    format!(", a gantry {:.0} m clear over the line", g.height)
+    Ok(format!(", a gantry {:.0} m clear over the line", g.height))
 }
 
 /// The road's height above which a stretch is a deck on pillars rather than
@@ -707,5 +708,11 @@ pub(crate) fn light_road(cx: &mut EventCtx, line: &[Vec2], heights: &[f32], half
         let (cause, seed) = (cx.cause, cx.seed);
         cx.shapes.push(compiled);
         cx.placed.push(Placed { shape: cx.shapes.len() - 1, def, origin: lo, rot: 0, age: 0.0, cause, seed });
+    }
+}
+
+impl crate::world::chronicle::EventState for Circuits {
+    fn finish(self, w: &mut crate::world::fields::World) {
+        w.circuits = self.0;
     }
 }

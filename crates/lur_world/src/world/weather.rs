@@ -1,8 +1,8 @@
 //! The weather: one global state for the whole world, drifting from one kind
 //! of day to another on the game clock.
 //!
-//! Seven kinds (`Kind`): sun, heat, clouds, rain, snow, fog, and the dry
-//! storm, which only a world that names it ever sees. Sun is the fair
+//! Eight kinds (`Kind`): sun, heat, clouds, rain, snow, fog, and the dry
+//! storm and the thunderstorm, which only a world that names them ever sees. Sun is the fair
 //! afternoon the game was tuned in, so its row is all ones and all zeroes and
 //! nothing about a sunny world has moved. The rest are stated as how far they
 //! lean away from it.
@@ -18,6 +18,7 @@
 //!
 //! It touches no voxel and no texture: a snowy day leaves bare ground bare.
 
+use crate::util::lerp;
 use crate::world::noise::Rng;
 use serde::{Deserialize, Serialize};
 
@@ -46,213 +47,260 @@ pub enum Kind {
     Thunder,
 }
 
+/// One kind of day: everything the weather knows about it, in one place.
+/// A new kind is a `Kind` variant and a row here, in the same place in both.
+pub struct Row {
+    pub kind: Kind,
+    /// Its name in world.json and on the M key.
+    pub name: &'static str,
+    /// The numbers everything else reads.
+    pub sky: Sky,
+    /// How long a spell lasts, in game hours, shortest and longest. Fair
+    /// weather sits; rain, snow and fog pass.
+    pub spell: (f32, f32),
+    /// What may follow it, and how readily. Rain never breaks straight into
+    /// sun and sun never opens into rain: both go by way of cloud, which is
+    /// the hinge of the whole table.
+    pub after: &'static [(Kind, f32)],
+    /// How often it turns up in a world that names no climate of its own.
+    /// A world sets its own with `"weather"` in `world.json`.
+    pub common: f32,
+}
+
+/// Every kind, in `Kind`'s order (which is the order the M key steps
+/// through them). Fair weather is the game as it was: every multiplier 1,
+/// every addition 0, so nothing in a sunny world goes through the weather.
+pub const ROWS: [Row; 8] = [
+    Row {
+        kind: Kind::Sun,
+        name: "sun",
+        sky: Sky {
+            cover: 0.0,
+            overcast: 0.0,
+            haze: 1.0,
+            mist: 0.0,
+            rain: 0.0,
+            snow: 0.0,
+            heat: 0.0,
+            wind: 1.0,
+            warmth: 0.0,
+            saturation: 1.0,
+            brightness: 1.0,
+            lightning: 0.0,
+        },
+        spell: (4.0, 9.0),
+        after: &[(Kind::Clouds, 1.0), (Kind::Heat, 0.5), (Kind::Fog, 0.2), (Kind::Storm, 0.2)],
+        common: 1.0,
+    },
+    // Heat: the sky scoured of cloud, the air thick and pale with it,
+    // the colour pushed, and not a breath of wind.
+    Row {
+        kind: Kind::Heat,
+        name: "heat",
+        sky: Sky {
+            cover: -0.3,
+            overcast: 0.0,
+            haze: 1.45,
+            mist: 0.0,
+            rain: 0.0,
+            snow: 0.0,
+            heat: 1.0,
+            wind: 0.08,
+            warmth: 0.55,
+            saturation: 1.14,
+            brightness: 1.12,
+            lightning: 0.0,
+        },
+        spell: (3.0, 7.0),
+        after: &[(Kind::Sun, 1.0), (Kind::Clouds, 0.6), (Kind::Storm, 0.5), (Kind::Thunder, 0.3)],
+        common: 0.3,
+    },
+    Row {
+        kind: Kind::Clouds,
+        name: "clouds",
+        sky: Sky {
+            cover: 0.5,
+            overcast: 0.4,
+            haze: 1.15,
+            mist: 0.0,
+            rain: 0.0,
+            snow: 0.0,
+            heat: 0.0,
+            wind: 1.25,
+            warmth: -0.1,
+            saturation: 0.94,
+            brightness: 0.94,
+            lightning: 0.0,
+        },
+        spell: (2.5, 6.0),
+        after: &[(Kind::Sun, 1.0), (Kind::Rain, 0.9), (Kind::Snow, 0.6), (Kind::Fog, 0.4), (Kind::Heat, 0.15), (Kind::Storm, 0.35), (Kind::Thunder, 0.2)],
+        common: 0.8,
+    },
+    Row {
+        kind: Kind::Rain,
+        name: "rain",
+        sky: Sky {
+            cover: 0.9,
+            overcast: 0.85,
+            haze: 1.8,
+            mist: 0.07,
+            rain: 1.0,
+            snow: 0.0,
+            heat: 0.0,
+            wind: 1.5,
+            warmth: -0.35,
+            saturation: 0.8,
+            brightness: 0.7,
+            lightning: 0.0,
+        },
+        spell: (1.0, 3.5),
+        after: &[(Kind::Clouds, 1.0), (Kind::Fog, 0.35), (Kind::Snow, 0.2), (Kind::Thunder, 0.3)],
+        common: 0.5,
+    },
+    // Snow: nearly as closed in as rain, but bright rather than dark,
+    // and the air still enough for the flakes to come straight down.
+    Row {
+        kind: Kind::Snow,
+        name: "snow",
+        sky: Sky {
+            cover: 0.85,
+            overcast: 0.7,
+            haze: 2.0,
+            mist: 0.06,
+            rain: 0.0,
+            snow: 1.0,
+            heat: 0.0,
+            wind: 0.75,
+            warmth: -0.2,
+            saturation: 0.7,
+            brightness: 0.98,
+            lightning: 0.0,
+        },
+        spell: (1.5, 4.0),
+        after: &[(Kind::Clouds, 1.0), (Kind::Fog, 0.3), (Kind::Rain, 0.2)],
+        common: 0.15,
+    },
+    // Fog: the haze does the work. Very little cloud, because the
+    // sky overhead is often clear on the morning this is.
+    Row {
+        kind: Kind::Fog,
+        name: "fog",
+        sky: Sky {
+            cover: 0.3,
+            overcast: 0.55,
+            haze: 3.4,
+            mist: 0.6,
+            rain: 0.0,
+            snow: 0.0,
+            heat: 0.0,
+            wind: 0.2,
+            warmth: -0.15,
+            saturation: 0.76,
+            brightness: 0.88,
+            lightning: 0.0,
+        },
+        spell: (1.0, 2.5),
+        after: &[(Kind::Sun, 1.0), (Kind::Clouds, 0.8), (Kind::Rain, 0.25)],
+        common: 0.25,
+    },
+    // The dry storm: a heavy deck that darkens the land and stirs a
+    // wind ahead of it, and lightning, but nothing falls. The light
+    // is dim and cool between the strikes, which is what lets them
+    // show.
+    Row {
+        kind: Kind::Storm,
+        name: "storm",
+        sky: Sky {
+            cover: 0.85,
+            overcast: 0.78,
+            haze: 1.25,
+            mist: 0.0,
+            rain: 0.0,
+            snow: 0.0,
+            heat: 0.2,
+            wind: 1.35,
+            warmth: -0.15,
+            saturation: 0.86,
+            brightness: 0.66,
+            lightning: 1.0,
+        },
+        spell: (0.8, 2.5),
+        // A dry storm blows itself out into broken cloud or a clear
+        // evening; it never turns to rain, or it would not be dry.
+        after: &[(Kind::Clouds, 1.0), (Kind::Sun, 0.6), (Kind::Heat, 0.15)],
+        common: 0.0,
+    },
+    // The thunderstorm: darker than rain and closed right in, the
+    // wind gusting, and the strikes bright against it.
+    Row {
+        kind: Kind::Thunder,
+        name: "thunder",
+        sky: Sky {
+            cover: 0.97,
+            overcast: 0.93,
+            haze: 2.1,
+            mist: 0.09,
+            rain: 1.0,
+            snow: 0.0,
+            heat: 0.0,
+            wind: 1.95,
+            warmth: -0.38,
+            saturation: 0.74,
+            brightness: 0.56,
+            lightning: 1.0,
+        },
+        spell: (0.6, 1.8),
+        // A thunderstorm rains itself out, or breaks to cloud.
+        after: &[(Kind::Rain, 1.0), (Kind::Clouds, 0.8)],
+        common: 0.0,
+    },
+];
+
 /// Every kind, in the order the M key steps through them.
-pub const KINDS: [Kind; 8] = [Kind::Sun, Kind::Heat, Kind::Clouds, Kind::Rain, Kind::Snow, Kind::Fog, Kind::Storm, Kind::Thunder];
+pub const KINDS: [Kind; 8] = {
+    let mut out = [Kind::Sun; 8];
+    let mut i = 0;
+    while i < ROWS.len() {
+        out[i] = ROWS[i].kind;
+        i += 1;
+    }
+    out
+};
 
 impl Kind {
+    /// This kind's row of `ROWS`.
+    pub fn row(self) -> &'static Row {
+        &ROWS[self as usize]
+    }
+
     pub fn name(self) -> &'static str {
-        match self {
-            Kind::Sun => "sun",
-            Kind::Heat => "heat",
-            Kind::Clouds => "clouds",
-            Kind::Rain => "rain",
-            Kind::Snow => "snow",
-            Kind::Fog => "fog",
-            Kind::Storm => "storm",
-            Kind::Thunder => "thunder",
-        }
+        self.row().name
     }
 
     pub fn parse(s: &str) -> Option<Kind> {
-        KINDS.into_iter().find(|k| k.name() == s)
+        ROWS.iter().find(|r| r.name == s).map(|r| r.kind)
     }
 
     /// The kind after this one, for the key that steps through them.
     pub fn next(self) -> Kind {
-        let i = KINDS.iter().position(|k| *k == self).unwrap_or(0);
-        KINDS[(i + 1) % KINDS.len()]
+        KINDS[(self as usize + 1) % KINDS.len()]
     }
 
     /// This kind as the numbers everything else reads.
     pub fn sky(self) -> Sky {
-        match self {
-            // Fair weather is the game as it was: every multiplier 1, every
-            // addition 0. Nothing in a sunny world goes through the weather.
-            Kind::Sun => Sky {
-                cover: 0.0,
-                overcast: 0.0,
-                haze: 1.0,
-                mist: 0.0,
-                rain: 0.0,
-                snow: 0.0,
-                heat: 0.0,
-                wind: 1.0,
-                warmth: 0.0,
-                saturation: 1.0,
-                brightness: 1.0,
-                lightning: 0.0,
-            },
-            // Heat: the sky scoured of cloud, the air thick and pale with it,
-            // the colour pushed, and not a breath of wind.
-            Kind::Heat => Sky {
-                cover: -0.3,
-                overcast: 0.0,
-                haze: 1.45,
-                mist: 0.0,
-                rain: 0.0,
-                snow: 0.0,
-                heat: 1.0,
-                wind: 0.08,
-                warmth: 0.55,
-                saturation: 1.14,
-                brightness: 1.12,
-                lightning: 0.0,
-            },
-            Kind::Clouds => Sky {
-                cover: 0.5,
-                overcast: 0.4,
-                haze: 1.15,
-                mist: 0.0,
-                rain: 0.0,
-                snow: 0.0,
-                heat: 0.0,
-                wind: 1.25,
-                warmth: -0.1,
-                saturation: 0.94,
-                brightness: 0.94,
-                lightning: 0.0,
-            },
-            Kind::Rain => Sky {
-                cover: 0.9,
-                overcast: 0.85,
-                haze: 1.8,
-                mist: 0.07,
-                rain: 1.0,
-                snow: 0.0,
-                heat: 0.0,
-                wind: 1.5,
-                warmth: -0.35,
-                saturation: 0.8,
-                brightness: 0.7,
-                lightning: 0.0,
-            },
-            // Snow: nearly as closed in as rain, but bright rather than dark,
-            // and the air still enough for the flakes to come straight down.
-            Kind::Snow => Sky {
-                cover: 0.85,
-                overcast: 0.7,
-                haze: 2.0,
-                mist: 0.06,
-                rain: 0.0,
-                snow: 1.0,
-                heat: 0.0,
-                wind: 0.75,
-                warmth: -0.2,
-                saturation: 0.7,
-                brightness: 0.98,
-                lightning: 0.0,
-            },
-            // Fog: the haze does the work. Very little cloud, because the
-            // sky overhead is often clear on the morning this is.
-            Kind::Fog => Sky {
-                cover: 0.3,
-                overcast: 0.55,
-                haze: 3.4,
-                mist: 0.6,
-                rain: 0.0,
-                snow: 0.0,
-                heat: 0.0,
-                wind: 0.2,
-                warmth: -0.15,
-                saturation: 0.76,
-                brightness: 0.88,
-                lightning: 0.0,
-            },
-            // The dry storm: a heavy deck that darkens the land and stirs a
-            // wind ahead of it, and lightning, but nothing falls. The light
-            // is dim and cool between the strikes, which is what lets them
-            // show.
-            Kind::Storm => Sky {
-                cover: 0.85,
-                overcast: 0.78,
-                haze: 1.25,
-                mist: 0.0,
-                rain: 0.0,
-                snow: 0.0,
-                heat: 0.2,
-                wind: 1.35,
-                warmth: -0.15,
-                saturation: 0.86,
-                brightness: 0.66,
-                lightning: 1.0,
-            },
-            // The thunderstorm: darker than rain and closed right in, the
-            // wind gusting, and the strikes bright against it.
-            Kind::Thunder => Sky {
-                cover: 0.97,
-                overcast: 0.93,
-                haze: 2.1,
-                mist: 0.09,
-                rain: 1.0,
-                snow: 0.0,
-                heat: 0.0,
-                wind: 1.95,
-                warmth: -0.38,
-                saturation: 0.74,
-                brightness: 0.56,
-                lightning: 1.0,
-            },
-        }
+        self.row().sky
     }
 
-    /// How long a spell of this kind lasts, in game hours. Fair weather sits;
-    /// rain, snow and fog pass.
     fn spell(self) -> (f32, f32) {
-        match self {
-            Kind::Sun => (4.0, 9.0),
-            Kind::Heat => (3.0, 7.0),
-            Kind::Clouds => (2.5, 6.0),
-            Kind::Rain => (1.0, 3.5),
-            Kind::Snow => (1.5, 4.0),
-            Kind::Fog => (1.0, 2.5),
-            Kind::Storm => (0.8, 2.5),
-            Kind::Thunder => (0.6, 1.8),
-        }
+        self.row().spell
     }
 
-    /// What may follow this kind, and how readily. Rain never breaks straight
-    /// into sun and sun never opens into rain: both go by way of cloud, which
-    /// is the hinge of the whole table.
     fn after(self) -> &'static [(Kind, f32)] {
-        match self {
-            Kind::Sun => &[(Kind::Clouds, 1.0), (Kind::Heat, 0.5), (Kind::Fog, 0.2), (Kind::Storm, 0.2)],
-            Kind::Heat => &[(Kind::Sun, 1.0), (Kind::Clouds, 0.6), (Kind::Storm, 0.5), (Kind::Thunder, 0.3)],
-            Kind::Clouds => &[(Kind::Sun, 1.0), (Kind::Rain, 0.9), (Kind::Snow, 0.6), (Kind::Fog, 0.4), (Kind::Heat, 0.15), (Kind::Storm, 0.35), (Kind::Thunder, 0.2)],
-            Kind::Rain => &[(Kind::Clouds, 1.0), (Kind::Fog, 0.35), (Kind::Snow, 0.2), (Kind::Thunder, 0.3)],
-            Kind::Snow => &[(Kind::Clouds, 1.0), (Kind::Fog, 0.3), (Kind::Rain, 0.2)],
-            Kind::Fog => &[(Kind::Sun, 1.0), (Kind::Clouds, 0.8), (Kind::Rain, 0.25)],
-            // A dry storm blows itself out into broken cloud or a clear
-            // evening; it never turns to rain, or it would not be dry.
-            Kind::Storm => &[(Kind::Clouds, 1.0), (Kind::Sun, 0.6), (Kind::Heat, 0.15)],
-            // A thunderstorm rains itself out, or breaks to cloud.
-            Kind::Thunder => &[(Kind::Rain, 1.0), (Kind::Clouds, 0.8)],
-        }
+        self.row().after
     }
 
-    /// How often this kind turns up in a world that names no climate of its
-    /// own. A world sets its own with `"weather"` in `world.json`.
     fn common(self) -> f32 {
-        match self {
-            Kind::Sun => 1.0,
-            Kind::Heat => 0.3,
-            Kind::Clouds => 0.8,
-            Kind::Rain => 0.5,
-            Kind::Snow => 0.15,
-            Kind::Fog => 0.25,
-            // Only where a world names it.
-            Kind::Storm => 0.0,
-            Kind::Thunder => 0.0,
-        }
+        self.row().common
     }
 }
 
@@ -298,27 +346,23 @@ impl Default for Sky {
     }
 }
 
-fn mix(a: f32, b: f32, t: f32) -> f32 {
-    a + (b - a) * t
-}
-
 impl Sky {
     /// Two kinds of day, `t` of the way from the first to the second.
     pub fn blend(a: Sky, b: Sky, t: f32) -> Sky {
         let t = t.clamp(0.0, 1.0);
         Sky {
-            cover: mix(a.cover, b.cover, t),
-            overcast: mix(a.overcast, b.overcast, t),
-            haze: mix(a.haze, b.haze, t),
-            mist: mix(a.mist, b.mist, t),
-            rain: mix(a.rain, b.rain, t),
-            snow: mix(a.snow, b.snow, t),
-            heat: mix(a.heat, b.heat, t),
-            wind: mix(a.wind, b.wind, t),
-            warmth: mix(a.warmth, b.warmth, t),
-            saturation: mix(a.saturation, b.saturation, t),
-            brightness: mix(a.brightness, b.brightness, t),
-            lightning: mix(a.lightning, b.lightning, t),
+            cover: lerp(a.cover, b.cover, t),
+            overcast: lerp(a.overcast, b.overcast, t),
+            haze: lerp(a.haze, b.haze, t),
+            mist: lerp(a.mist, b.mist, t),
+            rain: lerp(a.rain, b.rain, t),
+            snow: lerp(a.snow, b.snow, t),
+            heat: lerp(a.heat, b.heat, t),
+            wind: lerp(a.wind, b.wind, t),
+            warmth: lerp(a.warmth, b.warmth, t),
+            saturation: lerp(a.saturation, b.saturation, t),
+            brightness: lerp(a.brightness, b.brightness, t),
+            lightning: lerp(a.lightning, b.lightning, t),
         }
     }
 
@@ -331,7 +375,7 @@ impl Sky {
     /// The share of a species that is out in this weather, 0 to 1 (`Taste`
     /// says what it minds). Fair weather is 1 for everything.
     pub fn abroad(&self, t: Taste) -> f32 {
-        let f = mix(1.0, t.rain, self.rain) * mix(1.0, t.snow, self.snow) * mix(1.0, t.heat, self.heat) * mix(1.0, t.wind, self.gustiness());
+        let f = lerp(1.0, t.rain, self.rain) * lerp(1.0, t.snow, self.snow) * lerp(1.0, t.heat, self.heat) * lerp(1.0, t.wind, self.gustiness());
         f.clamp(0.0, 1.0)
     }
 
@@ -625,6 +669,15 @@ impl Weather {
         self.drifting = false;
     }
 
+    /// Hold the sky `t` of the way from `from` to `kind`, pinned: a race
+    /// moves it itself (a cup's sky by the lap, race/sky.rs).
+    pub fn hold(&mut self, from: Kind, kind: Kind, t: f32) {
+        self.from = from;
+        self.kind = kind;
+        self.blend = t.clamp(0.0, 1.0);
+        self.drifting = false;
+    }
+
     /// Ask for a kind of day without pinning the sky: it arrives over the
     /// usual change, sits for its usual spell and then drifts on as before.
     /// Winter uses it to make sure the snow starts (world/season.rs).
@@ -651,6 +704,16 @@ impl Weather {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Each row sits at its kind's place, so `Kind::row` finds it, and every
+    /// name parses back to its kind.
+    #[test]
+    fn rows_are_in_kind_order() {
+        for (i, r) in ROWS.iter().enumerate() {
+            assert_eq!(r.kind as usize, i, "{} is out of place", r.name);
+            assert_eq!(Kind::parse(r.name), Some(r.kind));
+        }
+    }
 
     /// Fair weather is the game as it was: nothing it hands anything else
     /// moves a value.

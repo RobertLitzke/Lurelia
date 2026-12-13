@@ -1,6 +1,5 @@
 //! Plants: one entry per species, drawn by its growth form (`world::flora::Form`).
 
-#[allow(unused_imports)]
 use super::*;
 
 #[derive(Deserialize, Clone, Debug, schemars::JsonSchema)]
@@ -19,8 +18,9 @@ pub struct PlantDef {
     /// fraction of them grow as this plant instead.
     #[serde(default)]
     pub rarity: f32,
-    /// Growth form verb: broad, birch, conifer, columnar, spiral, shrub, snag,
-    /// umbrella, weeping, sapling.
+    /// Growth form (`flora::Form`, which lists all of them): trees such as
+    /// broad, birch, conifer and weeping; herbs, vines, canes and cacti;
+    /// mangrove; kelp, corals, sea fans and sponges.
     pub form: crate::world::flora::Form,
     pub height: [f32; 2],
     #[serde(default = "default_trunk")]
@@ -30,12 +30,6 @@ pub struct PlantDef {
     pub bark: String,
     #[serde(default)]
     pub leaf: Option<String>,
-    /// A second leaf material some individuals take (cherry trees not yet in
-    /// blossom). Not for autumn colour: that is `autumn`, so a forest turns
-    /// together instead of mixing seasons tree by tree. The older way of
-    /// saying what `morphs` says: it compiles into two coats.
-    #[serde(default)]
-    pub leaf_alt: Option<(String, f32)>,
     /// The coats this plant comes in (see `MorphDef`): the purple, lilac and
     /// white wisteria. Never inherited through `like`, since a morph's colours
     /// are absolute and a child is a different plant.
@@ -56,7 +50,7 @@ pub struct PlantDef {
     #[serde(default)]
     pub autumn: Option<String>,
     /// Vertical scale of leaf blobs (below 1 flattens crowns).
-    #[serde(default = "default_one")]
+    #[serde(default = "crate::defaults::one")]
     pub squash: f32,
     /// Largest lean of the trunk, radians.
     #[serde(default)]

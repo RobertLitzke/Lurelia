@@ -11,6 +11,7 @@
 //! fall lands is a `Spray` of its own, for the spray it throws up and the
 //! pool it churns.
 
+use crate::world::fields::Water;
 use super::falls::{joins, past_lip, sheet, Fall, HOLD};
 use super::fields::Fields;
 use crate::world::drawn::{RiverQuad, Spray};
@@ -70,7 +71,7 @@ fn surface(f: &Fields) -> (Vec<RiverQuad>, Vec<RiverQuad>) {
     let n = f.n as i32;
     let level = |i: u32| f.inland[&i].level;
     let at_sea = |i: u32| level(i) <= f.sea + 0.02;
-    let chan = |i: u32| f.water[i as usize] == 1;
+    let chan = |i: u32| f.water[i as usize] == Water::Open;
     let mut drawn: HashSet<u32> = f.inland.iter().filter(|(i, w)| past_lip(&f.falls, f.centre(**i as usize), w.level) != Some(true)).map(|(i, _)| *i).collect();
     // The cell across side k of cell i (-x, +x, -z, +z); None past the map.
     let side = |i: u32, k: usize| -> Option<u32> {
@@ -97,7 +98,7 @@ fn surface(f: &Fields) -> (Vec<RiverQuad>, Vec<RiverQuad>) {
         let gone: Vec<u32> = drawn
             .iter()
             .copied()
-            .filter(|&i| (f.water[i as usize] == 0 || !shows(i)) && !at_sea(i) && (0..4).any(|k| !held(&drawn, i, k)))
+            .filter(|&i| (f.water[i as usize] == Water::None || !shows(i)) && !at_sea(i) && (0..4).any(|k| !held(&drawn, i, k)))
             .collect();
         if gone.is_empty() {
             break;
@@ -292,7 +293,7 @@ mod tests {
     fn wet(f: &mut Fields, x: usize, z: usize, level: f32, ground: f32, channel: bool) {
         let i = z * f.n + x;
         f.h[i] = ground;
-        f.water[i] = channel as u8;
+        f.water[i] = if channel { Water::Open } else { Water::None };
         f.inland.insert(i as u32, Wet { level, flow: [0.0; 2], ebb: 0.0 });
     }
 

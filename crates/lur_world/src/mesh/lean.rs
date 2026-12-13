@@ -237,7 +237,7 @@ fn fit(v: &[Mat; PAD3], c: [isize; 3]) -> Option<Fit> {
 /// covers have a line fitted to them instead (`fit`), which works for a lone
 /// stem but not where two touch, as at the root of a clump.
 ///
-/// `model`: an entity model (palette colours, mesh::mesh_model_t): a thread
+/// `model`: an entity model (palette colours, mesh::MeshOpts::model): a thread
 /// covers voxels of exactly its colour, and no lines are fitted, since palette
 /// ids are not world materials and `tubes` means nothing for them.
 ///

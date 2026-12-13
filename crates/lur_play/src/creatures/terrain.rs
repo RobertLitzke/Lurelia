@@ -156,6 +156,13 @@ impl Terrain<'_> {
         self.land.map_or(self.sea, |l| l.here(x, z).sea_at(x, z))
     }
 
+    /// The sea's surface at (x, z) at low water (`Fields::sea_low`): what a
+    /// swimmer measures its depth against, so it never keeps to water the
+    /// ebb leaves dry.
+    pub fn sea_low(&self, x: f32, z: f32) -> f32 {
+        self.land.map_or(self.sea, |l| l.here(x, z).sea_low(x, z))
+    }
+
     /// Where the sea's edge stands on a beach at (x, z), `ahead` seconds
     /// from now: the sea's level with the tide, and the swash of the surf
     /// running up the sand over it (world/surf.rs `swash_at`). The flat sea

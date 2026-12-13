@@ -1,0 +1,7 @@
+{
+  "name": "arena_board_rival",
+  "version": 1,
+  "introduced_by": "arena_records",
+  "notes": "A head-to-head line arriving on the final board.",
+  "sound": {"chime": "snick", "gain": 0.35}
+}

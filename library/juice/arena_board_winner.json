@@ -1,0 +1,7 @@
+{
+  "name": "arena_board_winner",
+  "version": 1,
+  "introduced_by": "arena_records",
+  "notes": "The final board's first step: the winner's name comes up.",
+  "sound": {"chime": "ring", "gain": 0.5}
+}

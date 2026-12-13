@@ -29,10 +29,9 @@
 
 use crate::brain::person;
 use crate::cli::Args;
-use crate::player::{MoveInput, Player};
-use crate::shooter::Shooter;
 use crate::tools::tourney;
 use crate::world::fields::BotDef;
+use crate::world::store::Store;
 use crate::{worldload, Vec3};
 
 /// Every fighter on the bench is this person: the aim is the same on both
@@ -121,6 +120,7 @@ fn bot(name: &str) -> BotDef {
         bold: 0.0,
         steady: 0.0,
         without: Vec::new(),
+        with: Vec::new(),
         tune: Default::default(),
         team: None,
     }
@@ -128,13 +128,13 @@ fn bot(name: &str) -> BotDef {
 
 /// One match: bot 1 carries `west`, bot 2 carries `east`. Returns what each
 /// of them did.
-fn fight(f: &tourney::Field, west: &str, east: &str, seconds: f32, kills: u32, seed: u32) -> (Tally, Tally) {
-    let t = melee(f, &[west, east], seconds, kills, seed);
+fn fight(f: &tourney::Field, store: &mut Store, west: &str, east: &str, seconds: f32, kills: u32, seed: u32) -> (Tally, Tally) {
+    let t = melee(f, store, &[west, east], seconds, kills, seed);
     (t[0], t[1])
 }
 
 /// One match with a bot for each of `guns`, carrying that gun alone.
-fn melee(f: &tourney::Field, guns: &[&str], seconds: f32, kills: u32, seed: u32) -> Vec<Tally> {
+fn melee(f: &tourney::Field, store: &mut Store, guns: &[&str], seconds: f32, kills: u32, seed: u32) -> Vec<Tally> {
     let (west, east) = (guns[0], guns.get(1).copied().unwrap_or(guns[0]));
     let mut rules = f.rules.clone();
     rules.bots = match guns.len() {
@@ -156,50 +156,32 @@ fn melee(f: &tourney::Field, guns: &[&str], seconds: f32, kills: u32, seed: u32)
     });
     // A bench, so the same arguments have to give the same bout
     // (`Shooter::repeatable`).
-    let mut sh = Shooter::repeatable(&f.land.lib, &rules, f.home, &f.store, seed);
+    // The player is parked a long way off and put back there every tick.
+    // A body standing still in the middle of the room is a free kill, and
+    // it would go to whichever gun happened to reach it.
+    let away = f.home.0 + Vec3::new(140.0, 0.0, 140.0);
+    let mut m = tourney::Match::new(f, store, &rules, seed, Some(away));
+    let sh = &mut m.sh;
     sh.handicap(AIM);
     let _ = (west, east);
     for (i, g) in guns.iter().enumerate() {
         sh.arm(i + 1, &f.land.lib, std::slice::from_ref(&g.to_string()), true);
     }
 
-    // The player is parked a long way off and put back there every tick.
-    // A body standing still in the middle of the room is a free kill, and
-    // it would go to whichever gun happened to reach it.
-    let away = f.home.0 + Vec3::new(140.0, 0.0, 140.0);
-    let mut player = Player::new(away, f.home.1);
-    let mut ents = crate::entities::Entities::new(Default::default(), 1);
-    let mut actions = crate::game::Actions::default();
-    let input = MoveInput::default();
-    let mut shot = false;
     let step = crate::game::STEP;
     let steps = (seconds / step) as usize;
     let mut side = vec![Tally::default(); guns.len()];
     let mut played = seconds;
     for n in 0..steps {
-        if kills > 0 && crate::modes::Activity::pauses_world(&sh) {
+        if kills > 0 && crate::modes::Activity::pauses_world(&m.sh) {
             played = n as f32 * step;
             break;
         }
-        player.pos = away;
-        player.prev_pos = away;
-        let mut cx = crate::modes::ActivityCtx {
-            player: &mut player,
-            store: &f.store,
-            ents: &mut ents,
-            models: &[],
-            sea: 0.0,
-            land: Some(&f.land),
-            slopes: false,
-            screenshot_request: &mut shot,
-            edits: &mut Vec::new(),
-            guests: &mut [],
-        };
-        crate::modes::Activity::frame(&mut sh, &mut cx, &input, &mut actions, step);
-        crate::modes::Activity::step(&mut sh, cx, &input);
+        m.step();
+        let sh = &m.sh;
         for (k, t) in side.iter_mut().enumerate() {
             let Some(b) = sh.bots.get(k) else { continue };
-            let (_, r, _, _) = b.brain.aiming_at();
+            let r = b.brain.reported().range;
             if r.is_finite() && r < 400.0 {
                 t.range_sum += r;
                 t.range_n += 1.0;
@@ -209,6 +191,7 @@ fn melee(f: &tourney::Field, guns: &[&str], seconds: f32, kills: u32, seed: u32)
             }
         }
     }
+    let sh = &m.sh;
     let scores = sh.scores();
     for (k, t) in side.iter_mut().enumerate() {
         if let Some((_, s)) = scores.get(k + 1) {
@@ -219,10 +202,10 @@ fn melee(f: &tourney::Field, guns: &[&str], seconds: f32, kills: u32, seed: u32)
             t.dealt = s.dealt;
         }
         if let Some(b) = sh.bots.get(k) {
-            let (l, r) = b.brain.triggers();
-            t.left = l as f32;
-            t.right = r as f32;
-            t.banks = b.brain.banks() as f32;
+            let r = b.brain.reported();
+            t.left = r.left as f32;
+            t.right = r.right as f32;
+            t.banks = r.banks as f32;
         }
         t.secs = played;
     }
@@ -237,6 +220,8 @@ pub fn run(args: &Args) {
             std::process::exit(1);
         }
     };
+    // One store serves every bout; each puts back what it changed.
+    let mut store = std::mem::take(&mut field.store);
     if person::level(SKILL).is_none() {
         eprintln!("duel: no difficulty called {SKILL}");
         std::process::exit(1);
@@ -281,7 +266,7 @@ pub fn run(args: &Args) {
         for r in 0..rounds {
             let seed = field.seed ^ (r as u32 + 1).wrapping_mul(0x9e3779b9);
             let k = args.duel_bots.unwrap_or(2).max(2) as usize;
-            for s in melee(&field, &vec![g.as_str(); k], seconds, kills, seed) {
+            for s in melee(&field, &mut store, &vec![g.as_str(); k], seconds, kills, seed) {
                 t.add(&s);
             }
         }
@@ -347,10 +332,10 @@ summary: kills/m mean {mean:.2}, spread {:.0}%, slowest/fastest {:.2}; accuracy 
             let (mut mine, mut theirs) = (0.0f32, 0.0f32);
             for r in 0..rounds {
                 let seed = field.seed ^ ((i * 31 + j) as u32 + r + 1).wrapping_mul(0x85ebca6b);
-                let (w, e) = fight(&field, &guns[i], &guns[j], seconds, kills, seed);
+                let (w, e) = fight(&field, &mut store, &guns[i], &guns[j], seconds, kills, seed);
                 mine += w.kills;
                 theirs += e.kills;
-                let (w, e) = fight(&field, &guns[j], &guns[i], seconds, kills, seed ^ 0x5bd1_e995);
+                let (w, e) = fight(&field, &mut store, &guns[j], &guns[i], seconds, kills, seed ^ 0x5bd1_e995);
                 mine += e.kills;
                 theirs += w.kills;
             }

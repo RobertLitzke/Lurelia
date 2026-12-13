@@ -1,0 +1,16 @@
+{
+  "name": "fix_lily",
+  "version": 1,
+  "introduced_by": "fixture",
+  "notes": "Test fixture: a floating plant marker, for tests that need a material drawn as pads on the water.",
+  "smooth": false,
+  "floating": true,
+  "texture": {
+    "pattern": "blotch",
+    "base": [70, 110, 54],
+    "alt": [86, 126, 64],
+    "scale": 4,
+    "contrast": 0.8,
+    "calm": {"base": [70, 110, 54], "alt": [86, 126, 64]}
+  }
+}

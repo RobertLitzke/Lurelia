@@ -1,0 +1,10 @@
+{
+  "name": "race_bounty_on",
+  "version": 1,
+  "introduced_by": "race_mutators",
+  "notes": "BOUNTY ON THE LEADER: the bounty has gone to a kart, said in its colour, gold where it is the player.",
+  "color": [255, 200, 40],
+  "say": {"size": 2.6, "hold_s": 1.6, "priority": 4, "expire_s": 1.5, "style": "race_gold"},
+  "tint": {"alpha": 0.18, "secs": 0.5},
+  "sound": {"chime": "ring", "gain": 0.6}
+}

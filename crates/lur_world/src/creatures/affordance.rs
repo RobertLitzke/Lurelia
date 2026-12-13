@@ -4,7 +4,6 @@
 //! Bees (insects.rs) look for `Nectar`; woodpeckers find trunks through
 //! plants.rs without an affordance.
 
-#![allow(dead_code)]
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Affordance {

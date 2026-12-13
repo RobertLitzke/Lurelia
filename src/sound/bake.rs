@@ -143,7 +143,7 @@ pub fn run(args: &Args) {
             }
         }
         heard = ear.hear(&game, step);
-        engine.set(Cue { heard, facing, levels, duck: 1.0 });
+        engine.set(Cue { heard, facing, levels, duck: 1.0, mirror: false });
         engine.fill(chunk, 2);
     }
     let (eye, _) = game.listener();

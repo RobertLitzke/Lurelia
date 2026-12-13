@@ -294,7 +294,7 @@
       "centre": [20, 1.2, 3.8],
       "radius": 3.5,
       "thick": 2.4,
-      "axis": "y",
+      "axis": "z",
       "yaw": 25,
       "mat": "rock",
       "part": "talus"
@@ -304,7 +304,7 @@
       "centre": [31, 1.2, 20.5],
       "radius": 3,
       "thick": 2.4,
-      "axis": "y",
+      "axis": "z",
       "yaw": 70,
       "mat": "pale",
       "part": "talus"
@@ -314,7 +314,7 @@
       "centre": [62, 1.2, 4.5],
       "radius": 3.5,
       "thick": 2.4,
-      "axis": "y",
+      "axis": "z",
       "yaw": 10,
       "mat": "rock",
       "part": "talus"
@@ -324,7 +324,7 @@
       "centre": [75, 1.2, 19],
       "radius": 3,
       "thick": 2.4,
-      "axis": "y",
+      "axis": "z",
       "yaw": 50,
       "mat": "bench",
       "part": "talus"

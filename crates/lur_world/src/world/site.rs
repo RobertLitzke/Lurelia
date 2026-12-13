@@ -39,6 +39,7 @@
 //! rows across the build's threads. `--site-report` prints each field's
 //! spread by biome.
 
+use crate::world::fields::Water;
 use crate::world::material::Mat;
 use super::fields::{build_threads, World, CELL};
 use super::survey::{self, CELL_M};
@@ -200,17 +201,17 @@ impl Site {
                     g.moist += f.moist[i];
                     g.coast += f.coast_dist[i];
                     g.hollow += hollow1[i].max(0.0);
-                    let open = f.water[i] == 1 || f.h[i] < f.sea;
+                    let open = f.water[i] == Water::Open || f.h[i] < f.sea;
                     g.water += open as u8 as f32;
                     if open {
                         let level = if f.h[i] < f.sea { f.sea } else { f.inland.get(&(i as u32)).map_or(f.h[i], |w| w.level) };
                         g.level = g.level.max(level);
                     }
-                    g.path += (f.water[i] == 3) as u8 as f32;
+                    g.path += (f.water[i] == Water::Path) as u8 as f32;
                     rocky += (f.slope[i] > 1.35 || (f.cliff[i] > 0.35 && f.slope[i] > 0.8)) as usize;
                     let top = if f.surface[i] != 0 { f.surface[i] } else { w.biome_mats.get(f.biome[i] as usize).map_or(0, |b| b.surface) };
-                    g.bare += (stone[top as usize] && f.water[i] == 0) as u8 as f32;
-                    g.volcanic += (volcanic[top as usize] && f.water[i] == 0) as u8 as f32;
+                    g.bare += (stone[top as usize] && f.water[i] == Water::None) as u8 as f32;
+                    g.volcanic += (volcanic[top as usize] && f.water[i] == Water::None) as u8 as f32;
                     youngest = youngest.max(f.burn_year[i]);
                     let loose: f32 = f.layers.get(i).map_or(0.0, |ls| ls.iter().filter(|l| l.mat != 0).map(|l| l.thick()).sum());
                     g.loose += loose;
@@ -482,8 +483,7 @@ impl Site {
 /// Whether ground cover follows the site (`Site::lush`); `VG_LUSH=0` turns
 /// it off, for comparing with the ground as it was.
 pub fn lush_on() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("VG_LUSH").map_or(true, |v| v.trim() != "0"))
+    lur_base::knob::VG_LUSH.get().map_or(true, |v| v.trim() != "0")
 }
 
 /// The `wet` of ordinary ground, where `lush` neither leans wet nor dry.
@@ -603,10 +603,10 @@ pub fn plant_report(w: &World) -> Vec<String> {
 
 /// `--site-report`: build the world, print its site fields by biome.
 pub fn command(name: &str) -> i32 {
-    let dir = crate::worldload::world_dir(name);
-    let (edges, _) = crate::worldload::edges_for(name);
-    let (lib, _) = crate::worldload::library_for(name);
-    let w = match super::chronicle::build_world_with(&dir, lib, &edges) {
+    let files = crate::worldload::WorldFiles::read(name);
+    let (edges, _) = crate::worldload::edges_for(&files);
+    let (lib, _) = crate::worldload::library_for(&files);
+    let w = match super::chronicle::build_world_with(&files, lib, &edges) {
         Ok(w) => w,
         Err(e) => {
             eprintln!("world {name}: {e}");
@@ -1043,12 +1043,8 @@ fn height_at(h: &[f32], n: usize, x: f32, z: f32) -> Option<f32> {
     if x < 0.0 || z < 0.0 || x > (n - 1) as f32 || z > (n - 1) as f32 {
         return None;
     }
-    let (x0, z0) = (x as usize, z as usize);
-    let (x1, z1) = ((x0 + 1).min(n - 1), (z0 + 1).min(n - 1));
-    let (tx, tz) = (x - x0 as f32, z - z0 as f32);
-    let a = h[z0 * n + x0] * (1.0 - tx) + h[z0 * n + x1] * tx;
-    let b = h[z1 * n + x0] * (1.0 - tx) + h[z1 * n + x1] * tx;
-    Some(a * (1.0 - tz) + b * tz)
+    // The point is on the grid here, so `bilinear` has nothing to hold in.
+    Some(crate::util::bilinear(h, n, x, z))
 }
 
 /// The steepest rise (tan of the angle) seen from cell (x, z) along `dir`

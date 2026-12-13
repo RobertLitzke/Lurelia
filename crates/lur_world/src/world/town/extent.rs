@@ -55,22 +55,10 @@ impl Extent {
     }
 }
 
-/// Is p inside the polygon (even-odd)?
+/// Is p inside the polygon (even-odd)? Fewer than three points enclose
+/// nothing, which `in_ring` alone would not promise for two.
 pub fn in_poly(poly: &[Vec2], p: Vec2) -> bool {
-    let n = poly.len();
-    if n < 3 {
-        return false;
-    }
-    let mut odd = false;
-    let mut j = n - 1;
-    for i in 0..n {
-        let (a, b) = (poly[i], poly[j]);
-        if (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x {
-            odd = !odd;
-        }
-        j = i;
-    }
-    odd
+    poly.len() >= 3 && crate::world::chronicle::geom::in_ring(poly, p)
 }
 
 /// Two-pass chamfer distance from the cells `seed` marks, metres, on a grid

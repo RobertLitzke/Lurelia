@@ -5,9 +5,10 @@
 //! It replaced the speckled set on 2026-11-08. Gravel recipes are drawn at full
 //! resolution. The saturated style keeps its own flat set (textures.rs).
 
+use super::recipes::{mix, seed_of};
 use crate::library::Recipe;
 use crate::world::material::layer;
-use crate::world::noise::{hash2, unit};
+use crate::world::noise::{hash2, smoothstep, unit};
 
 const SF: f32 = 32.0;
 type Rgb = [f32; 3];
@@ -50,19 +51,11 @@ fn voronoi(x: f32, y: f32, n: i32, seed: u32) -> (f32, f32, f32, [f32; 2]) {
     (d1, d2, id, off)
 }
 
-fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
-    let t = t.clamp(0.0, 1.0);
-    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
-}
 fn mul(a: Rgb, b: Rgb) -> Rgb {
     [a[0] * b[0], a[1] * b[1], a[2] * b[2]]
 }
 fn scale(a: Rgb, s: f32) -> Rgb {
     [a[0] * s, a[1] * s, a[2] * s]
-}
-fn smooth(e0: f32, e1: f32, x: f32) -> f32 {
-    let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
 }
 
 fn colours(r: &Recipe) -> (Rgb, Rgb) {
@@ -88,14 +81,14 @@ pub fn tile(l: u32, recipe: Option<&Recipe>, classic: &dyn Fn(u32, usize, usize)
     };
     // Gravel is drawn at full resolution and barely softened: blurred stones
     // read as mush.
-    let gravel_rec = recipe.filter(|r| r.pattern == "gravel");
+    let gravel_rec = recipe.filter(|r| r.pattern == crate::library::TexPattern::Gravel);
     let mut t: Vec<Rgb> = (0..N * N)
         .map(|i| {
             let (x, y) = (i % N, i / N);
             if let Some(r) = gravel_rec {
                 let (b, a) = colours(r);
                 let cells = (r.scale.round() as i32).clamp(1, 16);
-                return gravel(b, mix(b, a, r.contrast.min(1.0)), cells, recipe_seed(r), (x as f32 + 0.5) * 0.5, (y as f32 + 0.5) * 0.5);
+                return gravel(b, mix(b, a, r.contrast.min(1.0)), cells, seed_of(r), (x as f32 + 0.5) * 0.5, (y as f32 + 0.5) * 0.5);
             }
             bil(x, y)
         })
@@ -180,14 +173,6 @@ fn repaint(c: Rgb) -> Rgb {
     [(r1 + m) * 255.0, (g1 + m) * 255.0, (b1 + m) * 255.0]
 }
 
-fn recipe_seed(r: &Recipe) -> u32 {
-    let mut s = 0x811c_9dc5u32;
-    for b in r.pattern.bytes().chain(r.base.iter().flat_map(|v| (*v as u32).to_le_bytes())) {
-        s = (s ^ b as u32).wrapping_mul(0x0100_0193);
-    }
-    s
-}
-
 /// Packed gravel: rounded stones of two sizes, each its own tone between `base`
 /// and `alt`, lit from the upper left with a darker rim, dark gaps between.
 /// `cells` larger stones across the metre tile; (xf, yf) in 32-texel units, so
@@ -206,7 +191,7 @@ pub fn gravel(base: Rgb, alt: Rgb, cells: i32, seed: u32, xf: f32, yf: f32) -> R
         let tone = mix(base, alt, id * 0.55);
         let tone = mul(tone, if h((id * 991.0) as i32, 5, s) > 0.6 { [1.05, 1.0, 0.95] } else { [0.97, 0.99, 1.03] });
         let lit = 1.0 - ((off[0] + off[1]) / r) * 0.1;
-        let rim = 1.0 - smooth(0.55, 1.0, d1 / r) * 0.14;
+        let rim = 1.0 - smoothstep(0.55, 1.0, d1 / r) * 0.14;
         Some(scale(tone, lit * rim))
     };
     stone(cells.max(2), seed, 1.25).or_else(|| stone(cells.max(2) * 2, seed + 7, 1.4)).unwrap_or(gap)

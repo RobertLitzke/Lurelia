@@ -11,12 +11,13 @@
 //! ground past that is eased back to the world's over `MARGIN`, and any
 //! structure the world stood in the corridor is taken out again.
 
+use crate::world::fields::Water;
 use crate::world::material::Mat;
 use super::events::circuit::{build_walls, lay_decks, lay_gate, light_road, nearest_of, pieces, tight_crossings, with_seams, Circuits, Columns, Gate, CROSS_CLEAR};
 use super::geom::{at_closed, claims, cumulative, each_near, Nearest, WALL_THICK};
 use super::EventCtx;
 use crate::util::FxHashMap as HashMap;
-use crate::world::fields::{Circuit, ItemRow, Pad, Placed, Poi};
+use crate::world::fields::{Circuit, ItemRow, Pad, Placed, Poi, ZoneKind};
 use crate::world::noise::smoothstep;
 use glam::Vec2;
 use serde::Deserialize;
@@ -47,10 +48,10 @@ pub struct TrackFile {
     pub lights: f32,
     /// `[from, to, material]` stretches of road of another material.
     #[serde(default)]
-    pub surfaces: Vec<(f32, f32, String)>,
+    pub surfaces: Vec<(f32, f32, crate::library::MatName)>,
     /// `[from, to, material]` stretches of run-off of a material.
     #[serde(default)]
-    pub verges: Vec<(f32, f32, String)>,
+    pub verges: Vec<(f32, f32, crate::library::MatName)>,
     #[serde(default)]
     pub items: Vec<ItemRow>,
     #[serde(default)]
@@ -76,18 +77,18 @@ pub struct TrackFile {
 
 #[derive(Deserialize, Debug)]
 pub struct Mats {
-    pub road: String,
-    pub kerb: String,
-    pub wall: String,
-    pub deck: String,
+    pub road: crate::library::MatName,
+    pub kerb: crate::library::MatName,
+    pub wall: crate::library::MatName,
+    pub deck: crate::library::MatName,
     #[serde(default)]
-    pub verge: Option<String>,
+    pub verge: Option<crate::library::MatName>,
     /// What the boost pads are painted in.
     #[serde(default = "boost_pad")]
     pub pad: String,
     /// The ribbons' road, where it isn't the road's.
     #[serde(default)]
-    pub ribbon: Option<String>,
+    pub ribbon: Option<crate::library::MatName>,
 }
 
 /// What the pads are painted in and a tunnel is lit by where the track file
@@ -108,9 +109,9 @@ fn boost_pad() -> String {
 
 #[derive(Deserialize, Debug)]
 pub struct TrackGate {
-    pub light: String,
-    pub dark: String,
-    pub post: String,
+    pub light: crate::library::MatName,
+    pub dark: crate::library::MatName,
+    pub post: crate::library::MatName,
     #[serde(default = "eight")]
     pub grid: u32,
 }
@@ -326,7 +327,7 @@ fn in_run(s: f32, from: f32, to: f32) -> bool {
 /// Stamp the track into the world, after the chronicle. `world_placed` is
 /// how many structures the world's own events placed: those standing in the
 /// corridor are taken out. Returns the line for the build log.
-pub fn stamp(cx: &mut EventCtx, t: &TrackFile, world_placed: usize) -> String {
+pub fn stamp(cx: &mut EventCtx, t: &TrackFile, world_placed: usize) -> Result<String, String> {
     let n = t.line.len();
     // The centreline, as `build_world_with` read it for the events.
     let TrackLine { points: line, along, length } = cx.track.clone().unwrap_or_else(|| TrackLine::of(t));
@@ -342,22 +343,22 @@ pub fn stamp(cx: &mut EventCtx, t: &TrackFile, world_placed: usize) -> String {
     // not laid: nobody drives it.
     let flown: Vec<bool> = t.line.iter().map(|r| r[7] as u32 & 8 != 0).collect();
 
-    let road_m = cx.mat(&t.mats.road);
-    let kerb = cx.mat(&t.mats.kerb);
-    let wall_m = cx.mat(&t.mats.wall);
+    let road_m = cx.mat(&t.mats.road)?;
+    let kerb = cx.mat(&t.mats.kerb)?;
+    let wall_m = cx.mat(&t.mats.wall)?;
     let mut road = vec![road_m; n];
     for (from, to, m) in &t.surfaces {
-        let id = cx.mat(m);
+        let id = cx.mat(m)?;
         for k in 0..n {
             if in_run(along[k], *from, *to) {
                 road[k] = id;
             }
         }
     }
-    let base_verge = t.mats.verge.as_ref().map(|m| cx.mat(m));
+    let base_verge = t.mats.verge.as_ref().map(|m| cx.mat(m)).transpose()?;
     let mut verge = vec![base_verge; n];
     for (from, to, m) in &t.verges {
-        let id = cx.mat(m);
+        let id = cx.mat(m)?;
         for k in 0..n {
             if in_run(along[k], *from, *to) {
                 verge[k] = Some(id);
@@ -433,13 +434,13 @@ pub fn stamp(cx: &mut EventCtx, t: &TrackFile, world_placed: usize) -> String {
     // The ribbons after the shapes, so a hollow carved round one (a lava
     // tube a skylight runs along the roof of) doesn't cut it away.
     let ribbon_mat = t.mats.ribbon.clone().unwrap_or_else(|| t.mats.road.clone());
-    let ribbon_m = cx.mat(&ribbon_mat);
+    let ribbon_m = cx.mat(&ribbon_mat)?;
     let ribboned = lay_ribbons(cx, &t.ribbons, [&ribbon_mat, &t.mats.kerb, &t.mats.deck], ribbon_m, kerb, road_m, &mut corridor);
 
     let gate = match &t.gate {
         Some(g) => {
             let g = Gate { on: true, light: g.light.clone(), dark: g.dark.clone(), post: g.post.clone(), grid: g.grid, ..Gate::default() };
-            lay_gate(cx, &line, &y, half[0] * 2.0, road[0], &g)
+            lay_gate(cx, &line, &y, half[0] * 2.0, road[0], &g)?
         }
         None => String::new(),
     };
@@ -476,7 +477,7 @@ pub fn stamp(cx: &mut EventCtx, t: &TrackFile, world_placed: usize) -> String {
     for (l, &f) in lip.iter_mut().zip(&flown) {
         *l |= f;
     }
-    for z in t.zones.iter().filter(|z| z.kind == "flood" || z.kind == "landing") {
+    for z in t.zones.iter().filter(|z| matches!(z.kind, ZoneKind::Flood | ZoneKind::Landing)) {
         for (k, l) in lip.iter_mut().enumerate() {
             *l |= z.on(along[k]);
         }
@@ -532,7 +533,7 @@ pub fn stamp(cx: &mut EventCtx, t: &TrackFile, world_placed: usize) -> String {
         ribbons: t.ribbons.clone(),
     });
     let (lo, hi) = y.iter().fold((f32::MAX, f32::MIN), |(a, b), &h| (a.min(h), b.max(h)));
-    format!(
+    Ok(format!(
         "track {}: {length:.0} m round, {:.0} m from its lowest to highest, steepest grade {:.0}%{gate}{}{}{}{}{}{}",
         t.name,
         hi - lo,
@@ -543,7 +544,7 @@ pub fn stamp(cx: &mut EventCtx, t: &TrackFile, world_placed: usize) -> String {
         if ribboned > 0 { format!(", {ribboned} m off the ground on ribbons") } else { String::new() },
         if t.pads.is_empty() { String::new() } else { format!(", {} pads", t.pads.len()) },
         if dropped.is_empty() { String::new() } else { format!(", {} structures taken out of the corridor", dropped.len()) },
-    )
+    ))
 }
 
 struct Road<'a> {
@@ -630,7 +631,7 @@ fn lay_ribbons(cx: &mut EventCtx, ribbons: &[crate::world::fields::Ribbon], mats
                         cx.f.h[i] = s.y;
                         cx.f.surface[i] = if edge { kerb_m } else { road_m };
                         cx.f.occupied[i] = true;
-                        cx.f.water[i] = 3;
+                        cx.f.water[i] = Water::Path;
                         cx.f.cliff[i] = 0.0;
                         cx.f.cause[i] = cause;
                         corridor.push((i, s.y));
@@ -718,7 +719,7 @@ fn grade_road(cx: &mut EventCtx, r: &Road) -> Vec<(usize, f32)> {
             f.h[i] = target;
             f.surface[i] = if d < half { r.road[k] } else { r.kerb };
             f.occupied[i] = true;
-            f.water[i] = 3;
+            f.water[i] = Water::Path;
             f.cliff[i] = 0.0;
             f.cause[i] = cause;
             // A river the world ran across the road goes under it.
@@ -733,8 +734,8 @@ fn grade_road(cx: &mut EventCtx, r: &Road) -> Vec<(usize, f32)> {
             f.occupied[i] = true;
             f.cliff[i] = 0.0;
             f.cause[i] = cause;
-            if f.water[i] == 1 {
-                f.water[i] = 0;
+            if f.water[i] == Water::Open {
+                f.water[i] = Water::None;
                 f.inland.remove(&(i as u32));
             }
             corridor.push((i, r.y[k]));
@@ -1044,18 +1045,6 @@ fn first_free(kind: &[u8]) -> usize {
 fn town_buildings_on(cx: &mut EventCtx, corridor: &[(usize, f32)]) -> Vec<(f32, f32)> {
     let n = cx.f.n;
     let cells: HashMap<usize, f32> = corridor.iter().copied().collect();
-    let inside = |ring: &[Vec2], p: Vec2| {
-        let mut c = false;
-        let mut j = ring.len().wrapping_sub(1);
-        for i in 0..ring.len() {
-            let (a, b) = (ring[i], ring[j]);
-            if (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x {
-                c = !c;
-            }
-            j = i;
-        }
-        c
-    };
     let mut out = Vec::new();
     for b in &cx.state.get::<crate::world::city::City>().buildings {
         let Some(ring) = b.rings.first() else { continue };
@@ -1063,7 +1052,7 @@ fn town_buildings_on(cx: &mut EventCtx, corridor: &[(usize, f32)]) -> Vec<(f32, 
         let (x1, z1) = ((b.hi.x.ceil().max(0.0) as usize).min(n), (b.hi.y.ceil().max(0.0) as usize).min(n));
         'b: for z in z0..z1 {
             for x in x0..x1 {
-                if cells.get(&(z * n + x)).is_some_and(|&y| b.base < y + HEADROOM) && inside(ring, Vec2::new(x as f32 + 0.5, z as f32 + 0.5)) {
+                if cells.get(&(z * n + x)).is_some_and(|&y| b.base < y + HEADROOM) && super::geom::in_ring(ring,Vec2::new(x as f32 + 0.5, z as f32 + 0.5)) {
                     out.push((x as f32 + 0.5, z as f32 + 0.5));
                     break 'b;
                 }
@@ -1223,6 +1212,67 @@ mod tests {
 
     const PEREGRINE: u64 = 0x984d_1bfc_929c_032f;
 
+    /// Every zone kind a track file on disk names is one the engine knows,
+    /// so no shipped track fails to load over its zones.
+    #[test]
+    fn every_zone_kind_on_disk_parses() {
+        let worlds = crate::library::data_root().join("worlds");
+        let mut seen: Vec<String> = Vec::new();
+        for world in std::fs::read_dir(&worlds).expect("the worlds directory").flatten() {
+            let Ok(files) = std::fs::read_dir(world.path()) else { continue };
+            for file in files.flatten() {
+                let name = file.file_name().to_string_lossy().into_owned();
+                if !name.starts_with("track") || !name.ends_with(".json") {
+                    continue;
+                }
+                let text = std::fs::read_to_string(file.path()).unwrap();
+                let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", file.path().display()));
+                for z in v.get("zones").and_then(|z| z.as_array()).into_iter().flatten() {
+                    let kind = z.get("kind").and_then(|k| k.as_str()).unwrap_or_else(|| panic!("{}: a zone with no kind", file.path().display()));
+                    assert!(ZoneKind::parse(kind).is_some(), "{}: unknown zone kind \"{kind}\"", file.path().display());
+                    if !seen.iter().any(|s| s == kind) {
+                        seen.push(kind.to_string());
+                    }
+                }
+            }
+        }
+        // The walk found the tracks: these three are on Thornpan and Kitehold.
+        for kind in ["flood", "herd", "glide"] {
+            assert!(seen.iter().any(|s| s == kind), "no track on disk has a {kind} zone; found {seen:?}");
+        }
+        // Each kind goes back to the file as the string it came from.
+        for kind in ZoneKind::ALL {
+            assert_eq!(ZoneKind::parse(kind.name()), Some(kind));
+            assert_eq!(serde_json::to_string(&kind).unwrap(), format!("\"{}\"", kind.name()));
+        }
+    }
+
+    /// A track file with a misspelt zone kind fails to load, and the error
+    /// names the kind and the file.
+    #[test]
+    fn an_unknown_zone_kind_is_rejected() {
+        let dir = std::env::temp_dir().join(format!("lurelia_zone_kind_test_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let line: Vec<[f32; 8]> = (0..8).map(|k| [k as f32, 0.0, 0.0, 0.0, 8.0, 0.0, 0.0, 0.0]).collect();
+        let file = |kind: &str| {
+            serde_json::json!({
+                "name": "test",
+                "line": line,
+                "mats": {"road": "asphalt", "kerb": "asphalt", "wall": "asphalt", "deck": "asphalt"},
+                "zones": [{"from": 0.0, "to": 4.0, "kind": kind}],
+            })
+            .to_string()
+        };
+        std::fs::write(dir.join("track_bad.json"), file("flod")).unwrap();
+        std::fs::write(dir.join("track_good.json"), file("flood")).unwrap();
+        let bad = load(&dir, "track_bad.json");
+        let good = load(&dir, "track_good.json");
+        std::fs::remove_dir_all(&dir).ok();
+        let e = bad.expect_err("a zone of kind flod loaded");
+        assert!(e.contains("\"flod\"") && e.contains("track_bad.json"), "the error names neither: {e}");
+        assert_eq!(good.expect("a flood zone loads").zones[0].kind, ZoneKind::Flood);
+    }
+
     /// Whatever the world does round the track (rougher land, a structure
     /// stood on the road), the track comes out the same, and what stood on
     /// the road is taken out.
@@ -1243,9 +1293,9 @@ mod tests {
         events.push(serde_json::json!({"year": 20, "event": "place", "structure": "race_deck", "at": {"along": 300}, "cause": "something on the road"}));
         std::fs::write(dir.join("chronicle.json"), serde_json::to_string(&chron).unwrap()).unwrap();
 
-        let (lib, _) = crate::worldload::library_for("peregrine");
+        let (lib, _) = crate::worldload::library_for(&crate::worldload::WorldFiles::read("peregrine"));
         let plain = crate::world::chronicle::build_world(&src, lib).expect("peregrine builds");
-        let (lib, _) = crate::worldload::library_for("peregrine");
+        let (lib, _) = crate::worldload::library_for(&crate::worldload::WorldFiles::read("peregrine"));
         let rough = crate::world::chronicle::build_world(&dir, lib).expect("the rough copy builds");
         let _ = std::fs::remove_dir_all(&dir);
         let t = load(&src, "track.json").unwrap();

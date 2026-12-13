@@ -113,7 +113,7 @@ impl Default for Fx {
             lib_tag: 0,
             hooks: Default::default(),
             ambient: Default::default(),
-            on: std::env::var("VOXEL_FX").map(|v| v != "0").unwrap_or(true),
+            on: !lur_base::knob::VOXEL_FX.off(),
         }
     }
 }
@@ -144,7 +144,7 @@ impl Fx {
             return;
         }
         self.lib_tag = tag;
-        self.defs = lib.fx.clone();
+        self.defs = lib.fx.to_vec();
         self.owed = vec![0.0; self.defs.len()];
         self.items.clear();
         self.ambient = ambient::State::of(lib);

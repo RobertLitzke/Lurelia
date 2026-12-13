@@ -110,7 +110,9 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, flora: &Flora, t: 
 }
 
 /// Step every insect.
-pub fn update(world: &mut hecs::World, species: &[Species], flora: &Flora, dt: f32, threat: &super::startle::Threat, t: &Terrain) {
+pub fn update(cx: &mut super::movers::StepCtx) {
+    let (species, flora, dt, threat, t) = (cx.species, cx.flora, cx.dt, cx.threat, cx.terrain);
+    let world = &mut *cx.world;
     let player = threat.pos;
     for (b, look, me, show) in world.query_mut::<(&mut Buzzer, &mut Look, &Creature, Option<&super::display::Show>)>() {
         look.begin_step();
@@ -129,8 +131,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], flora: &Flora, dt: f
         }
         let sp = &species[me.species];
         b.wob += dt * if b.water { 2.0 } else { 7.0 };
-        let nerve = super::startle::Nerve::of(sp, None, super::age::Stage::Adult);
-        let near = (look.pos - player).length() < super::startle::reach(&nerve, threat, look.pos, 1.0);
+        let near = (look.pos - player).length() < super::startle::sense(sp, None, None, threat, look.pos, 1.0);
         match b.state {
             State::Hover { at, timer } => {
                 let timer = timer - dt;

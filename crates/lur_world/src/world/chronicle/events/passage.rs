@@ -17,13 +17,13 @@ pub struct Passage {
     height: f32,
     radius: f32,
     #[serde(default)]
-    lining: Option<String>,
+    lining: Option<crate::library::MatName>,
     #[serde(default)]
     shafts: u32,
     /// Material for the rock all round the passage, floor and walls (a dark
     /// wet stone); the lining still covers the top of the roof.
     #[serde(default)]
-    wall: Option<String>,
+    wall: Option<crate::library::MatName>,
     /// How much the path wanders, metres (0: straight between the points).
     #[serde(default)]
     wander: f32,
@@ -32,11 +32,11 @@ pub struct Passage {
 }
 
 impl Process for Passage {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let (seed, cause) = (cx.seed, cx.cause);
-        let pts: Vec<Vec2> = self.path.iter().map(|p| cx.pos(p)).collect();
-        let lining = self.lining.as_ref().map_or(0, |m| cx.mat(m));
-        let wall = self.wall.as_ref().map_or(0, |m| cx.mat(m));
+        let pts: Vec<Vec2> = cx.points(&self.path)?;
+        let lining = self.lining.as_ref().map(|m| cx.mat(m)).transpose()?.unwrap_or(0);
+        let wall = self.wall.as_ref().map(|m| cx.mat(m)).transpose()?.unwrap_or(0);
         let line = if self.wander > 0.0 { densify(&pts, self.wander, seed) } else { pts.clone() };
         let y = cx.f.sea + self.height;
         let n = line.len();
@@ -87,6 +87,6 @@ impl Process for Passage {
         if let Some(name) = &self.poi {
             cx.pois.push(Poi { name: name.clone(), pos: line[n / 2], cause });
         }
-        format!("passage {total:.0} m long at {:.0} m above sea, {inside:.0} m of it in rock, {} shafts", self.height, self.shafts)
+        Ok(format!("passage {total:.0} m long at {:.0} m above sea, {inside:.0} m of it in rock, {} shafts", self.height, self.shafts))
     }
 }

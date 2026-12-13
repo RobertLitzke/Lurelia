@@ -35,9 +35,6 @@ impl Flit {
     pub fn landing(&self) -> bool {
         matches!(self.state, State::Fly { t, .. } if t > 0.75)
     }
-    fn rand(&mut self) -> f32 {
-        self.rng.unit()
-    }
 }
 
 /// `n` birds of species `s` around ground point `at`.
@@ -49,17 +46,19 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, at: Vec3, n: u32, 
             shown: None,
             rng: Rng::new(crate::world::noise::hash32(seed ^ k.wrapping_mul(0x85eb_ca6b)) | 1),
         };
-        f.state = State::Sit { timer: 0.2 + f.rand() * 2.0 };
-        let off = Vec3::new(f.rand() - 0.5, 0.0, f.rand() - 0.5) * 3.0;
+        f.state = State::Sit { timer: 0.2 + f.rng.unit() * 2.0 };
+        let off = Vec3::new(f.rng.unit() - 0.5, 0.0, f.rng.unit() - 0.5) * 3.0;
         let pos = at + off;
-        let yaw = f.rand() * std::f32::consts::TAU;
+        let yaw = f.rng.unit() * std::f32::consts::TAU;
         world.spawn((f, Creature::of(s), Look::new(sp.model, pos, yaw)));
     }
 }
 
 /// Step every flitting bird. Perches are `Terrain::perch` (leaves
 /// included); never on wet ground or below the sea.
-pub fn update(world: &mut hecs::World, species: &[Species], dt: f32, threat: &super::startle::Threat, ter: &Terrain) {
+pub fn update(cx: &mut super::movers::StepCtx) {
+    let (species, dt, threat, ter) = (cx.species, cx.dt, cx.threat, cx.terrain);
+    let world = &mut *cx.world;
     let player = threat.pos;
     for (f, look, me, morph, show) in world.query_mut::<(&mut Flit, &mut Look, &Creature, Option<&crate::variety::Morph>, Option<&super::display::Show>)>() {
         look.begin_step();
@@ -82,7 +81,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], dt: f32, threat: &su
         // Out of a display: sit on where it was put, or if it was left in
         // the air, fly to a perch.
         if let Some(sat) = f.shown.take() {
-            f.state = State::Sit { timer: 0.8 + f.rand() * 2.0 };
+            f.state = State::Sit { timer: 0.8 + f.rng.unit() * 2.0 };
             if !sat {
                 let to = choose(f, look.pos, None, 3.0, 14.0, ter).or_else(|| ground_spot(f, look.pos, ter));
                 if let Some(to) = to {
@@ -94,8 +93,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], dt: f32, threat: &su
         let (pace, _) = crate::variety::pace(morph);
         let hop_speed = sp.beh.walk_speed.max(2.0) * pace;
         let flee_speed = sp.beh.flee_speed.max(hop_speed) * pace;
-        let nerve = super::startle::Nerve::of(sp, morph, super::age::Stage::Adult);
-        let near = Vec3::new(look.pos.x - player.x, 0.0, look.pos.z - player.z).length() < super::startle::reach(&nerve, threat, look.pos, 3.0);
+        let near = Vec3::new(look.pos.x - player.x, 0.0, look.pos.z - player.z).length() < super::startle::sense(sp, morph, None, threat, look.pos, 3.0);
         match f.state.clone() {
             State::Sit { timer } => {
                 let timer = timer - dt;
@@ -105,7 +103,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], dt: f32, threat: &su
                     let (to, speed) = if near {
                         let away = Vec3::new(look.pos.x - player.x, 0.0, look.pos.z - player.z).normalize_or_zero();
                         (choose(f, look.pos, Some(away), 12.0, 24.0, ter), flee_speed)
-                    } else if f.rand() < 0.2 {
+                    } else if f.rng.unit() < 0.2 {
                         (ground_spot(f, look.pos, ter), hop_speed)
                     } else {
                         let back = f.home - look.pos;
@@ -117,13 +115,13 @@ pub fn update(world: &mut hecs::World, species: &[Species], dt: f32, threat: &su
                             let dur = ((to - look.pos).length() / speed).clamp(0.35, 4.0);
                             f.state = State::Fly { from: look.pos, to, t: 0.0, dur };
                         }
-                        _ => f.state = State::Sit { timer: 1.0 + f.rand() * 2.0 },
+                        _ => f.state = State::Sit { timer: 1.0 + f.rng.unit() * 2.0 },
                     }
                 } else {
                     f.state = State::Sit { timer };
                     // A hop round to face somewhere else now and then.
-                    if f.rand() < dt * 0.3 {
-                        look.yaw += (f.rand() - 0.5) * 2.5;
+                    if f.rng.unit() < dt * 0.3 {
+                        look.yaw += (f.rng.unit() - 0.5) * 2.5;
                     }
                 }
             }
@@ -139,7 +137,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], dt: f32, threat: &su
                 if t >= 1.0 {
                     look.pos = to;
                     let on_ground = ter.height(to.x, to.z).is_some_and(|g| to.y - g < 0.3);
-                    let timer = if on_ground { 1.5 + f.rand() * 3.0 } else { 2.5 + f.rand() * 7.0 };
+                    let timer = if on_ground { 1.5 + f.rng.unit() * 3.0 } else { 2.5 + f.rng.unit() * 7.0 };
                     f.state = State::Sit { timer };
                 } else {
                     f.state = State::Fly { from, to, t, dur };
@@ -155,10 +153,10 @@ fn choose(f: &mut Flit, at: Vec3, toward: Option<Vec3>, rmin: f32, rmax: f32, t:
     let mut best: Option<(f32, Vec3)> = None;
     for _ in 0..12 {
         let a = match toward {
-            Some(dir) => dir.x.atan2(dir.z) + (f.rand() - 0.5) * 1.6,
-            None => f.rand() * std::f32::consts::TAU,
+            Some(dir) => dir.x.atan2(dir.z) + (f.rng.unit() - 0.5) * 1.6,
+            None => f.rng.unit() * std::f32::consts::TAU,
         };
-        let r = rmin + f.rand() * (rmax - rmin);
+        let r = rmin + f.rng.unit() * (rmax - rmin);
         let (x, z) = (at.x + a.sin() * r, at.z + a.cos() * r);
         // Under a roof, from under the roof: from the sky it would perch
         // on the land laid over the room (#377).
@@ -179,7 +177,7 @@ fn choose(f: &mut Flit, at: Vec3, toward: Option<Vec3>, rmin: f32, rmax: f32, t:
             continue;
         }
         // Shrubs and small trees (about 3 m) first, tall crowns least.
-        let score = if rise > 0.5 { 4.0 - (rise - 3.0).abs() * 0.4 } else { 0.0 } + f.rand();
+        let score = if rise > 0.5 { 4.0 - (rise - 3.0).abs() * 0.4 } else { 0.0 } + f.rng.unit();
         if best.is_none_or(|b| score > b.0) {
             best = Some((score, Vec3::new(x, y, z)));
         }
@@ -189,8 +187,8 @@ fn choose(f: &mut Flit, at: Vec3, toward: Option<Vec3>, rmin: f32, rmax: f32, t:
 
 /// A spot on the ground a couple of metres away, to peck at.
 fn ground_spot(f: &mut Flit, at: Vec3, t: &Terrain) -> Option<Vec3> {
-    let a = f.rand() * std::f32::consts::TAU;
-    let r = 1.5 + f.rand() * 4.0;
+    let a = f.rng.unit() * std::f32::consts::TAU;
+    let r = 1.5 + f.rng.unit() * 4.0;
     let (x, z) = (at.x + a.sin() * r, at.z + a.cos() * r);
     // From just above the bare ground, so a canopy overhead doesn't count.
     let g = match t.roof(at) {

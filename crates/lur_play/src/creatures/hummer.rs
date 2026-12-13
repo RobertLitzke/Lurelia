@@ -69,9 +69,6 @@ impl Hummer {
             State::Dart { .. } => "darting",
         }
     }
-    fn rand(&mut self) -> f32 {
-        self.rng.unit()
-    }
 }
 
 /// How far from home it goes for flowers, metres.
@@ -89,24 +86,24 @@ fn next_flower(h: &mut Hummer, flora: &Flora, blooming: &[bool], t: &Terrain) ->
     }
     let plants: Vec<_> = flora.near(h.home.x, h.home.z, RANGE, Some(Affordance::Nectar)).filter(|p| open(p.plant)).copied().collect();
     if !plants.is_empty() && h.rng.unit() < 0.8 {
-        let p = plants[(h.rand() * plants.len() as f32) as usize % plants.len()];
+        let p = plants[(h.rng.unit() * plants.len() as f32) as usize % plants.len()];
         return Some(on_plant(h, &p));
     }
     // Meadow flowers: the thickest drift of a dozen looks.
     let mut best: Option<(f32, Vec3)> = None;
     for _ in 0..12 {
-        let a = h.rand() * TAU;
-        let r = h.rand() * RANGE;
+        let a = h.rng.unit() * TAU;
+        let r = h.rng.unit() * RANGE;
         let (x, z) = (h.home.x + a.sin() * r, h.home.z + a.cos() * r);
         let Some((gy, m)) = t.ground(x, z, t.store.top_m()) else { continue };
-        let bloom = crate::mesh::sprites::bloom_at(m, x, z) + h.rand() * 0.02;
+        let bloom = crate::mesh::sprites::bloom_at(m, x, z) + h.rng.unit() * 0.02;
         if bloom > 0.05 && best.is_none_or(|b| bloom > b.0) {
             let g = t.drawn(x, z, gy + 0.5).unwrap_or(gy);
-            best = Some((bloom, Vec3::new(x, g + 0.3 + h.rand() * 0.15, z)));
+            best = Some((bloom, Vec3::new(x, g + 0.3 + h.rng.unit() * 0.15, z)));
         }
     }
     if let Some((_, f)) = best {
-        let face = h.rand() * TAU;
+        let face = h.rng.unit() * TAU;
         // Hover just off it, facing in.
         let off = Vec3::new(face.sin(), 0.0, face.cos()) * 0.12;
         h.last = None;
@@ -120,11 +117,11 @@ fn next_flower(h: &mut Hummer, flora: &Flora, blooming: &[bool], t: &Terrain) ->
 /// faces in to it from just outside.
 fn on_plant(h: &mut Hummer, p: &super::plants::PlantRef) -> (Vec3, f32) {
     h.last = Some(p.pos);
-    let a = h.rand() * TAU;
+    let a = h.rng.unit() * TAU;
     let out = Vec3::new(a.sin(), 0.0, a.cos());
-    let r = p.crown.clamp(0.2, 2.0) * (0.6 + 0.4 * h.rand());
+    let r = p.crown.clamp(0.2, 2.0) * (0.6 + 0.4 * h.rng.unit());
     let top = p.height.max(0.4);
-    let y = p.pos.y + top * (0.55 + 0.42 * h.rand());
+    let y = p.pos.y + top * (0.55 + 0.42 * h.rng.unit());
     let flower = p.pos + out * r + Vec3::Y * (y - p.pos.y);
     // The bird hangs a beak's length outside, facing the plant: a model
     // faces -Z, so facing inward (-out) is yaw atan2(out).
@@ -137,17 +134,17 @@ fn perch_spot(h: &mut Hummer, t: &Terrain, at: Vec3, rmin: f32, rmax: f32, towar
     let mut best: Option<(f32, Vec3)> = None;
     for _ in 0..12 {
         let a = match toward {
-            Some(d) => d.x.atan2(d.z) + (h.rand() - 0.5) * 1.6,
-            None => h.rand() * TAU,
+            Some(d) => d.x.atan2(d.z) + (h.rng.unit() - 0.5) * 1.6,
+            None => h.rng.unit() * TAU,
         };
-        let r = rmin + h.rand() * (rmax - rmin);
+        let r = rmin + h.rng.unit() * (rmax - rmin);
         let (x, z) = (at.x + a.sin() * r, at.z + a.cos() * r);
         let Some(y) = t.perch(x, z, at.y + 25.0) else { continue };
         let rise = y - t.height(x, z).unwrap_or(y);
         if !(0.8..6.0).contains(&rise) || y < t.sea + 0.5 {
             continue;
         }
-        let score = 4.0 - (rise - 2.5).abs() + h.rand();
+        let score = 4.0 - (rise - 2.5).abs() + h.rng.unit();
         if best.is_none_or(|b| score > b.0) {
             best = Some((score, Vec3::new(x, y, z)));
         }
@@ -180,12 +177,12 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, flora: &Flora, blo
         h.perch = perch_spot(&mut h, t, flower, 2.0, 14.0, None).unwrap_or(flower + Vec3::Y * 1.5);
         h.home = flower;
         // Half start on a twig, half at a flower.
-        let pos = if h.rand() < 0.5 {
-            h.state = State::Perch { timer: 2.0 + h.rand() * 8.0 };
+        let pos = if h.rng.unit() < 0.5 {
+            h.state = State::Perch { timer: 2.0 + h.rng.unit() * 8.0 };
             h.perch
         } else {
-            h.visits = 2 + (h.rand() * 4.0) as u32;
-            h.state = State::Hover { at: flower, face, timer: 0.5 + h.rand() };
+            h.visits = 2 + (h.rng.unit() * 4.0) as u32;
+            h.state = State::Hover { at: flower, face, timer: 0.5 + h.rng.unit() };
             flower
         };
         world.spawn((h, Creature::of(s), Look::new(sp.model, pos, face)));
@@ -195,7 +192,10 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, flora: &Flora, blo
 
 /// Step every hummingbird. `blooming[plant]` says whether a library plant
 /// is in flower this season.
-pub fn update(world: &mut hecs::World, species: &[Species], flora: &Flora, blooming: &[bool], dt: f32, threat: &super::startle::Threat, t: &Terrain) {
+pub fn update(cx: &mut super::movers::StepCtx) {
+    let (species, flora, dt, threat, t) = (cx.species, cx.flora, cx.dt, cx.threat, cx.terrain);
+    let blooming: &[bool] = &flora.blooming;
+    let world = &mut *cx.world;
     let player = threat.pos;
     for (h, look, me, morph, show) in world.query_mut::<(&mut Hummer, &mut Look, &Creature, Option<&crate::variety::Morph>, Option<&super::display::Show>)>() {
         look.begin_step();
@@ -219,8 +219,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], flora: &Flora, bloom
             let perch = h.perch;
             dart(h, look.pos, perch, fast, Then::Perch);
         }
-        let nerve = super::startle::Nerve::of(sp, morph, super::age::Stage::Adult);
-        let near = (look.pos - player).length() < super::startle::reach(&nerve, threat, look.pos, 1.5);
+        let near = (look.pos - player).length() < super::startle::sense(sp, morph, None, threat, look.pos, 1.5);
         if near && !matches!(h.state, State::Dart { .. }) {
             // Off to a twig farther away, and a new patch round it.
             let away = (look.pos - player).with_y(0.0).normalize_or_zero();
@@ -238,13 +237,13 @@ pub fn update(world: &mut hecs::World, species: &[Species], flora: &Flora, bloom
                     h.state = State::Perch { timer };
                     // Quick turns of the head are the animation's; now and
                     // then it shuffles round on the twig.
-                    if h.rand() < dt * 0.4 {
-                        look.yaw += (h.rand() - 0.5) * 2.0;
+                    if h.rng.unit() < dt * 0.4 {
+                        look.yaw += (h.rng.unit() - 0.5) * 2.0;
                     }
                     continue;
                 }
                 // Off the twig for a run of flowers.
-                h.visits = 3 + (h.rand() * 6.0) as u32;
+                h.visits = 3 + (h.rng.unit() * 6.0) as u32;
                 go_to_flower(h, flora, blooming, t, look.pos, speed);
             }
             State::Hover { at, face, timer } => {
@@ -298,9 +297,9 @@ pub fn update(world: &mut hecs::World, species: &[Species], flora: &Flora, bloom
                     Then::Hover { face } => State::Hover {
                         at: to,
                         face,
-                        timer: 0.5 + h.rand() * 1.2,
+                        timer: 0.5 + h.rng.unit() * 1.2,
                     },
-                    Then::Perch => State::Perch { timer: 5.0 + h.rand() * 20.0 },
+                    Then::Perch => State::Perch { timer: 5.0 + h.rng.unit() * 20.0 },
                 };
             }
         }
@@ -310,7 +309,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], flora: &Flora, bloom
 /// Dev hook VG_HUM, read once.
 fn debug() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("VG_HUM").is_some())
+    *ON.get_or_init(|| lur_base::knob::VG_HUM.is_set())
 }
 
 fn dart(h: &mut Hummer, from: Vec3, to: Vec3, speed: f32, then: Then) {

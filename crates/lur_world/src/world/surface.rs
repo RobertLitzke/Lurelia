@@ -7,20 +7,23 @@ use crate::world::material::Mat;
 use crate::world::material::{self, AIR};
 use crate::world::matlib::{self, flag};
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Surface {
-    Hardpack,
-    Rock,
-    /// Sand below the tide line: firm and fast.
-    SandWet,
-    /// Dune sand: bogs a slow wheel, planes a fast one.
-    SandSoft,
-    Grass,
-    Mud,
-    Snow,
-    /// Black ice, glass, a skin of brine on salt: hardly any grip, long
-    /// slides. Only a material that says so (`"surface": "ice"`) is ice.
-    Ice,
+crate::util::named! {
+    /// What a material is like to drive on, as its entry names it
+    /// (`surface`).
+    pub enum Surface {
+        Hardpack = "hardpack",
+        Rock = "rock",
+        /// Sand below the tide line: firm and fast.
+        SandWet = "sand_wet",
+        /// Dune sand: bogs a slow wheel, planes a fast one.
+        SandSoft = "sand_soft",
+        Grass = "grass",
+        Mud = "mud",
+        Snow = "snow",
+        /// Black ice, glass, a skin of brine on salt: hardly any grip, long
+        /// slides. Only a material that says so (`"surface": "ice"`) is ice.
+        Ice = "ice",
+    }
 }
 
 /// How a surface takes a tyre.
@@ -37,25 +40,6 @@ pub struct Feel {
 }
 
 impl Surface {
-    pub const ALL: [Surface; 8] = [Surface::Hardpack, Surface::Rock, Surface::SandWet, Surface::SandSoft, Surface::Grass, Surface::Mud, Surface::Snow, Surface::Ice];
-
-    pub fn name(self) -> &'static str {
-        match self {
-            Surface::Hardpack => "hardpack",
-            Surface::Rock => "rock",
-            Surface::SandWet => "sand_wet",
-            Surface::SandSoft => "sand_soft",
-            Surface::Grass => "grass",
-            Surface::Mud => "mud",
-            Surface::Snow => "snow",
-            Surface::Ice => "ice",
-        }
-    }
-
-    pub fn parse(s: &str) -> Option<Surface> {
-        Surface::ALL.into_iter().find(|c| c.name() == s)
-    }
-
     pub fn feel(self) -> Feel {
         let deg = |d: f32| d.to_radians();
         match self {
@@ -175,7 +159,7 @@ mod tests {
         assert_eq!(Surface::guess("basalt"), Surface::Rock);
         assert_eq!(Surface::guess("navajo_sandstone"), Surface::Rock);
         assert_eq!(Surface::guess("forest_soil"), Surface::Hardpack);
-        for s in Surface::ALL {
+        for &s in Surface::ALL {
             assert_eq!(Surface::parse(s.name()), Some(s));
         }
     }

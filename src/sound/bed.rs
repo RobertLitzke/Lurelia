@@ -591,7 +591,7 @@ mod probe {
     #[test]
     #[ignore]
     fn probe_the_water() {
-        let Ok(name) = std::env::var("LURELIA_WATER_PROBE") else { return };
+        let Some(name) = lur_base::knob::LURELIA_WATER_PROBE.get() else { return };
         let w = crate::launch::load(&name).unwrap().world;
         let f = &w.f;
         let mut n = 0;

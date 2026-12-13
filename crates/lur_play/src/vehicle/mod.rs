@@ -28,10 +28,9 @@ pub mod tune;
 pub mod wheel;
 
 pub use body::Body;
-#[allow(unused_imports)]
-pub use spec::Driven;
 pub use spec::{Catalogue, Handling, Spec, Steering};
 
+use crate::world::noise::smoothstep;
 use crate::world::store::{Cell, Store, VoxelRead, Window, WindowBuf};
 use glam::{Quat, Vec3};
 use wheel::Contact;
@@ -259,16 +258,10 @@ impl Bounce {
     }
 }
 
-fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
-    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
 /// The yaw (the game's convention: forward is (-sin, -cos)) of a body
 /// orientation's forward.
 pub fn yaw_of(rot: Quat) -> f32 {
-    let f = rot * Vec3::NEG_Z;
-    (-f.x).atan2(-f.z)
+    crate::util::yaw_of(rot * Vec3::NEG_Z)
 }
 
 /// The ground under `q` (voxel tops, within a couple of metres above it and
@@ -1451,14 +1444,14 @@ mod tests {
     #[test]
     #[ignore]
     fn ramp_trace() {
-        let slopes = std::env::var("SLOPES").is_ok();
+        let slopes = lur_base::knob::SLOPES.is_set();
         let s = land(ramp_at, DIRT, (-1, 30), (-2, 2));
-        let spec = std::env::var("TUNE").map_or_else(|_| Spec::default(), |n| Catalogue::load(&crate::library::data_root()).get(&n));
-        let kmh: f32 = std::env::var("KMH").ok().and_then(|k| k.parse().ok()).unwrap_or(60.0);
+        let spec = lur_base::knob::TUNE.get().map_or_else(Spec::default, |n| Catalogue::load(&crate::library::data_root()).get(n));
+        let kmh: f32 = lur_base::knob::KMH.or(60.0);
         let mut v = Vehicle::new(spec, Vec3::new(0.0, 4.0, 0.0), EAST);
         run(&mut v, &s, Controls::default(), 0.5, slopes, |_, _| {});
         v.b.vel = v.forward() * (kmh / 3.6);
-        let secs: f32 = std::env::var("SECS").ok().and_then(|k| k.parse().ok()).unwrap_or(4.0);
+        let secs: f32 = lur_base::knob::SECS.or(4.0);
         run(&mut v, &s, Controls::default(), secs, slopes, |v, t| {
             let f = v.forward();
             println!(
@@ -1520,8 +1513,8 @@ mod tests {
     #[test]
     #[ignore]
     fn dune_trace() {
-        let name = std::env::var("TUNE").unwrap_or_else(|_| "beach_buggy".into());
-        let kmh: f32 = std::env::var("KMH").ok().and_then(|k| k.parse().ok()).unwrap_or(35.0);
+        let name = lur_base::knob::TUNE.get().unwrap_or("beach_buggy").to_string();
+        let kmh: f32 = lur_base::knob::KMH.or(35.0);
         let root = crate::library::data_root();
         let spec = Catalogue::load(&root).get(&name);
         let (nose, up) = dune_run(&spec, 1.5, 10.0, kmh, true);
@@ -1540,10 +1533,10 @@ mod tests {
     #[test]
     #[ignore]
     fn tilt_trace() {
-        let name = std::env::var("TUNE").unwrap_or_else(|_| "beach_buggy".into());
+        let name = lur_base::knob::TUNE.get().unwrap_or("beach_buggy").to_string();
         let root = crate::library::data_root();
         let spec = Catalogue::load(&root).get(&name);
-        let verbose = std::env::var("V").ok();
+        let verbose = lur_base::knob::V.get();
         for (h, l) in [(1.0f32, 8.0f32), (1.5, 10.0), (2.0, 10.0)] {
             for angle in [20.0f32, 40.0, 60.0] {
                 for kmh in [35.0f32, 50.0, 70.0] {
@@ -1853,7 +1846,7 @@ mod tests {
                         min_up = min_up.min(k.up().y);
                         air = if k.grounded == 0 { air + 1.0 / 60.0 } else { 0.0 };
                         most_air = most_air.max(air);
-                        if std::env::var("KTRACE").is_ok_and(|t| t == format!("{slopes}/{deg}/{v}")) && (36.0..44.0).contains(&k.pos().x) {
+                        if lur_base::knob::KTRACE.get().is_some_and(|t| t == format!("{slopes}/{deg}/{v}")) && (36.0..44.0).contains(&k.pos().x) {
                             eprintln!(
                                 "x {:6.2} y {:5.2} vy {:5.2} vx {:5.2} pitch {:5.1} down {} crash {:4.1} wheels {:?}",
                                 k.pos().x,
@@ -1904,7 +1897,7 @@ mod tests {
                     });
                     let tag = format!("{what}, slopes {slopes}, {deg} deg");
                     let speed = k.b.vel.length();
-                    if std::env::var("KTRACE").is_ok_and(|t| t == "edge") {
+                    if lur_base::knob::KTRACE.is("edge") {
                         eprintln!("{tag}: turned {turned:.0}, {rate:.1} rad/s, {speed:.1} m/s, z {:.1}, up {min_up:.2}", k.pos().z);
                         continue;
                     }
@@ -1932,7 +1925,7 @@ mod tests {
                     let mut rise = 0.0f32;
                     run(&mut k, &s, Controls { throttle: 1.0, ..Default::default() }, 1.5, slopes, |k, _| rise = rise.max(k.pos().y - y0));
                     let tag = format!("slopes {slopes}, a {deg} degree bank at a {slant} degree slant");
-                    if std::env::var("KTRACE").is_ok_and(|t| t == "cliff") {
+                    if lur_base::knob::KTRACE.is("cliff") {
                         eprintln!("{tag}: rose {rise:.1} m, at z {:.1}", k.pos().z);
                         continue;
                     }
@@ -2128,7 +2121,7 @@ mod tests {
     fn a_trunk_does_not_roll_it() {
         let root = crate::library::data_root();
         let cat = Catalogue::load(&root);
-        let trace = std::env::var("TRACE").is_ok();
+        let trace = lur_base::knob::TRACE.is_set();
         let mut worst = (1.0f32, String::new());
         let mut highest = (0.0f32, String::new());
         // (what, km/h, size in voxels, height in voxels)
@@ -2183,7 +2176,7 @@ mod tests {
     #[test]
     #[ignore]
     fn vehicle_report() {
-        let name = std::env::var("TUNE").unwrap_or_else(|_| "beach_buggy".into());
+        let name = lur_base::knob::TUNE.get().unwrap_or("beach_buggy").to_string();
         let root = crate::library::data_root();
         let spec = Catalogue::load(&root).get(&name);
         let gas = Controls { throttle: 1.0, ..Default::default() };
@@ -2457,7 +2450,7 @@ mod tests {
         let ground = land(
             |x, z| {
                 // BUMPS= scales the back section's bumps (0 for a smooth circuit).
-                let k = std::env::var("BUMPS").ok().and_then(|s| s.parse::<f32>().ok()).unwrap_or(1.0);
+                let k = lur_base::knob::BUMPS.or::<f32>(1.0);
                 let bumps = if x < -20.0 { k * 0.15 * ((x * 0.8).sin() * (z * 0.6).sin() + 0.5 * (x * 1.7 + z).sin()) } else { 0.0 };
                 2.0 + bumps
             },
@@ -2474,7 +2467,7 @@ mod tests {
     #[test]
     #[ignore]
     fn vehicle_laps() {
-        let name = std::env::var("TUNE").unwrap_or_else(|_| "beach_buggy".into());
+        let name = lur_base::knob::TUNE.get().unwrap_or("beach_buggy").to_string();
         let root = crate::library::data_root();
         let spec = Catalogue::load(&root).get(&name);
         let (ground, track) = circuit();
@@ -2493,7 +2486,7 @@ mod tests {
         let (mut off_sq, mut short) = (0.0f32, 0.0f32);
         let mut t = 0.0f32;
         // DUMP=file writes the track and the path driven, for plotting.
-        let mut dump = std::env::var("DUMP").ok().map(|_| String::new());
+        let mut dump = lur_base::knob::DUMP.get().map(|_| String::new());
         if let Some(d) = &mut dump {
             for p in &track.points {
                 d.push_str(&format!(
@@ -2568,7 +2561,7 @@ mod tests {
                 upset_t = 0.0;
             }
         }
-        if let (Some(d), Ok(f)) = (&dump, std::env::var("DUMP")) {
+        if let (Some(d), Some(f)) = (&dump, lur_base::knob::DUMP.get()) {
             std::fs::write(f, d).unwrap();
         }
         let lap = |x: &f32| format!("{x:.1}");
@@ -2894,9 +2887,9 @@ mod tests {
     #[ignore]
     fn vehicle_tournament() {
         let root = crate::library::data_root();
-        let base = Catalogue::load(&root).get(&std::env::var("TUNE").unwrap_or_else(|_| "beach_buggy".into()));
-        let seed = std::env::var("SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x9e37_79b9_7f4a_7c15u64);
-        let rounds = std::env::var("ROUNDS").ok().and_then(|s| s.parse().ok()).unwrap_or(20);
+        let base = Catalogue::load(&root).get(lur_base::knob::TUNE.get().unwrap_or("beach_buggy"));
+        let seed = lur_base::knob::SEED.or(0x9e37_79b9_7f4a_7c15u64);
+        let rounds = lur_base::knob::ROUNDS.or(20);
         let mut rng = Rng(seed);
         let (ground, track) = circuit();
         let names = ["A", "B", "C"];

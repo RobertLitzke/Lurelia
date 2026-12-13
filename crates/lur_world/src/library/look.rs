@@ -1,6 +1,5 @@
 //! Looks: a style's light and grade, and a world's own grade on top (the LOOK page).
 
-#[allow(unused_imports)]
 use super::*;
 
 /// The light a style (render::Style) is drawn in: sky, ground bounce, fill,
@@ -32,12 +31,21 @@ pub struct LookDef {
 /// leaves out it takes from the style, so Redrock can own its distance ramp
 /// and the colour it recedes through without owning the whole look, and the
 /// two styles keep their own feel underneath. `styles` holds a second patch
-/// for one style only, applied after the shared one.
+/// for one style only, applied after the shared one. `like` starts from
+/// another world's look, so a course graded like the land it was cut from
+/// follows it when that is tuned.
 #[derive(Deserialize, Serialize, Clone, Debug, Default, PartialEq)]
 pub struct WorldLook {
     /// What this grading is after, in words. Kept by EXPORT.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub notes: String,
+    /// Another world whose look this one starts from (`"like": "gannet"`):
+    /// its look.json is put on first, and this file's own fields over it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub like: Option<String>,
+    /// The look `like` names, read when this one is loaded.
+    #[serde(skip)]
+    pub parent: Option<Box<WorldLook>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zenith: Option<[f32; 3]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -73,6 +81,9 @@ pub struct WorldLook {
 impl WorldLook {
     /// Put this world's grading over a style's light and grade, in place.
     pub fn apply(&self, style: &str, look: &mut crate::world::look::Look, grade: &mut crate::world::grade::Grade) {
+        if let Some(p) = &self.parent {
+            p.apply(style, look, grade);
+        }
         self.apply_one(look, grade);
         if let Some(p) = self.styles.get(style) {
             p.apply_one(look, grade);
@@ -160,8 +171,16 @@ impl WorldLook {
 }
 
 /// A world's own look, if it has one (`worlds/<name>/look.json`), and any
-/// problems with it. A missing file is no world look and no problem.
+/// problems with it. A missing file is no world look and no problem. A look
+/// that is `like` another world's carries that one as its `parent`.
 pub fn load_world_look(dir: &Path) -> (Option<WorldLook>, Vec<String>) {
+    load_world_look_from(dir, 0)
+}
+
+/// How many `like`s deep a look may go before it is taken for a loop.
+const LIKE_DEPTH: usize = 4;
+
+fn load_world_look_from(dir: &Path, depth: usize) -> (Option<WorldLook>, Vec<String>) {
     let path = dir.join("look.json");
     if !path.exists() {
         return (None, Vec::new());
@@ -171,11 +190,23 @@ pub fn load_world_look(dir: &Path) -> (Option<WorldLook>, Vec<String>) {
         Ok(t) => t,
         Err(e) => return (None, vec![format!("look.json: {e}")]),
     };
-    let look: WorldLook = match serde_json::from_str::<serde_json::Value>(&text).and_then(|v| parse_known(v, |k| problems.push(format!("look.json: unknown key {k}")))) {
+    let mut look: WorldLook = match serde_json::from_str::<serde_json::Value>(&text).and_then(|v| parse_known(v, |k| problems.push(format!("look.json: unknown key {k}")))) {
         Ok(l) => l,
         Err(e) => return (None, vec![format!("look.json: {e}")]),
     };
     problems.extend(look.problems());
+    if let Some(name) = look.like.clone() {
+        let from = crate::worldload::world_dir(&name);
+        if depth >= LIKE_DEPTH {
+            problems.push(format!("look.json: like {name}: more than {LIKE_DEPTH} looks deep, which is taken for a loop"));
+        } else if !from.join("look.json").exists() {
+            problems.push(format!("look.json: like {name}: that world has no look.json"));
+        } else {
+            let (parent, theirs) = load_world_look_from(&from, depth + 1);
+            problems.extend(theirs.into_iter().map(|p| format!("look.json: like {name}: {p}")));
+            look.parent = parent.map(Box::new);
+        }
+    }
     (Some(look), problems)
 }
 
@@ -184,4 +215,28 @@ pub fn load_looks(root: &Path) -> (Vec<LookDef>, Vec<String>) {
     let mut errors = Vec::new();
     let looks = load_dir::<LookDef>(&root.join("library").join("looks"), &mut errors).into_iter().map(|x| x.1).collect();
     (looks, errors)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A course whose look is `like` the land it was cut from carries that
+    /// land's look, and grades the same.
+    #[test]
+    fn a_look_like_another_carries_it() {
+        let root = crate::library::data_root();
+        let (course, problems) = load_world_look(&root.join("worlds").join("gannet_harbor"));
+        assert!(problems.is_empty(), "{problems:?}");
+        let (land, _) = load_world_look(&root.join("worlds").join("gannet"));
+        let course = course.expect("gannet_harbor has a look.json");
+        assert_eq!(course.like.as_deref(), Some("gannet"));
+        assert_eq!(course.parent.as_deref(), land.as_ref());
+        let start = crate::world::look::builtin_look(crate::world::look::Style::default());
+        let (mut a, mut b) = (start, start);
+        let (mut ga, mut gb) = (crate::world::grade::Grade::default(), crate::world::grade::Grade::default());
+        course.apply("saturated", &mut a, &mut ga);
+        land.unwrap().apply("saturated", &mut b, &mut gb);
+        assert_eq!(format!("{a:?}{ga:?}"), format!("{b:?}{gb:?}"));
+    }
 }

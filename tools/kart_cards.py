@@ -2,7 +2,7 @@
 
 Each driver close up in the plain kart (driver_<build>.png), and each kart
 with each driver in it (kart_<kart>_<build>.png), shot from a headless time
-trial on a sunny course with the showcase camera (KART_LOOK, headless.rs).
+trial on a sunny course with the showcase camera (--kart-look, headless.rs).
 The menus read them through the thumbnail sheet (thumbs.rs), which shrinks
 them to 384x216, and the driver cards show the middle of theirs, so keep the
 driver in the middle of the frame.
@@ -12,16 +12,19 @@ Run it from the repo root after changing a driver's or a kart's model:
     python tools/kart_cards.py [--exe target/release/lurelia.exe] [--only bot_racer]
     python tools/kart_cards.py --shrink-only    (shrink what is there)
 
-The lists match launch.rs `DRIVERS` and `KARTS`; racemenu.rs has a test
-that every picture is there.
+The drivers are the `driver` list of library/bot_roles.json and the karts
+match launch.rs `KARTS`; racemenu.rs has a test that every picture is there.
 """
 
 import argparse
+import json
 import os
 import subprocess
 import sys
 
-DRIVERS = ["bot_racer", "bot_screen", "bot_armour", "bot_courier", "bot_hardsuit"]
+ROLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "library", "bot_roles.json")
+with open(ROLES, encoding="utf-8") as f:
+    DRIVERS = [d["build"] for d in json.load(f)["driver"]]
 KARTS = ["kart", "kart_heavy", "kart_quick"]
 
 WORLD = "peregrine"
@@ -33,15 +36,14 @@ SIZE = "768x432"
 
 
 def shoot(exe, driver, kart, look, out):
-    env = dict(os.environ, KART_LOOK=look)
     cmd = [
-        exe, "--headless", "--world", WORLD, "--mode", "time_trial",
+        exe, "--headless", "--kart-look", look, "--world", WORLD, "--mode", "time_trial",
         "--driver", driver, "--kart", kart,
         "--hour", "10", "--weather", "sun",
         "--ride", "race", "--ride-secs", "0.3", "--chase",
         "--no-hud", "--size", SIZE, "--screenshot", out,
     ]
-    r = subprocess.run(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     if r.returncode != 0 or not os.path.isfile(out):
         sys.exit(f"{out}: failed\n{r.stderr[-2000:]}")
     shrink(out)

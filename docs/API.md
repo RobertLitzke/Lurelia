@@ -189,27 +189,44 @@ Useful pieces:
 
 ## A new way of playing: `modes::Activity`
 
-One activity runs at a time, layered over walking. Implement:
+One activity runs at a time, layered over walking. Implement
+`modes::Activity` (`crates/lur_modes/src/modes.rs`, which documents every
+hook). The ones nearly every activity has:
 
 ```rust
 fn id(&self) -> ModeId;
-fn tick(&mut self, cx: ActivityCtx, input: &MoveInput, actions: &mut Actions, dt: f32);
+fn as_any(&self) -> &dyn Any;          // and as_any_mut
+// Once a frame: take the key presses it uses out of `actions`.
+fn frame(&mut self, cx: &mut ActivityCtx, input: &MoveInput, actions: &mut Actions, dt: f32) {}
+// One fixed step, before the bodies move; `after_bodies` is the same after.
+fn step(&mut self, cx: ActivityCtx, input: &MoveInput) {}
 fn pauses_world(&self) -> bool { false }
-fn camera(&self, player: &Player) -> Option<rig::Camera> { None }
-fn zoom(&self) -> f32 { 1.0 }
-fn hud(&self, hud: &mut Hud, w: f32, h: f32, s: f32, fov: f32) {}
-fn overlay(&self, player: &Player, out: &mut Overlay) {}
-fn instances(&self, player: &Player, alpha: f32, base: usize, models: &[Model],
-             out: &mut Vec<(usize, Instance)>) {}
-fn note(&mut self) -> Option<String> { None }
-fn shutter(&mut self) {}
+// Per seat: each person playing has their own view.
+fn camera(&self, seat: usize, player: &Player) -> Option<rig::Camera> { None }
+fn hud(&self, seat: usize, hud: &mut Hud, pops: &Pops, w: f32, h: f32, s: f32, fov: f32) {}
+fn overlay(&self, seat: usize, player: &Player, out: &mut Overlay) {}
+fn instances(&self, seat: usize, player: &Player, alpha: f32, base: usize,
+             models: &[Model], out: &mut Vec<(usize, Instance)>) {}
+fn note(&mut self, seat: usize) -> Option<String> { None }
+fn moments(&mut self, seat: usize) -> Vec<juice::Moment> { Vec::new() }
 fn exit(&mut self, player: &mut Player) {}
 ```
 
-`ActivityCtx` carries `&mut Player`, `&Store`, `&mut Entities`, `&[Model]` and
-the screenshot flag, so an activity may move the player, push them, and hurt
-an animal. `instances` is how it draws solid things; `base` is where its own
-models start, which `Game::add_ride_models` records when it appends them.
+The rest have empty defaults and are what `Game` asks in place of knowing
+which game is running: `cues` and `flashes` (its weapons' effects and
+light), `vehicles`, `vehicle_shielded`, `vehicle_brush` and `vehicle_bowled`
+(cars it drives itself), `juice_context`, `keeps_when_parked`,
+`holds_rides`, `wants_world_clean` and `mended_note`, `restart` and
+`controls`, `tide`, `marks`, `feel`, `zoom`, `shutter`, and `outcome`
+(a trophy won, a series' next event, the series left).
+
+`ActivityCtx` carries seat 0's `&mut Player` and `&mut Ride`, the guests'
+`Seat`s, `&Store`, `&mut Entities`, `&[Model]`, the sea and land, a list of
+voxel `edits` that `Game` applies after the call, the race `polish` marks,
+the `saves` folder and the screenshot flag. An activity may move the player,
+push them, and hurt an animal. `instances` is how it draws solid things;
+`base` is where its own models start, which `Game::add_ride_models` records
+when it appends them.
 
 Anything held in the camera's frame goes through `instances` rather than onto
 the HUD, so it is lit like the rest of the world. Placing one means working
@@ -221,11 +238,12 @@ onto that axis. `shooter::hold::Grip` is the worked example, and it exists becau
 the point a shot leaves from has to be the muzzle that is drawn.
 
 Then: add a `ModeId` (and its `name()`, which is the word a world writes in
-`"modes"`) and an `ActiveMode` variant (`src/active.rs`), and start it from
-`Game::tick`. Screenshot mode starts from a key;
-the shooter starts itself when the world has rules for it
-(`Game::start_shooter`), and `Game::park_activity` keeps it aside while
-something else wants the slot, so a detour does not reset the game.
+`"modes"`), write a `start` beside the activity that builds it from the
+world and what was asked for (`race::start`, `shooter::start`), and call it
+from `Game::start_activity`. Screenshot mode starts from a key; a race or a
+match starts itself when the world has one, and `Game::park_activity` keeps
+it aside while something else wants the slot (`keeps_when_parked`), so a
+detour does not reset the game.
 
 **Actions are a mailbox, not a state.** `Actions` fields are set by the window
 and cleared by whoever takes them (`std::mem::take`). An activity that does

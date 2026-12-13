@@ -33,6 +33,8 @@ pub struct Prefs {
     /// Full-detail radius in metres; applies when a world loads.
     pub view: f32,
     pub vsync: bool,
+    /// The most frames a second while vsync is off; 0 for no cap.
+    pub fps_cap: u32,
     /// A launch choice this build cannot read takes its default and leaves
     /// the other settings alone. What CONTINUE opens: the world, the way of playing it and its options
     /// (src/launch.rs).
@@ -50,6 +52,7 @@ impl Default for Prefs {
             msaa: default_msaa(),
             view: 128.0,
             vsync: false,
+            fps_cap: 0,
             last: crate::launch::Launch::default(),
             sound: crate::sound::Levels::default(),
         }
@@ -65,6 +68,9 @@ fn default_msaa() -> u32 {
 /// cheaper than 4x and looks worse, so the choice is off or 4x. A settings
 /// file that still says 2 lands on 4 (see `step`).
 pub const SAMPLES: [u32; 2] = [1, 4];
+
+/// The frame caps SETTINGS steps through; 0 is off.
+pub const FPS_CAPS: [u32; 8] = [0, 30, 60, 90, 120, 144, 165, 240];
 
 /// The view distances SETTINGS steps through.
 pub const VIEWS: [f32; 5] = [64.0, 96.0, 128.0, 192.0, 256.0];
@@ -118,6 +124,7 @@ pub enum Setting {
     Msaa,
     View,
     Vsync,
+    FpsCap,
     Stats,
     Sound,
     Volume,
@@ -131,6 +138,8 @@ pub enum Setting {
     JuiceLevel(Channel),
     DamageNumbers,
     SlowMotion,
+    /// The arena's replay of the player's death through the killer's eyes.
+    KillCamera,
 }
 
 /// What a menu line does when chosen.
@@ -138,6 +147,10 @@ pub enum Setting {
 pub enum Choice {
     /// Open the world CONTINUE names again, where it was left.
     Continue,
+    /// MISSIONS (src/missions), and a line of it: a kind and an index
+    /// (`missions::decode`).
+    Missions,
+    Mission(u16),
     /// PLAY: a card for each way to play (playmenu.rs).
     Play,
     /// One of PLAY's cards, by its place in `playmenu::Way::ALL`.
@@ -158,6 +171,10 @@ pub enum Choice {
     Start,
     /// Put this world and game's options back as the world wrote them.
     LaunchReset,
+    /// Open the mutators page (`mutator_items`), and tick or untick one of
+    /// its lines, by its place in `mutators::offered`.
+    LaunchMutators,
+    Mutator(u8),
     /// The kart screens (racemenu.rs): the events, then one by its place in
     /// `racemenu::Event::ALL`.
     RaceSetup,
@@ -168,7 +185,7 @@ pub enum Choice {
     RaceCourse(u8),
     /// Move the pick on a row of cards one card left (false) or right.
     RaceShift(bool),
-    /// Take this driver (an index into `launch::DRIVERS`), on to the kart.
+    /// Take this driver (an index into `launch::drivers`), on to the kart.
     RaceDriver(u8),
     /// Take this kart (an index into `launch::KARTS`) and race.
     RaceKart(u8),
@@ -272,6 +289,10 @@ pub fn title_items(prefs: &Prefs) -> Vec<Item> {
             ..Item::new("PLAY", Choice::Play)
         },
         Item {
+            help: "The kart adventure, and challenges for the karts and the arena.",
+            ..Item::new("MISSIONS", Choice::Missions)
+        },
+        Item {
             help: "The studio: a creature or a plant on a platform, with its library entry beside it.",
             ..Item::new("CREATURES AND PLANTS", Choice::OpenEdit)
         },
@@ -282,11 +303,28 @@ pub fn title_items(prefs: &Prefs) -> Vec<Item> {
 }
 
 /// The pause menu; in a race, with the race's own lines under RESUME.
-pub fn pause_items(race: bool) -> Vec<Item> {
+/// What is being played, for the pause menu's own lines: a race, or a
+/// match on the PLAY card `way` (the arena's, or the zombie round's).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Paused {
+    Other,
+    Race,
+    Match { way: u8 },
+}
+
+pub fn pause_items(playing: Paused) -> Vec<Item> {
     let mut out = vec![Item::new("RESUME", Choice::Resume)];
-    if race {
-        out.push(Item::new("RESTART RACE", Choice::RaceRestart));
-        out.push(Item::new("CHANGE RACE", Choice::RaceSetup));
+    match playing {
+        Paused::Race => {
+            out.push(Item::new("RESTART RACE", Choice::RaceRestart));
+            out.push(Item::new("CHANGE RACE", Choice::RaceSetup));
+        }
+        // The race's restart is any activity's `restart`.
+        Paused::Match { way } => {
+            out.push(Item::new("RESTART MATCH", Choice::RaceRestart));
+            out.push(Item::new("CHANGE MAP", Choice::PlayMode(way)));
+        }
+        Paused::Other => {}
     }
     out.extend([
         Item::new("SAVE", Choice::Save),
@@ -317,12 +355,22 @@ pub fn launch_items(l: &crate::launch::Launch, here: Option<&str>) -> Vec<Item> 
             ..Item::drop("WORLD", Choice::LaunchWorld, world_title(&l.world))
         },
     ];
-    for (i, o) in crate::launch::options(&l.world, game).iter().enumerate() {
+    for (i, o) in l.opts().iter().enumerate() {
         out.push(Item {
             help: o.help,
             changed: l.changed(o),
             sub: l.sub(o),
             ..Item::value(&o.label, Choice::LaunchOpt(i as u8), l.value(o))
+        });
+    }
+    // A match's mutators, ticked on a page of their own.
+    if !crate::mutators::offered(game.kind).is_empty() {
+        let on = l.mutators();
+        let value = if on.is_empty() { "None".to_string() } else { crate::mutators::titles(&on, game.kind).to_lowercase() };
+        out.push(Item {
+            help: "Changes to the match, as many as you like: low gravity, vampire, the relic and more.",
+            changed: !on.is_empty(),
+            ..Item::drop("MUTATORS", Choice::LaunchMutators, capitalise_first(&value))
         });
     }
     out.push(Item {
@@ -334,6 +382,37 @@ pub fn launch_items(l: &crate::launch::Launch, here: Option<&str>) -> Vec<Item> 
         help: "Put every line above back to what this world and game start with.",
         ..Item::button("DEFAULTS", Choice::LaunchReset)
     });
+    out
+}
+
+/// "the relic, vampire" -> "The relic, vampire": a value in the menu's voice.
+pub fn capitalise_first(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+}
+
+/// The mutators page: a line for each mutator the game can be played with,
+/// On or Off, and DONE. One that clashes with a mutator already on is faint
+/// and cannot be ticked until that one is off.
+pub fn mutator_items(l: &crate::launch::Launch) -> Vec<Item> {
+    let kind = l.def().kind;
+    let on = l.mutators();
+    let mut out: Vec<Item> = crate::mutators::offered(kind)
+        .into_iter()
+        .enumerate()
+        .map(|(i, m)| {
+            let ticked = on.contains(&m.name);
+            let free = ticked || l.mutator_free(&m.name);
+            Item {
+                help: m.help(),
+                changed: ticked,
+                dim: !free,
+                sub: (!free).then(|| "clashes with one that is on".to_string()),
+                ..Item::value(&m.title, Choice::Mutator(i as u8), if ticked { "On" } else { "Off" }.to_string())
+            }
+        })
+        .collect();
+    out.push(Item::button("DONE", Choice::Back));
     out
 }
 
@@ -390,6 +469,16 @@ fn msaa_label(n: u32, now: u32) -> String {
     }
 }
 
+/// The frame cap line's value. Vsync paces the frames itself, so the cap
+/// waits for it to be off.
+fn fps_cap_label(cap: u32, vsync: bool) -> String {
+    match (cap, vsync) {
+        (0, _) => "Off".to_string(),
+        (n, false) => format!("{n} fps"),
+        (n, true) => format!("{n} fps, with vsync off"),
+    }
+}
+
 /// `msaa_now` is the sample count the renderer is actually running.
 pub fn settings_items(p: &Prefs, in_world: bool, msaa_now: u32) -> Vec<Item> {
     let on = |b: bool| if b { "On" } else { "Off" }.to_string();
@@ -404,7 +493,9 @@ pub fn settings_items(p: &Prefs, in_world: bool, msaa_now: u32) -> Vec<Item> {
         set("ANTIALIASING", Setting::Msaa, msaa_label(p.msaa, msaa_now)),
         set("VIEW DISTANCE", Setting::View, view),
         set("VSYNC", Setting::Vsync, on(p.vsync)),
+        set("FRAME CAP", Setting::FpsCap, fps_cap_label(p.fps_cap, p.vsync)),
         set("PERFORMANCE STATS", Setting::Stats, on(p.settings.show_stats)),
+        set("KILL CAMERA", Setting::KillCamera, on(p.settings.kill_camera)),
         Item::new("JUICE", Choice::Juice),
         set("SOUND", Setting::Sound, on(p.sound.on)),
         set("VOLUME", Setting::Volume, p.sound.volume.to_string()),
@@ -453,6 +544,11 @@ pub fn step(p: &mut Prefs, s: Setting, dir: i32) {
             p.msaa = SAMPLES[(at + dir).rem_euclid(n) as usize];
         }
         Setting::Vsync => p.vsync = !p.vsync,
+        Setting::FpsCap => {
+            let n = FPS_CAPS.len() as i32;
+            let at = FPS_CAPS.iter().position(|v| *v >= p.fps_cap).unwrap_or(0) as i32;
+            p.fps_cap = FPS_CAPS[(at + dir).rem_euclid(n) as usize];
+        }
         Setting::Stats => p.settings.show_stats = !p.settings.show_stats,
         Setting::Sound => p.sound.on = !p.sound.on,
         // Levels step by ten and stop at the ends rather than wrapping: a
@@ -466,6 +562,7 @@ pub fn step(p: &mut Prefs, s: Setting, dir: i32) {
         Setting::JuiceLevel(c) => p.settings.juice.step(c, dir),
         Setting::DamageNumbers => p.settings.juice.damage_numbers = !p.settings.juice.damage_numbers,
         Setting::SlowMotion => p.settings.juice.slow_motion = !p.settings.juice.slow_motion,
+        Setting::KillCamera => p.settings.kill_camera = !p.settings.kill_camera,
         Setting::View => {
             let n = VIEWS.len() as i32;
             let at = VIEWS.iter().position(|v| (*v - p.view).abs() < 1.0).unwrap_or(2) as i32;
@@ -792,6 +889,26 @@ mod settings_tests {
         assert!(odd.settings.juice == crate::juice::Settings::default());
         assert_eq!((odd.view, odd.settings.shadows), (96.0, false));
         assert_eq!(juice_items(&p.settings.juice).len(), 13);
+    }
+
+    /// The frame cap is off until asked for, steps round its list from a
+    /// value the list does not hold, and is kept in the settings file.
+    #[test]
+    fn the_frame_cap_is_off_by_default_and_steps_round() {
+        let mut p = Prefs::default();
+        assert_eq!(p.fps_cap, 0);
+        let old: Prefs = serde_json::from_str(r#"{"view":96.0,"vsync":false}"#).unwrap();
+        assert_eq!(old.fps_cap, 0, "a settings file from before the cap");
+        step(&mut p, Setting::FpsCap, -1);
+        assert_eq!(p.fps_cap, 240);
+        step(&mut p, Setting::FpsCap, 1);
+        assert_eq!(p.fps_cap, 0);
+        p.fps_cap = 100;
+        step(&mut p, Setting::FpsCap, 1);
+        assert_eq!(p.fps_cap, 144);
+        let back: Prefs = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert_eq!(back.fps_cap, 144);
+        assert_eq!((fps_cap_label(0, true), fps_cap_label(60, false), fps_cap_label(60, true)), ("Off".to_string(), "60 fps".to_string(), "60 fps, with vsync off".to_string()));
     }
 
     /// Antialiasing is off or 4x: 2x measured no cheaper than 4x on a 3060

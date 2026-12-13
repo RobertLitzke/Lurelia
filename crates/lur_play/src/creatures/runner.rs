@@ -114,9 +114,6 @@ impl Runner {
             State::Ground => "standing",
         }
     }
-    fn rand(&mut self) -> f32 {
-        self.rng.unit()
-    }
 }
 
 /// How far ahead a sanderling reads the swash, seconds: it starts up the
@@ -136,6 +133,11 @@ fn seaward(t: &Terrain, x: f32, z: f32) -> Option<Vec3> {
 /// Where it can put its feet at (x, z) near height `y`: the drawn ground,
 /// unless that is a step up onto a rock, into a trunk, or over water
 /// (`dry`: also not under the swash, `wade`: a little water is fine).
+/// How fast a runner swings round to a new heading (a share of the way per
+/// second). Set straight to each step's heading, a plover whose goal or
+/// footing flicked from side to side spun on the spot.
+const TURN: f32 = 14.0;
+
 fn footing(t: &Terrain, x: f32, z: f32, y: f32, wade: bool) -> Option<f32> {
     let (top, _) = t.ground(x, z, y + 0.6)?;
     let g = top + crate::physics::drawn_ground_lift(t.store, Vec3::new(x, top, z));
@@ -226,10 +228,10 @@ fn along_shore(t: &Terrain, p: Vec3, dist: f32, sign: f32) -> Option<Vec3> {
 fn run_spot(r: &mut Runner, t: &Terrain, at: Vec3, toward: Option<Vec3>, rmin: f32, rmax: f32) -> Option<Vec3> {
     for _ in 0..8 {
         let a = match toward {
-            Some(d) => d.x.atan2(d.z) + (r.rand() - 0.5) * 1.4,
-            None => r.rand() * TAU,
+            Some(d) => d.x.atan2(d.z) + (r.rng.unit() - 0.5) * 1.4,
+            None => r.rng.unit() * TAU,
         };
-        let d = rmin + r.rand() * (rmax - rmin);
+        let d = rmin + r.rng.unit() * (rmax - rmin);
         let to = Vec3::new(at.x + a.sin() * d, at.y, at.z + a.cos() * d);
         if let Some(y) = clear_run(t, at, to, false) {
             return Some(Vec3::new(to.x, y, to.z));
@@ -243,15 +245,15 @@ fn run_spot(r: &mut Runner, t: &Terrain, at: Vec3, toward: Option<Vec3>, rmin: f
 fn top_spot(rn: &mut Runner, t: &Terrain, at: Vec3, r: f32) -> Option<Vec3> {
     let mut best: Option<(f32, Vec3)> = None;
     for _ in 0..10 {
-        let a = rn.rand() * TAU;
-        let d = 2.0 + rn.rand() * (r - 2.0);
+        let a = rn.rng.unit() * TAU;
+        let d = 2.0 + rn.rng.unit() * (r - 2.0);
         let (x, z) = (at.x + a.sin() * d, at.z + a.cos() * d);
         let Some(y) = t.perch(x, z, at.y + 5.0) else { continue };
         let rise = y - t.height(x, z).unwrap_or(y);
         if !(0.5..2.5).contains(&rise) || t.wet(x, z) {
             continue;
         }
-        let score = rise + rn.rand();
+        let score = rise + rn.rng.unit();
         if best.is_none_or(|b| score > b.0) {
             best = Some((score, Vec3::new(x, y, z)));
         }
@@ -330,14 +332,14 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, style: Style, t: &
         };
         // Strung out along the beach, or scattered round the spot.
         let off = match style {
-            Style::Surf => Vec3::new(down.z, 0.0, -down.x) * (r.rand() - 0.5) * spacing * (n as f32).sqrt() * 2.5 + down * (r.rand() - 0.5) * 1.5,
-            _ => Vec3::new(r.rand() - 0.5, 0.0, r.rand() - 0.5) * spacing * (n as f32).sqrt() * 2.0,
+            Style::Surf => Vec3::new(down.z, 0.0, -down.x) * (r.rng.unit() - 0.5) * spacing * (n as f32).sqrt() * 2.5 + down * (r.rng.unit() - 0.5) * 1.5,
+            _ => Vec3::new(r.rng.unit() - 0.5, 0.0, r.rng.unit() - 0.5) * spacing * (n as f32).sqrt() * 2.0,
         };
         let p = centre + off;
         let y = t.drawn(p.x, p.z, centre.y + 1.5).unwrap_or(centre.y);
         let pos = Vec3::new(p.x, y, p.z);
         r.goal = pos;
-        let yaw = r.rand() * TAU;
+        let yaw = r.rng.unit() * TAU;
         world.spawn((r, Creature::of(s), Look::new(sp.model, pos, yaw)));
     }
     true
@@ -347,10 +349,10 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, style: Style, t: &
 /// beach now and then, 2 (`track`) one surf bird's every step.
 fn debug() -> u8 {
     static ON: std::sync::OnceLock<u8> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| match std::env::var("VG_RUNNER").as_deref() {
-        Ok("track") => 2,
-        Ok(_) => 1,
-        Err(_) => 0,
+    *ON.get_or_init(|| match lur_base::knob::VG_RUNNER.get() {
+        Some("track") => 2,
+        Some(_) => 1,
+        None => 0,
     })
 }
 
@@ -377,9 +379,18 @@ struct Plan {
     spread: f32,
 }
 
-/// Step every running bird. Prey caught this step goes on `kills`
-/// (hunter, prey), and a hunter that caught something on `fed`.
-pub fn update(world: &mut hecs::World, species: &[Species], dt: f32, threat: &super::startle::Threat, t: &Terrain, kills: &mut Vec<(hecs::Entity, hecs::Entity)>) {
+/// Step every running bird. Prey caught this step, (hunter, prey), goes to
+/// carry::take, and the hunter holds it in its beak.
+pub fn update(cx: &mut super::movers::StepCtx) {
+    let mut caught: Vec<(hecs::Entity, hecs::Entity)> = Vec::new();
+    run(cx.world, cx.species, cx.dt, cx.threat, cx.terrain, &mut caught);
+    super::carry::take(cx.world, cx.species, cx.models, &caught, cx.now);
+    for &(hunter, _) in &caught {
+        let _ = cx.world.insert_one(hunter, super::carry::Beak { until: cx.now + super::carry::CARRY_S });
+    }
+}
+
+fn run(world: &mut hecs::World, species: &[Species], dt: f32, threat: &super::startle::Threat, t: &Terrain, kills: &mut Vec<(hecs::Entity, hecs::Entity)>) {
     let player = threat.pos;
     // Where each band is and whether it is going up, before anyone moves.
     let mut bands: HashMap<u32, (Vec3, u32, bool, Style, f32)> = HashMap::default();
@@ -390,8 +401,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], dt: f32, threat: &su
     let mut pressed: HashMap<u32, Vec3> = HashMap::default();
     for (r, look, me, morph) in world.query_mut::<(&mut Runner, &Look, &Creature, Option<&crate::variety::Morph>)>() {
         let sp = &species[me.species];
-        let nerve = super::startle::Nerve::of(sp, morph, super::age::Stage::Adult);
-        let reach = super::startle::reach(&nerve, threat, look.pos, 2.0);
+        let reach = super::startle::sense(sp, morph, None, threat, look.pos, 2.0);
         let flat = Vec3::new(look.pos.x - player.x, 0.0, look.pos.z - player.z);
         let mut near = r.grounded() && flat.length() < reach;
         // A roadrunner already sprinting off doesn't flush again.
@@ -405,7 +415,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], dt: f32, threat: &su
         // Now and then a shore flock gets up for no reason you can see: one
         // roll a band, by its first member.
         let leader = !drift.contains_key(&r.band);
-        let restless = leader && r.grounded() && matches!(r.style, Style::Surf | Style::Patter) && r.rand() < dt / 150.0;
+        let restless = leader && r.grounded() && matches!(r.style, Style::Surf | Style::Patter) && r.rng.unit() < dt / 150.0;
         drift.entry(r.band).or_insert(r.along);
         let e = bands.entry(r.band).or_insert((Vec3::ZERO, 0, false, r.style, 0.0));
         e.0 += look.pos;
@@ -511,7 +521,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], dt: f32, threat: &su
                 // Each keeps its place in the band, a little closer up.
                 let to = plan.to + (look.pos - plan.centre).with_y(0.0) * plan.spread;
                 let to = Vec3::new(to.x, t.drawn(to.x, to.z, plan.to.y + 2.0).unwrap_or(plan.to.y), to.z);
-                let high = sp.beh.fly_height.max(0.8) * (0.8 + 0.4 * r.rand());
+                let high = sp.beh.fly_height.max(0.8) * (0.8 + 0.4 * r.rng.unit());
                 let via = (look.pos + to) * 0.5 + plan.out + Vec3::Y * high;
                 let dist = (to - look.pos).length() + plan.out.length();
                 r.state = State::Fly {
@@ -534,7 +544,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], dt: f32, threat: &su
                 let p = a.lerp(b, e);
                 let d = b - a;
                 if d.with_y(0.0).length() > 0.01 {
-                    look.yaw = d.x.atan2(d.z) + PI;
+                    look.yaw = crate::util::turn_toward(look.yaw, d.x.atan2(d.z) + PI, (dt * TURN).min(1.0));
                 }
                 // Never through the ground on the way.
                 let floor = t.drawn(p.x, p.z, p.y + 1.0).unwrap_or(p.y);
@@ -543,8 +553,8 @@ pub fn update(world: &mut hecs::World, species: &[Species], dt: f32, threat: &su
                     look.pos = to;
                     r.goal = to;
                     r.hurry = false;
-                    r.timer = 0.5 + r.rand();
-                    r.state = if perch { State::Perch { timer: 4.0 + r.rand() * 8.0 } } else { State::Ground };
+                    r.timer = 0.5 + r.rng.unit();
+                    r.state = if perch { State::Perch { timer: 4.0 + r.rng.unit() * 8.0 } } else { State::Ground };
                 } else {
                     r.state = State::Fly { from, via, to, t: tt, dur, perch };
                 }
@@ -568,8 +578,8 @@ pub fn update(world: &mut hecs::World, species: &[Species], dt: f32, threat: &su
                     };
                 } else {
                     r.state = State::Perch { timer };
-                    if r.rand() < dt * 0.5 {
-                        look.yaw += (r.rand() - 0.5) * 2.0;
+                    if r.rng.unit() < dt * 0.5 {
+                        look.yaw += (r.rng.unit() - 0.5) * 2.0;
                     }
                 }
                 continue;
@@ -588,10 +598,10 @@ pub fn update(world: &mut hecs::World, species: &[Species], dt: f32, threat: &su
                     r.along = band_way;
                 } else if r.along_timer <= 0.0 {
                     r.along = -r.along;
-                    r.along_timer = 15.0 + r.rand() * 40.0;
+                    r.along_timer = 15.0 + r.rng.unit() * 40.0;
                 }
                 if r.timer <= 0.0 {
-                    r.timer = 0.08 + r.rand() * 0.08;
+                    r.timer = 0.08 + r.rng.unit() * 0.08;
                     if let Some(d) = seaward(t, look.pos.x, look.pos.z) {
                         r.down = (r.down * 0.7 + d * 0.3).normalize_or(d);
                     }
@@ -663,7 +673,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], dt: f32, threat: &su
                             r.fed = super::carry::FULL_S;
                             r.hurry = false;
                             r.goal = look.pos;
-                            r.timer = 3.0 + r.rand() * 3.0;
+                            r.timer = 3.0 + r.rng.unit() * 3.0;
                         }
                     }
                 }
@@ -682,7 +692,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], dt: f32, threat: &su
                     if r.timer <= 0.0 {
                         // A roadrunner looking round; a quail keeping watch
                         // over its covey from a bush top.
-                        if (dash && r.rand() < 0.12) || (covey && r.rand() < 0.03) {
+                        if (dash && r.rng.unit() < 0.12) || (covey && r.rng.unit() < 0.03) {
                             if let Some(top) = top_spot(r, t, look.pos, 8.0) {
                                 r.state = State::Fly {
                                     from: look.pos,
@@ -707,9 +717,9 @@ pub fn update(world: &mut hecs::World, species: &[Species], dt: f32, threat: &su
                         if let Some(to) = run_spot(r, t, look.pos, bias, lo, hi) {
                             r.goal = to;
                             // A roadrunner sometimes goes at a sprint for nothing.
-                            r.hurry = dash && r.rand() < 0.25;
+                            r.hurry = dash && r.rng.unit() < 0.25;
                         }
-                        r.timer = if dash { 1.0 + r.rand() * 4.0 } else { 0.6 + r.rand() * 2.5 };
+                        r.timer = if dash { 1.0 + r.rng.unit() * 4.0 } else { 0.6 + r.rng.unit() * 2.5 };
                     }
                 }
                 if r.hurry {
@@ -743,7 +753,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], dt: f32, threat: &su
         }
         // Dev hook: VG_RUNNER=1 prints a surf bird's reading of the beach
         // now and then.
-        if r.style == Style::Surf && debug() == 1 && r.rand() < dt * 0.05 {
+        if r.style == Style::Surf && debug() == 1 && r.rng.unit() < dt * 0.05 {
             eprintln!(
                 "VG_RUNNER: at {:.1},{:.2},{:.1} goal {:.1},{:.2},{:.1} edge {:.2} sea {:.2} coast {:?} hurry {}",
                 look.pos.x,
@@ -769,7 +779,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], dt: f32, threat: &su
             match footing(t, to.x, to.z, look.pos.y, wade) {
                 Some(y) => {
                     look.pos = Vec3::new(to.x, y, to.z);
-                    look.yaw = dir.x.atan2(dir.z) + PI;
+                    look.yaw = crate::util::turn_toward(look.yaw, dir.x.atan2(dir.z) + PI, (dt * TURN).min(1.0));
                     r.stuck = 0.0;
                 }
                 None => {

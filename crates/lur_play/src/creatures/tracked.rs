@@ -63,12 +63,12 @@ impl Tracked {
     /// Remember the large animal `e` before it is despawned. Anything that
     /// is not a living walker is not kept.
     pub fn remember(&mut self, world: &hecs::World, e: hecs::Entity) {
-        let mut q = world.query_one::<(&Critter, &Creature, &Look, &Body, Option<&Age>, Option<&Kin>, Option<&crate::variety::Morph>, Option<&Coat>, Option<&super::sex::Sex>)>(e);
-        let Ok((crit, c, look, body, age, kin, morph, coat, sex)) = q.get() else {
+        let mut q = world.query_one::<(&Critter, &Creature, &Look, &Body, Option<&Age>, Option<&Kin>, Option<&crate::variety::Morph>, Option<&Coat>, Option<&super::sex::Sex>, Option<&super::walk::Flusher>)>(e);
+        let Ok((crit, c, look, body, age, kin, morph, coat, sex, flusher)) = q.get() else {
             return;
         };
         let stage = age.map_or(Stage::Adult, |a| a.stage);
-        if stage == Stage::Dead || crit.air.is_some() {
+        if stage == Stage::Dead || super::walk::flying(flusher) {
             return;
         }
         if self.records.len() >= MOST {
@@ -97,7 +97,7 @@ impl Tracked {
     /// have come back to: set down on the ground where it stood, which
     /// must be there to stand on (loaded voxels, or the generator's ground
     /// past full detail). Returns how many were put back.
-    pub fn restore(&mut self, world: &mut hecs::World, store: &Store, player: Vec3) -> u32 {
+    pub fn restore(&mut self, world: &mut hecs::World, species: &[super::Species], store: &Store, player: Vec3) -> u32 {
         let flat = |p: Vec3| Vec3::new(p.x - player.x, 0.0, p.z - player.z).length();
         self.records.retain(|r| flat(r.pos) <= FORGET_M);
         let mut put = 0;
@@ -129,6 +129,9 @@ impl Tracked {
                 look,
                 Age::new(r.stage),
             ));
+            if let Some(sp) = species.get(r.species) {
+                super::walk::kit(world, e, sp, None);
+            }
             if let Some(g) = r.group {
                 let _ = world.insert_one(e, Kin { group: g });
             }
@@ -189,7 +192,7 @@ mod tests {
         t.records.push(record(Vec3::new(700.0, 0.0, 0.0)));
         t.records.push(record(Vec3::new(400.0, 0.0, 0.0)));
         t.records.push(record(Vec3::new(100.0, 0.0, 0.0)));
-        assert_eq!(t.restore(&mut world, &store, Vec3::ZERO), 0);
+        assert_eq!(t.restore(&mut world, &[], &store, Vec3::ZERO), 0);
         // The one 700 m off is forgotten; the one in reach is kept until
         // there is ground under it, and the one between waits.
         assert_eq!(t.len(), 2);
@@ -211,7 +214,7 @@ mod tests {
         let mut world = hecs::World::new();
         let mut t = Tracked::default();
         t.records.push(record(Vec3::new(0.5, 0.0, 0.5)));
-        assert_eq!(t.restore(&mut world, &store, Vec3::new(150.0, 0.0, 0.0)), 1);
+        assert_eq!(t.restore(&mut world, &[], &store, Vec3::new(150.0, 0.0, 0.0)), 1);
         assert_eq!(t.len(), 0);
         let (kin, look) = world.query::<(&Kin, &Look)>().iter().map(|(k, l)| (k.group, l.pos)).next().expect("put back");
         assert_eq!(kin, 7, "came back without its herd");

@@ -1,3 +1,4 @@
+use crate::world::fields::Water;
 use crate::world::chronicle::geom::{densify, each_near};
 use crate::world::chronicle::{EventCtx, Process};
 use crate::world::fields::{Fields, Poi, Pos};
@@ -43,11 +44,11 @@ pub struct Glacier {
     /// How much lower the margins are than the middle (m).
     #[serde(default = "default_dome")]
     dome: f32,
-    ice: String,
+    ice: crate::library::MatName,
     #[serde(default)]
-    blue: Option<String>,
+    blue: Option<crate::library::MatName>,
     #[serde(default)]
-    moraine: Option<String>,
+    moraine: Option<crate::library::MatName>,
     #[serde(default = "default_crevasses")]
     crevasses: f32,
     /// Length of the rounded snout (m); 0, a sheer face at the end.
@@ -59,7 +60,7 @@ pub struct Glacier {
     /// How much sooner the margins end than the middle (m).
     #[serde(default)]
     lobe: f32,
-    #[serde(default = "default_meander")]
+    #[serde(default = "crate::defaults::meander")]
     meander: f32,
     #[serde(default)]
     region: Option<String>,
@@ -73,20 +74,17 @@ fn default_dome() -> f32 {
 fn default_crevasses() -> f32 {
     0.6
 }
-fn default_meander() -> f32 {
-    6.0
-}
 
 impl Process for Glacier {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let pts: Vec<Vec2> = self.path.iter().map(|p| cx.pos(p)).collect();
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let pts: Vec<Vec2> = cx.points(&self.path)?;
         if pts.len() < 2 {
-            return "skipped".into();
+            return Ok("skipped".into());
         }
         let line = densify(&pts, self.meander, cx.seed);
-        let ice = cx.mat(&self.ice);
-        let blue = self.blue.as_ref().map(|m| cx.mat(m)).unwrap_or(ice);
-        let moraine = self.moraine.as_ref().map(|m| cx.mat(m));
+        let ice = cx.mat(&self.ice)?;
+        let blue = self.blue.as_ref().map(|m| cx.mat(m)).transpose()?.unwrap_or(ice);
+        let moraine = self.moraine.as_ref().map(|m| cx.mat(m)).transpose()?;
         let (seed, cause) = (cx.seed, cx.cause);
         let rid = cx.f.region_id(self.region.as_deref().unwrap_or(&self.name));
         let n = line.len();
@@ -206,7 +204,7 @@ impl Process for Glacier {
             f.surface[i] = surf;
             f.region[i] = rid;
             f.cause[i] = cause;
-            f.water[i] = 0;
+            f.water[i] = Water::None;
             // The face: a cliff the last few metres, so its columns are
             // drawn as the biome's rock (the ice) right down.
             let edge = if toe { -(2.0 + self.snout * 0.04) } else { -5.0 };
@@ -233,7 +231,7 @@ impl Process for Glacier {
         if let Some(poi) = &self.poi {
             cx.pois.push(Poi { name: poi.clone(), pos: line[n / 2], cause });
         }
-        format!("glacier {total:.0} m long, {cells} m2 of ice, {cracked} m2 crevassed, face {face} m2, up to {thickest:.0} m thick")
+        Ok(format!("glacier {total:.0} m long, {cells} m2 of ice, {cracked} m2 crevassed, face {face} m2, up to {thickest:.0} m thick"))
     }
 }
 

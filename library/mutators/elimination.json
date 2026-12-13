@@ -1,0 +1,10 @@
+{
+  "name": "elimination",
+  "version": 1,
+  "introduced_by": "race_mutators",
+  "title": "ELIMINATION",
+  "notes": "Karts minus two go out before the final lap, spread evenly over the race: on the start line of laps spread out where there are laps enough, else evenly round the lap, moved onto a sector line within snap of a lap. At each point the last kart still running is out once every other has passed it, in a wreck's burst, and takes the last place still open. warn_m: how far before a point the kart in last place is warned, a step louder each time.",
+  "help": "The last kart at each point is out, until two race the final lap.",
+  "hooks": {"elimination": {"warn_m": [250, 120, 50], "snap": 0.12}},
+  "games": ["race"]
+}

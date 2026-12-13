@@ -103,9 +103,9 @@ fn d_sag() -> f32 {
 const PRAYER: [[u8; 3]; 5] = [[52, 84, 150], [226, 222, 210], [178, 54, 44], [58, 128, 82], [214, 170, 52]];
 
 impl Process for Flags {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let colours: Vec<[f32; 4]> = if self.colours.is_empty() { PRAYER.iter().map(|c| linear(*c)).collect() } else { self.colours.iter().map(|c| linear(*c)).collect() };
-        let centre = self.near.as_ref().map(|p| cx.pos(p));
+        let centre = self.near.as_ref().map(|p| cx.pos(p)).transpose()?;
         let within = |p: Vec2| centre.is_none_or(|c| c.distance(p) <= self.radius);
         // The tops of placed structures by name: the middle of the footprint,
         // at the highest voxel.
@@ -122,8 +122,8 @@ impl Process for Flags {
         };
         let mut lines: Vec<(Vec3, Vec3)> = Vec::new();
         for l in &self.lines {
-            let a = cx.pos(&l.from);
-            let b = cx.pos(&l.to);
+            let a = cx.pos(&l.from)?;
+            let b = cx.pos(&l.to)?;
             lines.push((Vec3::new(a.x, cx.f.height(a.x, a.y) + l.from_up, a.y), Vec3::new(b.x, cx.f.height(b.x, b.y) + l.to_up, b.y)));
         }
         if let Some(m) = &self.mast {
@@ -162,6 +162,6 @@ impl Process for Flags {
             cloth.flags.push(FlagLine { a: *a, b: *b, sag: self.sag, size: self.size, spacing: self.spacing, colours: colours.clone(), seed: cx.seed ^ (k as u32).wrapping_mul(2654435761) });
         }
         let metres: f32 = lines.iter().map(|(a, b)| a.distance(*b)).sum();
-        format!("{} flag lines, {metres:.0} m, {} lines in the world", lines.len(), n0 + lines.len())
+        Ok(format!("{} flag lines, {metres:.0} m, {} lines in the world", lines.len(), n0 + lines.len()))
     }
 }

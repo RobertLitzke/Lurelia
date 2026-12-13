@@ -112,6 +112,24 @@ impl Default for Drive {
     }
 }
 
+/// A figure's pose and the gun's place in its hands, body-local, as
+/// `Figure::snap` takes it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Snap {
+    pub pose: Pose,
+    pub gun: (Vec3, Quat),
+}
+
+impl Snap {
+    /// Part way from `self` to `b`.
+    pub fn lerp(&self, b: &Snap, k: f32) -> Snap {
+        Snap {
+            pose: self.pose.lerp(&b.pose, k),
+            gun: (self.gun.0.lerp(b.gun.0, k), self.gun.1.slerp(b.gun.1, k)),
+        }
+    }
+}
+
 /// A posed biped, and everything that is still settling.
 pub struct Figure {
     pub pose: Pose,
@@ -238,6 +256,26 @@ impl Figure {
     /// The pose to draw between two fixed steps.
     pub fn at(&self, alpha: f32) -> Pose {
         self.prev.lerp(&self.pose, alpha)
+    }
+
+    /// What it takes to draw the figure as it is `alpha` into the step, and
+    /// nothing of what is still settling: for a recording of it.
+    pub fn snap(&self, alpha: f32) -> Snap {
+        Snap {
+            pose: self.at(alpha),
+            gun: (self.gun_prev.0.lerp(self.gun.0, alpha), self.gun_prev.1.slerp(self.gun.1, alpha)),
+        }
+    }
+
+    /// A figure standing still in a recorded pose, to be drawn as a live
+    /// one is (at any alpha).
+    pub fn posed(rig: &Rig, snap: &Snap) -> Figure {
+        let mut f = Figure::new(rig, 0);
+        f.pose = snap.pose.clone();
+        f.prev = snap.pose.clone();
+        f.gun = snap.gun;
+        f.gun_prev = snap.gun;
+        f
     }
 
     /// One fixed step.

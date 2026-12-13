@@ -62,7 +62,7 @@ pub enum Ground {
 #[derive(Deserialize, Clone, Debug, schemars::JsonSchema)]
 pub struct KitDef {
     pub name: String,
-    #[serde(default = "one_u")]
+    #[serde(default = "crate::defaults::one_u")]
     #[allow(dead_code)] // read by tools/libfmt.py
     pub version: u32,
     #[serde(default)]
@@ -87,15 +87,20 @@ pub struct KitDef {
     #[serde(default)]
     pub shoulder: Option<String>,
     /// How far beside the surface a graded cut is feathered back, metres.
-    #[serde(default = "four")]
+    #[serde(default = "crate::defaults::four")]
     pub margin: f32,
     /// Riser height, metres: a graded kit with steps is a stair. Its line
-    /// hugs the ground, is cut into ground steeper than 45 degrees along or
-    /// across it, never flies, and climbs in level treads wherever it rises
-    /// at least 0.3 m a metre (route::stair_profile). 0, the default, a
-    /// smooth grade that spans gaps.
+    /// hugs the ground, is cut into it rather than flying, and where it
+    /// rises at least 0.3 m a metre it is laid out in straight flights of 6
+    /// to 14 risers with level landings between (route::stair). 0, the
+    /// default, a smooth grade that spans gaps.
     #[serde(default)]
     pub steps: f32,
+    /// A stair's going (tread depth), metres. 0, the default: 0.5 m on a
+    /// riser up to 0.3 m, and 0.5 to 0.75 m on a taller one, as the ground
+    /// allows.
+    #[serde(default)]
+    pub going: f32,
     #[serde(default)]
     pub walk: Option<WalkDef>,
     /// The slab where the line flies; on a stair (`steps`), the treads. A
@@ -121,7 +126,7 @@ pub struct KitDef {
     #[serde(default)]
     pub clear: f32,
     /// How high a `deck` line rides over the ground under it, metres.
-    #[serde(default = "two")]
+    #[serde(default = "crate::defaults::two")]
     pub lift: f32,
     /// How far a span may reach between supports before the router gives up
     /// and looks for another way round, metres.
@@ -225,22 +230,10 @@ pub struct PierDef {
     pub radius: f32,
     pub mat: String,
     /// Only where the deck stands at least this far above the ground.
-    #[serde(default = "one_f")]
+    #[serde(default = "crate::defaults::one")]
     pub min_drop: f32,
 }
 
-fn one_u() -> u32 {
-    1
-}
-fn one_f() -> f32 {
-    1.0
-}
-fn two() -> f32 {
-    2.0
-}
-fn four() -> f32 {
-    4.0
-}
 fn eighty() -> f32 {
     80.0
 }
@@ -326,6 +319,8 @@ pub struct Kit {
     pub lining: Mat,
     pub margin: f32,
     pub steps: f32,
+    /// A stair's going, metres (0: `route::stair::default_going`).
+    pub going: f32,
     pub walk: Option<Walk>,
     pub deck_thick: f32,
     pub deck_mat: Mat,
@@ -470,6 +465,7 @@ impl Kit {
             lining,
             margin: def.margin,
             steps: def.steps,
+            going: def.going,
             walk,
             deck_thick,
             deck_mat,
@@ -487,6 +483,14 @@ impl Kit {
             rise,
             drop,
         }
+    }
+
+    /// A stair cut into rock (Jokulgil's carved steps) or a kit with
+    /// headroom of its own (a tunnel): it may cut deeper than
+    /// `stair::CUT_LIMIT`, and its headroom is cut through whatever stands
+    /// over it, as a notch in a cliff.
+    pub fn cuts_deep(&self) -> bool {
+        self.name == "carved_steps" || self.clear > 0.0
     }
 
     /// The material at a point in the kit's own frame, or none for air.

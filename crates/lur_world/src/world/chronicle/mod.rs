@@ -16,7 +16,7 @@ pub mod geom;
 pub mod hydro;
 pub mod race_track;
 
-pub use ctx::{compile_structure, EventCtx, Process};
+pub use ctx::{compile_structure, EventCtx, EventState, Process};
 pub use events::defaults_used as event_defaults;
 pub(crate) use events::circuit::LAMP_POST;
 pub use gazetteer::gazetteer;
@@ -26,6 +26,7 @@ use super::fields::*;
 use super::flora;
 use super::noise::hash32;
 use crate::library::Library;
+use crate::util::name_key;
 use crate::util::FxHashMap as HashMap;
 use glam::{Vec2, Vec3};
 use std::path::Path;
@@ -48,6 +49,8 @@ pub struct Event {
     pub cause: String,
     /// The `event` name, as the registry spells it.
     pub kind: &'static str,
+    /// Its place in chronicle.json's list (0 first), for errors.
+    pub index: usize,
     /// Seed the event as if it stood at this place (1-based) in the sorted
     /// list: keeps its noise when events are added before it later.
     pub seed: Option<u32>,
@@ -61,7 +64,48 @@ pub struct Event {
 
 /// Read chronicle.json. Each event's `event` field names its kind; the rest of
 /// its fields are that kind's, and any key the kind doesn't know is reported.
-fn parse_chronicle(v: serde_json::Value, warnings: &mut Vec<String>) -> Result<Chronicle, String> {
+/// The structures whose voxels the code builds to fit where they go: an
+/// icefall down its wall (`icefall`), a circuit's start gantry and decks
+/// (`circuit`), and a race track's shapes and tunnels (race_track.rs). Each
+/// is in the library, with no ops, so a placement can name it, and `base:
+/// rim` keeps it where it was put rather than dropping it to the ground.
+pub const GENERATED_STRUCTURES: &[(&str, &[&str])] = &[
+    ("icefall", &["natural"]),
+    ("race_gate", &["landmark"]),
+    ("race_deck", &["landmark"]),
+    ("track_shape", &["landmark"]),
+    ("race_tunnel", &["landmark", "bore"]),
+];
+
+/// The library entry of one of `GENERATED_STRUCTURES`.
+pub fn generated_structure(name: &str, tags: &[&str]) -> crate::library::StructureDef {
+    serde_json::from_value(serde_json::json!({
+        "name": name,
+        "size": [1, 1, 1],
+        "anchor": [0, 0, 0],
+        "level": false,
+        "decays": false,
+        "base": "rim",
+        "tags": tags,
+        "ops": [],
+    }))
+    .expect("a generated structure reads as a structure")
+}
+
+/// Every material chronicle.json's events name in fields read as materials
+/// (`MatName`, `record_mats`), for `worldload::reach`. Events that don't
+/// parse name none; the build reports them.
+pub fn named_materials(chronicle: &serde_json::Value) -> Vec<String> {
+    let mut out = Vec::new();
+    for e in chronicle.get("events").and_then(|e| e.as_array()).into_iter().flatten() {
+        let Some(et) = e.get("event").and_then(|t| t.as_str()).and_then(events::find) else { continue };
+        let (_, seen) = crate::library::recording(|| (et.parse)(e.clone(), &mut |_| {}));
+        out.extend(seen);
+    }
+    out
+}
+
+fn parse_chronicle(v: serde_json::Value, lib: &Library, warnings: &mut Vec<String>) -> Result<Chronicle, String> {
     let serde_json::Value::Object(mut top) = v else {
         return Err("chronicle.json: not an object".into());
     };
@@ -91,12 +135,16 @@ fn parse_chronicle(v: serde_json::Value, warnings: &mut Vec<String>) -> Result<C
         let Some(et) = events::find(&tag) else {
             return Err(format!("chronicle.json: event {i} ({tag}): {}", events::unknown(&tag)));
         };
-        let process = (et.parse)(serde_json::Value::Object(m), &mut |k| warnings.push(format!("chronicle.json: event {i} ({tag}): unknown key {k}")))
-            .map_err(|e| format!("chronicle.json: event {i} ({tag}): {e}"))?;
+        let (process, mats) = crate::library::recording(|| (et.parse)(serde_json::Value::Object(m), &mut |k| warnings.push(format!("chronicle.json: event {i} ({tag}): unknown key {k}"))));
+        let process = process.map_err(|e| format!("chronicle.json: event {i} ({tag}): {e}"))?;
+        for n in mats.iter().filter(|n| lib.material(n).is_none()) {
+            warnings.push(format!("chronicle.json: event {i} ({tag}): no material {n}"));
+        }
         events.push(Event {
             year,
             cause,
             kind: et.name,
+            index: i,
             seed,
             late,
             process,
@@ -107,11 +155,6 @@ fn parse_chronicle(v: serde_json::Value, warnings: &mut Vec<String>) -> Result<C
 
 /// Load a world folder and build it: run the chronicle, classify biomes, place
 /// plants and features.
-/// A seed key from a name (FNV-1a), the same hash flora uses.
-fn name_key(name: &str) -> u32 {
-    name.bytes().fold(0x811c_9dc5u32, |h, b| (h ^ b as u32).wrapping_mul(0x0100_0193))
-}
-
 /// What each event's own randomness is keyed by, in the order the chronicle
 /// was sorted into: the `seed` it names, else its kind, its year and which of
 /// that kind in that year it is.
@@ -158,22 +201,9 @@ fn item_keys_for(event: u32, items: &[super::fields::Item]) -> Vec<u32> {
         .collect()
 }
 
-pub fn build_world(dir: &Path, lib: Library) -> Result<World, String> {
-    build_world_with(dir, lib, &[])
-}
-
-/// `build_world`, meeting the neighbours' edges (`world/seam.rs`): the
-/// strips are taken by the caller, from neighbours built first
-/// (`worldload::edges_for`), since building one installs its own
-/// material table.
-pub fn build_world_with(dir: &Path, lib: Library, edges: &[super::seam::Edge]) -> Result<World, String> {
-    let t0 = std::time::Instant::now();
-    let mut warnings = Vec::new();
-    let read = |name: &str| -> Result<serde_json::Value, String> {
-        let text = std::fs::read_to_string(dir.join(name)).map_err(|e| format!("{name}: {e}"))?;
-        serde_json::from_str(&text).map_err(|e| format!("{name}: {e}"))
-    };
-    let def: WorldDef = crate::library::parse_known(read("world.json")?, |k| warnings.push(format!("world.json: unknown key {k}"))).map_err(|e| format!("world.json: {e}"))?;
+/// The warnings for world.json values its types let through: weathers,
+/// seasons, the plants version and the fill.
+fn check_def(def: &WorldDef, warnings: &mut Vec<String>) {
     for k in crate::world::weather::Climate::unknown(&def.weather) {
         warnings.push(format!("world.json: no such weather as {k}"));
     }
@@ -198,7 +228,212 @@ pub fn build_world_with(dir: &Path, lib: Library, edges: &[super::seam::Edge]) -
             None => warnings.push(format!("world.json: no such season as {s}")),
         }
     }
-    let mut chron = parse_chronicle(read("chronicle.json")?, &mut warnings)?;
+}
+
+/// The events that build for people: towns and what they stand on, roads
+/// and paths, placed structures (bridges among them), fields, stairs and
+/// the small things set out beside them. Settlement is built on settled
+/// water (`run_events`): it reads the water's final shape and level, and a
+/// later settle leaves the ground it graded alone (`river::Keep`).
+pub const SETTLEMENT: &[&str] = &[
+    "town",
+    "city",
+    "village",
+    "settlement",
+    "canopy_town",
+    "road",
+    "route",
+    "path",
+    "network",
+    "place",
+    "fields",
+    "stairs",
+    "ribbon",
+    "seat",
+    "abandon",
+    "sign",
+    "lamp",
+    "flags",
+    "kites",
+    "area",
+];
+
+/// Whether events of kind `kind` are settlement (`SETTLEMENT`).
+pub fn is_settlement(kind: &str) -> bool {
+    SETTLEMENT.contains(&kind)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Settle the water this many more times after each settle, for the
+    /// test that settling again changes nothing.
+    static EXTRA_SETTLES: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Settle the lakes, rivers and cenotes now (`river::Settled`), borrowing
+/// their records from the events' state.
+fn settle_now(cx: &mut EventCtx) {
+    let mut st = cx.state.take::<events::river::Settled>();
+    let lakes = cx.state.take::<events::lake::Lakes>();
+    let rivers = cx.state.take::<events::river::Rivers>();
+    let cenotes = cx.state.take::<events::cenote::Cenotes>();
+    // No water yet: nothing to settle, and no copies of the fields to keep
+    // (a city's world is 40 million cells).
+    if st.count == 0 && lakes.0.is_empty() && rivers.0.is_empty() && cenotes.0.is_empty() {
+        *cx.state.get::<events::river::Settled>() = st;
+        return;
+    }
+    st.settle(&mut cx.f, &lakes, &rivers, &cenotes);
+    #[cfg(test)]
+    for _ in 0..EXTRA_SETTLES.with(|e| e.get()) {
+        st.settle(&mut cx.f, &lakes, &rivers, &cenotes);
+    }
+    *cx.state.get::<events::lake::Lakes>() = lakes;
+    *cx.state.get::<events::river::Rivers>() = rivers;
+    *cx.state.get::<events::cenote::Cenotes>() = cenotes;
+    *cx.state.get::<events::river::Settled>() = st;
+}
+
+/// Run the chronicle's events in order (`events` sorted by year, `keys`
+/// their `event_keys`), logging what each did and cost. The item keys of
+/// everything they placed (`item_keys_for`).
+///
+/// Unless `late`, the water is settled before each settlement event
+/// (`is_settlement`) that has any other event since the last settle (or no
+/// settle yet) before it, and the event reads the settled water
+/// (`Fields::settled`). With `late` it is settled once, after every event,
+/// and every event reads the flagged channel, as before.
+fn run_events(cx: &mut EventCtx, events: &[Event], keys: &[u32], world_seed: u32, late: bool, log: &mut Vec<String>) -> Result<Vec<u32>, String> {
+    let mut item_keys: Vec<u32> = Vec::new();
+    // Whether an event other than settlement has run since the last
+    // settle, and whether settlement has run since.
+    let (mut other_since, mut built_since) = (true, false);
+    for (k, ev) in events.iter().enumerate() {
+        let cause = (k + 1) as u16;
+        if ev.cause.trim().is_empty() {
+            cx.warnings.push(format!("event {k} ({}) has no cause", ev.kind));
+        }
+        let settlement = !late && is_settlement(ev.kind);
+        if !late {
+            if settlement && other_since {
+                let t = std::time::Instant::now();
+                settle_now(cx);
+                log.push(format!("{:>6}  {:<10} {:>7.0} ms  water settled for the {} after it", ev.year, "settle", t.elapsed().as_secs_f32() * 1000.0, ev.kind));
+                other_since = false;
+            } else if !settlement && built_since {
+                cx.state.get::<events::river::Settled>().mark_settlement(&cx.f);
+                built_since = false;
+            }
+            if settlement {
+                built_since = true;
+            } else {
+                other_since = true;
+            }
+        }
+        // Read the settled water, if there is any water yet.
+        cx.f.settled = settlement && cx.state.get::<events::river::Settled>().count > 0;
+        // The world seed and the event's key (above).
+        cx.year = ev.year;
+        cx.cause = cause;
+        cx.seed = hash32(world_seed ^ keys[k].wrapping_mul(0x9e37_79b9));
+        let before = (cx.placed.len(), cx.items.len());
+        let t_ev = std::time::Instant::now();
+        let msg = ev.process.apply(cx).map_err(|e| format!("chronicle.json: event {} ({}, year {}): {e}", ev.index, ev.kind, ev.year))?;
+        cx.f.settled = false;
+        item_keys.extend(item_keys_for(keys[k], &cx.items[before.1.min(cx.items.len())..]));
+        // What each event cost, so a world that takes a quarter of a minute
+        // to build says which event spent it.
+        let ms = t_ev.elapsed().as_secs_f32() * 1000.0;
+        log.push(format!(
+            "{:>6}  {:<10} {:>7.0} ms  {}{}",
+            ev.year,
+            ev.kind,
+            ms,
+            msg,
+            if cx.placed.len() > before.0 || cx.items.len() > before.1 {
+                format!(" [+{} structures, +{} items]", cx.placed.len() - before.0, cx.items.len() - before.1)
+            } else {
+                String::new()
+            }
+        ));
+    }
+    // The last settlement events' ground is theirs before anything after
+    // the chronicle (the seam's blend) changes it.
+    if !late && built_since {
+        cx.state.get::<events::river::Settled>().mark_settlement(&cx.f);
+    }
+    Ok(item_keys)
+}
+
+/// The world's rock: formations by height (`strata`, `strata_level`), the
+/// bedrock bands, and each neighbour's rock in this world's materials.
+#[allow(clippy::type_complexity)]
+fn rock_layers(def: &WorldDef, lib: &Library, edges: &[super::seam::Edge], warnings: &mut Vec<String>) -> (Vec<(Mat, f32)>, Vec<(Mat, f32)>, Vec<Mat>, Vec<super::fields::SeamRock>) {
+    // Rock formations by height.
+    let mut strata = Vec::new();
+    for (name, base) in &def.strata {
+        match lib.material(name) {
+            Some(m) => strata.push((m, *base)),
+            None => warnings.push(format!("world strata: unknown material {name}")),
+        }
+    }
+    strata.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
+    let strata_level: Vec<Mat> = def.strata_level.iter().filter_map(|n| lib.material(n)).collect();
+
+    // Bedrock bands.
+    let total: f32 = def.rock.iter().map(|r| r.1).sum::<f32>().max(1e-6);
+    let mut acc = 0.0;
+    let mut rock = Vec::new();
+    for (name, w) in &def.rock {
+        acc += w / total;
+        match lib.material(name) {
+            Some(m) => rock.push((m, acc)),
+            None => warnings.push(format!("world rock: unknown material {name}")),
+        }
+    }
+
+    // Each neighbour's rock in this world's materials, for the cliffs near
+    // the seam (`World::rock_near`). Left out where this world's library
+    // lacks a material it names: half a neighbour's beds would be worse
+    // than this world's own.
+    let seam_rock: Vec<super::fields::SeamRock> = edges
+        .iter()
+        .filter_map(|e| {
+            let mut strata = e.strata.iter().map(|(n, b)| Some((lib.material(n)?, *b))).collect::<Option<Vec<_>>>()?;
+            strata.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
+            let strata_level = e.strata_level.iter().map(|n| lib.material(n)).collect::<Option<Vec<_>>>()?;
+            let total: f32 = e.rock.iter().map(|r| r.1).sum::<f32>().max(1e-6);
+            let mut acc = 0.0;
+            let rock = e
+                .rock
+                .iter()
+                .map(|(n, w)| {
+                    acc += w / total;
+                    Some((lib.material(n)?, acc))
+                })
+                .collect::<Option<Vec<_>>>()?;
+            Some(super::fields::SeamRock { side: e.side, rock, strata, strata_level, strata_swell: e.strata_swell })
+        })
+        .collect();
+    (rock, strata, strata_level, seam_rock)
+}
+
+/// Build the world in folder `dir` with `lib`, meeting no neighbours.
+pub fn build_world(dir: &Path, lib: Library) -> Result<World, String> {
+    build_world_with(&crate::worldload::WorldFiles::at(dir), lib, &[])
+}
+
+/// `build_world`, meeting the neighbours' edges (`world/seam.rs`): the
+/// strips are taken by the caller, from neighbours built first
+/// (`worldload::edges_for`), since building one installs its own
+/// material table.
+pub fn build_world_with(files: &crate::worldload::WorldFiles, lib: Library, edges: &[super::seam::Edge]) -> Result<World, String> {
+    let t0 = std::time::Instant::now();
+    let dir = files.dir.as_path();
+    let mut warnings = Vec::new();
+    let def: WorldDef = crate::library::parse_known(files.world_json()?.clone(), |k| warnings.push(format!("world.json: unknown key {k}"))).map_err(|e| format!("world.json: {e}"))?;
+    check_def(&def, &mut warnings);
+    let mut chron = parse_chronicle(files.chronicle_json()?.clone(), &lib, &mut warnings)?;
     let mut log = Vec::new();
     let mut events = std::mem::take(&mut chron.events);
     events.sort_by_key(|e| e.year);
@@ -220,36 +455,17 @@ pub fn build_world_with(dir: &Path, lib: Library, edges: &[super::seam::Edge]) -
         None => None,
     };
     let keys = event_keys(events.iter().map(|e| (e.kind, e.year, e.seed, e.late)), def.seeds_v1());
-    let mut item_keys: Vec<u32> = Vec::new();
-    for (k, ev) in events.iter().enumerate() {
-        let cause = (k + 1) as u16;
-        if ev.cause.trim().is_empty() {
-            cx.warnings.push(format!("event {k} ({}) has no cause", ev.kind));
-        }
-        // The world seed and the event's key (above).
-        cx.year = ev.year;
-        cx.cause = cause;
-        cx.seed = hash32(def.seed ^ keys[k].wrapping_mul(0x9e37_79b9));
-        let before = (cx.placed.len(), cx.items.len());
-        let t_ev = std::time::Instant::now();
-        let msg = ev.process.apply(&mut cx);
-        item_keys.extend(item_keys_for(keys[k], &cx.items[before.1.min(cx.items.len())..]));
-        // What each event cost, so a world that takes a quarter of a minute
-        // to build says which event spent it.
-        let ms = t_ev.elapsed().as_secs_f32() * 1000.0;
-        log.push(format!(
-            "{:>6}  {:<10} {:>7.0} ms  {}{}",
-            ev.year,
-            ev.kind,
-            ms,
-            msg,
-            if cx.placed.len() > before.0 || cx.items.len() > before.1 {
-                format!(" [+{} structures, +{} items]", cx.placed.len() - before.0, cx.items.len() - before.1)
-            } else {
-                String::new()
-            }
-        ));
+    // With a tide the rivers run on across the flats it uncovers, down to low
+    // water (river.rs `extend_to_low`). Set before the events, which may
+    // settle the water; no event reads it.
+    if let Some(t) = def.tide {
+        cx.f.low_water = def.sea_level_m - t.range.max(0.0);
     }
+    // VG_SETTLE_LATE=1: the water settles once, after every event, and
+    // settlement reads the flagged channel, as before settlement was built
+    // on settled water.
+    let late = lur_base::knob::VG_SETTLE_LATE.on();
+    let item_keys = run_events(&mut cx, &events, &keys, def.seed, late, &mut log)?;
     // The stages after the chronicle, timed the same way the events are: on a
     // big world most of the build is here, not in the events.
     let mut stages: Vec<(&str, f32)> = Vec::new();
@@ -279,17 +495,23 @@ pub fn build_world_with(dir: &Path, lib: Library, edges: &[super::seam::Edge]) -
         ));
     }
     // A spawn on land the generator shaped is given by name (`spawn_at`).
-    let spawn_at = def.spawn_at.clone().map(|p| (cx.pos(&p), cx.turn(&p)));
-    let rivers = cx.state.take::<events::river::Rivers>();
-    let lakes = cx.state.take::<events::lake::Lakes>();
-    // With a tide the rivers run on across the flats it uncovers, down to low
-    // water (river.rs `extend_to_low`).
-    if let Some(t) = def.tide {
-        cx.f.low_water = def.sea_level_m - t.range.max(0.0);
+    let spawn_at = match &def.spawn_at {
+        Some(p) => Some((cx.pos(p).map_err(|e| format!("world.json spawn_at: {e}"))?, cx.turn(p))),
+        None => None,
+    };
+    if late {
+        let rivers = cx.state.take::<events::river::Rivers>();
+        let lakes = cx.state.take::<events::lake::Lakes>();
+        events::river::settle_water(&mut cx.f, &lakes, &rivers);
+        let cenotes = cx.state.take::<events::cenote::Cenotes>();
+        events::cenote::settle(&mut cx.f, &cenotes);
+    } else {
+        // Once more after the last event, over everything since the last
+        // settle; settlement's ground is left as it was built.
+        settle_now(&mut cx);
+        // Its copies of the fields are not needed past here.
+        drop(cx.state.take::<events::river::Settled>());
     }
-    events::river::settle_water(&mut cx.f, &lakes, &rivers);
-    let cenotes = cx.state.take::<events::cenote::Cenotes>();
-    events::cenote::settle(&mut cx.f, &cenotes);
     // Rivers were carved just now, after the blend: lay each crossing onto
     // the neighbour's channel.
     for (e, k) in edges.iter().zip(super::seam::stitch(&mut cx.f, edges)) {
@@ -298,6 +520,11 @@ pub fn build_world_with(dir: &Path, lib: Library, edges: &[super::seam::Edge]) -
         }
     }
     stage("water settling", &mut stages);
+    // Every bridge, and each town's streets and buildings, measured against
+    // the water's final shape (crossing.rs): notes, not warnings.
+    let world_name = dir.file_name().map_or_else(|| def.name.clone(), |n| n.to_string_lossy().into_owned());
+    log.extend(super::crossing::audit(&mut cx, &world_name));
+    stage("bridge audit", &mut stages);
     // The race track over all of it: whatever the world did, the road and
     // its corridor are the track's.
     if let Some(t) = &track {
@@ -306,7 +533,7 @@ pub fn build_world_with(dir: &Path, lib: Library, edges: &[super::seam::Edge]) -
         cx.seed = hash32(def.seed ^ 0x7ac4_0001);
         let world_placed = cx.placed.len();
         let t_ev = std::time::Instant::now();
-        let msg = race_track::stamp(&mut cx, t, world_placed);
+        let msg = race_track::stamp(&mut cx, t, world_placed).map_err(|e| format!("track.json: {e}"))?;
         log.push(format!("{:>6}  {:<10} {:>7.0} ms  {msg}", "last", "track", t_ev.elapsed().as_secs_f32() * 1000.0));
         stage("track", &mut stages);
     }
@@ -327,19 +554,9 @@ pub fn build_world_with(dir: &Path, lib: Library, edges: &[super::seam::Edge]) -
         cx.f.shore = crate::world::surf::Shore::build(&cx.f, &s, crate::world::drawn::HEIGHTS_N as usize);
     }
     stage("fields derive", &mut stages);
-    let tubes = cx.state.take::<events::lava_tube::Tubes>().0;
-    let towers = cx.state.take::<events::tower::Towers>().0;
-    let mut bones = cx.state.take::<crate::world::bones::Bones>();
-    bones.index(cx.f.size);
-    let growths = cx.state.take::<events::tower::Growths>().0;
     let mut cx_when = std::mem::take(&mut cx.when);
-    let city = cx.state.take::<super::city::City>();
-    let circuits = cx.state.take::<events::circuit::Circuits>().0;
-    let cloth = cx.state.take::<crate::world::cloth::Cloth>();
-    let roosts = cx.state.take::<events::roost::Roosts>().0;
-    let mut ribbons = cx.state.take::<super::route::ribbon::Ribbons>();
-    ribbons.index();
     let EventCtx {
+        state,
         mut f,
         shapes: world_shapes,
         placed,
@@ -394,59 +611,14 @@ pub fn build_world_with(dir: &Path, lib: Library, edges: &[super::seam::Edge]) -
         })
         .collect();
 
-    // Rock formations by height.
-    let mut strata = Vec::new();
-    for (name, base) in &def.strata {
-        match lib.material(name) {
-            Some(m) => strata.push((m, *base)),
-            None => warnings.push(format!("world strata: unknown material {name}")),
-        }
-    }
-    strata.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
-    let strata_level: Vec<Mat> = def.strata_level.iter().filter_map(|n| lib.material(n)).collect();
-
-    // Bedrock bands.
-    let total: f32 = def.rock.iter().map(|r| r.1).sum::<f32>().max(1e-6);
-    let mut acc = 0.0;
-    let mut rock = Vec::new();
-    for (name, w) in &def.rock {
-        acc += w / total;
-        match lib.material(name) {
-            Some(m) => rock.push((m, acc)),
-            None => warnings.push(format!("world rock: unknown material {name}")),
-        }
-    }
-
-    // Each neighbour's rock in this world's materials, for the cliffs near
-    // the seam (`World::rock_near`). Left out where this world's library
-    // lacks a material it names: half a neighbour's beds would be worse
-    // than this world's own.
-    let seam_rock: Vec<super::fields::SeamRock> = edges
-        .iter()
-        .filter_map(|e| {
-            let mut strata = e.strata.iter().map(|(n, b)| Some((lib.material(n)?, *b))).collect::<Option<Vec<_>>>()?;
-            strata.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
-            let strata_level = e.strata_level.iter().map(|n| lib.material(n)).collect::<Option<Vec<_>>>()?;
-            let total: f32 = e.rock.iter().map(|r| r.1).sum::<f32>().max(1e-6);
-            let mut acc = 0.0;
-            let rock = e
-                .rock
-                .iter()
-                .map(|(n, w)| {
-                    acc += w / total;
-                    Some((lib.material(n)?, acc))
-                })
-                .collect::<Option<Vec<_>>>()?;
-            Some(super::fields::SeamRock { side: e.side, rock, strata, strata_level, strata_swell: e.strata_swell })
-        })
-        .collect();
+    let (rock, strata, strata_level, seam_rock) = rock_layers(&def, &lib, edges, &mut warnings);
 
     // This world's own grading, if it has any (library::WorldLook); the
     // renderer puts it over each style's look when the world is shown.
     let (look, look_problems) = crate::library::load_world_look(dir);
     warnings.extend(look_problems);
 
-    let doors = lib.materials.iter().filter(|m| m.name.starts_with("door_")).filter_map(|m| lib.material(&m.name)).collect();
+    let doors = lib.materials.iter().filter(|m| m.is_door()).filter_map(|m| lib.material(&m.name)).collect();
     let mut world = World {
         doors,
         spawn: Vec3::ZERO,
@@ -475,18 +647,18 @@ pub fn build_world_with(dir: &Path, lib: Library, edges: &[super::seam::Edge]) -
         strata,
         strata_level,
         seam_rock,
-        tubes,
-        towers,
-        bones,
-        growths,
+        tubes: Vec::new(),
+        towers: Vec::new(),
+        bones: Default::default(),
+        growths: Vec::new(),
         when: std::mem::take(&mut cx_when),
         shown: Vec::new(),
         standing: Vec::new(),
-        city,
-        ribbons,
-        circuits,
-        cloth,
-        roosts,
+        city: Default::default(),
+        ribbons: Default::default(),
+        circuits: Vec::new(),
+        cloth: Default::default(),
+        roosts: Vec::new(),
         survey: None,
         site: None,
         realm_swaps: Vec::new(),
@@ -495,6 +667,9 @@ pub fn build_world_with(dir: &Path, lib: Library, edges: &[super::seam::Edge]) -
         warnings,
         build_ms: 0.0,
     };
+    // What the events kept between them: tunnels, towers, bones, a city,
+    // ribbons and the rest (`EventState::finish`).
+    state.finish(&mut world);
     stage("world assembly", &mut stages);
     flora::reseat_features(&mut world);
     flora::place_features(&mut world);
@@ -671,6 +846,35 @@ mod tests {
             size: 1.0,
             cause: 1,
             surface: true,
+        }
+    }
+
+    /// Built with the water settled three more times after every settle,
+    /// two small worlds with rivers, lakes, falls and settlement come out as
+    /// they do built normally.
+    #[test]
+    fn settling_again_changes_no_world() {
+        let root = crate::library::data_root();
+        let (base, _) = crate::library::Library::load(&root);
+        for name in ["hemlow_lanes", "cinderhorn_falls"] {
+            let files = crate::worldload::WorldFiles::at(&root.join("worlds").join(name));
+            let build = |extra: u32| {
+                EXTRA_SETTLES.with(|e| e.set(extra));
+                let (lib, _) = crate::worldload::for_world(base.clone(), &root.join("library"), &files, false);
+                let w = build_world_with(&files, lib, &[]).unwrap_or_else(|e| panic!("{name}: {e}"));
+                EXTRA_SETTLES.with(|e| e.set(0));
+                w
+            };
+            let (a, b) = (build(0), build(3));
+            assert!(a.log.iter().any(|l| l.contains("water settled for the")), "{name}: the water was never settled before settlement");
+            assert!(!a.f.inland.is_empty(), "{name}: no water");
+            let worst = a.f.h.iter().zip(&b.f.h).map(|(x, y)| (x - y).abs()).fold(0.0f32, f32::max);
+            assert!(worst <= 1e-3, "{name}: heights moved by {worst} m");
+            assert_eq!(a.f.inland.len(), b.f.inland.len(), "{name}: water cells");
+            for (i, w) in &a.f.inland {
+                let o = b.f.inland.get(i).unwrap_or_else(|| panic!("{name}: no water at {i}"));
+                assert!((w.level - o.level).abs() <= 1e-3, "{name}: level at {i}: {} then {}", w.level, o.level);
+            }
         }
     }
 

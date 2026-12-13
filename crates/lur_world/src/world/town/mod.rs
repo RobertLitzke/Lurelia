@@ -22,8 +22,11 @@ pub mod country;
 pub mod extent;
 pub mod graph;
 pub mod grow;
+pub mod junction;
 pub mod lots;
+pub mod metrics;
 pub mod sketch;
+pub mod tidy;
 
 use crate::world::noise::{hash32, perlin2, unit};
 use glam::Vec2;
@@ -40,6 +43,15 @@ pub trait Ground {
     /// laid before the town): streets don't run through it and nothing is
     /// built on it.
     fn taken(&self, _p: Vec2) -> bool {
+        false
+    }
+    /// Water, or too close to it to build a plot on: the plots keep to
+    /// this (`lots::build`). Without a margin of its own, `wet`.
+    fn near_wet(&self, p: Vec2) -> bool {
+        self.wet(p)
+    }
+    /// Whether the water is settled: then wall towers keep off it too.
+    fn settled(&self) -> bool {
         false
     }
 }
@@ -145,6 +157,10 @@ pub struct Spec {
     /// the town's own streets branch off them. They are not paved; the
     /// caller lays them (a race road through a town).
     pub streets: Vec<(Vec<Vec2>, f32)>,
+    /// Which generator: 1 the present one, 2 the one `notes/TOWNS_PLAN.md`
+    /// builds. From 2 the street graph is tidied by `tidy` and grids share
+    /// one frame.
+    pub plan: u8,
 }
 
 /// The notable places of a town, each the caller's choice.
@@ -179,12 +195,24 @@ pub struct Features {
     /// Footprint houses are drawn on the plots no library house takes;
     /// false leaves those plots for `infill`.
     pub footprints: bool,
+    /// Plan 2: what may stand in the middle of a court, picked per court
+    /// (empty: a tree).
+    pub court: Vec<Centre>,
 }
 
 impl Default for Features {
     fn default() -> Self {
-        Features { market: true, squares: 0, churches: 1, parks: 0, alleys: true, yards: true, landmarks: Vec::new(), houses: Vec::new(), infill: 0, paths: false, footprints: true }
+        Features { market: true, squares: 0, churches: 1, parks: 0, alleys: true, yards: true, landmarks: Vec::new(), houses: Vec::new(), infill: 0, paths: false, footprints: true, court: Vec::new() }
     }
+}
+
+/// What stands in the middle of a court's widening.
+#[derive(Clone, Debug)]
+pub enum Centre {
+    /// One of the kit's trees in a small unpaved bed.
+    Tree,
+    /// A library structure (a well, a cross); `near` is ignored.
+    Structure(Landmark),
 }
 
 /// A structure the caller places: its footprint (metres, unturned), and
@@ -336,6 +364,13 @@ pub struct Plan {
     pub paths: Vec<Vec<Vec2>>,
     /// Turning circles at the ends of closes.
     pub turnings: Vec<Vec2>,
+    /// Plan 2: the street ends kept on purpose, each with the way the
+    /// street runs into it (`tidy::resolve_ends`); `lots` adds the widening,
+    /// what stands in it and whether a building closes it.
+    pub courts: Vec<tidy::Court>,
+    /// Plan 2: the narrow ground between two streets that meet at under 50
+    /// degrees, left unbuilt; the ones small enough to pave as a little place.
+    pub wedges: Vec<Vec<Vec2>>,
     /// Parks, likewise.
     pub parks: Vec<(Vec2, f32)>,
     /// Landmarks placed.
@@ -353,6 +388,9 @@ pub struct Plan {
     /// Things worth saying in the summary that are not problems.
     pub notes_quiet: Vec<String>,
     pub stats: PlotStats,
+    /// Plan 2: how the streets are drawn where they meet and change width
+    /// (`junction.rs`); None on plan 1, which draws each way as it is.
+    pub junctions: Option<junction::Layout>,
 }
 
 /// Which of a kit's trees stands at a spot (`TownKit::trees`).
@@ -732,18 +770,29 @@ pub fn generate(spec: &Spec, ground: &dyn Ground) -> Plan {
         grow::fill(&mut g, &dist, d, style, ground, spec, &mut rng);
     }
     g.prune(26.0);
-    grow::reach_on(&mut g, ground);
-    let canal_bridges = grow::bridge_canals(&mut g, ground);
-    if canal_bridges > 0 {
-        plan.notes_quiet.push(format!("{canal_bridges} canal bridges"));
+    if spec.plan >= 2 {
+        let canal_bridges = grow::bridge_canals(&mut g, ground);
+        if canal_bridges > 0 {
+            plan.notes_quiet.push(format!("{canal_bridges} canal bridges"));
+        }
+        // Every street end joined on, kept as a court or taken off, and
+        // the junctions made sound.
+        plan.courts = tidy::tidy(&mut g, &dist, ground, spec);
+    } else {
+        grow::reach_on(&mut g, ground);
+        let canal_bridges = grow::bridge_canals(&mut g, ground);
+        if canal_bridges > 0 {
+            plan.notes_quiet.push(format!("{canal_bridges} canal bridges"));
+        }
+        grow::link_edge_ends(&mut g, &dist, ground);
+        g.prune(40.0);
+        // Streets left hanging out at the edge go; the country roads stay.
+        g.prune_outer(|p| dist.sd(p) > -0.15 * dist.radius, rank::COUNTRY);
     }
-    grow::link_edge_ends(&mut g, &dist, ground);
-    g.prune(40.0);
-    // Streets left hanging out at the edge go; the country roads stay.
-    g.prune_outer(|p| dist.sd(p) > -0.15 * dist.radius, rank::COUNTRY);
-    g.hand_over(rank::MAIN, rank::COUNTRY);
-    // A close ends in a turning circle.
-    {
+    g.hand_over(rank::MAIN, rank::COUNTRY, spec.plan >= 2);
+    // A close ends in a turning circle. On plan 2 the closes are courts,
+    // which `lots` widens.
+    if spec.plan < 2 {
         let deg = g.degrees();
         let close_end = |n: u32| g.segs.iter().any(|s| s.alive && s.rank == rank::CLOSE && (s.a == n || s.b == n));
         plan.turnings = g.ends.iter().filter(|&&n| deg[n as usize] == 1 && close_end(n)).map(|&n| g.nodes[n as usize]).collect();
@@ -831,6 +880,14 @@ pub fn generate(spec: &Spec, ground: &dyn Ground) -> Plan {
     lots::build(&mut plan, &dist, spec, ground, &mut rng);
     if spec.fields > 0.0 {
         country::fields(&mut plan, &dist, spec, ground);
+    }
+    // Plan 2: tapers, junction pads and planes, from the finished streets
+    // and buildings (an arc keeps off a building on its corner).
+    if spec.plan >= 2 {
+        let mut lay = junction::Layout::build(&plan, ground);
+        // Lanes too steep to walk up as a ramp, laid as steps.
+        lay.steps = junction::stepped(&plan, &lay, ground);
+        plan.junctions = Some(lay);
     }
     plan.districts = dist;
     plan
@@ -924,25 +981,154 @@ fn score_ring(c: Vec2, frac: f32, ext: &extent::Extent, least: f32) -> Vec<f32> 
         .collect()
 }
 
+/// How far a bridge's end stands back from the water's edge onto the bank,
+/// metres: its abutment.
+pub const ABUTMENT: f32 = 1.25;
+
+/// Water narrower than this, crossed with land at both ends, is carried
+/// under the street in a culvert rather than bridged.
+pub const CULVERT: f32 = 4.0;
+
+/// A stretch of a street carried over water, as distances along its line:
+/// the deck from `a` to `b`, the water from `wa` to `wb`. Each end of the
+/// deck is on the bank, `ABUTMENT` m past the water's edge, unless the line
+/// itself ends in the water there (`open`): half a bridge, which meets
+/// another mid river.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Crossing {
+    pub a: f32,
+    pub b: f32,
+    pub wa: f32,
+    pub wb: f32,
+    pub open: [bool; 2],
+}
+
+/// The crossings of a street's line `pts` (`wet_pts` flags its points in
+/// water), `half` m wide. The line is walked in quarter metres, so each end
+/// is found at the water's real edge, not at whichever point of the line
+/// happens to be dry (they are 5 or 6 m apart). Water that a point of the
+/// line stands in is always crossed; water between two dry points (a stream
+/// narrower than their spacing) only where it reaches across the street on
+/// both sides, not where the street clips the edge of a pond or the shore.
+/// Crossings less than 4 m apart are one.
+pub fn crossings(pts: &[Vec2], wet_pts: &[bool], half: f32, wet: &dyn Fn(Vec2) -> bool) -> Vec<Crossing> {
+    const STEP: f32 = 0.25;
+    let n = pts.len();
+    if n < 2 {
+        return Vec::new();
+    }
+    let mut cum = vec![0.0f32; n];
+    for k in 1..n {
+        cum[k] = cum[k - 1] + pts[k - 1].distance(pts[k]);
+    }
+    let len = cum[n - 1];
+    if len < STEP {
+        return Vec::new();
+    }
+    let m = (len / STEP).ceil() as usize;
+    let s_of = |j: usize| (j as f32 * STEP).min(len);
+    let mut ws: Vec<bool> = (0..=m).map(|j| wet(lots::point_at(pts, s_of(j)).0)).collect();
+    // A point flagged wet is wet, whatever the samples beside it found.
+    let mut forced = vec![false; m + 1];
+    for k in (0..n).filter(|&k| wet_pts.get(k).copied().unwrap_or(false)) {
+        let j = ((cum[k] / STEP).round() as usize).min(m);
+        ws[j] = true;
+        forced[j] = true;
+    }
+    let mut runs: Vec<(f32, f32)> = Vec::new();
+    let mut j = 0;
+    while j <= m {
+        if !ws[j] {
+            j += 1;
+            continue;
+        }
+        let j0 = j;
+        while j < m && ws[j + 1] {
+            j += 1;
+        }
+        let j1 = j;
+        j += 1;
+        let wa = if j0 == 0 { 0.0 } else { s_of(j0) - STEP * 0.5 };
+        let wb = if j1 == m { len } else { s_of(j1) + STEP * 0.5 };
+        // Water each side of the street somewhere along the wet stretch (a
+        // metre either way, for a stream that crosses at a slant).
+        let across = || {
+            let side = |sgn: f32| {
+                let mut s = (wa - 1.0).max(0.0);
+                while s <= (wb + 1.0).min(len) {
+                    let (p, u) = lots::point_at(pts, s);
+                    let v = Vec2::new(-u.y, u.x) * sgn * (half + 0.5);
+                    if [0.5, 1.0].iter().any(|&f| wet(p + v * f)) {
+                        return true;
+                    }
+                    s += 0.5;
+                }
+                false
+            };
+            side(1.0) && side(-1.0)
+        };
+        if forced[j0..=j1].iter().any(|&f| f) || across() {
+            match runs.last_mut() {
+                Some(last) if wa - last.1 < 4.0 => last.1 = wb,
+                _ => runs.push((wa, wb)),
+            }
+        }
+    }
+    runs.into_iter()
+        .map(|(wa, wb)| {
+            let open = [wa <= 0.0, wb >= len];
+            Crossing { a: if open[0] { 0.0 } else { (wa - ABUTMENT).max(0.0) }, b: if open[1] { len } else { (wb + ABUTMENT).min(len) }, wa, wb, open }
+        })
+        .collect()
+}
+
+/// Made-up ground, a plain spec and a hash of a whole plan, for the tests
+/// here and in the stages of the towns plan that follow.
 #[cfg(test)]
-mod tests {
-    use super::graph::seg_foot;
+pub(crate) mod testkit {
     use super::*;
 
-    struct Flat;
-    impl Ground for Flat {
-        fn height(&self, _p: Vec2) -> f32 {
-            10.0
-        }
-        fn wet(&self, _p: Vec2) -> bool {
-            false
-        }
-        fn size(&self) -> f32 {
-            512.0
+    /// A tilted plane with an optional round hill, sea east of a wavy line
+    /// and a river along a wavy line.
+    pub struct Land {
+        pub size: f32,
+        pub base: f32,
+        /// Metres of rise per metre east and south.
+        pub tilt: Vec2,
+        /// Centre, height, radius.
+        pub hill: Option<(Vec2, f32, f32)>,
+        /// Sea east of about this x.
+        pub sea_x: Option<f32>,
+        /// A river 18 m wide along about this z.
+        pub river: Option<f32>,
+    }
+
+    impl Land {
+        pub fn flat(size: f32) -> Land {
+            Land { size, base: 10.0, tilt: Vec2::ZERO, hill: None, sea_x: None, river: None }
         }
     }
 
-    fn spec(streets: Vec<(Vec<Vec2>, f32)>) -> Spec {
+    impl Ground for Land {
+        fn height(&self, p: Vec2) -> f32 {
+            let hill = self.hill.map_or(0.0, |(c, h, r)| h * (-(p.distance_squared(c)) / (r * r)).exp());
+            self.base + self.tilt.dot(p) + hill
+        }
+        fn wet(&self, p: Vec2) -> bool {
+            p.x < 0.0
+                || p.y < 0.0
+                || p.x >= self.size
+                || p.y >= self.size
+                || self.sea_x.is_some_and(|x| p.x > x + 12.0 * (p.y / 37.0).sin())
+                || self.river.is_some_and(|z| (p.y - z - 18.0 * (p.x / 53.0).sin()).abs() < 9.0)
+        }
+        fn size(&self) -> f32 {
+            self.size
+        }
+    }
+
+    /// A small maze town on flat ground, without market or fields.
+    pub fn spec(streets: Vec<(Vec<Vec2>, f32)>) -> Spec {
         Spec {
             centre: Vec2::new(256.0, 256.0),
             radius: 90.0,
@@ -965,7 +1151,307 @@ mod tests {
             roads: Vec::new(),
             jetties: false,
             streets,
+            plan: 1,
         }
+    }
+
+    /// FNV-1a over 32-bit words: written out here so its values never
+    /// change with the Rust version, as `DefaultHasher`'s may.
+    pub struct Fnv(pub u64);
+
+    impl Fnv {
+        pub fn new() -> Fnv {
+            Fnv(0xcbf2_9ce4_8422_2325)
+        }
+        pub fn u(&mut self, v: u32) {
+            for b in v.to_le_bytes() {
+                self.0 ^= b as u64;
+                self.0 = self.0.wrapping_mul(0x0100_0000_01b3);
+            }
+        }
+        pub fn f(&mut self, v: f32) {
+            self.u(v.to_bits());
+        }
+        pub fn v(&mut self, v: Vec2) {
+            self.f(v.x);
+            self.f(v.y);
+        }
+        pub fn line(&mut self, pts: &[Vec2]) {
+            self.u(pts.len() as u32);
+            for &p in pts {
+                self.v(p);
+            }
+        }
+        pub fn s(&mut self, s: &str) {
+            self.u(s.len() as u32);
+            for b in s.bytes() {
+                self.u(b as u32);
+            }
+        }
+    }
+
+    /// A hash of everything a plan holds: any change to a town shows.
+    pub fn plan_hash(plan: &Plan) -> u64 {
+        let mut h = Fnv::new();
+        h.u(plan.ways.len() as u32);
+        for w in &plan.ways {
+            h.line(&w.pts);
+            h.u(w.rank as u32);
+            h.u(w.style as u32);
+            h.f(w.half);
+            h.f(w.walk);
+            h.u(w.wet.iter().filter(|&&x| x).count() as u32);
+            h.u(w.drawn as u32 | (w.fixed as u32) << 1);
+        }
+        h.u(plan.buildings.len() as u32);
+        for b in &plan.buildings {
+            h.line(&b.poly);
+            h.u(b.front as u32);
+            h.u(b.kind as u32);
+            h.u(b.roof as u32);
+            h.u(b.floors as u32);
+            h.u(b.style as u32);
+            h.u(b.seed);
+            h.v(b.ridge.unwrap_or(Vec2::splat(-9.0)));
+            h.u(b.tone);
+        }
+        h.u(plan.boundaries.len() as u32);
+        for b in &plan.boundaries {
+            h.line(&b.pts);
+            h.u(b.edge as u32);
+        }
+        h.u(plan.plazas.len() as u32);
+        for s in &plan.plazas {
+            h.v(s.c);
+            h.v(s.u);
+            h.f(s.r);
+            h.f(s.w);
+        }
+        for &(a, b) in plan.piers.iter().chain(&plan.drives) {
+            h.v(a);
+            h.v(b);
+        }
+        h.u(plan.paths.len() as u32);
+        for p in &plan.paths {
+            h.line(p);
+        }
+        h.line(&plan.turnings);
+        for &(p, r) in &plan.parks {
+            h.v(p);
+            h.f(r);
+        }
+        for s in &plan.sites {
+            h.u(s.id as u32);
+            h.v(s.at);
+            h.u(s.turns as u32);
+            h.v(s.size);
+        }
+        h.u(plan.trees.len() as u32);
+        for &(p, t) in &plan.trees {
+            h.v(p);
+            h.u(t as u32);
+        }
+        h.u(plan.crops.cells.len() as u32);
+        for &c in &plan.crops.cells {
+            h.u(c as u32);
+        }
+        for c in &plan.corners {
+            h.v(c.at);
+            h.v(c.into);
+            h.u(c.crop as u32);
+            h.u(c.hash);
+        }
+        h.f(plan.farm);
+        let d = &plan.districts;
+        h.v(d.c);
+        h.f(d.r_core);
+        for &a in &d.cuts {
+            h.f(a);
+        }
+        for s in plan.notes.iter().chain(&plan.notes_quiet) {
+            h.s(s);
+        }
+        let st = &plan.stats;
+        for v in [st.built, st.outside, st.shallow, st.edge, st.taken, st.steep] {
+            h.u(v as u32);
+        }
+        h.0
+    }
+
+    /// Six towns that between them use every style, water, slopes, small
+    /// and large radii, gates, fields, a wall, landmarks and library houses.
+    pub fn golden() -> Vec<(&'static str, Spec, Land)> {
+        let v = Vec2::new;
+        let mut out = Vec::new();
+
+        let mut s = spec(Vec::new());
+        s.features.market = true;
+        s.gaps = 1.6;
+        s.gradient = true;
+        out.push(("maze_flat", s, Land::flat(512.0)));
+
+        let mut s = spec(Vec::new());
+        s.radius = 70.0;
+        s.seed = 11;
+        s.core = Style::Village;
+        s.core_frac = 0.3;
+        s.outer = vec![Style::Village, Style::Ribbon];
+        s.gates = vec![v(256.0, 40.0), v(480.0, 300.0)];
+        s.fields = 80.0;
+        s.gaps = 1.6;
+        s.gradient = true;
+        s.features = Features { houses: vec![Landmark { id: 5, size: v(7.0, 9.0), near: Near::Anywhere }], infill: 3, paths: true, ..Features::default() };
+        out.push(("village_slope", s, Land { tilt: v(0.06, 0.03), ..Land::flat(512.0) }));
+
+        let mut s = spec(Vec::new());
+        s.centre = v(420.0, 384.0);
+        s.radius = 150.0;
+        s.seed = 23;
+        s.core = Style::Grid;
+        s.core_frac = 0.3;
+        s.outer = vec![Style::Grid];
+        s.gates = vec![v(60.0, 384.0), v(400.0, 60.0)];
+        s.waterfront = 1.0;
+        s.jetties = true;
+        s.gaps = 1.6;
+        s.fields = 60.0;
+        s.irregular = false;
+        s.features = Features::default();
+        out.push(("grid_harbour", s, Land { sea_x: Some(500.0), ..Land::flat(768.0) }));
+
+        let mut s = spec(Vec::new());
+        s.centre = v(512.0, 500.0);
+        s.radius = 230.0;
+        s.seed = 31;
+        s.core = Style::Radial;
+        s.core_frac = 0.35;
+        s.outer = vec![Style::Radial, Style::Grid, Style::Suburb];
+        s.features = Features { squares: 2, churches: 2, parks: 1, ..Features::default() };
+        out.push(("radial_river", s, Land { river: Some(560.0), ..Land::flat(1024.0) }));
+
+        let mut s = spec(Vec::new());
+        s.centre = v(384.0, 384.0);
+        s.radius = 120.0;
+        s.seed = 41;
+        s.core = Style::Suburb;
+        s.core_frac = 0.0;
+        s.outer = vec![Style::Suburb];
+        s.fields = 60.0;
+        s.gradient = true;
+        s.features = Features::default();
+        out.push(("suburb_hill", s, Land { hill: Some((v(420.0, 384.0), 30.0, 160.0)), ..Land::flat(768.0) }));
+
+        let mut s = spec(Vec::new());
+        s.centre = v(384.0, 360.0);
+        s.radius = 160.0;
+        s.seed = 53;
+        s.core = Style::Maze;
+        s.core_frac = 0.4;
+        s.wall = true;
+        s.outer = vec![Style::Maze, Style::Village, Style::Ribbon];
+        s.gradient = true;
+        s.features = Features {
+            squares: 1,
+            landmarks: vec![Landmark { id: 3, size: v(8.0, 10.0), near: Near::Market }, Landmark { id: 4, size: v(6.0, 6.0), near: Near::Edge }],
+            ..Features::default()
+        };
+        out.push(("walled_maze", s, Land { tilt: v(0.04, 0.0), river: Some(520.0), ..Land::flat(768.0) }));
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::graph::seg_foot;
+    use super::testkit::{golden, plan_hash, spec, Land};
+    use super::*;
+
+    /// A river from x 20 to x 32 crossed square by a street along z 50 from
+    /// x 0 to x 60, with points 6 m apart: the deck's ends are found at the
+    /// real banks to a quarter metre, and stand `ABUTMENT` m onto them.
+    #[test]
+    fn crossing_ends_at_the_banks() {
+        let pts: Vec<Vec2> = (0..=10).map(|k| Vec2::new(k as f32 * 6.0, 50.0)).collect();
+        let wet_pts: Vec<bool> = pts.iter().map(|p| p.x >= 20.0 && p.x < 32.0).collect();
+        let wet = |p: Vec2| p.x >= 20.0 && p.x < 32.0;
+        let cs = crossings(&pts, &wet_pts, 3.0, &wet);
+        assert_eq!(cs.len(), 1);
+        let c = cs[0];
+        assert!((c.wa - 20.0).abs() <= 0.25 && (c.wb - 32.0).abs() <= 0.25, "{c:?}");
+        assert!((c.a - (c.wa - ABUTMENT)).abs() < 1e-4 && (c.b - (c.wb + ABUTMENT)).abs() < 1e-4);
+        assert_eq!(c.open, [false, false]);
+    }
+
+    /// A stream 2 m wide that falls between two points of the line is still
+    /// crossed; a pond that only reaches one side of the street is not.
+    #[test]
+    fn crossing_finds_a_stream_between_points() {
+        let pts: Vec<Vec2> = (0..=10).map(|k| Vec2::new(k as f32 * 6.0, 50.0)).collect();
+        let dry = vec![false; pts.len()];
+        let stream = |p: Vec2| p.x >= 26.0 && p.x < 28.0;
+        let cs = crossings(&pts, &dry, 3.0, &stream);
+        assert_eq!(cs.len(), 1);
+        assert!(cs[0].wa > 25.5 && cs[0].wb < 28.5, "{:?}", cs[0]);
+        let pond = |p: Vec2| p.distance(Vec2::new(27.0, 54.0)) < 4.5;
+        assert!(crossings(&pts, &dry, 3.0, &pond).is_empty());
+    }
+
+    /// A line that ends in the water is half a bridge, open at that end.
+    #[test]
+    fn crossing_open_where_the_line_ends_wet() {
+        let pts: Vec<Vec2> = (0..=5).map(|k| Vec2::new(k as f32 * 6.0, 50.0)).collect();
+        let wet_pts: Vec<bool> = pts.iter().map(|p| p.x >= 20.0).collect();
+        let wet = |p: Vec2| p.x >= 20.0;
+        let cs = crossings(&pts, &wet_pts, 3.0, &wet);
+        assert_eq!(cs.len(), 1);
+        assert_eq!(cs[0].open, [false, true]);
+        assert_eq!(cs[0].b, 30.0);
+    }
+
+    /// Each golden town's hash, recorded at stage T0 before anything else
+    /// changed. A town without `plan: 2` must come out exactly as it did,
+    /// so these never change: if one fails, the old path was disturbed.
+    const GOLDEN: [(&str, u64); 6] = [
+        ("maze_flat", 0x1517ed3d0079078b),
+        ("village_slope", 0x12c67965a3d82405),
+        ("grid_harbour", 0xb8b79d7f80b75f46),
+        ("radial_river", 0xf4ad576e119fed4e),
+        ("suburb_hill", 0xbea3f8925997aebb),
+        ("walled_maze", 0x66130f2ce8562432),
+    ];
+
+    #[test]
+    fn plan_one_is_unchanged() {
+        let mut got = Vec::new();
+        // What the six cover between them, so a hash stands for more than streets.
+        let mut seen = [false; 7];
+        for (name, s, land) in golden() {
+            let plan = generate(&s, &land);
+            assert!(!plan.buildings.is_empty(), "{name} has no buildings");
+            for (k, has) in [
+                !plan.piers.is_empty(),
+                !plan.sites.is_empty(),
+                !plan.paths.is_empty(),
+                plan.boundaries.iter().any(|b| b.edge == Edge::TownWall),
+                !plan.turnings.is_empty(),
+                !plan.corners.is_empty(),
+                plan.ways.iter().any(|w| w.wet.iter().any(|&x| x)),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                seen[k] |= has;
+            }
+            got.push((name, plan_hash(&plan)));
+        }
+        assert_eq!(seen, [true; 7], "piers, sites, paths, town wall, turnings, field corners, bridges");
+        let bad: Vec<String> = got
+            .iter()
+            .zip(GOLDEN.iter())
+            .filter(|(g, w)| g != w)
+            .map(|(g, w)| format!("{}: got {:#018x}, recorded {:#018x}", g.0, g.1, w.1))
+            .collect();
+        assert!(bad.is_empty(), "plan-1 towns changed:\n{}", bad.join("\n"));
     }
 
     /// A fixed street: nothing built or laid inside its width, and a
@@ -974,7 +1460,7 @@ mod tests {
     fn fixed_street_is_the_high_street() {
         let line = vec![Vec2::new(256.0, 120.0), Vec2::new(256.0, 392.0)];
         let half = 12.0;
-        let plan = generate(&spec(vec![(line.clone(), half)]), &Flat);
+        let plan = generate(&spec(vec![(line.clone(), half)]), &Land::flat(512.0));
         let off = |p: Vec2| seg_foot(line[0], line[1], p).0;
         assert!(plan.buildings.len() > 20, "only {} buildings", plan.buildings.len());
         for b in &plan.buildings {
@@ -1010,10 +1496,43 @@ mod tests {
         }
     }
 
+    /// On plan 2 too the fixed street comes out exactly as given, nothing
+    /// is built or laid inside it, and the town's streets meet its edge.
+    #[test]
+    fn fixed_street_is_kept_on_plan_two() {
+        let line = vec![Vec2::new(256.0, 120.0), Vec2::new(256.0, 260.0), Vec2::new(262.0, 392.0)];
+        let half = 9.0;
+        let mut s = spec(vec![(line.clone(), half)]);
+        s.plan = 2;
+        let plan = generate(&s, &Land::flat(512.0));
+        let fixed: Vec<&Way> = plan.ways.iter().filter(|w| w.fixed).collect();
+        assert_eq!(fixed.len(), 1);
+        assert_eq!(fixed[0].pts, line, "the fixed street's line changed");
+        assert_eq!(fixed[0].half, half);
+        let off = |p: Vec2| line.windows(2).map(|s| seg_foot(s[0], s[1], p).0).fold(f32::MAX, f32::min);
+        assert!(plan.buildings.len() > 20, "only {} buildings", plan.buildings.len());
+        for b in &plan.buildings {
+            for &p in &b.poly {
+                assert!(off(p) >= half - 0.01, "a building corner {p} is {:.1} m off the street's line", off(p));
+            }
+        }
+        let mut met = 0;
+        for w in plan.ways.iter().filter(|w| w.drawn) {
+            for s in w.pts.windows(2) {
+                for k in 0..=20 {
+                    let p = s[0].lerp(s[1], k as f32 / 20.0);
+                    assert!(off(p) > half + 0.9, "a laid street crosses the fixed one at {p}");
+                }
+            }
+            met += [w.pts[0], w.pts[w.pts.len() - 1]].iter().filter(|&&p| off(p) < half + 1.5).count();
+        }
+        assert!(met >= 2, "only {met} streets meet the fixed one");
+    }
+
     /// With no fixed streets, the plan is as before (same seed, same plan).
     #[test]
     fn no_streets_changes_nothing() {
-        let a = generate(&spec(Vec::new()), &Flat);
+        let a = generate(&spec(Vec::new()), &Land::flat(512.0));
         assert!(a.ways.iter().all(|w| !w.fixed));
         assert!(!a.buildings.is_empty());
     }

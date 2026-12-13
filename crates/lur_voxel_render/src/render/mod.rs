@@ -121,8 +121,7 @@ fn near_to_far(src: &mut Vec<(f32, Draw, u32)>, scratch: &mut Vec<(f32, Draw, u3
 /// Whether whole columns are thrown out before their chunks are walked
 /// (VOXEL_COLUMN_CULL=0 turns it off).
 fn column_cull() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("VOXEL_COLUMN_CULL").map(|v| v != "0").unwrap_or(true))
+    !lur_base::knob::VOXEL_COLUMN_CULL.off()
 }
 
 fn qdraw(n: u32, start: u32) -> Draw {
@@ -150,7 +149,8 @@ pub struct Globals {
     /// alternate's share.
     water: [[f32; 4]; 6],
     /// x = how many lamps are in the lamp buffer this frame (lur_scene/src/lamps.rs);
-    /// y = 1 while the polish map has marks (polish.rs).
+    /// y = 1 while the polish map has marks (polish.rs);
+    /// z = the sun's azimuth in the skyline map's layers (horizon.rs).
     lamps: [f32; 4],
     /// The weather (world/weather.rs `Sky::uniform`): x = cloud cover added
     /// to the deck, y = rain, z = snow, w = the wind's multiplier.
@@ -195,7 +195,8 @@ pub struct Globals {
     /// The baked cloud shadow (`CloudMap`): where its corner lies in the
     /// drifting cloud field, how wide it is, 1 once baked.
     cloud_map: [f32; 4],
-    /// x = where full detail ends, y = where the 50 cm ring ends (m).
+    /// x = where full detail ends, y = where the 50 cm ring ends (m);
+    /// z = the cross-fades' clock now, w = how long one takes (s).
     levels: [f32; 4],
 }
 
@@ -208,6 +209,22 @@ pub const CLOUD_MAP_N: u32 = 1024;
 pub const CLOUD_MAP_M: f32 = 4096.0;
 // The shader's own (scene.wgsl): the cloud plane's height and the drift.
 const CLOUD_Y: f32 = 900.0;
+
+/// The sky's colour by direction, baked every frame, so the haze in front
+/// of a terrain pixel reads one texel instead of working the sky out
+/// (common.wgsl `haze_sky`; 0.2 to 0.4 ms at 1440p). The way round runs
+/// across and the height up, with the rows gathered at the horizon
+/// (`sky_map_uv`); an odd height puts the horizon on a row's centre.
+pub const SKY_MAP_W: u32 = 512;
+pub const SKY_MAP_H: u32 = 129;
+
+struct SkyMap {
+    view: wgpu::TextureView,
+    pipe: wgpu::RenderPipeline,
+    /// What the sky's colour reads besides the frame: the scene's sampler
+    /// and the look's strips and knobs, at their places in the scene's group.
+    bg: wgpu::BindGroup,
+}
 
 struct CloudMap {
     tex: wgpu::Texture,
@@ -243,8 +260,7 @@ pub use crate::world::look::{look, Look, Style};
 /// Screen-space reflections in standing water (post.wgsl `mirror`):
 /// VOXEL_SSR=0 turns them off for a comparison.
 fn reflections_on() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("VOXEL_SSR").map(|v| v != "0").unwrap_or(true))
+    !lur_base::knob::VOXEL_SSR.off()
 }
 
 /// One atlas tile's own light and water, which the renderer blends by
@@ -347,6 +363,10 @@ pub struct FrameParams<'a> {
     /// so the sun is not stopped at the land over it (scene.wgsl
     /// `under_land`).
     pub studio: Option<(f32, f32, f32)>,
+    /// The world drawn mirrored left to right (a race's MIRROR): the post
+    /// pass turns the finished 3D image over, and the HUD drawn after it
+    /// stays the right way round.
+    pub mirror: bool,
 }
 
 /// The camera's lens for the post pass (post.wgsl `Lens`): the viewfinder in
@@ -375,8 +395,12 @@ pub struct FrameStats {
     pub entity_quads: u64,
     pub cpu_ms: f32,
     /// Of `cpu_ms`, the time spent deciding what to draw: the walk over the
-    /// loaded chunks and the sort (render/drawlist.rs).
+    /// loaded chunks and the sort (`draw_view`, "Cull and build indirect draws").
     pub drawlist_ms: f32,
+    /// This frame drew every chunk in view, hidden or not: the camera had
+    /// moved too far since the depth the occlusion test reads was drawn
+    /// (`lur_render::occlusion`), or there was none yet.
+    pub cull_skipped: bool,
     /// With VOXEL_DRAW_KINDS=1: terrain quads sent to the GPU this frame by
     /// distance band (`BANDS`) and kind (`stream::KIND_*`), before occlusion
     /// culling, and sprites by band and run (fill, grass, leaves and the
@@ -414,8 +438,7 @@ pub fn kind_materials(kind: usize, n: usize) -> Vec<(String, u64)> {
 
 /// VOXEL_DRAW_KINDS=1: count what is drawn by kind and distance (FrameStats).
 pub fn draw_kinds() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("VOXEL_DRAW_KINDS").is_ok_and(|v| v != "0"))
+    lur_base::knob::VOXEL_DRAW_KINDS.on()
 }
 
 pub struct Sun {
@@ -444,20 +467,36 @@ pub struct TerrainBuffers {
     next_slot: u32,
     scratch: Vec<[u32; 4]>,
     pub full_warned: bool,
+    /// Uploads so far and the nanoseconds their searches for room in the
+    /// quad buffer took (`RangeAlloc::alloc` walks its free list).
+    pub allocs: u64,
+    pub alloc_ns: u64,
     /// Bumped on every upload or free, so cached shadow maps know to redraw.
     pub changes: u64,
     /// Slots whose cross-fade is written into their second row (`set_fades`).
     fades: crate::util::FxHashMap<u32, f32>,
+    /// Last frame's `fades`, kept for its room.
+    fades_was: crate::util::FxHashMap<u32, f32>,
+    /// When the fades' clock began (`fade_clock`).
+    epoch: std::time::Instant,
 }
 
 impl TerrainBuffers {
-    /// Write each fading slot's place in its cross-fade into its second row
+    /// Seconds on the fades' clock at `t`. It starts at one, so that a
+    /// start time is never the 0 that means no fade.
+    fn fade_clock(&self, t: std::time::Instant) -> f32 {
+        1.0 + t.saturating_duration_since(self.epoch).as_secs_f32()
+    }
+
+    /// Write when each fading slot's cross-fade began into its second row
     /// (y), and put back 0 in the ones that were fading last frame and are
-    /// not now. Positive: fading in, drawn where the screen's dither is
-    /// under it; negative: fading out, drawn where it is not (scene.wgsl
-    /// `fade_cut`).
+    /// not now. Positive: fading in; negative: fading out. `vs_terrain`
+    /// works out how far along it is from the frame's clock
+    /// (`Globals::levels`), so a slot is written when its fade starts and
+    /// when it ends and not on the frames between.
     fn set_fades(&mut self, now: &[(u32, f32)]) {
-        let mut next = crate::util::FxHashMap::default();
+        let mut next = std::mem::take(&mut self.fades_was);
+        next.clear();
         for &(slot, v) in now {
             if self.fades.get(&slot) != Some(&v) {
                 self.queue.write_buffer(&self.chunk_buf, slot as u64 * 32 + 20, bytemuck::bytes_of(&v));
@@ -467,7 +506,7 @@ impl TerrainBuffers {
         for (&slot, _) in self.fades.iter().filter(|(s, _)| !next.contains_key(*s)) {
             self.queue.write_buffer(&self.chunk_buf, slot as u64 * 32 + 20, bytemuck::bytes_of(&0.0f32));
         }
-        self.fades = next;
+        self.fades_was = std::mem::replace(&mut self.fades, next);
     }
 
     /// Forget every chunk (a new world): the old ones are never freed one by one.
@@ -494,15 +533,19 @@ impl TerrainBuffers {
 impl ChunkSink for TerrainBuffers {
     fn upload(&mut self, origin: Vec3, scale: f32, mesh: &Mesh) -> Option<GpuChunk> {
         // The material palette goes first, eight ids a record, then the six
-        // face groups, then the sprites, in one allocation.
+        // face groups, then the sprites, then the glass, in one allocation.
         let ids = &mesh.palette.ids;
         static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
         if mesh.palette.over > 0 && !SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
             eprintln!("a chunk at {origin} uses more than 255 materials: {} faces drawn in its first (said once)", mesh.palette.over);
         }
         let pal = ids.len().div_ceil(8) as u32;
-        let n = (mesh.quads.len() + mesh.sprites.len()) as u32 + pal;
-        let Some(start) = self.alloc.alloc(n) else {
+        let n = (mesh.quads.len() + mesh.sprites.len() + mesh.glass.len()) as u32 + pal;
+        let t = std::time::Instant::now();
+        let found = self.alloc.alloc(n);
+        self.allocs += 1;
+        self.alloc_ns += t.elapsed().as_nanos() as u64;
+        let Some(start) = found else {
             if !self.full_warned {
                 eprintln!("terrain quad buffer full ({} quads); dropping chunks", self.alloc.capacity);
                 self.full_warned = true;
@@ -522,20 +565,31 @@ impl ChunkSink for TerrainBuffers {
         };
         let offset = start + pal;
         self.changes += 1;
-        self.scratch.clear();
         let id = |k: usize| ids.get(k).copied().unwrap_or(0) as u32;
-        self.scratch.extend((0..pal as usize).map(|r| std::array::from_fn(|j| id(r * 8 + j * 2) | id(r * 8 + j * 2 + 1) << 16)));
-        self.scratch.extend(
-            mesh.quads
-                .iter()
-                .chain(&mesh.sprites)
-                .map(|q| [q[0], (q[1] & 0xffff) | slot << crate::mesh::quad::SLOT_SHIFT, q[2], q[3]]),
-        );
-        self.queue.write_buffer(&self.quad_buf, start as u64 * 16, bytemuck::cast_slice(&self.scratch));
+        let records = (0..pal as usize)
+            .map(|r| -> [u32; 4] { std::array::from_fn(|j| id(r * 8 + j * 2) | id(r * 8 + j * 2 + 1) << 16) })
+            .chain(mesh.quads.iter().chain(&mesh.sprites).chain(&mesh.glass).map(|q| [q[0], (q[1] & 0xffff) | slot << crate::mesh::quad::SLOT_SHIFT, q[2], q[3]]));
+        // Each record gets its slot on the way into the queue's own staging
+        // memory, so the quads are copied once here and not twice.
+        match std::num::NonZeroU64::new(n as u64 * 16).and_then(|size| self.queue.write_buffer_with(&self.quad_buf, start as u64 * 16, size)) {
+            Some(mut view) => {
+                for (dst, r) in view.chunks_exact_mut(16).zip(records) {
+                    dst.copy_from_slice(bytemuck::bytes_of(&r));
+                }
+            }
+            None => {
+                self.scratch.clear();
+                self.scratch.extend(records);
+                self.queue.write_buffer(&self.quad_buf, start as u64 * 16, bytemuck::cast_slice(&self.scratch));
+            }
+        }
         // Two rows a slot: where it is and its scale, then where its
         // palette starts (common.wgsl `chunk_mat`).
         let row = [origin.x, origin.y, origin.z, scale, f32::from_bits(start), 0.0, 0.0, 0.0];
         self.queue.write_buffer(&self.chunk_buf, slot as u64 * 32, bytemuck::cast_slice(&row));
+        // The row just written has no fade in it, whatever the slot's last
+        // chunk had: `set_fades` must write this one's again.
+        self.fades.remove(&slot);
         let size = 32.0 * scale;
         // Sloped and rounded corners move up to a voxel, so the box grows by one.
         let slack = Vec3::splat(scale);
@@ -587,6 +641,7 @@ impl ChunkSink for TerrainBuffers {
             sprite_grass: mesh.sprite_grass,
             sprite_patch: mesh.sprite_patch,
             sprite_stalk: mesh.sprite_stalk,
+            glass: mesh.glass.len() as u32,
             min: origin - slack - lo,
             max: origin + Vec3::splat(size) + slack + hi,
         })
@@ -599,6 +654,11 @@ impl ChunkSink for TerrainBuffers {
     }
 }
 
+/// The brightness, before exposure, that starts to glow: over what a sunlit
+/// pale surface reaches, so daylight ground and walls stay clean and only
+/// the sun, glints, lamps and lit glass spread.
+const BLOOM_FROM: f32 = 1.2;
+
 struct Targets {
     scene: SceneTargets,
     post_bg: wgpu::BindGroup,
@@ -606,6 +666,8 @@ struct Targets {
     /// group the rays pass reads the scene through.
     rays: wgpu::TextureView,
     rays_bg: wgpu::BindGroup,
+    /// The glow of what is bright in the scene, which the post pass adds.
+    bloom: lur_render::bloom::Bloom,
 }
 
 /// What make_targets needs besides the size.
@@ -737,6 +799,8 @@ struct ViewSlot {
 }
 
 pub struct Renderer {
+    /// This frame's fading slots, kept for its room (`set_fades`).
+    fade_scratch: Vec<(u32, f32)>,
     prof: Option<GpuProf>,
     /// What the terrain and sprites made the GPU do (VOXEL_GPU_STATS=1).
     counts: Option<GpuCounts>,
@@ -751,6 +815,8 @@ pub struct Renderer {
     grades: [Grade; 2],
     grade_tex: wgpu::Texture,
     grade_sent: Option<(usize, Grade)>,
+    /// The grade last sent asks for bloom, so its passes are drawn.
+    bloom_on: bool,
     heights_tex: wgpu::Texture,
     palette_buf: wgpu::Buffer,
     mist_tex: wgpu::Texture,
@@ -762,6 +828,7 @@ pub struct Renderer {
     /// The land's slope at each heightmap texel (`slopes`), for land_normal.
     slope_tex: wgpu::Texture,
     cloud: CloudMap,
+    sky_map: SkyMap,
     polish_race: u32,
     polish_sent: usize,
     mist_base: Vec<f32>,
@@ -804,6 +871,7 @@ pub struct Renderer {
     p_entity: wgpu::RenderPipeline,
     /// Entities drawn see-through (`models::GLASS`): blended, writing no depth.
     p_entity_glass: wgpu::RenderPipeline,
+    p_terrain_glass: wgpu::RenderPipeline,
     /// Entities part dissolved (`Instance::fade`): opaque, dropping pixels.
     p_entity_fade: wgpu::RenderPipeline,
     p_water: wgpu::RenderPipeline,
@@ -929,6 +997,8 @@ struct SceneRes<'a> {
     site: &'a wgpu::TextureView,
     slopes: &'a wgpu::TextureView,
     clouds: &'a wgpu::TextureView,
+    /// The sky's colour by direction (`SkyMap`).
+    sky: &'a wgpu::TextureView,
 }
 
 fn data_bind_group(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, r: &SceneRes) -> wgpu::BindGroup {
@@ -1031,6 +1101,10 @@ fn data_bind_group(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, r: &Sc
             wgpu::BindGroupEntry {
                 binding: 24,
                 resource: wgpu::BindingResource::TextureView(r.clouds),
+            },
+            wgpu::BindGroupEntry {
+                binding: 25,
+                resource: wgpu::BindingResource::TextureView(r.sky),
             },
         ],
     })
@@ -1162,6 +1236,21 @@ impl Renderer {
     /// `want_msaa` is the wanted sample count (1, 2 or 4); the highest the
     /// adapter supports at or below it is used.
     pub fn new(gpu: &Gpu, out_format: wgpu::TextureFormat, width: u32, height: u32, want_msaa: u32) -> Self {
+        let t = Instant::now();
+        let before = lur_render::gpu::build_ms();
+        // Every pipeline is made in `make`, so the cache on disk is read
+        // before it and written after (lur_render/gpu.rs).
+        gpu.use_pipeline_cache(&crate::library::data_root().join("cache").join("pipelines"));
+        let r = Self::make(gpu, out_format, width, height, want_msaa);
+        gpu.save_pipeline_cache();
+        if lur_base::knob::VOXEL_TIMING.is_set() {
+            let now = lur_render::gpu::build_ms();
+            eprintln!("renderer made in {:.0} ms (shader modules {:.0}, pipelines {:.0})", t.elapsed().as_secs_f32() * 1000.0, now.0 - before.0, now.1 - before.1);
+        }
+        r
+    }
+
+    fn make(gpu: &Gpu, out_format: wgpu::TextureFormat, width: u32, height: u32, want_msaa: u32) -> Self {
         let (heights_n, world_size, sea_level) = (HEIGHTS_N, 512.0, 0.0);
         let heights = vec![0.0f32; (HEIGHTS_N * HEIGHTS_N) as usize];
         let device = gpu.device.clone();
@@ -1282,6 +1371,22 @@ impl Renderer {
             view_formats: &[],
         });
         let cloud_view = cloud_tex.create_view(&Default::default());
+        let sky_view = device
+            .create_texture(&wgpu::TextureDescriptor {
+                label: Some("sky map"),
+                size: wgpu::Extent3d {
+                    width: SKY_MAP_W,
+                    height: SKY_MAP_H,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba16Float,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
+                view_formats: &[],
+            })
+            .create_view(&Default::default());
 
         // The land's skyline per compass direction, and how much sky each
         // cell of the world can see (horizon.rs). Baked in set_world; until
@@ -1352,6 +1457,7 @@ impl Renderer {
                 bgl_entry(22, tex_ty(Dim::D2, true)),
                 bgl_entry(23, tex_ty(Dim::D2, false)),
                 bgl_entry(24, tex_ty(Dim::D2, true)),
+                bgl_entry(25, tex_ty(Dim::D2, true)),
             ],
         });
         let post_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -1373,6 +1479,7 @@ impl Renderer {
                 bgl_entry(6, uniform(false)),
                 bgl_entry(7, tex_ty(Dim::D2, true)),
                 bgl_entry(8, uniform(false)),
+                bgl_entry(9, tex_ty(Dim::D2, true)),
             ],
         });
         let rays_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -1462,6 +1569,7 @@ impl Renderer {
                 site: &site_view,
                 slopes: &slope_view,
                 clouds: &cloud_view,
+                sky: &sky_view,
             },
         );
         let scene_mod = shader(&device, "scene", shaders::scene());
@@ -1498,6 +1606,51 @@ impl Renderer {
                 samples: 1,
             },
         );
+        // The sky bake reads the frame and, from the scene's group, only
+        // the sampler and the look: it cannot be handed the whole group,
+        // which holds the map it draws into.
+        let sky_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("sky map"),
+            entries: &[
+                bgl_entry(5, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)),
+                bgl_entry(13, tex_ty(Dim::D2, true)),
+                bgl_entry(14, uniform(false)),
+            ],
+        });
+        let sky_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("sky map"),
+            layout: &sky_bgl,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::Sampler(&samp),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 13,
+                    resource: wgpu::BindingResource::TextureView(&grade_tex.create_view(&Default::default())),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 14,
+                    resource: grade_buf.as_entire_binding(),
+                },
+            ],
+        });
+        let sky_pipe = pipeline(
+            &device,
+            PipeDesc {
+                label: "sky map",
+                layout: &layout(&[&frame_bgl, &shadow.lit_bgl, &sky_bgl]),
+                module: &scene_mod,
+                buffers: &[],
+                vs: "vs_fullscreen",
+                fs: Some("fs_sky_bake"),
+                color: Some((wgpu::TextureFormat::Rgba16Float, None)),
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                cull: None,
+                depth: None,
+                samples: 1,
+            },
+        );
         let post_layout = layout(&[&post_bgl]);
 
         let nobias = wgpu::DepthBiasState::default();
@@ -1514,7 +1667,7 @@ impl Renderer {
                     buffers: &[],
                     vs,
                     fs: Some(fs),
-                    color: Some((HDR, blend)),
+                    color: Some((lur_render::gpu::scene_format(), blend)),
                     topology,
                     cull,
                     depth: Some(depth),
@@ -1527,6 +1680,13 @@ impl Renderer {
         // it shaded every pixel, clouds and all, mostly to be painted over.
         let p_sky = draw("sky", "vs_fullscreen", "fs_sky", None, (false, ge, nobias), None, tri);
         let p_terrain = draw("terrain", "vs_terrain", "fs_terrain", Some(wgpu::Face::Back), (true, ge, nobias), None, tri);
+        // Window glass: blended over what is behind it, keeping the scene's
+        // alpha (post.wgsl reads it as the water's mirror mark).
+        let glass_blend = Some(wgpu::BlendState {
+            color: wgpu::BlendState::ALPHA_BLENDING.color,
+            alpha: wgpu::BlendComponent { src_factor: wgpu::BlendFactor::Zero, dst_factor: wgpu::BlendFactor::One, operation: wgpu::BlendOperation::Add },
+        });
+        let p_terrain_glass = draw("terrain glass", "vs_terrain", "fs_terrain_glass", Some(wgpu::Face::Back), (false, ge, nobias), glass_blend, tri);
         let p_terrain_fade = draw("terrain fade", "vs_terrain", "fs_terrain_fade", Some(wgpu::Face::Back), (true, ge, nobias), None, tri);
         let p_entity = draw("entity", "vs_entity", "fs_entity", Some(wgpu::Face::Back), (true, ge, nobias), None, tri);
         let p_entity_glass = draw("entity glass", "vs_entity", "fs_entity_glass", Some(wgpu::Face::Back), (false, ge, nobias), blend, tri);
@@ -1597,7 +1757,7 @@ impl Renderer {
         // models are closed (the scene pass culls their back faces), so a lit
         // face is compared against the far side of its own body and can take
         // the tight shadow bias (scene.wgsl SHADOW_TIGHT).
-        let p_shadow_entity = shadow_pipe("shadow entity", "vs_shadow_entity", Some("fs_shadow_entity"), if std::env::var("VOXEL_SHADOW_BIAS").is_ok_and(|v| v == "legacy") { None } else { Some(wgpu::Face::Front) });
+        let p_shadow_entity = shadow_pipe("shadow entity", "vs_shadow_entity", Some("fs_shadow_entity"), if lur_base::knob::VOXEL_SHADOW_BIAS.is("legacy") { None } else { Some(wgpu::Face::Front) });
         let p_shadow_entity_tri = shadow_pipe("shadow entity tri", "vs_shadow_entity_tri", Some("fs_shadow_entity"), Some(wgpu::Face::Front));
         let p_rays = pipeline(
             &device,
@@ -1641,7 +1801,7 @@ impl Renderer {
             grade_view: grade_tex.create_view(&Default::default()),
             linear,
         };
-        let targets = Self::make_targets(&device, &tl, width, height, msaa);
+        let targets = Self::make_targets(&device, &queue, &tl, width, height, msaa);
         let mut occlusion = occlusion::Occlusion::new(&device, msaa > 1, MAX_SLOTS as u64, MAX_DRAWS);
         occlusion.resize(&device, width, height, &targets.scene.depth, &indirect_buf);
         Self {
@@ -1656,9 +1816,14 @@ impl Renderer {
                 next_slot: 0,
                 scratch: Vec::new(),
                 full_warned: false,
+                allocs: 0,
+                alloc_ns: 0,
                 changes: 0,
                 fades: Default::default(),
+                fades_was: Default::default(),
+                epoch: std::time::Instant::now(),
             },
+            fade_scratch: Vec::new(),
             prof: if gpu.timestamps { Some(GpuProf::new(&device, &queue, &PROF_POINTS)) } else { None },
             counts: gpu.pipeline_stats.then(|| GpuCounts::new(&device, &COUNT_PARTS)),
             mist_tex,
@@ -1667,6 +1832,7 @@ impl Renderer {
             site_tex,
             slope_tex,
             cloud: CloudMap { tex: cloud_tex, pipe: cloud_pipe, at: None },
+            sky_map: SkyMap { view: sky_view, pipe: sky_pipe, bg: sky_bg },
             tile_snow: Vec::new(),
             site_px: Vec::new(),
             polish_race: u32::MAX,
@@ -1678,7 +1844,7 @@ impl Renderer {
             air: daylight::apply(look(Style::Classic), &Sun::default(), crate::world::clock::START).2,
             looks: [look(Style::Classic), look(Style::Saturated)],
             grades: {
-                let env = std::env::var("VOXEL_GRADE").unwrap_or_default();
+                let env = lur_base::knob::VOXEL_GRADE.get().unwrap_or_default();
                 let mut classic = Grade::classic();
                 let mut saturated = Grade::default();
                 classic.apply_env(&env);
@@ -1687,6 +1853,7 @@ impl Renderer {
             },
             grade_tex,
             grade_sent: None,
+            bloom_on: false,
             device,
             queue,
             multi_draw: gpu.multi_draw,
@@ -1710,6 +1877,7 @@ impl Renderer {
             p_terrain_fade,
             p_entity,
             p_entity_glass,
+            p_terrain_glass,
             p_entity_fade,
             p_water,
             p_water_basin,
@@ -1777,9 +1945,10 @@ impl Renderer {
         }
     }
 
-    fn make_targets(device: &wgpu::Device, tl: &TargetLayouts, w: u32, h: u32, msaa: u32) -> Targets {
+    fn make_targets(device: &wgpu::Device, queue: &wgpu::Queue, tl: &TargetLayouts, w: u32, h: u32, msaa: u32) -> Targets {
         let scene = SceneTargets::new(device, w, h, msaa);
         let (hdr, depth) = (&scene.hdr, &scene.depth);
+        let bloom = lur_render::bloom::Bloom::from_brightness(device, queue, w, h, hdr, BLOOM_FROM);
         let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
         let rays = lur_render::targets::texture(device, "rays", w.div_ceil(2), h.div_ceil(2), HDR, 1, usage);
         let post_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -1822,6 +1991,10 @@ impl Renderer {
                     binding: 8,
                     resource: tl.grade_buf.as_entire_binding(),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 9,
+                    resource: wgpu::BindingResource::TextureView(bloom.out()),
+                },
             ],
         });
         let rays_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -1843,6 +2016,7 @@ impl Renderer {
             post_bg,
             rays,
             rays_bg,
+            bloom,
         }
     }
 
@@ -1894,7 +2068,7 @@ impl Renderer {
         }
         self.width = w;
         self.height = h;
-        self.targets = Self::make_targets(&self.device, &self.tl, w, h, self.msaa);
+        self.targets = Self::make_targets(&self.device, &self.queue, &self.tl, w, h, self.msaa);
         self.occlusion.resize(&self.device, w, h, &self.targets.scene.depth, &self.indirect_buf);
     }
 
@@ -1910,7 +2084,7 @@ impl Renderer {
         }
         let slot = self.views[v - 1].get_or_insert_with(|| {
             let (w, h) = (self.width.max(1), self.height.max(1));
-            let targets = Self::make_targets(&self.device, &self.tl, w, h, self.msaa);
+            let targets = Self::make_targets(&self.device, &self.queue, &self.tl, w, h, self.msaa);
             let mut occlusion = occlusion::Occlusion::new(&self.device, self.msaa > 1, MAX_SLOTS as u64, MAX_DRAWS);
             occlusion.resize(&self.device, w, h, &targets.scene.depth, &self.indirect_buf);
             occlusion.on = self.occlusion.on;
@@ -2036,7 +2210,7 @@ impl Renderer {
         // shadows the distance, where the cascades cannot reach.
         let t = std::time::Instant::now();
         let hside = self.horizon_tex.width();
-        let hz = horizon::bake(heights, n as usize, world_size, hside as usize);
+        let hz = horizon::take_or_bake(heights, n as usize, world_size, hside as usize);
         self.queue.write_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &self.horizon_tex,
@@ -2056,8 +2230,8 @@ impl Renderer {
                 depth_or_array_layers: horizon::LAYERS,
             },
         );
-        if std::env::var("VOXEL_TIMING").is_ok() {
-            eprintln!("horizon map baked in {:.0} ms", t.elapsed().as_secs_f32() * 1000.0);
+        if lur_base::knob::VOXEL_TIMING.is_set() {
+            eprintln!("horizon map baked or waited for, and handed over, in {:.0} ms", t.elapsed().as_secs_f32() * 1000.0);
         }
         self.occlusion.reset();
         self.world_size = world_size;
@@ -2132,6 +2306,7 @@ impl Renderer {
         let mut u = g.uniform();
         u[10] *= (sky.brightness * season.brightness).max(0.0);
         u[13] *= (sky.saturation * season.saturation).max(0.0);
+        self.bloom_on = g.bloom > 0.0;
         self.queue.write_buffer(&self.tl.grade_buf, 0, bytemuck::cast_slice(&u));
         if self.grade_sent.as_ref().is_some_and(|(s, sent)| *s == i && sent.ramp == g.ramp && sent.map == g.map) {
             return;
@@ -2444,6 +2619,7 @@ impl Renderer {
                     site: &self.site_tex.create_view(&Default::default()),
                     slopes: &self.slope_tex.create_view(&Default::default()),
                     clouds: &self.cloud.tex.create_view(&Default::default()),
+                    sky: &self.sky_map.view,
                 },
             );
         }
@@ -2660,10 +2836,10 @@ impl Renderer {
         self.air = air;
         // post.wgsl `Post`: the style, then the streaks and a wrapped clock
         // for them (they move along their rays).
-        self.queue.write_buffer(
-            &self.post_buf,
-            0,
-            bytemuck::cast_slice(&[
+        // Filled whole and written once: the five parts used to be five
+        // writes, each with its own staging allocation.
+        let mut post = [0.0f32; 72];
+        post[..24].copy_from_slice(&[
                 calm,
                 p.screen.blur.clamp(0.0, 1.0),
                 near,
@@ -2692,16 +2868,20 @@ impl Renderer {
                 p.cam_pos.y,
                 p.cam_pos.z,
                 p.sea,
-            ]),
-        );
+        ]);
         let vp = p.proj * p.view;
-        self.queue.write_buffer(&self.post_buf, 96, bytemuck::cast_slice(&vp.to_cols_array()));
-        self.queue.write_buffer(&self.post_buf, 160, bytemuck::cast_slice(&vp.inverse().to_cols_array()));
+        post[24..40].copy_from_slice(&vp.to_cols_array());
+        post[40..56].copy_from_slice(&vp.inverse().to_cols_array());
         let j = &p.screen;
-        self.queue.write_buffer(&self.post_buf, 224, bytemuck::cast_slice(&[j.tint, [j.lean[0], j.lean[1], j.fringe, 0.0], [j.drain, j.dark, j.warmth, 0.0]]));
+        post[56..60].copy_from_slice(&j.tint);
+        post[60..64].copy_from_slice(&[j.lean[0], j.lean[1], j.fringe, 0.0]);
+        post[64..68].copy_from_slice(&[j.drain, j.dark, j.warmth, 0.0]);
         // Where the view's corner is in the window, which the post pass
         // takes off its pixel positions to read the view's own targets.
-        self.queue.write_buffer(&self.post_buf, 272, bytemuck::cast_slice(&[rect[0] as f32, rect[1] as f32, 0.0, 0.0]));
+        post[68..70].copy_from_slice(&[rect[0] as f32, rect[1] as f32]);
+        // Mirrored, and the view's width to turn it over in (post.wgsl).
+        post[70..72].copy_from_slice(&[if p.mirror { 1.0 } else { 0.0 }, rect[2] as f32]);
+        self.queue.write_buffer(&self.post_buf, 0, bytemuck::cast_slice(&post));
         let l = p.lens.unwrap_or_default();
         let lens = [l.frame[0], l.frame[1], l.frame[2], l.frame[3], l.focus_m, l.blur_inf, l.blur_max, l.mask];
         self.queue.write_buffer(&self.lens_buf, 0, bytemuck::cast_slice(&lens));
@@ -2736,6 +2916,8 @@ impl Renderer {
         let mut main = std::mem::take(&mut self.main_list);
         let mut sprite_list = std::mem::take(&mut self.sprite_list);
         sprite_list.clear();
+        // Window glass, after the sprites: drawn far to near over the rest.
+        let mut glass_list: Vec<(f32, Draw, u32)> = Vec::new();
         let mut boxes = std::mem::take(&mut self.cull_boxes);
         boxes.clear();
         let mut shadow_lists = std::mem::take(&mut self.shadow_lists);
@@ -2760,20 +2942,22 @@ impl Renderer {
         // Level swaps under the CROSSFADE experiment: the columns going out
         // are drawn too, dithered against the ones coming in.
         {
-            let cf = streamer.crossfade.max(1e-3);
-            let mut now = Vec::new();
+            let mut now = std::mem::take(&mut self.fade_scratch);
+            now.clear();
             for (_, list, t) in &streamer.fading {
-                let v = -(t.elapsed().as_secs_f32() / cf).clamp(1e-4, 1.0);
+                let v = -self.terrain.fade_clock(*t);
                 now.extend(list.iter().map(|c| (c.slot, v)));
             }
-            for k in streamer.fading_in.keys() {
-                if let (Some(a), Some(list)) = (streamer.fade_in_of(k), streamer.loaded.get(k)) {
-                    now.extend(list.iter().map(|c| (c.slot, a.max(1e-4))));
+            for (k, t) in &streamer.fading_in {
+                if let Some(list) = streamer.loaded.get(k) {
+                    let v = self.terrain.fade_clock(*t);
+                    now.extend(list.iter().map(|c| (c.slot, v)));
                 }
             }
             self.terrain.set_fades(&now);
+            self.fade_scratch = now;
         }
-        let drawn = streamer.loaded.iter().filter(|(k, _)| streamer.is_drawn(k)).map(|(k, l)| (k, l, streamer.fading_in.contains_key(k)));
+        let drawn = streamer.drawn.iter().filter_map(|(k, fading)| streamer.loaded.get(k).map(|l| (k, l, *fading)));
         let mut fade_main = Vec::new();
         for (key, list, fading) in drawn.chain(streamer.fading.iter().map(|(k, l, _)| (k, l, true))) {
             let dest = if fading { &mut fade_main } else { &mut main };
@@ -2817,6 +3001,11 @@ impl Renderer {
                     // chunk skips the runs that have shrunk to nothing by then.
                     // The far grass patches come last: near chunks leave them off,
                     // and past the leaves a chunk draws only them.
+                    // A chunk fading out of a level swap leaves its glass
+                    // to the one coming in, or the pane would be drawn twice.
+                    if c.glass > 0 && !fading {
+                        glass_list.push((dist, qdraw(c.glass, off + c.sprites), bi));
+                    }
                     let far = foliage::FAR.max(foliage::PATCH_FAR).max(foliage::STALK_FAR);
                     if self.foliage.on && c.sprites > 0 && dist < far * far {
                         let ranges = self.foliage.ranges;
@@ -2963,18 +3152,23 @@ impl Renderer {
         self.draw_order = order;
         let sprite_range = (self.draws.len() as u32, sprite_list.len() as u32);
         self.draws.extend(sprite_list.iter().map(|(_, d, _)| *d));
+        glass_list.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let glass_range = (self.draws.len() as u32, glass_list.len() as u32);
+        self.draws.extend(glass_list.iter().map(|(_, d, _)| *d));
         let n_draws = (self.draws.len() as u64).min(MAX_DRAWS) as usize;
         if n_draws > 0 {
             self.queue.write_buffer(&self.indirect_buf, 0, bytemuck::cast_slice(&self.draws[..n_draws]));
         }
         stats.drawlist_ms = t_dl.elapsed().as_secs_f32() * 1000.0;
         let culling = self.occlusion.ready(cam);
+        stats.cull_skipped = self.occlusion.on && !culling;
         let mut owner = std::mem::take(&mut self.cull_owner);
         owner.clear();
         if culling {
             owner.extend(main.iter().map(|m| m.2));
             owner.resize(sprite_range.0 as usize, occlusion::NO_CHUNK);
             owner.extend(sprite_list.iter().map(|m| m.2));
+            owner.extend(glass_list.iter().map(|m| m.2));
             owner.truncate(n_draws);
         }
 
@@ -3031,7 +3225,14 @@ impl Renderer {
             water: if p.underwater { self.water_round(p.cam_pos) } else { self.water },
             // y: the polish map has marks (`upload_polish` makes it wider
             // than its one blank texel for the first of them).
-            lamps: [self.lamp_n as f32, if self.polish_tex.width() > 1 { 1.0 } else { 0.0 }, 0.0, 0.0],
+            // z: the sun's azimuth in the skyline map's layers, 0 along +Z
+            // and round through +X (scene.wgsl `horizon_shadow`).
+            lamps: [
+                self.lamp_n as f32,
+                if self.polish_tex.width() > 1 { 1.0 } else { 0.0 },
+                (s.dir.x.atan2(s.dir.z) / std::f32::consts::TAU * horizon::AZIMUTHS as f32).rem_euclid(horizon::AZIMUTHS as f32),
+                0.0,
+            ],
             weather: p.sky.uniform(),
             season: p.season.uniform(),
             aurora: au,
@@ -3050,13 +3251,17 @@ impl Renderer {
             },
             levels: {
                 let [a, b] = streamer.level_edges();
-                [a, b, 0.0, 0.0]
+                [a, b, self.terrain.fade_clock(std::time::Instant::now()), streamer.crossfade.max(1e-3)]
             },
         };
         self.queue.write_buffer(&self.globals_buf, 0, bytemuck::bytes_of(&globals));
 
         // Entities: each picks its level, then they are uploaded sorted by
         // model and level, so the same part of a whole herd is one draw.
+        // This is the only sort the list gets: the game hands it over in
+        // the order it was made. Instances with one key keep that order
+        // (the index breaks the tie), so what is drawn first among them
+        // does not hang on how the sort happens to move equal keys.
         let n_inst = p.entities.len().min(MAX_INSTANCES as usize);
         self.decimated = p.decimated;
         let px_per_m = p.proj.y_axis.y.abs() * self.height as f32 * 0.5;
@@ -3073,7 +3278,7 @@ impl Renderer {
             };
             order.push(((*m as u64) << 4 | (lod as u64) << 2 | kind as u64, i as u32, lod));
         }
-        order.sort_unstable_by_key(|o| o.0);
+        order.sort_unstable_by_key(|o| (o.0, o.1));
         if n_inst > 0 {
             self.inst_scratch.clear();
             self.inst_scratch.extend(order.iter().map(|o| p.entities[o.1 as usize].1));
@@ -3134,6 +3339,27 @@ impl Renderer {
             drop(pass);
             self.cloud.at = Some(at);
         }
+        if !lur_base::knob::LUR_SKY_LOOKUP.off() {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("sky map"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &self.sky_map.view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            pass.set_pipeline(&self.sky_map.pipe);
+            pass.set_bind_group(0, &self.frame_bg, &[]);
+            pass.set_bind_group(1, &self.shadow.lit_bg, &[]);
+            pass.set_bind_group(2, &self.sky_map.bg, &[]);
+            pass.draw(0..3, 0..1);
+        }
 
         self.main_list = main;
         self.sprite_list = sprite_list;
@@ -3146,6 +3372,7 @@ impl Renderer {
             fade_from,
             shadow: shadow_ranges,
             sprites: sprite_range,
+            glass: glass_range,
             overlay_tested,
             highlight: p.highlight.is_some(),
             first,
@@ -3158,6 +3385,9 @@ impl Renderer {
             self.occlusion.cull(&self.queue, &mut enc, &self.cull_boxes, &self.cull_owner);
         }
         draw_main(&mut enc, &self.targets.scene, &self.shadow, &self.frame_bg, &[&land]);
+        if self.bloom_on {
+            self.targets.bloom.draw(&mut enc);
+        }
         if shafts[2] > 0.001 {
             let mut pass = full_screen(&mut enc, "rays", &self.targets.rays);
             pass.set_pipeline(&self.p_rays);
@@ -3233,6 +3463,8 @@ struct Land<'a> {
     /// Each shadow job's draws, and the sprites' (first, how many).
     shadow: [(u32, u32); 3],
     sprites: (u32, u32),
+    /// The window glass's draws (first, how many), far to near.
+    glass: (u32, u32),
     /// How many of the overlay's lines the world can hide; they come first.
     overlay_tested: u32,
     highlight: bool,
@@ -3376,6 +3608,12 @@ impl Feature for Land<'_> {
                 }
                 // Dust, smoke and splashes: blended over the water, far to near.
                 r.particles.draw_soft(pass);
+                // Window glass: over the water and the smoke, writing no
+                // depth, the furthest panes first.
+                if self.glass.1 > 0 {
+                    pass.set_pipeline(&r.p_terrain_glass);
+                    r.multi_draw(pass, self.glass.0, self.glass.1);
+                }
                 // See-through entities (a pickup turning over its pad): over
                 // everything solid, writing no depth, in no particular order.
                 if self.runs.iter().any(|run| run.3 == Kind::Glass) {

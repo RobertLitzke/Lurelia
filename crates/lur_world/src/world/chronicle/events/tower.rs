@@ -1,6 +1,6 @@
 use crate::world::chronicle::{EventCtx, Process};
 use crate::world::fields::{Arch, Growth, Poi, Pos, Tower, TOWER_ANGLES, TOWER_DY};
-use crate::world::noise::{hash32, perlin2, perlin3, smoothstep};
+use crate::world::noise::{hash32, perlin2, perlin3, smoothstep, Rng};
 use glam::{Vec2, Vec3};
 use serde::Deserialize;
 use std::f32::consts::TAU;
@@ -25,7 +25,7 @@ pub struct TowerEvent {
     #[serde(default)]
     top: Option<f32>,
     /// How lumpy the profile is, 0 (a column) to 1 (waists and bulges).
-    #[serde(default = "half")]
+    #[serde(default = "crate::defaults::half")]
     bulge: f32,
     /// Depth of the vertical grooves, as a share of the radius.
     #[serde(default = "flute")]
@@ -47,25 +47,25 @@ pub struct TowerEvent {
     /// A rock of its own instead of the world's strata (a darker or paler
     /// tower among the others).
     #[serde(default)]
-    rock: Option<String>,
+    rock: Option<crate::library::MatName>,
     /// A material covering its skin (vines, moss), and over how much of it.
     #[serde(default)]
-    mantle: Option<String>,
+    mantle: Option<crate::library::MatName>,
     #[serde(default = "most")]
     mantle_share: f32,
     /// Moss streaking down its walls (a material), over `moss_share` of
     /// them (default 0.3), thickest just under its ledges.
     #[serde(default)]
-    moss: Option<String>,
+    moss: Option<crate::library::MatName>,
     #[serde(default = "third")]
     moss_share: f32,
     /// Soil (a material) on top of every ledge and bulge, where the skin faces up.
     #[serde(default)]
-    soil: Option<String>,
+    soil: Option<crate::library::MatName>,
     /// A fan of sand (this material) round its foot where it stands in
     /// shallow water: a beach on some sides, a bar running out on others.
     #[serde(default)]
-    apron: Option<String>,
+    apron: Option<crate::library::MatName>,
     /// Fallen blocks scattered round its foot: structures picked from the
     /// list, `rubble_count` of them, in the tower's own rock (slot "stone").
     #[serde(default)]
@@ -77,7 +77,7 @@ pub struct TowerEvent {
     #[serde(default)]
     ledge_vine: Option<String>,
     /// Ledge plants per 100 m of height (2).
-    #[serde(default = "two")]
+    #[serde(default = "crate::defaults::two")]
     ledges: f32,
     /// Jointed rock, 0 (smooth lumps, the default) to 1: the outline breaks
     /// into flat faces meeting at corners, and every few metres up (a bed)
@@ -94,12 +94,12 @@ pub struct TowerEvent {
     /// A band of this material on its skin from the foot up to
     /// `tideline_height` m over the sea (barnacles, black tar lichen).
     #[serde(default)]
-    tideline: Option<String>,
+    tideline: Option<crate::library::MatName>,
     #[serde(default = "tide_band")]
     tideline_height: f32,
     /// Surface material on its top, where turf would otherwise grow.
     #[serde(default)]
-    cap: Option<String>,
+    cap: Option<crate::library::MatName>,
     /// Plants on its top: `crown_count` of them picked from the list
     /// (windswept trees on a stack).
     #[serde(default)]
@@ -138,14 +138,8 @@ fn skerry_height() -> f32 {
     2.5
 }
 
-fn half() -> f32 {
-    0.5
-}
 fn flute() -> f32 {
     0.1
-}
-fn two() -> f32 {
-    2.0
 }
 fn third() -> f32 {
     0.3
@@ -162,17 +156,17 @@ pub struct Towers(pub Vec<Tower>);
 pub struct Growths(pub Vec<Growth>);
 
 impl Process for TowerEvent {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let c = cx.pos(&self.at);
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let c = cx.pos(&self.at)?;
         let seed = cx.seed;
-        let mut msg = self.raise(cx, c, seed);
+        let mut msg = self.raise(cx, c, seed)?;
         if self.skerries > 0 {
-            msg += &self.skerry_field(cx, c, seed);
+            msg += &self.skerry_field(cx, c, seed)?;
         }
         if let Some(name) = &self.poi {
             cx.pois.push(Poi { name: name.clone(), pos: c, cause: cx.cause });
         }
-        msg
+        Ok(msg)
     }
 }
 
@@ -180,12 +174,9 @@ impl TowerEvent {
     /// Low rocks round the foot: each a small tower of the same rock,
     /// standing up to `skerry_height` m out of the water (or a boulder on
     /// the sand), domed or flat or sloping, broken by the same joints.
-    fn skerry_field(&self, cx: &mut EventCtx, c: Vec2, seed: u32) -> String {
-        let mut rng = seed ^ 0x736b_6572;
-        let mut rnd = || {
-            rng = hash32(rng.wrapping_add(0x6d2b_79f5));
-            (rng >> 8) as f32 / 16_777_216.0
-        };
+    fn skerry_field(&self, cx: &mut EventCtx, c: Vec2, seed: u32) -> Result<String, String> {
+        let mut rng = Rng::walker(seed ^ 0x736b_6572);
+        let mut rnd = || rng.unit();
         let r0 = self.radius.max(2.0);
         let reach = self.skerry_reach.unwrap_or(r0 * 2.5 + 8.0);
         let sea = cx.f.sea;
@@ -241,23 +232,20 @@ impl TowerEvent {
                 poi: None,
                 ..self.clone()
             };
-            small.raise(cx, p, hash32(seed ^ 0x5eed ^ (done.len() as u32).wrapping_mul(0x9e37_79b9)));
+            small.raise(cx, p, hash32(seed ^ 0x5eed ^ (done.len() as u32).wrapping_mul(0x9e37_79b9)))?;
             done.push((p, r));
         }
-        format!(", {} skerries", done.len())
+        Ok(format!(", {} skerries", done.len()))
     }
 
-    fn raise(&self, cx: &mut EventCtx, c: Vec2, seed: u32) -> String {
+    fn raise(&self, cx: &mut EventCtx, c: Vec2, seed: u32) -> Result<String, String> {
         let cause = cx.cause;
-        let rock = self.rock.as_ref().map_or(0, |m| cx.mat(m));
-        let mantle = self.mantle.as_ref().map_or(0, |m| cx.mat(m));
-        let moss = self.moss.as_ref().map_or(0, |m| cx.mat(m));
-        let soil = self.soil.as_ref().map_or(0, |m| cx.mat(m));
-        let mut rng = seed ^ 0x7077_6572;
-        let mut rnd = || {
-            rng = hash32(rng.wrapping_add(0x6d2b_79f5));
-            (rng >> 8) as f32 / 16_777_216.0
-        };
+        let rock = self.rock.as_ref().map(|m| cx.mat(m)).transpose()?.unwrap_or(0);
+        let mantle = self.mantle.as_ref().map(|m| cx.mat(m)).transpose()?.unwrap_or(0);
+        let moss = self.moss.as_ref().map(|m| cx.mat(m)).transpose()?.unwrap_or(0);
+        let soil = self.soil.as_ref().map(|m| cx.mat(m)).transpose()?.unwrap_or(0);
+        let mut rng = Rng::walker(seed ^ 0x7077_6572);
+        let mut rnd = || rng.unit();
         let r0 = self.radius.max(0.8);
         // The foot: the low fifth of the ground in a ring just outside it.
         let mut ring: Vec<f32> = (0..24)
@@ -271,7 +259,7 @@ impl TowerEvent {
         // The sand fan at the foot, before the tower rises over it.
         let mut apron_cells = 0;
         if let (Some(m), true) = (self.apron.as_ref(), foot < cx.f.sea + 0.5) {
-            let mat = cx.mat(m);
+            let mat = cx.mat(m)?;
             let sea = cx.f.sea;
             let reach = r0 * (2.0 + 0.7 * rnd()) + 10.0;
             let phase = rnd() * 50.0;
@@ -339,11 +327,8 @@ impl TowerEvent {
         // come out as they always did. A handful of faces round the outline;
         // the rock is split into beds a few metres thick, and in each bed
         // every face stands a little in or out of the one below.
-        let mut jrng = seed ^ 0x6a6f_696e;
-        let mut jrnd = || {
-            jrng = hash32(jrng.wrapping_add(0x6d2b_79f5));
-            (jrng >> 8) as f32 / 16_777_216.0
-        };
+        let mut jrng = Rng::walker(seed ^ 0x6a6f_696e);
+        let mut jrnd = || jrng.unit();
         let joints = self.joints.clamp(0.0, 1.0);
         let nf = 5 + (jrnd() * 4.0) as usize;
         let phase = jrnd() * TAU;
@@ -461,10 +446,10 @@ impl TowerEvent {
                 let hw = (wd * 0.5).max(0.5);
                 Arch { dir: Vec2::new(a.sin(), -a.cos()), hw, spring: foot + h.max(hw) - hw }
             }),
-            tide: self.tideline.as_ref().map_or(0, |m| cx.mat(m)),
+            tide: self.tideline.as_ref().map(|m| cx.mat(m)).transpose()?.unwrap_or(0),
             tide_top: sea + self.tideline_height,
         };
-        let cap_mat = self.cap.as_ref().map(|m| cx.mat(m));
+        let cap_mat = self.cap.as_ref().map(|m| cx.mat(m)).transpose()?;
         let pin = match &self.biome {
             Some(b) => match cx.lib.biome(b) {
                 Some(k) => Some(k as u8),
@@ -684,7 +669,7 @@ impl TowerEvent {
         if !self.rubble.is_empty() && self.rubble_count > 0 {
             let mut slots = crate::util::FxHashMap::default();
             if let Some(r) = &self.rock {
-                slots.insert("stone".to_string(), r.clone());
+                slots.insert("stone".to_string(), r.to_string());
             }
             let foot_r = tower
                 .rows
@@ -708,6 +693,18 @@ impl TowerEvent {
         all.push(tower);
         cx.state.get::<Towers>().0 = all;
         let crowned = if ncrown > 0 { format!(", {ncrown} on top") } else { String::new() };
-        format!("{cap} tower {height:.0} m from {foot:.0} m, r {r0} m ({cells} m2, {nled} ledge plants{crowned}, {apron_cells} m2 apron, {nrub} rubble)")
+        Ok(format!("{cap} tower {height:.0} m from {foot:.0} m, r {r0} m ({cells} m2, {nled} ledge plants{crowned}, {apron_cells} m2 apron, {nrub} rubble)"))
+    }
+}
+
+impl crate::world::chronicle::EventState for Towers {
+    fn finish(self, w: &mut crate::world::fields::World) {
+        w.towers = self.0;
+    }
+}
+
+impl crate::world::chronicle::EventState for Growths {
+    fn finish(self, w: &mut crate::world::fields::World) {
+        w.growths = self.0;
     }
 }

@@ -1,9 +1,8 @@
 use crate::util::FxHashMap as HashMap;
-use crate::world::chronicle::geom::{densify, each_near};
+use crate::world::chronicle::geom::each_near;
 use crate::world::chronicle::{EventCtx, Process};
 use crate::world::fields::{Fields, Pos};
 use crate::world::noise::smoothstep;
-use glam::Vec2;
 use serde::Deserialize;
 
 /// A bayou: a slow channel of sea water `depth` m deep through low ground,
@@ -33,11 +32,10 @@ fn meander() -> f32 {
 }
 
 impl Process for Bayou {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let pts: Vec<Vec2> = self.path.iter().map(|p| cx.pos(p)).collect();
-        let line = densify(&pts, self.meander, cx.seed);
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let line = cx.line(&self.path, false, self.meander)?;
         if line.len() < 2 {
-            return "skipped".into();
+            return Ok("skipped".into());
         }
         let cause = cx.cause;
         let f = &mut cx.f;
@@ -64,6 +62,6 @@ impl Process for Bayou {
             }
         }
         let len: f32 = line.windows(2).map(|w| w[0].distance(w[1])).sum();
-        format!("bayou {len:.0} m long, {:.1} m deep, {cut} m² cut", self.depth)
+        Ok(format!("bayou {len:.0} m long, {:.1} m deep, {cut} m² cut", self.depth))
     }
 }

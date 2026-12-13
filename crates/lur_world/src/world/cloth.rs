@@ -235,3 +235,9 @@ impl Cloth {
         }
     }
 }
+
+impl crate::world::chronicle::EventState for Cloth {
+    fn finish(self, w: &mut crate::world::fields::World) {
+        w.cloth = self;
+    }
+}

@@ -17,7 +17,8 @@
 //! one zone to the next, nooks the covered dead ends away from them) and is
 //! linked onto the first.
 
-use super::build::{box_mean, distance, inside, Ground, EYE};
+use super::build::{box_mean, distance, Ground, EYE};
+use crate::world::chronicle::geom::in_ring;
 use super::{water, Chan, CELL_M};
 use crate::world::fields::{World, CELL};
 use serde::{Deserialize, Serialize};
@@ -276,7 +277,7 @@ fn zones(cx: &Ctx) -> (Vec<Zone>, Vec<u16>) {
             for x in c(ar.lo.x)..(c(ar.hi.x) + 1).min(n) {
                 let k = z * n + x;
                 let (px, pz) = cx.centre(k);
-                if cx.land(k) && inside(&ar.poly, glam::Vec2::new(px, pz)) {
+                if cx.land(k) && in_ring(&ar.poly,glam::Vec2::new(px, pz)) {
                     area_of[k] = a as u32;
                 }
             }

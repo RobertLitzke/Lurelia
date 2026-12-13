@@ -6,8 +6,10 @@
 //! The rules write here and never read it back, so nothing in it can change
 //! a match.
 
-use super::round::{team_kills, TEAM_NAMES};
-use super::Shooter;
+use super::rivals::Feud;
+use super::round::TEAM_NAMES;
+use super::rules::Rules;
+use super::Arena;
 use crate::brain::Score;
 use crate::juice::{ArenaMoment, FightMoment, Kill, Moment, Moments, Outcome, ZombieMoment};
 use glam::Vec3;
@@ -35,6 +37,39 @@ const MINUTE: f32 = 60.0;
 const POINTERS: usize = 6;
 const SAME_S: f32 = 0.3;
 const SAME_M: f32 = 3.0;
+
+/// What one fighter earned this match: medals counted, the most telling
+/// of them (rank, count, words; `Kill::earned`), and kills by gun.
+#[derive(Clone, Debug, Default)]
+pub struct Earned {
+    pub medals: u32,
+    pub best: Option<(u8, u32, String)>,
+    pub guns: Vec<(String, u32)>,
+}
+
+impl Earned {
+    fn add(&mut self, k: &Kill, gun: Option<&str>) {
+        for m in k.earned() {
+            self.medals += 1;
+            // The lower the rank the more telling; level, the bigger count.
+            if self.best.as_ref().is_none_or(|b| (m.0, std::cmp::Reverse(m.1)) < (b.0, std::cmp::Reverse(b.1))) {
+                self.best = Some(m);
+            }
+        }
+        if let Some(g) = gun {
+            match self.guns.iter_mut().find(|(n, _)| n == g) {
+                Some((_, n)) => *n += 1,
+                None => self.guns.push((g.to_string(), 1)),
+            }
+        }
+    }
+
+    /// The gun with the most kills; level, the first to get there.
+    pub fn favourite(&self) -> Option<&str> {
+        let most = self.guns.iter().map(|g| g.1).max()?;
+        self.guns.iter().find(|g| g.1 == most).map(|g| g.0.as_str())
+    }
+}
 
 /// What a pointer is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,17 +102,23 @@ pub struct Pointer {
 pub struct Feats {
     moments: Moments,
     pub pointers: Vec<Pointer>,
-    /// Kills in the current streak and seconds since the last of them.
-    streak: (u32, f32),
-    /// Kills since each fighter last died, and who last killed the player.
+    /// Each fighter's kills in their current streak and seconds since the
+    /// last of them.
+    streaks: Vec<(u32, f32)>,
+    /// Kills since each fighter last died, and who last killed each.
     runs: Vec<u32>,
-    nemesis: Option<usize>,
+    killer: Vec<Option<usize>>,
+    /// The player against each bot this match, by bot (rivals.rs).
+    pub feud: Feud,
+    /// What each fighter earned, by fighter.
+    pub earned: Vec<Earned>,
     /// Seconds each bot has been off the ground.
     aloft: Vec<f32>,
     /// The hit being settled was to the head.
     pub head: bool,
-    /// How many are in the party, in the zombie round. Kept here because the
-    /// round itself is out of `Shooter::zed` while its blows land.
+    /// How many of the first bots are the player's party, where the rules
+    /// have one (`Rules::party`). Kept here because a blow from the rules
+    /// themselves is settled without them (`zombies::Run::strikes`).
     party: Option<usize>,
     /// Zombies down to the player's blasts this step.
     blasted: u32,
@@ -102,9 +143,11 @@ impl Feats {
         Feats {
             moments: Moments::fresh(),
             pointers: Vec::new(),
-            streak: (0, 0.0),
+            streaks: Vec::new(),
             runs: Vec::new(),
-            nemesis: None,
+            killer: Vec::new(),
+            feud: Feud::default(),
+            earned: Vec::new(),
             aloft: Vec::new(),
             head: false,
             party: None,
@@ -127,6 +170,26 @@ impl Feats {
         if !self.over {
             self.moments.push(m);
         }
+    }
+
+    /// Tell it even after the match is over: the final board's reveal.
+    pub fn tell_after(&mut self, m: impl Into<Moment>) {
+        self.moments.push(m);
+    }
+
+    /// What fighter `who` earned, made on first asking.
+    pub fn earned_mut(&mut self, who: usize) -> &mut Earned {
+        if self.earned.len() <= who {
+            self.earned.resize(who + 1, Earned::default());
+        }
+        &mut self.earned[who]
+    }
+
+    fn streak_of(&mut self, who: usize) -> &mut (u32, f32) {
+        if self.streaks.len() <= who {
+            self.streaks.resize(who + 1, (0, 0.0));
+        }
+        &mut self.streaks[who]
     }
 
     pub fn point(&mut self, about: About, from: Option<Vec3>) {
@@ -161,11 +224,13 @@ impl Feats {
         self.tell(ZombieMoment::Horde { from, heard });
     }
 
-    /// Seconds pass; `party` is the zombie round's, and `grounded` says which
-    /// bots have their feet on something.
+    /// Seconds pass; `party` is the rules', and `grounded` says which bots
+    /// have their feet on something.
     pub fn step(&mut self, dt: f32, party: Option<usize>, grounded: impl Iterator<Item = bool>) {
         self.party = party;
-        self.streak.1 += dt;
+        for s in &mut self.streaks {
+            s.1 += dt;
+        }
         self.blasted = 0;
         for (i, g) in grounded.enumerate() {
             if self.aloft.len() <= i {
@@ -190,73 +255,102 @@ impl Feats {
         let most = who.max(to.unwrap_or(0));
         if self.runs.len() <= most {
             self.runs.resize(most + 1, 0);
+            self.killer.resize(most + 1, None);
         }
         let had = std::mem::take(&mut self.runs[who]);
         if let Some(by) = to {
             self.runs[by] += 1;
         }
-        if who == 0 {
-            self.streak = (0, 0.0);
-        }
+        self.killer[who] = to;
+        *self.streak_of(who) = (0, 0.0);
         had
     }
 }
 
-impl Shooter {
+impl Arena {
     /// Tell of fighter `who` going down at `at`, killed by `by`. `credited`
-    /// says it is `by`'s kill: not their own death, nor a teammate's.
-    pub(super) fn tell_down(&mut self, who: usize, by: usize, at: Vec3, credited: bool, blast: bool) {
+    /// says it is `by`'s kill: not their own death, nor a teammate's. Every
+    /// fighter's medals and guns are counted for the final board; only the
+    /// player's kills are told.
+    pub(super) fn tell_down(&mut self, rules: &dyn Rules, who: usize, by: usize, at: Vec3, credited: bool, blast: bool) {
+        // Who `who` had last been killed by, before this death says it again.
+        let avenged = |f: &Feats| f.killer.get(by).copied().flatten() == Some(who);
+        let revenge = credited && avenged(&self.feats);
         let had = self.feats.fell(who, credited.then_some(by));
         let first_blood = credited && !self.feats.blooded;
         self.feats.blooded |= credited;
         let party = self.feats.party;
         // A bot on a run is news to everyone, every five.
-        if credited && by > 0 && self.zed.is_none() && !self.bench {
+        if credited && by > 0 && rules.commentary() && !self.bench {
             let run = self.feats.run_of(by);
             if run >= RUN && run.is_multiple_of(RUN) {
                 let name = self.name_of(by);
                 self.feats.tell(ArenaMoment::Run { name, run });
             }
         }
+        let records = rules.records() && !self.bench;
         if who == 0 {
-            self.feats.nemesis = credited.then_some(by);
+            if records && credited && by > 0 {
+                self.feats.feud.died_to(by - 1);
+            }
             self.feats.tell(FightMoment::Died);
         } else if party.is_some_and(|n| who <= n) {
             let name = self.name_of(who);
             self.feats.point(About::Ally, Some(at));
             self.feats.tell(ZombieMoment::PartyDown { name, at });
         }
-        if !(credited && by == 0) {
+        if !credited {
             return;
         }
+        let payback = records && by == 0 && who > 0 && self.feats.feud.killed(who - 1);
         let name = self.name_of(who);
-        let close_call = self.me.alive() && self.me.health < CLOSE * self.me.full_health;
-        let rival = self.rivals(who);
-        let range = self.me_at.0.distance(at);
-        let carrier = self.flags.carried_by(who).is_some();
-        let f = &mut self.feats;
-        f.streak = if f.streak.0 > 0 && f.streak.1 < STREAK_S { (f.streak.0 + 1, 0.0) } else { (1, 0.0) };
-        let revenge = f.nemesis == Some(who);
-        if revenge {
-            f.nemesis = None;
+        let (health, full, from) = match by {
+            0 => (self.me.health, self.me.full_health, self.me_at.0),
+            b => self.bots.get(b - 1).map_or((1.0, 1.0, at), |b| (b.fighter.health, b.fighter.full_health, b.body.pos)),
+        };
+        let alive = if by == 0 { self.me.alive() } else { self.bots.get(by - 1).is_some_and(|b| b.fighter.alive()) };
+        let close_call = alive && health < CLOSE * full;
+        let rival = by == 0 && self.rivals(rules, who);
+        let range = from.distance(at);
+        let carrier = rules.carrier(who);
+        let gun = match by {
+            0 => self.me.arsenal.current(),
+            b => self.bots.get(b - 1).and_then(|b| b.fighter.arsenal.current()),
         }
+        .map(|g| g.def.display.to_uppercase());
+        let f = &mut self.feats;
+        // Revenge is had once.
+        if revenge {
+            f.killer[by] = None;
+        }
+        let s = f.streak_of(by);
+        *s = if s.0 > 0 && s.1 < STREAK_S { (s.0 + 1, 0.0) } else { (1, 0.0) };
+        let streak = s.0;
+        // Whose feet were off the ground: the victim's, for a blast; the
+        // killer's, for a kill from above. Only the player's is kept.
+        let midair = blast && who > 0 && f.aloft.get(who - 1).is_some_and(|&t| t > ALOFT_S);
         let kill = Kill {
             name,
             head: f.head,
-            streak: f.streak.0,
-            run: f.runs.first().copied().unwrap_or(0),
-            midair: blast && f.aloft.get(who - 1).is_some_and(|&t| t > ALOFT_S),
+            streak,
+            run: f.run_of(by),
+            midair,
             revenge,
             rival,
             ended_run: had >= RUN,
             close_call,
             first_blood,
-            at_once: if blast { f.blasted + 1 } else { 0 },
+            at_once: if blast && by == 0 { f.blasted + 1 } else { 0 },
             pushed: f.by_ground,
             range,
-            aloft: f.me_aloft > ME_ALOFT_S,
+            aloft: by == 0 && f.me_aloft > ME_ALOFT_S,
             carrier,
+            payback,
         };
+        f.earned_mut(by).add(&kill, gun.as_deref());
+        if by != 0 {
+            return;
+        }
         f.blasted += u32::from(blast);
         f.tell(FightMoment::Kill(kill));
     }
@@ -264,17 +358,18 @@ impl Shooter {
     /// The player and fighter `who` are first and second on a free-for-all
     /// board, as it stood before this kill: both have kills and nobody else
     /// has as many as the lower of the two.
-    fn rivals(&self, who: usize) -> bool {
-        if self.me.team.is_some() || self.zed.is_some() {
+    fn rivals(&self, rules: &dyn Rules, who: usize) -> bool {
+        if self.me.team.is_some() || !rules.commentary() {
             return false;
         }
         let kills: Vec<u32> = std::iter::once(self.me.score.kills).chain(self.bots.iter().map(|b| b.fighter.score.kills)).collect();
         top_two(&kills, who)
     }
 
-    /// In the zombie round, a word for a blast that took down several.
+    /// A word for a blast that took down several, for rules that tell of
+    /// one (the zombie round).
     pub(super) fn tell_blasts(&mut self) {
-        if self.zed.is_some() && self.feats.blasted >= AT_ONCE {
+        if self.feats.blasted >= AT_ONCE {
             let n = self.feats.blasted;
             self.feats.tell(ZombieMoment::AtOnce(n));
         }
@@ -282,8 +377,8 @@ impl Shooter {
 
     /// How the match stands, once a step: the lead, match point, the last
     /// minute and the end.
-    pub(super) fn watch_match(&mut self, board: &[(String, Score)]) {
-        if self.zed.is_some() || self.bench || self.feats.over {
+    pub(super) fn watch_match(&mut self, rules: &dyn Rules, board: &[(String, Score)]) {
+        if !rules.commentary() || self.bench || self.feats.over {
             return;
         }
         let left = self.round.left();
@@ -291,12 +386,14 @@ impl Shooter {
         let (mine, theirs, rival, ours) = match self.me.team {
             Some(t) => {
                 let t = (t as usize).min(1);
-                let totals = if self.flags.is_empty() { team_kills(board, &self.sides()) } else { self.flags.caps };
+                let totals = rules.totals(self);
                 (totals[t], totals[1 - t], TEAM_NAMES[1 - t].to_string(), TEAM_NAMES[t].to_string())
             }
             None => {
-                let best = board.iter().skip(1).max_by_key(|(_, s)| s.kills);
-                (self.me.score.kills, best.map_or(0, |b| b.1.kills), best.map_or(String::new(), |b| b.0.clone()), "YOU".to_string())
+                // Kills, or whatever the rules count instead (the relic).
+                let count = |s: &Score| rules.points(s).unwrap_or(s.kills);
+                let best = board.iter().skip(1).max_by_key(|(_, s)| count(s));
+                (count(&self.me.score), best.map_or(0, |b| count(&b.1)), best.map_or(String::new(), |b| b.0.clone()), "YOU".to_string())
             }
         };
         if !self.round.frozen() {
@@ -332,7 +429,7 @@ impl Shooter {
                 Some(_) => Outcome::Lost,
                 None => Outcome::Draw,
             },
-            None if self.round.winner() == Some("YOU") => Outcome::Won,
+            None if self.round.won_by_me() => Outcome::Won,
             None => Outcome::Lost,
         };
         self.feats.tell(ArenaMoment::Over {
@@ -382,6 +479,21 @@ mod tests {
         assert_eq!(f.fell(1, Some(0)), 6);
         assert_eq!(f.fell(1, None), 0);
         assert_eq!(f.runs, [1, 0, 0]);
+        assert_eq!(f.killer, [None, None, Some(1)], "the last death of 1 was nobody's");
+    }
+
+    /// Medals add up, the most telling is kept, and the favourite gun is
+    /// the one with the most kills.
+    #[test]
+    fn a_fighters_medals_and_guns_add_up() {
+        let mut e = Earned::default();
+        e.add(&Kill { streak: 2, ..Default::default() }, Some("RAIL"));
+        e.add(&Kill { streak: 3, close_call: true, ..Default::default() }, Some("SHOTGUN"));
+        e.add(&Kill { payback: true, revenge: true, ..Default::default() }, Some("SHOTGUN"));
+        assert_eq!(e.medals, 4, "double, triple, close call, payback");
+        assert_eq!(e.best.as_ref().map(|b| b.2.as_str()), Some("TRIPLE KILL"));
+        assert_eq!(e.favourite(), Some("SHOTGUN"));
+        assert_eq!(Earned::default().favourite(), None);
     }
 
     /// A beam's hurts, sixty a second, are one pointer; one from elsewhere

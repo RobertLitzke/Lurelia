@@ -11113,15 +11113,15 @@
     },
     "bots": [
       {
-        "name": "Bot1",
+        "name": "Rime",
         "skill": "average"
       },
       {
-        "name": "Bot2",
+        "name": "Hoar",
         "skill": "average"
       },
       {
-        "name": "Bot3",
+        "name": "Sleet",
         "skill": "average"
       }
     ]

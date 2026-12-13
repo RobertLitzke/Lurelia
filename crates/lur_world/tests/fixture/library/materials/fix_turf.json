@@ -1,0 +1,15 @@
+{
+  "name": "fix_turf",
+  "version": 1,
+  "introduced_by": "fixture",
+  "notes": "Test fixture: the grass the fixture world's land is surfaced with.",
+  "smooth": true,
+  "texture": {
+    "pattern": "noise",
+    "base": [96, 128, 58],
+    "alt": [84, 116, 52],
+    "scale": 4,
+    "contrast": 0.8,
+    "calm": {"base": [96, 128, 58], "alt": [84, 116, 52]}
+  }
+}

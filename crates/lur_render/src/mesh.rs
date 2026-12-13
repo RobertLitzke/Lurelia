@@ -3,7 +3,7 @@
 //! each frame, and only those that can be seen or cast a shadow are sent.
 
 use crate::cull::{frustum_planes, sphere_in_frustum};
-use crate::gpu::{pipeline, shader, PipeDesc, DEPTH_LESS, HDR};
+use crate::gpu::{pipeline, shader, PipeDesc, DEPTH_LESS};
 use crate::pass::{Feature, Step};
 use crate::shaders;
 use crate::shadow::{ShadowJob, ShadowMaps};
@@ -159,7 +159,7 @@ impl Meshes {
                     buffers: &buffers,
                     vs: "vs_mesh",
                     fs: Some("fs_mesh"),
-                    color: Some((HDR, blend)),
+                    color: Some((crate::gpu::scene_format(), blend)),
                     topology: wgpu::PrimitiveTopology::TriangleList,
                     cull: Some(wgpu::Face::Back),
                     depth: Some((blend.is_none(), wgpu::CompareFunction::GreaterEqual, Default::default())),

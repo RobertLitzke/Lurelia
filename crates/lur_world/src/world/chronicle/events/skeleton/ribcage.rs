@@ -30,8 +30,8 @@ fn surface(rib: &[Bone], from: Vec3, out: Vec3) -> Option<Vec3> {
     (1..400).map(|k| from + out * (k as f32 * 0.05)).find(|&p| !inside(p))
 }
 
-pub(super) fn lay(sk: &Skeleton, cx: &mut EventCtx, pts: &[Vec2]) -> String {
-    let set = sk.bone_set(cx, 0.9);
+pub(super) fn lay(sk: &Skeleton, cx: &mut EventCtx, pts: &[Vec2]) -> Result<String, String> {
+    let set = sk.bone_set(cx, 0.9)?;
     let cause = cx.cause;
     let mut dice = Dice(cx.seed ^ 0x71b5);
     let spine = Spine::new(&cx.f, pts, 30.0);
@@ -161,7 +161,7 @@ pub(super) fn lay(sk: &Skeleton, cx: &mut EventCtx, pts: &[Vec2]) -> String {
     if let Some(poi) = &sk.poi {
         cx.pois.push(Poi { name: poi.clone(), pos: spine.at(len * 0.5).0, cause });
     }
-    format!(
+    Ok(format!(
         "skeleton {}: a ribcage {:.0} m long, {nr} pairs of ribs {:.0} m out from its middle, {count} bones, tallest {:.0} m over the sea{}; places {}",
         sk.name,
         len,
@@ -169,5 +169,5 @@ pub(super) fn lay(sk: &Skeleton, cx: &mut EventCtx, pts: &[Vec2]) -> String {
         tallest,
         if hung > 0 { format!(", {hung} pieces in {colonies} colonies rooted in the ribs ({missed} found no bone)") } else { String::new() },
         names.join(", ")
-    )
+    ))
 }

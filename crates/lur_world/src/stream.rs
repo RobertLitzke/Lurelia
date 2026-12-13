@@ -16,7 +16,7 @@
 //! over each other and the ground never has holes.
 
 use crate::world::material::{Mat, AIR, STONE};
-use crate::mesh::{mesh_chunk_t, sprites, Mesh};
+use crate::mesh::{sprites, Mesh, MeshOpts};
 use crate::util::{FxHashMap as HashMap, FxHashSet as HashSet};
 use crate::world::gen::*;
 use crate::world::store::{Store, Voxels};
@@ -63,6 +63,8 @@ pub struct GpuChunk {
     /// The far grass patches, last, and the flower stalks before them.
     pub sprite_patch: u32,
     pub sprite_stalk: u32,
+    /// See-through faces after the sprites (`Mesh::glass`).
+    pub glass: u32,
     /// Each face group's quads by kind (`KIND_*`), counted only with
     /// VOXEL_DRAW_KINDS=1 for the headless stats; zero otherwise.
     pub kinds: [[u32; KINDS]; 6],
@@ -81,7 +83,7 @@ pub const KINDS: usize = 3;
 
 impl GpuChunk {
     pub fn quads(&self) -> u32 {
-        self.dir_counts.iter().sum::<u32>() + self.sprites
+        self.dir_counts.iter().sum::<u32>() + self.sprites + self.glass
     }
 }
 
@@ -105,7 +107,59 @@ enum Job {
         padded: Box<[Mat; PAD3]>,
         missing: u16,
         version: u32,
+        /// The column's ground heights as its own job had them (`Heights`).
+        colh: Option<Heights>,
     },
+}
+
+/// The ground height of each padded column of a full-detail column, in
+/// voxels from the world's floor, `PAD * PAD` of them: what its column job
+/// meshed against, kept so a remesh need not ask the generator again.
+type Heights = Arc<[f32]>;
+
+/// The kept voxel edits, and which chunks of each column hold any, so the
+/// edits round one column are found without walking the whole map.
+#[derive(Default)]
+struct Edits {
+    map: EditMap,
+    /// The `cy` of every chunk in `map`, by column (cx, cz).
+    cols: HashMap<(i32, i32), Vec<i32>>,
+    /// Bumped whenever a kept edit is made or all are cleared.
+    epoch: u64,
+}
+
+impl Edits {
+    fn new(map: EditMap) -> Self {
+        let mut cols: HashMap<(i32, i32), Vec<i32>> = HashMap::default();
+        for &(cx, cy, cz) in map.keys() {
+            cols.entry((cx, cz)).or_default().push(cy);
+        }
+        Edits { map, cols, epoch: 0 }
+    }
+
+    /// Keep voxel `i` of chunk `c` as `m`.
+    fn set(&mut self, c: (i32, i32, i32), i: u16, m: Mat) {
+        let cols = &mut self.cols;
+        self.map
+            .entry(c)
+            .or_insert_with(|| {
+                cols.entry((c.0, c.2)).or_default().push(c.1);
+                Default::default()
+            })
+            .insert(i, m);
+    }
+
+    fn clear(&mut self) {
+        self.map.clear();
+        self.cols.clear();
+    }
+
+    /// The edited chunks in column (cx, cz) and the eight round it.
+    fn near(&self, cx: i32, cz: i32) -> impl Iterator<Item = ((i32, i32, i32), &HashMap<u16, Mat>)> + '_ {
+        (-1..=1).flat_map(move |dz| (-1..=1).map(move |dx| (cx + dx, cz + dz))).flat_map(move |(x, z)| {
+            self.cols.get(&(x, z)).into_iter().flatten().filter_map(move |&y| self.map.get(&(x, y, z)).map(|l| ((x, y, z), l)))
+        })
+    }
 }
 
 enum JobResult {
@@ -117,6 +171,7 @@ enum JobResult {
         micros: u64,
         epoch: u64,
         smooth: bool,
+        colh: Option<Heights>,
     },
     Remesh {
         chunk: (i32, i32, i32),
@@ -135,7 +190,7 @@ struct QueueState {
 struct Shared {
     queue: Mutex<QueueState>,
     cv: Condvar,
-    edits: RwLock<(EditMap, u64)>,
+    edits: RwLock<Edits>,
     gen: Generator,
     smooth: std::sync::atomic::AtomicBool,
 }
@@ -159,7 +214,29 @@ pub struct StreamStats {
     pub accepted: u32,
     pub unload_ms: f32,
     pub unloaded: u32,
+    /// Quads and sprites handed to the sink by this frame's accepts.
+    pub accepted_quads: u64,
+    /// How often the queue was planned again since the start, and the time
+    /// that took (`plan_ms` of those frames): the sum and the worst.
+    pub plans: u64,
+    pub plan_sum_ms: f32,
+    pub plan_max_ms: f32,
+    /// The most quads one frame's accepts handed over since the start.
+    pub accepted_quads_max: u64,
 }
+
+/// Seconds ahead the queue is ranked for, at most (`Streamer::rank`).
+pub const LEAD_MAX_S: f32 = 1.5;
+
+/// A loaded column being built again ranks this many metres behind a column
+/// not loaded yet: a hole comes before a change of season.
+const REGEN_BEHIND_M: f32 = 32.0;
+
+/// The most one frame's accepts hand to the sink, in bytes of quads, unless
+/// `LUR_ACCEPT_MB` says otherwise. The time budget stops the copying on the
+/// main thread; this bounds what the GPU is asked to take in one frame when
+/// the budget is long. The frame's first result is always taken.
+pub const ACCEPT_BYTES: u64 = 16 << 20;
 
 /// Free voxel chunks on a background thread. Unloading a few hundred columns
 /// at once (turning, or moving fast) freed thousands of 32 KB boxes on the
@@ -228,6 +305,30 @@ pub struct Streamer {
     pub crossfade: f32,
     pub fading: Vec<(ColKey, Vec<GpuChunk>, Instant)>,
     pub fading_in: HashMap<ColKey, Instant>,
+    /// The loaded columns that are drawn (`is_drawn`), in `loaded`'s order,
+    /// and whether each is fading in. The renderer walks this once a view
+    /// in place of asking `is_drawn` of every loaded column.
+    pub drawn: Vec<(ColKey, bool)>,
+    /// The drawn totals in `stats` are behind `loaded`, and when they were
+    /// last counted (`count_drawn`).
+    stats_stale: bool,
+    stats_at: Instant,
+    /// How fast the player is moving, metres a second, set by the caller
+    /// before `update`. The queue is ranked along the path ahead (`rank`).
+    pub velocity: Vec3,
+    /// The camera's forward at the last `update`.
+    fwd: Vec3,
+    workers: usize,
+    /// The ground heights each loaded full-detail column was meshed against.
+    heights: HashMap<(i32, i32), Heights>,
+    /// Loaded full-detail columns waiting to be meshed again from the
+    /// store, the nearest last (`remesh_all`, `pump_remesh`).
+    remesh_cols: Vec<ColKey>,
+    /// Remesh jobs sent and not yet back.
+    remesh_out: usize,
+    accept_bytes: u64,
+    /// Where the player was and when, at the last `track`.
+    tracked: Option<(Vec3, f32)>,
 }
 
 impl Streamer {
@@ -255,12 +356,13 @@ impl Streamer {
                 busy: 0,
             }),
             cv: Condvar::new(),
-            edits: RwLock::new((edits, 0)),
+            edits: RwLock::new(Edits::new(edits)),
             gen,
             smooth: std::sync::atomic::AtomicBool::new(false),
         });
         let (tx, rx) = channel();
-        let threads = (0..threads.max(1))
+        let workers = threads.max(1);
+        let threads = (0..workers)
             .map(|i| {
                 let s = shared.clone();
                 let tx = tx.clone();
@@ -281,14 +383,38 @@ impl Streamer {
             full_box: None,
             roots,
             max_lod,
-            crossfade: std::env::var("VOXEL_CROSSFADE").ok().and_then(|v| v.parse().ok()).unwrap_or(CROSSFADE_S),
+            drawn: Vec::new(),
+            stats_stale: false,
+            stats_at: Instant::now(),
+            crossfade: lur_base::knob::VOXEL_CROSSFADE.or(CROSSFADE_S),
             fading: Vec::new(),
             fading_in: HashMap::default(),
             chunk_versions: HashMap::default(),
             held: HashMap::default(),
             stats: StreamStats::default(),
             dirty_edits: false,
+            velocity: Vec3::ZERO,
+            fwd: Vec3::NEG_Z,
+            workers,
+            heights: HashMap::default(),
+            remesh_cols: Vec::new(),
+            remesh_out: 0,
+            tracked: None,
+            accept_bytes: lur_base::knob::LUR_ACCEPT_MB.parse::<f32>().map_or(ACCEPT_BYTES, |mb| (mb.max(0.0) * 1048576.0) as u64),
         }
+    }
+
+    /// Tell the streamer where the player is at `time` seconds on the
+    /// game's clock, before `update`: it keeps the velocity between calls.
+    /// A call with the clock where it was (a frame with no step) changes
+    /// nothing.
+    pub fn track(&mut self, pos: Vec3, time: f32) {
+        match self.tracked {
+            Some((_, t)) if time == t => return,
+            Some((p, t)) if time > t => self.velocity = (pos - p) / (time - t),
+            _ => self.velocity = Vec3::ZERO,
+        }
+        self.tracked = Some((pos, time));
     }
 
     pub fn smooth(&self) -> bool {
@@ -302,9 +428,7 @@ impl Streamer {
             return;
         }
         self.shared.smooth.store(on, std::sync::atomic::Ordering::Relaxed);
-        let mut keys: Vec<ColKey> = self.loaded.keys().copied().collect();
-        keys.sort_by(|a, b| b.dist_m(p.x, p.z).total_cmp(&a.dist_m(p.x, p.z)));
-        self.queue_regen(&keys);
+        self.remesh_all(p);
     }
 
     /// Put the world in another part of the year (world/season.rs). Every
@@ -323,26 +447,120 @@ impl Streamer {
         if was.snow == t.snow && (!t.moves() || (t.step == 0 && was.to == t.from)) {
             return;
         }
-        let mut keys: Vec<ColKey> = self.loaded.keys().copied().collect();
-        keys.sort_by(|a, b| b.dist_m(p.x, p.z).total_cmp(&a.dist_m(p.x, p.z)));
-        self.queue_regen(&keys);
+        let keys: Vec<ColKey> = self.loaded.keys().copied().collect();
+        self.queue_regen(&keys, p);
     }
 
-    /// Build every loaded column again, nearest to `p` first, swapped in
-    /// place as each finishes: something every chunk bakes changed (how
-    /// strongly the grass follows the site).
+    /// Mesh every loaded column again, nearest to `p` first, swapped in
+    /// place as each finishes: something every chunk's mesh bakes changed
+    /// (how strongly the grass follows the site) and its voxels did not.
     pub fn regen_all(&mut self, p: Vec3) {
-        let mut keys: Vec<ColKey> = self.loaded.keys().copied().collect();
-        keys.sort_by(|a, b| b.dist_m(p.x, p.z).total_cmp(&a.dist_m(p.x, p.z)));
-        self.queue_regen(&keys);
+        self.remesh_all(p);
     }
 
-    /// Queue regeneration of loaded columns; the last key runs first.
-    fn queue_regen(&mut self, keys: &[ColKey]) {
+    /// Mesh every loaded column again for a change that leaves the voxels
+    /// as they are. A full-detail column's voxels are in the store, so its
+    /// chunks are meshed from there a few columns a frame (`pump_remesh`);
+    /// the coarser ones keep no voxels and are generated again.
+    fn remesh_all(&mut self, p: Vec3) {
+        let (mut stored, rest): (Vec<ColKey>, Vec<ColKey>) = self.loaded.keys().copied().partition(|k| k.lod == 0);
+        stored.sort_by(|a, b| b.dist_m(p.x, p.z).total_cmp(&a.dist_m(p.x, p.z)));
+        self.remesh_cols = stored;
+        self.queue_regen(&rest, p);
+    }
+
+    /// Send the columns of `remesh_cols` to be meshed from the store, the
+    /// nearest first, while the frame has time left and the workers are
+    /// not far behind: each chunk's job carries a padded copy of its voxels,
+    /// and a few thousand of those at once would be a hitch and 200 MB.
+    /// A column at the edge of the loaded ground, whose padding the store
+    /// cannot fill, is generated again instead.
+    fn pump_remesh(&mut self, store: &Store, p: Vec3, until: Instant) {
+        while self.remesh_out < self.workers * 8 && Instant::now() < until {
+            let Some(k) = self.remesh_cols.pop() else {
+                return;
+            };
+            if !self.loaded.contains_key(&k) {
+                continue;
+            }
+            if missing_columns(store, (k.x, 0, k.z)) != 0 {
+                self.queue_regen(&[k], p);
+                continue;
+            }
+            // The chunks that draw anything, and those that hold more than
+            // one material and so might.
+            let mut cys: Vec<i32> = self.loaded[&k].iter().map(|c| c.cy).collect();
+            let mut cy = 0;
+            while let Some(v) = store.chunks.get(&(k.x, cy, k.z)) {
+                if matches!(v, Voxels::Data(_)) {
+                    cys.push(cy);
+                }
+                cy += 1;
+            }
+            cys.sort_unstable();
+            cys.dedup();
+            for cy in cys {
+                self.held.remove(&(k.x, cy, k.z));
+                self.push_remesh((k.x, cy, k.z), store, 0);
+            }
+        }
+    }
+
+    /// How far ahead of the player the queue is ranked for: the time the
+    /// work now queued takes the workers, `LEAD_MAX_S` at most, as metres
+    /// along the player's velocity. Nothing queued is no lead.
+    fn lead(&self) -> Vec3 {
+        let per_job = if self.stats.gen_jobs > 0 { self.stats.gen_micros as f32 * 1e-6 / self.stats.gen_jobs as f32 } else { 0.01 };
+        let lag = (self.stats.queued as f32 * per_job / self.workers as f32).min(LEAD_MAX_S);
+        // A jump across the world is not a speed to plan by.
+        let v = Vec3::new(self.velocity.x, 0.0, self.velocity.z);
+        if v.is_finite() && v.length() < 250.0 {
+            v * lag
+        } else {
+            Vec3::ZERO
+        }
+    }
+
+    /// Where column `k` stands in the queue; the lowest is built first. It
+    /// is the distance from the nearest point of the path the player is on
+    /// (`p` to `p + lead`) plus half the way along the path to that point,
+    /// so a column the player is about to reach comes before one as far off
+    /// to the side. Columns behind wait: behind the way the player moves,
+    /// or behind the camera (`fwd`) for a player standing still. `freeing`
+    /// is a column whose loading lets others go (`reschedule`).
+    fn rank(k: ColKey, p: Vec3, fwd: Vec3, lead: Vec3, freeing: bool) -> f32 {
+        let s = k.size_m();
+        let c = Vec3::new((k.x as f32 + 0.5) * s, 0.0, (k.z as f32 + 0.5) * s);
+        let p = Vec3::new(p.x, 0.0, p.z);
+        let l2 = lead.length_squared();
+        let t = if l2 > 1.0 { ((c - p).dot(lead) / l2).clamp(0.0, 1.0) } else { 0.0 };
+        let at = p + lead * t;
+        let d = k.dist_m(at.x, at.z);
+        let f = if l2 > 1.0 { lead } else { Vec3::new(fwd.x, 0.0, fwd.z) }.normalize_or_zero();
+        let ahead = d < 16.0 || (c - at).normalize_or_zero().dot(f) > -0.3;
+        let along = l2.sqrt() * t * 0.5;
+        if freeing {
+            d * 0.5 + along
+        } else if ahead {
+            d + along
+        } else {
+            d * 2.5 + 20.0 + along
+        }
+    }
+
+    /// Queue regeneration of loaded columns, each where its distance puts
+    /// it among the columns still to load (`rank`).
+    fn queue_regen(&mut self, keys: &[ColKey], p: Vec3) {
+        if keys.is_empty() {
+            return;
+        }
+        let lead = self.lead();
         let mut q = self.shared.queue.lock().unwrap();
         for k in keys {
-            q.jobs.push((0.0, Job::Column(*k, true)));
+            q.jobs.push((Self::rank(*k, p, self.fwd, lead, false) + REGEN_BEHIND_M, Job::Column(*k, true)));
         }
+        // The last job is taken first. Remeshes, below zero, stay last.
+        q.jobs.sort_by(|a, b| b.0.total_cmp(&a.0));
         self.shared.cv.notify_all();
     }
 
@@ -358,7 +576,7 @@ impl Streamer {
     /// it had only its far copies want them; the coarser ones drew the far
     /// copies anyway.
     pub fn regen_area_below(&mut self, x0: f32, z0: f32, x1: f32, z1: f32, lod: u8, p: Vec3) {
-        let mut keys: Vec<ColKey> = self
+        let keys: Vec<ColKey> = self
             .loaded
             .keys()
             .copied()
@@ -369,8 +587,7 @@ impl Streamer {
                 cx0 < x1 && cx0 + s > x0 && cz0 < z1 && cz0 + s > z0
             })
             .collect();
-        keys.sort_by(|a, b| b.dist_m(p.x, p.z).total_cmp(&a.dist_m(p.x, p.z)));
-        self.queue_regen(&keys);
+        self.queue_regen(&keys, p);
     }
 
     pub fn generator(&self) -> &Generator {
@@ -380,7 +597,7 @@ impl Streamer {
     /// Nothing queued, running or waiting to be accepted.
     pub fn idle(&self) -> bool {
         let q = self.shared.queue.lock().unwrap();
-        q.jobs.is_empty() && q.busy == 0 && self.pending.is_empty()
+        q.jobs.is_empty() && q.busy == 0 && self.pending.is_empty() && self.remesh_cols.is_empty()
     }
 
     /// How tall the world is, metres: the top of any column's box.
@@ -394,21 +611,23 @@ impl Streamer {
 
     /// Accept finished work for up to `budget`, then re-plan if the player moved.
     pub fn update(&mut self, p: Vec3, fwd: Vec3, sink: &mut dyn ChunkSink, store: &mut Store, budget: Duration) {
-        if store.ground.is_none() && std::env::var_os("VG_ROUND_GROUND").is_none() {
+        if store.ground.is_none() && !lur_base::knob::VG_ROUND_GROUND.is_set() {
             let sh = self.shared.clone();
             store.ground = Some(std::sync::Arc::new(move |x, z| sh.gen.ground_vox(x, z)));
         }
-        if store.decks.is_none() && std::env::var_os("VG_ROUND_DECKS").is_none() && (self.shared.gen.world.as_ref().is_some_and(|w| !w.f.deck_tops.is_empty()) || self.shared.gen.tiles.iter().any(|t| t.gen.world.as_ref().is_some_and(|w| !w.f.deck_tops.is_empty()))) {
+        if store.decks.is_none() && !lur_base::knob::VG_ROUND_DECKS.is_set() && (self.shared.gen.world.as_ref().is_some_and(|w| !w.f.deck_tops.is_empty()) || self.shared.gen.tiles.iter().any(|t| t.gen.world.as_ref().is_some_and(|w| !w.f.deck_tops.is_empty()))) {
             let sh = self.shared.clone();
             store.decks = Some(std::sync::Arc::new(move |x, z, s| sh.gen.deck_vox(x, z, s)));
         }
         let start = Instant::now();
+        self.fwd = fwd;
         let mut changed = false;
         let mut accepted = 0;
-        while start.elapsed() < budget {
+        self.stats.accepted_quads = 0;
+        while start.elapsed() < budget && self.stats.accepted_quads * 16 < self.accept_bytes.max(1) {
             match self.rx.try_recv() {
                 Ok(r) => {
-                    self.accept(r, sink, store);
+                    self.accept(r, sink, store, p);
                     changed = true;
                     accepted += 1;
                 }
@@ -416,6 +635,9 @@ impl Streamer {
             }
         }
         self.flush_held(store);
+        if !self.remesh_cols.is_empty() {
+            self.pump_remesh(store, p, start + budget);
+        }
         let t_accept = start.elapsed();
         let moved = self.last_center.map_or(true, |c| (c - p).length() > 4.0);
         if moved {
@@ -432,12 +654,30 @@ impl Streamer {
         if changed {
             self.refresh_visibility(sink, store);
         }
+        let was_fading = !self.fading_in.is_empty();
         self.end_fades(sink, store);
+        // The columns to draw, listed once here for every view's walk
+        // (`drawn`). They change only when a column is accepted or let go,
+        // the plan moves, or a fade in ends, all of which are above.
+        if changed || was_fading {
+            self.drawn.clear();
+            for k in self.loaded.keys() {
+                if !self.desired.contains(k) || !self.hidden.contains(k) {
+                    self.drawn.push((*k, self.fading_in.contains_key(k)));
+                }
+            }
+        }
         let t_vis = start.elapsed();
         self.stats.accept_ms = t_accept.as_secs_f32() * 1000.0;
         self.stats.plan_ms = (t_plan - t_accept).as_secs_f32() * 1000.0;
+        if moved {
+            self.stats.plans += 1;
+            self.stats.plan_sum_ms += self.stats.plan_ms;
+            self.stats.plan_max_ms = self.stats.plan_max_ms.max(self.stats.plan_ms);
+        }
         self.stats.vis_ms = (t_vis - t_plan).as_secs_f32() * 1000.0;
         self.stats.accepted = accepted;
+        self.stats.accepted_quads_max = self.stats.accepted_quads_max.max(self.stats.accepted_quads);
         let q = self.shared.queue.lock().unwrap();
         self.stats.queued = q.jobs.len();
         self.stats.busy = q.busy;
@@ -459,21 +699,29 @@ impl Streamer {
     }
 
     fn reschedule(&mut self, p: Vec3, fwd: Vec3) {
+        let lead = self.lead();
         let mut q = self.shared.queue.lock().unwrap();
         let old = std::mem::take(&mut q.jobs);
         let mut not_started = HashSet::default();
         let mut keep = Vec::new();
+        let mut jobs: Vec<(f32, Job)> = Vec::new();
         for (prio, j) in old {
             match j {
                 Job::Column(k, false) => {
                     not_started.insert(k);
+                }
+                // A column being built again is ranked afresh with the
+                // rest, and dropped if it has been let go meanwhile.
+                Job::Column(k, true) => {
+                    if self.loaded.contains_key(&k) && self.desired.contains(&k) {
+                        jobs.push((Self::rank(k, p, fwd, lead, false) + REGEN_BEHIND_M, Job::Column(k, true)));
+                    }
                 }
                 other => keep.push((prio, other)),
             }
         }
         // Whatever was pending but not in the queue is running right now.
         self.pending.retain(|k| !not_started.contains(k));
-        let f = Vec3::new(fwd.x, 0.0, fwd.z).normalize_or_zero();
         // The wanted columns whose loading lets columns no longer wanted go:
         // a coarse one replacing full-detail ones left behind. Those stay
         // drawn until it loads, so ranked as columns behind are, they
@@ -494,26 +742,14 @@ impl Streamer {
                 }
             }
         }
-        let mut jobs: Vec<(f32, Job)> = Vec::new();
         for k in &self.desired {
             if self.loaded.contains_key(k) || self.pending.contains(k) {
                 continue;
             }
-            let s = k.size_m();
-            let c = Vec3::new((k.x as f32 + 0.5) * s - p.x, 0.0, (k.z as f32 + 0.5) * s - p.z);
-            let d = k.dist_m(p.x, p.z);
-            let ahead = d < 16.0 || c.normalize_or_zero().dot(f) > -0.3;
-            let prio = if freeing.contains(k) {
-                d * 0.5
-            } else if ahead {
-                d
-            } else {
-                d * 2.5 + 20.0
-            };
-            jobs.push((prio, Job::Column(*k, false)));
+            jobs.push((Self::rank(*k, p, fwd, lead, freeing.contains(k)), Job::Column(*k, false)));
         }
         for (_, j) in &jobs {
-            if let Job::Column(k, _) = j {
+            if let Job::Column(k, false) = j {
                 self.pending.insert(*k);
             }
         }
@@ -523,7 +759,7 @@ impl Streamer {
         self.shared.cv.notify_all();
     }
 
-    fn accept(&mut self, r: JobResult, sink: &mut dyn ChunkSink, store: &mut Store) {
+    fn accept(&mut self, r: JobResult, sink: &mut dyn ChunkSink, store: &mut Store, p: Vec3) {
         match r {
             JobResult::Column {
                 key,
@@ -533,11 +769,12 @@ impl Streamer {
                 micros,
                 epoch,
                 smooth,
+                colh,
             } => {
                 self.pending.remove(&key);
                 if smooth != self.smooth() && self.desired.contains(&key) {
                     // Meshed before the setting changed: show it, but redo it.
-                    self.queue_regen(&[key]);
+                    self.queue_regen(&[key], p);
                 }
                 self.stats.gen_jobs += 1;
                 self.stats.gen_micros += micros;
@@ -559,6 +796,7 @@ impl Streamer {
                     // Herb markers mesh as air, so a chunk can hold sprites and no quads.
                     if !mesh.quads.is_empty() || !mesh.sprites.is_empty() {
                         let origin = Vec3::new(key.x as f32 * size, cy as f32 * chunk_m, key.z as f32 * size);
+                        self.stats.accepted_quads += (mesh.quads.len() + mesh.sprites.len()) as u64;
                         if let Some(mut g) = sink.upload(origin, scale, &mesh) {
                             g.cy = cy;
                             list.push(g);
@@ -571,13 +809,17 @@ impl Streamer {
                 self.loaded.insert(key, list);
                 if key.lod == 0 {
                     store.insert_column(key.x, key.z, count, solid_below, vox);
+                    match colh {
+                        Some(h) => self.heights.insert((key.x, key.z), h),
+                        None => self.heights.remove(&(key.x, key.z)),
+                    };
                     self.mend_tile_edge(key, store);
                     // Edits made while this column was generating are missing from it.
                     let edits = self.shared.edits.read().unwrap();
-                    if edits.1 != epoch {
+                    if edits.epoch != epoch {
                         let mut touched = Vec::new();
-                        for (&(cx, cy, cz), list) in edits.0.iter() {
-                            if (cx - key.x).abs() <= 1 && (cz - key.z).abs() <= 1 && !list.is_empty() {
+                        for ((cx, cy, cz), list) in edits.near(key.x, key.z) {
+                            if !list.is_empty() {
                                 if cx == key.x && cz == key.z {
                                     for (&i, &m) in list {
                                         let i = i as i32;
@@ -601,6 +843,7 @@ impl Streamer {
                 }
             }
             JobResult::Remesh { chunk, mesh, version, smooth } => {
+                self.remesh_out = self.remesh_out.saturating_sub(1);
                 if self.chunk_versions.get(&chunk) != Some(&version) {
                     return;
                 }
@@ -617,6 +860,7 @@ impl Streamer {
                 }
                 if !mesh.quads.is_empty() || !mesh.sprites.is_empty() {
                     let origin = Vec3::new(chunk.0 as f32 * 8.0, chunk.1 as f32 * 8.0, chunk.2 as f32 * 8.0);
+                    self.stats.accepted_quads += (mesh.quads.len() + mesh.sprites.len()) as u64;
                     if let Some(mut g) = sink.upload(origin, VOXEL, &mesh) {
                         g.cy = chunk.1;
                         list.push(g);
@@ -653,6 +897,7 @@ impl Streamer {
                 }
                 if k.lod == 0 {
                     store.take_column(k.x, k.z, (self.shared.gen.height_vox + 31) / 32, &mut dead);
+                    self.heights.remove(&(k.x, k.z));
                 }
                 unload_t += t.elapsed();
                 unloaded += 1;
@@ -663,6 +908,24 @@ impl Streamer {
         free_later(dead);
         self.stats.unload_ms = unload_t.as_secs_f32() * 1000.0;
         self.stats.unloaded = unloaded;
+        // The drawn totals are for the HUD, the loading bar and reports.
+        // Counting them walks every loaded column, and this runs on most
+        // frames while moving, so they are recounted a few times a second;
+        // a reader that needs them exact asks first (`count_drawn`).
+        self.stats_stale = true;
+        if self.stats_at.elapsed() >= Duration::from_millis(250) {
+            self.count_drawn();
+        }
+    }
+
+    /// Bring the drawn totals in `stats` (columns, chunks, quads and the
+    /// per-level counts) up to date, if anything has changed since they
+    /// were last counted.
+    pub fn count_drawn(&mut self) {
+        if !std::mem::take(&mut self.stats_stale) {
+            return;
+        }
+        self.stats_at = Instant::now();
         let mut s = StreamStats {
             queued: self.stats.queued,
             busy: self.stats.busy,
@@ -709,6 +972,7 @@ impl Streamer {
             }
             if k.lod == 0 && !self.loaded.contains_key(&k) && !self.pending.contains(&k) {
                 store.take_column(k.x, k.z, (self.shared.gen.height_vox + 31) / 32, &mut dead);
+                self.heights.remove(&(k.x, k.z));
             }
         }
         free_later(dead);
@@ -781,7 +1045,7 @@ impl Streamer {
                 let (cx, cy, cz) = (x >> 5, y >> 5, z >> 5);
                 if keep {
                     let i = ((y & 31) * 1024 + (z & 31) * 32 + (x & 31)) as u16;
-                    e.0.entry((cx, cy, cz)).or_default().insert(i, m);
+                    e.set((cx, cy, cz), i, m);
                 }
                 // A neighbour's padded copy holds our voxels within M across
                 // and MY vertically of the shared face, so an edit that close
@@ -804,7 +1068,7 @@ impl Streamer {
                 }
             }
             if applied > 0 && keep {
-                e.1 += 1;
+                e.epoch += 1;
             }
         }
         for c in dirty {
@@ -910,9 +1174,11 @@ impl Streamer {
         let v = self.chunk_versions.entry(c).or_insert(0);
         *v += 1;
         let version = *v;
+        let colh = self.heights.get(&(c.0, c.2)).cloned();
+        self.remesh_out += 1;
         let mut q = self.shared.queue.lock().unwrap();
         // Remeshes go to the end, which is popped first.
-        q.jobs.push((-1.0, Job::Remesh { chunk: c, padded, missing, version }));
+        q.jobs.push((-1.0, Job::Remesh { chunk: c, padded, missing, version, colh }));
         self.shared.cv.notify_one();
     }
 
@@ -951,23 +1217,22 @@ impl Streamer {
     pub fn clear_edits(&mut self, p: Vec3) -> usize {
         let undone = {
             let mut e = self.shared.edits.write().unwrap();
-            let n: usize = e.0.values().map(|l| l.len()).sum();
+            let n: usize = e.map.values().map(|l| l.len()).sum();
             if n == 0 {
                 return 0;
             }
-            e.0.clear();
-            e.1 += 1;
+            e.clear();
+            e.epoch += 1;
             n
         };
-        let mut keys: Vec<ColKey> = self.loaded.keys().copied().collect();
-        keys.sort_by(|a, b| b.dist_m(p.x, p.z).total_cmp(&a.dist_m(p.x, p.z)));
-        self.queue_regen(&keys);
+        let keys: Vec<ColKey> = self.loaded.keys().copied().collect();
+        self.queue_regen(&keys, p);
         self.dirty_edits = true;
         undone
     }
 
     pub fn edits_snapshot(&self) -> EditMap {
-        self.shared.edits.read().unwrap().0.clone()
+        self.shared.edits.read().unwrap().map.clone()
     }
 }
 
@@ -1020,6 +1285,7 @@ fn worker(s: Arc<Shared>, tx: Sender<JobResult>) {
     let take = |m: &Mesh| Mesh {
         quads: m.quads.clone(),
         sprites: m.sprites.clone(),
+        glass: m.glass.clone(),
         palette: m.palette.shipped(),
         ..*m
     };
@@ -1049,14 +1315,19 @@ fn worker(s: Arc<Shared>, tx: Sender<JobResult>) {
                 let tw = Instant::now();
                 let tube_trees = s.gen.tube_trees(key);
                 work_nanos(0, tw);
+                let mut heights: Option<Heights> = None;
                 let (solid_below, count) = s.gen.gen_column_with(key, edits, &mut scratch, |cy, padded, colh| {
+                    if key.lod == 0 && heights.is_none() {
+                        let y0 = (cy * 32 - MY as i32) as f32;
+                        heights = Some(colh.iter().map(|h| h + y0).collect());
+                    }
                     let tw = Instant::now();
                     let (threads, own) = s.gen.chunk_threads(&tube_trees, key, cy);
                     work_nanos(4, tw);
                     let tw = Instant::now();
                     // Leaf blocks on the two finest levels (mesh.rs module notes).
-                    crate::mesh::set_mesh_lod(key.lod);
-                    mesh_chunk_t(padded, smooth, Some(colh), key.lod <= 1, &threads, &own, &mut mesh);
+                    let opts = MeshOpts { smooth, colh: Some(colh), leaf_blocks: key.lod <= 1, threads: &threads, own: &own, lod: key.lod, ..Default::default() };
+                    crate::mesh::mesh(padded, &opts, &mut mesh);
                     work_nanos(1, tw);
                     let tw = Instant::now();
                     // Every level scatters: the coarse ones carry only the far
@@ -1090,9 +1361,10 @@ fn worker(s: Arc<Shared>, tx: Sender<JobResult>) {
                     micros: t.elapsed().as_micros() as u64,
                     epoch,
                     smooth,
+                    colh: heights,
                 }
             }
-            Job::Remesh { chunk, mut padded, missing, version } => {
+            Job::Remesh { chunk, mut padded, missing, version, colh: heights } => {
                 let key = crate::world::gen::ColKey { lod: 0, x: chunk.0, z: chunk.2 };
                 if missing != 0 {
                     // The border toward a column the store lacks, as a
@@ -1104,7 +1376,8 @@ fn worker(s: Arc<Shared>, tx: Sender<JobResult>) {
                     let (local, _) = edits_near(&s.edits, key);
                     let edits = if local.is_empty() { None } else { Some(&local) };
                     let mut made = false;
-                    let (solid_below, _) = s.gen.gen_column_with(key, edits, &mut scratch, |cy, p, _| {
+                    // Only this chunk of the column is filled in.
+                    let (solid_below, _) = s.gen.gen_chunk_with(key, chunk.1, edits, &mut scratch, |cy, p, _| {
                         if cy == chunk.1 {
                             made = true;
                             fill_missing(&mut padded, Some(p), missing);
@@ -1114,17 +1387,26 @@ fn worker(s: Arc<Shared>, tx: Sender<JobResult>) {
                         fill_missing(&mut padded, None, missing);
                     }
                 }
-                // True ground heights of the padded columns, in this chunk's voxels.
-                let mut colh = vec![0f32; PAD * PAD];
-                for pz in 0..PAD {
-                    for px in 0..PAD {
-                        let (x, z) = (chunk.0 * 32 - M as i32 + px as i32, chunk.2 * 32 - M as i32 + pz as i32);
-                        colh[pz * PAD + px] = s.gen.ground_vox(x, z) - (chunk.1 * 32 - MY as i32) as f32;
+                // True ground heights of the padded columns, in this chunk's
+                // voxels: the row the column was built with if it was kept,
+                // from the generator if not.
+                let y0 = (chunk.1 * 32 - MY as i32) as f32;
+                let colh: Vec<f32> = match heights.filter(|h| h.len() == PAD * PAD) {
+                    Some(h) => h.iter().map(|h| h - y0).collect(),
+                    None => {
+                        let mut colh = vec![0f32; PAD * PAD];
+                        for pz in 0..PAD {
+                            for px in 0..PAD {
+                                let (x, z) = (chunk.0 * 32 - M as i32 + px as i32, chunk.2 * 32 - M as i32 + pz as i32);
+                                colh[pz * PAD + px] = s.gen.ground_vox(x, z) - y0;
+                            }
+                        }
+                        colh
                     }
-                }
+                };
                 let (threads, own) = s.gen.chunk_threads(&s.gen.tube_trees(key), key, chunk.1);
-                crate::mesh::set_mesh_lod(0);
-                mesh_chunk_t(&padded, smooth, Some(&colh), true, &threads, &own, &mut mesh);
+                let opts = MeshOpts { smooth, colh: Some(&colh), leaf_blocks: true, threads: &threads, own: &own, ..Default::default() };
+                crate::mesh::mesh(&padded, &opts, &mut mesh);
                 (mesh.sprite_fill, mesh.sprite_grass, mesh.sprite_patch, mesh.sprite_stalk) = sprites::scatter(
                     &padded,
                     smooth,
@@ -1154,15 +1436,10 @@ fn worker(s: Arc<Shared>, tx: Sender<JobResult>) {
 
 /// The kept edits in column `key` and the columns round it, copied so the
 /// lock is held briefly, and the edit map's epoch.
-fn edits_near(edits: &RwLock<(EditMap, u64)>, key: ColKey) -> (EditMap, u64) {
+fn edits_near(edits: &RwLock<Edits>, key: ColKey) -> (EditMap, u64) {
     let e = edits.read().unwrap();
-    let mut local = EditMap::default();
-    for (k, v) in e.0.iter() {
-        if (k.0 - key.x).abs() <= 1 && (k.2 - key.z).abs() <= 1 {
-            local.insert(*k, v.clone());
-        }
-    }
-    (local, e.1)
+    let local: EditMap = e.near(key.x, key.z).map(|(k, v)| (k, v.clone())).collect();
+    (local, e.epoch)
 }
 
 /// Seconds a remesh waits for the columns round its chunk to load before
@@ -1206,5 +1483,299 @@ fn fill_missing(padded: &mut [Mat; PAD3], from: Option<&[Mat; PAD3]>, missing: u
                 };
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::world::season::{Season, Turn};
+    use crate::world::spec::WorldSpec;
+    use std::hash::{Hash, Hasher};
+
+    /// A chunk as the sink names it: its scale's bits and its origin in
+    /// quarter metres.
+    type Place = (u32, i32, i32, i32);
+
+    /// A sink that remembers what is uploaded where.
+    #[derive(Default)]
+    struct Seen {
+        next: u32,
+        /// What each live chunk's quads and sprites hash to, order left out.
+        mesh: HashMap<Place, u64>,
+        /// How often each place has been uploaded to.
+        count: HashMap<Place, u32>,
+        slots: HashMap<u32, Place>,
+    }
+
+    fn place(origin: Vec3, scale: f32) -> Place {
+        (scale.to_bits(), (origin.x * 4.0).round() as i32, (origin.y * 4.0).round() as i32, (origin.z * 4.0).round() as i32)
+    }
+
+    /// The place of full-detail chunk `c`.
+    fn chunk_place(c: (i32, i32, i32)) -> Place {
+        (VOXEL.to_bits(), c.0 * 32, c.1 * 32, c.2 * 32)
+    }
+
+    impl ChunkSink for Seen {
+        fn upload(&mut self, origin: Vec3, scale: f32, mesh: &Mesh) -> Option<GpuChunk> {
+            let at = place(origin, scale);
+            let mut all: Vec<[u32; 4]> = mesh.quads.iter().chain(&mesh.sprites).copied().collect();
+            all.sort_unstable();
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            all.hash(&mut h);
+            self.mesh.insert(at, h.finish());
+            *self.count.entry(at).or_default() += 1;
+            self.next += 1;
+            self.slots.insert(self.next, at);
+            Some(GpuChunk {
+                cy: 0,
+                slot: self.next,
+                offset: 0,
+                pal: 0,
+                dir_counts: mesh.dir_counts,
+                tails: [[0; 6]; crate::mesh::LEANS.len() + 1],
+                rtails: [[0; 6]; crate::mesh::LEANS.len() + 1],
+                sprites: mesh.sprites.len() as u32,
+                sprite_fill: 0,
+                sprite_grass: 0,
+                sprite_patch: 0,
+                sprite_stalk: 0,
+                glass: mesh.glass.len() as u32,
+                kinds: [[0; KINDS]; 6],
+                min: origin,
+                max: origin,
+            })
+        }
+
+        fn free(&mut self, c: &GpuChunk) {
+            // A place uploaded to again keeps the newer chunk's record.
+            if let Some(at) = self.slots.remove(&c.slot) {
+                if !self.slots.values().any(|p| *p == at) {
+                    self.mesh.remove(&at);
+                }
+            }
+        }
+    }
+
+    struct Bed {
+        s: Streamer,
+        store: Store,
+        sink: Seen,
+        p: Vec3,
+    }
+
+    impl Bed {
+        /// The default world round its spawn, loaded. `smooth` is set before
+        /// anything is built.
+        fn new(view: f32, smooth: bool) -> Bed {
+            let gen = Generator::new(WorldSpec::default());
+            let (p, _) = gen.spawn_point();
+            let store = Store { height_vox: gen.height_vox, world_vox: gen.world_vox, ..Store::default() };
+            let mut s = Streamer::new(gen, EditMap::default(), view, 4);
+            s.crossfade = 0.0;
+            s.set_smooth(smooth, p);
+            let mut b = Bed { s, store, sink: Seen::default(), p };
+            b.settle();
+            b
+        }
+
+        /// Run the streamer until nothing is queued, running, held or on
+        /// its way back, for a few steps in a row.
+        fn settle(&mut self) {
+            let began = Instant::now();
+            let mut quiet = 0;
+            while quiet < 5 {
+                self.s.update(self.p, Vec3::NEG_Z, &mut self.sink, &mut self.store, Duration::from_millis(20));
+                let still = self.s.idle() && self.s.remesh_out == 0 && self.s.held.is_empty() && self.s.stats.accepted == 0;
+                quiet = if still { quiet + 1 } else { 0 };
+                assert!(began.elapsed().as_secs_f32() < 300.0, "the world did not settle");
+                std::thread::sleep(Duration::from_millis(3));
+            }
+        }
+
+        /// The spawn's column and the top solid voxel at (lx, lz) in it.
+        fn ground(&self, lx: i32, lz: i32) -> (ColKey, [i32; 3]) {
+            let key = ColKey { lod: 0, x: (self.p.x * 4.0) as i32 >> 5, z: (self.p.z * 4.0) as i32 >> 5 };
+            let (x, z) = (key.x * 32 + lx, key.z * 32 + lz);
+            let y = (0..self.store.height_vox.max(512)).rev().find(|&y| self.store.get(x, y, z).is_some_and(|m| m != AIR)).expect("ground");
+            (key, [x, y, z])
+        }
+    }
+
+    #[test]
+    fn the_column_index_finds_what_a_scan_finds() {
+        let mut e = Edits::default();
+        let mut n = 12345u32;
+        let mut next = || {
+            n = n.wrapping_mul(1664525).wrapping_add(1013904223);
+            (n >> 16) as i32
+        };
+        for _ in 0..4000 {
+            let c = (next() % 12 - 6, next() % 6, next() % 12 - 6);
+            e.set(c, (next() & 0x7fff) as u16, STONE);
+        }
+        // Edits read from a save are indexed too.
+        let e = Edits::new(e.map);
+        for cx in -8..8 {
+            for cz in -8..8 {
+                let mut scan: Vec<(i32, i32, i32)> = e.map.keys().copied().filter(|k| (k.0 - cx).abs() <= 1 && (k.2 - cz).abs() <= 1).collect();
+                let mut near: Vec<(i32, i32, i32)> = e.near(cx, cz).map(|(k, _)| k).collect();
+                scan.sort();
+                near.sort();
+                assert_eq!(scan, near, "column {cx},{cz}");
+            }
+        }
+        let mut e = e;
+        e.clear();
+        assert_eq!(e.near(0, 0).count(), 0);
+    }
+
+    /// A dug voxel on a column's west face: both chunks that read it are
+    /// meshed again, it is still there after every column is built again,
+    /// and the column beside is handed it for its padding.
+    #[test]
+    fn an_edit_on_a_column_border_is_kept() {
+        let mut b = Bed::new(32.0, false);
+        let (key, at) = b.ground(0, 16);
+        let own = (key.x, at[1] >> 5, key.z);
+        let west = (key.x - 1, at[1] >> 5, key.z);
+        let before = [own, west].map(|c| b.sink.count.get(&chunk_place(c)).copied().unwrap_or(0));
+        assert_eq!(b.s.edit(&mut b.store, &[(at, AIR)]), 1);
+        b.settle();
+        assert_eq!(b.store.get(at[0], at[1], at[2]), Some(AIR));
+        for (c, was) in [own, west].into_iter().zip(before) {
+            assert!(b.sink.count.get(&chunk_place(c)).copied().unwrap_or(0) > was, "chunk {c:?} was not meshed again");
+        }
+        // The columns round it are handed the edit, and one farther off is not.
+        for (dx, want) in [(-1, true), (0, true), (1, true), (2, false), (-2, false)] {
+            let (near, _) = edits_near(&b.s.shared.edits, ColKey { lod: 0, x: key.x + dx, z: key.z });
+            assert_eq!(near.contains_key(&own), want, "column {dx} from the edit");
+        }
+        // The western column's padding holds the hole.
+        let wkey = ColKey { lod: 0, x: key.x - 1, z: key.z };
+        let (near, _) = edits_near(&b.s.shared.edits, wkey);
+        let col = b.s.generator().gen_column(wkey, Some(&near));
+        let chunk = col.chunks.iter().find(|c| c.0 == own.1).expect("the chunk beside the edit");
+        assert_eq!(chunk.1[pidx(32 + M, (at[1] & 31) as usize + MY, 16 + M)], AIR);
+        // Build everything again: the hole is still there.
+        b.s.set_turn(Turn::settled(Season::Winter, 2), b.p);
+        b.settle();
+        assert_eq!(b.store.get(at[0], at[1], at[2]), Some(AIR));
+        assert_eq!(b.s.edits_snapshot().get(&own).map(|l| l.len()), Some(1));
+    }
+
+    #[test]
+    fn a_season_turn_builds_every_loaded_column_again() {
+        let mut b = Bed::new(32.0, false);
+        let places = |b: &Bed| -> Vec<Place> {
+            let mut out = Vec::new();
+            for (k, list) in &b.s.loaded {
+                let (size, scale) = (k.size_m(), VOXEL * (1u32 << k.lod) as f32);
+                for c in list {
+                    out.push(place(Vec3::new(k.x as f32 * size, c.cy as f32 * 32.0 * scale, k.z as f32 * size), scale));
+                }
+            }
+            out
+        };
+        let was = places(&b);
+        assert!(was.len() > 20 && b.s.loaded.keys().any(|k| k.lod > 0), "the test wants columns at several levels");
+        let before: Vec<u32> = was.iter().map(|p| b.sink.count[p]).collect();
+        let jobs = b.s.stats.gen_jobs;
+        b.s.set_turn(Turn::settled(Season::Winter, 2), b.p);
+        b.settle();
+        assert!(b.s.stats.gen_jobs - jobs >= b.s.loaded.len() as u64, "{} jobs for {} columns", b.s.stats.gen_jobs - jobs, b.s.loaded.len());
+        for (p, n) in was.iter().zip(before) {
+            assert!(b.sink.count[p] > n, "chunk at {p:?} was not built again");
+        }
+    }
+
+    /// Run `f` on a freshly loaded world until it passes, or fails with
+    /// the material table as it was at the start. A mesh depends on the
+    /// table, and other tests install theirs while this one runs, so a
+    /// comparison of meshes made across an install says nothing.
+    fn with_steady_materials(view: f32, smooth: bool, f: impl Fn(&mut Bed) -> Result<(), String>) {
+        for _ in 0..40 {
+            let table = crate::world::matlib::generation();
+            let mut b = Bed::new(view, smooth);
+            match f(&mut b) {
+                Ok(()) => return,
+                Err(e) if table == crate::world::matlib::generation() => panic!("{e}"),
+                Err(_) => {}
+            }
+        }
+        panic!("the material table never held still");
+    }
+
+    #[test]
+    fn clear_edits_puts_the_ground_back() {
+        with_steady_materials(32.0, false, |b| {
+            // One hole at a column's edge and one block in the air over its middle.
+            let (_, dug) = b.ground(31, 31);
+            let (_, top) = b.ground(12, 12);
+            let put = [top[0], top[1] + 6, top[2]];
+            let was = b.store.get(dug[0], dug[1], dug[2]);
+            let meshes = b.sink.mesh.clone();
+            assert_eq!(b.s.edit(&mut b.store, &[(dug, AIR), (put, STONE)]), 2);
+            b.settle();
+            assert_eq!(b.store.get(dug[0], dug[1], dug[2]), Some(AIR));
+            assert_eq!(b.store.get(put[0], put[1], put[2]), Some(STONE));
+            assert_eq!(b.s.clear_edits(b.p), 2);
+            b.settle();
+            assert_eq!(b.store.get(dug[0], dug[1], dug[2]), was);
+            assert_eq!(b.store.get(put[0], put[1], put[2]), Some(AIR));
+            assert!(b.s.edits_snapshot().is_empty());
+            let differ = meshes.iter().filter(|(p, h)| b.sink.mesh.get(*p) != Some(*h)).count() + b.sink.mesh.keys().filter(|p| !meshes.contains_key(*p)).count();
+            if differ > 0 {
+                return Err(format!("{differ} of {} meshes are not what they were before the edits", meshes.len()));
+            }
+            Ok(())
+        });
+    }
+
+    /// Turning sloped ground off and on again meshes the full-detail
+    /// columns from the store. They must come out as the column jobs built
+    /// them, with the same ground heights.
+    #[test]
+    fn a_remesh_from_the_store_matches_the_column_job() {
+        with_steady_materials(48.0, true, |b| {
+            let built = b.sink.mesh.clone();
+            let jobs = b.s.stats.gen_jobs;
+            b.s.set_smooth(false, b.p);
+            b.settle();
+            if b.sink.mesh == built {
+                return Err("sloped ground changed no mesh".into());
+            }
+            b.s.set_smooth(true, b.p);
+            b.settle();
+            let full = b.s.loaded.keys().filter(|k| k.lod == 0).count() as u64;
+            assert!(b.s.stats.gen_jobs - jobs < 2 * b.s.loaded.len() as u64 - full, "every full-detail column was generated again");
+            let differ = built.iter().filter(|(p, h)| b.sink.mesh.get(*p) != Some(*h)).count() + b.sink.mesh.keys().filter(|p| !built.contains_key(*p)).count();
+            if differ > 0 {
+                return Err(format!("{differ} of {} chunks differ", built.len()));
+            }
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn the_queue_is_ranked_along_the_way_the_player_moves() {
+        let p = Vec3::new(1000.0, 0.0, 1000.0);
+        let col = |dx: f32, dz: f32| ColKey { lod: 0, x: ((p.x + dx) / 8.0) as i32, z: ((p.z + dz) / 8.0) as i32 };
+        let north = Vec3::NEG_Z;
+        // Standing still: by distance, and what is behind the camera waits.
+        let still = |k| Streamer::rank(k, p, north, Vec3::ZERO, false);
+        assert!(still(col(0.0, -40.0)) < still(col(0.0, -80.0)));
+        assert!(still(col(80.0, 0.0)) < still(col(0.0, 80.0)));
+        // Moving east with a second's work queued: a column on the path
+        // comes before one as far off to the side, and before the same
+        // column ranked standing still; the camera's facing no longer counts.
+        let lead = Vec3::new(60.0, 0.0, 0.0);
+        let moving = |k| Streamer::rank(k, p, north, lead, false);
+        assert!(moving(col(80.0, 0.0)) < moving(col(0.0, -80.0)));
+        assert!(moving(col(80.0, 0.0)) < still(col(80.0, 0.0)));
+        assert!(moving(col(0.0, 80.0)) < moving(col(-80.0, 0.0)));
+        // What is under the player still comes first.
+        assert!(moving(col(0.0, 0.0)) < moving(col(60.0, 0.0)));
     }
 }

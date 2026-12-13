@@ -1,3 +1,4 @@
+use crate::world::fields::Water;
 use crate::world::chronicle::{EventCtx, Process};
 use crate::world::city::{self, BuildingDef, CityFile};
 use crate::world::fields::Pos;
@@ -28,7 +29,7 @@ pub struct FieldsEvent {
     #[serde(default = "d_size")]
     field_size: f32,
     /// Farmhouses and barns along the roads.
-    #[serde(default = "yes")]
+    #[serde(default = "crate::defaults::yes")]
     farmsteads: bool,
     /// The chance a field has a shed or shack in its corner (`Shacks`).
     #[serde(default)]
@@ -40,23 +41,20 @@ pub struct FieldsEvent {
 fn d_size() -> f32 {
     70.0
 }
-fn yes() -> bool {
-    true
-}
 
 impl Process for FieldsEvent {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let (seed, cause) = (cx.seed ^ self.seed, cx.cause);
         let lib = cx.lib;
         let Some(kit) = lib.city_kit(&self.kit) else {
             cx.warnings.push(format!("fields: no city kit called {}", self.kit));
-            return "skipped".into();
+            return Ok("skipped".into());
         };
         let tk = &kit.town;
-        let area: Vec<Vec2> = self.area.iter().map(|p| cx.pos(p)).collect();
+        let area: Vec<Vec2> = cx.points(&self.area)?;
         if area.len() < 3 {
             cx.warnings.push("fields: an area needs at least three corners".into());
-            return "skipped".into();
+            return Ok("skipped".into());
         }
         let lo = area.iter().fold(Vec2::splat(f32::MAX), |a, &b| a.min(b)).max(Vec2::ZERO);
         let hi = area.iter().fold(Vec2::splat(f32::MIN), |a, &b| a.max(b)).min(Vec2::splat(cx.f.size - 1.0));
@@ -65,7 +63,7 @@ impl Process for FieldsEvent {
         let roads: Vec<(Vec<Vec2>, f32)> = cx.state.get::<route::RoadLines>().0.iter().filter(|(l, _)| l.iter().any(near_box)).cloned().collect();
         if roads.is_empty() {
             cx.warnings.push("fields: no road runs near the area for the fields to hang off".into());
-            return "skipped".into();
+            return Ok("skipped".into());
         }
         let keep_off: Vec<(Vec2, Vec2, f32)> = roads.iter().flat_map(|(l, h)| l.windows(2).map(move |s| (s[0], s[1], *h + 1.0))).collect();
         let f = &cx.f;
@@ -77,7 +75,7 @@ impl Process for FieldsEvent {
                 return false;
             }
             let i = f.idx(p.x, p.y);
-            f.water[i] == 0 && !f.occupied[i]
+            f.water[i] == Water::None && !f.occupied[i]
         };
         let ok_farm = |p: Vec2| band(p);
         let (farm_buildings, farm_at) = if self.farmsteads { country::farmsteads(&roads, &ok_farm, seed, &ground) } else { (Vec::new(), Vec::new()) };
@@ -170,7 +168,7 @@ impl Process for FieldsEvent {
             }
         }
         let (sheds, why) = place_shacks(cx, &laid.corners, &self.crops, &self.shacks, &tk.shack_list(), seed);
-        format!("{} field boundaries, {metres:.0} m of walls, hedges and fences; {} farmsteads; {sheds} field sheds ({why})", laid.boundaries.len(), farm_buildings.len() / 2)
+        Ok(format!("{} field boundaries, {metres:.0} m of walls, hedges and fences; {} farmsteads; {sheds} field sheds ({why})", laid.boundaries.len(), farm_buildings.len() / 2))
     }
 }
 
@@ -245,7 +243,7 @@ pub(super) fn place_shacks(cx: &mut EventCtx, corners: &[town::country::Corner],
                     at + Vec2::new(a.cos(), a.sin()) * (half + 0.6)
                 };
                 let i = f.idx(q.x, q.y);
-                f.water[i] == 0 && !f.occupied[i]
+                f.water[i] == Water::None && !f.occupied[i]
             })
         };
         let Some(at) = (0..4).map(|k| c.at + c.into * (half * 1.45 + 1.5 + k as f32 * 2.5)).find(|&p| clear_at(p)) else {

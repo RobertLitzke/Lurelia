@@ -1,0 +1,17 @@
+{
+  "notes": "Kart adventure rivals (src/adventure/catalog.rs `Rival`). A grudge race is a short race against one named rival in a smaller field; a showdown closes a leg (`leg` 1 to 3) on one of its `courses`. `driver` is the bot build at the rival's wheel, `tune` shares on the rival's kart (race/run.rs `Tune`), `rivals` shares on every other kart in the race and `player` on the player's. `rivals_count`, `laps`, `cut` (the place to finish at or better), `hour` (a clock preset: DAWN, MORNING, NOON, DUSK, NIGHT) and `sky` (a weather) override the race's own.",
+  "version": 1,
+  "items": [
+    {"name": "kiln", "kind": "grudge", "title": "GRUDGE: KILN", "about": "Rams first and asks never. Heavy, hard to shift.", "driver": "bot_armour", "tune": {"ram": 1.5, "mass": 1.15, "harm": 0.8}},
+    {"name": "wisp", "kind": "grudge", "title": "GRUDGE: WISP", "about": "Light as paper and quicker out of every drift.", "driver": "bot_courier", "tune": {"drift_boost": 1.25, "mass": 0.9}},
+    {"name": "harrow", "kind": "grudge", "title": "GRUDGE: HARROW", "about": "Never without an item. Carries four.", "driver": "bot_screen", "tune": {"slots": 4, "pickup": 1.5}},
+    {"name": "sable", "kind": "grudge", "title": "GRUDGE: SABLE", "about": "Clean lines and a little more top speed than is fair.", "driver": "bot_racer", "tune": {"top_speed": 1.04}},
+    {"name": "ox", "kind": "grudge", "title": "GRUDGE: OX", "about": "Shrugs off what you throw at it.", "driver": "bot_hardsuit", "tune": {"harm": 0.6, "spin": 0.5}},
+    {"name": "the_wall", "kind": "showdown", "leg": 1, "title": "THE WALL", "about": "An armoured kart that takes little from a hit. Finish in the top three.", "driver": "bot_armour", "tune": {"harm": 0.55, "ram": 1.4, "force": 1.04}, "courses": ["peregrine", "vermilion", "ribstrand"], "cut": 3},
+    {"name": "the_drifter", "kind": "showdown", "leg": 1, "title": "THE DRIFTER", "about": "Drifts charge in half the time. Finish in the top three.", "driver": "bot_courier", "tune": {"drift_charge": 0.6, "drift_boost": 1.2}, "courses": ["gannet_harbor", "ribstrand", "peregrine"], "cut": 3},
+    {"name": "the_pack", "kind": "showdown", "leg": 2, "title": "THE PACK", "about": "Seven rivals who share a slipstream. Finish in the top three.", "driver": "bot_racer", "tune": {"top_speed": 1.03}, "rivals": {"tow_reach": 1.4, "tow_push": 1.2}, "rivals_count": 7, "courses": ["hemlow_lanes", "kitehold_rock", "lowmouth_bayou"], "cut": 3},
+    {"name": "the_dark", "kind": "showdown", "leg": 2, "title": "THE DARK", "about": "At night in the fog, against a driver who knows the road. Top two.", "driver": "bot_screen", "tune": {"top_speed": 1.03, "grip": 1.04}, "courses": ["jadewater_caves", "lowmouth_bayou", "hemlow_lanes"], "cut": 2, "hour": "NIGHT", "sky": "fog"},
+    {"name": "the_champion", "kind": "showdown", "leg": 3, "title": "THE CHAMPION", "about": "The fastest kart on the circuit. Beat it: first place only.", "driver": "bot_racer", "tune": {"top_speed": 1.06, "force": 1.08, "grip": 1.04}, "rivals": {"force": 1.04}, "courses": ["kaldvik_fjord", "glassfall_crater", "cinderhorn_falls"], "cut": 1},
+    {"name": "the_storm", "kind": "showdown", "leg": 3, "title": "THE STORM", "about": "Four laps in a thunderstorm against a hardsuit. First place only.", "driver": "bot_hardsuit", "tune": {"top_speed": 1.05, "harm": 0.6, "rough": 0.6}, "courses": ["saltmirror_array", "cinderhorn_falls", "kaldvik_fjord"], "cut": 1, "laps": 4, "sky": "thunder"}
+  ]
+}

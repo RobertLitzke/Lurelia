@@ -56,6 +56,83 @@ pub struct Actions {
     pub accept: bool,
 }
 
+/// An input a game takes for a use of its own. The fields of `Actions` are
+/// named for exploring (dig, place, the bike's key), and a game that fires
+/// with the dig button used to read `dig` and say so in a comment. A game
+/// now lists what it takes (`Activity::controls`) and takes each through
+/// `Actions::take`, `pick` and `wheel`, so the list the help screen shows is
+/// the list the game reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Input {
+    /// The left button or the right trigger, held.
+    Fire,
+    /// The right button or the left trigger, held.
+    AltFire,
+    /// A digit: `Actions::pick`.
+    Pick,
+    /// The wheel: `Actions::wheel`.
+    Wheel,
+    /// The film-loading key.
+    Reload,
+    /// The bike's key, in a game with no bike: an order to whoever is led.
+    Order,
+    /// Backspace: start over. The window does the starting over
+    /// (`Activity::restart`); listing it is what turns the key on.
+    Restart,
+    /// Tab: a sheet of numbers over the game (the camera's frame key).
+    Sheet,
+    /// Not a key of the game's own, only a line for the help screen under
+    /// this heading ("JUMP TWICE").
+    Note(&'static str),
+}
+
+/// One line of a game's controls: what it takes and what that does, in the
+/// help screen's capitals.
+#[derive(Clone, Copy, Debug)]
+pub struct Binding {
+    pub input: Input,
+    pub does: &'static str,
+}
+
+/// A game's controls: the title of its box on the help screen and its lines.
+#[derive(Clone, Debug)]
+pub struct Controls {
+    pub title: &'static str,
+    pub rows: Vec<Binding>,
+}
+
+impl Controls {
+    pub fn takes(&self, input: Input) -> bool {
+        self.rows.iter().any(|b| b.input == input)
+    }
+}
+
+impl Actions {
+    /// Take a button or key a game has listed: true if it was down or
+    /// pressed this frame, and it is cleared so that exploring's use of the
+    /// same key does not also happen.
+    pub fn take(&mut self, input: Input) -> bool {
+        match input {
+            Input::Fire => std::mem::take(&mut self.dig),
+            Input::AltFire => std::mem::take(&mut self.place),
+            Input::Reload => std::mem::take(&mut self.reload),
+            Input::Order => std::mem::take(&mut self.bike_toggle),
+            Input::Sheet => std::mem::take(&mut self.frame),
+            Input::Pick | Input::Wheel | Input::Restart | Input::Note(_) => false,
+        }
+    }
+
+    /// The digit pressed this frame, counted from 0, taken.
+    pub fn pick(&mut self) -> Option<usize> {
+        self.select.take()
+    }
+
+    /// The wheel's turn this frame (up is positive), taken.
+    pub fn wheel(&mut self) -> i32 {
+        std::mem::take(&mut self.brush_delta)
+    }
+}
+
 /// Somebody else playing the same game on the same screen: a second
 /// person in a race or a match, with their own body, ride, keys and view.
 ///
@@ -100,6 +177,8 @@ impl Seat {
 pub struct ActivityCtx<'a> {
     /// Seat 0's body.
     pub player: &'a mut crate::player::Player,
+    /// Seat 0's ride: what they are on or in. A guest's is in its `Seat`.
+    pub ride: &'a mut crate::ride::Ride,
     /// Seats 1 and up (`Seat`), empty when one person is playing.
     pub guests: &'a mut [Seat],
     pub store: &'a crate::world::store::Store,
@@ -123,6 +202,11 @@ pub struct ActivityCtx<'a> {
     /// can be read back this tick, which is why anything that places voxels
     /// keeps its own account of what it put where.
     pub edits: &'a mut Vec<([i32; 3], Mat)>,
+    /// The polish a race lays on its racing line, for the renderer.
+    pub polish: &'a mut crate::world::polish::Marks,
+    /// The save folder every world's own sits in: records, ghosts and
+    /// trophies are kept there, for all the worlds together.
+    pub saves: &'a std::path::Path,
 }
 
 impl ActivityCtx<'_> {
@@ -135,14 +219,68 @@ impl ActivityCtx<'_> {
 /// A way of playing layered over the walking game: screenshot mode now, a race or
 /// a shooter later. It may freeze the world, take the camera, use some
 /// actions itself and draw its own HUD. The game runs at most one; to add
-/// one, implement this and `Bodies`, add a ModeId, and add it to the app's
-/// `ActiveMode`.
+/// one, implement this and `Bodies` and add a ModeId. `Game` holds it as a
+/// `Box<dyn Activity>` and asks it everything through these hooks.
 ///
 /// The hooks that take a `seat` are asked once per person playing, for
 /// their own view (`Seat`); `player` beside one is that seat's body. The
 /// rest are asked once, for everybody.
 pub trait Activity: Bodies + Send {
     fn id(&self) -> ModeId;
+    /// The activity as itself, for the few places that are about one game
+    /// and say so (the sound of a match, the headless tools): `active.rs`.
+    fn as_any(&self) -> &dyn std::any::Any;
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any;
+    /// What its weapons did this tick, for `Game`'s sounds and effects,
+    /// taken once. `eye` is seat 0's; a burst near enough to it to be felt
+    /// goes into `felt` for that seat's juice.
+    fn cues(&mut self, _eye: glam::Vec3, _felt: &mut Vec<crate::juice::Moment>) -> Vec<crate::combat::Cue> {
+        Vec::new()
+    }
+    /// Bursts lighting the place for a moment, for `Game`'s lamps: where,
+    /// how far, the colour and the strength.
+    fn flashes(&self) -> Vec<(glam::Vec3, f32, [f32; 3], f32)> {
+        Vec::new()
+    }
+    /// Calls `f` with each car the activity drives itself (a race's rivals)
+    /// and its number, which follows the seats'. `Game` gives them lights,
+    /// drift smoke and animals to run into, as it does the seats' own.
+    fn vehicles(&self, _f: &mut dyn FnMut(usize, &crate::vehicle::Vehicle)) {}
+    /// Car `who` (a seat's or one of `vehicles`) is shielded, and sends
+    /// what it runs into flying as if it weighed nothing.
+    fn vehicle_shielded(&self, _who: usize) -> bool {
+        false
+    }
+    /// One of `vehicles` ran into something weighing `bulk`; whether it
+    /// felt it. The seats' cars are `Game`'s to brush.
+    fn vehicle_brush(&mut self, _who: usize, _bulk: f32) -> bool {
+        false
+    }
+    /// A seat's car bowled an animal over at `at`.
+    fn vehicle_bowled(&mut self, _seat: usize, _at: glam::Vec3) {}
+    /// The way of playing as far as juice goes. `None` leaves the juice on
+    /// whatever it was: screenshot mode looks at what it was opened on.
+    fn juice_context(&self) -> Option<crate::juice::Context> {
+        Some(crate::juice::Context::Explore)
+    }
+    /// Kept, rather than dropped, while something else has the activity
+    /// slot: a look through screenshot mode should not cost the player
+    /// their score or their place in a race.
+    fn keeps_when_parked(&self) -> bool {
+        false
+    }
+    /// What to tell the player when `wants_world_clean` undid something.
+    fn mended_note(&self) -> Option<&'static str> {
+        None
+    }
+    /// Start over from the beginning, if it can: a race back on its grid.
+    fn restart(&mut self) {}
+    /// The inputs it takes for itself and what each does: its box on the
+    /// help screen. `Input::Restart` in the list is what makes Backspace
+    /// start it over.
+    fn controls(&self) -> Option<Controls> {
+        None
+    }
     /// Once a frame, before the frame's fixed steps: take the actions it
     /// uses out of `actions`, and do whatever is only for the view. A key
     /// press arrives once a frame and a frame may hold no fixed step or
@@ -154,6 +292,15 @@ pub trait Activity: Bodies + Send {
     /// body and the world's moving parts, and run while the activity pauses
     /// the world too. `input` is seat 0's, as in `frame`.
     fn step(&mut self, _cx: ActivityCtx, _input: &crate::player::MoveInput) {}
+    /// The same fixed step once the seats' bodies and rides have moved,
+    /// for an activity that goes by where they got to (a race). Not run
+    /// while the world is paused.
+    fn after_bodies(&mut self, _cx: ActivityCtx) {}
+    /// The seats' rides are the activity's while it runs: it puts them in
+    /// its cars. Out of one, `Game` gives each ride back to itself.
+    fn holds_rides(&self) -> bool {
+        false
+    }
     /// The world stops while it runs, and actions it didn't take are dropped.
     fn pauses_world(&self) -> bool {
         false
@@ -185,6 +332,11 @@ pub trait Activity: Bodies + Send {
     /// Where the sea stands, a share of the way from high water down to
     /// low, if this takes the tide from the clock (a race's `tide`).
     fn tide(&self) -> Option<f32> {
+        None
+    }
+    /// The sky and the hour, if this holds them instead of the clock and the
+    /// weather's own drift (a cup's sky by the lap, race/sky.rs).
+    fn sky_hold(&self) -> Option<SkyHold> {
         None
     }
     /// Places in the world to mark on a seat's HUD through walls: a dropped
@@ -225,24 +377,24 @@ pub trait Activity: Bodies + Send {
     /// Leaving: put back what it changed. Guests leave with the mode.
     fn exit(&mut self, _player: &mut crate::player::Player) {}
 
-    /// The cup this go is one event of (cup.rs), if any.
-    fn cup(&self) -> Option<&crate::cup::Cup> {
+    /// Something the app has to act on, each given once: a trophy won, the
+    /// next event of a series asked for, or the series left (`Outcome`).
+    /// Asked until it answers `None`.
+    fn outcome(&mut self) -> Option<crate::cup::Outcome> {
         None
     }
-    /// The cup on its next event, once the player has asked for it on the
-    /// results: main.rs loads that world with it. Taken once.
-    fn take_next_cup(&mut self) -> Option<crate::cup::Cup> {
-        None
-    }
-    /// Enter on a finished cup's final table: back to the cups. Taken once.
-    fn take_leave_cup(&mut self) -> bool {
-        false
-    }
-    /// A cup's final table, once its last event is scored: the cup's name
-    /// and where the player finished, for the trophies. Given once.
-    fn cup_final(&mut self) -> Option<(String, crate::cup::Finish)> {
-        None
-    }
+}
+
+/// The sky an activity holds (`Activity::sky_hold`): `t` of the way from
+/// `from`'s weather to `to`'s, and the hour on the reference clock the
+/// launch screen's TIME uses, unwrapped (past 24 is the next day), or None
+/// to leave the hour where it is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SkyHold {
+    pub from: crate::world::weather::Kind,
+    pub to: crate::world::weather::Kind,
+    pub t: f32,
+    pub hour: Option<f32>,
 }
 
 /// A place an activity wants marked on the HUD: where, in what colour, and
@@ -261,6 +413,7 @@ pub fn draw_marks(hud: &mut lur_ui::hud::Hud, marks: &[Mark], view_proj: glam::M
     let inset = 24.0 * s;
     for m in marks {
         let Some((x, y, edge)) = screen_spot(m.at, view_proj, w, h, inset) else { continue };
+        let y = clear_of_corners(x, y, edge, w, h);
         let r = (5.0 * s).floor();
         let a = if edge { 0.7 } else { 0.9 };
         // A diamond of three bars, which reads at a glance and is not a
@@ -273,6 +426,23 @@ pub fn draw_marks(hud: &mut lur_ui::hud::Hud, marks: &[Mark], view_proj: glam::M
         let lx = (x - tw * 0.5).clamp(2.0, w - tw - 2.0);
         hud.label(lx + s, y + r + 2.0 * s + s, s, [0.0, 0.0, 0.0, 0.5 * a], &m.label);
         hud.label(lx, y + r + 2.0 * s, s, ink, &m.label);
+    }
+}
+
+/// How high off the bottom a mark pinned to the edge stays where it would
+/// sit in a bottom corner: clear of the health and ammunition readouts there.
+const CORNER_CLEAR: f32 = 0.2;
+const CORNER_W: f32 = 0.3;
+
+/// A mark's height on the screen, lifted out of the bottom corners if it was
+/// pinned to the edge there. One on the screen where it really is stays put:
+/// that is where the thing is.
+fn clear_of_corners(x: f32, y: f32, edge: bool, w: f32, h: f32) -> f32 {
+    let corner = x < w * CORNER_W || x > w * (1.0 - CORNER_W);
+    if edge && corner {
+        y.min(h * (1.0 - CORNER_CLEAR))
+    } else {
+        y
     }
 }
 
@@ -311,6 +481,18 @@ pub fn screen_spot(at: glam::Vec3, view_proj: glam::Mat4, w: f32, h: f32, inset:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A mark pinned to the bottom edge in a corner is lifted clear of the
+    /// readouts there; one in the middle, or on screen where it is, is not.
+    #[test]
+    fn pinned_marks_keep_out_of_the_bottom_corners() {
+        let (w, h) = (1600.0, 900.0);
+        assert_eq!(clear_of_corners(1550.0, 876.0, true, w, h), h * (1.0 - CORNER_CLEAR));
+        assert_eq!(clear_of_corners(40.0, 876.0, true, w, h), h * (1.0 - CORNER_CLEAR));
+        assert_eq!(clear_of_corners(800.0, 876.0, true, w, h), 876.0);
+        assert_eq!(clear_of_corners(1550.0, 876.0, false, w, h), 876.0);
+        assert_eq!(clear_of_corners(1550.0, 300.0, true, w, h), 300.0);
+    }
 
     #[test]
     fn a_world_list_allows_walking_and_what_it_names() {

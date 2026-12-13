@@ -1,3 +1,4 @@
+use crate::world::fields::Water;
 use crate::world::chronicle::{EventCtx, Process};
 use crate::world::fields::Pos;
 use crate::world::noise::{hash2, perlin2, smoothstep, unit};
@@ -38,11 +39,11 @@ pub struct Pahoehoe {
     #[serde(default)]
     aa: f32,
     #[serde(default)]
-    aa_mat: Option<String>,
+    aa_mat: Option<crate::library::MatName>,
     #[serde(default)]
     cracks: f32,
     #[serde(default)]
-    crack_mat: Option<String>,
+    crack_mat: Option<crate::library::MatName>,
 }
 
 fn d_lobes() -> f32 {
@@ -83,20 +84,20 @@ fn cells(p: Vec2, cell: f32, seed: u32) -> ((i32, i32), Vec2, f32, f32) {
 }
 
 impl Process for Pahoehoe {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let vent = cx.pos(&self.from);
-        let aa_mat = self.aa_mat.as_ref().map(|m| cx.mat(m));
-        let crack_mat = self.crack_mat.as_ref().map(|m| cx.mat(m));
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let vent = cx.pos(&self.from)?;
+        let aa_mat = self.aa_mat.as_ref().map(|m| cx.mat(m)).transpose()?;
+        let crack_mat = self.crack_mat.as_ref().map(|m| cx.mat(m)).transpose()?;
         let (seed, cause) = (cx.seed, cx.cause);
         let Some(rid) = cx.f.regions.iter().position(|r| r == &self.region) else {
             cx.warnings.push(format!("pahoehoe: no region called {}", self.region));
-            return "skipped".into();
+            return Ok("skipped".into());
         };
         let rid = rid as u8 + 1;
         let f = &mut cx.f;
         let (mut n, mut ropy, mut ridged, mut aa, mut cracked) = (0u32, 0u32, 0u32, 0u32, 0u32);
         for i in 0..f.h.len() {
-            if f.region[i] != rid || f.cliff[i] > 0.5 || f.surface[i] != 0 || f.water[i] != 0 {
+            if f.region[i] != rid || f.cliff[i] > 0.5 || f.surface[i] != 0 || f.water[i] != Water::None {
                 continue;
             }
             let p = f.centre(i);
@@ -171,6 +172,6 @@ impl Process for Pahoehoe {
             f.h[i] += lift;
             f.cause[i] = cause;
         }
-        format!("pahoehoe {}: {n} m2, ropes on {ropy}, pressure ridges on {ridged}, aa on {aa}, cracks on {cracked}", self.region)
+        Ok(format!("pahoehoe {}: {n} m2, ropes on {ropy}, pressure ridges on {ridged}, aa on {aa}, cracks on {cracked}", self.region))
     }
 }

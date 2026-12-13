@@ -711,7 +711,7 @@ fn rule_for(m: Mat, spec: Option<(&str, Option<&str>)>) -> Option<Rule> {
         // ocotillo_leaves (a tint only; no voxel is made of it).
         "ocotillo cane" => Some(Rule::Canopy {
             mix: false,
-            tint: crate::world::matlib::id_of("ocotillo_leaves").unwrap_or(m),
+            tint: crate::world::matlib::engine().ocotillo_leaves.unwrap_or(m),
             layers: NARROW,
             chance: 0.45,
             size: (0.7, 1.1),
@@ -721,7 +721,7 @@ fn rule_for(m: Mat, spec: Option<(&str, Option<&str>)>) -> Option<Rule> {
         // Ponderosa parkland: brown needle litter between tan bunchgrass. The
         // tufts take their colour from dry_bunchgrass, not from the duff.
         "pine duff" => Some(Rule::Ground {
-            tint: crate::world::matlib::id_of("dry_bunchgrass").unwrap_or(m),
+            tint: crate::world::matlib::engine().dry_bunchgrass.unwrap_or(m),
             sparse: 0.3,
             dense: 0.85,
             meadow: true,
@@ -766,7 +766,7 @@ fn rule_for(m: Mat, spec: Option<(&str, Option<&str>)>) -> Option<Rule> {
         // which turn red (maple_red's colour) rather than the stem's.
         "autumn vine" => Some(Rule::Canopy {
             mix: false,
-            tint: crate::world::matlib::id_of("maple_red").unwrap_or(0),
+            tint: crate::world::matlib::engine().maple_red.unwrap_or(0),
             layers: LOBED,
             chance: 0.6,
             size: (1.2, 1.9),
@@ -846,8 +846,7 @@ pub fn leafy(m: Mat) -> bool {
 /// Fill tufts and long grass, on unless VOXEL_GRASS_FILL=0 (for measuring
 /// what they cost).
 fn extras_on() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("VOXEL_GRASS_FILL").map(|v| v != "0").unwrap_or(true))
+    !lur_base::knob::VOXEL_GRASS_FILL.off()
 }
 
 /// A far cover card, in voxels of its own chunk: 1.6 m wide at full detail,
@@ -873,14 +872,12 @@ pub const PATCH_CELL: i32 = 4;
 
 /// Litter (`scatter`), on unless VOXEL_LITTER=0 (for comparisons).
 fn litter_on() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("VOXEL_LITTER").map(|v| v != "0").unwrap_or(true))
+    !lur_base::knob::VOXEL_LITTER.off()
 }
 
 /// Far grass patches, on unless VOXEL_GRASS_PATCHES=0 (for comparisons).
 fn patches_on() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("VOXEL_GRASS_PATCHES").map(|v| v != "0").unwrap_or(true))
+    !lur_base::knob::VOXEL_GRASS_PATCHES.off()
 }
 
 /// Boxes no sprite may be rooted in, metres `[lo, hi]`: the room a moving
@@ -1191,7 +1188,6 @@ fn pack_ext(p: [f32; 3], tint: Mat, kind: u32, angle: u32, w: f32, h: f32, seed:
 /// (from foliage::PATCH_FADE out to foliage::PATCH_FAR), with the flower stalks
 /// (out to foliage::STALK_FAR) just before the patches. Returns the lengths of
 /// the fill, grass, patch and stalk runs.
-#[allow(clippy::too_many_arguments)]
 /// `lush` is how lush the ground at a point (metres) grows by its site
 /// (world/site.rs `Site::lush`), 0.5 where nothing says otherwise: it moves
 /// grass a little taller and thicker on wet, sheltered ground and shorter and
@@ -1704,7 +1700,7 @@ mod tests {
         let _table = crate::world::matlib::table_lock();
         let (lib, _) = crate::library::Library::load(&crate::library::data_root());
         let upper = |n: &str| n.to_uppercase().replace('_', " ");
-        if let Ok(p) = std::env::var("SPRITES_GUESS") {
+        if let Some(p) = lur_base::knob::SPRITES_GUESS.get() {
             let mut out = String::new();
             for m in lib.materials.iter().filter(|m| m.coat_of.is_none()) {
                 let g = guess(&upper(&m.name));
@@ -1724,7 +1720,7 @@ mod tests {
         let mut wrong = Vec::new();
         let mut seen = 0;
         for w in crate::worldload::folders().into_iter().filter(|w| w != "random") {
-            let (lib, _) = crate::worldload::library_for(&w);
+            let (lib, _) = crate::worldload::library_for(&crate::worldload::WorldFiles::read(&w));
             for m in lib.materials.iter().filter(|m| m.id != 0) {
                 let name = crate::world::matlib::name(m.id).unwrap();
                 let (was, now) = (format!("{:?}", rule_for(m.id, guess(name))), format!("{:?}", library_rule(m.id)));
@@ -1744,13 +1740,12 @@ mod tests {
     /// level carries its lilies two metres up.
     #[test]
     fn lily_pads_lie_on_the_water_over_their_bed() {
-        // A world's own library, because a material has a voxel id only in
-        // a world that reaches it (`Library::assign_ids`). The lock is held
-        // until the pads have been laid: the table is one per process, and
-        // another test installing another world mid-test takes this id's
-        // meaning away (`matlib::table_lock`).
-        let _table = crate::world::matlib::table_lock();
-        let _ = crate::worldload::library_for("lowmouth");
+        // The fixture library, which has a floating material and gives
+        // every material an id (fixture.rs). The lock is held until the
+        // pads have been laid: the table is one per process, and another
+        // test installing another world mid-test takes this id's meaning
+        // away (`matlib::table_lock`).
+        let (_lib, _table) = crate::fixture::installed();
         let lily = crate::world::matlib::LIB_IDS.map(|m| m as Mat)
             .find(|&m| crate::world::matlib::has(m, crate::world::matlib::flag::FLOATING))
             .expect("the library has a floating plant in it");
@@ -1839,7 +1834,7 @@ mod tests {
         assert_eq!(LITTER_KINDS[12].name, "shells");
         assert_eq!(LITTER_KINDS[13].name, "wrack");
         let _table = crate::world::matlib::table_lock();
-        let _ = crate::worldload::library_for("hemlow");
+        let _ = crate::worldload::library_for(&crate::worldload::WorldFiles::read("hemlow"));
         let floor = crate::world::matlib::id_of("forest_floor").expect("hemlow reaches forest_floor");
         assert!(!crate::world::matlib::scatter(floor).is_empty(), "forest_floor has no scatter");
         let mut v = meadow();

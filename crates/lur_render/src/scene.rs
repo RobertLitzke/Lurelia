@@ -4,7 +4,7 @@
 
 use crate::bloom::Bloom;
 use crate::frame::Frame;
-use crate::gpu::{bgl_entry, pipeline, shader, storage_ro, tex_ty, uniform, Gpu, PipeDesc, HDR};
+use crate::gpu::{bgl_entry, pipeline, shader, storage_ro, tex_ty, uniform, Gpu, PipeDesc};
 use crate::hud::HudPass;
 use crate::mesh::{Lighting, MeshStats, Meshes};
 use crate::particles::Particles;
@@ -156,7 +156,7 @@ impl SceneRenderer {
             )
         };
         let behind = Some((false, wgpu::CompareFunction::GreaterEqual, Default::default()));
-        let sky = Sky { pipeline: whole("sky", &layout(&[&frame_bgl, &shadows.lit_bgl]), shaders::sky(), "vs_sky", "fs_sky", HDR, behind, samples) };
+        let sky = Sky { pipeline: whole("sky", &layout(&[&frame_bgl, &shadows.lit_bgl]), shaders::sky(), "vs_sky", "fs_sky", crate::gpu::scene_format(), behind, samples) };
         let p_tone = whole("tone map", &layout(&[&tone_bgl]), shaders::tonemap(), "vs_tonemap", "fs_tonemap", out, None, 1);
         let tone_buf = buffer("tone map", 16);
         let targets = SceneTargets::new(device, width, height, samples);

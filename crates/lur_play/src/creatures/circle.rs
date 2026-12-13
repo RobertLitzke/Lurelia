@@ -18,8 +18,8 @@ use crate::world::material::Mat;
 use super::affordance::Affordance;
 use super::plants::Flora;
 use super::terrain::Terrain;
-use super::{Creature, Look, Pathing, Species};
-use crate::library::SettleDef;
+use super::{Creature, Look};
+use crate::library::{SettleDef, SettleOn};
 use crate::world::noise::{hash32, Rng};
 use glam::Vec3;
 use std::f32::consts::{PI, TAU};
@@ -154,18 +154,9 @@ fn plunge_y(from_y: f32, t: f32) -> f32 {
 }
 
 /// Step every circler. Legacy gulls have no `Creature` and never float.
-#[allow(clippy::too_many_arguments)]
-pub fn update(
-    world: &mut hecs::World,
-    species: &[Species],
-    terrain: &Terrain,
-    flora: &Flora,
-    hour: f32,
-    dt: f32,
-    threat: &super::startle::Threat,
-    stats: &mut Pathing,
-    cues: &mut Vec<crate::fx::Cue>,
-) {
+pub fn update(cx: &mut super::movers::StepCtx) {
+    let (species, terrain, flora, hour, dt, threat) = (cx.species, cx.terrain, cx.flora, cx.hour, cx.dt, cx.threat);
+    let (world, stats, cues) = (&mut *cx.world, &mut *cx.stats, &mut *cx.cues);
     let player = threat.pos;
     let sea = terrain.sea;
     for (gull, look, me, morph, show) in world.query_mut::<(&mut Gull, &mut Look, Option<&Creature>, Option<&crate::variety::Morph>, Option<&super::display::Show>)>() {
@@ -196,7 +187,7 @@ pub fn update(
         let floats = sp.is_some_and(|s| s.beh.floats);
         let plunges = floats && sp.is_some_and(|s| s.beh.plunge);
         let wary = match sp {
-            Some(s) => super::startle::reach(&super::startle::Nerve::of(s, morph, super::age::Stage::Adult), threat, look.pos, 6.0),
+            Some(s) => super::startle::sense(s, morph, None, threat, look.pos, 6.0),
             None => 8.0 * crate::variety::pace(morph).1,
         };
         let near = Vec3::new(look.pos.x - player.x, 0.0, look.pos.z - player.z).length() < wary;
@@ -243,7 +234,7 @@ pub fn update(
                             gull.rest = GullRest::Settle { from: look.pos, t: 0.0, dur };
                         }
                         None => {
-                            if std::env::var("VG_SETTLE").is_ok_and(|v| v == "2") {
+                            if lur_base::knob::VG_SETTLE.is("2") {
                                 eprintln!("VG_SETTLE: {} found nowhere near {:.1},{:.1},{:.1}", sp.map_or("?", |s| s.name.as_str()), gull.centre.x, gull.centre.y, gull.centre.z);
                             }
                             gull.next = 2.0 + roll(1) * 4.0
@@ -370,7 +361,7 @@ pub fn update(
                 } else if t >= 1.0 {
                     // Dev hook: VG_SETTLE=1 says where each settler comes down.
                     static LOG: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-                    if *LOG.get_or_init(|| std::env::var("VG_SETTLE").is_ok()) {
+                    if *LOG.get_or_init(|| lur_base::knob::VG_SETTLE.is_set()) {
                         eprintln!("VG_SETTLE: {} down at {:.2},{:.2},{:.2}", sp.map_or("?", |s| s.name.as_str()), gull.spot.x, gull.spot.y, gull.spot.z);
                     }
                     let st = settle.map_or([6.0, 30.0], |s| s.rest);
@@ -387,7 +378,7 @@ pub fn update(
                 // One that sleeps away the wrong hours stays down through them.
                 let left = if sleepy { left } else { left - dt };
                 gull.rest = if near || left <= 0.0 {
-                    if std::env::var("VG_SETTLE").is_ok() {
+                    if lur_base::knob::VG_SETTLE.is_set() {
                         eprintln!("VG_SETTLE: {} up from {:.2},{:.2},{:.2}{}", sp.map_or("?", |s| s.name.as_str()), gull.spot.x, gull.spot.y, gull.spot.z, if near { " (startled)" } else { "" });
                     }
                     GullRest::Up { from: look.pos, t: 0.0 }
@@ -434,13 +425,13 @@ fn find_spot(g: &Gull, st: &SettleDef, group: Option<&crate::defs::group::Group>
     let own = hash32(g.looks.wrapping_mul(0x2545_f491) ^ g.centre.x.to_bits() ^ g.radius.to_bits());
     let mut rng = Rng::new(own | 1);
     let face = rng.unit() * TAU;
-    let mut kinds: Vec<&str> = st.on.iter().map(|s| s.as_str()).collect();
+    let mut kinds: Vec<SettleOn> = st.on.clone();
     // A random order, except that a puddler goes to its puddle first more
     // often than not.
     for i in (1..kinds.len()).rev() {
         kinds.swap(i, (rng.unit() * (i + 1) as f32) as usize % (i + 1));
     }
-    if let Some(k) = kinds.iter().position(|k| *k == "puddle").filter(|_| rng.unit() < 0.6) {
+    if let Some(k) = kinds.iter().position(|k| *k == SettleOn::Puddle).filter(|_| rng.unit() < 0.6) {
         kinds.swap(0, k);
     }
     let c = g.centre;
@@ -448,7 +439,7 @@ fn find_spot(g: &Gull, st: &SettleDef, group: Option<&crate::defs::group::Group>
     let shaded = |p: Vec3| in_shade(flora, t, p);
     for kind in kinds {
         match kind {
-            "flower" => {
+            SettleOn::Flower => {
                 let lib = t.land.map(|l| l.lib());
                 let open = |p: u16| flora.blooming.get(p as usize).copied().unwrap_or(true);
                 let flowery = |p: &&super::plants::PlantRef| {
@@ -480,7 +471,7 @@ fn find_spot(g: &Gull, st: &SettleDef, group: Option<&crate::defs::group::Group>
                     }
                 }
             }
-            "leaf" => {
+            SettleOn::Leaf => {
                 for _ in 0..6 {
                     let (x, z) = around(&mut rng, c, SETTLE_REACH);
                     let base = ground_y(x, z);
@@ -496,7 +487,7 @@ fn find_spot(g: &Gull, st: &SettleDef, group: Option<&crate::defs::group::Group>
                     }
                 }
             }
-            "ground" => {
+            SettleOn::Ground => {
                 for _ in 0..4 {
                     let (x, z) = around(&mut rng, c, SETTLE_REACH);
                     let base = ground_y(x, z);
@@ -513,7 +504,7 @@ fn find_spot(g: &Gull, st: &SettleDef, group: Option<&crate::defs::group::Group>
                     }
                 }
             }
-            "puddle" => {
+            SettleOn::Puddle => {
                 // From the shared centre for a group, so they all find it.
                 let mut prng = if group.is_some() { Rng::new(hash32(c.x.to_bits() ^ c.z.to_bits().rotate_left(13)) | 1) } else { Rng::new(rng.state ^ 0x51 | 1) };
                 for _ in 0..16 {
@@ -533,7 +524,6 @@ fn find_spot(g: &Gull, st: &SettleDef, group: Option<&crate::defs::group::Group>
                     }
                 }
             }
-            _ => {}
         }
     }
     None

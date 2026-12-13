@@ -19,15 +19,24 @@ pub struct City {
 /// The city kit where the event names none (`events::defaults_used`).
 pub const KIT: &str = "modern";
 
+/// What this event falls back on (`events::Defaults`).
+pub fn defaults_used(e: &serde_json::Value, _: &crate::library::Library) -> Vec<&'static str> {
+    if super::left_out(e, "kit") {
+        vec![KIT]
+    } else {
+        Vec::new()
+    }
+}
+
 impl Process for City {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let City { file, kit } = self;
         let (seed, cause) = (cx.seed, cx.cause);
         let text = match std::fs::read_to_string(cx.dir.join(file)) {
             Ok(t) => t,
             Err(e) => {
                 cx.warnings.push(format!("city {file}: {e}"));
-                return "city missing".into();
+                return Ok("city missing".into());
             }
         };
         // An importer may also write metadata the game doesn't read
@@ -51,7 +60,7 @@ impl Process for City {
             Ok(c) => c,
             Err(e) => {
                 cx.warnings.push(format!("city {file}: {e}"));
-                return "city unreadable".into();
+                return Ok("city unreadable".into());
             }
         };
         let lib = cx.lib;
@@ -83,9 +92,9 @@ impl Process for City {
         let signs = place_signs(cx, &cf);
         let regions = name_regions(cx, &cf);
         if signs + regions > 0 {
-            return format!("{msg}; {signs} signs, {regions} named places");
+            return Ok(format!("{msg}; {signs} signs, {regions} named places"));
         }
-        msg
+        Ok(msg)
     }
 }
 

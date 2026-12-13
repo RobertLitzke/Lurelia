@@ -272,15 +272,57 @@ fn split_runs(pts: &[Vec2], keep: impl Fn(Vec2, Vec2) -> bool) -> Vec<Vec<Vec2>>
     out
 }
 
+/// A grid's bearing (radians), its two spacings (metres along and across
+/// the long blocks) and a point one of its lines passes through. In plan 2
+/// every grid district of a town shares one, so neighbouring grids are the
+/// same lines.
+#[derive(Clone, Copy, Debug)]
+pub struct Frame {
+    pub angle: f32,
+    pub a: f32,
+    pub b: f32,
+    pub o: Vec2,
+}
+
+/// The grid district with the most ground: the core, or the widest sector.
+fn largest_grid(dist: &Districts) -> Option<u8> {
+    let area = |d: u8| -> f32 {
+        if d == 0 {
+            return std::f32::consts::PI * dist.r_core * dist.r_core;
+        }
+        let (a0, a1) = dist.span(d as usize - 1);
+        (a1 - a0) * 0.5 * (dist.radius * dist.radius - dist.r_core * dist.r_core)
+    };
+    (0..dist.styles.len() as u8).filter(|&d| dist.style(d) == Style::Grid).max_by(|&x, &y| area(x).total_cmp(&area(y)).then(y.cmp(&x)))
+}
+
 /// Lay out one district.
 pub fn fill(g: &mut Graph, dist: &Districts, d: u8, style: Style, ground: &dyn Ground, spec: &Spec, rng: &mut Rng) {
     let big = spec.radius > 260.0;
+    let cross = spec.plan >= 2;
     match style {
+        Style::Grid if spec.plan >= 2 => {
+            // One frame for the whole town, squared to the largest grid
+            // district's main road, so grids meet along shared lines.
+            let f = match g.grid_frame {
+                Some(f) => f,
+                None => {
+                    let angle = grid_angle(g, dist, largest_grid(dist).unwrap_or(d));
+                    let (a, b) = if big { (rng.range(75.0, 95.0), rng.range(50.0, 58.0)) } else { (rng.range(70.0, 90.0), rng.range(44.0, 52.0)) };
+                    let (u, v) = (Vec2::new(angle.cos(), angle.sin()), Vec2::new(-angle.sin(), angle.cos()));
+                    let o = dist.c + v * rng.range(0.0, b) + u * rng.range(0.0, a);
+                    let f = Frame { angle, a, b, o };
+                    g.grid_frame = Some(f);
+                    f
+                }
+            };
+            grid(g, dist, d, ground, f.angle, f.a, f.b, spec.features.alleys, rng, Some(f.o));
+        }
         Style::Grid => {
             // Square to the main road on the sector's near side.
             let angle = grid_angle(g, dist, d);
             let (a, b) = if big { (rng.range(75.0, 95.0), rng.range(50.0, 58.0)) } else { (rng.range(70.0, 90.0), rng.range(44.0, 52.0)) };
-            grid(g, dist, d, ground, angle, a, b, spec.features.alleys, rng);
+            grid(g, dist, d, ground, angle, a, b, spec.features.alleys, rng, None);
         }
         Style::Radial => radial(g, dist, d, ground, rng),
         Style::Maze => {
@@ -310,6 +352,7 @@ pub fn fill(g: &mut Graph, dist: &Districts, d: u8, style: Style, ground: &dyn G
                 bulb: false,
                 spacing: 14.0,
                 limit: usize::MAX,
+                cross,
             },
             rng,
         );
@@ -331,6 +374,7 @@ pub fn fill(g: &mut Graph, dist: &Districts, d: u8, style: Style, ground: &dyn G
                         bulb: false,
                         spacing: 9.0,
                         limit: (dist.r_core / 8.0) as usize + 3,
+                        cross,
                     },
                     rng,
                 );
@@ -356,6 +400,7 @@ pub fn fill(g: &mut Graph, dist: &Districts, d: u8, style: Style, ground: &dyn G
                     bulb: true,
                     spacing: 40.0,
                     limit: usize::MAX,
+                    cross,
                 },
                 rng,
             );
@@ -377,6 +422,7 @@ pub fn fill(g: &mut Graph, dist: &Districts, d: u8, style: Style, ground: &dyn G
                 bulb: false,
                 spacing: 30.0,
                 limit: usize::MAX,
+                cross,
             },
             rng,
         ),
@@ -424,17 +470,28 @@ pub fn district_mid(dist: &Districts, d: u8) -> Vec2 {
 
 /// Lines across the whole town every `b` m one way and `a` m the other,
 /// cut to the district and laid through each other.
+///
+/// With `shared` (plan 2) the lines pass through that point instead of a
+/// random one, their small offsets come from their index rather than the
+/// stream, and their ends are not made ragged: every grid district of the
+/// town lays the same lines, so they meet end to end.
 #[allow(clippy::too_many_arguments)]
-fn grid(g: &mut Graph, dist: &Districts, d: u8, ground: &dyn Ground, angle: f32, a: f32, b: f32, alleys: bool, rng: &mut Rng) {
+fn grid(g: &mut Graph, dist: &Districts, d: u8, ground: &dyn Ground, angle: f32, a: f32, b: f32, alleys: bool, rng: &mut Rng, shared: Option<Vec2>) {
     let u = Vec2::new(angle.cos(), angle.sin());
     let v = Vec2::new(-u.y, u.x);
     let reach = dist.ext.reach * 1.05;
-    let o = dist.c + v * rng.range(0.0, b) + u * rng.range(0.0, a);
+    let o = match shared {
+        Some(o) => o,
+        None => dist.c + v * rng.range(0.0, b) + u * rng.range(0.0, a),
+    };
+    // A fixed number in [0, 1) for line i of family f.
+    let fixed = |f: u32, i: i32| crate::world::noise::unit(crate::world::noise::hash32(dist.seed ^ f.wrapping_mul(0x9e37_79b9) ^ (i as u32).wrapping_mul(0x85eb_ca6b)));
     let mut long_offs: Vec<f32> = Vec::new();
-    for (dir, across, gap) in [(u, v, b), (v, u, a)] {
+    for (fam, (dir, across, gap)) in [(u, v, b), (v, u, a)].into_iter().enumerate() {
         let n = (reach / gap) as i32 + 1;
         for i in -n..=n {
-            let off = i as f32 * gap + rng.range(-0.08, 0.08) * gap;
+            let jitter = if shared.is_some() { -0.08 + 0.16 * fixed(fam as u32 + 1, i) } else { rng.range(-0.08, 0.08) };
+            let off = i as f32 * gap + jitter * gap;
             if dir == u {
                 long_offs.push(off);
             }
@@ -442,7 +499,7 @@ fn grid(g: &mut Graph, dist: &Districts, d: u8, ground: &dyn Ground, angle: f32,
             let pts: Vec<Vec2> = (-(reach as i32) / 4..=(reach as i32) / 4).map(|s| base + dir * (s as f32 * 4.0)).collect();
             let inside = bridged_runs(&mut g.bridges, &pts, ground, |p| dist.at(p) == Some(d) && !ground.taken(p), 70.0);
             for run in inside {
-                let run = ragged(run, dist, rng);
+                let run = if shared.is_some() { run } else { ragged(run, dist, rng) };
                 for r2 in uncrowded(g, &run, gap * 0.45) {
                     if r2.len() >= 3 {
                         g.insert_line(&r2, rank::STREET, d, gap * 0.7);
@@ -453,8 +510,9 @@ fn grid(g: &mut Graph, dist: &Districts, d: u8, ground: &dyn Ground, angle: f32,
     }
     // Back lanes down the middle of most long blocks.
     if alleys {
-        for w in long_offs.windows(2) {
-            if rng.f() < 0.35 {
+        for (j, w) in long_offs.windows(2).enumerate() {
+            let skip = if shared.is_some() { fixed(3, j as i32) < 0.35 } else { rng.f() < 0.35 };
+            if skip {
                 continue;
             }
             let base = o + v * ((w[0] + w[1]) * 0.5);
@@ -584,6 +642,9 @@ struct Growth {
     spacing: f32,
     /// Most streets to lay.
     limit: usize,
+    /// Plan 2: a street may run on into a district filled before this one
+    /// to meet a street there.
+    cross: bool,
 }
 
 /// Fill a district by laying a street through its emptiest point, again
@@ -699,7 +760,10 @@ fn grow_one(g: &mut Graph, dist: &Districts, d: u8, ground: &dyn Ground, p: &Gro
             meets = Some((kk, x));
             break;
         }
-        if dist.at(next) != Some(d) || ground.wet(next) || ground.taken(next) || dist.sd(next) > -short {
+        // Districts fill in order, so one with a lower index already has
+        // its streets to meet; a later one is left its room.
+        let left = if p.cross { dist.at(next).is_none_or(|o| o > d) } else { dist.at(next) != Some(d) };
+        if left || ground.wet(next) || ground.taken(next) || dist.sd(next) > -short {
             break;
         }
         if walked > p.gap && g.crowded(next, dir, p.gap) {

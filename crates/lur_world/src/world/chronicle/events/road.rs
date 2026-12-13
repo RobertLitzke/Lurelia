@@ -12,9 +12,9 @@ use serde::Deserialize;
 pub struct Road {
     path: Vec<Pos>,
     width: f32,
-    mat: String,
+    mat: crate::library::MatName,
     #[serde(default)]
-    shoulder: Option<String>,
+    shoulder: Option<crate::library::MatName>,
     #[serde(default = "default_smooth")]
     smooth: f32,
     /// Stretches held flat at one height, for a bridge deck the road must
@@ -44,16 +44,16 @@ fn default_smooth() -> f32 {
 }
 
 impl Process for Road {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let Road { path, width, mat, shoulder, smooth, level } = self;
         let cause = cx.cause;
-        let pts: Vec<Vec2> = path.iter().map(|p| cx.pos(p)).collect();
+        let pts: Vec<Vec2> = cx.points(&path)?;
         let line = spline(&pts, false, 1.0);
-        let m = cx.mat(mat);
-        let sh = shoulder.as_ref().map(|x| cx.mat(x)).unwrap_or(m);
+        let m = cx.mat(mat)?;
+        let sh = shoulder.as_ref().map(|x| cx.mat(x)).transpose()?.unwrap_or(m);
         let mut base = smoothed_ground(&cx.f, &line, *smooth, false);
         for lv in level {
-            let at = cx.pos(&lv.at);
+            let at = cx.pos(&lv.at)?;
             let y = cx.f.sea + lv.height;
             // The line is a point a metre, so stations from the nearest one
             // count metres along the road.
@@ -76,6 +76,6 @@ impl Process for Road {
         for (a, b, y) in &spans {
             cx.pois.push(Poi { name: format!("road gap to bridge, deck {y:.1} m"), pos: (*a + *b) * 0.5, cause });
         }
-        format!("road {} m, {width} m wide, {} gaps left for bridges", line.len(), spans.len())
+        Ok(format!("road {} m, {width} m wide, {} gaps left for bridges", line.len(), spans.len()))
     }
 }

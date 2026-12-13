@@ -45,29 +45,26 @@ pub struct Village {
     plot: f32,
     /// Material for the path from each door to the kerb.
     #[serde(default)]
-    walk: Option<String>,
+    walk: Option<crate::library::MatName>,
     /// A ribbon round the back of the plots: a wall, a hedge, a fence.
     #[serde(default)]
     edge: Option<String>,
     #[serde(default)]
     extras: Vec<Extra>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::library::record_mats")]
     slots: HashMap<String, String>,
 }
 
 #[derive(Deserialize, Debug)]
 struct Extra {
     structure: String,
-    #[serde(default = "one")]
+    #[serde(default = "crate::defaults::one_u")]
     count: u32,
     /// centre or edge.
     #[serde(default = "centre")]
     near: String,
 }
 
-fn one() -> u32 {
-    1
-}
 fn centre() -> String {
     "centre".into()
 }
@@ -85,15 +82,15 @@ fn default_plot() -> f32 {
 }
 
 impl Process for Village {
-    fn apply(&self, cx: &mut EventCtx) -> String {
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let (seed, cause) = (cx.seed, cx.cause);
-        let c = cx.pos(&self.at);
+        let c = cx.pos(&self.at)?;
         let Some(layout) = Layout::read(&self.layout) else {
             cx.warnings.push(format!("village {}: unknown layout {}", self.name, self.layout));
-            return "skipped".into();
+            return Ok("skipped".into());
         };
         let Some(main) = route::kit_index(cx, &self.street) else {
-            return format!("skipped: unknown kit {}", self.street);
+            return Ok(format!("skipped: unknown kit {}", self.street));
         };
         let lane = match &self.lane {
             Some(l) => route::kit_index(cx, l).unwrap_or(main),
@@ -140,7 +137,7 @@ impl Process for Village {
         }
 
         // Plots along the frontages, main streets first.
-        let walk = self.walk.as_ref().map(|w| cx.mat(w));
+        let walk = self.walk.as_ref().map(|w| cx.mat(w)).transpose()?;
         let defs: Vec<usize> = self
             .buildings
             .iter()
@@ -153,7 +150,7 @@ impl Process for Village {
             })
             .collect();
         if defs.is_empty() {
-            return format!("{}: {metres:.0} m of streets, no buildings to put on them", self.name);
+            return Ok(format!("{}: {metres:.0} m of streets, no buildings to put on them", self.name));
         }
         let mut order: Vec<usize> = (0..laid.len()).collect();
         order.sort_by_key(|&k| !laid[k].2);
@@ -266,13 +263,13 @@ impl Process for Village {
             pos: c,
             cause,
         });
-        format!(
+        Ok(format!(
             "{}: {} layout, {metres:.0} m of streets, {} crossings, {} buildings on their frontages ({tried} plots tried, {rejected_site} refused)",
             self.name,
             self.layout,
             crossings.len(),
             members.len()
-        )
+        ))
     }
 }
 
@@ -305,7 +302,7 @@ fn dry_runs(f: &Fields, pts: &[Vec2], half: f32) -> Vec<Vec<Vec2>> {
     let mut run: Vec<Vec2> = Vec::new();
     for p in fine {
         let i = f.idx(p.x, p.y);
-        let dry = p.x > half && p.y > half && p.x < f.size - half && p.y < f.size - half && f.water[i] != 1 && f.h[i] > f.sea + 0.5;
+        let dry = p.x > half && p.y > half && p.x < f.size - half && p.y < f.size - half && !f.open_water(i) && f.h[i] > f.sea + 0.5;
         if dry {
             run.push(p);
         } else if run.len() >= 3 {

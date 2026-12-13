@@ -212,6 +212,7 @@ impl Entrant {
             bold: self.bold,
             steady: self.steady,
             without: self.without.iter().map(|s| s.to_string()).collect(),
+            with: Vec::new(),
             tune: Default::default(),
             team: None,
         }
@@ -431,6 +432,105 @@ pub fn open(args: &Args) -> Result<Field, String> {
     })
 }
 
+/// One headless match on a field, stepped the way `Game` steps a match: the
+/// world's moving parts (lifts, portals), then the shooter, then the voxel
+/// edits it asked for laid in the store. All four benches (this file,
+/// `league`, `ctf`, `duel`) play through it, so a bench cannot forget the
+/// lifts. A stopgap until the session core (backlog #384) gives the tools
+/// the game's own loop.
+///
+/// The store is shared between the rounds of a bench, so every voxel a
+/// match changed is put back when it is dropped: a round that found the
+/// pickup platforms already down would be a different round from the first.
+pub struct Match<'a> {
+    pub sh: Shooter,
+    pub player: Player,
+    /// The moving parts of the world, which `Game` owns and a bench has to
+    /// run itself. Fresh every match: a plate settles once and stays where
+    /// the last match left it otherwise.
+    pub parts: crate::world_parts::WorldParts,
+    pub t: f32,
+    f: &'a Field,
+    store: &'a mut Store,
+    /// Where the player is held every step, when it is parked out of the
+    /// way; None leaves it standing at the spawn.
+    park: Option<Vec3>,
+    ents: crate::entities::Entities,
+    actions: crate::game::Actions,
+    shot: bool,
+    edits: Vec<([i32; 3], Mat)>,
+    was: Vec<([i32; 3], Mat)>,
+}
+
+impl<'a> Match<'a> {
+    /// `park` puts the player there and holds it there, for a bench where a
+    /// body standing at the spawn would be a free kill for whoever reached
+    /// it first. None leaves the player at the spawn.
+    pub fn new(f: &'a Field, store: &'a mut Store, rules: &ShooterDef, seed: u32, park: Option<Vec3>) -> Match<'a> {
+        let sh = Shooter::repeatable(&f.land.lib, rules, f.home, store, seed);
+        let plats = crate::platforms::Platforms::new(&f.platform_defs, &f.platforms, 0);
+        let gates = crate::portals::Portals::new(&f.land.def.portals, |_| {});
+        Match {
+            sh,
+            player: Player::new(park.unwrap_or(f.home.0), f.home.1),
+            parts: crate::world_parts::WorldParts::new(plats, gates, f.home.0),
+            t: 0.0,
+            f,
+            store,
+            park,
+            ents: crate::entities::Entities::new(Default::default(), 1),
+            actions: crate::game::Actions::default(),
+            shot: false,
+            edits: Vec::new(),
+            was: Vec::new(),
+        }
+    }
+
+    /// One fixed step of `crate::game::STEP`.
+    pub fn step(&mut self) {
+        let step = crate::game::STEP;
+        if let Some(p) = self.park {
+            self.player.pos = p;
+            self.player.prev_pos = p;
+        }
+        // The player is benched or parked, so only the bots ride.
+        self.parts.step(step, self.store, None, Some(&mut self.sh));
+        let input = MoveInput::default();
+        let mut cx = crate::modes::ActivityCtx {
+            player: &mut self.player,
+            store: self.store,
+            ents: &mut self.ents,
+            models: &[],
+            sea: 0.0,
+            land: Some(&self.f.land),
+            slopes: false,
+            screenshot_request: &mut self.shot,
+            edits: &mut self.edits,
+            guests: &mut [],
+            ride: &mut Default::default(),
+            polish: &mut Default::default(),
+            saves: std::path::Path::new(""),
+        };
+        crate::modes::Activity::frame(&mut self.sh, &mut cx, &input, &mut self.actions, step);
+        crate::modes::Activity::step(&mut self.sh, cx, &input);
+        // What the match changed in the voxels (the pickup platforms), which
+        // `Game` hands to the streamer and this has to lay itself.
+        for ([x, y, z], m) in self.edits.drain(..) {
+            self.was.push(([x, y, z], self.store.get(x, y, z).unwrap_or(crate::world::material::AIR)));
+            self.store.set(x, y, z, m);
+        }
+        self.t += step;
+    }
+}
+
+impl Drop for Match<'_> {
+    fn drop(&mut self) {
+        for ([x, y, z], m) in self.was.drain(..).rev() {
+            self.store.set(x, y, z, m);
+        }
+    }
+}
+
 /// Run one match and measure it. `bots` is the roster; `watch` is which bot
 /// the numbers are about.
 fn play(f: &Field, store: &mut Store, bots: Vec<BotDef>, watch: usize, seconds: f32, seed: u32, aim: Option<f32>) -> Round {
@@ -439,14 +539,10 @@ fn play(f: &Field, store: &mut Store, bots: Vec<BotDef>, watch: usize, seconds: 
     // Nobody is picking anything up in a movement round, but the pads still
     // stand there and a fetching bot still wants them, which is the point.
     rules.target_score = 0;
-    let mut sh = Shooter::repeatable(&f.land.lib, &rules, f.home, store, seed);
-    // The moving parts of the world, which `Game` owns and this loop has to
-    // run itself. Fresh every round: a plate settles once and stays where
-    // the last round left it otherwise, and a round is meant to be a
-    // repeat, not a continuation.
-    let plats = crate::platforms::Platforms::new(&f.platform_defs, &f.platforms, 0);
-    let gates = crate::portals::Portals::new(&f.land.def.portals, |_| {});
-    let mut parts = crate::world_parts::WorldParts::new(plats, gates, f.home.0);
+    // The player stands at the spawn and does nothing. A tournament is about
+    // the bots; a human in it would be the variable.
+    let mut m = Match::new(f, store, &rules, seed, None);
+    let sh = &mut m.sh;
     if let Some(a) = aim {
         sh.handicap(a);
     }
@@ -455,16 +551,9 @@ fn play(f: &Field, store: &mut Store, bots: Vec<BotDef>, watch: usize, seconds: 
     // reason for a lone bot to stop walking the map and fight the statue.
     // VOXEL_TOURNEY_PLAYER=1 leaves them in, which is how the difference was
     // measured rather than assumed (docs/BOTS.md, "The tournament").
-    if std::env::var("VOXEL_TOURNEY_PLAYER").map(|v| v == "0").unwrap_or(true) {
+    if !lur_base::knob::VOXEL_TOURNEY_PLAYER.on() {
         sh.bench_player();
     }
-    // The player stands at the spawn and does nothing. A tournament is about
-    // the bots; a human in it would be the variable.
-    let mut player = Player::new(f.home.0, f.home.1);
-    let mut ents = crate::entities::Entities::new(Default::default(), 1);
-    let mut actions = crate::game::Actions::default();
-    let input = MoveInput::default();
-    let mut shot = false;
     let step = crate::game::STEP;
     let steps = (seconds / step) as usize;
 
@@ -473,40 +562,15 @@ fn play(f: &Field, store: &mut Store, bots: Vec<BotDef>, watch: usize, seconds: 
     // of the match (`Shooter::settle_nav`), so at this point it has no
     // nodes at all and will have fifty-odd shortly.
     let mut touched: std::collections::BTreeSet<usize> = std::collections::BTreeSet::new();
-    let mut last = sh.bots.get(watch).map_or(Vec3::ZERO, |b| b.pos());
+    let mut last = m.sh.bots.get(watch).map_or(Vec3::ZERO, |b| b.pos());
     let (mut metres, mut stalled, mut moving_ticks) = (0.0f32, 0.0f32, 0.0f32);
     let (mut range_sum, mut range_n, mut nose) = (0.0f32, 0.0f32, 0.0f32);
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     let (mut lost, mut ticks, mut idle) = (0.0f32, 0.0f32, 0.0f32);
     let mut acts = [0.0f32; 6];
-    let mut edits = Vec::new();
-    // What the voxels were before, so the next round starts on the same
-    // ground: the store is shared, and a round that found the platforms
-    // already down would be a different round from the first.
-    let mut was: Vec<([i32; 3], Mat)> = Vec::new();
     for _ in 0..steps {
-        // The player is benched, so only the bots ride.
-        parts.step(step, store, None, Some(&mut sh));
-        let mut cx = crate::modes::ActivityCtx {
-            player: &mut player,
-            store,
-            ents: &mut ents,
-            models: &[],
-            sea: 0.0,
-            land: Some(&f.land),
-            slopes: false,
-            screenshot_request: &mut shot,
-            edits: &mut edits,
-            guests: &mut [],
-        };
-        crate::modes::Activity::frame(&mut sh, &mut cx, &input, &mut actions, step);
-        crate::modes::Activity::step(&mut sh, cx, &input);
-        // What the round changed in the voxels (the pickup platforms),
-        // which `Game` hands to the streamer and this has to lay itself.
-        for ([x, y, z], m) in edits.drain(..) {
-            was.push(([x, y, z], store.get(x, y, z).unwrap_or(crate::world::material::AIR)));
-            store.set(x, y, z, m);
-        }
+        m.step();
+        let (sh, parts) = (&m.sh, &m.parts);
         let Some(b) = sh.bots.get(watch) else { break };
         let at = b.pos();
         lo = lo.min(at);
@@ -553,7 +617,7 @@ fn play(f: &Field, store: &mut Store, bots: Vec<BotDef>, watch: usize, seconds: 
         // bots want to be inside sixteen (`Duel::band`). Three rounds were
         // read against that number before anybody checked what it was.
         let fighting = matches!(b.brain.doing(), "fight" | "close");
-        let (_, r, _, _) = b.brain.aiming_at();
+        let r = b.brain.reported().range;
         if fighting && r.is_finite() && r < 400.0 {
             range_sum += r;
             range_n += 1.0;
@@ -562,19 +626,18 @@ fn play(f: &Field, store: &mut Store, bots: Vec<BotDef>, watch: usize, seconds: 
             }
         }
     }
-    for ([x, y, z], m) in was.into_iter().rev() {
-        store.set(x, y, z, m);
-    }
+    let (sh, parts) = (&m.sh, &m.parts);
     let score = sh.scores();
     let mine = score.get(watch + 1).map(|(_, s)| *s).unwrap_or_default();
+    let watched = sh.bots.get(watch).map(|b| b.brain.reported()).unwrap_or_default();
     Round {
         coverage: if sh.nav().is_empty() { 0.0 } else { touched.len() as f32 / sh.nav().len() as f32 },
         metres,
         stalled: if moving_ticks > 0.0 { stalled / moving_ticks } else { 0.0 },
-        jams: sh.bots.get(watch).map_or(0.0, |b| b.brain.jams() as f32),
-        asked: sh.bots.get(watch).map_or(0.0, |b| b.brain.wandering().0 as f32),
-        failed: sh.bots.get(watch).map_or(0.0, |b| b.brain.wandering().1 as f32),
-        heards: sh.bots.get(watch).map_or(0.0, |b| b.brain.heards() as f32),
+        jams: watched.jams as f32,
+        asked: watched.asked as f32,
+        failed: watched.failed as f32,
+        heards: watched.heards as f32,
         rides: parts.platforms.list.iter().map(|p| p.rides as f32).sum(),
         tele: parts.portals.list.iter().map(|p| p.used as f32).sum(),
         took: sh.bots.get(watch).map_or(0.0, |b| b.fighter.picked as f32),

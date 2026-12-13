@@ -1,7 +1,6 @@
-use crate::util::FxHashMap as HashMap;
-use crate::world::chronicle::geom::{densify, each_near};
+use crate::world::chronicle::geom::nearest_along;
 use crate::world::chronicle::{EventCtx, Process};
-use crate::world::fields::{Fields, Pos};
+use crate::world::fields::Pos;
 use crate::world::noise::{perlin2, smoothstep};
 use glam::Vec2;
 use serde::Deserialize;
@@ -21,7 +20,7 @@ pub struct Vale {
     depth_end: Option<f32>,
     /// Run of each side, metres from the floor's edge to the old ground.
     side: f32,
-    #[serde(default = "default_meander")]
+    #[serde(default = "crate::defaults::meander")]
     meander: f32,
     /// Steepest fall of the floor downstream, as run per metre of drop (7 =
     /// 1 in 7). Where the ground drops away (a scarp) the floor above is cut
@@ -34,19 +33,13 @@ pub struct Vale {
     curve: bool,
 }
 
-fn default_meander() -> f32 {
-    6.0
-}
-
 impl Process for Vale {
-    fn apply(&self, cx: &mut EventCtx) -> String {
-        let pts: Vec<Vec2> = self.path.iter().map(|p| cx.pos(p)).collect();
-        let pts = if self.curve { crate::world::chronicle::geom::spline(&pts, false, 8.0) } else { pts };
-        let line = densify(&pts, self.meander, cx.seed);
+    fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
+        let line = cx.line(&self.path, self.curve, self.meander)?;
         let (seed, cause) = (cx.seed, cx.cause);
         let f = &mut cx.f;
         if line.len() < 2 {
-            return "skipped".into();
+            return Ok("skipped".into());
         }
         let depth_end = self.depth_end.unwrap_or(self.depth);
         let total: f32 = line.windows(2).map(|w| w[0].distance(w[1])).sum::<f32>().max(1.0);
@@ -73,17 +66,9 @@ impl Process for Vale {
         }
         let half = self.width * 0.5;
         let reach = half + self.side + 8.0;
-        let mut best: HashMap<usize, (f32, f32)> = HashMap::default();
-        for (k, p) in line.iter().enumerate() {
-            each_near(f, *p, reach, |_f: &mut Fields, i, d, _| {
-                let e = best.entry(i).or_insert((f32::MAX, 0.0));
-                if d < e.0 {
-                    *e = (d, bed[k]);
-                }
-            });
-        }
         let mut cells = 0;
-        for (i, (d, b)) in best {
+        for (i, (d, k)) in nearest_along(f, &line, reach) {
+            let b = bed[k];
             let p = f.centre(i);
             // The floor's edge and the sides' run wander, so the valley is
             // wider in places and its shoulders never read as a line.
@@ -98,6 +83,6 @@ impl Process for Vale {
                 cells += 1;
             }
         }
-        format!("vale {total:.0} m long, floor {:.1} -> {:.1} m, {cells} m2 lowered", bed[0], bed[bed.len() - 1])
+        Ok(format!("vale {total:.0} m long, floor {:.1} -> {:.1} m, {cells} m2 lowered", bed[0], bed[bed.len() - 1]))
     }
 }

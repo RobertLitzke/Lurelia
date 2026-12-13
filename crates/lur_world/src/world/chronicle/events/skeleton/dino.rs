@@ -111,13 +111,13 @@ fn curved(list: &mut Vec<Bone>, c: [Vec3; 4], end: f32, r0: f32, r1: f32, along:
     bent_bone(list, |t| cubic(c, t), 14, end, |w| (r0 + (r1 - r0) * w.powf(1.3)).max(MIN_R), along, squash, sid)
 }
 
-pub(super) fn lay(sk: &Skeleton, cx: &mut EventCtx, pts: &[Vec2]) -> String {
-    let sauropod = sk.kind == "sauropod";
+pub(super) fn lay(sk: &Skeleton, cx: &mut EventCtx, pts: &[Vec2]) -> Result<String, String> {
+    let sauropod = sk.kind == super::Kind::Sauropod;
     let plan = if sauropod { &SAUROPOD } else { &THEROPOD };
-    let on_side = sk.pose.as_deref() != Some("belly");
+    let on_side = sk.pose != super::Pose::Belly;
     // A dinosaur's bones are thin-walled next to a whale's.
-    let set = sk.bone_set(cx, 0.3);
-    let tooth_mat = opt_mat(cx, &sk.teeth);
+    let set = sk.bone_set(cx, 0.3)?;
+    let tooth_mat = opt_mat(cx, &sk.teeth)?;
     let mut dice = Dice(cx.seed ^ 0xd1_05a0);
     let cause = cx.cause;
 
@@ -520,7 +520,7 @@ pub(super) fn lay(sk: &Skeleton, cx: &mut EventCtx, pts: &[Vec2]) -> String {
     if let Some(poi) = &sk.poi {
         cx.pois.push(Poi { name: poi.clone(), pos: skull_c, cause });
     }
-    format!(
+    Ok(format!(
         "skeleton {} ({} on its {}): {:.0} m long, {count} bones, rib cage {:.1} m deep, standing {:.1} m at most; places {}",
         sk.name,
         sk.kind,
@@ -529,5 +529,5 @@ pub(super) fn lay(sk: &Skeleton, cx: &mut EventCtx, pts: &[Vec2]) -> String {
         depth,
         tallest,
         names.join(", ")
-    )
+    ))
 }

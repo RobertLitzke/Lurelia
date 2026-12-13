@@ -10,7 +10,6 @@ use super::material::{self, layer, Mat, IDS};
 use crate::library::{Library, Recipe};
 use crate::world::flora::Form;
 use std::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
-use std::sync::OnceLock;
 
 pub struct MatTable {
     faces: Vec<Option<[u32; 3]>>,
@@ -38,6 +37,8 @@ pub struct MatTable {
     grain: Vec<[Mat; 2]>,
     /// Woods drawn without grain because no ids were left for their copies.
     grainless: usize,
+    /// The engine's own materials (`engine_mats!`).
+    engine: EngineMats,
     /// The material a grain copy was made from (itself for every other id).
     base: Vec<Mat>,
     /// The multiply that takes this material's own texture to each end of
@@ -201,6 +202,9 @@ pub mod flag {
     /// Floods into one sheet of standing water after rain, not puddles
     /// (`MaterialDef::floods`).
     pub const FLOODS: u32 = 1 << 29;
+    /// See-through (`MaterialDef::see_through`): window glass. Meshed apart
+    /// and drawn blended, casting no shadow; solid to bodies and rays.
+    pub const SEE_THROUGH: u32 = 1 << 30;
 }
 
 /// The multiply that takes `base` to `want`, both sRGB bytes. Clamped to the
@@ -270,8 +274,7 @@ pub fn grained(m: Mat, axis: Axis) -> Mat {
 
 /// Grain copies in use, unless VOXEL_GRAIN=0 (for before/after comparisons).
 fn grain_on() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("VOXEL_GRAIN").map(|v| v != "0").unwrap_or(true))
+    !lur_base::knob::VOXEL_GRAIN.off()
 }
 
 /// The axis a material's grain runs along (Y unless it is a grain copy).
@@ -300,15 +303,12 @@ pub fn wants_grain(lib: &Library, name: &str) -> bool {
     name.ends_with("bark") || name.contains("wood") || lib.plants.iter().any(|p| p.bark == name && !no_limbs(p.form) && !p.form.is_coral())
 }
 
-/// Names a library material's `tint` may take.
-pub const TINTS: [&str; 3] = ["meadow", "leaves", "needles"];
-
-fn tint_flags(t: &str) -> u32 {
+fn tint_flags(t: crate::library::Tint) -> u32 {
+    use crate::library::Tint;
     match t {
-        "meadow" => flag::CALM_MEADOW | flag::CLASSIC_PATCH,
-        "leaves" => flag::CALM_LEAF | flag::CLASSIC_PATCH,
-        "needles" => flag::CALM_LEAF,
-        _ => 0,
+        Tint::Meadow => flag::CALM_MEADOW | flag::CLASSIC_PATCH,
+        Tint::Leaves => flag::CALM_LEAF | flag::CLASSIC_PATCH,
+        Tint::Needles => flag::CALM_LEAF,
     }
 }
 
@@ -323,13 +323,13 @@ const fn builtin_flags(m: Mat) -> u32 {
     }
 }
 
-/// A material's flags (see `flag`).
-#[inline]
 /// Damage a second for standing in material `m`, 0 for everything safe.
 pub fn hurt(m: Mat) -> f32 {
     ((flags(m) >> flag::HURT_SHIFT) & 63) as f32
 }
 
+/// A material's flags (see `flag`).
+#[inline]
 pub fn flags(m: Mat) -> u32 {
     if m < 17 {
         builtin_flags(m)
@@ -366,6 +366,62 @@ const BUILTIN: [(&str, Mat); 17] = {
         ("brick", BRICK),
     ]
 };
+
+/// Library materials the engine names in code, reached by every world
+/// (`worldload::reach`), and a struct of their ids in the installed table
+/// (`engine()`) or in a library (`Library::engine`). Code reads
+/// `engine().sludge`, never a material name, so a name the engine uses is
+/// always one every world reaches.
+macro_rules! engine_mats {
+    ($($(#[$m:meta])* $name:ident,)*) => {
+        pub const ENGINE_MATERIALS: &[&str] = &[$(stringify!($name)),*];
+
+        /// The ids of `ENGINE_MATERIALS`, None where the library lacks one.
+        #[derive(Clone, Copy, Debug, Default)]
+        pub struct EngineMats {
+            $($(#[$m])* pub $name: Option<Mat>,)*
+        }
+
+        impl EngineMats {
+            /// Each material's id as `id` gives it.
+            pub fn resolve(id: impl Fn(&str) -> Option<Mat>) -> EngineMats {
+                EngineMats { $($name: id(stringify!($name)),)* }
+            }
+        }
+    };
+}
+
+engine_mats! {
+    dry_bunchgrass,
+    mossy_stone,
+    basalt,
+    tuff,
+    brick_brown,
+    bridge_steel,
+    concrete,
+    door_black,
+    door_blue,
+    door_green,
+    door_red,
+    door_wood,
+    door_yellow,
+    fieldstone,
+    window_glass,
+    pavement,
+    road_asphalt,
+    sludge,
+    /// The colour an autumn vine's leaf cards take (mesh/sprites.rs).
+    maple_red,
+    /// The colour of the leaf cards along an ocotillo's canes (mesh/sprites.rs).
+    ocotillo_leaves,
+    /// The water a kart course's water zones fall back on (race/mod.rs).
+    river_water,
+}
+
+/// The engine's materials in the installed table.
+pub fn engine() -> EngineMats {
+    tab().map_or_else(EngineMats::default, |t| t.engine)
+}
 
 /// Built-in material ids by library-style name.
 pub fn builtin_id(key: &str) -> Option<Mat> {
@@ -416,6 +472,7 @@ pub fn install(lib: &Library) {
         sprites: vec![None; IDS],
         grain: vec![[0; 2]; IDS],
         grainless: 0,
+        engine: EngineMats::resolve(|k| lib.material(k)),
         base: (0..IDS).map(|i| i as Mat).collect(),
         drift: [vec![None; IDS], vec![None; IDS]],
         grass: vec![None; IDS],
@@ -479,7 +536,7 @@ pub fn install(lib: &Library) {
         if !litter.is_empty() {
             t.scatter[i] = Box::leak(litter.into_boxed_slice());
         }
-        t.surface[i] = m.surface.as_deref().and_then(crate::world::surface::Surface::parse);
+        t.surface[i] = m.surface;
         if let Some(d) = &m.drift {
             // Against the texture the style actually draws: the top face
             // where the material has one (ground is seen from above), and
@@ -514,7 +571,7 @@ pub fn install(lib: &Library) {
         let hard = lname.contains("glass");
         t.flags[i] = if glinty { flag::GLINTS } else { 0 }
             | if glinty && !hard { flag::GLINTS_SOFT } else { 0 }
-            | m.tint.as_deref().map_or(0, tint_flags)
+            | m.tint.map_or(0, tint_flags)
             | if m.water { flag::WATER } else { 0 }
             | if m.facet { flag::FACET } else { 0 }
             | if m.glow_specks { flag::GLOW_SPECKS } else { 0 }
@@ -524,12 +581,13 @@ pub fn install(lib: &Library) {
             | if m.floating { flag::FLOATING } else { 0 }
             | if m.slab { flag::SLAB } else { 0 }
             | if m.floods { flag::FLOODS } else { 0 }
+            | if m.see_through { flag::SEE_THROUGH } else { 0 }
             | ((m.glow * 10.0).round().clamp(0.0, 63.0) as u32) << flag::GLOW_SHIFT
             | (m.hurt.round().clamp(0.0, 63.0) as u32) << flag::HURT_SHIFT;
     }
     // Plant materials are rounded into blobs by the mesher, like the built-in trees.
     for p in lib.plants.iter().filter(|p| p.form != Form::Vine) {
-        for name in [Some(&p.bark), p.leaf.as_ref(), p.leaf_alt.as_ref().map(|x| &x.0), p.autumn.as_ref(), p.flower.as_ref()]
+        for name in [Some(&p.bark), p.leaf.as_ref(), p.autumn.as_ref(), p.flower.as_ref()]
             .into_iter()
             .flatten()
         {
@@ -564,7 +622,7 @@ pub fn install(lib: &Library) {
     // Every material a plant wears as a leaf, so the season can colour it
     // the way it colours the built-in leaves (world/season.rs).
     for p in &lib.plants {
-        for name in [p.leaf.as_ref(), p.leaf_alt.as_ref().map(|x| &x.0), p.autumn.as_ref()].into_iter().flatten() {
+        for name in [p.leaf.as_ref(), p.autumn.as_ref()].into_iter().flatten() {
             if let Some(id) = lib.material(name) {
                 if LIB_IDS.contains(&(id as usize)) {
                     t.flags[id as usize] |= flag::GROWS;
@@ -736,7 +794,7 @@ fn model_steps(m: Mat) -> bool {
     m >= material::PALETTE_BASE && MODEL_BEVEL.with(|b| bit(b.get().1, m))
 }
 
-/// Run `f` (meshing a model, `mesh::mesh_model_bevel`) with model materials
+/// Run `f` (meshing a model, `mesh::MeshOpts::model_bevel`) with model materials
 /// bevelled. `steps` (palette ids) are bevelled as a built thing's
 /// `bevel_steps`: a staggered edge of one-voxel pieces is sloped and a box
 /// keeps its square edges. `facets` are bevelled all over, as faceted rock:

@@ -17,6 +17,7 @@
 //! north or south neighbour) or south (for an east or west one) of this
 //! world's corner that the neighbour's corner sits.
 
+use crate::world::fields::Water;
 use crate::world::material::Mat;
 use super::fields::{Fields, Wet, World};
 use super::gen::Tree;
@@ -268,7 +269,7 @@ impl Edge {
                 e.region[a] = f.regions.get(f.region[k0] as usize - 1).cloned();
             }
             e.biome[a] = lib.biomes.get(f.biome[k0] as usize).map(|b| b.name.clone()).unwrap_or_default();
-            if f.water[k0] == 1 {
+            if f.water[k0] == Water::Open {
                 e.river_cells.push(a);
             }
             e.wet[a] = f.inland.get(&(k0 as u32)).map(|w| Wet { level: w.level + shift, ..*w });
@@ -530,7 +531,7 @@ pub fn stitch(f: &mut Fields, edges: &[Edge]) -> Vec<usize> {
                     }
                     (None, Some(t)) if h < t.level - 0.05 => {
                         f.inland.insert(k as u32, t);
-                        f.water[k] = 1;
+                        f.water[k] = Water::Open;
                     }
                     _ => {}
                 }
@@ -724,7 +725,7 @@ pub fn report(w: &World, e: &Edge) -> String {
         (1..=3).any(|d| {
             let (x, z) = e.side.cell(n, a, d);
             let k = z * n + x;
-            f.water[k] == 1 || f.h[k] < f.sea
+            f.water[k] == Water::Open || f.h[k] < f.sea
         })
     };
     let mut rivers: Vec<(usize, usize)> = Vec::new();
@@ -739,7 +740,7 @@ pub fn report(w: &World, e: &Edge) -> String {
     let mut own: Vec<(usize, usize)> = Vec::new();
     for a in 0..n {
         let (x, z) = e.side.cell(n, a, 1);
-        if f.water[z * n + x] != 1 {
+        if f.water[z * n + x] != Water::Open {
             continue;
         }
         match own.last_mut() {

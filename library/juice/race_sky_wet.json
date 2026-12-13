@@ -1,0 +1,10 @@
+{
+  "name": "race_sky_wet",
+  "version": 1,
+  "introduced_by": "opal_cup",
+  "notes": "The cup's sky turning to rain as the field starts a lap (race/sky.rs): the road is wetter from here.",
+  "color": [110, 170, 255],
+  "say": {"lane": "banner", "size": 3.0, "hold_s": 2.4, "priority": 4, "style": "race"},
+  "tint": {"alpha": 0.18, "secs": 1.2},
+  "sound": {"chime": "fall", "gain": 0.55}
+}

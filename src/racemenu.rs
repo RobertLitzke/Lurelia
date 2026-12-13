@@ -77,9 +77,9 @@ impl Event {
     /// The option lines on its last step, by their ids in `launch::options`.
     fn opts(self) -> &'static [&'static str] {
         match self {
-            Event::Cup => &["difficulty"],
-            Event::Race => &["rivals", "laps", "difficulty", "hour", "sky", "season"],
-            Event::Trial => &["ghost", "hour", "sky", "season"],
+            Event::Cup => &["difficulty", "mirror"],
+            Event::Race => &["rivals", "laps", "difficulty", "hour", "sky", "season", "mirror"],
+            Event::Trial => &["ghost", "hour", "sky", "season", "mirror"],
         }
     }
 }
@@ -267,6 +267,7 @@ pub fn cup_chosen(l: &Launch, cup: &CupCard) -> Option<Chosen> {
     c.cup = Some(crate::race::Cup::of(&cup.name, &cup.title, stops));
     c.rivals = Some(first.rivals);
     c.laps = None;
+    c.cup_sky();
     Some(c)
 }
 
@@ -391,7 +392,7 @@ pub fn set_pick(l: &mut Launch, id: &str, i: usize) {
 
 // ---- drivers ----
 
-/// What each driver is good and bad at (`launch::DRIVER_PERKS`): green and
+/// What each driver is good and bad at (`launch::driver_perk`): green and
 /// red on its card.
 const PRO_INK: [f32; 4] = [0.5, 0.95, 0.55, 1.0];
 const CON_INK: [f32; 4] = [1.0, 0.5, 0.45, 1.0];
@@ -417,7 +418,7 @@ pub fn kart_picture(kart: &str, build: &str) -> std::path::PathBuf {
 #[cfg(test)]
 fn card_pictures() -> Vec<(String, std::path::PathBuf)> {
     let mut out = Vec::new();
-    for (b, _) in crate::launch::DRIVERS {
+    for (b, _) in crate::launch::drivers() {
         out.push((picture_key("driver", b), driver_picture(b)));
         out.extend(step_pictures(STEP_KART, b));
     }
@@ -429,7 +430,7 @@ fn card_pictures() -> Vec<(String, std::path::PathBuf)> {
 /// the worlds' pictures to hold too.
 pub fn step_pictures(step: u8, driver: &str) -> Vec<(String, std::path::PathBuf)> {
     if step == STEP_DRIVER {
-        crate::launch::DRIVERS.iter().map(|(b, _)| (picture_key("driver", b), driver_picture(b))).collect()
+        crate::launch::drivers().iter().map(|(b, _)| (picture_key("driver", b), driver_picture(b))).collect()
     } else {
         crate::launch::KARTS.iter().map(|(k, _)| (picture_key(k, driver), kart_picture(k, driver))).collect()
     }
@@ -443,7 +444,8 @@ pub fn picture_key(what: &str, build: &str) -> String {
 /// The driver picked, by build; the first where none is.
 pub fn driver_build(l: &Launch) -> &'static str {
     let i = driver_at(l).unwrap_or(0);
-    crate::launch::DRIVERS.get(i).map_or(crate::launch::DRIVERS[0].0, |d| d.0)
+    let ds = crate::launch::drivers();
+    ds.get(i).or(ds.first()).map_or(crate::brain::avatar::SPECIES, |d| d.0)
 }
 
 // ---- the items each step's cards and lines are ----
@@ -500,7 +502,7 @@ pub fn first_count(event: Event) -> usize {
 
 /// The drivers, and the button on to the kart for the one picked.
 pub fn driver_items(pick: usize) -> Vec<Item> {
-    let cards = crate::launch::DRIVERS.iter().enumerate().map(|(i, (_, t))| Item::new(t, Choice::RaceDriver(i as u8))).collect();
+    let cards = crate::launch::drivers().iter().enumerate().map(|(i, (_, t))| Item::new(t, Choice::RaceDriver(i as u8))).collect();
     card_items(cards, &[(DRIVER_BUTTON, Choice::RaceDriver(pick as u8))])
 }
 
@@ -515,7 +517,7 @@ pub fn kart_items(event: Event, pick: usize) -> Vec<Item> {
 /// How many cards a step of cards has.
 pub fn card_count(event: Event, step: u8) -> usize {
     match step {
-        STEP_DRIVER => crate::launch::DRIVERS.len(),
+        STEP_DRIVER => crate::launch::drivers().len(),
         STEP_KART => karts().len(),
         _ => first_count(event),
     }
@@ -544,6 +546,16 @@ pub fn race_items(l: &Launch, event: Event) -> Vec<Item> {
             }
         })
         .collect();
+    // A race's mutators, ticked on a page of their own; never a trial's.
+    if event != Event::Trial && !crate::mutators::offered(crate::launch::Mode::Race).is_empty() {
+        let on = l.mutators();
+        let value = if on.is_empty() { "None".to_string() } else { crate::mutators::titles(&on, crate::launch::Mode::Race).to_lowercase() };
+        out.push(Item {
+            help: "Changes to the race, as many as you like: elimination, a bounty on the leader, a reversed grid, low gravity.",
+            changed: !on.is_empty(),
+            ..Item::drop("MUTATORS", Choice::LaunchMutators, crate::menu::capitalise_first(&value))
+        });
+    }
     out.push(Item {
         help: match event {
             Event::Cup => "Onto the grid for the first race.",
@@ -553,6 +565,45 @@ pub fn race_items(l: &Launch, event: Event) -> Vec<Item> {
         ..Item::button("GO", Choice::Start)
     });
     out.push(Item::button("BACK", Choice::Back));
+    out
+}
+
+/// Why race mutator `m` cannot be ticked for `event` on the course picked,
+/// if it cannot: barred on this course in a single race (LOW GRAVITY), or
+/// needing a cup (REVERSE GRID). In a cup a course mutator is raced only on
+/// the courses that allow it, so it is never barred there.
+pub fn mutator_bar(l: &Launch, event: Event, m: &crate::mutators::MutatorDef) -> Option<&'static str> {
+    let why = m.barred(&l.world, event == Event::Cup)?;
+    (event != Event::Cup).then_some(why)
+}
+
+/// The race mutators page: a line for each, On or Off, and DONE. One that
+/// clashes with one on, or is barred on this course, is faint with why.
+pub fn mutator_items(l: &Launch, event: Event) -> Vec<Item> {
+    let kind = crate::launch::Mode::Race;
+    let on = l.mutators();
+    let mut out: Vec<Item> = crate::mutators::offered(kind)
+        .into_iter()
+        .enumerate()
+        .map(|(i, m)| {
+            let ticked = on.contains(&m.name);
+            let bar = mutator_bar(l, event, m);
+            let clash = !ticked && !l.mutator_free(&m.name);
+            let sub = match (bar, clash) {
+                (Some(why), _) => Some(why.to_string()),
+                (None, true) => Some("clashes with one that is on".to_string()),
+                _ => None,
+            };
+            Item {
+                help: m.help(),
+                changed: ticked,
+                dim: !ticked && sub.is_some(),
+                sub,
+                ..Item::value(&m.title, Choice::Mutator(i as u8), if ticked { "On" } else { "Off" }.to_string())
+            }
+        })
+        .collect();
+    out.push(Item::button("DONE", Choice::Back));
     out
 }
 
@@ -778,7 +829,11 @@ fn cup_card(hud: &mut Hud, cup: &CupCard, trophies: &Trophies, r: [f32; 4], lit:
     let lt = italic(u, 1.45);
     for (k, s) in cup.slots.iter().enumerate() {
         let built = s.course.is_some();
-        let text = if built {
+        // Under a sky by the lap, each lap's weather after the name.
+        let sky = s.course.and_then(|i| plan_marks(&cup.name, &courses()[i].world));
+        let text = if let (true, Some(m)) = (built, &sky) {
+            format!("{}  {}   {m}", k + 1, s.title)
+        } else if built {
             format!("{}  {}", k + 1, s.title)
         } else {
             format!("{}  {}, not built yet", k + 1, s.title)
@@ -813,6 +868,19 @@ fn cup_card(hud: &mut Hud, cup: &CupCard, trophies: &Trophies, r: [f32; 4], lit:
             hud.star(ix + iw - vw - 1.8 * u, base - rt.cap() * 0.4, 0.9 * u, ink);
         }
     }
+}
+
+/// A cup's weather by the lap on one course (`library/cup_plans/`), as
+/// its card shows it: "FOG > CLOUDS > RAIN". The plans are read once.
+fn plan_marks(cup: &str, world: &str) -> Option<String> {
+    static PLANS: std::sync::OnceLock<Vec<crate::race::sky::CupPlan>> = std::sync::OnceLock::new();
+    let plans = PLANS.get_or_init(|| {
+        let root = crate::library::data_root();
+        let Ok(rd) = std::fs::read_dir(root.join("library").join("cup_plans")) else { return Vec::new() };
+        rd.flatten().filter_map(|e| e.path().file_stem().and_then(|n| crate::race::sky::CupPlan::load(&root, &n.to_string_lossy()))).collect()
+    });
+    let c = plans.iter().find(|p| p.name == cup)?.course(world)?;
+    Some(c.laps.iter().map(|l| l.weather.to_uppercase()).collect::<Vec<_>>().join(" > "))
 }
 
 /// The layout every first-step row of cards shares: cards above, two
@@ -1008,9 +1076,9 @@ fn card_picture(hud: &mut Hud, thumbs: &Thumbs, key: &str, r: [f32; 4], lit: boo
 pub fn draw_drivers(hud: &mut Hud, menu: &mut Menu, event: Event, thumbs: &Thumbs, w: f32, h: f32) {
     let u = unit(w, h);
     let p = pal();
-    let ds = crate::launch::DRIVERS;
-    let at = menu.at.min(ds.len() - 1);
-    let foot = crate::launch::DRIVER_PERKS.get(at).map_or("", |d| d.says);
+    let ds = crate::launch::drivers();
+    let at = menu.at.min(ds.len().saturating_sub(1));
+    let foot = ds.get(at).map_or("", |(b, _)| crate::launch::driver_perk(b).says);
     cards::frame(
         hud,
         menu,
@@ -1042,7 +1110,7 @@ pub fn draw_drivers(hud: &mut Hud, menu: &mut Menu, event: Event, thumbs: &Thumb
         let by = y + inset + ph + 2.2 * u + tt.cap();
         hud.set_lit(tt, (x + (cw - nw) * 0.5).round(), by.round(), if lit { Ink::Grad(&p.lit) } else { Ink::Flat(p.ink_value) }, 0.8, &name);
         // What it is good at and bad at, a line each under the name.
-        let Some(perk) = crate::launch::DRIVER_PERKS.get(i) else { return };
+        let perk = crate::launch::driver_perk(build);
         let mut ly = by + 2.6 * u;
         for (sign, text, ink) in [("+ ", perk.pro, PRO_INK), ("- ", perk.con, CON_INK)] {
             let line = format!("{sign}{text}");
@@ -1180,9 +1248,9 @@ mod tests {
     fn kart_cards_have_pictures() {
         let missing: Vec<_> = card_pictures().into_iter().filter(|(_, p)| !p.is_file()).map(|(_, p)| p).collect();
         assert!(missing.is_empty(), "no picture {missing:?}: run tools/kart_cards.py");
-        assert_eq!(card_pictures().len(), crate::launch::DRIVERS.len() * (1 + crate::launch::KARTS.len()));
-        for (b, _) in crate::launch::DRIVERS {
-            assert!(crate::brain::avatar::BUILDS.contains(&b), "{b} is not a bot build");
+        assert_eq!(card_pictures().len(), crate::launch::drivers().len() * (1 + crate::launch::KARTS.len()));
+        for (b, _) in crate::launch::drivers() {
+            assert!(crate::brain::avatar::builds().contains(b), "{b} is not a bot build");
         }
     }
 
@@ -1233,8 +1301,19 @@ mod tests {
         for (i, c) in courses().iter().enumerate() {
             assert!(cs.iter().any(|cup| cup.slots.iter().any(|s| s.course == Some(i))), "{} is in no cup", c.world);
         }
-        // No course twice.
-        let all: Vec<&str> = cs.iter().flat_map(|c| c.slots.iter().map(|s| s.title.as_str())).collect();
+        // No course twice in one cup, nor in two of the plain cups. A cup
+        // with a sky by the lap (`library/cup_plans/`, the Opal Cup) races
+        // courses from the others under its own weather.
+        for c in cs.iter() {
+            let mut own: Vec<&str> = c.slots.iter().map(|s| s.title.as_str()).collect();
+            let n = own.len();
+            own.sort();
+            own.dedup();
+            assert_eq!(own.len(), n, "{} has a course twice", c.name);
+        }
+        let root = crate::library::data_root();
+        let plain = cs.iter().filter(|c| crate::race::sky::CupPlan::load(&root, &c.name).is_none());
+        let all: Vec<&str> = plain.flat_map(|c| c.slots.iter().map(|s| s.title.as_str())).collect();
         let mut seen = all.clone();
         seen.sort();
         seen.dedup();

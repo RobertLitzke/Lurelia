@@ -10,7 +10,6 @@
 //! `Show` and is put where the display says, and carries on clinging after.
 
 use super::plants::Flora;
-use super::terrain::Terrain;
 use super::{Creature, Look, Species};
 use crate::world::noise::Rng;
 use glam::Vec3;
@@ -117,7 +116,9 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, flora: &Flora, at:
 }
 
 /// Step every woodpecker.
-pub fn update(world: &mut hecs::World, species: &[Species], flora: &Flora, dt: f32, threat: &super::startle::Threat, _t: &Terrain) {
+pub fn update(cx: &mut super::movers::StepCtx) {
+    let (species, flora, dt, threat) = (cx.species, cx.flora, cx.dt, cx.threat);
+    let world = &mut *cx.world;
     let player = threat.pos;
     for (c, look, me, morph, show) in world.query_mut::<(&mut Clinger, &mut Look, &Creature, Option<&crate::variety::Morph>, Option<&super::display::Show>)>() {
         look.begin_step();
@@ -129,7 +130,6 @@ pub fn update(world: &mut hecs::World, species: &[Species], flora: &Flora, dt: f
         }
         let sp = &species[me.species];
         let (pace, _) = crate::variety::pace(morph);
-        let nerve = super::startle::Nerve::of(sp, morph, super::age::Stage::Adult);
         let body = 0.1;
         match c.state {
             State::Cling {
@@ -141,7 +141,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], flora: &Flora, dt: f
             } => {
                 let timer = timer - dt;
                 hop -= dt;
-                let near = Vec3::new(look.pos.x - player.x, 0.0, look.pos.z - player.z).length() < super::startle::reach(&nerve, threat, look.pos, 4.0);
+                let near = Vec3::new(look.pos.x - player.x, 0.0, look.pos.z - player.z).length() < super::startle::sense(sp, morph, None, threat, look.pos, 4.0);
                 if near || timer <= 0.0 || h > trunk.top * 0.85 {
                     let away = Vec3::new(look.pos.x - player.x, 0.0, look.pos.z - player.z).normalize_or_zero();
                     let next = if near {
