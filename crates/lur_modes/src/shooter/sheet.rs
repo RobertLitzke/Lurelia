@@ -32,6 +32,8 @@ pub struct Line {
 pub struct Kinds {
     pub flags: bool,
     pub relic: bool,
+    /// GUN LADDER: the rung each fighter reached.
+    pub ladder: bool,
 }
 
 const INK: [f32; 4] = [1.0, 0.97, 0.94, 0.95];
@@ -60,14 +62,18 @@ pub fn clock(secs: f32) -> String {
 
 /// The sheet's columns: heading and the value for a line.
 fn columns(k: Kinds) -> Vec<(&'static str, Box<dyn Fn(&Line) -> String>)> {
-    let mut c: Vec<(&'static str, Box<dyn Fn(&Line) -> String>)> = vec![
+    let mut c: Vec<(&'static str, Box<dyn Fn(&Line) -> String>)> = Vec::new();
+    if k.ladder {
+        c.push(("RUNG", Box::new(|l: &Line| if l.score.topped { "TOP".into() } else { l.score.rung.to_string() })));
+    }
+    c.extend::<Vec<(&'static str, Box<dyn Fn(&Line) -> String>)>>(vec![
         ("KILLS", Box::new(|l: &Line| l.score.kills.to_string())),
         ("DEATHS", Box::new(|l: &Line| l.score.deaths.to_string())),
         ("DEALT", Box::new(|l: &Line| format!("{:.0}", l.score.dealt))),
         ("TAKEN", Box::new(|l: &Line| format!("{:.0}", l.score.taken))),
         ("AIM", Box::new(|l: &Line| accuracy(&l.score))),
         ("RUN", Box::new(|l: &Line| l.score.best_run.to_string())),
-    ];
+    ]);
     if k.flags {
         c.push(("TAKES", Box::new(|l: &Line| l.score.grabs.to_string())));
         c.push(("CAPS", Box::new(|l: &Line| l.score.caps.to_string())));
@@ -227,6 +233,9 @@ pub fn mine(hud: &mut Hud, l: &Line, k: Kinds, x: f32, y: f32, width: f32, s: f3
         lines.push(("CAPTURED", format!("{:.0}", up(l.score.caps as f32))));
         lines.push(("RETURNED", format!("{:.0}", up(l.score.returns as f32))));
     }
+    if k.ladder {
+        lines.push(("RUNG REACHED", if l.score.topped { "TOP".to_string() } else { l.score.rung.to_string() }));
+    }
     if k.relic {
         lines.push(("RELIC POINTS", format!("{:.0}", up(l.score.relic as f32))));
         lines.push(("RELIC HELD", clock(up(l.score.relic_s))));
@@ -318,7 +327,7 @@ mod tests {
         assert_eq!(get(&plain, "MEDALS").as_deref(), Some("5"));
         assert_eq!(get(&plain, "BEST MEDAL").as_deref(), Some("TRIPLE KILL"));
         assert_eq!(get(&plain, "CAPS"), None, "a deathmatch has no flag columns");
-        let all = read(Kinds { flags: true, relic: true });
+        let all = read(Kinds { flags: true, relic: true, ladder: false });
         assert_eq!(get(&all, "TAKES").as_deref(), Some("2"));
         assert_eq!(get(&all, "RETURNS").as_deref(), Some("3"));
         assert_eq!(get(&all, "HELD").as_deref(), Some("1:15"));
@@ -332,10 +341,10 @@ mod tests {
         let (w, h, s) = (1280.0, 720.0, 2.0);
         let mut hud = Hud::default();
         let lines: Vec<Line> = ["YOU", "CRUCIBLE", "BELLOWS", "TAPHOLE", "SCORIA", "DROSSEL"].iter().enumerate().map(|(i, n)| line(n, i == 0)).collect();
-        let end = table(&mut hud, "THE MATCH SO FAR", &lines, Kinds { flags: true, relic: true }, Some("CRUCIBLE"), w, 40.0, s);
+        let end = table(&mut hud, "THE MATCH SO FAR", &lines, Kinds { flags: true, relic: true, ladder: true }, Some("CRUCIBLE"), w, 40.0, s);
         let head = Head { name: "CRUCIBLE".into(), now: Tally { kills: 2, deaths: 3, unanswered: 2 }, all: Record { played: 4, above: 1, kills: 14, deaths: 12 }, turned: Some("YOU NOW LEAD CRUCIBLE 14-12".into()), run: None, nemesis: true };
         let end = heads(&mut hud, &[head.clone(), head], 40.0, end, s, 2);
-        mine(&mut hud, &lines[0], Kinds { flags: true, relic: true }, 40.0, 20.0, 240.0, s, 1.0);
+        mine(&mut hud, &lines[0], Kinds { flags: true, relic: true, ladder: true }, 40.0, 20.0, 240.0, s, 1.0);
         assert!(end < h);
         for it in &hud.items {
             let [x, y, iw, ih] = it.rect;

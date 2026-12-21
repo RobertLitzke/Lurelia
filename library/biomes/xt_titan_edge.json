@@ -1,0 +1,10 @@
+{
+  "name": "xt_titan_edge",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Saurischia's titan conifers come over the west edge in ragged tongues into the rainforest, so the border is no line.",
+  "like": "sau_titan",
+  "priority": 10,
+  "rules": {"region": "titan_edge"},
+  "subsurface": "dirt"
+}

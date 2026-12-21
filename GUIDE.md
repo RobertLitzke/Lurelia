@@ -41,15 +41,12 @@ seconds:
 cargo run --profile play
 ```
 
-Everything but the app is a crate in `crates/`. `protos/` has two small games
-made with the ones any game could use (ARCHITECTURE.md, "Layers"):
+`tools\package_release.ps1` builds a copy to give to other people, in
+`dist/release/lurelia`, and zips it. It takes only files git tracks, adds the
+licences of the crates and fonts, and stops if an imported map or a path on
+your machine would be in it.
 
-```bash
-cargo run --profile quick -p proto_blocks
-cargo run --profile quick -p proto_line
-```
-
-`protos/README.md` has their controls and options, and how to time them.
+Everything but the app is a crate in `crates/` (ARCHITECTURE.md, "Layers").
 
 To play on a TV through Sunshine and Moonlight, see docs/STREAMING.md.
 
@@ -90,8 +87,8 @@ list the screen says what the highlighted world is: its world.json `blurb`
 files (size, biomes, species, seasons). A world's `title` is the name it is
 shown by where the folder name is not it, and `"listed": false` keeps a bench
 or a test off the list while `--world` still opens it. An atlas, a folder with
-an `atlas.json` such as `worlds/uberworld` (seven worlds joined at their edges,
-notes/UBERWORLD_PLAN.md), is first of the places to explore and is what a fresh
+an `atlas.json` such as `worlds/uberworld` (eight worlds joined at their edges), is
+first of the places to explore and is what a fresh
 launch screen opens on; it offers EXPLORE only, its seasons are every season
 its tiles have, and the rest of its options are its start tile's. Behind the menu it cycles through the
 pictures in `screenshots/` and `photos/` (yours) and each world's `pictures/`
@@ -183,6 +180,7 @@ sound device) at 0.16.0 for the same reason: 0.17 and later depend on
 | F7 | The LOOK page: the light, the colour ramps and the grade (see "The LOOK page") |
 | F8 | The EDIT page: a creature or plant in a studio, with its library entry beside it (see "The EDIT page") |
 | H or F1 / F3 | Help / stats overlay. Its last line names what the crosshair is on: a creature or find, else the material, its id, distance and voxel, and `IN <name>` when that voxel belongs to a library structure |
+| ' | The lantern on or off. It is on to begin with and lights only where it is dark: in a cave, or at night, as bright as it is dark there (docs/CAVES.md) |
 | \ | Juice (announcements, effects and feedback) on or off for the game you are playing; SETTINGS, JUICE has a level for each kind (docs/JUICE.md) |
 | F6 | Debug minimap: the ground 320 m round you in the map colours, north up |
 | ; | Map: the whole world, or every tile of an atlas, north up, with the names of tiles, areas and places and where you are. The wheel zooms about the mouse, a left drag pans, a right click shows all of it again |
@@ -423,7 +421,23 @@ view, as on the bike. In the driver's seat the view is fixed to the car and
 turns as it turns, reversing included; A and D steer and the mouse looks round
 the cab. In the air W and S pitch the nose and A and D roll; four wheels down at
 once off a jump of half a second or more is a clean landing, which gives back
-a little speed and some boost. A car on its side or roof and nearly stopped
+a little speed and some boost. Space (RB on the pad) pressed again in the air
+does a trick: a front flip, a backflip with S held, or a barrel roll with A or
+D held, each a whole turn in about 0.6 s, and the key held starts the next as
+one ends. A key held since leaving the ground does nothing, so a drift carried
+off a lip doesn't start one. A trick counts when it is finished and the car
+lands clean on it: each adds half again to the landing's kick, up to three,
+and a kart holds its boosted top speed half a second longer for each. One
+still turning when the car lands puts it down on its nose, side or roof, and
+one that strikes the ground with the body ends there. The landing note names
+them (BARREL ROLL   CLEAN LANDING   1.1 S AIR), and in a race the name is
+lettered a tier up (`vehicle/trick.rs`). Bots don't do tricks. Every landing after half a second in the air
+squashes the car down on its springs by how hard it hit (every kart and car,
+not in the driver's seat) and throws a ring of dust from each wheel in the
+colour of what it landed on. In a race the player's kart letters its air time
+from 0.9 s, BIG AIR from 1.6 s and HUGE AIR from 2.6 s; a bad one is lettered
+small as LANDED FLAT, or HARD LANDING when it struck hard (docs/JUICE.md); `--race-until landed:N` stops a
+headless race just after a landing from N seconds of air, for a shot of it. A car on its side or roof and nearly stopped
 rights itself after a second. The chase camera is the default (V for the
 driver's seat, hands on the wheel). The ATV and the beach buggy each keep the
 view you last drove them in, from one run to the next (settings.json).
@@ -486,7 +500,7 @@ The physics is in `crates/lur_play/src/vehicle/`.
 
 ## Kart racing
 
-Fourteen worlds are kart courses (notes/KART_COURSES.md has them all), and
+Fourteen worlds are kart courses, and
 RACE is their mode on the launch screen (`--world peregrine` opens one that
 way). The first three built were these. Peregrine Ridge (`worlds/peregrine`)
 is 1.4 km across the chalk downs with open verges: a long straight, a banked
@@ -530,7 +544,8 @@ left the road. A kart on its side rights itself where it is, and a bot that
 is stuck backs out. The countdown beeps, each lap ends with a chime, and the
 time to a third and two thirds of the lap shows against your best. Hold the
 throttle from when "1" shows for a rocket start at GO (4 m/s); hold it from
-before "2" and the engine bogs for half a second. A meter under the controls
+before "2" and the engine bogs for half a second. The count says when: 3 is
+red, 2 amber, and 1 green, bigger and throbbing. A meter under the controls
 shows the window over the last three seconds, red, amber and green, with a
 marker for now, and says how your start went. A second within 16 m behind
 another kart and 2 m of its line puts you in its slipstream, worth up to 6%
@@ -539,10 +554,26 @@ at 16 m. Behind a kart that is itself in a slipstream or on a rail, the
 slipstream reaches 3 m either side and pushes a quarter harder, so a line
 of karts pulls together. Pull out of a slipstream and the push lingers,
 fading over 0.75 s, so you can finish the pass instead of stalling
-alongside (`crates/lur_modes/src/race/feel.rs`).
+alongside (`crates/lur_modes/src/race/feel.rs`). Four pale blue ribbons of
+air trace the slipstream you are in, as wide and as long as its reach, and
+brighten and flow faster as it charges; a wind rises and tightens with
+them, and pulling out of a caught slipstream is a SLINGSHOT. A drift
+squeals a step higher at each tier, leans the kart out of the turn and
+puffs exhaust in the tier's colour, and every boost (a drift, a pad, an
+item, a clean landing, a rocket start, a bounty) shoots a flame from the
+exhaust sized by its strength and throws the driver back in the seat.
 
-Before the first start of a race the camera walks the grid: it slides along
-the side from the front row back, past each rival with its name and kart on
+Arrows along the foot of the screen, in each kart's colour, show the karts
+up to 50 m behind you along the road, placed across the screen by where
+they are across the road and growing and brightening as they close. One
+about to pass (within 5 m, or closing to it in under 1.5 s) pulses with a
+white chevron over it. Karts that are out, wrecked, home or a lap down
+ahead of you have none, and the row flips under MIRROR
+(`crates/lur_modes/src/race/behind.rs`).
+
+Before the first start of a race the camera walks the grid: it glides along
+the side from the front row back in one eased move, looking down the middle
+of the grid, past each rival with its name and kart on
 the screen, and settles behind you as the lamps begin. Space skips it. A
 restart, a time trial and a headless run go straight to the countdown
 (`KART_WALK=on` forces the walk, `off` stops it;
@@ -560,7 +591,9 @@ awards, each named to a kart (the first three earned of FASTEST LAP,
 CHARGER, SHARPSHOOTER, DRIFT KING, HIGH FLYER and BULLDOZER); then your own
 race: each lap's time, top speed, longest drift, biggest air, slams given
 and taken, items used, hits landed and taken, places gained, time in the
-lead, hull lost and wrecks, and time off the road. Space or an item button
+lead, hull lost and wrecks, and time off the road. A gun's burst is one
+item used, and a burst that strikes a kart is one hit however many rounds
+land; a kart that is out scores nothing more. Space or an item button
 skips to the end, Enter does what the line at the foot says at any time,
 and Tab turns to a second page with every kart's numbers. In a cup the
 table stands beside the rows, its rows coming in and the new points
@@ -694,15 +727,18 @@ them on. Headless, `--mutators elimination,bounty` turns them on.
 - LOW GRAVITY (`kart_low_gravity.json`): a kart with every wheel off the
   ground and not on a loop, corkscrew or wall ride falls at 0.6 of its
   gravity. The ground is untouched, so grip and braking stay the same. It is
-  offered only on the courses in the file's list (notes/KART_COURSES.md has
-  the checks), faint with the reason elsewhere; in a cup it is on for those
+  offered only on the courses in the file's list, faint with the reason elsewhere; in a cup it is on for those
   courses and off for the rest, and the card says which.
 
 A build from before these reads the race mutators' files, finds `race` in
 `games` and never lists them for a match; it prints one line each at start
 for the hook names it does not know. Headless, `--race-until WHAT` stops a
-race for a shot (`card`, `danger`, `out`, `me-out`, `final-two`, `bounty`, or
-`air:S` for seat 0 S seconds in the air), and `--kart-flat A,B` holds the
+race for a shot (`card`, `danger`, `out`, `me-out`, `final-two`, `bounty`,
+`air:S` for seat 0 S seconds in the air, `landed:S[:AFTER]` for AFTER seconds
+(0.12) after seat 0 lands from S seconds or more of air, `behind` or `behind:N` for one or N
+markers, `passing`, `draft`, `slingshot`, `boost`, `boost-rival`, `drift:N`
+for seat 0 drifting at tier N, `drift-rival:N` for a rival ahead doing so),
+and `--kart-flat A,B` holds the
 autopilot flat out from A to B metres round the lap, as a player over a
 jump.
 
@@ -1259,13 +1295,13 @@ not the style) and says how many it left.
 
 ## Time of day and light
 
-The sun moves. A whole day takes 25 real minutes, but the clock's speed
+The sun moves. A whole day takes 23 real minutes (`DAY_MINUTES`), but the clock's speed
 depends on the sun's elevation (`RATES` in `world/clock.rs`, blended over a
 degree or two at each band's edge) so each kind of light gets a set share:
 night (sun below -12 degrees) 15%, deep twilight 7%, blue hour 3%, sunrise
 and sunset 6.7%, golden hour 15.1%, warm early and late light 16.3%, the
-tuned afternoon look 17% and midday 19.9%. The night runs at about 2.7 game
-hours per minute, sunset and golden hour at about 0.35. A new game starts at 15:00, the afternoon light both
+tuned afternoon look 17% and midday 19.9%. The night runs at about 3.0 game
+hours per minute, sunset and golden hour at about 0.38. A new game starts at 15:00, the afternoon light both
 styles were tuned in. N steps through dawn, morning, midday, afternoon, golden
 hour, sunset, dusk, twilight and night; `--hour H` sets the time and stops the clock, for
 screenshots (it holds the weather too, which runs on the same clock). The sun rises in the east, crosses the south at
@@ -1363,6 +1399,13 @@ nothing to hold it (a channel against a building's ground), a short face of
 pouring water is drawn over the edge, with the falls' sheets (`step_face`,
 `fs_fall`). Kitehold's run of five falls at x 1115-1143, z 415 is a good
 test.
+
+A steep bank cut by a river or lake shows the world's rock bands unless the
+world sets `bank_turf` (0 to 1): then, within about 8 m of the water and up
+to about 7 m above it, the face is the biome's ground over a metre of its
+earth, with bare earth in scars where it is under 1 (`bank_map` and
+`bank_material` in gen/column.rs). Hemlow and Kitehold use 0.9; Redrock and
+Windbarrow keep their strata. `LUR_BANK_TURF=0.9` tries it on any world.
 
 Water glitters: small points of sun on the ripples, each lasting a fraction of
 a second, make a glitter path toward a low sun (only on real water, not the
@@ -2264,7 +2307,10 @@ ground's scuff, swish, crunch or slosh over it, well under the guns), jumps, lan
 player hurt or killed or respawned, pickups by kind, reloads, a new weapon in
 hand, the hit marker and the killing-blow marker going up, bots hit and
 going down, and flags changing hands. Hurt sounds come at most every 0.3 s,
-because a beam's damage lands every step.
+because a beam's damage lands every step. A fighter about to come back hums
+from the ring on the floor where they will appear, and the hum resolves as
+they do (docs/SHOOTER.md, "Where you come back"); spent cases ring where they
+bounce.
 
 ### Animal calls
 
@@ -2342,7 +2388,7 @@ leaf cards have faded.
 A crown is built from four shapes (`crates/lur_world/src/world/canopy.rs`), not from spheres
 alone: a ball, a filled dome (domed over, flatter underneath), a flat plate,
 and a sleeve of leaves along a limb. Each measures itself as one normalised
-distance, 0 at its middle and 1 at its surface, so `crates/lur_world/src/world/gen.rs`
+distance, 0 at its middle and 1 at its surface, so `crates/lur_world/src/world/gen/`
 rasterises all four in one loop and gives each the same ragged edge, the same
 sparse gaps near the skin, and the same broad lumps: its radius swelling and
 shrinking by a fifth in a few directions fixed per clump, from two dot products
@@ -2405,6 +2451,28 @@ the margin is capped against the bark's own width
 (`flora::conifer_clothe`), the clump minimums against the crown's radius, and
 the core's minimum draws in toward the tip, which is what lets a 3 m sapling
 and a 40 m redwood come out of the same code as cones.
+
+Even so, a sapling drawn that way was a lump: a 2 m tree has a crown a metre
+or two across, which is a handful of leaf cells, and it came out as balls
+and slabs of green on a stick. A plant with `sprite_crown` (the five
+`sapling_*` entries) is instead drawn at full detail as a stem, twigs and
+sprites (`flora::sprite_crown`). The stem is one leaning stick and the twigs
+are sticks out of it, so both are drawn as tubes (`mesh/lean.rs`). Each whorl of
+a conifer, each twig end of a broadleaf and the leader's tip is a tuft: one
+leaf voxel with no other leaf voxel round it, which the mesher draws no
+faces for. The sprite pass (`tuft_wood` in `mesh/sprites.rs`) grows a crown
+from each tuft that has wood within reach: a conifer's whorl is a ring of
+needle sprays whose length is how far the tuft stands from the stem (two
+voxels out for the shortest), with a few shorter ones over it; its leader is
+two crossed cards and short sprays; a broadleaf's tuft is a cluster of leaf
+billboards. The leaf material is the tuft's, so a sapling's colours,
+autumn and bare winter come from the same `dress` as any tree. Tuft sprites
+carry the `REACH` bit and stay whole to 140 m, gone by 152 m
+(`REACH_FADE`), well past the leaf sprites' 92 m: full detail ends wherever
+a 16 m node's nearest point passes 128 m, so anywhere out to 151 m, and the
+crown swaps for its stand-in there. Past it the sapling is
+drawn as before, trunk and blob crown, without the stem and twigs. Saplings cast no shadow at full detail (sprites cast none), and
+the tuft voxels still collide as foliage.
 
 A root flare of 1.5 m or more (`buttress` on the plant, `PLANK_FLARE` in
 `stamp.rs`) is drawn as plank buttresses: four to seven thin walls standing
@@ -2697,6 +2765,8 @@ third of the damage that would otherwise land on it.
 and `--kill-me S`, `--end-match S` and `--tab S` put up the kill camera, the final board and
 the stats sheet on cue (with `--save` a scratch folder if the record should be written).
 `--watch N` puts the camera over bot N's shoulder, to see what it carries.
+GUN LADDER (`--mutators gun_ladder`) hands you the next gun with every kill
+and wins on a kill with the digger on the last rung.
 
 The numbers in those files are measured rather than guessed:
 `lurelia --world <w> --duel 8` puts two bots in a world with one gun each,
@@ -3336,44 +3406,52 @@ sunk into the Sorrel Canyon floor near the granaries.
 
 `--world jadewater`. Tower karst after Guilin and Ha Long Bay, 1 km across,
 built for gliding and climbing. The towers are volumes (`tower` event), so
-they taper, bulge, lean and overhang, and end in domes, knobs, slopes and
-points; their tops are forested and vine curtains hang from every lip and
-ledge. In the north-west is the Old Wall: forty-odd limestone towers packed
-close, 45-130 m high, the gaps between them narrow misty gorges full of
-golden bamboo you push through (the culms are passable), with pandas in them.
-South and east of it a strip of banyan jungle, then a shallow turquoise
+they are columns (`column` 1: an outline that keeps its shape up the tower,
+with slight overhangs), fluted deep top to foot, and end in domes and knobs; their tops are forested and vine curtains hang from every
+lip and ledge. The north is land to the world's edge (no coast): the north-west is bamboo country (golden and giant bamboo you
+push through, the culms are passable, with pandas in it) where the Old Wall
+used to stand; the Lantern Well still stands in its own hill there, a raised
+cenote whose stream runs to the Jade River, and the Deep Eye sends a second
+stream to it. The north-east is banyan jungle round the Stair Rock (872,128),
+a giant pillar 200 m across with Ladderstone on top: a `town` event in the
+Order's style (`library/cities/jadewater.json`, temple-style halls and
+houses, a pagoda and bell house as landmarks) climbing five terraces with
+ragged eroded edges, a stair down the
+face, and a tall column beside it. The Lantern Way (`network`, kit
+`lantern_way`) runs from its foot south-west to the temple, with stone
+lanterns along it and a wayside temple at (560,356). South of all this
+is a strip of banyan jungle, then a shallow turquoise
 lagoon (a 3 m shelf of white lime sand, `shelf`) with about a hundred free
 towers standing in it. Between the towers the lime mud banked up until it
 stood out of the water and grew over (`deposit` domes with a `depth`): low
 green hills with white beaches, so the east and south of the world reads as a
 bay with headlands and winding inlets rather than open sea round a field of
-islands. The sheltered shallows along those shores are eelgrass meadows. The stone is banded (`strata`), mostly pale blue-grey,
-with about a fifth dark slate grey, a fifth near white, and one tower in
-twelve wrapped entirely in vines. Banyans, oaks and small wind-twisted pines
-grow on top and banyans out of the ledges. The lagoon towers stand on sand
+islands. The sheltered shallows along those shores are eelgrass meadows. The stone is one khaki-grey limestone with darker
+streaks (`karst_tower`, no bands; about a quarter of the towers in
+`karst_tower_dark`) with moss painted over it in patches (the material's
+`moss`, drawn flat by the terrain shader), and one tower in twelve wrapped
+entirely in vines. Banyans, figs and small wind-twisted pines grow on top and
+banyans out of the ledges. The lagoon towers stand on sand
 beaches and bars with fallen blocks round their feet, and green turtles swim
 over the sand. The lagoon is jade-turquoise and the cenotes a deeper green
-(world and biome `water` colours). Giant bamboo and small broadleaf trees
-fill the wetter ground east of the Wall, over long green grass.
+(world and biome `water` colours). 
 
 The Lantern Well is an 80 m sinkhole in the biggest block of the Wall, flooded
 at the bottom, with giant lily pads you can stand on and an undercut overhang
-at the waterline whose ceiling glows cyan. A lit passage runs from it out to
-the gorges (spawn-side entrance near 256,280). Four smaller cenotes sit in
+at the waterline whose ceiling glows cyan. A lit passage runs from it
+(spawn-side entrance near 256,280). Four smaller cenotes sit in
 limestone humps in the jungle, each with lilies and a lit overhang. More
-passages go straight through Wall blocks and lagoon towers, half the big
-lagoon towers have a sea cave cut through at the waterline, and the Old Wall
-has caverns (big chambers, chimneys to the tops, passages between them, lit
-near the Well).
+passages go straight through lagoon towers, and half the big lagoon towers
+have a sea cave cut through at the waterline.
 
 The Order of the Lantern's temple (hall, pagoda, bell house, glowing stone
 lanterns, rows of little statues) is in the jungle south of the Wall, reached
 up a torii avenue from the spawn. Their coral-red rope bridges, the Red Way,
-cross three gorges of the Wall at its top and run out over the lagoon on six
+run out over the lagoon on six
 towers levelled to one height (start near 560,760). About two dozen more rope
 bridges hang between lagoon towers at all heights, each landing in a tunnel
 that crosses the tower to a doorway on its far side. The Order also left a
-hall and lanterns on one levelled Wall top, a pagoda, bell house and shrine
+pagoda, bell house and shrine
 on others, two great torii standing in the sea, and ruined shrines, stone
 stupas, pavilions and lanterns through the jungle, beaches and tower tops.
 Kite rays, jade-backed and spotted with cyan light, fly round the towers;
@@ -3898,9 +3976,11 @@ West of the river is the Plain: `terrain` with `drainage` and a deep
 over twelve buried stream beds that show as `region` ribbons of the same
 grass with one flower through it (materials `kh_ribbon_lupine`, `_paintbrush`
 and `_poppy`, each a `bloom` of 0.4), three compact prairie-dog towns of
-about sixty `burrow_mound`s each on pale aprons, two muddy pans on buried beds
-(`lake` events `pan_north` at 335, 866 and `pan_south` at 266, 1288, the only
-water on the Plain away from the Lessa, each with a survey drink anchor), and
+about sixty `burrow_mound`s each on pale aprons, four muddy pans on buried beds
+(`lake` events `pan_north` at 335, 866, `pan_south` at 266, 1288, `pan_mid` at
+690, 700 and `pan_far_south` at 455, 1400, the only water on the Plain away
+from the Lessa, each with a survey drink anchor; two were too few, and the
+herds crowded them), and
 wild horses, pronghorn, bison, a pair of lions and compsognathus. In the north-west the lava field (Saurischia's
 `sau_cinder` on a `cinder` region, so it matches Cinderhorn's cone) has three
 `lava_tube`s with skylights and, under them, a network of nine more joined to them underground (`mouths` none or one, `depths` per point for the Undertube's lower level, `chambers`, `vary`, and `glowworm_ceiling` linings in the darker reaches): the Braid and the East Braid loop off the Long and East Tubes, a cross-passage and the Cross Tube join the three, the Bat Hall ends in a high chamber with its own dusk `roost`, and the Pilgrims' Door and the Fern Door are two more ways in. `sau_cinder` has `cave_creatures` (bats, glassmoths, a few ember drakes), out at any hour while the player is under a roof. The field also has tumuli (`deposit` domes), a `pahoehoe` surface (stepped flow lobes, ropy folds round their fronts, split pressure ridges, aa tongues and cooling cracks, on smooth-meshed ground), kipukas, a bathhouse
@@ -3961,7 +4041,7 @@ New behaviours that came with it:
 - **Finds** (event `find`): collectibles laid on a lava tube's floor or at a
   height, for caches and offerings underground.
 - **Roosts** (event `roost`, `creatures/roost.rs`): at dusk, with the player
-  near, the bats and ember drakes come up out of the Skylights one at a time
+  near, the bats come up out of the Skylights one at a time
   and spiral out over the lava.
 
 New library entries: biomes `kh_*` (21), plants frailejón, bromeliad,
@@ -4122,21 +4202,6 @@ stand by the motor pool (`camp_fuel_stand`) and a scale solar-system walk
 (`solar_walk`), and on the range a memorial to Ilse Varga beside her dome
 (`varga_marker`) and a fire lookout above the fire road
 (`fire_lookout_tower`).
-
-### Jabiru
-
-A stub world of Maya ruins in rainforest and wetland, kept so new library
-entries can be validated and photographed. Its story is not written yet.
-
-Jabiru gained ten structures around its stub ruins. A 49 m raised causeway,
-`maya_sacbe_segment`, runs between the temple and the mound, and a funerary
-platform, `maya_royal_tomb`, with a stair tunnel into a vaulted crypt stands
-north of the temple. The palace has a vaulted `maya_corbel_house` and a
-`maya_sweat_bath` beside it, and a plastered `maya_chultun` cistern stands to
-the north-east. A round `maya_observatory` is to the west,
-`maya_raised_fields` lie at the south shore, a flooded `maya_quarry` is in the
-south-west, and `maya_monster_gate` and `maya_copal_censer` stand east of the
-ballcourt and stela.
 
 ### Kaldvik
 
@@ -4453,6 +4518,71 @@ autumn and winter only, starting in autumn; winter puts snow on Jokulgil's roofs
   `grown_arch_bridge`, `lying_elder_bridge` and `lace_arch_bridge`, and the
   kits `root_span`, `bisse` and `bisse_trestle`.
 
+### Xtabentun
+
+The tile east of Saurischia and north of Jokulgil (`worlds/xtabentun`, 1.5
+km, neighbours west and south). A Pantanal held up on a plateau: the
+land stands 150-220 m above the sea so its two rivers, the Saur from the
+north edge and the Tinta from the east, can meet at Los Almendros and run
+west into Saurischia. The Saur crosses where Saurischia's already did; the
+south arm (the Tinta "again on the old maps") reaches Saurischia's east edge
+at z 1120, and Saurischia's chronicle now carries it on over the Steps into
+Cascade Mere (watercourse `tinta`, `max_climb` 2.5). The rivers are the widest in any world (Saur 30 m, Tinta 24 m, south arm 18 m, 3.5-5 m deep so the botos can dive), and two `vale` events laid after them lower the plain to a floodplain nearly level with the water; the Saur's vale stops 300 m short of the west edge, so the river leaves through a short cut that meets Saurischia's. A vale laid before a `watercourse` breaks its routing (the channel can't climb out of the lowered floor), so these come after. Terrain is one
+`terrain` sketch with reliefs: Saurischia's two Steps come in as
+`escarpment`s across the north-west, Jokulgil's mountains come down into
+the south-west in wide, low reliefs, and the south-east rises to a ridge of
+cerrado that ends high over the sea in the corner. `--seam`: steps under
+1.1 m on both edges, both rivers met.
+
+The floodplain is 29 `lake`s (four of them salinas with a white salt
+rim and green water), `cordilheira` sand ridges (relative `earthwork`s with
+a ragged region band each), 18 `capao` mounds (dome `deposit`s with ragged
+regions), corixo channels, and the brejo, a reed marsh of small pools in
+the Tinta's crook east of town (`xt_brejo`, a child of `sau_marsh`).
+Biomes by habitat: `xt_pantanal` (default), `xt_riverbank`, `xt_salina`,
+`xt_cordilheira`, `xt_capao`, `xt_rainforest`, `xt_butterfly_wood` (the
+island between the Saur's arms and round Pepen Witz, where the big
+butterflies are), `xt_temple`, `xt_ceiba`, `xt_cerrado`, `xt_vereda`,
+`xt_town`, `xt_bluff`, plus Saurischia's `sau_thunderfield` over the NW
+plain and Jokulgil's `jk_birchwood`, `jk_erratics` and `jk_meadow` carried
+over the south edge.
+
+Three Maya centres, each a cluster of the existing `maya_*` structures
+placed with age 1250: Wakah Chan (NE, by the ceiba), Chak Ek' (E, the
+observatory) and Pepen Witz (SW, on a hill in the butterfly wood). The
+temple biome is closed forest (`ruin.overgrowth` 1.0, crumble 0.8, moss
+1.9), so trees, figs and vines grow out of the ruins. Sacbes are
+`ribbon`s of kit `sacbe_overgrown` on a 1.2 m relative `earthwork` of the
+same grassy material: from the ground a straight bank with a kerb stone
+here and there. The Pepen Witz sacbe runs on, worn lower, to the confluence,
+where two `sacbe_pier_ruin`s stand in the river (placed with `height`) and
+one on each bank, and a last faint length climbs to the town. Los Almendros is a `town` (kit `los_almendros`, houses
+`almendros_house` and `almendros_patio_house`, landmarks the church and
+the ice house; about 60 houses). A `vent` of `rising_sheet` over one patio
+house lets a sheet go up now and then. Los Nombres is a 10-house `town` at
+the edge of Chak Ek' with painted-board `sign`s naming things. The
+`steamer_wreck` (42 m) stands on the south-east ridge, with its old haul
+swath (kit `haul_scar`, three `rotted_roller`s) running down to the sea; four
+`jabiru_nest_tree`s stand in open grass. The ice road comes up from
+Jokulgil's north edge at x 1412 (`network`).
+
+Its `look.json` holds the greens toward olive (saturation 0.86, `site_lush` 0.6) and darkens and cools the shadows (ambient and the low end of the tint), so the trees sit in the land. The open ground is grass in clumps with bare patches between (`xt_floodgrass`, `xt_cerrado_grass`, and some 580 small `silt_bare` / `cerrado_bare` regions of `xt_flood_silt` and `xt_red_earth`). Rainforest and temple woods are planted after Jadewater's `karst_jungle`; the big trees are `xt_ceiba`, a kapok grown like a banyan, broad-buttressed under a wide tiered crown. Trails use `xt_trail`, the footpath with a frayed edge (kit `fray`), and the sacbe banks are laid in short uneven lengths.
+
+Anomalies: the two flower groves, yellow (`xt_yellow_grove`) in the north
+plain and pink (`xt_pink_grove`) below Chak Ek', near-monochrome (three blossom morphs each), ringed by a petal-strewn edge
+biome and stray trees further out, petals on
+the ground and always falling; the rising sheets; the size of the
+butterflies (`giant_morpho`, `king_swallowtail`, `cracker_butterfly`,
+`white_witch_moth`). New animals: `rhea`, `giant_anteater`, `piranha`,
+`boto`.
+
+Engine changes made for it: a material's `rains` key names an fx it lets
+fall all day in every season near the camera (fx/ambient.rs `rain`; the
+grove blossoms use `petal_fall`); the sprite rule `"floating giant"` draws
+a few pads 1.5-2.5 m across (`victoria_lily`); floating pads now lie 7.5
+cm over the water with a smaller swell, so they no longer dip into it and
+flicker.
+
 ### The catalogue
 
 `--catalog DIR` renders everything one world reaches into a review page:
@@ -4498,7 +4628,7 @@ with each entry's library file, ready to paste.
   `--threads`) generate and mesh columns nearest-first, below normal
   priority. A column that is no longer wanted keeps drawing until its
   replacement has loaded, so there are no holes and no overlap.
-- Meshing (`crates/lur_world/src/mesh.rs`, `crates/lur_world/src/mesh/`): greedy meshing with ambient occlusion
+- Meshing (`crates/lur_world/src/mesh/mod.rs`, `crates/lur_world/src/mesh/`): greedy meshing with ambient occlusion
   into 16-byte quads, grouped by face direction. With slopes on, each ground
   corner moves to the mean height of the ground surfaces in the 4x4 columns
   around it (within four levels), and side faces move their edges to match;

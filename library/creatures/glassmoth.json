@@ -22,19 +22,29 @@
     "fly_height": 1.2,
     "flightiness": 0.35,
     "active": "nocturnal",
-    "off_hours": 0.03
+    "off_hours": 0.03,
+    "flight": "flap",
+    "wingbeat": 6.0
   },
   "ops": [
-    {"op": "ellipsoid", "centre": [16, 16, 16.5], "radius": [0.9, 0.9, 3.0], "mat": "mothbody"},
-    {"op": "ellipsoid", "centre": [16, 16.2, 13], "radius": [1.0, 1.0, 1.0], "mat": "mothbody"},
-    {"op": "ellipsoid", "centre": [12.2, 16.6, 14.8], "radius": [3.8, 0.45, 2.2], "mat": "wing"},
-    {"op": "ellipsoid", "centre": [19.8, 16.6, 14.8], "radius": [3.8, 0.45, 2.2], "mat": "wing"},
-    {"op": "ellipsoid", "centre": [13.2, 16.4, 18.2], "radius": [2.8, 0.45, 1.9], "mat": "wing"},
-    {"op": "ellipsoid", "centre": [18.8, 16.4, 18.2], "radius": [2.8, 0.45, 1.9], "mat": "wing"},
-    {"op": "set", "at": [15, 17, 11], "mat": "mothbody"},
-    {"op": "set", "at": [14, 18, 10], "mat": "mothbody"},
-    {"op": "set", "at": [17, 17, 11], "mat": "mothbody"},
-    {"op": "set", "at": [18, 18, 10], "mat": "mothbody"}
+    {"op": "ellipsoid", "centre": [16, 16, 16.5], "radius": [0.9, 0.9, 3.0], "mat": "mothbody", "part": "body"},
+    {"op": "ellipsoid", "centre": [16, 16.2, 13], "radius": [1.0, 1.0, 1.0], "mat": "mothbody", "part": "body"},
+    {"op": "ellipsoid", "centre": [12.2, 16.6, 14.8], "radius": [3.8, 0.45, 2.2], "mat": "wing", "part": "wing_l"},
+    {"op": "ellipsoid", "centre": [19.8, 16.6, 14.8], "radius": [3.8, 0.45, 2.2], "mat": "wing", "part": "wing_r"},
+    {"op": "ellipsoid", "centre": [13.2, 16.4, 18.2], "radius": [2.8, 0.45, 1.9], "mat": "wing", "part": "wing_l"},
+    {"op": "ellipsoid", "centre": [18.8, 16.4, 18.2], "radius": [2.8, 0.45, 1.9], "mat": "wing", "part": "wing_r"},
+    {"op": "set", "at": [15, 17, 11], "mat": "mothbody", "part": "body"},
+    {"op": "set", "at": [14, 18, 10], "mat": "mothbody", "part": "body"},
+    {"op": "set", "at": [17, 17, 11], "mat": "mothbody", "part": "body"},
+    {"op": "set", "at": [18, 18, 10], "mat": "mothbody", "part": "body"}
   ],
-  "realms": ["bloom"]
+  "realms": ["bloom"],
+  "rig": {
+    "plan": "bird",
+    "bones": [
+      {"name": "body", "role": "root"},
+      {"name": "wing_l", "role": "wing", "parent": "body", "joint": [15.0, 16.5, 16], "side": "l"},
+      {"name": "wing_r", "role": "wing", "parent": "body", "joint": [17.0, 16.5, 16], "side": "r"}
+    ]
+  }
 }

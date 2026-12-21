@@ -1,0 +1,8 @@
+{
+  "name": "xtabentun_vine_leaves",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Xtabentun, the white morning glory: dark heart-shaped leaves thick with white trumpet flowers. Passable.",
+  "like": "blossom_vine_leaves",
+  "texture": {"base": [238, 236, 226], "alt": [70, 112, 58], "calm": {"base": [236, 234, 224], "alt": [78, 120, 64]}}
+}

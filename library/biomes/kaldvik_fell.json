@@ -32,7 +32,10 @@
     {"creature": "pale_hare", "count": 4.4},
     {"creature": "raven", "count": 2},
     {"creature": "elk", "count": 1.1},
-    {"creature": "wolf", "count": 1.1}
+    {"creature": "wolf", "count": 1.1},
+    {"creature": "column_bear", "count": 1.1},
+    {"creature": "aurora_eel", "count": 1.1},
+    {"creature": "polar_bear", "count": 0.4}
   ],
   "collectibles": [],
   "sound": {"wind": 1.35, "notes": "Bare upland: exposed, and the wind says so."}

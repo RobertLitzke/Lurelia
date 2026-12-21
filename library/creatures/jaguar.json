@@ -1,8 +1,8 @@
 {
   "name": "jaguar",
-  "version": 2,
+  "version": 3,
   "introduced_by": "base",
-  "notes": "Jaguar: stockier and shorter-tailed than a cougar, golden under black rosettes, keeping to the river jungle.",
+  "notes": "Jaguar: stockier and shorter-tailed than a cougar, golden under black rosettes, keeping to the river jungle. Hunts rhea too (Xtabentun's Pantanal).",
   "colors": {"coat": [214, 170, 86], "belly": [238, 230, 206], "spot": [36, 28, 24], "muzzle": [238, 230, 206]},
   "behaviour": {
     "sleeps_on_side": true,
@@ -10,7 +10,7 @@
     "flee_speed": 8.0,
     "wary": 20,
     "flightiness": 0.35,
-    "hunts": ["deer", "boar", "capybara"],
+    "hunts": ["deer", "boar", "capybara", "rhea"],
     "spawn_chance": 0.05,
     "swims": true,
     "active": "nocturnal",

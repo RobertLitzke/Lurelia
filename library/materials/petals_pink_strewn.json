@@ -1,0 +1,17 @@
+{
+  "name": "petals_pink_strewn",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Dry grass strewn with fallen pink ipe petals: the ring round the pink grove, where the petals thin out into the cerrado.",
+  "smooth": true,
+  "sprites": "grass",
+  "texture": {
+    "pattern": "speckle",
+    "base": [170, 150, 84],
+    "alt": [228, 96, 152],
+    "scale": 6,
+    "contrast": 1.0,
+    "calm": {"base": [170, 150, 84], "alt": [228, 96, 152]}
+  },
+  "grass": {"sparse": 0.5, "dense": 0.85, "short": 1.0}
+}

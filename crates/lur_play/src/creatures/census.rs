@@ -197,9 +197,9 @@ pub fn doing(world: &hecs::World, e: hecs::Entity) -> String {
             (Some(super::walk::Mood::Chase), _) => "hunting".to_string(),
             (Some(super::walk::Mood::Feed), _) => "carrying a kill".to_string(),
             (Some(super::walk::Mood::Eat), _) => "eating a kill".to_string(),
-            (_, Some(a)) => a.to_string(),
-            (Some(super::walk::Mood::Walk), None) => "walk".to_string(),
-            (Some(super::walk::Mood::Idle), None) => "stand".to_string(),
+            (_, Some(a)) => acting(a).to_string(),
+            (Some(super::walk::Mood::Walk), None) => "walking".to_string(),
+            (Some(super::walk::Mood::Idle), None) => "standing".to_string(),
             (None, None) => String::new(),
         }
     };
@@ -207,6 +207,21 @@ pub fn doing(world: &hecs::World, e: hecs::Entity) -> String {
         out.push(what);
     }
     out.join("  ").to_uppercase()
+}
+
+/// How an activity reads on the look-at label: "adult badger sleeping"
+/// rather than the bare word the rigs use for it (`Act::name`, "lie").
+fn acting(act: &str) -> &str {
+    match act {
+        "stand" => "standing",
+        "walk" => "walking",
+        "graze" => "grazing",
+        "look" => "looking about",
+        "sit" => "sitting",
+        "lie" => "sleeping",
+        "drink" => "drinking",
+        other => other,
+    }
 }
 
 /// Closest approach of a ray to the upright segment from `foot + lo` to

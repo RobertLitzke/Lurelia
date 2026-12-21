@@ -1,5 +1,4 @@
-//! Far copies of an atlas tile's trees (notes/UBERWORLD_PLAN.md, "Tiles in
-//! memory"). From `FAR_LOD` up a voxel is 4 m or more across and takes in a
+//! Far copies of an atlas tile's trees. From `FAR_LOD` up a voxel is 4 m or more across and takes in a
 //! whole twig or a whole cluster of leaves, so most of a grown tree draws
 //! nothing there. A far copy keeps only the limbs and blobs that write a voxel
 //! at one of those levels in one of the four seasons, and the parts other
@@ -186,7 +185,7 @@ impl TreeSet {
         let blob = std::mem::size_of::<super::canopy::Blob>();
         let limb = std::mem::size_of::<(Vec3, Vec3, f32)>();
         self.trees.capacity() * std::mem::size_of::<Tree>()
-            + self.trees.iter().map(|t| t.blobs.capacity() * blob + t.branches.capacity() * limb + t.blob_ids.capacity() * 4).sum::<usize>()
+            + self.trees.iter().map(|t| t.blobs.capacity() * blob + t.branches.capacity() * limb + t.blob_ids.capacity() * 4 + t.tufts.capacity() * 12).sum::<usize>()
     }
 }
 

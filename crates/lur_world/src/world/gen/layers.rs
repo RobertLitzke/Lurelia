@@ -53,7 +53,7 @@ struct Tubes;
 impl ColumnLayer for Tubes {
     fn near(&self, w: &World, a: Area) -> Vec<u32> {
         let crosses = |t: &fields::Tube| {
-            let r = t.r * 1.2 + 1.0;
+            let r = tube_reach(w, t) + 1.0;
             t.a.x.min(t.b.x) - r <= a.x1 && t.a.x.max(t.b.x) + r >= a.x0 && t.a.z.min(t.b.z) - r <= a.z1 && t.a.z.max(t.b.z) + r >= a.z0
         };
         w.tubes.iter().enumerate().filter(|(_, t)| crosses(t)).map(|(i, _)| i as u32).collect()
@@ -67,9 +67,24 @@ impl ColumnLayer for Tubes {
     }
 
     fn draw(&self, w: &World, items: &[u32], c: &mut Chunk) -> bool {
-        let tubes: Vec<fields::Tube> = items.iter().map(|&i| w.tubes[i as usize]).collect();
-        column::carve_tubes(&tubes, c.v, c.o, c.vsize, c.carve_seed);
-        false
+        // Tubes of a cave kind are carved by world/cave.rs, the rest the
+        // old way.
+        let (caved, plain): (Vec<fields::Tube>, Vec<fields::Tube>) = items.iter().map(|&i| w.tubes[i as usize]).partition(|t| t.cave != 0);
+        column::carve_tubes(&plain, c.v, c.o, c.vsize, c.carve_seed);
+        if caved.is_empty() {
+            return false;
+        }
+        let ground = |x: f32, z: f32| w.f.height(x, z);
+        crate::world::cave::carve(&caved, &w.caves, &w.cave_mouths, &ground, &mut c.v[..], [PAD, PADY, PAD], c.o, c.vsize, c.carve_seed)
+    }
+}
+
+/// How far from its centre line a tube can reach into the chunks round it:
+/// a cave tube's widest room and the formations at its edge.
+fn tube_reach(w: &World, t: &fields::Tube) -> f32 {
+    match crate::world::cave::of(&w.caves, t) {
+        Some(k) => k.reach(t.r) + crate::world::cave::GROW_REACH,
+        None => t.r * 1.2,
     }
 }
 

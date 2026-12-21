@@ -1,0 +1,10 @@
+{
+  "name": "xt_jk_meadow",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Jokulgil's meadow as it reaches Xtabentun's south-east fields, without its larches, which stood as conifer spires in tropical ground.",
+  "like": "jk_meadow",
+  "priority": 10,
+  "rules": {"region": "jk_meadow"},
+  "drop": {"plants": ["larch"]}
+}

@@ -1,8 +1,8 @@
 {
   "name": "sapling_conifer",
-  "version": 1,
+  "version": 2,
   "introduced_by": "kitehold",
-  "notes": "A young conifer near the tree that seeded it (placement v2 stand structure): a narrow cone from knee to twice head height. It wears its parent's bark and needles, so one shape stands for every conifer's young.",
+  "notes": "A young conifer near the tree that seeded it (placement v2 stand structure): a narrow cone from knee to twice head height. It wears its parent's bark and needles, so one shape stands for every conifer's young. Sprite crown (2026-12-19): at full detail a thin leaning stem with tufts of leaf cards on twigs, or whorls of needle sprays, instead of a crown of leaf voxels that came out a ball or a stack of boxes; past it the old crown stands in.",
   "form": "sapling",
   "height": [1.0, 3.4],
   "trunk_radius": [0.05, 0.08],
@@ -11,5 +11,6 @@
   "leaf": "dark_needles",
   "max_slope": 0.9,
   "crown_base": 0.1,
-  "whorls": [4, 7]
+  "whorls": [4, 7],
+  "sprite_crown": true
 }

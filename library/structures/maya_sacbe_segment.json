@@ -1,7 +1,7 @@
 {
   "name": "maya_sacbe_segment",
   "version": 1,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "A 49 m length of raised white causeway, 4 m wide, with a stepped ramp at each end, kerb blocks along both edges and a round plaster crossing platform in the middle carrying a carved marker post, 4 m above the ground at its top. The road runs along local X and the marker faces local -Z. It carves nothing.",
   "size": [196, 18, 24],
   "anchor": [98, 0, 12],

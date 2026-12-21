@@ -4,6 +4,14 @@
   "introduced_by": "arena_records",
   "notes": "The kill camera began: who killed the player, and under it the gun, their health left and the score between the two this match. NEMESIS leads the line when it applies.",
   "color": [255, 110, 90],
-  "say": {"lane": "banner", "size": 2.8, "hold_s": 3.2, "priority": 6, "expire_s": 1.0, "clears": true, "style": "arena_loss"},
+  "say": {
+    "lane": "banner",
+    "size": 2.8,
+    "hold_s": 3.2,
+    "priority": 6,
+    "expire_s": 1.0,
+    "clears": true,
+    "style": "arena_loss"
+  },
   "sound": {"chime": "deep", "gain": 0.45}
 }

@@ -1,0 +1,61 @@
+{
+  "name": "sea_cave",
+  "version": 1,
+  "introduced_by": "caves",
+  "notes": "A cave the water cut: a sea cave the swell worked open along a crack, or a notch undercut at a pool's waterline. Wide and low, the walls scoured smooth, a beach of rounded cobbles toward the walls and no dripstone to speak of. The light is the water's: cool and green-blue, brighter on the roof where the ripples throw it than on the floor.",
+  "shape": {
+    "wide": 1.2,
+    "tall": 0.95,
+    "floor": 0.55,
+    "tilt": 0.0,
+    "rough": 0.1,
+    "grain": 0.22
+  },
+  "pacing": {
+    "squeeze": 0.95,
+    "swell": 1.2,
+    "every": 40,
+    "rooms": 0.2
+  },
+  "floor": "wet_sand",
+  "formations": [
+    {
+      "form": "boulder",
+      "mat": "river_cobbles",
+      "spacing": 5,
+      "chance": 0.3,
+      "length": [
+        0.5,
+        1.4
+      ],
+      "walk": 0.6
+    }
+  ],
+  "light": {
+    "fill": [
+      120,
+      165,
+      172
+    ],
+    "level": 0.4,
+    "floor_lift": 0.85,
+    "fog": [
+      30,
+      46,
+      52
+    ],
+    "fog_density": 0.016,
+    "wet": 0.75,
+    "exposure": 1.7
+  },
+  "creatures": [
+    {
+      "creature": "bat",
+      "count": 8
+    },
+    {
+      "creature": "otter",
+      "count": 0.6
+    }
+  ]
+}

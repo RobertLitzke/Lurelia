@@ -1,0 +1,12 @@
+{
+  "name": "lm_chenier",
+  "version": 1,
+  "introduced_by": "lowmouth",
+  "notes": "Lowmouth's own chenier: as the shared one, with twice the fireflies and its Spanish moss slung heavy between the crowns.",
+  "like": "chenier",
+  "add": {
+    "creatures": [{"creature": "firefly", "count": 44}],
+    "plants": [{"plant": "spanish_moss_heavy", "density": 0.6, "placement": {"verb": "scatter", "params": {}}}]
+  },
+  "drop": {"creatures": ["firefly"], "plants": ["spanish_moss"]}
+}

@@ -1,0 +1,22 @@
+{
+  "name": "xt_ceiba",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "The ground under the great ceiba beside Wakah Chan: one kapok older than the temple, its buttresses taller than a man, moss and fern under it.",
+  "habitat": "tropical_forest",
+  "priority": 20,
+  "rules": {"region": "ceiba"},
+  "surface": "moss_grass",
+  "subsurface": "dirt",
+  "fringe": 2,
+  "soil": 0.7,
+  "map_color": [40, 70, 40],
+  "plants": [
+    {"plant": "xt_ceiba", "density": 0.01, "placement": {"verb": "lone", "params": {"spacing": 60}}},
+    {"plant": "fern", "density": 0.1, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "xtabentun_vine", "density": 0.3, "placement": {"verb": "scatter", "params": {}}}
+  ],
+  "features": [],
+  "creatures": [{"creature": "quetzal", "count": 2}],
+  "collectibles": []
+}

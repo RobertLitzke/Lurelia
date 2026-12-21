@@ -1,22 +1,22 @@
 {
   "name": "hollins",
-  "version": 2,
+  "version": 3,
   "introduced_by": "hemlow",
-  "notes": "The Hollins: old oak and beech wood with hazel and fern beneath, turning strange near the Hob Stones (gold maples, cherry trees, blossom vines, pale birch, glassbloom). The default of Hemlow.",
+  "notes": "The Hollins: old oak and beech wood with hazel and fern beneath, turning strange near the Hob Stones (gold maples, cherry trees, blossom vines, pale birch, glassbloom). The default of Hemlow. Forest Lab, promoted 2026-12-18: stocked as a closed wood (beech 0.013 in big clusters, great oaks and an old beech among them, hazel, holly and bramble under them) on a floor of beech litter in place of moss grass.",
   "habitat": "broadleaf_forest",
   "priority": 1,
   "rules": {},
-  "surface": "moss_grass",
+  "surface": "beech_litter",
   "subsurface": "dirt",
   "soil": 0.55,
   "map_color": [62, 120, 64],
   "plants": [
     {
       "plant": "beech",
-      "density": 0.0045,
-      "placement": {"verb": "clustered", "params": {"size": 45, "min": 0.3, "max": 1.0}}
+      "density": 0.013,
+      "placement": {"verb": "clustered", "params": {"size": 40, "min": 0.45, "max": 1.0}}
     },
-    {"plant": "great_oak", "density": 0.0011, "placement": {"verb": "lone", "params": {"spacing": 22}}},
+    {"plant": "great_oak", "density": 0.0015, "placement": {"verb": "lone", "params": {"spacing": 22}}},
     {
       "plant": "oak",
       "density": 0.0025,
@@ -24,8 +24,8 @@
     },
     {
       "plant": "hazel",
-      "density": 0.01,
-      "placement": {"verb": "clustered", "params": {"size": 14, "min": 0.2, "max": 1.0}}
+      "density": 0.025,
+      "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.1, "max": 1.0}}
     },
     {
       "plant": "gold_maple",
@@ -50,8 +50,8 @@
     {"plant": "hanging_vine", "density": 0.08, "placement": {"verb": "scatter", "params": {}}},
     {
       "plant": "fern",
-      "density": 0.14,
-      "placement": {"verb": "clustered", "params": {"size": 12, "min": 0.0, "max": 1.0}}
+      "density": 0.35,
+      "placement": {"verb": "clustered", "params": {"size": 14, "min": 0.2, "max": 1.0}}
     },
     {
       "plant": "giant_fir",
@@ -70,20 +70,41 @@
     {"plant": "tree_moss", "density": 0.55},
     {
       "plant": "holly",
-      "density": 0.002,
-      "placement": {"verb": "clustered", "params": {"size": 16, "min": 0.3, "max": 1.0}}
+      "density": 0.006,
+      "placement": {"verb": "clustered", "params": {"size": 12, "min": 0.2, "max": 1.0}}
     },
     {
       "plant": "bluebell",
-      "density": 0.05,
-      "placement": {"verb": "clustered", "params": {"size": 20, "min": 0.3, "max": 1.0}}
+      "density": 0.15,
+      "placement": {"verb": "clustered", "params": {"size": 20, "min": 0.35, "max": 1.0}}
     },
     {
       "plant": "foxglove",
       "density": 0.006,
       "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.5, "max": 1.0}}
     },
-    {"plant": "bracken", "density": 0.05, "placement": {"verb": "edge", "params": {"width": 18}}}
+    {
+      "plant": "bracken",
+      "density": 0.06,
+      "placement": {"verb": "clustered", "params": {"size": 16, "min": 0.3, "max": 1.0}}
+    },
+    {"plant": "rock_moss", "density": 0.15},
+    {"plant": "old_beech", "density": 0.0004, "placement": {"verb": "lone", "params": {"spacing": 45}}},
+    {
+      "plant": "bramble",
+      "density": 0.02,
+      "placement": {"verb": "clustered", "params": {"size": 8, "min": 0.3, "max": 1.0}}
+    },
+    {
+      "plant": "redwood_sorrel",
+      "density": 0.12,
+      "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.3, "max": 1.0}}
+    },
+    {
+      "plant": "primrose",
+      "density": 0.01,
+      "placement": {"verb": "clustered", "params": {"size": 8, "min": 0.4, "max": 1.0}}
+    }
   ],
   "features": [
     {"structure": "mossy_log", "density": 0.0004, "placement": {"verb": "scatter", "params": {}}},
@@ -91,6 +112,7 @@
   ],
   "creatures": [
     {"creature": "deer", "count": 8.8},
+    {"creature": "fanbird", "count": 3},
     {"creature": "mossback_deer", "count": 7.7},
     {"creature": "fae_horse", "count": 3.3},
     {"creature": "moss_bear", "count": 1.1},

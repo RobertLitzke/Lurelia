@@ -1,17 +1,17 @@
 {
   "name": "bamboo_leaves",
-  "version": 1,
+  "version": 2,
   "introduced_by": "jadewater",
-  "notes": "Narrow yellow-green bamboo leaves in feathery sprays.",
+  "notes": "Narrow yellow-green bamboo leaves in feathery sprays. v2: chartreuse, so bamboo reads apart from the jungle's dark canopy.",
   "id": 236,
   "smooth": false,
   "sprites": {"rule": "leaves", "shape": "narrow"},
   "texture": {
     "pattern": "blotch",
-    "base": [88, 124, 52],
-    "alt": [112, 142, 60],
+    "base": [112, 134, 50],
+    "alt": [132, 150, 62],
     "scale": 9,
     "contrast": 1.0,
-    "calm": {"base": [92, 124, 56], "alt": [110, 138, 62]}
+    "calm": {"base": [116, 138, 54], "alt": [136, 154, 66]}
   }
 }

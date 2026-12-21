@@ -1,5 +1,5 @@
 //! The land under the creatures: one world, or the tiles of an atlas side by
-//! side (notes/UBERWORLD_PLAN.md, "Creatures"). Creatures live in atlas
+//! side. Creatures live in atlas
 //! metres; each tile's fields are in its own, from its north-west corner.
 //! Everything a creature reads from the fields goes through `Lands::here`,
 //! which finds the tile holding the point and reads it there, so a deer on
@@ -21,18 +21,58 @@ pub struct Lands {
     /// The start tile: its world is what an atlas is named and saved by, and
     /// what the zoo, the items and the eco map still read.
     pub main: usize,
+    /// Each tile's river surface as the renderer draws it (`RiverTops`).
+    pub rivers: Vec<RiverTops>,
+}
+
+/// A tile's river surface as drawn (world/rivers.rs): per drawn cell, the
+/// heights of its four corners at high water (x, z), (x+1, z), (x+1, z+1),
+/// (x, z+1). The fields say where water stands; the renderer leaves some of
+/// it out (a margin over ground that falls away, the water past a lip) and
+/// levels each corner to its neighbours' mean, so a fish held under the
+/// fields' level could ride half out of the drawn water or hang in the air.
+#[derive(Default)]
+pub struct RiverTops {
+    cells: crate::util::FxHashMap<u32, [f32; 4]>,
+    n: i32,
+}
+
+impl RiverTops {
+    pub fn of(f: &Fields) -> Self {
+        let (quads, _, _) = crate::world::rivers::buffers(f);
+        let cell = crate::world::fields::CELL;
+        let n = f.n as i32;
+        let cells = quads.iter().filter(|q| q.at[2] == 0.0).map(|q| (((q.at[1] / cell).round() as i32 * n + (q.at[0] / cell).round() as i32) as u32, q.level)).collect();
+        Self { cells, n }
+    }
+
+    /// The drawn surface at high water over tile metres (x, z); None where no
+    /// river water is drawn.
+    pub fn at(&self, x: f32, z: f32) -> Option<f32> {
+        let cell = crate::world::fields::CELL;
+        let (gx, gz) = (x / cell, z / cell);
+        let (cx, cz) = (gx.floor() as i32, gz.floor() as i32);
+        if cx < 0 || cz < 0 || cx >= self.n || cz >= self.n {
+            return None;
+        }
+        let c = self.cells.get(&((cz * self.n + cx) as u32))?;
+        let (u, v) = (gx - cx as f32, gz - cz as f32);
+        Some((c[0] * (1.0 - u) + c[1] * u) * (1.0 - v) + (c[3] * (1.0 - u) + c[2] * u) * v)
+    }
 }
 
 impl Lands {
     /// A single world, at the origin.
     pub fn one(land: Arc<Land>) -> Self {
-        Self { tiles: vec![(land, Vec2::ZERO)], main: 0 }
+        let rivers = vec![RiverTops::of(&land.f)];
+        Self { tiles: vec![(land, Vec2::ZERO)], main: 0, rivers }
     }
 
     /// The tiles of an atlas, `main` the start tile.
     pub fn atlas(tiles: Vec<(Arc<Land>, Vec2)>, main: usize) -> Self {
         assert!(main < tiles.len(), "an atlas's start tile");
-        Self { tiles, main }
+        let rivers = tiles.iter().map(|(w, _)| RiverTops::of(&w.f)).collect();
+        Self { tiles, main, rivers }
     }
 
     /// The start tile's world.
@@ -71,7 +111,7 @@ impl Lands {
     /// The fields at (x, z): the tile holding it, read in its own metres.
     pub fn here(&self, x: f32, z: f32) -> Here<'_> {
         let (land, at) = &self.tiles[self.tile_at(x, z)];
-        Here { land, at: *at }
+        Here { land, at: *at, rivers: &self.rivers[self.tile_at(x, z)] }
     }
 
     /// Whether (x, z) is at least `margin` inside the land: every point
@@ -107,6 +147,7 @@ pub struct Here<'a> {
     pub land: &'a Arc<Land>,
     /// The tile's north-west corner, atlas metres.
     pub at: Vec2,
+    pub rivers: &'a RiverTops,
 }
 
 impl<'a> Here<'a> {
@@ -140,6 +181,13 @@ impl<'a> Here<'a> {
     }
 
     /// The biome at (x, z).
+    /// The kind of cave at `p` (atlas metres), if it is in one: what lives
+    /// there in place of the biome overhead (library/caves/).
+    pub fn cave(&self, p: Vec3) -> Option<&'a crate::library::CaveDef> {
+        let (x, z) = self.local(p.x, p.z);
+        crate::world::cave::def_at(self.land, Vec3::new(x, p.y, z))
+    }
+
     pub fn biome(&self, x: f32, z: f32) -> &'a crate::library::BiomeDef {
         let f = self.f();
         &self.land.lib.biomes[f.biome[self.idx(x, z)] as usize]
@@ -161,6 +209,19 @@ impl<'a> Here<'a> {
     pub fn river_depth(&self, x: f32, z: f32) -> f32 {
         let (x, z) = self.local(x, z);
         self.f().river_depth(x, z)
+    }
+
+    /// The river's surface as drawn now at (x, z): the drawn high-water
+    /// surface less what the tide has drawn this water down. None where no
+    /// river water is drawn, wet as the fields may say it is.
+    pub fn river_top(&self, x: f32, z: f32) -> Option<f32> {
+        let (lx, lz) = self.local(x, z);
+        let top = self.rivers.at(lx, lz)?;
+        let fall = match (self.f().wet(lx, lz), self.f().wet_now(lx, lz)) {
+            (Some(h), Some(n)) => h.level - n.level,
+            _ => 0.0,
+        };
+        Some(top - fall)
     }
 
     pub fn wet(&self, x: f32, z: f32) -> Option<crate::world::fields::Wet> {
@@ -226,5 +287,58 @@ mod tests {
         assert_eq!(rect_dist(at, 50.0, 110.0, 20.0), -10.0);
         assert_eq!(rect_dist(at, 50.0, 90.0, 20.0), 10.0);
         assert_eq!(rect_dist(at, 50.0, 153.0, 54.0), 5.0);
+    }
+}
+
+#[cfg(test)]
+mod river_check {
+    /// How the fields' river water compares with the surface the renderer
+    /// draws: `WORLD=redrock cargo test --release -p lur_play river_tops -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn river_tops() {
+        let name = lur_base::knob::WORLD.get().unwrap_or("bonebight").to_string();
+        let l = crate::worldmodels::load(&name, false).expect("world");
+        let f = &l.world.f;
+        let tops = super::RiverTops::of(f);
+        let cell = crate::world::fields::CELL;
+        let n = f.n as i32;
+        let (mut wet, mut drawn, mut over) = (0, 0, Vec::new());
+        let mut lips = Vec::new();
+        for (&i, w) in &f.inland {
+            if w.level <= f.sea + 0.02 {
+                continue;
+            }
+            let (x, z) = ((i as i32 % n) as f32 * cell + 0.5, (i as i32 / n) as f32 * cell + 0.5);
+            let deep = w.level - f.h[i as usize] > 0.05;
+            if !deep {
+                continue;
+            }
+            wet += 1;
+            match tops.at(x, z) {
+                Some(t) => {
+                    drawn += 1;
+                    over.push(w.level - t);
+                    // ground just past the water's edge, against the water
+                    for (dx, dz) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+                        let (cx, cz) = ((i as i32 % n) + dx, (i as i32 / n) + dz);
+                        if cx < 0 || cz < 0 || cx >= n || cz >= n {
+                            continue;
+                        }
+                        let j = (cz * n + cx) as usize;
+                        if tops.at(cx as f32 + 0.5, cz as f32 + 0.5).is_none() && f.h[j] > t {
+                            lips.push(f.h[j] - t);
+                        }
+                    }
+                }
+                None => {}
+            }
+        }
+        over.sort_by(|a, b| a.total_cmp(b));
+        lips.sort_by(|a, b| a.total_cmp(b));
+        let q = |v: &Vec<f32>, p: f32| v.get(((v.len() as f32 - 1.0) * p) as usize).copied().unwrap_or(0.0);
+        eprintln!("{name}: {wet} cells with water over the ground, {drawn} drawn ({} not)", wet - drawn);
+        eprintln!("field level above drawn surface: median {:.3}, 90% {:.3}, max {:.3}", q(&over, 0.5), q(&over, 0.9), q(&over, 1.0));
+        eprintln!("bank ground above the drawn surface at the edge: median {:.3}, 90% {:.3}", q(&lips, 0.5), q(&lips, 0.9));
     }
 }

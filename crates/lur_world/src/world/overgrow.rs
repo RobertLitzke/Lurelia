@@ -258,6 +258,7 @@ fn vine_tree(strands: Vec<(Vec3, f32)>, leaf: Mat, autumn: Mat, plant: u16, seed
         taper: TRUNK_TAPER,
         tube_limbs: false,
         blob_ids: Vec::new(),
+        tufts: Vec::new(),
     })
 }
 
@@ -296,6 +297,7 @@ fn crust_tree(pats: Vec<(Vec3, Vec3, f32)>, mat: Mat, bracket: bool, plant: u16,
         taper: TRUNK_TAPER,
         tube_limbs: false,
         blob_ids: Vec::new(),
+        tufts: Vec::new(),
     })
 }
 
@@ -719,8 +721,8 @@ fn one(w: &World, k: usize, bi: usize, og: f32, trees: &mut Vec<Tree>) -> [usize
                 // Moss nearly all over a face at full overgrowth; a
                 // bromeliad or a shelf now and then.
                 // Moss keeps to the faces the sun reaches least
-                // (LUR_MOSS_ASPECT), as much more there as less on the sunny side.
-                let shade = 1.0 + 2.0 * super::site::moss_aspect(w, Vec2::new(d.0 as f32, d.1 as f32));
+                // (world/moss.rs), as much more there as less on the sunny side.
+                let shade = 1.0 + 2.0 * super::moss::facing(w, Vec2::new(d.0 as f32, d.1 as f32));
                 if unit(hl) >= if bracket { 0.06 * og } else { ((1.1 * og).min(0.9) * shade).min(0.97) } {
                     continue;
                 }

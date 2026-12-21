@@ -40,6 +40,7 @@
     {"creature": "przewalski_horse", "count": 3.3},
     {"creature": "saiga", "count": 3.3},
     {"creature": "mammoth", "count": 3.3},
+    {"creature": "woolly_rhino", "count": 2.2},
     {"creature": "deer", "count": 5.5},
     {"creature": "aurochs", "count": 15.4},
     {"creature": "wolf", "count": 3.3},
@@ -54,7 +55,8 @@
     {"creature": "bat", "count": 4.4},
     {"creature": "barn_owl", "count": 1},
     {"creature": "hedgehog", "count": 2.2},
-    {"creature": "toad", "count": 2.2}
+    {"creature": "toad", "count": 2.2},
+    {"creature": "irish_elk", "count": 1.5}
   ],
   "collectibles": [{"item": "flint_blade", "density": 0.0002, "placement": {"verb": "scatter", "params": {}}}]
 }

@@ -1,0 +1,9 @@
+{
+  "name": "grove_ipe_blossom",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "The pink grove's ipe blossom: the pink ipe's own magenta, always letting petals go (`rains`), since the grove never stops flowering.",
+  "like": "ipe_blossom",
+  "texture": {"base": [226, 70, 138], "alt": [244, 120, 176], "calm": {"base": [226, 70, 138], "alt": [244, 120, 176]}},
+  "rains": "petal_fall"
+}

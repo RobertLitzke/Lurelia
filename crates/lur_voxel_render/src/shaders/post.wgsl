@@ -66,8 +66,21 @@ struct GradeU {
     c: vec4<f32>, // sun glow, crown shading, exposure, tint strength
     d: vec4<f32>, // gradient map, saturation, contrast, vignette
     e: vec4<f32>, // time-of-day tint, ramp curve, distance slabs, haze height
-    f: vec4<f32>, // site lushness, bloom, spare x2
+    f: vec4<f32>, // site lushness, bloom, how far the eye may open, the adapted log brightness
 };
+
+// The eye's adaptation (render/adapt.rs): the exposure opens up by
+// (ADAPT_KEY / the brightness the eye is used to) ^ ADAPT_POW, never under
+// 1 and never past `gd.f.z`.
+const ADAPT_KEY: f32 = 0.18;
+const ADAPT_POW: f32 = 0.6;
+
+fn eye_open() -> f32 {
+    if (gd.f.z <= 1.0) {
+        return 1.0;
+    }
+    return clamp(pow(ADAPT_KEY / exp(gd.f.w), ADAPT_POW), 1.0, gd.f.z);
+}
 @group(0) @binding(8) var<uniform> gd: GradeU;
 // The glow of what is bright, at half size (lur_render bloom.wgsl).
 @group(0) @binding(9) var bloom_tex: texture_2d<f32>;
@@ -653,7 +666,7 @@ fn graded(in: FsTri) -> vec3<f32> {
     // The grade. Every amount comes from the look's knobs (world/grade.rs),
     // so the LOOK page changes it while the game runs; both styles take the
     // same path and differ only in their numbers.
-    c = aces(c * max(gd.c.z, 0.0));
+    c = aces(c * max(gd.c.z, 0.0) * eye_open());
     // Time of day (post.s.w): warmer through golden hour, cooler and a little
     // bluer by moonlight.
     if (gd.e.x > 0.0) {

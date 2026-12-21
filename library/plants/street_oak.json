@@ -1,8 +1,8 @@
 {
   "name": "street_oak",
-  "version": 2,
+  "version": 3,
   "introduced_by": "city",
-  "notes": "A red oak planted along a street: tall and round, its trunk narrowing clearly into smooth limbs under a dark green crown. v2: tapered trunk and tube limbs.",
+  "notes": "A red oak planted along a street: tall and round, its trunk narrowing clearly into smooth limbs under a dark green crown. v2: tapered trunk and tube limbs. Forests taller (2026-12-18): no tiers, though its parent's crown now has them.",
   "height": [10, 14],
   "trunk_radius": [0.3, 0.42],
   "buttress": 0.25,
@@ -14,5 +14,6 @@
   "like": "oak",
   "trunk_taper": 0.6,
   "thin_limbs": 0.26,
-  "tube_limbs": true
+  "tube_limbs": true,
+  "tier": 0.0
 }

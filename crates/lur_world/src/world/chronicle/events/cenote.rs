@@ -163,6 +163,7 @@ impl Process for Cenote {
                     r: tr,
                     lining: 0,
                     wall: 0,
+                    cave: 0,
                 });
             }
         }

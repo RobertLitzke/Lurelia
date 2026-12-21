@@ -21,7 +21,8 @@
     {"creature": "arctic_tern", "count": 12},
     {"creature": "eider", "count": 4},
     {"creature": "gull", "count": 3},
-    {"creature": "black_oystercatcher", "count": 3}
+    {"creature": "black_oystercatcher", "count": 3},
+    {"creature": "polar_bear", "count": 0.4}
   ],
   "sound": {"wind": 1.2, "ground": "water"},
   "water": {"shallow": [150, 206, 204], "deep": [52, 140, 160]}

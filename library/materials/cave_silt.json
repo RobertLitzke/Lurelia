@@ -1,0 +1,16 @@
+{
+  "name": "cave_silt",
+  "version": 1,
+  "introduced_by": "caves",
+  "notes": "The floor of a limestone cave: brown silt and fine gravel the water left, damp and packed.",
+  "smooth": true,
+  "surface": "hardpack",
+  "texture": {
+    "pattern": "noise",
+    "base": [126, 110, 88],
+    "alt": [108, 94, 76],
+    "scale": 4,
+    "contrast": 0.6,
+    "calm": {"base": [130, 114, 92], "alt": [112, 98, 80]}
+  }
+}

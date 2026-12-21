@@ -1,7 +1,7 @@
 {
   "name": "yacare_caiman",
   "version": 2,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "Yacare caiman: 2.8 m, olive-brown to near black with dark crossbands over the flanks and tail and a yellowish-cream belly and jaw. A long, fairly narrow snout (between an alligator's and a crocodile's) with a raised knob of nostrils at the tip, lower teeth showing along the jaw line, and raised eye sockets joined by a bony ridge across the snout. Low flat wide body with rows of scutes drawn as colour on the back, short sprawling legs with splayed toes, and a deep flat-sided tail with a double row of crests that merges into one toward the tip. Basks in crowds on the banks and lies awash in the shallows with only back, eyes and snout out. Same land and water setup as the crocodile (haulout, then school with awash), 0.04 m a voxel (the 1.2 m head and body counted along its length).",
   "voxel": 0.04,
   "grid": [32, 32, 72],

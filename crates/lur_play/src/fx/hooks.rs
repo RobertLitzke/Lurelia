@@ -182,6 +182,33 @@ pub fn vehicle(fx: &mut Fx, car: &crate::vehicle::Vehicle, ev: &crate::vehicle::
     }
 }
 
+/// Dust thrown in a ring off a landing car's wheels, per wheel: how many
+/// puffs, and the strike (m/s) that throws twice as many.
+const RING_PUFFS: usize = 4;
+const RING_FULL: f32 = 6.0;
+
+/// A car coming down after a flight (`Events::landed`): a low ring of dust
+/// rolling out from each wheel on the ground, in the colour of what it is
+/// on, fuller the harder it struck. Not off water, which splashes instead.
+pub fn landing(fx: &mut Fx, car: &crate::vehicle::Vehicle, landed: Option<crate::vehicle::Landed>) {
+    let Some(l) = landed.filter(|_| fx.on) else { return };
+    let up = car.up();
+    let r = car.spec.wheel_radius;
+    let amount = (l.impact / RING_FULL).clamp(0.5, 1.5) * if l.clean { 1.0 } else { 1.25 };
+    let n = (RING_PUFFS as f32 * amount).round() as usize;
+    for (k, w) in car.wheels.iter().enumerate() {
+        let Some(c) = w.contact.filter(|c| c.depth <= 0.05) else { continue };
+        let at = crate::vehicle::draw::drawn_at(car, car.pos() + car.b.rot * w.mount - up * w.t - c.n * r) + Vec3::Y * 0.06;
+        for i in 0..n {
+            // Round the wheel, each wheel's ring turned a little from the
+            // last, so four rings do not line up into spokes.
+            let a = (i as f32 + 0.37 * k as f32) / n as f32 * std::f32::consts::TAU;
+            let out = Vec3::new(a.cos(), 0.08, a.sin());
+            fx.burst("landing_ring", at, out, c.mat, 1.0);
+        }
+    }
+}
+
 /// A kart drifting, in colour `colour` (vehicle/draw.rs): smoke off its back
 /// wheels that thickens with each level of boost the drift has charged,
 /// going from grey through a tint of the kart's colour to all of it, with
@@ -209,6 +236,47 @@ pub fn drift(fx: &mut Fx, car: &crate::vehicle::Vehicle, colour: usize, dt: f32)
         fx.trickle_in(smoke, patch + Vec3::Y * 0.1, throw, shade, rate, dt);
         if let Some((name, n)) = sparks {
             fx.trickle_in(name, patch + Vec3::Y * 0.05, back + Vec3::Y * 0.5, shade, n, dt);
+        }
+    }
+}
+
+/// A kart's boost flame off its exhaust: tongues a second off each pipe,
+/// the big flame while a big boost (`BIG_BOOST` seconds or more) is fresh,
+/// fewer as the boost runs down. While a kart drifts with a tier charged,
+/// its pipes puff in the drift's colour instead.
+const FLAME_RATE: f32 = 70.0;
+const CORE_RATE: f32 = 45.0;
+const BIG_BOOST: f32 = 1.0;
+const FRESH_S: f32 = 0.35;
+const PUFF_RATE: [f32; 3] = [8.0, 12.0, 16.0];
+
+pub fn exhaust(fx: &mut Fx, car: &crate::vehicle::Vehicle, colour: usize, dt: f32) {
+    use crate::vehicle::draw;
+    if !fx.on || car.spec.model != "kart" {
+        return;
+    }
+    let tier = car.drift_tier();
+    let drifting = car.drift.is_some() && tier > 0;
+    if car.kick_t <= 0.0 && !drifting {
+        return;
+    }
+    let back = -car.forward();
+    let up = car.up();
+    let fresh = car.surge < FRESH_S;
+    // How strong the boost is now: its size as it began, while it is fresh,
+    // then what is left of it.
+    let strength = if fresh { car.surge_k.max(car.kick_t) } else { car.kick_t };
+    let big = fresh && strength >= BIG_BOOST;
+    let k = (strength / BIG_BOOST).clamp(0.35, 1.0);
+    for p in draw::exhaust_points(draw::design_of(&car.spec.name)) {
+        let at = draw::drawn_at(car, car.pos() + car.b.rot * p);
+        if car.kick_t > 0.0 {
+            let name = if big { "boost_flame_big" } else { "boost_flame" };
+            fx.trickle(name, at, back + up * 0.08, 0, FLAME_RATE * k, dt);
+            fx.trickle("boost_flame_core", at, back, 0, CORE_RATE * k, dt);
+        } else {
+            let shade = draw::drift_colour(colour, tier);
+            fx.trickle_in("exhaust_puff", at, back + up * 0.4, shade, PUFF_RATE[(tier as usize - 1).min(2)], dt);
         }
     }
 }

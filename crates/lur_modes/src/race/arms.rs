@@ -602,6 +602,8 @@ pub struct Pose {
     /// where nobody set it, read as world up.
     pub up: Vec3,
     pub on: bool,
+    /// Its velocity, m/s: how fast a kart behind is closing (behind.rs).
+    pub vel: Vec3,
 }
 
 impl Pose {

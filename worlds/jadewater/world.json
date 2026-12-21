@@ -13,16 +13,10 @@
   "sun": {"latitude": 32},
   "seeds": 1,
   "snow_line_m": 1000,
-  "water": {"shallow": [56, 176, 158], "deep": [12, 70, 84]},
-  "rock": [["karst_limestone", 1.0]],
+  "water": {"shallow": [72, 150, 146], "deep": [22, 72, 88]},
+  "rock": [["karst_tower", 1.0]],
   "strata": [
-    ["karst_streaked", 0],
-    ["karst_limestone", 9],
-    ["karst_streaked", 30],
-    ["karst_limestone", 34],
-    ["karst_streaked", 62],
-    ["karst_limestone", 67],
-    ["karst_pale", 102]
+    ["karst_tower", 0]
   ],
   "spawn": [300, 705],
   "spawn_bearing": 0,

@@ -459,7 +459,8 @@ impl Hook for Bounty {
             }
         }
         for (by, who) in std::mem::take(&mut r.hits) {
-            if by >= r.karts() || !self.pays(by, who, r.clock) {
+            // A kart out takes no bounty, whatever hit the leader.
+            if by >= r.karts() || r.is_gone(by) || !self.pays(by, who, r.clock) {
                 continue;
             }
             if let Some(car) = super::fight::kart(&mut r.bots, w, by) {
@@ -582,10 +583,12 @@ impl LowGravity {
 
 /// The gravity factor for a kart, from the course's own (`course`) and the
 /// share in the air (`air`): the share applies only with every wheel up and
-/// off any ribbon.
+/// off any ribbon. Where the course already lightens a kart (Kitehold's
+/// glide at 0.3) the lighter of the two holds; they do not multiply, or a
+/// glide built for 0.3 would carry a kart past its landing.
 pub fn air_factor(course: f32, air: f32, grounded: usize, riding: bool) -> f32 {
     if grounded == 0 && !riding {
-        course * air
+        course.min(air)
     } else {
         course
     }
@@ -789,7 +792,9 @@ mod tests {
         assert_eq!(air_factor(1.0, 0.6, 0, false), 0.6);
         assert_eq!(air_factor(1.0, 0.6, 2, false), 1.0, "a wheel down: none");
         assert_eq!(air_factor(1.0, 0.6, 0, true), 1.0, "on a ribbon: none");
-        assert_eq!(air_factor(0.5, 0.6, 0, false), 0.3, "on the course's own");
+        assert_eq!(air_factor(0.3, 0.6, 0, false), 0.3, "in the course's own glide: the glide's");
+        assert_eq!(air_factor(1.5, 0.6, 0, false), 0.6, "under the course's heavier air: ours");
+        assert_eq!(air_factor(0.3, 0.6, 1, false), 0.3, "a wheel down in the glide: the glide's");
         let barred = LowGravity::new(GravityParams { courses: vec!["peregrine".into()], ..Default::default() }, "hemlow");
         assert!(!barred.live() && barred.air_gravity() == 1.0);
         let here = LowGravity::new(GravityParams { courses: vec!["peregrine".into()], ..Default::default() }, "peregrine");

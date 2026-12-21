@@ -1,0 +1,89 @@
+{
+  "name": "lava_tube_cave",
+  "version": 1,
+  "introduced_by": "caves",
+  "notes": "A drained lava tube: wider than it is tall, a flat crusted floor, benches along both walls where the flow stood, short lava drips from a glazed roof and blocks of fallen roof toward the walls. Dark between its skylights: the eye opens up and the rock gives back a faint ember warmth.",
+  "shape": {
+    "wide": 1.4,
+    "tall": 0.9,
+    "floor": 0.55,
+    "tilt": 0.0,
+    "rough": 0.14,
+    "grain": 0.22,
+    "bench": 0.14,
+    "bench_at": 0.32
+  },
+  "pacing": {
+    "squeeze": 0.85,
+    "swell": 1.35,
+    "every": 48,
+    "rooms": 0.3
+  },
+  "wall": "tube_glaze",
+  "floor": "tube_floor",
+  "formations": [
+    {
+      "form": "hang",
+      "mat": "tube_glaze",
+      "spacing": 1.1,
+      "chance": 0.5,
+      "length": [
+        0.25,
+        0.8
+      ],
+      "radius": [
+        0.08,
+        0.18
+      ],
+      "walk": 0.0,
+      "headroom": 2.2
+    },
+    {
+      "form": "boulder",
+      "mat": "basalt",
+      "spacing": 5,
+      "chance": 0.35,
+      "length": [
+        0.7,
+        2.4
+      ],
+      "walk": 0.5
+    }
+  ],
+  "light": {
+    "fill": [
+      170,
+      130,
+      110
+    ],
+    "level": 0.4,
+    "floor_lift": 1.5,
+    "fog": [
+      44,
+      32,
+      28
+    ],
+    "fog_density": 0.012,
+    "wet": 0.15,
+    "exposure": 1.9
+  },
+  "creatures": [
+    {
+      "creature": "bat",
+      "count": 14
+    },
+    {
+      "creature": "ember_drake",
+      "count": 1.5
+    },
+    {
+      "creature": "stoat",
+      "count": 0.8
+    },
+    {
+      "creature": "cave_bear",
+      "count": 0.4,
+      "spawn_chance": 0.0005
+    }
+  ]
+}

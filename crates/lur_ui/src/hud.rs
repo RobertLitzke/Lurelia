@@ -128,6 +128,11 @@ fn old_type(s: f32) -> Type {
     Type::new(Face::Caps, 8.2 * s, 0.03)
 }
 
+/// The frame-stats panel's monospace type, at about the old font's height.
+fn mono_type(s: f32) -> Type {
+    Type::new(Face::Mono, 8.0 * s, 0.0)
+}
+
 fn pack_rgba(c: [f32; 4]) -> u32 {
     let b = |v: f32| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u32;
     b(c[0]) | b(c[1]) << 8 | b(c[2]) << 16 | b(c[3]) << 24
@@ -386,6 +391,17 @@ impl Hud {
         let t = old_type(s);
         self.halo(t, x, y + 6.4 * s, color[3] * 0.5, text);
         self.text(x, y, s, color, text)
+    }
+
+    /// `label` in the monospace face, for columns of numbers.
+    pub fn mono_label(&mut self, x: f32, y: f32, s: f32, color: [f32; 4], text: &str) -> f32 {
+        let t = mono_type(s);
+        self.halo(t, x, y + 6.4 * s, color[3] * 0.5, text);
+        self.set(t, x, y + 6.4 * s, Ink::Flat(color), text)
+    }
+
+    pub fn mono_width(text: &str, s: f32) -> f32 {
+        Self::measure(mono_type(s), text)
     }
 }
 

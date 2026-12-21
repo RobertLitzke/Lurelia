@@ -25,6 +25,7 @@
     {"creature": "gull", "count": 3},
     {"creature": "black_oystercatcher", "count": 4},
     {"creature": "bone_crab", "count": 2.2},
+    {"creature": "bone_isopod", "count": 2.2},
     {"creature": "walrus", "count": 4.4},
     {"creature": "snowy_plover", "count": 6}
   ],

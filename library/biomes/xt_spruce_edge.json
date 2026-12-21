@@ -1,0 +1,10 @@
+{
+  "name": "xt_spruce_edge",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Jokulgil's spruce come up over the south edge in ragged tongues, so the border is no line.",
+  "like": "jk_spruce_vale",
+  "priority": 10,
+  "rules": {"region": "spruce_edge"},
+  "subsurface": "dirt"
+}

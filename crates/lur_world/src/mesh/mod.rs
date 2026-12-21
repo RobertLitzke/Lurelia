@@ -30,8 +30,8 @@
 //! points where the tree's surface crosses the edges between those eight voxel
 //! centres. Canopies become rounded faceted blobs and trunks octagons. The
 //! position depends only on the eight voxels, so the surface stays closed. A
-//! corner with ground within a voxel stays square, so a trunk flares back to a
-//! square foot that meets the sloped ground exactly.
+//! corner with ground among its eight stays square, so a trunk meets the
+//! sloped ground exactly; the bark just above it rounds like the rest.
 //!
 //! Leaf blocks. In full-detail chunks, foliage (`block_leaf`) is not meshed
 //! voxel by voxel: `leaf_blocks` groups the voxels into 0.5 m cells, takes a
@@ -41,8 +41,9 @@
 //! this draws about a quarter as many for the same crown. Each face is lit by
 //! the crown's smoothed shape rather than its facets (`quad::normal_bits`),
 //! as rounded foliage is at coarser detail too. Bark is meshed as if the
-//! leaves weren't there, so bark and leaves are two closed surfaces that
-//! cross, and no gap can open where a limb enters a crown. The voxels
+//! leaves weren't there, so no gap can open where a limb enters a crown;
+//! only bark buried a whole cell deep in leaves makes no faces, since
+//! nothing can see it (`deep_leaves`). The voxels
 //! themselves stay 0.25 m: collision, digging and the leaf sprites use them.
 //! Chunks of the next level (0.5 m voxels, 128-256 m away at the default
 //! detail radius) draw 1 m blocks the same way. Leaf sprites that would sit
@@ -292,9 +293,7 @@ struct Pool {
     surf: Vec<[u8; SURF]>,
     surf_n: Vec<u8>,
     dens: Vec<u8>,
-    ground: Vec<bool>,
     dens_tmp: Vec<u8>,
-    ground_tmp: Vec<bool>,
     keys: Vec<u16>,
     quads: Vec<Quad>,
     marked: Vec<Mat>,
@@ -453,8 +452,7 @@ fn plane_merge_on() -> bool {
 
 /// The rectangle of sloped ground tops from cell (u0, v0) that lie in one
 /// plane, and its corner offsets: (width, height, word2). Nearly every ground
-/// top carries true-height corners, so without this each is its own quad
-/// (notes/DETAIL_AND_SPEED_IDEAS.md, "Far ground quads").
+/// top carries true-height corners, so without this each is its own quad.
 ///
 /// The caller has checked the first cell's shading is even. A cell joins
 /// only with the same mask entry (material, the same shading), no
@@ -582,6 +580,8 @@ fn mesh_core(v: &[Mat; PAD3], leaves: Option<&[Mat; PAD3]>, o: &MeshOpts, out: &
     let tm = mesh_nanos(0, tm);
     let leaning = |i: isize| lean.as_ref().is_some_and(|l| l.flags[i as usize]);
     let solid = |i: isize| v[i as usize] != AIR && !leaning(i);
+    // Bark buried in a crown's leaf blocks makes no faces (`deep_leaves`).
+    let deep = leaves.filter(|_| deep_leaf_cull_on()).map(deep_leaves);
     let mut corners = if smooth { Some(Corners::new(v, colh)) } else { None };
     let tm = mesh_nanos(1, tm);
     // Mask entries: 0 = no face; otherwise material | ao << 8 | 1 << 16 (present)
@@ -620,6 +620,10 @@ fn mesh_core(v: &[Mat; PAD3], leaves: Option<&[Mat; PAD3]>, o: &MeshOpts, out: &
                     // voxel next to one, still shows.
                     let half = slabs && crate::world::matlib::slab(m);
                     if solid(q) && !(slabs && crate::world::matlib::slab(v[q as usize]) && (d == 3 || (d != 2 && !half))) {
+                        mask[mi] = 0;
+                        continue;
+                    }
+                    if deep.as_ref().is_some_and(|dm| dm[q as usize]) {
                         mask[mi] = 0;
                         continue;
                     }

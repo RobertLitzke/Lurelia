@@ -1,7 +1,7 @@
 {
   "name": "jabiru",
   "version": 2,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "wade: Jabiru: a huge white stork 1.4 m tall with a 2.6 m wingspan, a bare black head and neck with a broad scarlet collar at its base and a massive, deep, slightly upturned black bill. All white otherwise, flight feathers too; long black legs with a visible ankle and long toes. Wings are one flat broad surface per side whose chord runs unbroken through the inner/tip joint, ending in separated primary fingers. It wades the shallows and walks the flood meadows; when startled it takes off heavily and flies a short way. The world's namesake.",
   "voxel": 0.0467,
   "grid": [64, 36, 46],

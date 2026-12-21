@@ -638,7 +638,7 @@ pub fn items(page: u8, look: &Look, grade: &Grade) -> Vec<Item> {
             out.push(page(
                 "EXPERIMENTS",
                 Choice::Look(6),
-                "Renderer changes under trial, each on a switch so it can be compared with what it replaces (notes/DETAIL_AND_SPEED_IDEAS.md). Not saved: VOXEL_EXP sets them at start.",
+                "Renderer changes under trial, each on a switch so it can be compared with what it replaces. Not saved: VOXEL_EXP sets them at start.",
             ));
             out.push(page(
                 "EXPORT TO THE LOOK FILE",
@@ -1199,7 +1199,7 @@ fn export_to(path: &std::path::Path, style: Style, look: &Look, grade: &Grade) -
 /// own grading over it (`library::WorldLook`), then the VOXEL_GRADE study
 /// switches, which stay on top so they still override everything.
 pub fn of_style(d: &crate::library::LookDef, world: Option<&crate::library::WorldLook>, style: Style) -> (Look, Grade) {
-    let mut look = Look {
+    let look = Look {
         zenith: d.zenith,
         horizon: d.horizon,
         ground: d.ground,
@@ -1208,12 +1208,45 @@ pub fn of_style(d: &crate::library::LookDef, world: Option<&crate::library::Worl
         sun_gain: d.sun_gain,
         fog_density: 1.0 / d.fog_distance,
     };
-    let mut grade = d.grade.clone();
+    over(look, d.grade.clone(), world, style)
+}
+
+/// A style's own light and grade with the world's grading laid over it,
+/// then the VOXEL_GRADE study switches on top.
+pub fn over(mut look: Look, mut grade: Grade, world: Option<&crate::library::WorldLook>, style: Style) -> (Look, Grade) {
     if let Some(w) = world {
         w.apply(style.name(), &mut look, &mut grade);
     }
     grade.apply_env(lur_base::knob::VOXEL_GRADE.get().unwrap_or_default());
     (look, grade)
+}
+
+/// Whether two looks and grades are the same.
+pub fn same(a: &Look, ag: &Grade, b: &Look, bg: &Grade) -> bool {
+    a.zenith == b.zenith
+        && a.horizon == b.horizon
+        && a.ground == b.ground
+        && a.ambient == b.ambient
+        && a.sun_tint == b.sun_tint
+        && a.sun_gain == b.sun_gain
+        && a.fog_density == b.fog_density
+        && ag == bg
+}
+
+/// The style's part of what is on screen: every field the world grades for
+/// itself put back to the style file's value, as EXPORT would write it.
+pub fn style_part(style: Style, look: Look, grade: Grade, world: Option<&crate::library::WorldLook>) -> Option<(Look, Grade)> {
+    let (mut l, mut g) = (look, grade);
+    if let Some(w) = world {
+        let (base_look, base_grade) = style_from_file(style)?;
+        let mut patch = crate::library::WorldLook::default();
+        if let Some(p) = w.styles.get(style.name()) {
+            merge_names(&mut patch, p);
+        }
+        merge_names(&mut patch, w);
+        restore(&patch, &base_look, &base_grade, &mut l, &mut g);
+    }
+    Some((l, g))
 }
 
 /// Where a world keeps its own grading.
@@ -1456,6 +1489,34 @@ mod tests {
         export_world(&dir, Style::Saturated, &base.0, &base.1, true).unwrap();
         assert!(!world_look_path(&dir).exists(), "a world grading nothing keeps no file");
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// LOOK edits held across a world load (main.rs `hold_look`): the
+    /// style's own edit carries to the next world, what the old world graded
+    /// for itself does not, and the new world's grading goes on top.
+    #[test]
+    fn style_edits_carry_to_the_next_world() {
+        let root = crate::library::data_root().join("worlds");
+        let (old, _) = crate::library::load_world_look(&root.join("glassfall"));
+        let (new, _) = crate::library::load_world_look(&root.join("gannet"));
+        let (old, new) = (old.expect("glassfall grades itself"), new.expect("gannet grades itself"));
+        assert!(old.ground.is_none() && new.ground.is_none() && old.sun_gain.is_some() && new.sun_gain.is_none() && new.sun_tint.is_some());
+        let style = Style::Saturated;
+        let (mut look, grade) = from_file(style, Some(&old)).unwrap();
+        // The ground bounce, which neither world sets, edited on the page;
+        // and the sun's gain and tint, which Glassfall sets for itself.
+        look.ground = [0.5, 0.25, 0.125];
+        look.sun_gain += 0.5;
+        look.sun_tint = Vec3::new(2.0, 0.0, 0.0);
+        let (sl, sg) = style_part(style, look, grade, Some(&old)).unwrap();
+        let (base, _) = style_from_file(style).unwrap();
+        assert_eq!(sl.ground, [0.5, 0.25, 0.125]);
+        assert_eq!(sl.sun_gain, base.sun_gain, "glassfall's own sun gain stays behind");
+        let (at_gannet, _) = over(sl, sg, Some(&new), style);
+        let (gannet_file, _) = from_file(style, Some(&new)).unwrap();
+        assert_eq!(at_gannet.ground, [0.5, 0.25, 0.125], "the style edit reaches gannet");
+        assert_eq!(at_gannet.sun_gain, base.sun_gain);
+        assert_eq!(at_gannet.sun_tint, gannet_file.sun_tint, "gannet's own sun tint wins");
     }
 
     /// A knob nothing is called, and a style that is not a style, are

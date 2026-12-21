@@ -1,21 +1,22 @@
 {
   "name": "jungle_floor",
-  "version": 1,
+  "version": 3,
   "introduced_by": "jadewater",
-  "notes": "Dark jungle floor: leaf litter, roots and moss under the banyans.",
+  "notes": "Dark jungle floor: leaf litter, roots and moss under the banyans. v2: mossier olive and darker, under a dark canopy. v3: olive read as mown lawn in the open; now brown leaf mulch in patches of moss, carpeted with fallen leaves, twigs and moss.",
   "id": 251,
   "smooth": true,
   "scatter": [
-    {"sprite": "leaf_litter", "share": 0.4},
-    {"sprite": "twigs", "share": 0.05},
+    {"sprite": "jungle_litter", "share": 0.85},
+    {"sprite": "moss", "share": 0.2},
+    {"sprite": "twigs", "share": 0.08},
     {"sprite": "mushrooms", "share": 0.02}
   ],
   "texture": {
     "pattern": "blotch",
-    "base": [78, 84, 50],
-    "alt": [96, 104, 58],
-    "scale": 5,
+    "base": [78, 62, 40],
+    "alt": [70, 76, 40],
+    "scale": 3,
     "contrast": 1.0,
-    "calm": {"base": [84, 90, 56], "alt": [100, 108, 62]}
+    "calm": {"base": [84, 70, 46], "alt": [76, 82, 46]}
   }
 }

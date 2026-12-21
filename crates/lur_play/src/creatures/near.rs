@@ -62,7 +62,7 @@ impl<T> Grid<T> {
         let r = r.max(0.0) + MARGIN_M;
         let (x0, x1) = (cell(at.x - r), cell(at.x + r));
         let (z0, z1) = (cell(at.z - r), cell(at.z + r));
-        let span = (x1 as i64 - x0 as i64 + 1) * (z1 as i64 - z0 as i64 + 1);
+        let span = (x1 as i64 - x0 as i64 + 1).saturating_mul(z1 as i64 - z0 as i64 + 1);
         // A reach or a place that is not a number, or a reach wider than
         // the cells are any help with: the whole list, as before.
         if !(r.is_finite() && at.x.is_finite() && at.z.is_finite()) || span > MOST_CELLS {

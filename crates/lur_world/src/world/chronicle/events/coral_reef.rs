@@ -150,7 +150,7 @@ pub fn undercuts(fore: &Fore, sea: f32, length: f32, seed: u32, face: impl Fn(f3
             // out as a lip.
             let a3 = Vec3::new(p0.x + n0.x * r * 0.55, y, p0.y + n0.y * r * 0.55);
             let b3 = Vec3::new(p1.x + n1.x * r * 0.55, y, p1.y + n1.y * r * 0.55);
-            out.push(Tube { a: a3, b: b3, r, lining: 0, wall: 0 });
+            out.push(Tube { a: a3, b: b3, r, lining: 0, wall: 0, cave: 0 });
         }
         a += step;
     }

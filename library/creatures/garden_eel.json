@@ -33,5 +33,6 @@
     {"op": "recolour", "at": [14, 21, 14], "until": [20, 24, 19], "from": "eel", "to": "spot"},
     {"op": "recolour", "at": [14, 27, 14], "until": [20, 28, 19], "from": "eel", "to": "spot"},
     {"op": "ellipsoid", "centre": [17, 29.2, 13.4], "radius": [1.0, 0.6, 0.8], "mat": "dark"}
-  ]
+  ],
+  "rig": {"plan": "fish", "bones": [{"name": "body", "role": "root"}]}
 }

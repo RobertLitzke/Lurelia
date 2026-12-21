@@ -328,6 +328,10 @@ pub fn creatures_using(world: &World, used: std::collections::HashSet<String>) -
     let mut parts_out: Vec<Model> = Vec::new();
     // Which creatures ended up with a skeleton worth drawing.
     let mut has_bones: std::collections::HashSet<String> = Default::default();
+    // Faceted animals (anim/facets.rs), to put on their parts after the bake:
+    // the first part's model, the rig's bone names, the mesh, and its
+    // colours' slots.
+    let mut faceted_parts: Vec<(usize, Vec<String>, crate::anim::facets::Faceted, Vec<u8>, f32)> = Vec::new();
     // Creatures first, then collectibles, one model each.
     struct Src<'a> {
         name: &'a str,
@@ -394,6 +398,16 @@ pub fn creatures_using(world: &World, used: std::collections::HashSet<String>) -
             let s = models::block_slot(&mut colours, start, models::linear_colour(&c.colors[name]));
             slot.insert(name.clone(), s);
         }
+        // A faceted animal's colours share the block with its entry's own.
+        let faceted = if creature && c.rig.is_some() && !c.blocky {
+            crate::anim::facets::load(c.name).unwrap_or_else(|e| {
+                problems.push(e);
+                None
+            })
+        } else {
+            None
+        };
+        let facet_slots: Vec<u8> = faceted.as_ref().map_or(Vec::new(), |f| f.colours.iter().map(|rgb| models::block_slot(&mut colours, start, models::linear_colour(&rgb[..]))).collect());
         let named = colours.len();
         let (bone_slot, bone_dark_slot) = if c.bones {
             (
@@ -446,6 +460,9 @@ pub fn creatures_using(world: &World, used: std::collections::HashSet<String>) -
                     }
                 });
             let mut rig = base.clone();
+            if let Some(f) = &faceted {
+                crate::anim::facets::bind(f, &mut rig, c.voxel, dims.pivot(), &mut problems);
+            }
             let first = srcs.len() + parts_out.len();
             rig.offset_models(first);
             // The parts' smooth meshes are baked from the whole body at once,
@@ -461,8 +478,11 @@ pub fn creatures_using(world: &World, used: std::collections::HashSet<String>) -
             };
             // A blocky creature's parts keep their voxels (and the coarse
             // far mesh), with no smooth body baked over them.
-            if !c.blocky {
+            if !c.blocky && faceted.is_none() {
                 model.lod = Some(Box::new(models::Lods { body: Some(body), ..Default::default() }));
+            }
+            if let Some(f) = faceted {
+                faceted_parts.push((first, rig.bones.iter().map(|b| b.name.clone()).collect(), f, facet_slots, c.voxel));
             }
             parts_out.extend(sliced.parts.into_iter().map(|mut m| {
                 m.block = block;
@@ -498,6 +518,74 @@ pub fn creatures_using(world: &World, used: std::collections::HashSet<String>) -
     // use (docs/CREATURES.md "Model resolution and decimation").
     let t0 = std::time::Instant::now();
     models::bake_all(&mut models_out);
+    // A faceted animal's parts draw its triangles; a bone the file has none
+    // for draws nothing, since its voxels sit where the old joint was.
+    for (first, bones, f, slots, voxel) in &faceted_parts {
+        for (b, name) in bones.iter().enumerate() {
+            let Some(m) = models_out.get_mut(first + b) else { continue };
+            let joint = f.joints.get(name).map_or(glam::Vec3::ZERO, |j| glam::Vec3::from(*j));
+            let pivot = m.pivot;
+            let pack = |p: Option<&crate::anim::facets::Part>| p.map_or(Vec::new(), |p| crate::anim::facets::pack(p, joint, pivot, *voxel, slots));
+            let (near, far) = (pack(f.near.get(name)), pack(f.far.get(name)));
+            if near.is_empty() {
+                m.mesh.quads.clear();
+            }
+            let l = m.lod.get_or_insert_with(Default::default);
+            l.coarse = Default::default();
+            l.near = near;
+            l.far = far;
+            l.faceted = true;
+            // Its feather cards: a model of its own on the same joint and
+            // instance, drawn by the feather pipeline (render `cards`).
+            if let Some(cards) = f.feathers.as_ref().and_then(|x| x.get(name)).filter(|c| !c.is_empty() && !m.mesh.quads.is_empty()) {
+                let near = crate::anim::facets::pack_feathers(cards, f.near.get(name), joint, m.pivot, *voxel, slots);
+                let twin = Model {
+                    mesh: m.mesh.clone(),
+                    voxel: m.voxel,
+                    pivot: m.pivot,
+                    half_w: m.half_w,
+                    height: m.height,
+                    reach: m.reach,
+                    rig: None,
+                    skeleton: None,
+                    block: m.block,
+                    lod: Some(Box::new(models::Lods { near, faceted: true, cards: true, ..Default::default() })),
+                };
+                models_out.push(twin);
+                let k = models_out.len() - 1;
+                if let Some(l) = models_out[first + b].lod.as_mut() {
+                    l.feathers = Some(k - (first + b));
+                }
+            }
+            let Some(m) = models_out.get_mut(first + b) else { continue };
+            // A wing's folded twin: a model of its own on the same joint,
+            // drawn instead of the wing as it folds (anim/mod.rs).
+            let Some(fold) = f.folded.as_ref().filter(|x| x.near.contains_key(name)) else { continue };
+            let (fnear, ffar) = (pack(fold.near.get(name)), pack(fold.far.get(name)));
+            let twin = Model {
+                mesh: m.mesh.clone(),
+                voxel: m.voxel,
+                pivot: m.pivot,
+                half_w: m.half_w,
+                height: m.height,
+                reach: m.reach,
+                rig: None,
+                skeleton: None,
+                block: m.block,
+                lod: Some(Box::new(models::Lods { near: fnear, far: ffar, faceted: true, ..Default::default() })),
+            };
+            if twin.mesh.quads.is_empty() {
+                // push_parts_at skips a part with no quads; the twin's own
+                // triangles are what it draws
+                continue;
+            }
+            models_out.push(twin);
+            let k = models_out.len() - 1;
+            if let Some(l) = models_out[first + b].lod.as_mut() {
+                l.folded = Some(k - (first + b));
+            }
+        }
+    }
     if lur_base::knob::LOD_TIMES.is_set() {
         eprintln!("creature levels of detail baked in {:.0} ms", t0.elapsed().as_secs_f64() * 1000.0);
         // Creatures in use that would draw as voxels even in smooth mode.

@@ -1,6 +1,6 @@
 {
   "name": "bamboo_gorge",
-  "version": 3,
+  "version": 4,
   "introduced_by": "jadewater",
   "notes": "The narrow misty gorges of the Old Wall: golden bamboo you push through, a few giant clumps, ferns, pandas.",
   "habitat": "tropical_forest",
@@ -22,9 +22,10 @@
     {
       "plant": "cliff_banyan",
       "density": 0.002,
-      "placement": {"verb": "gradient", "params": {"min": 1.2, "max": 4.0}, "field": "slope"}
+      "placement": {"verb": "gradient", "params": {"min": 1.2, "max": 4.0}, "field": "slope"},
+      "morph": {"emerald": 3, "teal": 1, "moss": 2}
     },
-    {"plant": "rock_moss", "density": 0.1},
+    {"plant": "rock_moss", "density": 0.25},
     {
       "plant": "karst_pine",
       "density": 0.01,
@@ -33,6 +34,7 @@
   ],
   "creatures": [
     {"creature": "panda", "count": 6.6},
+    {"creature": "qilin", "count": 1.1},
     {"creature": "kite_ray", "count": 6.6},
     {"creature": "dragonfly", "count": 6.6},
     {"creature": "kingfisher", "count": 2},

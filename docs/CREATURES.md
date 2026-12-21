@@ -57,7 +57,7 @@ runs each verb and with what settings. The movers are in `crates/lur_play/src/cr
 | `cling` | `woodpecker.rs`: cling upright to a trunk (any placed plant 4 m+ with a trunk), drum in bursts, hitch up and round it, bound to another trunk 8 to 35 m away; farther when startled | woodpecker, pileated, northern flicker, acorn woodpecker |
 | `buzz` | `insects.rs`: hover 1 to 4 s at a flower (plants that afford `nectar`) within 14 m of home, then the next; no rig, no animation | bee, bumblebee, glow bee |
 | `dart` | `insects.rs`: hover 0.5 to 3 s 0.4 to 1.6 m over water or the bank, then a quick straight dart | dragonfly, meadowhawk, glass dragonfly |
-| `undulate` | `circle.rs` with a 7 to 16 m circle, slow; a rig with plan `ray` ripples its wings (`motors::undulate`) | sky ray, kite ray |
+| `undulate` | `circle.rs` with a 7 to 16 m circle, slow; a rig with plan `ray` ripples its wings (`motors::undulate`), and a chain of `tail` bones carries a wave down it, rising and weaving, each bone a fifth of a cycle behind the last | sky ray, kite ray, aurora eel (a ray rig with no wings and six tail bones) |
 | `flock` | `flock.rs` boids: wander, land, perch, flush | starling |
 | `soar` | `flock.rs`, a flock of one in wide slow circles. Now and then it comes down on the top of the tallest of a few trees 14 m or more that afford `perch` within 160 m (a Sitka spruce, a drowned snag) and sits 45 s to two minutes. With `hunts`, when hungry it stoops at twice its top speed on the nearest thing it eats below it in the open (in the air, on the ground or the sea, or a fish within 1.3 m of the surface), leading it; at the strike it takes a fish half the time, a bird sitting on the water, the ground or a perch 25%, a flying one 30%. A kill hangs in its talons (`carry::Talons`) for a minute, taken to a tree top if there is one, and is then dropped; it does not hunt again for three minutes. `VG_CATCH_M` prints each stoop, perch and kill | eagle (hunts gulls, herring, mallards, puffins, trout and rabbits), condor |
 | `glide` | `flock.rs`, a few big seabirds circling wide (60 m) on held wings like vultures, wandering far; seldom (one time in ten) they come down together on the highest dry ground of ten looks round them (a ridge, a rock, a bone, never a tree crown) and sit there half a minute to a minute and a half | albatross |
@@ -78,15 +78,35 @@ runs each verb and with what settings. The movers are in `crates/lur_play/src/cr
 | `lounge` | `canopy.rs` with `solo` and `drops`: basks alone in a crown and rests as long as a monkey; startled in a crown over water it walks out along a limb, drops in, stays under and swims ashore (below, "Monkeys in the trees") | iguana |
 
 Every walker (`graze`, `hop`, `skulk`, `wade` and the shelled and seal verbs) steers the same
-way. Each step it tests the way ahead (`walkable` in `walk.rs`, 1.2 to 3.5 m depending on
-speed) for trunks, walls, cliffs, low branches at head height, shrub crowns, drops over 1.6 m
-and water. If the way is blocked it takes the nearest clear heading, trying first the side it
-last went round, so it follows a wall instead of dithering at it. The test is wider than the
-collision box (35% of the height each side) because a deer's head and rump reach past its
-square box. If no heading is clear it stops and turns round. It jumps only onto a ledge with a
-metre of room above it. Walkers spawn only on open ground near the terrain height, never on a
-crown or a roof. Headless `--stats` reports `creature_pathing`: steps spent moving, pushing
-against something (`blocked`), jumping, standing on foliage, and turning aside.
+way (`walk.rs`).
+
+- Each step it tests the way ahead (`way`, 1.2 to 3.5 m depending on speed) for trunks, walls,
+  cliffs, low branches at head height, drops over 1.6 m and water. The test is wider than the
+  collision box (35% of the height each side) because a deer's head and rump reach past its
+  square box. Shrub crowns and leaves are brush, not walls: a walker pushes through them
+  (`physics::hits_firm`) slowed by how much of its body is in them, and the test only costs a
+  heading through brush a little.
+- Blocked, it scores 16 headings by how close they are to the one it wants, the side it last
+  went round and the way it already faces, and holds the detour it picks for 0.6 to 1 s or
+  until the way it wants is clear again, so it follows a wall instead of dithering at it. A
+  gap its body fits through straight ahead counts, if it is narrower than the wide test.
+- It steps up a ledge up to a quarter of its height (0.5 to 0.9 m, `step_of`) without a jump,
+  and the step is drawn eased over 0.07 s instead of in one frame. Walkers no longer jump.
+- Facing eases toward the way it is going, and a walker slows while it turns: heavy ones crawl
+  until lined up, small ones keep at least a quarter of their speed. A turn of more than 12
+  rad/s in a step is a snap; a turn of 1.5 pi within 2 s and 1 m is a spin.
+- If it means to move and doesn't, or spins, it turns 90 to 135 degrees aside and holds that
+  for 1.5 s, and may scramble up a ledge as tall as 1.05 m for 3 s (out of a hole). A second
+  trip in a row and it gives up: a walk ends in a rest, anything else turns round.
+
+Walkers spawn only on open ground near the terrain height, never on a crown or a roof.
+Headless `--stats` reports `creature_pathing`: steps spent moving, pushing against something
+(`blocked`), scrambling up a ledge (`jumps`), standing on foliage, in brush (`in_brush`),
+turning aside, and `spins`, `snaps` and `gave_up`. The test course in
+`crates/lur_play/src/creatures/course.rs` walks coyote-, deer-, horse-, elk- and bison-sized
+bodies over ledges, shrubs, trunks, a gap in a wall and a pocket; its tests require no spins,
+snaps or standing on foliage, and that each reaches its goal. `cargo test -p lur_play
+course_report -- --ignored --nocapture` prints the counts per animal-minute.
 
 Waders (`wade`) spawn only within 6 m of a river or the shore, may step into water about knee
 deep, head back to the water when they stray more than 3 m from it, and set off for it if they
@@ -125,7 +145,7 @@ accordingly (`crates/lur_world/src/creatures/diel.rs`). `behaviour.active` is on
 | `active` | Out when | Who |
 |---|---|---|
 | `diurnal` | daylight | the default, and most of the library: starlings, crows, squirrels, bees, cranes, zebra |
-| `nocturnal` | after dark | owls, nightjars, bats, badgers, raccoons, skunks, hedgehogs, kangaroo rats, spotted hyenas, frogs and toads, crocodiles, hippo, jaguar, lion, the water snake, and the lights: fireflies, the marsh light in both its coats (the wisp and the corpse candle) |
+| `nocturnal` | after dark | owls, nightjars, bats, badgers, raccoons, skunks, hedgehogs, kangaroo rats, spotted hyenas, frogs and toads, crocodiles, hippo, jaguar, lion, the water snake, the column bear and the aurora eel (in the sky and the sea), and the lights: fireflies, the marsh light in both its coats (the wisp and the corpse candle) |
 | `crepuscular` | dawn and dusk, half out by day | deer and their children, rabbits and hares, fox, coyote, wolf, cougar and the big cats, bear, boar, otter, elephant, rattlesnake, desert tortoise, the dusk wren |
 | `any` | no hours of its own | fish, rays and the whale, seals, the sea turtle, the panda |
 
@@ -725,7 +745,7 @@ a run, `--load-herds` reads it at the start (with `--save` naming a test folder)
 Kitehold: 329 herds written after 30 s, all 329 read back at the same spots, and the 30 that had
 been drawn came back with the same ages and sexes; a file with another key was seeded over.
 
-In an atlas (notes/UBERWORLD_PLAN.md) each tile keeps its own roster, seeded from its own biomes
+In an atlas each tile keeps its own roster, seeded from its own biomes
 and survey and saved to `<tile>/herds.json` under the atlas's save folder, with places in the
 tile's own metres. The tile under the player runs everything above; a tile within 600 m keeps
 its herds' trips and draws them but has no kills, births or walk-ins out of sight; further tiles'
@@ -1108,7 +1128,7 @@ two similar species either side of a line look mismatched, blend between the two
    are mapped about the pivot, and `grid` is resized to hold them. A descendant with both
    its own `voxel` and its own `ops` keeps its frame (it is given the grid and rig it was
    using); one with only its own `voxel` has that shrunk with the root's. The originals go
-   to `notes/replaced_creatures/`. `--dry` prints what it would do. Nothing is added at
+   to `notes/replaced_creatures/`, which git ignores. `--dry` prints what it would do. Nothing is added at
    this step, so boxes stay boxes.
 2. Model for decimation (below), at the new resolution.
 3. Preview the bake: `python -I tools/creature_lod/preview.py NAME` writes
@@ -1197,6 +1217,114 @@ flamingo, stegosaurus, deer, rabbit, boar and pond turtle at the same triangle c
   was only tried together with the rejected normals and edge flips; on its own it is the one idea
   here worth another look.
 
+## Faceted animals
+
+Creatures are moving from voxels to faceted, flat-shaded triangle meshes traced from painted
+reference sheets, one species at a time. Until every species has one, both kinds share the
+world. The elk were the first (2026-12-13): bull, cow and calf each have a file. The walrus
+followed the same day, its two hind flippers on the rig's `tail` bone. So did the Przewalski's horse,
+whose entry carries its own copy of the horse rig to set `feed_head` to 0: its neck pivots
+low in the chest, and the graze motor's extra head drop folded the muzzle back under the neck. The woolly
+mammoth came next, its trunk on the rig's `trunk` bone. Its rig has no neck bone and sets `feed_head`
+to 0.3: the graze motor drops a neck 1.3 rad, which on a neck that short tucked the head under
+the chest, so the head dips alone and the trunk reaches the ground. The pronghorn buck has its
+neck joint low at the withers, `feed_head` 0 and `feed_crouch` 0.06: with the neck pivot high,
+its short neck left the nose 0.25 m off the grass and the extra head drop curled it back.
+The pronghorn doe has a file of her own, and the fawn's file is her mesh, which the game
+draws at the juvenile scale.
+The coyote, wolf and rime wolf share the coyote's rig, which gained a neck bone, `feed_head`
+-0.25 and `feed_crouch` 0.08 so they feed at a kill with the neck low and the legs bent. The
+wolf and rime wolf are `like` coyote but have files of their own; the rime wolf's is the wolf's
+mesh in its own colours. The bison bull's head hangs below its neck joint, so the graze turn
+swung the muzzle back under the chest. Its neck joint sits low in the chest, and its file sets
+`feed_head` -0.48 and `feed_crouch` 0.05: the head lifts back on the neck and ends with the
+forehead to the front and the muzzle on the grass. Those numbers go in the mesh file, not
+the rig, because the bison cow and calf, the cow, aurochs, water buffalo and wildebeest are
+`like` bison and share its rig with their voxel bodies. The bison calf (`bison_juvenile`) has
+a file of its own with its own graze numbers. Its neck joint sits 0.4 m behind and below the head
+joint, so the grazing neck slopes down from the withers and the head hangs just before the chest
+(lower and further back, the neck stayed level and its end showed above the head; further
+forward, it bunched). The game draws only the parts whose bone is in the library rig, so both
+bisons' ears ride on the head bone: the bison rig has no ear bones.
+
+The jackrabbit has a file of its own, though it is `like` rabbit and shares the rabbit's rig: one bone a leg and no neck bone. A hare stands tall, so the head alone can't reach the grass, and a crouch drops the root without bending one-bone legs, which sinks the feet. Its file moves the head joint down into the chest and sets `feed_head` 1.3 and `feed_crouch` 0, so the neck swings down with the head.
+
+The raccoon has a file of its own on its rig (one bone a leg, no neck bone). As on the jackrabbit, its mesh's head joint sits low at the chest front and its file sets `feed_head` 1.25 and `feed_crouch` 0: turned about a joint in the skull, the head left the nose 14 cm off the ground, and with the joint further back the front of the body stood up as a stub over the lowered head.
+
+The triceratops is the first faceted dinosaur. Its frill is its own part on the rig's rigid `frill` bone, its tail splits over `tail_1` and `tail_2`, and its file sets `feed_head` -0.2 and `feed_crouch` 0.05. The faceted adult is olive green with a red band on the frill, by choice (the sheet paints it tan); the voxel juvenile stays olive.
+
+The red squirrel has a file of its own, though it is `like` squirrel and takes the grey squirrel's hopper rig (one bone a leg, ear bones, a tail bone, no neck bone); the grey squirrel stays voxel. The Douglas squirrel's file is the red squirrel's mesh with short round ears, in its own colours (an olive back, a dark flank stripe, an orange-buff belly), a little smaller as the voxel entries are. Its mesh's head joint sits where the neck meets the head and its file sets `feed_head` 1.0, so the nose reaches the ground ahead of the fore paws. The striped skunk has a mesh file too (`library/meshes/skunk.json`); the creature stays `like` badger, whose rig is the raccoon's (body, head, ear, one-bone leg and tail bones, no neck bone). Its head joint sits low at the chest front and its file sets `feed_head` 1.25, as the raccoon's does, so the neck swings down with the head. The river otter has a mesh file too (`library/meshes/otter.json`), and its rig was changed to match: no neck bone, the head on the body at the old neck joint, `feed_head` 1.35 with the head joint low at the neck's root. The sea otter (`like` otter) takes the same rig and stays voxel. Its mesh file also sets `back_pose`, its own pose afloat on its back (head raised along the chest, fore paws up over the chest, hind feet up, tail flat): `Rig::back_pose` replaces `swim::back_pose`'s angles by role, both for the swimmers' back float and as float play's overlay rolls it over.
+
+The red fox's rig gained a neck bone (the voxel neck segment is now part `neck`) and the
+coyote's `feed_head` -0.25 and `feed_crouch` 0.08, which the arctic and rime foxes inherit
+with their voxel bodies. The fox's own mesh file sets `feed_crouch` 0.03: at 0.08 the bent
+fore legs pushed the elbows out of the coat as shards.
+
+The grey heron is the second bird, and the first with folded twins: its file's `folded` key
+holds, per bone, a second mesh drawn as the bird folds its wings (`Pose::fold`, set by
+flight.rs; anim/mod.rs `push_parts_at`). A real folded wing is far smaller and thinner than
+the spread one, its feathers stacked, which no turn of a rigid wing gives. So as the fold
+closes each spread wing (and its tip) shrinks into the shoulder while its twin, a thin shell
+lying on the flank from the bend of the wing to the primaries over the tail, grows out of
+it, turning with the body. A twin on any other bone takes over at once at fold 0.6: the
+heron's body is sleek in flight and round standing, as birds are. Its file also sets
+`fly_neck` 0.35 for this body alone, so the S of the neck stays drawn back in flight.
+A walking bird folds too: `motors::fold_wings` sets `Pose::fold` to 1, so the heron on the
+ground wears its twins. `Lods::folded` holds the twin as an offset from its own model's
+index, because the creature models are moved as a block after loading and only the rig's
+indices are shifted with them (an absolute index drew some other model). The faerie heron
+is the heron's mesh recoloured (`animals/faerie_heron.py`, lavender-white with a glowing
+violet crest and tail), twins and all.
+
+The eagle was rebuilt the same way (2026-12-13): full-depth wings at half their old
+thickness, a round perched body (`ROUND`, 1.15 of the flight body's width, 1.22 of its back
+and 1.35 of its breast depth, the neck's rows kept) and a folded wing shell on each flank
+that runs past the rump to the primaries over the tail. Its `wing_fold` now only steers the
+spread wing while it shrinks into the shoulder. The paragraph below describes the eagle
+before this.
+
+The bald eagle is the first bird. Its rig is the hawk's (two-bone wings, one-bone legs) plus a neck bone, and it is
+drawn in the perched attitude with its wings spread level in a plane tilted head-up by the
+rig's `fly_tip`, so they come level when the body tips forward in flight. Perched, flight.rs's
+own fold swings each wing back as a flat plate; the eagle's inner wing is 30 cm deep and
+showed as a big square on the flank, so its file carries `wing_fold`, which folds both
+pieces inside the body. Its flanks and back are painted as the folded wing and only the
+slotted primaries show, over the tail. The wing is 20% shallower than the sheet's so more of
+it fits inside (a design call). The eagle has its own rig, the hawk's with a neck bone and `fly_neck` 0.45: the
+neck, drawn upright as the bird perches, leans out ahead in flight and the head turns back
+level. On the hawk rig the head sat on top of the chest in flight and the eagle looked much too
+fat. Every rig bone needs voxels, so the eagle's `extra_ops` gives the neck a small
+ellipsoid. The condor and the vultures (`like` condor) inherit that op, so the condor's rig
+is the eagle's without `fly_neck`: the neck bone never bends and they fly as before.
+
+A creature with a file `library/meshes/NAME.json` draws that file's triangles instead of the
+mesh baked from its voxels (`crates/lur_play/src/anim/facets.rs`). Only the entry of that
+exact name takes it: `ice_elk` and its forms stay voxel until they get files of their own.
+The creature keeps the rest of its entry: its rig's bones and roles, so its motors,
+activities and displays are unchanged, its collision box and reach, and the voxels its
+skeleton is drawn from. The file moves the rig's joints to the faceted body's, sets each
+bone's hull from its corners, and gives each bone's part a near and a far mesh. Each corner
+carries a seam weight, 1 where it turns with the parent bone, so the skin stretches at a bent
+joint as a baked creature's does ([ANIMATION.md](ANIMATION.md) "Smooth parts"). The faces
+shade flat, each with one value of the colour noise, and are drawn in voxel mode too, since
+the voxel parts no longer sit on the moved joints. A faceted creature skips the body bake.
+
+The file is written by `tools/faceted/export.py` (`_generated_by`), never by hand. The
+model, its skeleton and the steps are in `tools/faceted/` and the `faceted-animal` skill:
+trace the sheet, fit the model, give it the game rig's bone names with joints on the rest
+pose, export, then check with `tools/faceted/posed.py` (the engine's own posing sums in
+Python: walk, graze, alert) and `--anim-sheet NAME:moves` in the game. Its colours go in the
+creature's palette block with the entry's own, so export.py cuts them to 160. A colour may
+carry a fourth value for glow, as in `colors` (the rime wolf's coat); export.py writes it when
+the animal's module defines `glow`. Builds before this read such a file as an error and draw
+the voxels. A file may also carry `feed_head` and `feed_crouch`, which replace the rig's for
+that creature alone (the module's `FEED`); older builds ignore them. A bird's file may carry `wing_fold`:
+(pitch, yaw, up) of the inner wing and of the tip on it, for the right wing, used in place of
+flight.rs's fold when it perches (the module's `WING_FOLD`); older builds fold as before.
+`fly_neck` and `fly_tip` replace the rig's the same way: the faceted gull and arctic tern are
+traced level from a flying sheet, so their files set `fly_tip` 0 where the voxel gull, drawn
+tipped up, leans 0.3 forward in flight (the brown pelican, `like` gull, still does).
+
 ## Monkeys in the trees
 
 `canopy` (`creatures/canopy.rs`) keeps a troop in the crowns of the world's placed trees: any
@@ -1261,7 +1389,7 @@ walking slower than 0.9 m/s rests longer in proportion, up to six times (`rests`
 widest gap it leaps comes from its flee speed (`leap_of`): under 1 m/s only 0.3 m, under 3 m/s
 (a lizard) 1 m, 7 m/s or more (a spider monkey) 4 m, otherwise 2.5 m, a metre more when
 startled except for the two slow kinds. The spider monkey, sloth, kinkajou and iguana are
-Jabiru animals; until that world has its biomes they are only in the zoo.
+Xtabentun animals.
 
 The body is the walker's (`anim/life.rs`): the sit, lie, graze and look poses at rest and the
 walk and gallop moving. On a trunk the whole body tips nose-up by `CLIMB_TILT` (1.25 rad)

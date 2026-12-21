@@ -336,4 +336,112 @@ mod tests {
         assert_eq!(b.len(), 52);
         let _ = std::fs::remove_dir_all(dir);
     }
+
+    /// `kind` through the engine at the ear, at full volume, for `secs`:
+    /// posted once, or every sixtieth of a second for `held` seconds with
+    /// the pitch `pitch(t)` gives, as the game posts a held sound. And
+    /// half a second after, for the tail or the release.
+    fn render(kind: crate::noises::Kind, gain: f32, held: Option<f32>, pitch: impl Fn(f32) -> f32, key: u32) -> Vec<f32> {
+        let levels = Levels { on: true, volume: 100, ..Levels::default() };
+        let mut engine = Engine::new(RATE as f32);
+        engine.set(Cue { levels, duck: 1.0, ..Cue::default() });
+        let secs = held.unwrap_or(1.2) + 0.5;
+        let per = (RATE / 60) as usize * 2;
+        let mut out = vec![0.0f32; (secs * 60.0).ceil() as usize * per];
+        for (i, chunk) in out.chunks_mut(per).enumerate() {
+            let t = i as f32 / 60.0;
+            let post = match held {
+                Some(h) => t < h,
+                None => i == 0,
+            };
+            if post {
+                let n = crate::noises::Noise { kind, at: None, gain, key, pitch: pitch(t) };
+                if let Some(s) = crate::sound::fx::place(&n, glam::Vec3::ZERO, [0.0, -1.0], 1.0) {
+                    engine.start(s);
+                }
+            }
+            engine.fill(chunk, 2);
+        }
+        out
+    }
+
+    /// The race's new sounds (the drift's squeal, the slipstream's wind and
+    /// a boost's kick from each source) sound, none of them clips at full
+    /// volume, and the held ones stop when their posts do. With
+    /// `LURELIA_FX_WAVS` set each is written there as a WAV to listen to.
+    #[test]
+    fn the_race_sounds_bake_clean() {
+        use crate::noises::{Kick, Kind};
+        let dir = lur_base::knob::LURELIA_FX_WAVS.get().map(std::path::PathBuf::from);
+        let mut baked: Vec<(String, Vec<f32>)> = Vec::new();
+        for k in Kick::ALL {
+            baked.push((format!("kick_{k:?}").to_lowercase(), render(Kind::Kick(k), 1.0, None, |_| 1.0, 0)));
+        }
+        for (tier, p) in [0.9f32, 1.0, 1.122, 1.26].into_iter().enumerate() {
+            baked.push((format!("squeal_tier{tier}"), render(Kind::Squeal, 0.7, Some(1.0), |_| p, 3000)));
+        }
+        // The wind as a slipstream charges over a second: the open rush
+        // fading as the whistle comes up, both rising.
+        let open = render(Kind::Wind(false), 0.4, Some(1.5), |t| 1.0 + 0.35 * (t / 1.0).min(1.0), 3100);
+        let tight = render(Kind::Wind(true), 0.4, Some(1.5), |t| 1.0 + 0.35 * (t / 1.0).min(1.0), 3101);
+        baked.push(("wind_open".into(), open));
+        baked.push(("wind_tight".into(), tight));
+        for (name, s) in &baked {
+            let (rms, peak) = measure(s);
+            assert!(peak < -0.5, "{name} clips: peak {peak:.1} dBFS");
+            assert!(rms > -45.0 && peak > -30.0, "{name} is all but silent: rms {rms:.1}, peak {peak:.1} dBFS");
+            if name.starts_with("squeal") || name.starts_with("wind") {
+                // Let go over a tenth of a second: the last quarter second
+                // is silence.
+                let tail = &s[s.len() - (RATE as usize / 4) * 2..];
+                let (_, after) = measure(tail);
+                assert!(after < -80.0, "{name} goes on after its posts stop: {after:.1} dBFS");
+            }
+            if let Some(d) = &dir {
+                write_wav(&d.join(format!("{name}.wav")), RATE, s).unwrap();
+                println!("{name:14} rms {rms:6.1} peak {peak:6.1} dBFS");
+            }
+        }
+        // One family, recognisably different: no two kicks alike.
+        let kicks: Vec<&Vec<f32>> = baked.iter().filter(|b| b.0.starts_with("kick")).map(|b| &b.1).collect();
+        for i in 0..kicks.len() {
+            for j in i + 1..kicks.len() {
+                let diff: f32 = kicks[i].iter().zip(kicks[j]).map(|(a, b)| (a - b).abs()).sum();
+                assert!(diff > 1.0, "two kicks sound the same");
+            }
+        }
+    }
+
+    /// The landing's thump at three strikes, the spawn's rise and arrival,
+    /// and a casing's clink sound, none clips at full volume, and a bigger
+    /// thump is louder and lower than a small one. With `LURELIA_FX_WAVS`
+    /// set each is written there as a WAV.
+    #[test]
+    fn the_landing_spawn_and_casing_sounds_bake_clean() {
+        use crate::noises::Kind;
+        let dir = lur_base::knob::LURELIA_FX_WAVS.get().map(std::path::PathBuf::from);
+        let baked: Vec<(String, Vec<f32>)> = vec![
+            ("touchdown_soft".into(), render(Kind::Touchdown(2.0), 0.4, None, |_| 1.0, 0)),
+            ("touchdown_clean".into(), render(Kind::Touchdown(4.0), 0.6, None, |_| 1.0, 0)),
+            ("touchdown_hard".into(), render(Kind::Touchdown(9.0), 1.0, None, |_| 1.0, 0)),
+            ("spawn_rise".into(), render(Kind::SpawnRise, 0.8, None, |_| 1.0, 0)),
+            ("spawn_arrive".into(), render(Kind::SpawnArrive, 0.9, None, |_| 1.0, 0)),
+            ("clink_soft".into(), render(Kind::Clink(1.5), 0.25, None, |_| 1.0, 0)),
+            ("clink_hard".into(), render(Kind::Clink(5.0), 0.35, None, |_| 1.0, 0)),
+            ("thunk_soft".into(), render(Kind::Thunk(4.0), 0.35, None, |_| 1.0, 0)),
+            ("thunk_hard".into(), render(Kind::Thunk(12.0), 0.8, None, |_| 1.0, 0)),
+        ];
+        for (name, s) in &baked {
+            let (rms, peak) = measure(s);
+            assert!(peak < -0.5, "{name} clips: peak {peak:.1} dBFS");
+            assert!(rms > -60.0 && peak > -36.0, "{name} is all but silent: rms {rms:.1}, peak {peak:.1} dBFS");
+            if let Some(d) = &dir {
+                write_wav(&d.join(format!("{name}.wav")), RATE, s).unwrap();
+                println!("{name:16} rms {rms:6.1} peak {peak:6.1} dBFS");
+            }
+        }
+        let (soft, _) = measure(&baked[0].1);
+        let (hard, _) = measure(&baked[2].1);
+        assert!(hard > soft + 3.0, "a hard landing is no louder than a soft one: {hard:.1} against {soft:.1}");
+    }
 }

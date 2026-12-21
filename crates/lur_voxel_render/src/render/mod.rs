@@ -2,6 +2,7 @@
 //! expands; each frame the CPU culls chunks and face directions, writes indirect
 //! draw arguments, and the whole terrain goes out in one multi-draw call per pass.
 
+pub mod adapt;
 pub mod daylight;
 pub mod exp;
 pub mod foliage;
@@ -33,7 +34,7 @@ pub use lur_render::cull::{frustum_planes, sphere_in_frustum};
 pub use lur_render::gpu::{read_texture, Gpu};
 use lur_render::gpu::{bgl_entry, pipeline, shader, storage_ro, tex_ty, uniform, PipeDesc, DEPTH, HDR};
 use lur_render::pass::full_screen;
-use lur_render::prof::{GpuCounts, GpuProf};
+use lur_render::prof::{FrameTimer, GpuCounts, GpuProf};
 use lur_render::{draw_main, draw_shadows, Feature, Frame, HudPass, SceneTargets, ShadowJob, ShadowMaps, ShadowView, Step};
 use std::time::Instant;
 use wgpu::util::DeviceExt;
@@ -129,6 +130,10 @@ fn qdraw(n: u32, start: u32) -> Draw {
     [n.min(QUAD_INDEX) * 6, 1, 0, start * 4, 0]
 }
 
+/// The painted moss's rule before a world sets one (`set_moss`): no shade by
+/// facing and the materials' shares as written.
+const NO_MOSS_RULE: [f32; 4] = [0.0, -1.0, 0.0, 1.0];
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct Globals {
@@ -198,11 +203,27 @@ pub struct Globals {
     /// x = where full detail ends, y = where the 50 cm ring ends (m);
     /// z = the cross-fades' clock now, w = how long one takes (s).
     levels: [f32; 4],
+    /// The painted moss's rule (`set_moss`, world/moss.rs `uniform`): xy
+    /// the shadiest facing (x, z), z the shade-by-facing strength, w what
+    /// a material's painted share is multiplied by.
+    moss: [f32; 4],
+    /// The cave the camera is in (`FrameParams::cave`, world/cave.rs):
+    /// [fill rgb times its level, how far in 0 to 1], [fog rgb, fog per
+    /// metre], [floor lift, wet, occlusion strength, exposure]. All zero outside.
+    cave: [[f32; 4]; 3],
+    /// The lantern the player carries (`FrameParams::lantern`).
+    lantern: [[f32; 4]; 2],
+    /// Holes in the land the sun reaches down (`FrameParams::openings`).
+    openings: [[f32; 4]; 2 * OPENINGS],
 }
+
+/// How many skylights and shafts the scene shader is told of: the nearest
+/// to the camera (`FrameParams::openings`).
+pub const OPENINGS: usize = 8;
 
 /// The cloud shadow's field baked into a texture, so the land reads one
 /// texel for its cloud shadow instead of four octaves of noise (0.25-0.5 ms
-/// from the air at 1440p, notes/DETAIL_AND_SPEED_IDEAS.md). The field only drifts, so the bake is laid out in the
+/// from the air at 1440p). The field only drifts, so the bake is laid out in the
 /// drifting frame and holds while the camera and the drift stay inside the
 /// middle half of it; then it is baked again round where they are.
 pub const CLOUD_MAP_N: u32 = 1024;
@@ -312,6 +333,9 @@ pub struct FrameParams<'a> {
     /// Creatures drawn as their decimated meshes rather than voxels
     /// (`Settings::smooth_creatures`).
     pub decimated: bool,
+    /// Feather cards on faceted animals (`Settings::feathers`): off, models
+    /// with `ModelMeshes::cards` draw nothing.
+    pub feathers: bool,
     pub style: Style,
     /// Sloped ground and rounded trees: tilted quads can face away from their
     /// direction, so they are drawn whenever they might show.
@@ -367,6 +391,20 @@ pub struct FrameParams<'a> {
     /// pass turns the finished 3D image over, and the HUD drawn after it
     /// stays the right way round.
     pub mirror: bool,
+    /// The cave the camera is in, as the scene shader reads it (`Globals::cave`):
+    /// all zero outside any cave of a kind, which leaves the light as it was.
+    pub cave: [[f32; 4]; 3],
+    /// The lantern the player carries: [where it is, metres it reaches],
+    /// [its colour times its strength, 0]. A reach of 0 is no lantern.
+    /// Unlike a placed lamp it is not one of the lamp buffer's 1024, and it
+    /// lights whether or not the lamps are on.
+    pub lantern: [[f32; 4]; 2],
+    /// Skylights and shafts, nearest the camera first: for each, [x, z,
+    /// radius, the height of its mouth], [the height of its foot, 0, 0, 0],
+    /// atlas metres. A radius of 0 ends the list. The sun goes down them
+    /// into the caves under the land, which the height field otherwise
+    /// keeps dark (scene.wgsl `through_opening`).
+    pub openings: [[f32; 4]; 2 * OPENINGS],
 }
 
 /// The camera's lens for the post pass (post.wgsl `Lens`): the viewfinder in
@@ -658,6 +696,9 @@ impl ChunkSink for TerrainBuffers {
 /// pale surface reaches, so daylight ground and walls stay clean and only
 /// the sun, glints, lamps and lit glass spread.
 const BLOOM_FROM: f32 = 1.2;
+/// How far the eye may open up at night outside (render/adapt.rs): a
+/// little, so a moonlit field reads, but night still looks like night.
+const NIGHT_OPEN: f32 = 1.3;
 
 struct Targets {
     scene: SceneTargets,
@@ -668,6 +709,9 @@ struct Targets {
     rays_bg: wgpu::BindGroup,
     /// The glow of what is bright in the scene, which the post pass adds.
     bloom: lur_render::bloom::Bloom,
+    /// How dark the eye has got used to (render/adapt.rs). Made with the
+    /// targets, so a resize starts it afresh.
+    adapt: adapt::Adapt,
 }
 
 /// What make_targets needs besides the size.
@@ -738,6 +782,12 @@ pub struct ModelRange {
     /// It has see-through colours (`defs::clear_of`): always drawn by the
     /// fade pipeline, which drops their pixels in a screen door.
     pub clear: bool,
+    /// A faceted animal's part (models.rs `Lods::faceted`): its triangles in
+    /// voxel mode as well.
+    pub faceted: bool,
+    /// Feather cards (`ModelMeshes::cards`): `near` drawn by the feather
+    /// pipeline, up close only, casting no shadow.
+    pub cards: bool,
 }
 
 /// Which of a model's meshes an instance draws (`Renderer::lod_of`).
@@ -802,6 +852,10 @@ pub struct Renderer {
     /// This frame's fading slots, kept for its room (`set_fades`).
     fade_scratch: Vec<(u32, f32)>,
     prof: Option<GpuProf>,
+    /// The first view's GPU time a frame, for the stats panel; it times
+    /// only while `timer_on` (`set_gpu_timer`).
+    timer: Option<FrameTimer>,
+    timer_on: bool,
     /// What the terrain and sprites made the GPU do (VOXEL_GPU_STATS=1).
     counts: Option<GpuCounts>,
     /// Material id -> texture layers and flags, re-uploaded when a world
@@ -901,8 +955,11 @@ pub struct Renderer {
     p_entity_tri: wgpu::RenderPipeline,
     p_entity_tri_glass: wgpu::RenderPipeline,
     p_entity_tri_fade: wgpu::RenderPipeline,
-    /// This frame's `FrameParams::decimated`.
+    /// Feather cards: alpha-cut, two-sided (scene.wgsl `fs_entity_feather`).
+    p_entity_feather: wgpu::RenderPipeline,
+    /// This frame's `FrameParams::decimated` and `FrameParams::feathers`.
     decimated: bool,
+    feathers: bool,
     /// This frame's draw order of the entities: a sort key, the entity's
     /// index and the level it draws.
     ent_order: Vec<(u64, u32, Lod)>,
@@ -941,6 +998,8 @@ pub struct Renderer {
     surf: [f32; 4],
     /// The swell (`set_surf`): heading x, z, height, length; height 0 for none.
     swell: [f32; 4],
+    /// The painted moss's rule (`set_moss`).
+    moss: [f32; 4],
     /// The world's underwater visibility (m) and light falloff (/m).
     under: [f32; 2],
     /// An atlas's tiles (`set_tiles`), and each one's share of the blend
@@ -1694,6 +1753,7 @@ impl Renderer {
         let p_entity_tri_glass = draw("entity tri glass", "vs_entity_tri", "fs_entity_glass", Some(wgpu::Face::Back), (false, ge, nobias), blend, tri);
         let p_entity_fade = draw("entity fade", "vs_entity", "fs_entity_fade", Some(wgpu::Face::Back), (true, ge, nobias), None, tri);
         let p_entity_tri_fade = draw("entity tri fade", "vs_entity_tri", "fs_entity_fade", Some(wgpu::Face::Back), (true, ge, nobias), None, tri);
+        let p_entity_feather = draw("entity feather", "vs_entity_feather", "fs_entity_feather", None, (true, ge, nobias), None, tri);
         // Water blends its colour over the bed as usual, but adds its
         // coverage to the bed's alpha rather than blending it: alpha over 1
         // is what marks a mirror for the reflections in post (post.wgsl
@@ -1825,6 +1885,8 @@ impl Renderer {
             },
             fade_scratch: Vec::new(),
             prof: if gpu.timestamps { Some(GpuProf::new(&device, &queue, &PROF_POINTS)) } else { None },
+            timer: gpu.frame_timer.then(|| FrameTimer::new(&device, &queue)),
+            timer_on: false,
             counts: gpu.pipeline_stats.then(|| GpuCounts::new(&device, &COUNT_PARTS)),
             mist_tex,
             horizon_tex,
@@ -1905,7 +1967,9 @@ impl Renderer {
             p_entity_tri,
             p_entity_tri_glass,
             p_entity_tri_fade,
+            p_entity_feather,
             decimated: true,
+            feathers: true,
             ent_order: Vec::new(),
             p_post,
             p_rays,
@@ -1930,6 +1994,7 @@ impl Renderer {
             tide_range: 0.0,
             surf: [0.0; 4],
             swell: [0.0; 4],
+            moss: NO_MOSS_RULE,
             under: [14.0, 0.16],
             tiles: Vec::new(),
             tile_w: Vec::new(),
@@ -2011,12 +2076,14 @@ impl Renderer {
                 },
             ],
         });
+        let adapt = adapt::Adapt::new(device, &scene.hdr);
         Targets {
             scene,
             post_bg,
             rays,
             rays_bg,
             bloom,
+            adapt,
         }
     }
 
@@ -2239,6 +2306,7 @@ impl Renderer {
         self.tide_range = 0.0;
         self.surf = [0.0; 4];
         self.swell = [0.0; 4];
+        self.moss = NO_MOSS_RULE;
         self.terrain.reset();
         self.river_n = 0;
         self.fall_n = 0;
@@ -2300,10 +2368,14 @@ impl Renderer {
     /// wet day is darker and greyer, a hot one brighter and bolder, winter
     /// paler, and fair summer weather multiplies by one. Only the copy on the
     /// GPU is touched, so the LOOK page still edits the style's own.
-    fn upload_grade(&mut self, style: Style, sky: &crate::world::weather::Sky, season: &crate::world::season::Phase, plain: bool) {
+    fn upload_grade(&mut self, style: Style, sky: &crate::world::weather::Sky, season: &crate::world::season::Phase, plain: bool, open: f32) {
         let i = style as usize;
         let g = if plain { Grade::default() } else { self.grades[i].clone() };
-        let mut u = g.uniform();
+        let u = g.uniform();
+        // Its 22 knobs, then (`gd.f.z`) how far the eye may open up; the
+        // last slot (`gd.f.w`) is the adapted brightness, which the GPU
+        // copies in (adapt.rs), so it is not written here.
+        let mut u: Vec<f32> = u.into_iter().chain([open]).collect();
         u[10] *= (sky.brightness * season.brightness).max(0.0);
         u[13] *= (sky.saturation * season.saturation).max(0.0);
         self.bloom_on = g.bloom > 0.0;
@@ -2347,6 +2419,13 @@ impl Renderer {
     pub fn set_surf(&mut self, s: [f32; 4], swell: [f32; 4]) {
         self.surf = s;
         self.swell = swell;
+    }
+
+    /// Where the moss painted over a material's faces lies (world/moss.rs
+    /// `uniform`): the shadiest facing, the shade-by-facing strength and the
+    /// share's multiplier. `NO_MOSS_RULE` after `set_world`.
+    pub fn set_moss(&mut self, m: [f32; 4]) {
+        self.moss = m;
     }
 
     fn swell_on(&self) -> bool {
@@ -2734,7 +2813,7 @@ impl Renderer {
             let base = material::PALETTE_BASE as u32;
             let see = |mat: u32| palette.get((mat.max(base) - base + m.block) as usize).is_some_and(|p| lur_world::defs::clear_of(*p).is_some());
             let clear = m.square.iter().any(|q| see(q[1] & 255)) || m.near.iter().any(|v| see(v[3] & 255));
-            self.models.push(ModelRange { offset, count, coarse, near, far, clear });
+            self.models.push(ModelRange { offset, count, coarse, near, far, clear, faceted: m.faceted, cards: m.cards });
         }
         // The buffer grows to hold them: a world's creatures with all their
         // levels are a few times what their square models alone were.
@@ -2761,7 +2840,11 @@ impl Renderer {
         }
         let d = (Vec3::new(inst.pos_yaw[0], inst.pos_yaw[1], inst.pos_yaw[2]) - cam).length().max(0.01);
         let px = inst.info[0].abs() * px_per_m / d;
-        if self.decimated && r.near.1 > 0 {
+        // Feather cards draw up close or not at all (their far is empty).
+        if r.cards {
+            return if self.feathers && px >= DECIMATED_SWITCH_PX { Lod::Near } else { Lod::Far };
+        }
+        if (self.decimated || r.faceted) && r.near.1 > 0 {
             if px >= DECIMATED_SWITCH_PX || r.far.1 == 0 {
                 Lod::Near
             } else {
@@ -2816,7 +2899,16 @@ impl Renderer {
         } else if restyle {
             upload_blocks(&self.queue, &self.blocks, self.style);
         }
-        self.upload_grade(self.style, &p.sky, &p.season, p.plain_grade);
+        // How far the eye may open up in the dark (render/adapt.rs): to
+        // the cave's kind's exposure as far as the camera is in a cave of a
+        // kind (`FrameParams::cave`), a little at night outside, and not at
+        // all by day outside, where the grades are tuned as they are.
+        let sun_y = crate::world::clock::sun_dir(p.hour).y;
+        let night = 1.0 - ((sun_y + 0.12) / 0.18).clamp(0.0, 1.0);
+        let night = night * night * (3.0 - 2.0 * night);
+        let open = 1.0 + (NIGHT_OPEN - 1.0) * night;
+        let cap = open + (p.cave[2][3].max(1.0) - open) * p.cave[0][3];
+        self.upload_grade(self.style, &p.sky, &p.season, p.plain_grade, if p.space { 1.0 } else { cap });
         // 1 for the saturated style's soft path (shaders still call it calm).
         let calm = if self.style == Style::Saturated { 1.0f32 } else { 0.0 };
         // z: the projection's near distance, to turn reversed depth into metres.
@@ -3263,6 +3355,10 @@ impl Renderer {
                 let [a, b] = streamer.level_edges();
                 [a, b, self.terrain.fade_clock(std::time::Instant::now()), streamer.crossfade.max(1e-3)]
             },
+            moss: self.moss,
+            cave: if p.space { [[0.0; 4]; 3] } else { p.cave },
+            lantern: if p.space { [[0.0; 4]; 2] } else { p.lantern },
+            openings: if p.space { [[0.0; 4]; 2 * OPENINGS] } else { p.openings },
         };
         self.queue.write_buffer(&self.globals_buf, 0, bytemuck::bytes_of(&globals));
 
@@ -3274,6 +3370,7 @@ impl Renderer {
         // does not hang on how the sort happens to move equal keys.
         let n_inst = p.entities.len().min(MAX_INSTANCES as usize);
         self.decimated = p.decimated;
+        self.feathers = p.feathers;
         let px_per_m = p.proj.y_axis.y.abs() * self.height as f32 * 0.5;
         let mut order = std::mem::take(&mut self.ent_order);
         order.clear();
@@ -3323,6 +3420,11 @@ impl Renderer {
         let n_hud = self.hud.upload(hud, self.width, self.height);
 
         let mut enc = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("frame") });
+        let timing = first && self.timer_on;
+        if let (Some(t), true) = (&mut self.timer, timing) {
+            t.poll(&self.device);
+            t.begin(&mut enc);
+        }
         let prof = self.prof.as_ref().filter(|_| first);
         if let Some(pr) = prof {
             pr.at_encoder(&mut enc, 0);
@@ -3395,6 +3497,7 @@ impl Renderer {
             self.occlusion.cull(&self.queue, &mut enc, &self.cull_boxes, &self.cull_owner);
         }
         draw_main(&mut enc, &self.targets.scene, &self.shadow, &self.frame_bg, &[&land]);
+        self.targets.adapt.draw(&self.queue, &mut enc, &self.tl.grade_buf, p.cam_pos, p.time);
         if self.bloom_on {
             self.targets.bloom.draw(&mut enc);
         }
@@ -3418,6 +3521,9 @@ impl Renderer {
         }
         // For the next frame's culling.
         self.occlusion.build(&mut enc, view_proj, cam);
+        if let (Some(t), true) = (&mut self.timer, timing) {
+            t.end(&mut enc);
+        }
         if let Some(pr) = prof {
             pr.at_encoder(&mut enc, 8);
             pr.resolve(&mut enc);
@@ -3427,6 +3533,9 @@ impl Renderer {
             c.resolve(&mut enc);
         }
         self.queue.submit(Some(enc.finish()));
+        if let (Some(t), true) = (&mut self.timer, timing) {
+            t.submitted();
+        }
         if let (Some(pr), true) = (&mut self.prof, first) {
             pr.collect(&self.device);
         }
@@ -3444,6 +3553,23 @@ impl Renderer {
     pub fn gpu_run_times(&self) -> Vec<(&'static str, f64)> {
         self.prof.as_ref().map_or(Vec::new(), |p| p.run_averages())
     }
+    /// Time the GPU's frames, for the stats panel. Turning it off forgets
+    /// the times so far.
+    pub fn set_gpu_timer(&mut self, on: bool) {
+        if self.timer_on && !on {
+            if let Some(t) = &mut self.timer {
+                t.clear();
+            }
+        }
+        self.timer_on = on;
+    }
+
+    /// The average GPU milliseconds of the last frames timed, if the timer
+    /// is on and the adapter has timestamps.
+    pub fn gpu_ms(&self) -> Option<f32> {
+        self.timer.as_ref().filter(|_| self.timer_on).and_then(|t| t.ms())
+    }
+
     pub fn gpu_run_counts(&self) -> Vec<(&'static str, [f64; 4])> {
         self.counts.as_ref().map_or(Vec::new(), |c| c.run_averages())
     }
@@ -3497,6 +3623,9 @@ impl Feature for Land<'_> {
                 pass.set_pipeline(if tris { &r.p_shadow_entity_tri } else { &r.p_shadow_entity });
                 for &(m, first, n, _, lod) in self.runs {
                     let model = &r.models[m];
+                    if model.cards {
+                        continue;
+                    }
                     let (a, b, t) = Renderer::lod_range(model, Renderer::shadow_lod(model, lod));
                     if t == tris && b > a {
                         pass.draw(a..b, first..first + n);
@@ -3536,12 +3665,24 @@ impl Feature for Land<'_> {
                     }
                     for tris in [false, true] {
                         pass.set_pipeline(if tris { tris_p } else { quads });
-                        for &(m, first, n, _, lod) in self.runs.iter().filter(|run| run.3 == kind) {
+                        for &(m, first, n, _, lod) in self.runs.iter().filter(|run| run.3 == kind && !r.models[run.0].cards) {
                             let (a, b, t) = Renderer::lod_range(&r.models[m], lod);
                             if t == tris && b > a {
                                 pass.draw(a..b, first..first + n);
                             }
                         }
+                    }
+                }
+                // Feather cards, solid or fading in, by their own pipeline.
+                let mut set = false;
+                for &(m, first, n, kind, lod) in self.runs.iter().filter(|run| run.3 != Kind::Glass && r.models[run.0].cards) {
+                    let (a, b, _) = Renderer::lod_range(&r.models[m], lod);
+                    if b > a && kind != Kind::Glass {
+                        if !set {
+                            pass.set_pipeline(&r.p_entity_feather);
+                            set = true;
+                        }
+                        pass.draw(a..b, first..first + n);
                     }
                 }
                 if let Some(pr) = prof {
@@ -3629,7 +3770,7 @@ impl Feature for Land<'_> {
                 if self.runs.iter().any(|run| run.3 == Kind::Glass) {
                     for tris in [false, true] {
                         pass.set_pipeline(if tris { &r.p_entity_tri_glass } else { &r.p_entity_glass });
-                        for &(m, first, n, _, lod) in self.runs.iter().filter(|run| run.3 == Kind::Glass) {
+                        for &(m, first, n, _, lod) in self.runs.iter().filter(|run| run.3 == Kind::Glass && !r.models[run.0].cards) {
                             let (a, b, t) = Renderer::lod_range(&r.models[m], lod);
                             if t == tris && b > a {
                                 pass.draw(a..b, first..first + n);
@@ -3706,7 +3847,8 @@ fn material_rows() -> Vec<[u32; 4]> {
     // bytes, z non-zero where one was declared. They ride the same buffer
     // rather than taking a binding of their own. The calm row's w is how
     // long the material holds the wet (`matlib::holds`), 64 to the unit
-    // (common.wgsl `mat_holds`).
+    // (common.wgsl `mat_holds`); the classic row's w is its moss
+    // (`matlib::moss`, common.wgsl `mat_moss`).
     let faces = (0..IDS).map(|m| {
         let m = m as Mat;
         let f = material::faces(m);
@@ -3727,7 +3869,9 @@ fn material_rows() -> Vec<[u32; 4]> {
     });
     let drifts = (0..2usize).flat_map(|style| {
         (0..IDS).map(move |m| {
-            let holds = if style == 0 { (crate::world::matlib::holds(m as Mat) * 64.0).round() as u32 } else { 0 };
+            // w: the calm row how long it holds the wet, the classic row its
+            // moss (`matlib::moss`, common.wgsl `mat_moss`).
+            let holds = if style == 0 { (crate::world::matlib::holds(m as Mat) * 64.0).round() as u32 } else { crate::world::matlib::moss(m as Mat) };
             match crate::world::matlib::drift(m as Mat, style) {
                 Some([lo, hi]) => [pack_mul(lo), pack_mul(hi), 1, holds],
                 None => [0, 0, 0, holds],

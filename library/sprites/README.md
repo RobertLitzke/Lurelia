@@ -50,6 +50,7 @@ Each PNG here replaces the built-in drawing of the same name. Delete a PNG to go
 | `succulents.png` | standing | red sand | no |
 | `horsetail.png` | standing | marsh grass, bog moss, mud at the water's edge | no |
 | `glow_moss.png` | flat | glowmoss and lumen moss, self-lit | no |
+| `glass_shards.png` | flat | pale grass of the strewn field and glowmoss (Glassfall, Bonebight's pale islet) | no |
 
 ## Format
 

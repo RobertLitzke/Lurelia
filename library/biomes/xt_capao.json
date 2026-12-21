@@ -1,0 +1,32 @@
+{
+  "name": "xt_capao",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "A capao: a round island of trees on a mound a hand above the Pantanal, figs and buriti palms close together, cracker butterflies on the trunks, macaws in the palms.",
+  "like": "xt_cordilheira",
+  "rules": {"region": "capao"},
+  "subsurface": "dirt",
+  "map_color": [66, 114, 60],
+  "plants": [
+    {"plant": "small_fig", "density": 0.0128, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "buriti_palm", "density": 0.0096, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "cecropia", "density": 0.0064, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "strangler_fig", "density": 0.0032, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "xt_pink_ipe", "density": 0.0032, "placement": {"verb": "scatter", "params": {}}},
+    {
+      "plant": "heliconia",
+      "density": 0.02,
+      "placement": {"verb": "clustered", "params": {"size": 6, "min": 0.0, "max": 1.0}}
+    },
+    {"plant": "bromeliad", "density": 0.04, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "fern", "density": 0.06, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "hanging_vine", "density": 0.15, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "xtabentun_vine", "density": 0.12, "placement": {"verb": "scatter", "params": {}}}
+  ],
+  "creatures": [
+    {"creature": "hyacinth_macaw", "count": 6},
+    {"creature": "cracker_butterfly", "count": 42},
+    {"creature": "toco_toucan", "count": 3},
+    {"creature": "howler_monkey", "count": 4}
+  ]
+}

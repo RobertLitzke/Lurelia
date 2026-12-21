@@ -1,0 +1,56 @@
+{
+  "name": "boto",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Amazon river dolphin or boto, about 2.2 m long: grey on the back and pink on the flanks and belly, the adults brightest, with a long thin beak, a bulbous melon on the forehead, small eyes, broad paddle flippers and a low ridge in place of a dorsal fin. Lives alone or in pairs in the rivers, rolling at the surface to breathe.",
+  "voxel": 0.075,
+  "half_w": 0.35,
+  "height": 0.6,
+  "colors": {
+    "pink": [230, 148, 162],
+    "blush": [206, 142, 154],
+    "grey": [128, 130, 140],
+    "beak": [220, 146, 158],
+    "flip": [168, 122, 134],
+    "dark": [60, 52, 56],
+    "eye": [20, 16, 18]
+  },
+  "behaviour": {
+    "movement": "school",
+    "walk_speed": 1.3,
+    "flee_speed": 3.6,
+    "wary": 8,
+    "flightiness": 0.4,
+    "flees_from": ["player"],
+    "leap": 0.04,
+    "group": {"size": [1, 2], "spacing": 2.5, "range": 8, "separation": 1.0, "alignment": 0.8, "cohesion": 0.8},
+    "active": "any",
+    "voice": {"size": 1.0, "calls": [{"cry": "blow", "on": "idle", "size": 0.6, "every_s": [20, 70]}]}
+  },
+  "ops": [
+    {"op": "ellipsoid", "centre": [16, 5.8, 16], "radius": [3.8, 4.0, 9], "mat": "pink"},
+    {"op": "ellipsoid", "centre": [16, 5.4, 23.5], "radius": [2.9, 2.9, 6], "mat": "pink"},
+    {"op": "ellipsoid", "centre": [16, 7.2, 9], "radius": [2.9, 3.1, 3.5], "mat": "pink"},
+    {"op": "segment", "points": [[16, 4.6, 8.2], [16, 4.2, 3.6]], "radius": 1.45, "mat": "beak"},
+    {"op": "segment", "points": [[16, 4.2, 3.6], [16, 4.0, 1.4]], "radius": 1.0, "mat": "beak"},
+    {"op": "ellipsoid", "centre": [16, 9.4, 19], "radius": [0.9, 1.4, 5.2], "mat": "pink"},
+    {"op": "recolour", "at": [6, 7, 0], "until": [26, 16, 32], "from": "pink", "to": "grey"},
+    {"op": "recolour", "at": [6, 6, 12], "until": [26, 7, 32], "from": "pink", "to": "blush"},
+    {"op": "ellipsoid", "centre": [13.2, 6.4, 10.6], "radius": [0.75, 0.75, 0.75], "mat": "eye"},
+    {"op": "ellipsoid", "centre": [18.8, 6.4, 10.6], "radius": [0.75, 0.75, 0.75], "mat": "eye"},
+    {"op": "segment", "points": [[16, 5.2, 27], [16, 5.2, 29.6]], "radius": 2.0, "mat": "blush", "part": "tail"},
+    {"op": "ellipsoid", "centre": [16, 5.2, 30.8], "radius": [5.4, 0.9, 1.7], "mat": "flip", "part": "tail"},
+    {"op": "ellipsoid", "centre": [10.4, 3.0, 13.2], "radius": [3.1, 0.7, 2.9], "mat": "flip", "part": "fin_l"},
+    {"op": "ellipsoid", "centre": [21.6, 3.0, 13.2], "radius": [3.1, 0.7, 2.9], "mat": "flip", "part": "fin_r"}
+  ],
+  "vary": {"size": 0.08, "shade": 0.08},
+  "rig": {
+    "plan": "cetacean",
+    "bones": [
+      {"name": "body", "role": "root"},
+      {"name": "tail", "role": "tail", "parent": "body", "joint": [16, 5.2, 26.6]},
+      {"name": "fin_l", "role": "arm", "parent": "body", "joint": [13.0, 3.4, 13.2], "side": "l"},
+      {"name": "fin_r", "role": "arm", "parent": "body", "joint": [19.0, 3.4, 13.2], "side": "r"}
+    ]
+  }
+}

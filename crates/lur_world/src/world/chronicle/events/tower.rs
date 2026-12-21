@@ -30,6 +30,11 @@ pub struct TowerEvent {
     /// Depth of the vertical grooves, as a share of the radius.
     #[serde(default = "flute")]
     flute: f32,
+    /// How columnar it is, 0 (the default) to 1: at 1 its outline keeps
+    /// nearly the same shape all the way up and its axis hardly wanders, so
+    /// it reads as a column with slight overhangs, not a stack of lumps.
+    #[serde(default)]
+    column: f32,
     /// How much narrower the top is than the foot, 0 to 1 (default 0.25 to
     /// 0.55 at random): towers taper, so their sides aren't plumb.
     #[serde(default)]
@@ -345,6 +350,7 @@ impl TowerEvent {
         // of the radius: about a metre whatever the size, so a big stack
         // doesn't grow eaves.
         let bed_step = (1.0 / (r0 * sfac.max(1.0))).min(0.1);
+        let column = self.column.clamp(0.0, 1.0);
         let sea = cx.f.sea;
         let nrows = ((top + 1.0 - base) / TOWER_DY).ceil() as usize + 2;
         let s3 = seed.wrapping_add(17);
@@ -378,7 +384,7 @@ impl TowerEvent {
             // the same depth all round, however the outline is stretched.
             let notch = if self.notch > 0.0 { self.notch * (-((y - sea - 0.6) / 1.4).powi(2)).exp() } else { 0.0 };
             let bed = beds.iter().find(|b| y < b.0).or(beds.last());
-            off.push(lean_dir * lean * t + Vec2::new(perlin2(y * 0.05, 1.3, seed), perlin2(y * 0.05, 7.9, seed)) * r0 * 0.25);
+            off.push(lean_dir * lean * t + Vec2::new(perlin2(y * 0.05, 1.3, seed), perlin2(y * 0.05, 7.9, seed)) * r0 * 0.25 * (1.0 - 0.8 * column));
             let mut row = [0.0f32; TOWER_ANGLES];
             for (k, v) in row.iter_mut().enumerate() {
                 let a = k as f32 * TAU / TOWER_ANGLES as f32;
@@ -388,7 +394,9 @@ impl TowerEvent {
                 let along = dir.dot(sdir);
                 let across = dir.perp_dot(sdir);
                 let oval = 1.0 / ((along / sfac).powi(2) + across * across).sqrt();
-                let lobes = perlin3(ca * 1.1, sa * 1.1, y * 0.045, seed) * 0.42 + perlin3(ca * 2.4, sa * 2.4, y * 0.09, seed + 5) * 0.14;
+                // A column's lobes change slowly with height: the same
+                // buttresses and bays run most of the way up.
+                let lobes = perlin3(ca * 1.1, sa * 1.1, y * (0.045 - 0.035 * column), seed) * 0.42 + perlin3(ca * 2.4, sa * 2.4, y * (0.09 - 0.07 * column), seed + 5) * 0.14;
                 let grooves = perlin3(ca * r0 * 0.4, sa * r0 * 0.4, y * 0.025, s3) * self.flute;
                 // Knobs: near the top the outline breaks into separate lumps.
                 let knob = if cap == "knobs" && into_cap > 0.0 {

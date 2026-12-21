@@ -163,7 +163,8 @@ For a walking creature, `Life::compose` (`crates/lur_play/src/anim/life.rs`) bui
    blended between levels. Angles scale with the creature's own hip height, so the same "lie"
    fits a marmot and a bighorn.
 2. Gait: leg swing, weighted by how fast the creature is moving and zero when it stands or
-   lies.
+   lies. A rig with a `stride` block plants its feet instead (Stride below); its legs are
+   set last, after the ground tilt, and the sine swing only moves them off the ground.
 3. Grazing: neck and head down to the ground, nibbling.
 4. Look: head and neck turned toward the look target, damped while grazing; raised a little
    when alert.
@@ -192,7 +193,12 @@ role.
   and cross-fades over 0.3 s; switching phase offsets at once made legs jump.
 - Look. The head turn is split about 60% into the neck bones and 40% into the head (or all
   into whichever exists).
-- Graze. Neck and head down, with a nibble.
+- Graze. Neck and head down, with a nibble; carnivores feed at a kill the same way. A rig can
+  set `"feed_head"` (the head's pitch on the neck, in place of 0.55, or 1.1 without a neck bone;
+  negative lifts it) and `"feed_crouch"` (the body drops that share of its hip height, each
+  two-bone leg bending to keep its foot planted). The coyote, and the wolves `like` it, use
+  -0.25 and 0.08: a canid's neck slopes forward at rest, so the deer's numbers curled its head
+  under its chest.
 - Tail. Sway from the stride plus a slow wave of its own; raised when alarmed (a deer's
   white flag).
 - Ears. A flick every few seconds, forward when alert.
@@ -201,6 +207,48 @@ role.
 - `retract`. Head, legs and tail tucked into the shell and the shell let down onto the
   ground; legs that stick out sideways fold under the rim.
 - `undulate`. A wave running out along each wing chain, for rays.
+
+### Stride
+
+A four-legged rig with two-bone legs can plant its feet (`crates/lur_play/src/anim/stride.rs`).
+The deer, elk, coyote, bison and horse do, and anything `like` them. The rig opts in:
+
+```json
+"stride": { "nod": 0.085, "lift": 0.12 }
+```
+
+`nod` is how far the head dips as each forefoot lands at a walk, in radians (default 0.07; the
+coyote uses 0.025, a dog's head barely nods). `lift` is how high a foot is lifted at a walk, a
+share of the hip height (default 0.12; the bison uses 0.09). `{}` takes both defaults.
+
+- Each foot is set down on the ground as it is drawn (under any brush, on the drawn slope) and
+  stays there in the world while the body passes over it. The leg reaches it by two-bone IK
+  (`stride::reach`). Lifted, it is carried forward in an arc toward where its target will be
+  when it lands, so it leaves and meets the ground still.
+- How long a foot stays down (its duty) and the order the feet come down in are the gait's:
+  walk 0.6 in the lateral sequence, trot 0.42 in diagonal pairs, canter 0.38 (hind, the other
+  hind with its diagonal fore, then the lead fore), gallop 0.3. Rigs with a stride canter: the
+  gait is chosen by Froude number, walk below 0.6, trot below 1.6, canter below 3.5, gallop
+  above (`motors::gait_with_canter`).
+- A rig's leg is straight at rest and has no shoulder blade or pelvis to lend it reach, so the
+  body is let down a little (3.5% of the hip height standing, 7 to 11% moving) and a foot is
+  only set down where 97.5% of the straight leg reaches. A foot left further behind than that
+  is lifted whatever the gait says. Strides are shorter than the sine gait's (`stride::cycle`).
+- The body answers the feet: it rises and falls with the gait, the head nods with the
+  forefeet, the hips roll over the hind foot that carries them at a walk, the body leans into
+  a turn and sits back when slowing, and the neck takes back half the body's pitch so the
+  head stays steadier than the body under it. Pitching never lifts a hip above where its foot
+  was reckoned to be reached from.
+- Standing, a foot left out from under its hip by a stop or a turn on the spot steps back, the
+  furthest out first and at most two at once; turning, it is set down ahead of the turn. Every
+  5 to 14 s one foot shifts a little, the weight sways slowly, and grazing it sniffs.
+- Off the ground (swimming, falling) the feet are let go over 0.15 s and the sine gait moves
+  the legs; on landing they are set down afresh. The pose page in the editor walks on the
+  spot, so it keeps the sine gait.
+
+`stride::tests` walks each of the five through every gait, a stop and a turn on the spot, on
+the faceted rigs the game draws, and checks that a planted foot is drawn within 5% of the hip
+height of where it was set and that no joint jumps.
 
 ### Activities
 
@@ -228,9 +276,12 @@ block overrides rows by name; the marmot uses it to sit up.
   times the normal rate: a lying deer scrambles up and bolts.
 - A table with no `sit` goes straight from standing to lying.
 - `"sit_up"` on the rig (radians, next to `plan`) makes `sit` a lookout: past about 0.5 the
-  body tips back that far, the hind legs fold flat under it, the fore paws come up to the chest
-  and the head and tail turn back level (`motors::sit_up`). The prairie dog uses 1.35 and sits
-  for much of its day.
+  body tips back that far about the body joint and it stands on its hind feet (the hind legs
+  straight down under the hips, the body lifted to keep their height); the fore paws hang in
+  front of the chest, the head turns back level and the tail lies along the ground behind
+  (`motors::sit_up`). The prairie dog uses 1.35 and sits for much
+  of its day; its faceted mesh puts the body joint where it sits, low at the back of the haunch,
+  so the tip keeps the rump on the ground.
 - Fleeing and chasing are decided by the mover, not the table; `Life` sees them as `moving`
   and `alarm` in its `Input`.
 - `drink` is chosen like any other activity; `walk.rs` finds the water and walks there, and

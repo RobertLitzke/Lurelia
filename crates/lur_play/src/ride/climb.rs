@@ -42,11 +42,14 @@ fn hard_at(store: &Store, p: Vec3) -> bool {
 }
 
 /// Outward normal of the wall beside a body standing at `pos`, from the solid
-/// voxels in rings around it at three heights. None when there is no wall, or
-/// the rock is all round (a crack too tight to call one way).
+/// voxels in rings around it at four heights. None when there is no wall, or
+/// the rock is all round (a crack too tight to call one way). The top ring is
+/// just over the head: under an overhang (a cave mouth's lip, a house's
+/// eaves) the climber leaning out round its edge loses the wall below
+/// before the head clears it, and the lip is what they hold on to then.
 fn wall_normal(store: &Store, pos: Vec3) -> Option<Vec3> {
     let mut sum = Vec3::ZERO;
-    for h in [0.4f32, 0.9, 1.4] {
+    for h in [0.4f32, 0.9, 1.4, 2.0] {
         for r in [0.45f32, 0.7, 0.95] {
             for k in 0..16 {
                 let a = k as f32 * std::f32::consts::TAU / 16.0;
@@ -97,7 +100,10 @@ impl Ride {
     }
 
     pub(super) fn start_climb(&mut self, p: &mut Player, store: &Store) -> bool {
-        let Some(n) = wall_normal(store, p.pos) else {
+        // Under a roof deeper than the rings reach, rock is all round over
+        // the head: keep the wall we had and go on out along the roof.
+        let roofed = || hard_at(store, p.pos + Vec3::Y * (p.body.height + 0.2));
+        let Some(n) = wall_normal(store, p.pos).or_else(|| roofed().then_some(self.wall_n)) else {
             return false;
         };
         // Something to hold on to: rock at the chest and over the head, out
@@ -182,7 +188,10 @@ impl Ride {
             }
             return;
         }
-        let Some(n) = wall_normal(store, p.pos) else {
+        // Under a roof deeper than the rings reach, rock is all round over
+        // the head: keep the wall we had and go on out along the roof.
+        let roofed = || hard_at(store, p.pos + Vec3::Y * (p.body.height + 0.2));
+        let Some(n) = wall_normal(store, p.pos).or_else(|| roofed().then_some(self.wall_n)) else {
             // The wall ran out under the hands: over the top if there is one.
             let n = self.wall_n;
             if !self.try_mantle(p, store, n) {
@@ -533,6 +542,38 @@ mod tests {
         let mut top: f32 = 0.0;
         run(&mut p, &s, MoveInput { forward: true, ..Default::default() }, 15.0, false, |p, _| top = top.max(p.pos.y));
         assert!(top > 49.0 && p.ride.mode == Mode::Foot, "got to {top}, ending {:?} at {:?}", p.ride.mode, p.pos);
+    }
+
+    /// A 10 m wall at x = 10 with a slab `thick` m deep sticking `out` m out
+    /// over the climber at its top: a cave mouth's lip, a house's eaves.
+    fn lip(out: f32, thick: f32) -> Store {
+        let mut s = land(|x| if x < 10.0 { 20.0 } else { 30.0 });
+        let (y0, y1) = (((30.0 - thick) * 4.0) as i32, 30 * 4);
+        for y in y0..y1 {
+            for z in -16..16 {
+                for x in ((10.0 - out) * 4.0) as i32..40 {
+                    s.set(x, y, z, STONE);
+                }
+            }
+        }
+        s
+    }
+
+    /// Climbing up under an overhang leans out round its edge and goes on
+    /// over the top, however far it sticks out.
+    #[test]
+    fn climbs_round_an_overhang() {
+        for (out, thick) in [(0.5, 0.25), (0.75, 0.5), (1.0, 1.0), (1.5, 1.0), (2.0, 1.5)] {
+            let s = lip(out, thick);
+            let mut p = rider_at(6.0, 20.0);
+            let mut fell = false;
+            let mut was = Mode::Foot;
+            run(&mut p, &s, MoveInput { forward: true, ..Default::default() }, 14.0, false, |p, _| {
+                fell |= was == Mode::Climb && p.ride.mode == Mode::Foot && p.pos.y < 29.0;
+                was = p.ride.mode;
+            });
+            assert!(p.pos.y > 29.9 && p.ride.mode == Mode::Foot && !fell, "a lip {out} m out, {thick} m thick: ended {:?} at {:?}, fell {fell}", p.ride.mode, p.pos);
+        }
     }
 
     /// Space pushes off the wall; the player falls clear of it.

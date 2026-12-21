@@ -1,8 +1,8 @@
 {
   "name": "jungle_temple",
-  "version": 2,
+  "version": 3,
   "introduced_by": "jadewater",
-  "notes": "The Order's temple grounds at the foot of the Old Wall: moss over everything, banyans in the walls, stone lanterns and rows of little statues.",
+  "notes": "The Order's temple grounds at the foot of the Old Wall: moss over everything, banyans in the walls, stone lanterns and rows of little statues. Figs for the hazel, in the jungle's coats.",
   "habitat": "tropical_forest",
   "priority": 10,
   "rules": {"region": "temple"},
@@ -11,10 +11,25 @@
   "soil": 0.45,
   "map_color": [190, 96, 80],
   "plants": [
-    {"plant": "banyan", "density": 0.001, "placement": {"verb": "lone", "params": {"spacing": 26}}},
+    {
+      "plant": "banyan",
+      "density": 0.001,
+      "placement": {"verb": "lone", "params": {"spacing": 26}},
+      "morph": {"emerald": 3, "teal": 1, "moss": 2}
+    },
     {"plant": "fern", "density": 0.05, "placement": {"verb": "scatter", "params": {}}},
-    {"plant": "hazel", "density": 0.003, "placement": {"verb": "scatter", "params": {}}},
-    {"plant": "strangler_fig", "density": 0.0002, "placement": {"verb": "lone", "params": {"spacing": 30}}},
+    {
+      "plant": "small_fig",
+      "density": 0.003,
+      "placement": {"verb": "scatter", "params": {}},
+      "morph": {"emerald": 3, "teal": 1, "moss": 2}
+    },
+    {
+      "plant": "strangler_fig",
+      "density": 0.0002,
+      "placement": {"verb": "lone", "params": {"spacing": 30}},
+      "morph": {"emerald": 3, "teal": 1, "moss": 2}
+    },
     {"plant": "liana", "density": 0.15, "placement": {"verb": "scatter", "params": {}}}
   ],
   "features": [
@@ -27,6 +42,7 @@
   ],
   "creatures": [
     {"creature": "deer", "count": 3.3},
+    {"creature": "qilin", "count": 1.1},
     {"creature": "sparrow", "count": 6},
     {"creature": "jaguar", "count": 2.2},
     {"creature": "macaque", "count": 8.8},

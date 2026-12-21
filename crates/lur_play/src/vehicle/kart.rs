@@ -32,6 +32,8 @@ pub struct Ground {
     pub mu: f32,
     /// Rolling drag, m/s².
     pub drag: f32,
+    /// Gravity, m/s² down.
+    pub g: f32,
 }
 
 /// What the driver asks of the tyres.
@@ -171,10 +173,17 @@ pub fn tyres(s: &Spec, b: &Body, g: &Ground, ask: &Ask, h: f32) -> Out {
             let k = keys.clamp(-1.0, 1.0);
             let a = s.drift_grip * a_max * (0.6 + DRIFT_STEER * k);
             // What the drive already pushes inward is taken off what the
-            // tyres must, and the drift may use `drift_grip` of the grip.
-            let want = m * a - long * fl.dot(inside);
+            // tyres must, and so is what gravity pulls down a banked road
+            // across the path: the tyres hold the kart on the bank as they
+            // do out of a drift, so a drift on a banked spiral turns by the
+            // keys rather than slide down the bank (or up and out of a bank
+            // tipped the other way). The drift may use `drift_grip` of the
+            // grip.
+            let fall = -g.g * inside.y;
+            let want = (m * a - long * fl.dot(inside)).max(0.0) - m * fall;
             let most = cap * s.drift_grip.max(1.0);
-            out.force += inside * want.clamp(0.0, (most * most - long * long).max(0.0).sqrt());
+            let room = (most * most - long * long).max(0.0).sqrt();
+            out.force += inside * want.clamp(-room, room);
             let beta = path.cross(fl).dot(n).atan2(path.dot(fl));
             let angle = s.drift_angle.to_radians() * (0.75 + 0.45 * k);
             // Right is a turn the negative way about up.
@@ -187,4 +196,39 @@ pub fn tyres(s: &Spec, b: &Body, g: &Ground, ask: &Ask, h: f32) -> Out {
     let yaw = (s.inertia[1] * (r_want - r) / YAW_TAU).clamp(-cap * s.wheelbase * 0.5, cap * s.wheelbase * 0.5);
     out.torque = n * yaw;
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glam::Quat;
+
+    /// A drift on a banked road: the tyres hold the kart on the bank, so
+    /// what turns its path (tyres and gravity together, across it) is the
+    /// same as on the flat, not the drift's push plus a slide down the bank.
+    #[test]
+    fn a_drift_on_a_bank_turns_as_on_the_flat() {
+        let s = plain();
+        let turn = |bank: f32| {
+            // Driving north (-Z), the road tipped about its line, the
+            // outside of a left turn (east, +X) up.
+            let tip = Quat::from_rotation_z(bank.to_radians());
+            let n = tip * Vec3::Y;
+            let b = Body { pos: Vec3::ZERO, rot: tip, vel: tip * Vec3::new(0.0, 0.0, -20.0), ang: Vec3::ZERO, mass: s.mass, inertia: Vec3::from(s.inertia) };
+            // The same load on the bank as on the flat (a banked turn at speed
+            // loads the tyres at least as much), so the drift asks the same.
+            let g = Ground { n, load: s.mass * s.gravity, mu: s.grip, drag: 0.0, g: s.gravity };
+            let ask = Ask { steer: 0.2, drive: 0.0, brake: 0.0, hold: false, drift: Some((-1.0, 0.0)) };
+            let out = tyres(s, &b, &g, &ask, 1.0 / 240.0);
+            let path = (b.vel - n * b.vel.dot(n)).normalize();
+            let inside = path.cross(n) * -1.0;
+            (out.force + Vec3::new(0.0, -s.gravity * s.mass, 0.0)).dot(inside)
+        };
+        let flat = turn(0.0);
+        assert!(flat > 0.0);
+        for bank in [15.0, 25.0] {
+            let banked = turn(bank);
+            assert!((banked - flat).abs() < flat * 0.05, "{bank} degrees: {banked:.0} N across the path against {flat:.0} N on the flat");
+        }
+    }
 }

@@ -1,0 +1,9 @@
+{
+  "name": "forest_lab_hollins",
+  "version": 5,
+  "introduced_by": "forest_lab",
+  "notes": "Forest Lab: the lab strip's hollins, with nothing of its own since the lab's settings were promoted into hollins (2026-12-18). New experiments go here as add/drop again.",
+  "like": "hollins",
+  "priority": 5,
+  "rules": {"region": "lab_hollins"}
+}

@@ -16,6 +16,7 @@ const FOLIAGE: &str = include_str!("../shaders/foliage.wgsl");
 const PARTICLES: &str = include_str!("../shaders/particles.wgsl");
 const SIGNS: &str = include_str!("../shaders/signs.wgsl");
 const POST: &str = include_str!("../shaders/post.wgsl");
+const ADAPT: &str = include_str!("../shaders/adapt.wgsl");
 
 /// Constants the shaders share with Rust.
 /// A comparison switch: on unless its variable is set to "0".
@@ -35,6 +36,7 @@ fn prelude() -> String {
         format!("const GRASS_FADE: vec2<f32> = {};", v2(foliage::GRASS_FADE)),
         format!("const LEAF_FADE: vec2<f32> = {};", v2(foliage::LEAF_FADE)),
         format!("const STALK_FADE: vec2<f32> = {};", v2(foliage::STALK_FADE)),
+        format!("const REACH_FADE: vec2<f32> = {};", v2(foliage::REACH_FADE)),
         format!("const FILL_FADE: vec2<f32> = {};", v2(foliage::FILL_FADE)),
         format!("const PATCH_FADE: vec2<f32> = {};", v2(foliage::PATCH_FADE)),
         format!("const WIND: vec2<f32> = {};", v2([w.x, w.y])),
@@ -107,6 +109,7 @@ fn prelude() -> String {
         format!("const M_NIGHT_GLOW: u32 = {}u;", flag::NIGHT_GLOW),
         format!("const M_FLOODS: u32 = {}u;", flag::FLOODS),
         format!("const L_GLOW_THREADS: u32 = {}u;", crate::mesh::sprites::layer::GLOW_THREADS),
+        format!("const L_GLOW_STRANDS: u32 = {}u;", crate::mesh::sprites::layer::GLOW_STRANDS),
         format!("const L_GLOW_MOSS: u32 = {}u;", crate::mesh::sprites::layer::GLOW_MOSS),
         format!("const M_GLOW_SHIFT: u32 = {}u;", flag::GLOW_SHIFT),
         // The packed quad's fields (mesh/quad.rs).
@@ -184,6 +187,11 @@ pub fn post(msaa: bool) -> String {
     join(&[&POST.replace("DEPTH_TEXTURE", if msaa { "texture_depth_multisampled_2d" } else { "texture_depth_2d" })])
 }
 
+/// The eye's adaptation pass (render/adapt.rs), which stands alone.
+pub fn adapt() -> String {
+    ADAPT.to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -199,6 +207,7 @@ mod tests {
             ("signs", signs()),
             ("post msaa", post(true)),
             ("post", post(false)),
+            ("adapt", adapt()),
         ];
         for (name, src) in modules {
             let module = naga::front::wgsl::parse_str(&src).unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&src)));

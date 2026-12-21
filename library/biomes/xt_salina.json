@@ -1,0 +1,19 @@
+{
+  "name": "xt_salina",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "A salina: a round pond of the Pantanal with no outlet, gone salty, turquoise-green water inside a white sand rim and nothing growing on it. Spoonbills feed in it.",
+  "habitat": "salt_flat",
+  "priority": 12,
+  "rules": {"region": "salina"},
+  "surface": "salina_sand",
+  "subsurface": "white_sand",
+  "fringe": 1,
+  "soil": 0.9,
+  "map_color": [214, 214, 196],
+  "plants": [],
+  "features": [],
+  "creatures": [{"creature": "roseate_spoonbill", "count": 6}, {"creature": "great_egret", "count": 2}],
+  "collectibles": [],
+  "water": {"shallow": [96, 196, 168], "deep": [40, 150, 128]}
+}

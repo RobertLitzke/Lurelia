@@ -1,0 +1,11 @@
+{
+  "name": "victoria_lily",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Victoria lily: a root on the bed of a still pond, drawn as a few giant round pads on the surface, now and then a white flower. Sprites only, so a boat slides over it.",
+  "crown_radius": [1.5, 2.5],
+  "bark": "victoria_lily",
+  "leaf": "victoria_lily",
+  "like": "water_lily",
+  "standing_water": [0.5, 3.0]
+}

@@ -623,6 +623,15 @@
       "default": null,
       "description": "Form \"branching\": how the foliage is massed (`flora::CANOPIES`) —\n\"lobes\" (one lobe over each big limb, notches between, the default),\n\"layers\" (flat tiers, an elder), \"tufts\" (leaves on the twigs only, an\nopen crown), \"cloud\" (one soft mass) or \"vase\" (tall lobes leaning in,\na beech). Form \"canes\" with \"tufts\": a thorny shrub of arching canes\nwith spurs, leaf tufts and berries along the stems (sea buckthorn)."
     },
+    "crook": {
+      "default": null,
+      "description": "Form \"branching\": 0 to 1, how crooked the limbs are. Each first limb\ntakes its own curve, climb and heading instead of all sharing the\nplant's `curve`, and limbs and forks break to new angles at some\njoints: an old ceiba's or kapok's limbs going up and out every which\nway. Default 0, every limb alike.",
+      "format": "float",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
     "crown_base": {
       "default": null,
       "description": "Conifer forms: where the needles start, as a fraction of the height\n(default 0.2; ponderosa pines carry theirs high on a bare trunk).",
@@ -892,6 +901,11 @@
       "format": "float",
       "type": "number"
     },
+    "sprite_crown": {
+      "default": false,
+      "description": "Draw it at full detail as a thin stem with tufts of leaf cards on\ntwigs (broadleaf forms) or whorls of needle sprays (conifer forms),\ninstead of a crown of leaf voxels; past full detail the voxel crown\nstands in. For saplings, whose crowns are too small for leaf voxels.",
+      "type": "boolean"
+    },
     "squash": {
       "default": 1.0,
       "description": "Vertical scale of leaf blobs (below 1 flattens crowns).",
@@ -945,6 +959,15 @@
         "null"
       ]
     },
+    "swag": {
+      "default": null,
+      "description": "Form \"vine\": how heavy its swags between neighbouring crowns are, 1\nas drawn by default. 2 hangs about twice as many strands, each two\nvoxels deep, with twice the dangles at twice the length (Lowmouth's\nmoss).",
+      "format": "float",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
     "sweep": {
       "anyOf": [
         {
@@ -969,6 +992,15 @@
     "thin_limbs": {
       "default": null,
       "description": "Limbs thinner than this radius, metres, are drawn as sticks: one thin\nline of voxels meshed as a smooth tube along the limb (a thread),\ninstead of a lumpy chain two or three voxels thick. For twiggy and\ngnarled trees, mangrove prop roots, bare winter crowns. Leave unset\non dense forests: each stick costs about 15-20 quads a metre.",
+      "format": "float",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "tier": {
+      "default": null,
+      "description": "Form \"branching\", canopy \"lobes\" or \"vase\": 0 to 1, how far the crown\nbreaks into tiers of flat pads with sky between them instead of one\nmass of domes: more first limbs, leaving lower down the trunk and\nreaching further out, each under a flatter lobe, with fewer notches\nbridged and no crest. A mature beech or oak in a wood, a banyan.\nDefault 0. A new key rather than a canopy style, so builds from before\nit still read the plants that use it.",
       "format": "float",
       "type": [
         "number",

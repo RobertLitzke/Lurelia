@@ -80,6 +80,13 @@ pub struct WorldDef {
     /// marks rather than rock beds: they stay put when beds swell or fold.
     #[serde(default)]
     pub strata_level: Vec<String>,
+    /// How much of the cut banks of rivers and lakes is turfed over, 0 to 1:
+    /// the face takes the biome's ground and earth in place of bare rock
+    /// bands, from the water up to the lip (gen/column.rs `bank_map`). For
+    /// green country; 0 (the default) leaves the strata showing, as a
+    /// canyon or a chalk stream should.
+    #[serde(default)]
+    pub bank_turf: f32,
     /// Materials the mesher draws with bevelled edges in this world only, as
     /// if their library entry said `"facet": true`: every corner is placed by
     /// surface nets, so square edges get a chamfer and a one-voxel step (a

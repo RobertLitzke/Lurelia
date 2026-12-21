@@ -219,6 +219,10 @@ fn vs_sprite(@builtin(vertex_index) vi: u32) -> SpriteOut {
         if (still) {
             fade = STALK_FADE;
         }
+        // Word3 bit 24 (sprites.rs REACH): a sapling's leader.
+        if (((q.w >> 24u) & 1u) == 1u) {
+            fade = REACH_FADE;
+        }
         var fd = 1.0 - smoothstep(fade.x, fade.y, dist);
         if (fade_class <= 1u && !still) {
             // Each tuft ends at its own distance, spread from well inside the
@@ -404,15 +408,17 @@ fn vs_sprite(@builtin(vertex_index) vi: u32) -> SpriteOut {
         // here.
         let f = 1.0 - smoothstep(LEAF_FADE.x, LEAF_FADE.y, dist);
         let ph = seed * 0.37 + dot(root.xz, vec2<f32>(0.21, 0.33));
-        let swell = 0.035 * sin(t * 0.9 + ph) + 0.02 * sin(t * 1.7 + ph * 2.3);
+        // Small and always above the water: a pad that dipped under the
+        // surface flickered against it (z-fighting), worst on a still lake.
+        let swell = 0.02 * sin(t * 0.9 + ph) + 0.012 * sin(t * 1.7 + ph * 2.3);
         let across = vec3<f32>(cos(angle), 0.0, sin(angle));
         let along = vec3<f32>(-across.z, 0.0, across.x);
         let cu = (u - 0.5) * w * f;
         let cv = (v - 0.5) * h * f;
-        world = vec3<f32>(root.x, root.y + 0.04 + swell, root.z) + across * cu + along * cv;
+        world = vec3<f32>(root.x, root.y + 0.075 + swell, root.z) + across * cu + along * cv;
         // The rim rides the swell a touch later than the middle, so a patch
         // of pads ripples instead of sliding as one sheet.
-        world.y += 0.02 * sin(t * 1.3 + ph + (cu + cv) * 0.8);
+        world.y += 0.012 * sin(t * 1.3 + ph + (cu + cv) * 0.8);
         normal = vec3<f32>(0.0, 1.0, 0.0);
     } else if (kind == 3u) {
         // Arch: a fern frond lying flat, rising from the root at `droop` and
@@ -449,7 +455,9 @@ fn vs_sprite(@builtin(vertex_index) vi: u32) -> SpriteOut {
     } else if (kind == 2u) {
         // Spray: a conifer branch from the root out along heading `angle`,
         // drooping; plane 0 lies flat, plane 1 stands upright. The tip bobs.
-        let f = grow(1.0 - smoothstep(LEAF_FADE.x, LEAF_FADE.y, dist)) * thin.x;
+        // Bit 24 (sprites.rs REACH): a sapling's, which lasts to REACH_FADE.
+        let reach = select(LEAF_FADE, REACH_FADE, ((q.w >> 24u) & 1u) == 1u);
+        let f = grow(1.0 - smoothstep(reach.x, reach.y, dist)) * thin.x;
         let droop = f32((q.w >> 12u) & 63u) * 1.5 * 0.0174533;
         let head = vec3<f32>(cos(angle), 0.0, sin(angle));
         let along = head * cos(droop) - vec3<f32>(0.0, sin(droop), 0.0);
@@ -464,7 +472,9 @@ fn vs_sprite(@builtin(vertex_index) vi: u32) -> SpriteOut {
         normal = normalize(vec3<f32>(0.0, 0.8, 0.0) + head * 0.5);
     } else {
         // Billboard: centred on the root, facing the camera, fluttering a little.
-        let f = grow(1.0 - smoothstep(LEAF_FADE.x, LEAF_FADE.y, dist)) * thin.x;
+        // Bit 24 (sprites.rs REACH): a sapling's, which lasts to REACH_FADE.
+        let reach = select(LEAF_FADE, REACH_FADE, ((q.w >> 24u) & 1u) == 1u);
+        let f = grow(1.0 - smoothstep(reach.x, reach.y, dist)) * thin.x;
         let d = normalize(root - g.cam_pos.xyz);
         var right = cross(d, vec3<f32>(0.0, 1.0, 0.0));
         if (dot(right, right) < 1e-6) {
@@ -476,8 +486,17 @@ fn vs_sprite(@builtin(vertex_index) vi: u32) -> SpriteOut {
         let r2 = right * cos(roll) + up * sin(roll);
         let u2 = -right * sin(roll) + up * cos(roll);
         let sway = (wind3 * (0.01 * wind_scale() + 0.03 * gs) + vec3<f32>(0.0, 0.01, 0.0) * sin(t * 3.3 + seed * 0.7)) * (1.0 + sin(t * 1.3 + seed));
-        world = root + (r2 * (u - 0.5) + u2 * (v - 0.5)) * w * f + sway * f;
-        if (dir < 6u) {
+        // As tall as it is wide, unless it says otherwise (a glow-worm's
+        // strand hangs twice its width): `h` over `w0` keeps the thinning.
+        world = root + (r2 * (u - 0.5) + u2 * (v - 0.5) * (h / w0)) * w * f + sway * f;
+        if (dir == 3u) {
+            // A card under a crown faces down, and the sky-and-ground ambient
+            // gave it the ground's colour alone: in a forest's shade, near
+            // black, and a tree fern's fronds seen from below went to black
+            // spikes. Seen from under a canopy a leaf is lit through, by the
+            // sky above it: light it as one tilted up and toward the eye.
+            normal = normalize(vec3<f32>(-d.x, 0.0, -d.z) * 0.9 + vec3<f32>(0.0, 0.45, 0.0));
+        } else if (dir < 6u) {
             normal = normalize(dir_normal(dir) + vec3<f32>(0.0, 0.6, 0.0));
         }
     }
@@ -490,7 +509,16 @@ fn vs_sprite(@builtin(vertex_index) vi: u32) -> SpriteOut {
         world = vec3<f32>(world.x, root.y + up * (1.0 - 0.85 * tr.x), world.z) + vec3<f32>(tr.y, 0.0, tr.z) * up * 0.45 * tr.x;
     }
     var out: SpriteOut;
-    out.clip = g.view_proj * vec4<f32>(world, 1.0);
+    // Flat litter is drawn pulled a little toward the eye, along the line of
+    // sight so it stays where it is on screen, each card by its own share:
+    // two that overlap (a leaf spot over its neighbour's, twigs on leaves)
+    // then never share a depth and flicker as the camera moves.
+    var drawn = world;
+    if (kind == 6u && ((q.w >> 8u) & 1u) == 0u) {
+        let k = f32(hash3u(vec3<i32>(floor(root * 16.0)) + vec3<i32>(i32(seed), 29, 83)) & 255u) / 255.0;
+        drawn = world + (g.cam_pos.xyz - world) * (0.001 + 0.002 * k);
+    }
+    out.clip = g.view_proj * vec4<f32>(drawn, 1.0);
     out.uv = vec2<f32>(u, 1.0 - v);
     out.layer = layer;
     var tc = vec3<f32>(1.0);
@@ -540,7 +568,7 @@ fn vs_sprite(@builtin(vertex_index) vi: u32) -> SpriteOut {
         // lamp_light): unshadowed, not dappled.
         out.light += lamp_light(lit_at, normal) * fog.a;
     }
-    if (layer == L_GLOW_THREADS || layer == L_GLOW_MOSS) {
+    if (layer == L_GLOW_THREADS || layer == L_GLOW_STRANDS || layer == L_GLOW_MOSS) {
         // Glow-worm threads and glowing moss give their own light.
         out.light = max(out.light, vec3<f32>(0.9) * fog.a);
     }
@@ -589,7 +617,7 @@ fn sprite_shade(in: SpriteOut, tx: vec4<f32>) -> vec3<f32> {
     // to straw, a leaf only takes the year's colour. A glow-worm's thread is
     // not a plant and keeps its own.
     var c = tx.rgb * in.tint;
-    if (in.layer != L_GLOW_THREADS && in.layer != L_GLOW_MOSS) {
+    if (in.layer != L_GLOW_THREADS && in.layer != L_GLOW_STRANDS && in.layer != L_GLOW_MOSS) {
         if (in.grass > -0.5) {
             c = select(seasoned(c), strawed(c), in.grass > 0.5);
         }

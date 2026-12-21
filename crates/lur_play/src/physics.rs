@@ -213,6 +213,37 @@ pub fn hits_hard(store: &Store, p: Vec3, half_w: f32, height: f32) -> bool {
     overlaps(store, p, half_w, height, |s, x, y, z| s.solid(x, y, z) && !s.get(x, y, z).is_some_and(crate::mesh::sprites::leafy))
 }
 
+/// `hits` for an animal on foot: brush and leaves give way, so a deer
+/// pushes through a bush rather than snagging on it, hopping onto it or
+/// standing on top of it (creatures/walk.rs). Trunks, rock and water
+/// still stop it.
+pub fn hits_firm(store: &Store, p: Vec3, half_w: f32, height: f32) -> bool {
+    use crate::world::store::Cell;
+    overlaps(store, p, half_w, height, |s, x, y, z| matches!(s.cell(x, y, z), Cell::Solid | Cell::Water) && !s.get(x, y, z).is_some_and(crate::mesh::sprites::leafy))
+}
+
+/// How much of a box with feet at `p` is brush (foliage voxels), 0 to 1,
+/// from two slices through it at a quarter and three fifths of its height.
+pub fn brush(store: &Store, p: Vec3, half_w: f32, height: f32) -> f32 {
+    use crate::world::store::Cell;
+    let x0 = ((p.x - half_w) * V).floor() as i32;
+    let x1 = ((p.x + half_w) * V).floor() as i32;
+    let z0 = ((p.z - half_w) * V).floor() as i32;
+    let z1 = ((p.z + half_w) * V).floor() as i32;
+    let (mut n, mut leaf) = (0u32, 0u32);
+    for f in [0.25, 0.6] {
+        let y = ((p.y + height * f) * V).floor() as i32;
+        for z in z0..=z1 {
+            for x in x0..=x1 {
+                n += 1;
+                let c = store.cell(x, y, z);
+                leaf += (c == Cell::Foliage || (c == Cell::Solid && store.get(x, y, z).is_some_and(crate::mesh::sprites::leafy))) as u32;
+            }
+        }
+    }
+    leaf as f32 / n.max(1) as f32
+}
+
 /// `hits` for a body that can swim: water voxels are not in the way. An
 /// imported map fills its water zones with solid voxels, so without this a
 /// pool is a floor and a flooded tunnel is a block of rock.

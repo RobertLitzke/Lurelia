@@ -1,7 +1,7 @@
 {
   "name": "sloth",
   "version": 1,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "Brown-throated three-toed sloth: a shaggy grey-brown body tinged green by the algae in its coat, a small round pale face with a dark mask through the eyes, long arms ending in hooked claws, and a stub of a tail. Lives alone in a crown and moves through the trees at a creep (canopy, walk 0.12 m/s): it climbs at its own pace, steps across only the narrowest gaps, and rests six times as long as a monkey, mostly curled up asleep. Built on the monkey, bulked out with fur and the tail cut back.",
   "colors": {
     "coat": [128, 120, 94],

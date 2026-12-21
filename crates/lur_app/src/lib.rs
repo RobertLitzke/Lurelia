@@ -1,7 +1,7 @@
 //! What a small game on these crates runs in: a window, input, a fixed-step
 //! clock and clickable buttons. It can also run without a window, for
 //! screenshots, and time itself in real time (`meter`). A game implements
-//! `Game` and calls `run`. The prototypes in `protos/` use it.
+//! `Game` and calls `run`.
 //!
 //! Lurelia has its own window and frame loop (src/main.rs), which know its
 //! screens, its settings and how its worlds load.

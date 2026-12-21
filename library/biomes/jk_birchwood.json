@@ -1,12 +1,12 @@
 {
   "name": "jk_birchwood",
-  "version": 1,
+  "version": 3,
   "introduced_by": "jokulgil",
-  "notes": "The birch and rowan woods: slender chalk-white trunks under a light canopy, the brightest wood on the map, waist-high bracken, primroses and foxgloves, rowans heavy with berries.",
+  "notes": "The birch and rowan woods: slender chalk-white trunks under a light canopy, the brightest wood on the map, waist-high bracken, primroses and foxgloves, rowans heavy with berries. Forests taller (2026-12-18): canopy trees x1.40, to a closed crown cover like Kitehold's maple wood. Forests taller (2026-12-18): leaf litter and sparse grass under the birches, not moss grass (grass tufts under a closed canopy cost ~1.5 ms and read as a lawn).",
   "habitat": "broadleaf_forest",
   "priority": 9,
   "rules": {"region": "jk_birch"},
-  "surface": "moss_grass",
+  "surface": "forest_floor",
   "subsurface": "dirt",
   "rock": "montserrat_conglomerate",
   "soil": 0.6,
@@ -14,10 +14,10 @@
   "plants": [
     {
       "plant": "silver_birch",
-      "density": 0.04,
+      "density": 0.05598,
       "placement": {"verb": "clustered", "params": {"size": 24, "min": 0.35, "max": 0.6}}
     },
-    {"plant": "rowan", "density": 0.012, "placement": {"verb": "clustered", "params": {"size": 18}}},
+    {"plant": "rowan", "density": 0.0168, "placement": {"verb": "clustered", "params": {"size": 18}}},
     {
       "plant": "bracken",
       "density": 0.04,

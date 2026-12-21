@@ -1,0 +1,11 @@
+{
+  "name": "arena_ladder_warn",
+  "version": 1,
+  "introduced_by": "gun_ladder",
+  "notes": "GUN LADDER: somebody else reached the last rung, so one kill with the digger wins it for them. A warning to everybody: their name in the alert lettering, a red pulse at the edges and the warning chime.",
+  "color": [255, 70, 50],
+  "say": {"lane": "banner", "size": 2.8, "hold_s": 2.2, "priority": 5, "expire_s": 3.0, "style": "arena_alert"},
+  "tint": {"alpha": 0.35, "attack": 0.05, "secs": 0.9},
+  "sound": {"chime": "warn", "gain": 0.65},
+  "rumble": 0.3
+}

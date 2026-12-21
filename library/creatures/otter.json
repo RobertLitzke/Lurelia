@@ -31,7 +31,7 @@
   "ops": [
     {"op": "ellipsoid", "centre": [16, 8, 22.5], "radius": [4.7, 4.6, 10.8], "mat": "coat"},
     {"op": "recolour_below", "y": 5, "from": "coat", "to": "belly"},
-    {"op": "segment", "points": [[16, 8.6, 14], [16, 9.4, 10.5]], "mat": "coat", "part": "neck", "radius": 3.3},
+    {"op": "segment", "points": [[16, 8.6, 14], [16, 9.4, 10.5]], "mat": "coat", "part": "head", "radius": 3.3},
     {"op": "ellipsoid", "centre": [16, 9.8, 7.6], "radius": [4.1, 3.5, 4.6], "mat": "coat", "part": "head"},
     {"op": "ellipsoid", "centre": [16, 8.4, 4.0], "radius": [2.7, 2.1, 2.5], "mat": "muzzle", "part": "head"},
     {"op": "ellipsoid", "centre": [16, 9.2, 1.7], "radius": [1.5, 1.1, 1.1], "mat": "dark", "part": "head"},
@@ -79,8 +79,7 @@
     "plan": "quadruped",
     "bones": [
       {"name": "body", "role": "root"},
-      {"name": "neck", "role": "neck", "parent": "body", "joint": [16, 8.6, 13.5]},
-      {"name": "head", "role": "head", "parent": "neck", "joint": [16, 9.2, 10.5]},
+      {"name": "head", "role": "head", "parent": "body", "joint": [16, 8.6, 13.5]},
       {"name": "ear_l", "role": "ear", "parent": "head", "joint": [12.4, 11.5, 9.6], "side": "l"},
       {"name": "ear_r", "role": "ear", "parent": "head", "joint": [19.6, 11.5, 9.6], "side": "r"},
       {"name": "leg_fl", "role": "leg", "parent": "body", "joint": [13.253, 4.5, 15.446], "side": "l", "pair": 0},

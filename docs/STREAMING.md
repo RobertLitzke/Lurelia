@@ -51,6 +51,7 @@ copy in `dist/stream` is separate because other builds read `library/` and
 the working tree when it was packaged, committed or not. Git ignores it.
 It also takes the git-ignored library entries and `local/worlds/`, which may
 hold material that can't be redistributed, so don't share it or release it.
+`tools\package_release.ps1` makes the copy to release (GUIDE.md, "Build and run").
 
 Its saves, in `dist/stream/saves`, start as a copy of `saves/` and are separate
 from then on. Progress made on the TV does not appear in the main game, or the
@@ -62,16 +63,39 @@ each other.
 
 - Opens borderless fullscreen on the primary monitor, which is the one
   Sunshine captures by default.
-- Turns vsync on, so the game leaves GPU time for Sunshine's capture and
-  encoding. Like fullscreen, this does not change the saved settings. Turning
-  either one off in SETTINGS still works for that run.
+- Sets VSYNC to Fast (mailbox): no tearing, and less lag than On. Like
+  fullscreen, this does not change the saved settings, and changing either
+  in SETTINGS still works for that run.
+- Starts with PERFORMANCE STATS off. SETTINGS turns them back on.
+- Draws a dot for the crosshair and leaves out the outline on the voxel being
+  aimed at.
+- Shows only the controller's controls on the help screen (Back), and B
+  closes it.
 - Brings the window to the front at the start. If something else takes focus
   later, any controller button brings the game back (Windows can refuse).
+
+A panic during play closes the world instead of the game: it saves if it
+still can, goes back to the title and says so at the bottom, and the stream
+carries on. Every panic's message, file and line go to `crash.log` in the save
+folder, `dist/stream/saves/crash.log` for the packaged copy, since the game has
+no console under Sunshine. A second panic within 10 s, or one outside a frame,
+still ends the game; Sunshine's log then shows exit code 101 and the stream
+ends. Moonlight can hang on the last frame after that: Back or Home on the TV
+remote gets out, and Settings, Apps, Moonlight, Force stop if it won't.
+`LUR_PANIC_AFTER=N` forces a panic N seconds into play, to try the recovery.
 
 With or without `--stream`, the sound moves to the new device when Windows'
 default output changes, because Sunshine can switch it after the game starts.
 
 The game reads the first controller it finds, so leave others unplugged from
-the PC while streaming. In the menus, A picks and B goes back; Start opens the
+the PC while streaming. A pad plugged into the PC takes XInput slot 0, ahead
+of Sunshine's virtual one, and the game then ignores the TV's controller. In the menus, A picks and B goes back; Start opens the
 pause menu, where EXIT GAME saves and quits. Some actions still need a
 keyboard.
+
+Clicking both sticks in together is F2, screenshot mode: the world pauses and
+the camera comes free. The left stick flies it, A and B raise and lower it, LB
+is faster, the right stick looks, the d-pad zooms (up and down) and tilts the
+horizon (left and right), and RT takes the shot, which is saved on the PC in
+`screenshots/` as F2's are. Start, or both sticks again, goes back to the
+game.

@@ -1,7 +1,7 @@
 {
   "name": "maya_palace",
   "version": 1,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "A Maya palace range, 28 m long and 7.5 m deep on a 2 m platform with a 15 m stair; it faces local -Z and has seven doorways into corbel-vaulted rooms and a back gallery. The west end has lost its roof and frieze and one vault stands open to the sky, with rubble spilled over the front; it carves a level platform.",
   "size": [128, 32, 58],
   "anchor": [64, 0, 24],

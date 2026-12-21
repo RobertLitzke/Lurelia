@@ -1127,7 +1127,7 @@
    "radius": 4.5,
    "depth": 9,
    "skylights": 4,
-   "wall": "basalt"
+   "cave": "lava_tube_cave"
   },
   {
    "year": -11900,
@@ -1158,7 +1158,7 @@
    "radius": 3.5,
    "depth": 8,
    "skylights": 3,
-   "wall": "basalt"
+   "cave": "lava_tube_cave"
   },
   {
    "year": -11900,
@@ -1189,7 +1189,7 @@
    "radius": 3.5,
    "depth": 8,
    "skylights": 3,
-   "wall": "basalt"
+   "cave": "lava_tube_cave"
   },
   {
    "year": -11899,
@@ -1235,8 +1235,8 @@
     0.25,
     0.85
    ],
-   "wall": "basalt",
-   "poi": "the Braid"
+   "poi": "the Braid",
+   "cave": "lava_tube_cave"
   },
   {
    "year": -11899,
@@ -1287,8 +1287,8 @@
     0.15,
     1.0
    ],
-   "wall": "basalt",
-   "poi": "the Undertube"
+   "poi": "the Undertube",
+   "cave": "lava_tube_cave"
   },
   {
    "year": -11899,
@@ -1323,7 +1323,7 @@
    "mouths": "none",
    "vary": 0.3,
    "skylights": 1,
-   "wall": "basalt"
+   "cave": "lava_tube_cave"
   },
   {
    "year": -11899,
@@ -1360,8 +1360,8 @@
    "chambers": 1,
    "chamber": 2.2,
    "skylights": 1,
-   "wall": "basalt",
-   "poi": "the Bat Hall"
+   "poi": "the Bat Hall",
+   "cave": "lava_tube_cave"
   },
   {
    "year": -11899,
@@ -1407,8 +1407,8 @@
     0.15,
     0.9
    ],
-   "wall": "basalt",
-   "poi": "the East Braid"
+   "poi": "the East Braid",
+   "cave": "lava_tube_cave"
   },
   {
    "year": -11899,
@@ -1450,7 +1450,7 @@
    "chambers": 2,
    "chamber": 1.8,
    "skylights": 1,
-   "wall": "basalt"
+   "cave": "lava_tube_cave"
   },
   {
    "year": -11899,
@@ -1484,8 +1484,8 @@
    "depth": 9,
    "mouths": "start",
    "vary": 0.2,
-   "wall": "basalt",
-   "poi": "the Pilgrims' Door"
+   "poi": "the Pilgrims' Door",
+   "cave": "lava_tube_cave"
   },
   {
    "year": -11899,
@@ -1521,7 +1521,7 @@
     0.4,
     1.0
    ],
-   "wall": "basalt"
+   "cave": "lava_tube_cave"
   },
   {
    "year": -11899,
@@ -1556,8 +1556,8 @@
    "mouths": "start",
    "vary": 0.2,
    "skylights": 1,
-   "wall": "basalt",
-   "poi": "the Fern Door"
+   "poi": "the Fern Door",
+   "cave": "lava_tube_cave"
   },
   {
    "year": -11800,
@@ -4376,6 +4376,40 @@
    "bearing": 120
   },
   {
+   "year": -40,
+   "event": "lake",
+   "cause": "a third pan out in the middle of the Plain, where the buried bed coming down from under the lava runs shallow",
+   "name": "pan_mid",
+   "at": [
+    690,
+    700
+   ],
+   "radius": 10,
+   "depth": 0.9,
+   "bed": "lake_mud",
+   "bank": "river_mud",
+   "ragged": 0.4,
+   "stretch": 1.3,
+   "bearing": 30
+  },
+  {
+   "year": -40,
+   "event": "lake",
+   "cause": "a pan far out on the southern Plain, a long way from the Lessa, on the buried bed that runs down past the south dog town",
+   "name": "pan_far_south",
+   "at": [
+    455,
+    1400
+   ],
+   "radius": 10,
+   "depth": 0.9,
+   "bed": "lake_mud",
+   "bank": "river_mud",
+   "ragged": 0.4,
+   "stretch": 1.4,
+   "bearing": 150
+  },
+  {
    "year": -50,
    "event": "region",
    "cause": "the north prairie-dog town, under the lava's edge",
@@ -5179,15 +5213,13 @@
   {
    "year": 1103,
    "event": "roost",
-   "cause": "THE EXODUS: at sunset the bats come up out of the largest skylight, and with them the ember drakes",
+   "cause": "THE EXODUS: at sunset the bats come up out of the largest skylight",
    "at": [
     581,
     203
    ],
    "creatures": [
-    "bat",
-    "bat",
-    "ember_drake"
+    "bat"
    ],
    "count": 55,
    "hours": [
@@ -5638,7 +5670,8 @@
    "height": 101.6,
    "radius": 4.4,
    "lining": "lumen_moss",
-   "poi": "the glowing gallery"
+   "poi": "the glowing gallery",
+   "cave": "lava_tube_cave"
   },
   {
    "year": 1106,
@@ -8641,7 +8674,7 @@
    "cause": "a cairn hung with cloth on the high moor",
    "structure": "cloth_cairn",
    "at": [
-    1496.6,
+    1473.0,
     902.6
    ],
    "bearing": 90

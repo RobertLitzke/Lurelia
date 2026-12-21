@@ -1,8 +1,8 @@
 {
   "name": "sapling_maple",
-  "version": 3,
+  "version": 5,
   "introduced_by": "glassfall",
-  "notes": "A young broadleaf, head high to twice that, waiting in the shade for a gap in the canopy. v2: turns the same reds, oranges and golds as the grown maples instead of the generic autumn leaf. v3: drawn `broad`: the maple's `branching` limbs packed into a sapling's small crown merged into lumps of bark.",
+  "notes": "A young broadleaf, head high to twice that, waiting in the shade for a gap in the canopy. v2: turns the same reds, oranges and golds as the grown maples instead of the generic autumn leaf. v3: drawn `broad`: the maple's `branching` limbs packed into a sapling's small crown merged into lumps of bark. Forests taller (2026-12-18): no tiers, though its parent's crown now has them. Sprite crown (2026-12-19): at full detail a thin leaning stem with tufts of leaf cards on twigs, or whorls of needle sprays, instead of a crown of leaf voxels that came out a ball or a stack of boxes; past it the old crown stands in.",
   "form": "broad",
   "height": [2.4, 4.2],
   "trunk_radius": [0.05, 0.08],
@@ -24,5 +24,7 @@
   "max_slope": 0.8,
   "like": "maple",
   "autumn": "maple_red",
-  "site": {"shade": [0.25, 1.0]}
+  "site": {"shade": [0.25, 1.0]},
+  "tier": 0.0,
+  "sprite_crown": true
 }

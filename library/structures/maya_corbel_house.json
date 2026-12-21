@@ -1,7 +1,7 @@
 {
   "name": "maya_corbel_house",
   "version": 1,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "A vaulted stone house 7 m by 6 m under a plaster roof comb 6 m above the ground, on a platform 14 m by 10 m with a stair on local -Z, one 1.5 x 2.25 m doorway in the middle of the front, two small windows beside it and a bench along the back wall. It carves nothing.",
   "size": [56, 26, 52],
   "anchor": [28, 0, 28],

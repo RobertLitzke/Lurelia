@@ -1,0 +1,19 @@
+{
+  "name": "casing_shell",
+  "version": 1,
+  "introduced_by": "arena_firing",
+  "notes": "A spent shotgun hull: red, bigger and slower than a brass casing, a duller bounce (combat/brass.rs).",
+  "shape": "chip",
+  "count": [1, 1],
+  "speed": [1.6, 2.4],
+  "cone_deg": 15,
+  "life": [2.4, 3.0],
+  "size": [0.04, 0.04],
+  "gravity": 9.8,
+  "drag": 0.5,
+  "settle": true,
+  "color": [170, 40, 34],
+  "near_fade": 0.12,
+  "bounce": 0.25,
+  "most": 16
+}

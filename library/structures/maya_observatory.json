@@ -1,7 +1,7 @@
 {
   "name": "maya_observatory",
   "version": 1,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "A round masonry observatory 11.5 m tall on a platform 3 m above the ground, with a 6 m stair on local -Z, a drum tower of 10 m diameter with a plaster cornice, a 1.5 x 2.25 m door in front, a corbel-vaulted chamber with a carved pillar and three sight slits through the east, west and back walls. It carves nothing.",
   "size": [72, 56, 96],
   "anchor": [36, 0, 60],

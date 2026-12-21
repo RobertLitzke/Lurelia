@@ -1,0 +1,19 @@
+{
+  "name": "petals_yellow",
+  "version": 2,
+  "introduced_by": "xtabentun",
+  "notes": "Ground buried in fallen yellow ipe petals, the floor of Xtabentun's yellow grove. v2: the flat gold read as paint; now fresh petals over older ones gone ochre, with leaf litter, twigs and short grass with yellow flowers through it.",
+  "smooth": true,
+  "sprites": "grass",
+  "scatter": [{"sprite": "leaf_litter", "share": 0.3}, {"sprite": "twigs", "share": 0.04}],
+  "texture": {
+    "pattern": "speckle",
+    "base": [230, 180, 44],
+    "alt": [150, 118, 48],
+    "scale": 3,
+    "contrast": 1.0,
+    "calm": {"base": [232, 184, 48], "alt": [156, 124, 54]}
+  },
+  "grass": {"sparse": 0.1, "dense": 0.45, "short": 0.5},
+  "bloom": {"flower": "yellow", "share": 0.35}
+}

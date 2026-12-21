@@ -1,0 +1,79 @@
+{
+  "name": "aurora_eel",
+  "version": 1,
+  "introduced_by": "kaldvik",
+  "notes": "undulate: Aurora eel: a twelve-metre eel that swims through the night sky over the fjords and the ice, its body a patchwork of glowing pink, green and violet facets, a pointed salmon-pink head with green eyes and a low pink fin from the neck to the tail tip. It turns slow circles high over the water, its body winding from side to side, and goes when the light comes. Its sea form (aurora_eel_sea) swims the fjord.",
+  "voxel": 0.1875,
+  "half_w": 0.4,
+  "height": 1.2,
+  "colors": {
+    "body": [192, 117, 153, 1.0],
+    "head": [221, 150, 143, 0.9],
+    "mint": [166, 220, 185, 1.5],
+    "fin": [220, 140, 178, 1.3],
+    "eye": [60, 150, 116, 1.0]
+  },
+  "behaviour": {
+    "movement": "undulate",
+    "walk_speed": 2.4,
+    "flee_speed": 3.2,
+    "wary": 0,
+    "fly_height": 14,
+    "leap": 0,
+    "spawn_chance": 0.05,
+    "group": null,
+    "flight": "flap",
+    "wingbeat": 0.6,
+    "active": "nocturnal",
+    "off_hours": 0.0,
+    "voice": {
+      "size": 2.5,
+      "calls": [{"cry": "moan", "on": "idle", "every_s": [90, 300], "chance": 0.4, "chorus": 0.2, "chorus_m": 400}]
+    }
+  },
+  "ops": [
+    {"op": "ellipsoid", "centre": [16, 3.31, 2.5], "radius": [1.2, 1.3, 2.2], "mat": "head"},
+    {"op": "ellipsoid", "centre": [16, 3.31, 5.5], "radius": [1.8, 1.9, 2.2], "mat": "head"},
+    {"op": "ellipsoid", "centre": [16, 3.31, 9], "radius": [1.9, 2.0, 2.2], "mat": "body"},
+    {"op": "ellipsoid", "centre": [16, 3.31, 11.4], "radius": [1.8, 1.9, 1.3], "mat": "body", "part": "t1"},
+    {"op": "ellipsoid", "centre": [16, 3.31, 13.15], "radius": [1.69, 1.79, 1.3], "mat": "mint", "part": "t2"},
+    {"op": "ellipsoid", "centre": [16, 3.31, 14.9], "radius": [1.57, 1.68, 1.3], "mat": "body", "part": "t3"},
+    {"op": "ellipsoid", "centre": [16, 3.31, 16.65], "radius": [1.46, 1.57, 1.3], "mat": "mint", "part": "t4"},
+    {"op": "ellipsoid", "centre": [16, 3.31, 18.4], "radius": [1.35, 1.46, 1.3], "mat": "body", "part": "t5"},
+    {"op": "ellipsoid", "centre": [16, 3.31, 20.15], "radius": [1.23, 1.35, 1.3], "mat": "mint", "part": "t6"},
+    {"op": "ellipsoid", "centre": [16, 3.31, 21.9], "radius": [1.12, 1.25, 1.3], "mat": "body", "part": "t7"},
+    {"op": "ellipsoid", "centre": [16, 3.31, 23.65], "radius": [1.0, 1.14, 1.3], "mat": "mint", "part": "t8"},
+    {"op": "ellipsoid", "centre": [16, 3.31, 25.4], "radius": [0.89, 1.03, 1.3], "mat": "body", "part": "t9"},
+    {"op": "ellipsoid", "centre": [16, 3.31, 27.15], "radius": [0.78, 0.92, 1.3], "mat": "mint", "part": "t10"},
+    {"op": "ellipsoid", "centre": [16, 3.31, 28.9], "radius": [0.66, 0.81, 1.3], "mat": "body", "part": "t11"},
+    {"op": "ellipsoid", "centre": [16, 3.31, 30.65], "radius": [0.55, 0.7, 1.3], "mat": "fin", "part": "t12"},
+    {
+      "op": "segment",
+      "points": [[16, 5.20667, 8], [16, 5.10667, 18], [16, 4.50667, 28], [16, 3.80667, 31.5]],
+      "radius": 0.6,
+      "mat": "fin"
+    },
+    {"op": "ellipsoid", "centre": [17.3, 3.90667, 2.6], "radius": [0.5, 0.5, 0.5], "mat": "eye"},
+    {"op": "ellipsoid", "centre": [14.7, 3.90667, 2.6], "radius": [0.5, 0.5, 0.5], "mat": "eye"}
+  ],
+  "ages": {"bones": "none"},
+  "rig": {
+    "plan": "ray",
+    "bones": [
+      {"name": "body", "role": "root"},
+      {"name": "t1", "role": "tail", "parent": "body", "joint": [16, 3.31, 10.5]},
+      {"name": "t2", "role": "tail", "parent": "t1", "joint": [16, 3.31, 12.25]},
+      {"name": "t3", "role": "tail", "parent": "t2", "joint": [16, 3.31, 14.0]},
+      {"name": "t4", "role": "tail", "parent": "t3", "joint": [16, 3.31, 15.75]},
+      {"name": "t5", "role": "tail", "parent": "t4", "joint": [16, 3.31, 17.5]},
+      {"name": "t6", "role": "tail", "parent": "t5", "joint": [16, 3.31, 19.25]},
+      {"name": "t7", "role": "tail", "parent": "t6", "joint": [16, 3.31, 21.0]},
+      {"name": "t8", "role": "tail", "parent": "t7", "joint": [16, 3.31, 22.75]},
+      {"name": "t9", "role": "tail", "parent": "t8", "joint": [16, 3.31, 24.5]},
+      {"name": "t10", "role": "tail", "parent": "t9", "joint": [16, 3.31, 26.25]},
+      {"name": "t11", "role": "tail", "parent": "t10", "joint": [16, 3.31, 28.0]},
+      {"name": "t12", "role": "tail", "parent": "t11", "joint": [16, 3.31, 29.75]}
+    ]
+  },
+  "vary": {"size": 0.12, "shade": 0.04, "hue": 0.03}
+}

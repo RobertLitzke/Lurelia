@@ -160,7 +160,9 @@ off.
   parent's suitability there (shade aside) and the light (1 - 0.6 x shade).
   They are the generic `sapling_conifer` or `sapling_broadleaf` worn in the
   parent's colours. Saplings a biome lists by name (`sapling_fir`) are
-  placed as ordinary entries.
+  placed as ordinary entries. All five `sapling_*` entries set
+  `sprite_crown`: at full detail they are a tube stem with sprite tufts, and
+  past 128 m the old voxel crown (GUIDE.md, "Tree crowns").
 
 ### Fill
 
@@ -276,7 +278,7 @@ leaf mesher draws foliage in 0.5 m cells that need five of their eight voxels
 filled, and a thinner strip vanishes. Frond stalks are one voxel line in a
 `tube` material, which the mesher draws as a smooth thin tube.
 
-Cost, measured with `--stats` on a scratch copy of Jabiru's shore holding 94
+Cost, measured with `--stats` on a flat test shore holding 94
 buriti (14-20 fans each) and nothing else tall: the palms add about 205k
 resident quads, about 2,200 a palm, against 53k (570 a palm) drawn as
 umbrellas; in one view over the grove, 73k drawn against 22k. The frond

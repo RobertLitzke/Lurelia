@@ -1,0 +1,9 @@
+{
+  "name": "grove_ipe_pale",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "The pink grove's paler ipe blossom, shell pink, always letting petals go (`rains`).",
+  "like": "ipe_blossom",
+  "texture": {"base": [238, 136, 180], "alt": [250, 172, 204], "calm": {"base": [238, 136, 180], "alt": [250, 172, 204]}},
+  "rains": "petal_fall"
+}

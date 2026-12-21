@@ -161,7 +161,7 @@ pub const SEASON_DECLINATION: [f32; SEASONS] = [4.0, 14.0, -4.0, -14.0];
 
 /// How much direct sun each facing gets in a day, for each season: the one
 /// fact moss, crusts, frost and lingering snow read for which side of a thing
-/// is the shaded one (notes/INTERACTIONS_PLAN.md phase 2). Each number is
+/// is the shaded one. Each number is
 /// hours of sun weighted by how squarely it strikes: an hour of sun straight
 /// onto the face counts 1, an hour at 60 degrees off counts a half. The
 /// land's own shade (a ridge to the south) is not in it: that is per place

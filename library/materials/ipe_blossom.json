@@ -1,7 +1,7 @@
 {
   "name": "ipe_blossom",
   "version": 1,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "Pink ipe blossom: bright magenta-pink trumpets massed on the bare crown.",
   "like": "blossom_leaves",
   "texture": {"base": [226, 70, 138], "alt": [244, 120, 176], "calm": {"base": [226, 70, 138], "alt": [244, 120, 176]}}

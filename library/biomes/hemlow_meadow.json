@@ -44,6 +44,7 @@
     {"creature": "cow", "count": 3.3},
     {"creature": "sheep", "count": 8.8},
     {"creature": "badger", "count": 2.2},
+    {"creature": "stoat_summer", "count": 2.2},
     {"creature": "toad", "count": 3.3},
     {"creature": "garter_snake", "count": 3.3},
     {"creature": "lapwing", "count": 4}

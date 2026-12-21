@@ -1,0 +1,20 @@
+{
+  "name": "tree_snow",
+  "version": 1,
+  "introduced_by": "tree_thunk",
+  "notes": "Snow shaken out of a crown when something runs into the tree: soft white puffs sifting down a few metres and thinning as they go.",
+  "shape": "puff",
+  "count": [2, 4],
+  "speed": [0.0, 0.5],
+  "cone_deg": 180,
+  "life": [1.6, 3.0],
+  "size": [0.05, 0.22],
+  "size_jitter": 0.4,
+  "gravity": 1.6,
+  "drag": 1.4,
+  "wind": 0.8,
+  "flutter": 0.2,
+  "color": [248, 250, 255],
+  "alpha": 0.6,
+  "near_fade": 0.3
+}

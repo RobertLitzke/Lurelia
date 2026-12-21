@@ -423,7 +423,9 @@ pub fn draw_marks(hud: &mut lur_ui::hud::Hud, marks: &[Mark], view_proj: glam::M
         hud.rect(x - 1.0 * s, y - r, 2.0 * s, r * 2.0, ink);
         hud.rect(x - r * 0.5, y - r * 0.5, r, r, [ink[0], ink[1], ink[2], ink[3] * 0.6]);
         let tw = lur_ui::hud::Hud::text_width(&m.label, s);
-        let lx = (x - tw * 0.5).clamp(2.0, w - tw - 2.0);
+        // A label wider than the view starts at its left edge (the ceiling
+        // must not pass the floor, or clamp panics).
+        let lx = (x - tw * 0.5).clamp(2.0, (w - tw - 2.0).max(2.0));
         hud.label(lx + s, y + r + 2.0 * s + s, s, [0.0, 0.0, 0.0, 0.5 * a], &m.label);
         hud.label(lx, y + r + 2.0 * s, s, ink, &m.label);
     }

@@ -12,15 +12,15 @@ shouldn't use, so `src/layers.rs` lists what each may use, and `cargo test`
 fails when a file uses anything else. A new crate or a new file in `src/`
 needs adding to `LAYERS` there. `EXCEPTIONS` is empty, and should stay so.
 
-A game without voxels can use the first seven (base to shell). `protos/` has two
-small games built on them alone: a city builder (`blocks`) and some musket-age
-drill (`line`). They show whether those crates have what another game needs.
+A game without voxels can use the first seven (base to shell). Two small
+prototypes, a city builder and some musket-age drill, have been built on them
+alone; they are not in this repository.
 From the bottom:
 
 | Layer | Crate | May use | What |
 |---|---|---|---|
 | base | `lur_base` | nothing | small helpers with no game knowledge: Fx hash, blur, compass bearing, noise, the sun's path, frame pacing and tracing |
-| body | `lur_body` | base | bodies with nothing holding them up: rigid parts joined at shared joints, falling, sliding and settling on any ground (`limp`). Bones come in as points in metres, so voxel rigs (lur_play's `anim::limp`) and mesh skeletons (the `line` prototype's soldiers) share it |
+| body | `lur_body` | base | bodies with nothing holding them up: rigid parts joined at shared joints, falling, sliding and settling on any ground (`limp`). Bones come in as points in metres, so voxel rigs (lur_play's `anim::limp`) and mesh skeletons (a prototype's soldiers) share it |
 | audio | `lur_audio` | base | the output device, the filters and noises that sounds are made from, and `Synth`: a game writes its whole mix as one, and `Device` runs it on the sound thread |
 | scene | `lur_scene` | base | plain data that says what to draw, with no GPU code: cameras with and without perspective and the rays for picking, sun and air, lamps, overlay lines, particles, the fonts' measurements, ordinary meshes and their copies |
 | UI | `lur_ui` | base, scene | on-screen type: distance-field text (Cinzel and Cormorant Garamond Italic, and Racing Sans One, Russo One and Creepster for juice; all OFL), compiled in (rebake the atlas with `library/fonts/bake_atlas.py`); the list of things a screen draws; menus and the form the LOOK and EDIT pages share, both with each app's own choices; Lurelia's readouts (`readouts.rs`). The app gives it a logo (`font::set_logo`) |
@@ -79,7 +79,7 @@ others hold far copies (`world/far.rs`, cached as `NAME@ATLAS.far.bin`), which
 draw exactly what the whole trees do at 1 m voxels and coarser, and every tile
 draws those levels from them. `Game::follow_rings` reads a tile's whole trees
 back from its cache in the background as the player nears it and lets them go
-when they leave (notes/UBERWORLD_PLAN.md, "Tiles in memory"). Creatures read
+when they leave. Creatures read
 every tile through `creatures/lands.rs`, and each tile keeps its own herd
 roster (`Entities::rosters`).
 

@@ -19,6 +19,22 @@
     "pupil": [8, 6, 6],
     "beak": [214, 190, 150]
   },
+  "morphs": [
+    {"name": "white", "weight": 3, "notes": "White below, the usual bird of the west."},
+    {
+      "name": "dark_breasted",
+      "weight": 1,
+      "notes": "The dark-breasted form: orange-buff below and on the face's rim, darker above; common in the east and among the females anywhere.",
+      "colors": {
+        "body": [222, 176, 116],
+        "bib": [232, 196, 146],
+        "wing": [180, 140, 92],
+        "head": [196, 152, 98],
+        "tufts": [196, 152, 98],
+        "mottle": [214, 168, 110]
+      }
+    }
+  ],
   "behaviour": {
     "movement": "circle",
     "fly_height": 4,

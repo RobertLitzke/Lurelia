@@ -1,0 +1,12 @@
+{
+  "name": "arena_ladder_up",
+  "version": 1,
+  "introduced_by": "gun_ladder",
+  "notes": "GUN LADDER: the player's kill moved them up a rung. The new gun's name, loud in yellow into hot pink (arena_hot), with the rung under it, a rising chime pitched up with each rung, a short sweep at the edges.",
+  "color": [120, 255, 200],
+  "say": {"lane": "banner", "size": 2.6, "hold_s": 1.4, "priority": 3, "expire_s": 1.5, "style": "arena_hot"},
+  "tint": {"alpha": 0.25, "attack": 0.05, "secs": 0.5, "sweep": true},
+  "view": {"fov": 0.03, "attack": 0.03, "secs": 0.35},
+  "sound": {"chime": "up", "gain": 0.55},
+  "rumble": 0.2
+}

@@ -1,4 +1,4 @@
-//! An atlas: worlds joined at their edges and walked as one (notes/UBERWORLD_PLAN.md).
+//! An atlas: worlds joined at their edges and walked as one.
 //!
 //! An atlas is a folder under `worlds/` with an `atlas.json` and no
 //! chronicle. It names a root world; every world reachable from the root over

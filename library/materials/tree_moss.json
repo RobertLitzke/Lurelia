@@ -1,7 +1,6 @@
 {
   "name": "tree_moss",
   "version": 1,
-  "holds": 2.0,
   "introduced_by": "base",
   "notes": "Moss on bark: green blotches with bark-brown showing between them, so a mossed trunk reads as moss over bark.",
   "smooth": false,
@@ -13,5 +12,6 @@
     "scale": 9,
     "contrast": 1.0,
     "calm": {"base": [104, 78, 52], "alt": [96, 128, 66]}
-  }
+  },
+  "holds": 2.0
 }

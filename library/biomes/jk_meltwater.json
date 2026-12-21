@@ -15,7 +15,7 @@
     {"plant": "fern", "density": 0.02, "placement": {"verb": "clustered", "params": {"size": 8}}},
     {"plant": "rock_moss", "density": 0.2}
   ],
-  "creatures": [{"creature": "dipper", "count": 3}, {"creature": "otter", "count": 1}],
+  "creatures": [{"creature": "dipper", "count": 3}, {"creature": "otter", "count": 1}, {"creature": "moose", "count": 0.6}],
   "sound": {"ground": "stone"},
   "water": {"shallow": [150, 206, 204], "deep": [52, 140, 160]}
 }

@@ -1,0 +1,7 @@
+{
+  "name": "seed_fern_stem",
+  "version": 1,
+  "introduced_by": "hemlow",
+  "notes": "The stems of seed_fern: tree_fern_trunk as a cane material of its own. A cane's bark is meshed as a thin tube for every plant that wears it, so sharing tree_fern_trunk drew the trees' trunks as tubes (2026-12-19).",
+  "like": "tree_fern_trunk"
+}

@@ -1,6 +1,6 @@
 {
   "name": "fox",
-  "version": 5,
+  "version": 6,
   "introduced_by": "base",
   "notes": "Red fox; hunts rabbits. Built at 25 mm voxels from a few overlapping shapes (deep chest, narrow waist, brush tail with a white tip, black socks and ear tips) for the decimated mesh.",
   "voxel": 0.025,
@@ -70,7 +70,7 @@
     {"op": "segment", "points": [[19.0, 8.5, 43], [19.0, 2.6, 41.5]], "radius": 1.8, "mat": "dark", "part": "leg_hr"},
     {"op": "ellipsoid", "centre": [19.0, 1.0, 39.8], "radius": [1.9, 1.0, 2.8], "mat": "dark", "part": "leg_hr"},
     {"op": "ellipsoid", "centre": [16, 27, 14], "radius": [4.9, 4.6, 5.0], "mat": "fox", "part": "head"},
-    {"op": "segment", "points": [[16, 22.5, 20], [16, 25, 15]], "radius": 3.8, "mat": "fox", "part": "head"},
+    {"op": "segment", "points": [[16, 22.5, 20], [16, 25, 15]], "radius": 3.8, "mat": "fox", "part": "neck"},
     {"op": "segment", "points": [[16, 25.8, 11], [16, 24.6, 5.5]], "radius": 2.5, "mat": "fox", "part": "head"},
     {"op": "ellipsoid", "centre": [16, 24.8, 6.5], "radius": [2.0, 1.7, 2.6], "mat": "fox", "part": "head"},
     {"op": "ellipsoid", "centre": [12.3, 24, 13.5], "radius": [2.2, 2.6, 3.0], "mat": "white", "part": "head"},
@@ -89,9 +89,12 @@
   ],
   "rig": {
     "plan": "quadruped",
+    "feed_crouch": 0.08,
+    "feed_head": -0.25,
     "bones": [
       {"name": "body", "role": "root"},
-      {"name": "head", "role": "head", "parent": "body", "joint": [16.0, 24.0, 19.0]},
+      {"name": "neck", "role": "neck", "parent": "body", "joint": [16.0, 22.0, 21.0]},
+      {"name": "head", "role": "head", "parent": "neck", "joint": [16.0, 24.8, 16.5]},
       {"name": "ear_l", "role": "ear", "parent": "head", "joint": [12.0, 30.0, 16.0], "side": "l"},
       {"name": "ear_r", "role": "ear", "parent": "head", "joint": [20.0, 30.0, 16.0], "side": "r"},
       {"name": "leg_fl", "role": "leg", "parent": "body", "joint": [13.0, 16.0, 22.0], "side": "l", "pair": 0},

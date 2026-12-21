@@ -1,7 +1,7 @@
 {
   "name": "water_hyacinth",
   "version": 2,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "Water hyacinth: the marker a hyacinth plant grows from, drawn only as sprites: mats of glossy round leaves on swollen stalks standing a little out of the water, now and then a lilac flower spike (sprites \"floating rosette\"). Its colour is the leaves' green. Older builds, which know no such rule, draw it as the lily pads `floating` gives. v2: floating rosette.",
   "like": "water_lily",
   "sprites": "floating rosette",

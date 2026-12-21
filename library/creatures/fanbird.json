@@ -1,0 +1,114 @@
+{
+  "name": "fanbird",
+  "version": 1,
+  "introduced_by": "faerie",
+  "notes": "The faerie woods' fanbird, the size of a turkey: round and cobalt-blue, faceted with turquoise, a small head under a tall fanned crest, a pale gold bill, gold-brown flight feathers. Its tail is a fan of twenty long feathers, each turquoise with a gold chevron, a dark blue band and a pale tip, carried shut as a long train. Small parties walk the glades of Hemlow's faerie wood, the Hollins and the other fae woods, pecking at the moss and letting you come close; now and then a cock runs up to another, throws the fan open into a disc behind him, droops his wings and bows. The fan's pale tips and gold chevrons glow faintly, and the crest's tips a little. Flushed, it runs, and only when pressed bursts up on short broad wings and comes down a little way off. Faceted mesh: tools/faceted/animals/fanbird.py.",
+  "voxel": 0.032,
+  "half_w": 0.2,
+  "height": 0.95,
+  "colors": {
+    "blue": [60, 86, 150],
+    "deep": [42, 64, 116],
+    "turq": [66, 168, 188],
+    "crest": [50, 125, 150],
+    "crest_tip": [128, 222, 234, 0.35],
+    "bill": [222, 196, 140],
+    "eye": [14, 12, 16],
+    "wing": [66, 168, 188],
+    "flight": [160, 128, 92],
+    "fan": [66, 168, 188],
+    "gold": [214, 172, 104, 0.45],
+    "band": [26, 44, 84],
+    "tip": [158, 232, 238, 0.6],
+    "legs": [132, 98, 70]
+  },
+  "behaviour": {
+    "displays": [{"kind": "courtship"}],
+    "movement": "covey",
+    "walk_speed": 0.9,
+    "flee_speed": 5,
+    "wary": 5,
+    "flightiness": 0.4,
+    "fly_height": 1.2,
+    "flight": "flap_glide",
+    "wingbeat": 6,
+    "flees_from": ["player"],
+    "group": {"size": [2, 5], "spacing": 1.6, "range": 12},
+    "active": "diurnal",
+    "heat": 0.8,
+    "winter": 1.0,
+    "voice": {
+      "calls": [
+        {
+          "cry": "trill",
+          "on": "idle",
+          "hours": "day",
+          "size": 0.9,
+          "every_s": [90, 300],
+          "chorus": 0.3,
+          "chorus_m": 80
+        },
+        {"cry": "rattle", "on": "display:courtship", "size": 0.9},
+        {"cry": "flap", "on": "takeoff", "size": 0.8, "boost": 2}
+      ]
+    }
+  },
+  "ops": [
+    {"op": "ellipsoid", "centre": [16, 13.2, 10.8], "radius": [5.6, 5.9, 7.8], "mat": "blue"},
+    {"op": "recolour_below", "y": 10, "from": "blue", "to": "deep"},
+    {"op": "recolour", "at": [10, 12, 6], "until": [22, 19, 10], "from": "blue", "to": "turq"},
+    {"op": "segment", "points": [[16, 17.2, 5.6], [16, 22.0, 6.4]], "radius": 2.1, "mat": "blue", "part": "head"},
+    {"op": "ellipsoid", "centre": [16, 22.6, 4.7], "radius": [1.9, 1.9, 2.3], "mat": "turq", "part": "head"},
+    {"op": "ellipsoid", "centre": [16, 21.9, 2.2], "radius": [0.7, 0.7, 1.3], "mat": "bill", "part": "head"},
+    {"op": "ellipsoid", "centre": [14.4, 23.0, 4.0], "radius": [0.6, 0.6, 0.6], "mat": "eye", "part": "head"},
+    {"op": "ellipsoid", "centre": [17.6, 23.0, 4.0], "radius": [0.6, 0.6, 0.6], "mat": "eye", "part": "head"},
+    {"op": "segment", "points": [[16, 23.7, 5.9], [16, 28.6, 1.8]], "radius": 0.8, "mat": "crest", "part": "head"},
+    {"op": "segment", "points": [[16, 23.7, 5.9], [16, 30.0, 5.9]], "radius": 0.8, "mat": "crest", "part": "head"},
+    {"op": "segment", "points": [[16, 23.7, 5.9], [16, 28.6, 10.0]], "radius": 0.8, "mat": "crest", "part": "head"},
+    {"op": "segment", "points": [[16, 23.7, 5.9], [16, 25.0, 11.4]], "radius": 0.8, "mat": "crest", "part": "head"},
+    {"op": "recolour", "at": [14, 28, 0], "until": [18, 31, 12], "from": "crest", "to": "crest_tip"},
+    {"op": "ellipsoid", "centre": [10.4, 16.6, 10.0], "radius": [3.0, 0.8, 4.0], "mat": "wing", "part": "wing_l"},
+    {"op": "ellipsoid", "centre": [5.6, 16.8, 9.2], "radius": [3.2, 0.6, 3.4], "mat": "flight", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [2.9, 16.8, 8.6], "radius": [2.0, 0.5, 2.4], "mat": "flight", "part": "wing_l_tip"},
+    {"op": "ellipsoid", "centre": [21.6, 16.6, 10.0], "radius": [3.0, 0.8, 4.0], "mat": "wing", "part": "wing_r"},
+    {"op": "ellipsoid", "centre": [26.4, 16.8, 9.2], "radius": [3.2, 0.6, 3.4], "mat": "flight", "part": "wing_r_tip"},
+    {"op": "ellipsoid", "centre": [29.1, 16.8, 8.6], "radius": [2.0, 0.5, 2.4], "mat": "flight", "part": "wing_r_tip"},
+    {"op": "ellipsoid", "centre": [16, 14.8, 21.5], "radius": [3.4, 1.2, 7.2], "mat": "fan", "part": "tail"},
+    {"op": "recolour", "at": [12, 12, 23], "until": [20, 17, 24], "from": "fan", "to": "gold"},
+    {"op": "recolour", "at": [12, 12, 25], "until": [20, 17, 27], "from": "fan", "to": "band"},
+    {"op": "ellipsoid", "centre": [16, 12.9, 28.4], "radius": [3.0, 0.7, 1.6], "mat": "tip", "part": "tail"},
+    {
+      "op": "segment",
+      "points": [[13.75, 10.4, 11.7], [13.5, 1.7, 11.9]],
+      "radius": 0.7,
+      "mat": "legs",
+      "part": "leg_l"
+    },
+    {"op": "ellipsoid", "centre": [13.5, 1.6, 10.8], "radius": [1.4, 0.55, 2.0], "mat": "legs", "part": "leg_l"},
+    {
+      "op": "segment",
+      "points": [[18.25, 10.4, 11.7], [18.5, 1.7, 11.9]],
+      "radius": 0.7,
+      "mat": "legs",
+      "part": "leg_r"
+    },
+    {"op": "ellipsoid", "centre": [18.5, 1.6, 10.8], "radius": [1.4, 0.55, 2.0], "mat": "legs", "part": "leg_r"}
+  ],
+  "rig": {
+    "plan": "bird",
+    "bones": [
+      {"name": "body", "role": "root"},
+      {"name": "head", "role": "head", "parent": "body", "joint": [16, 11.3, 8.25]},
+      {"name": "wing_l", "role": "wing", "parent": "body", "joint": [13.97, 16.3, 7.6], "side": "l"},
+      {"name": "wing_l_tip", "role": "wing", "parent": "wing_l", "joint": [5.16, 16.75, 5.15], "side": "l"},
+      {"name": "wing_r", "role": "wing", "parent": "body", "joint": [18.03, 16.3, 7.6], "side": "r"},
+      {"name": "wing_r_tip", "role": "wing", "parent": "wing_r", "joint": [26.84, 16.75, 5.15], "side": "r"},
+      {"name": "tail", "role": "tail", "parent": "body", "joint": [16, 16.6, 15.45]},
+      {"name": "leg_l", "role": "leg", "parent": "body", "joint": [13.75, 10.4, 11.7], "side": "l", "pair": 0},
+      {"name": "leg_r", "role": "leg", "parent": "body", "joint": [18.25, 10.4, 11.7], "side": "r", "pair": 0}
+    ],
+    "fly_tip": 0.17
+  },
+  "vary": {"size": 0.07},
+  "realms": ["fae"]
+}

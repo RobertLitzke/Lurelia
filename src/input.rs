@@ -55,6 +55,8 @@ pub enum Action {
     WorldMap,
     /// Backslash: juice on or off for the game being played (juice/).
     Juice,
+    /// Quote: the carried lantern on or off (game/cave_light.rs `lantern`).
+    Lantern,
     /// The LOOK page: the light, the distance ramp and the grade.
     Look,
     /// The EDIT page: a creature or plant in a studio, with its library entry
@@ -270,6 +272,11 @@ pub const BINDINGS: &[Binding] = &[
         action: Action::Juice,
     },
     Binding {
+        keys: &[K::Quote],
+        name: "'",
+        action: Action::Lantern,
+    },
+    Binding {
         keys: &[K::F7],
         name: "F7",
         action: Action::Look,
@@ -479,6 +486,7 @@ pub const HELP: &[HelpBox] = &[
             row(&[Action::Stats, Action::Minimap], "STATS / DEBUG MINIMAP"),
             row(&[Action::WorldMap], "MAP OF THE WORLD"),
             row(&[Action::Juice], "JUICE: EFFECTS AND ANNOUNCEMENTS ON OR OFF"),
+            row(&[Action::Lantern], "LANTERN ON OR OFF (IT LIGHTS ONLY IN THE DARK)"),
             row(&[Action::FreeCamera, Action::Save, Action::Fullscreen], "FREE CAMERA / SAVE / FULLSCREEN"),
             row(&[Action::Escape], "PAUSE MENU"),
         ],
@@ -561,14 +569,18 @@ pub const HELP: &[HelpBox] = &[
         ],
     },
     HelpBox {
-        title: "CONTROLLER",
+        title: PAD_BOX,
         rows: &[
             keys("LEFT STICK / RIGHT STICK", "MOVE OR STEER / LOOK", None),
             keys("RT / LT", "THROTTLE / BRAKE; ON FOOT DIG / BUILD, FIRE", None),
             keys("A OR RB", "JUMP; IN THE CAR HOP, HELD TO DRIFT", None),
             keys("B / LB", "CROUCH, HANDBRAKE / SPRINT, BOOST", None),
+            keys("LEFT STICK CLICK", "SPRINT, BOOST", None),
             keys("X / Y", "CAR IN OR OUT, HELD: RESET / CAMERA", None),
-            keys("D-PAD", "GLIDE / KAYAK / BIKE / CAMERA OUT", None),
+            keys("D-PAD UP", "GLIDE: OPEN THE WINGS, FOLD THEM", None),
+            keys("D-PAD DOWN / LEFT / RIGHT", "KAYAK / BIKE / CAMERA OUT", None),
+            keys("RIGHT STICK CLICK", "LOOK AROUND WHILE GLIDING", None),
+            keys("BOTH STICKS CLICKED", "SCREENSHOT MODE: RT TAKES IT, D-PAD ZOOMS AND TILTS", None),
             keys("START / BACK", "PAUSE / HELP", None),
         ],
     },
@@ -598,6 +610,9 @@ pub const HELP: &[HelpBox] = &[
         ],
     },
 ];
+
+/// The help box for the Xbox controller.
+pub const PAD_BOX: &str = "CONTROLLER";
 
 /// The help screen's boxes for a world allowing `allowed`: a title and its
 /// lines (keys, what they do). Empty boxes are left out.

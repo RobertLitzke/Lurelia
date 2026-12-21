@@ -20,7 +20,7 @@
     "legs": [30, 30, 32]
   },
   "behaviour": {
-    "displays": [{"kind": "wheel", "params": {"time": [6, 10], "turns": 1}}],
+    "displays": [{"kind": "wheel", "cast": {"from": "related"}, "params": {"time": [6, 10], "turns": 1}}],
     "movement": "scurry",
     "walk_speed": 1.1,
     "flee_speed": 10,

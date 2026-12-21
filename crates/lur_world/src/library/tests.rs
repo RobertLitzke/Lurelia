@@ -645,6 +645,36 @@ fn a_plant_child_does_not_reach_what_it_replaced() {
     assert!(!names.iter().any(|n| n == "birch_bark" || n == "birch"), "{names:?}");
 }
 
+/// A material that matlib.rs gives a plant form's special handling is that
+/// form's alone: the stem of a kelp, cane or bamboo is meshed as a thin tube
+/// and a kelp's blade marks where kelp strands are drawn, for every plant
+/// that wears the material. pale_kelp once wore pale_bark and pale_needles,
+/// and every pale birch and spiral pine came out as tubes with no crown.
+#[test]
+fn special_stem_materials_are_not_shared_with_trees() {
+    use crate::world::flora::Form;
+    let lib = shipped();
+    let special = |p: &PlantDef| -> Vec<String> {
+        match p.form {
+            Form::Kelp => [Some(&p.bark), p.leaf.as_ref(), p.flower.as_ref()].into_iter().flatten().cloned().collect(),
+            Form::Bamboo | Form::Canes => vec![p.bark.clone()],
+            _ => Vec::new(),
+        }
+    };
+    let mut bad = Vec::new();
+    for p in &lib.plants {
+        for m in special(p) {
+            for q in lib.plants.iter().filter(|q| q.form != p.form) {
+                let worn = [Some(&q.bark), q.leaf.as_ref(), q.autumn.as_ref(), q.flower.as_ref()];
+                if worn.into_iter().flatten().any(|n| *n == m) {
+                    bad.push(format!("{} ({:?}) wears {m}, which {} ({:?}) uses specially", q.name, q.form, p.name, p.form));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
 /// How long the library takes to load, and its slowest kinds, for #313:
 /// `cargo test -p lur_world --release time_library_load -- --ignored --nocapture`.
 #[test]
@@ -767,7 +797,7 @@ and under the global ones:
         )*};
     }
     crate::library_kinds!(same);
-    assert_eq!(kinds, 5, "materials, plants, city kits, creatures and biomes inherit");
+    assert_eq!(kinds, 6, "materials, plants, city kits, creatures, biomes and caves inherit");
 }
 
 /// A word a closed vocabulary does not have fails the entry where it is

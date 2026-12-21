@@ -1,0 +1,20 @@
+{
+  "name": "xt_floodgrass",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Xtabentun's floodplain grass: marsh grass in clumps with bare silt between them where the last flood sat longest, a few rushes, pebbles and flood-wrack twigs in the gaps. Its greens are held back toward olive.",
+  "like": "marsh_grass",
+  "smooth": true,
+  "tint": "meadow",
+  "sprites": "grass",
+  "scatter": [{"sprite": "rushes", "share": 0.05}, {"sprite": "twigs", "share": 0.03}, {"sprite": "pebbles", "share": 0.025}],
+  "texture": {
+    "pattern": "blotch",
+    "base": [104, 114, 62],
+    "alt": [128, 114, 76],
+    "scale": 7,
+    "contrast": 1.0,
+    "calm": {"base": [102, 116, 62], "alt": [126, 116, 76]}
+  },
+  "grass": {"sparse": 0.0, "dense": 0.7, "short": 1.4}
+}

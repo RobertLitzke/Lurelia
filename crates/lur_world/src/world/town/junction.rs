@@ -1,5 +1,4 @@
-//! Plan 2: how streets meet and change width (strategy 3 of
-//! `notes/TOWNS_PLAN.md`). Nothing here moves a street. The layout says,
+//! Plan 2: how streets meet and change width. Nothing here moves a street. The layout says,
 //! for each way of the plan, how its width runs along it (a taper where it
 //! carries on into a narrower way), where its surface changes, and how much
 //! of each end is left to a junction; and for each node of three or more
@@ -203,7 +202,8 @@ pub struct Prof {
 pub fn profiles(plan: &Plan, lay: &Layout, height: &dyn Fn(Vec2) -> f32) -> Vec<Option<Prof>> {
     let mut profs: Vec<Option<Prof>> = Vec::with_capacity(plan.ways.len());
     for (wi, way) in plan.ways.iter().enumerate() {
-        if !way.drawn || way.pts.len() < 2 || lay.ways.get(wi).is_none_or(|d| d.len <= 0.0) {
+        // A sealed deck is not graded: the ground under it is the water's.
+        if !way.drawn || way.pts.len() < 2 || lay.ways.get(wi).is_none_or(|d| d.len <= 0.0) || plan.deck_way.contains(&wi) {
             profs.push(None);
             continue;
         }
@@ -785,9 +785,11 @@ impl Layout {
             lay.nodes[n].through = if arms == 2 { Some((0, 1)) } else { through(&geo) };
         }
         tapers(plan, &mut lay);
+        meets(plan, &mut lay);
+        let settled = super::cross::on(ground);
         for n in 0..lay.nodes.len() {
             if lay.nodes[n].arms.len() >= 3 && !paved(lay.nodes[n].at) {
-                pad(plan, &mut lay, n);
+                pad(plan, &mut lay, n, settled);
             }
         }
         fixed_pads(plan, &mut lay);
@@ -912,6 +914,43 @@ fn side_reach(geo: &[ArmGeo], through: Option<(usize, usize)>) -> f32 {
         .fold(0.0, f32::max)
 }
 
+/// Where a gate joined a road already laid (`Plan::meets`), the road in
+/// stops square there. At the road's end it is first tapered to the road's
+/// width, over the length that keeps the change to 0.5 m of whole width in
+/// 4 m (12 to 28 m, or the way's length); it is only ever narrowed.
+fn meets(plan: &Plan, lay: &mut Layout) {
+    for m in &plan.meets {
+        for (wi, w) in plan.ways.iter().enumerate() {
+            if !w.drawn || w.fixed || w.pts.len() < 2 || lay.ways[wi].prof.is_empty() {
+                continue;
+            }
+            for e in 0..2 {
+                let p = if e == 0 { w.pts[0] } else { w.pts[w.pts.len() - 1] };
+                if p.distance(m.at) > SNAP || lay.ways[wi].node[e].is_some() {
+                    continue;
+                }
+                lay.ways[wi].cut[e] = true;
+                if m.into > 0.0 {
+                    let d = &mut lay.ways[wi];
+                    let own = d.end_width(e);
+                    d.narrow(e == 1, Width { half: own.half, walk: 0.0 }, m.into.min(d.len), 0.25);
+                }
+                if m.side {
+                    continue;
+                }
+                let d = &mut lay.ways[wi];
+                let own = d.end_width(e);
+                let to = Width { half: m.half, walk: 0.0 };
+                if own.whole() <= to.whole() + 0.05 {
+                    continue;
+                }
+                let l = ((own.whole() - to.whole()) * 8.0).clamp(12.0, 28.0).min(d.len);
+                d.narrow(e == 1, to, 0.0, l.max(0.5));
+            }
+        }
+    }
+}
+
 /// Where a way carries on through a node into one of another width, the
 /// wider is tapered to the narrower before it gets there; where the surface
 /// changes, it changes at the narrow end of the taper.
@@ -1026,7 +1065,7 @@ fn corner_at(o: Vec2, da: Vec2, db: Vec2, oa: f32, ob: f32, r: f32) -> Option<(C
 }
 
 /// The pad for node `n`, and the side streets trimmed to it.
-fn pad(plan: &Plan, lay: &mut Layout, n: usize) {
+fn pad(plan: &Plan, lay: &mut Layout, n: usize, settled: bool) {
     let o = lay.nodes[n].at;
     let arms = lay.nodes[n].arms.len();
     let thr = lay.nodes[n].through;
@@ -1113,7 +1152,12 @@ fn pad(plan: &Plan, lay: &mut Layout, n: usize) {
                 let sin = g.dir.perp_dot(geo[t].dir).abs().max(0.3);
                 let reach = if is_through(t) { geo[t].width.half + geo[t].width.walk } else { geo[t].width.half };
                 if !is_through(k) {
-                    least = least.max(reach / sin + g.width.half * (1.0 - sin * sin).sqrt() / sin + 0.3);
+                    // On settled water the cosine keeps its sign: two arms
+                    // nearly in line, back to back, are clear of each other
+                    // at once (with it always positive such a pair claimed
+                    // 20 m, and the pad graded flat that far round).
+                    let cos = if settled { g.dir.dot(geo[t].dir) } else { (1.0 - sin * sin).sqrt() };
+                    least = least.max(reach / sin + g.width.half * cos / sin + 0.3);
                 }
             }
             let cap = if lay.ways[g.way].node[1 - g.end].is_some() { g.len * 0.45 } else { g.len - 1.0 };

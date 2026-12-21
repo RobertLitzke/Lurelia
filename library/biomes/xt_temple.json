@@ -1,0 +1,89 @@
+{
+  "name": "xt_temple",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "The Maya temples of Xtabentun as the forest has them: no plaza left open, trees and saplings growing out of the courts and the stairs, strangler figs riding the walls, lianas and white morning glory hanging off every ruin, everything under moss. How the first travellers found them. Planted after Jadewater's karst jungle: banyans and figs in patches by colour, laurels in stands, a few great ceibas, the floor thick with ferns, aroids and heliconia.",
+  "habitat": "tropical_forest",
+  "priority": 14,
+  "rules": {"region": "xt_temple"},
+  "surface": "jungle_floor",
+  "subsurface": "dirt",
+  "soil": 0.8,
+  "map_color": [70, 96, 62],
+  "plants": [
+    {
+      "plant": "banyan",
+      "density": 0.005,
+      "placement": {"verb": "clustered", "params": {"size": 60, "min": 0.3, "max": 0.8}},
+      "morph": {"emerald": 3, "teal": 1, "moss": 2}
+    },
+    {"plant": "xt_ceiba", "density": 0.0004, "placement": {"verb": "lone", "params": {"spacing": 40}}},
+    {
+      "plant": "strangler_fig",
+      "density": 0.004,
+      "placement": {"verb": "scatter", "params": {}},
+      "morph": {"emerald": 3, "teal": 1, "moss": 2}
+    },
+    {
+      "plant": "small_fig",
+      "density": 0.022,
+      "placement": {"verb": "clustered", "params": {"size": 12, "min": 0.15, "max": 1.0}},
+      "morph": {"emerald": 3, "teal": 1, "moss": 2}
+    },
+    {
+      "plant": "canopy_laurel",
+      "density": 0.012,
+      "placement": {"verb": "clustered", "params": {"size": 40, "min": 0.2, "max": 1.0}}
+    },
+    {"plant": "cecropia", "density": 0.008, "placement": {"verb": "scatter", "params": {}}},
+    {
+      "plant": "tree_fern",
+      "density": 0.012,
+      "placement": {"verb": "clustered", "params": {"size": 14, "min": 0.2, "max": 1.0}}
+    },
+    {
+      "plant": "buriti_palm",
+      "density": 0.003,
+      "placement": {"verb": "clustered", "params": {"size": 30, "min": 0.3, "max": 1.0}}
+    },
+    {
+      "plant": "cycad",
+      "density": 0.01,
+      "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.3, "max": 1.0}}
+    },
+    {
+      "plant": "heliconia",
+      "density": 0.05,
+      "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.3, "max": 1.0}}
+    },
+    {
+      "plant": "elephant_ear",
+      "density": 0.12,
+      "placement": {"verb": "clustered", "params": {"size": 12, "min": 0.15, "max": 1.0}}
+    },
+    {
+      "plant": "fern",
+      "density": 0.4,
+      "placement": {"verb": "clustered", "params": {"size": 18, "min": 0.2, "max": 1.0}}
+    },
+    {"plant": "bromeliad", "density": 0.4, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "liana", "density": 0.3, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "hanging_vine", "density": 0.3, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "shelf_fungus", "density": 0.2, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "tree_moss", "density": 0.3, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "xtabentun_vine", "density": 0.35, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "hanging_vine", "density": 0.2, "placement": {"verb": "scatter", "params": {}}}
+  ],
+  "features": [],
+  "creatures": [
+    {"creature": "owl_butterfly", "count": 30},
+    {"creature": "white_witch_moth", "count": 18},
+    {"creature": "iguana", "count": 6},
+    {"creature": "toco_toucan", "count": 4},
+    {"creature": "howler_monkey", "count": 6},
+    {"creature": "glasswing", "count": 30}
+  ],
+  "collectibles": [],
+  "ruin": {"crumble": 0.8, "moss": 1.9, "overgrowth": 1.0},
+  "mist": 0.5
+}

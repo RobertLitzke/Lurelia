@@ -1,0 +1,332 @@
+{
+ "places": {},
+ "events": [
+  {
+   "year": -100000,
+   "event": "terrain",
+   "cause": "Test ground: the same hill, knoll and pond in each of three strips, so only the forest differs.",
+   "base": 30,
+   "hills": 0,
+   "ridges": 0,
+   "rough": 0.4,
+   "vary": 0.3,
+   "warp": 40,
+   "relief": [
+    {
+     "at": [
+      120,
+      170
+     ],
+     "radius": 100,
+     "height": 22
+    },
+    {
+     "at": [
+      120,
+      430
+     ],
+     "radius": 26,
+     "height": 12
+    },
+    {
+     "at": [
+      384,
+      170
+     ],
+     "radius": 100,
+     "height": 22
+    },
+    {
+     "at": [
+      384,
+      430
+     ],
+     "radius": 26,
+     "height": 12
+    },
+    {
+     "at": [
+      648,
+      170
+     ],
+     "radius": 100,
+     "height": 22
+    },
+    {
+     "at": [
+      648,
+      430
+     ],
+     "radius": 26,
+     "height": 12
+    }
+   ],
+   "seed": 1
+  },
+  {
+   "year": -5000,
+   "event": "lake",
+   "cause": "a pond in the hollins strip",
+   "name": "hollins_pond",
+   "at": [
+    120,
+    620
+   ],
+   "radius": 20,
+   "depth": 1.4,
+   "bed": "peat",
+   "bank": "river_mud",
+   "ragged": 0.3,
+   "seed": 10
+  },
+  {
+   "year": -5000,
+   "event": "lake",
+   "cause": "a pond in the maple strip",
+   "name": "maple_pond",
+   "at": [
+    384,
+    620
+   ],
+   "radius": 20,
+   "depth": 1.4,
+   "bed": "peat",
+   "bank": "river_mud",
+   "ragged": 0.3,
+   "seed": 11
+  },
+  {
+   "year": -5000,
+   "event": "lake",
+   "cause": "a pond in the jungle strip",
+   "name": "jungle_pond",
+   "at": [
+    648,
+    620
+   ],
+   "radius": 20,
+   "depth": 1.4,
+   "bed": "peat",
+   "bank": "river_mud",
+   "ragged": 0.3,
+   "seed": 12
+  },
+  {
+   "year": -4000,
+   "event": "tower",
+   "cause": "one karst tower in the jungle strip, for cliff banyans and a tower top",
+   "at": [
+    700,
+    300
+   ],
+   "radius": 10,
+   "top": 62,
+   "bulge": 0.2,
+   "flute": 0.3,
+   "crown": "knobs",
+   "taper": 0.3,
+   "lean": 1.5,
+   "column": 1.0,
+   "ledges": 8,
+   "rock": "karst_tower",
+   "moss": "karst_moss",
+   "moss_share": 0.22,
+   "seed": 20
+  },
+  {
+   "year": -100,
+   "event": "region",
+   "cause": "meadow gap west of the maples",
+   "name": "meadow",
+   "poly": [
+    [
+     240,
+     -20
+    ],
+    [
+     272,
+     -20
+    ],
+    [
+     272,
+     788
+    ],
+    [
+     240,
+     788
+    ]
+   ]
+  },
+  {
+   "year": -100,
+   "event": "region",
+   "cause": "meadow gap west of the jungle",
+   "name": "meadow",
+   "poly": [
+    [
+     496,
+     -20
+    ],
+    [
+     528,
+     -20
+    ],
+    [
+     528,
+     788
+    ],
+    [
+     496,
+     788
+    ]
+   ]
+  },
+  {
+   "year": -100,
+   "event": "region",
+   "cause": "the maple strip (kh_maple)",
+   "name": "eastside",
+   "poly": [
+    [
+     272,
+     -20
+    ],
+    [
+     496,
+     -20
+    ],
+    [
+     496,
+     788
+    ],
+    [
+     272,
+     788
+    ]
+   ]
+  },
+  {
+   "year": -100,
+   "event": "region",
+   "cause": "the jungle strip (karst_jungle)",
+   "name": "jadeside",
+   "poly": [
+    [
+     528,
+     -20
+    ],
+    [
+     788,
+     -20
+    ],
+    [
+     788,
+     788
+    ],
+    [
+     528,
+     788
+    ]
+   ]
+  },
+  {
+   "year": -100,
+   "event": "area",
+   "cause": "test strip",
+   "name": "Hollins strip",
+   "kind": "wood",
+   "poly": [
+    [
+     -20,
+     -20
+    ],
+    [
+     240,
+     -20
+    ],
+    [
+     240,
+     788
+    ],
+    [
+     -20,
+     788
+    ]
+   ]
+  },
+  {
+   "year": -100,
+   "event": "area",
+   "cause": "test strip",
+   "name": "Maple strip",
+   "kind": "wood",
+   "poly": [
+    [
+     272,
+     -20
+    ],
+    [
+     496,
+     -20
+    ],
+    [
+     496,
+     788
+    ],
+    [
+     272,
+     788
+    ]
+   ]
+  },
+  {
+   "year": -100,
+   "event": "area",
+   "cause": "test strip",
+   "name": "Jungle strip",
+   "kind": "wood",
+   "poly": [
+    [
+     528,
+     -20
+    ],
+    [
+     788,
+     -20
+    ],
+    [
+     788,
+     788
+    ],
+    [
+     528,
+     788
+    ]
+   ]
+  },
+  {
+   "year": -100,
+   "event": "region",
+   "cause": "the Hollins strip, for the lab's hollins child",
+   "name": "lab_hollins",
+   "poly": [
+    [
+     -20,
+     -20
+    ],
+    [
+     240,
+     -20
+    ],
+    [
+     240,
+     788
+    ],
+    [
+     -20,
+     788
+    ]
+   ]
+  }
+ ]
+}

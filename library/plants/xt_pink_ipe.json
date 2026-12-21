@@ -1,0 +1,13 @@
+{
+  "name": "xt_pink_ipe",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "branching: Xtabentun's pink ipe: the pink ipe with an open, uneven crown of a few lobes over its limbs, notches and sky between them, instead of one round cloud.",
+  "crown_radius": [4.2, 5.8],
+  "canopy": "lobes",
+  "fill": 0.35,
+  "spread": 1.0,
+  "dome": 0.15,
+  "like": "pink_ipe",
+  "tier": 0.45
+}

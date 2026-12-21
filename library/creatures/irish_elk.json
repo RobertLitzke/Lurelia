@@ -1,0 +1,24 @@
+{
+  "name": "irish_elk",
+  "version": 1,
+  "introduced_by": "windbarrow",
+  "notes": "Irish elk (Megaloceros): a giant deer of the steppe, red-brown with a shaggy dark mane at the throat, pale legs and the widest antlers of any deer, a palm with long tines three and a half metres across. Small herds on the open downs.",
+  "colors": {
+    "coat": [150, 102, 66],
+    "belly": [176, 134, 96],
+    "mane": [96, 66, 44],
+    "rump": [170, 124, 86],
+    "leg": [176, 150, 116]
+  },
+  "behaviour": {
+    "walk_speed": 1.2,
+    "flee_speed": 8.0,
+    "wary": 16,
+    "flightiness": 1.0,
+    "group": {"size": [2, 6], "spacing": 4, "range": 22, "alignment": 1.0, "cohesion": 1.0}
+  },
+  "like": "elk",
+  "scale": 1.25,
+  "vary": {"size": 0.08, "shade": 0.08, "hue": 0.03},
+  "realms": ["ice_age"]
+}

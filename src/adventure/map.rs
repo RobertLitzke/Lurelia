@@ -3,7 +3,7 @@
 //! Everything is drawn from the run's seed, and each node keeps a seed of
 //! its own for its rewards, so resuming a run can't reroll them.
 //!
-//! The rules (notes/MISSIONS.md "Generating the map"):
+//! The rules:
 //!
 //! - Roads never cross, and every node has a road in and a road out.
 //! - The run's first row is races, and no leg opens on a garage or dealer;

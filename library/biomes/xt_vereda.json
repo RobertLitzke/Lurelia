@@ -1,0 +1,24 @@
+{
+  "name": "xt_vereda",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "A vereda: a cerrado stream lined with buriti palms in a green strip through the gold grass, macaws in the palm heads.",
+  "habitat": "riparian",
+  "priority": 8,
+  "rules": {"region": "cerrado", "elev": [-5, 260], "river": [0, 16]},
+  "surface": "xt_floodgrass",
+  "subsurface": "river_mud",
+  "soil": 0.6,
+  "map_color": [90, 140, 70],
+  "plants": [
+    {"plant": "buriti_palm", "density": 0.02, "placement": {"verb": "scatter", "params": {}}},
+    {
+      "plant": "heliconia",
+      "density": 0.02,
+      "placement": {"verb": "clustered", "params": {"size": 6, "min": 0.0, "max": 1.0}}
+    }
+  ],
+  "features": [],
+  "creatures": [{"creature": "hyacinth_macaw", "count": 8}, {"creature": "capybara", "count": 6}],
+  "collectibles": []
+}

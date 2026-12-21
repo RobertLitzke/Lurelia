@@ -252,6 +252,13 @@ impl town::Ground for FieldGround<'_> {
     fn settled(&self) -> bool {
         self.0.settled && self.1.is_none()
     }
+    fn inland(&self, p: Vec2) -> bool {
+        if p.x < 0.0 || p.y < 0.0 || p.x >= self.0.size || p.y >= self.0.size {
+            return false;
+        }
+        let i = self.0.idx(p.x, p.y);
+        self.0.h[i] >= self.0.sea && self.0.standing_water(i).is_some()
+    }
 }
 
 /// How far plots keep off settled water, metres.
@@ -266,6 +273,8 @@ pub fn defaults_used(e: &serde_json::Value, lib: &crate::library::Library) -> Ve
 impl Process for Town {
     fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let (seed, cause) = (cx.seed ^ self.seed, cx.cause);
+        // The ways this town lays (its roads out, its boardwalks) are its own.
+        let ways_from = cx.state.get::<route::Ways>().0.len();
         let lib = cx.lib;
         let Some(kit) = lib.city_kit(&self.kit) else {
             cx.warnings.push(format!("town {}: no city kit called {}", self.name, self.kit));
@@ -342,6 +351,8 @@ impl Process for Town {
             footprints: self.footprints && self.walkways.is_none(),
             court,
         };
+        // Plan 2: every way laid so far.
+        let world_ways = if plan_no >= 2 { cx.state.get::<route::Ways>().0.clone() } else { Vec::new() };
         let spec = town::Spec {
             centre: c,
             radius: self.radius,
@@ -362,9 +373,20 @@ impl Process for Town {
             bounds,
             farmland,
             roads: cx.state.get::<route::RoadLines>().0.clone(),
+            ways: if plan_no >= 2 { world_ways.iter().map(|w| (w.pts.clone(), w.half)).collect() } else { Vec::new() },
+            way_ends: if plan_no >= 2 { world_ways.iter().map(|w| Some(w.ends)).collect() } else { Vec::new() },
+            // The ends bridges land on, and the ends of decks (a wharf).
+            held: if plan_no >= 2 {
+                let mut held: Vec<Vec2> = cx.state.get::<route::BridgeHeads>().0.iter().map(|h| h.tip).collect();
+                held.extend(world_ways.iter().filter(|w| w.deck && w.pts.len() >= 2).flat_map(|w| [w.pts[0], w.pts[w.pts.len() - 1]]));
+                held
+            } else {
+                Vec::new()
+            },
             jetties: self.jetties,
             streets: self.streets.iter().map(|s| Ok((cx.points(&s.line)?, s.width * 0.5))).collect::<Result<_, String>>()?,
             plan: plan_no,
+            shared: cx.state.get::<TownDecks>().0.clone(),
         };
         let stilts = self.walkways.as_ref().map(|_| self.stilt_depth);
         let plan = town::generate(&spec, &FieldGround(&cx.f, stilts));
@@ -381,6 +403,25 @@ impl Process for Town {
         let c = plan.districts.c;
         for n in &plan.notes {
             cx.warnings.push(format!("town {}: {n}", self.name));
+        }
+        let mut water_note = String::new();
+        // On settled water: street ends within 6 m of inland water that are
+        // not a quay's end (each a street left stopping at a bank).
+        if town::cross::on(&FieldGround(&cx.f, stilts)) {
+            let f = &cx.f;
+            let inland = |p: Vec2| -> bool {
+                let r = 6.0f32;
+                let (lo, hi) = ((p - Vec2::splat(r)).max(Vec2::ZERO), (p + Vec2::splat(r)).min(Vec2::splat(f.size - 1.0)));
+                (lo.y as usize..=hi.y as usize).any(|z| {
+                    (lo.x as usize..=hi.x as usize).any(|x| {
+                        let i = z * f.n + x;
+                        f.centre(i).distance(p) <= r && f.h[i] >= f.sea && f.standing_water(i).is_some()
+                    })
+                })
+            };
+            let quay_end = |p: Vec2| plan.ways.iter().any(|w| w.rank == town::rank::QUAY && w.pts.len() >= 2 && (w.pts[0].distance(p) < 0.5 || w.pts[w.pts.len() - 1].distance(p) < 0.5));
+            let at: Vec<String> = measured.ends_at.iter().filter(|(p, _)| inland(*p) && !quay_end(*p)).map(|(p, _)| format!("{:.0},{:.0}", p.x, p.y)).collect();
+            water_note = format!("; {} street ends at inland water{}{}", at.len(), if at.is_empty() { "" } else { " (" }, if at.is_empty() { String::new() } else { at.join(" ") + ")" });
         }
 
         // Regions first, so the fields and the town take their biomes.
@@ -415,16 +456,36 @@ impl Process for Town {
         let laid = if stilts.is_none() { &plan } else { &nothing };
 
         // Grade the streets: each one's ground smoothed along it, and the
-        // land each side eased down to meet it.
+        // land each side eased down to meet it. On settled water each deck's
+        // ends are fixed points of its street's grade, kept in `deck_ends`
+        // for the decks.
+        let pinned = town::cross::on(&FieldGround(&cx.f, stilts));
+        let mut pins = Pins { deck: vec![[None; 2]; laid.decks.len()], ..Default::default() };
         let cut_walls = match &laid.junctions {
-            Some(lay) => grade_held(&mut cx.f, laid, lay, cause),
+            Some(lay) => grade_held(&mut cx.f, laid, lay, cause, pinned.then_some(&mut pins)),
             None => {
-                for way in laid.ways.iter().filter(|w| w.drawn) {
-                    grade(&mut cx.f, way, cause);
+                for (wi, way) in laid.ways.iter().enumerate().filter(|(_, w)| w.drawn) {
+                    if laid.deck_way.contains(&wi) {
+                        continue;
+                    }
+                    if pinned {
+                        grade_pinned(&mut cx.f, laid, way, cause, &mut pins);
+                    } else {
+                        grade(&mut cx.f, way, cause);
+                    }
                 }
                 Vec::new()
             }
         };
+        // Each sited deck's ends, in pairs: as its streets were held to
+        // them, or (with no street there) its bank's height.
+        for (i, &(a, b)) in laid.decks.iter().enumerate() {
+            let (need, _) = deck_need(&cx.f, a, b);
+            for (e, p) in [(0, a), (1, b)] {
+                let h = pins.deck[i][e].unwrap_or_else(|| cx.f.height(p.x, p.y).max(need));
+                pins.ends.push((p, h));
+            }
+        }
         // A court's widening is level with its lane's end, so the paving
         // carries on without a step, and the ground round it eases down to
         // it (but no street or square already laid moves).
@@ -488,6 +549,13 @@ impl Process for Town {
             });
         }
 
+        // The decks' approaches last, after the courts and squares, so
+        // they meet the decks' ends.
+        pin_others(&mut cx.f, &laid.ways, &laid.deck_way, &pins, cause);
+        for (pts, prof, core) in &pins.held {
+            lay_nearest(&mut cx.f, pts, prof, *core, cause);
+        }
+        let deck_ends = pins.ends;
         // The city file the footprint code reads.
         let mut cf = CityFile::default();
         let pick = |list: &[String], h: u32| -> String { list[(h as usize) % list.len()].clone() };
@@ -499,7 +567,21 @@ impl Process for Town {
         let trims = tk.trim_list();
         let trees = tk.tree_list();
         let footprints = stilts.is_none() && self.footprints;
+        let footprints_on = footprints;
+        let (mut wet_plots, mut deck_plots) = (0usize, 0usize);
         for (k, b) in plan.buildings.iter().enumerate().filter(|_| footprints) {
+            // On settled water a house whose footprint is wet is not built;
+            // one beside the water has its floor seated at least 0.3 m over
+            // the water standing within 3 m of it, never cut below it.
+            if pinned && !seat_plot(&mut cx.f, &b.poly) {
+                wet_plots += 1;
+                continue;
+            }
+            // Nor on the ground held level with a deck's last metres.
+            if pinned && by_deck_end(laid, &b.poly) {
+                deck_plots += 1;
+                continue;
+            }
             let h = b.seed;
             let (walls, roofs) = (&walls[style_at(b.style)], &roofs[style_at(b.style)]);
             let floor = match b.kind {
@@ -556,14 +638,24 @@ impl Process for Town {
         // its pieces (`town::junction`), cut back at junctions, tapered,
         // and broken where the surface changes.
         let mut lines: Vec<Laid> = Vec::new();
+        // A street stops square at a sited deck's end; the deck is drawn
+        // whole from end to end, after the streets.
+        let at_deck = |p: Vec2| laid.decks.iter().any(|&(a, b)| a.distance(p) < DECK_END || b.distance(p) < DECK_END);
         for (wi, way) in laid.ways.iter().enumerate().filter(|(_, w)| w.drawn) {
+            if laid.deck_way.contains(&wi) {
+                continue;
+            }
             match &laid.junctions {
                 Some(lay) => {
                     for pc in lay.pieces(wi, way) {
-                        lines.push(Laid { mat: street_mat(tk, &laid.ways[pc.surface]), widths: Some(pc.widths), pts: pc.pts, wet: pc.wet, cut: pc.cut, half: way.half, walk: way.walk });
+                        let cut = [pc.cut[0] || at_deck(pc.pts[0]), pc.cut[1] || at_deck(pc.pts[pc.pts.len() - 1])];
+                        lines.push(Laid { mat: street_mat(tk, &laid.ways[pc.surface]), widths: Some(pc.widths), pts: pc.pts, wet: pc.wet, cut, half: way.half, walk: way.walk });
                     }
                 }
-                None => lines.push(Laid { pts: way.pts.clone(), wet: way.wet.clone(), widths: None, mat: street_mat(tk, way), cut: [false; 2], half: way.half, walk: way.walk }),
+                None => {
+                    let cut = [at_deck(way.pts[0]), at_deck(way.pts[way.pts.len() - 1])];
+                    lines.push(Laid { pts: way.pts.clone(), wet: way.wet.clone(), widths: None, mat: street_mat(tk, way), cut, half: way.half, walk: way.walk });
+                }
             }
         }
         // Each bridge waits until every line is seen, so half a bridge can
@@ -572,7 +664,7 @@ impl Process for Town {
         for way in &lines {
             // A point at each end of every crossing, on the bank past the
             // water's edge, and the points between flagged wet.
-            let (way, crossings) = at_banks(way, &cx.f);
+            let (way, crossings) = at_banks(way, &cx.f, &laid.decks);
             let way = &way;
             let mut crossings = crossings.into_iter();
             let mat = &way.mat;
@@ -627,7 +719,8 @@ impl Process for Town {
                     after_deck = false;
                 } else {
                     if !wet_run.is_empty() {
-                        if let Some((cr, room)) = crossings.next() {
+                        // On settled water only the sited decks are drawn.
+                        if let Some((cr, room)) = crossings.next().filter(|_| !pinned) {
                             jobs.push(Span { line: way.pts.clone(), cr, room, half: way.width(k).half, walk: way.width(k).walk, mat: mat.clone() });
                         }
                         wet_run.clear();
@@ -649,7 +742,7 @@ impl Process for Town {
             // A street that ends out on the water (it met another there, mid
             // river) still carries its half of the bridge.
             if wet_run.len() >= 2 {
-                if let Some((cr, room)) = crossings.next() {
+                if let Some((cr, room)) = crossings.next().filter(|_| !pinned) {
                     jobs.push(Span { line: way.pts.clone(), cr, room, half: way.width(n - 1).half, walk: way.width(n - 1).walk, mat: mat.clone() });
                 }
             }
@@ -658,9 +751,102 @@ impl Process for Town {
         jobs.sort_by_key(|j| j.cr.open.iter().any(|&o| o));
         for job in &jobs {
             let (d0, p0) = (cf.decks.len(), cf.piers.len());
-            bridge(&mut cf, &cx.f, job);
+            bridge(&mut cf, &cx.f, job, &deck_ends);
             crate::world::crossing::town_decks(cx, &self.name, &cf.decks[d0..], &cf.piers[p0..], &job.line);
             bridges += 1;
+        }
+        // The ground beside each deck's last metres, which streets graded
+        // beside it may have raised, is held to 0.4 m over the deck's top
+        // there, so no bank stands over the deck's end.
+        for (i, &(a, b)) in laid.decks.iter().enumerate() {
+            if laid.deck_fixed.get(i).is_some_and(|f| f.is_some()) {
+                continue;
+            }
+            let Some(way) = laid.deck_way.get(i).and_then(|&wi| laid.ways.get(wi)) else { continue };
+            let h = |p: Vec2| deck_ends.iter().find(|e| e.0.distance(p) < DECK_END).map(|e| e.1);
+            let (Some(ha), Some(hb)) = (h(a), h(b)) else { continue };
+            let len = a.distance(b).max(0.1);
+            let u = (b - a) / len;
+            let side = Vec2::new(-u.y, u.x);
+            let r = way.half + way.walk + 2.5;
+            // The deck's half width as drawn (`city::Deck::plain`), and how
+            // far off its ends the ground is brought up to it.
+            let deck_half = way.half + way.walk + 0.6;
+            const OFF_END: f32 = 2.0;
+            let f = &mut cx.f;
+            let (lo, hi) = (a.min(b) - Vec2::splat(r + 4.0), a.max(b) + Vec2::splat(r + 4.0));
+            for z in (lo.y.max(0.0) as usize)..=(hi.y.min(f.size - 1.0) as usize) {
+                for x in (lo.x.max(0.0) as usize)..=(hi.x.min(f.size - 1.0) as usize) {
+                    let i = z * f.n + x;
+                    let d = f.centre(i) - a;
+                    let t = d.dot(u);
+                    if d.dot(side).abs() > r || t < -OFF_END || t > len + OFF_END || (t > 3.5 && t < len - 3.5) || f.open_water(i) {
+                        continue;
+                    }
+                    let top = ha + (hb - ha) * (t / len).clamp(0.0, 1.0);
+                    // Just off each end, as wide as the deck, the ground
+                    // comes up to the deck's top, so the end's face doesn't
+                    // show where the bank falls away to one side.
+                    if (t < 0.0 || t > len) && d.dot(side).abs() <= deck_half + 0.5 {
+                        f.h[i] = f.h[i].max(top);
+                    }
+                    if t < -0.5 || t > len + 0.5 {
+                        continue;
+                    }
+                    if f.h[i] > top + 0.4 {
+                        f.h[i] = top + 0.4;
+                    }
+                }
+            }
+        }
+        // On settled water each sited deck, whole, from end to end, at the
+        // heights its streets were held to there.
+        for (i, &(a, b)) in laid.decks.iter().enumerate() {
+            // Another town drew this one.
+            if laid.deck_fixed.get(i).is_some_and(|f| f.is_some()) {
+                continue;
+            }
+            let Some(way) = laid.deck_way.get(i).and_then(|&wi| laid.ways.get(wi)) else { continue };
+            let len = a.distance(b);
+            let (_, span) = deck_need(&cx.f, a, b);
+            let (wa, wb) = span.map_or((len * 0.5, len * 0.5), |(x, y)| (x, y + 0.25));
+            let job = Span {
+                line: vec![a, b],
+                cr: town::Crossing { a: 0.0, b: len, wa, wb, open: [false; 2] },
+                room: [0.0; 2],
+                half: way.half,
+                walk: way.walk,
+                mat: street_mat(tk, way),
+            };
+            let (d0, p0) = (cf.decks.len(), cf.piers.len());
+            bridge(&mut cf, &cx.f, &job, &deck_ends);
+            // The audit reads each approach along the street off its end.
+            let off = |p: Vec2| -> Vec<Vec2> {
+                laid.ways
+                    .iter()
+                    .enumerate()
+                    .filter(|(wi, w)| w.drawn && w.pts.len() >= 2 && !laid.deck_way.contains(wi))
+                    .find_map(|(_, w)| {
+                        let n = w.pts.len();
+                        if w.pts[0].distance(p) < DECK_END {
+                            Some(w.pts.clone())
+                        } else if w.pts[n - 1].distance(p) < DECK_END {
+                            Some(w.pts.iter().rev().copied().collect())
+                        } else {
+                            None
+                        }
+                    })
+                    .unwrap_or_else(|| vec![p])
+            };
+            let mut street: Vec<Vec2> = off(a).into_iter().rev().collect();
+            street.extend(off(b));
+            crate::world::crossing::town_decks(cx, &self.name, &cf.decks[d0..], &cf.piers[p0..], &street);
+            bridges += 1;
+            // For a later town whose road comes over it.
+            if let Some(c) = laid.deck_cross.get(i) {
+                let h = |p: Vec2| deck_ends.iter().find(|e| e.0.distance(p) < DECK_END).map_or(cx.f.height(p.x, p.y), |e| e.1);
+                cx.state.get::<TownDecks>().0.push((*c, [h(a), h(b)]));
+            }
         }
         // Plan 2: the junction pads, each surface its way's; none on a
         // paved square, which is paved all over already.
@@ -724,7 +910,17 @@ impl Process for Town {
             cx.warnings.push(format!("town {}: unknown material {m}", self.name));
         }
         cx.state.get::<city::City>().absorb(built);
-        let footprints: Vec<Vec<Vec2>> = cf.buildings.iter().map(|b| b.poly.iter().map(|p| Vec2::new(p[0], p[1])).collect()).collect();
+        if pinned && footprints_on {
+            water_note += &format!("; {} of {} houses built ({wet_plots} plots wet, {deck_plots} beside a deck's end)", plan.buildings.len() - wet_plots - deck_plots, plan.buildings.len());
+        }
+        let mut footprints: Vec<Vec<Vec2>> = cf.buildings.iter().map(|b| b.poly.iter().map(|p| Vec2::new(p[0], p[1])).collect()).collect();
+        // And the library houses and landmarks standing on the ground (not
+        // seated on water or a bank), by their turned boxes, so the water
+        // audit sees a town built of the world's own houses too.
+        for s in plan.sites.iter().filter(|s| lib.structures.get(s.id).is_some_and(|d| d.base.is_none())) {
+            let h = s.size * 0.5;
+            footprints.push(vec![s.at - h, Vec2::new(s.at.x + h.x, s.at.y - h.y), s.at + h, Vec2::new(s.at.x - h.x, s.at.y + h.y)]);
+        }
         crate::world::crossing::town_plan(cx, &self.name, &laid.ways, &footprints);
 
         // Plan 2: a cut into a slope is walled in the kit's town or field
@@ -792,9 +988,16 @@ impl Process for Town {
         }
 
         // The town's roads out join the world's road list, for any fields
-        // laid later.
-        for w in plan.ways.iter().filter(|w| w.rank == rank::COUNTRY) {
+        // laid later, and the list of ways.
+        for (wi, w) in plan.ways.iter().enumerate().filter(|(_, w)| w.rank == rank::COUNTRY) {
             cx.state.get::<route::RoadLines>().0.push((w.pts.clone(), w.half));
+            // Its half width at each end, as tapered where it met a road.
+            let ends = plan.junctions.as_ref().and_then(|l| l.ways.get(wi)).filter(|d| !d.prof.is_empty()).map_or([w.half + w.walk; 2], |d| {
+                let (a, b) = (d.end_width(0), d.end_width(1));
+                [a.half + a.walk, b.half + b.walk]
+            });
+            let town = (plan_no >= 2).then(|| self.name.clone());
+            cx.state.get::<route::Ways>().push(route::Way { ends, town, ..route::Way::new(w.pts.clone(), w.half + w.walk) });
         }
 
         // Landmarks and library houses. A site is the centre of the turned
@@ -862,6 +1065,12 @@ impl Process for Town {
             }
         }
 
+        // Plan 2: where each road in ends, for the roads laid later and the
+        // check after the chronicle (`town::exits`).
+        if plan_no >= 2 {
+            record_exits(cx, &self.name, &plan, tk, ways_from)?;
+        }
+
         // Walls and fences.
         let mut fences = 0.0;
         for b in &laid.boundaries {
@@ -892,6 +1101,7 @@ impl Process for Town {
         if sheds > 0 {
             extra += &format!("; {sheds} field sheds ({why})");
         }
+        extra += &water_note;
         let by_rank = |r: u8| plan.ways.iter().filter(|w| w.rank == r).map(|w| w.pts.windows(2).map(|s| s[0].distance(s[1])).sum::<f32>()).sum::<f32>();
         cx.pois.push(Poi { name: self.name.clone(), pos: c, cause });
         Ok(format!(
@@ -910,6 +1120,257 @@ impl Process for Town {
             measured.summary(spec.plan),
         ))
     }
+}
+
+/// A road in's free end within 1.5 times this of its gate is the exit, else
+/// any end of it this near, metres; else a free end as far as `EXIT_REACH`
+/// out the gate's way from the centre.
+const AT_GATE: f32 = 20.0;
+const EXIT_REACH: f32 = 150.0;
+
+/// Plan 2: register the town's exits (`town::exits::Exits`): for each gate,
+/// the free end of a road in nearest it, the heading out there, the width
+/// and surface there and the height it was graded to; with the town's
+/// outline and its own ways in `route::Ways` (from `own_from` on).
+fn record_exits(cx: &mut EventCtx, name: &str, plan: &town::Plan, tk: &city::TownKit, own_from: usize) -> Result<(), String> {
+    let ways: Vec<(usize, &town::Way)> = plan.ways.iter().enumerate().filter(|(_, w)| w.drawn && !w.fixed && w.pts.len() >= 2).collect();
+    let tips: Vec<Vec2> = ways.iter().flat_map(|(_, w)| [w.pts[0], w.pts[w.pts.len() - 1]]).collect();
+    let free = |p: Vec2| tips.iter().filter(|q| q.distance(p) < 0.5).count() == 1;
+    let lay = plan.junctions.as_ref();
+    let mut exits = Vec::new();
+    let c = plan.districts.c;
+    // Ends of the roads in (main roads and country roads).
+    let ends: Vec<(usize, usize, Vec2)> = ways
+        .iter()
+        .filter(|(_, w)| w.rank == rank::COUNTRY || w.rank == rank::MAIN)
+        .flat_map(|&(wi, w)| [(wi, 0, w.pts[0]), (wi, 1, w.pts[w.pts.len() - 1])])
+        .collect();
+    for &g in &plan.gates {
+        // The end at the gate; else the free end nearest it out the gate's
+        // way from the centre (a road in stopped at a bank short of a gate
+        // out in the water); else any end that way, nearest.
+        let toward = |p: Vec2| (p - c).normalize_or_zero().dot((g - c).normalize_or_zero()) >= std::f32::consts::FRAC_1_SQRT_2;
+        let nearest = |ok: &dyn Fn(Vec2) -> bool, reach: f32| ends.iter().filter(|e| ok(e.2) && e.2.distance(g) <= reach).min_by(|a, b| a.2.distance(g).total_cmp(&b.2.distance(g))).copied();
+        let best = nearest(&|p| free(p), AT_GATE * 1.5)
+            .or_else(|| nearest(&|_| true, AT_GATE))
+            .or_else(|| nearest(&|p| free(p) && toward(p), EXIT_REACH))
+            .or_else(|| nearest(&|p| toward(p), AT_GATE * 3.0));
+        let Some((wi, e, _)) = best else { continue };
+        let w = &plan.ways[wi];
+        let at = if e == 0 { w.pts[0] } else { w.pts[w.pts.len() - 1] };
+        if exits.iter().any(|x: &town::exits::Exit| x.at.distance(at) < 0.5) {
+            continue;
+        }
+        let width = lay.and_then(|l| l.ways.get(wi)).filter(|d| !d.prof.is_empty()).map_or(town::junction::Width { half: w.half, walk: w.walk }, |d| d.end_width(e));
+        let mat = cx.mat_code(&street_mat(tk, w))?;
+        exits.push(town::exits::Exit { at, out: town::exits::end_dir(&w.pts, e == 1), half: width.half + width.walk, mat, top: cx.f.height(at.x, at.y) });
+    }
+    let dist = &plan.districts;
+    let outline = town::exits::outline(dist.c, dist.ext.reach + 8.0, 4.0, 72, &|p| dist.at(p).is_some());
+    let own_to = cx.state.get::<route::Ways>().0.len();
+    let roads = ways.iter().filter(|(_, w)| w.rank == rank::COUNTRY || w.rank == rank::MAIN).map(|(_, w)| (w.pts.clone(), w.half + w.walk)).collect();
+    cx.state.get::<town::exits::Exits>().0.push(town::exits::TownExits { name: name.to_string(), centre: dist.c, outline, exits, own: (own_from..own_to).collect(), roads });
+    Ok(())
+}
+
+/// After the chronicle: what each plan 2 town's exits lead to
+/// (`town::exits::Outcome`), and at each the measures a player would see:
+/// how far the road turns within 25 m past the join and its tightest
+/// radius near it, the step in whole width and in height at the join, the
+/// longest run beside another way without being on it, and the longest
+/// stretch of the town's road lying on another way's carriageway. One line
+/// per town and one per fault, for the build log; an exit at nothing is a
+/// warning too.
+/// A deck this near an exit is on its road in, metres.
+const DECK_REACH: f32 = 30.0;
+
+pub fn check_exits(cx: &mut EventCtx) -> Vec<String> {
+    use town::exits::{self as ex, Outcome};
+    let towns = cx.state.get::<ex::Exits>().0.clone();
+    if towns.is_empty() {
+        return Vec::new();
+    }
+    let ways = cx.state.get::<route::Ways>().0.clone();
+    let lines: Vec<(Vec<Vec2>, f32)> = ways.iter().map(|w| (w.pts.clone(), w.half)).collect();
+    // Places: points of interest, placed structures' middles, seats.
+    let mut places: Vec<Vec2> = cx.pois.iter().map(|p| p.pos).collect();
+    // And each placed structure's footprint, its corners.
+    let mut footprints: Vec<(Vec2, Vec2)> = Vec::new();
+    for p in &cx.placed {
+        let size = cx.shapes.get(p.shape).map_or([0; 3], |s| s.size);
+        let (w, d) = crate::world::shape::rotated_size(size, p.rot);
+        let lo = Vec2::new(p.origin[0] as f32, p.origin[2] as f32) * crate::world::gen::VOXEL;
+        let hi = lo + Vec2::new(w as f32, d as f32) * crate::world::gen::VOXEL;
+        places.push((lo + hi) * 0.5);
+        footprints.push((lo, hi));
+    }
+    places.extend(cx.seats.values().map(|s| s.0));
+    let size = cx.f.size;
+    // The streets as drawn, indexed for `street_at` (indexed again when the
+    // world is built).
+    cx.state.get::<city::City>().index();
+    let mut out = Vec::new();
+    for t in &towns {
+        let (mut joined, mut edge, mut short, mut place, mut nothing) = (0, 0, 0, 0, 0);
+        let (mut worst_turn, mut worst_radius, mut worst_width, mut worst_height, mut worst_beside, mut worst_on) = (0.0f32, f32::MAX, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
+        let mut faults = Vec::new();
+        for e in &t.exits {
+            let at = format!("{:.0},{:.0}", e.at.x, e.at.y);
+            // The town's own road out to this exit, from the exit in.
+            let own: Vec<Vec2> = t
+                .own
+                .iter()
+                .filter_map(|&k| ways.get(k))
+                .filter(|w| w.pts.len() >= 2)
+                .find_map(|w| {
+                    if w.pts[0].distance(e.at) < 0.5 {
+                        Some(w.pts.clone())
+                    } else if w.pts[w.pts.len() - 1].distance(e.at) < 0.5 {
+                        Some(w.pts.iter().rev().copied().collect())
+                    } else {
+                        None
+                    }
+                })
+                .unwrap_or_else(|| vec![e.at, e.at - e.out * ex::BACK]);
+            let footpath = |half: f32| half.min(e.half) < 1.0;
+            // The ways that are not the town's own, each at its nearest.
+            let near: Vec<(f32, usize, usize, Vec2)> = lines
+                .iter()
+                .enumerate()
+                .filter(|(k, (l, _))| !t.own.contains(k) && l.len() >= 2)
+                .map(|(k, (l, _))| {
+                    let (d, j, q) = ex::nearest(l, e.at);
+                    (d, k, j, q)
+                })
+                .collect();
+            let road = near.iter().map(|n| n.0).fold(f32::MAX, f32::min);
+            let to_edge = e.at.x.min(e.at.y).min(size - e.at.x).min(size - e.at.y);
+            let to_place = places.iter().filter(|p| p.distance(t.centre) > 1.0).map(|p| p.distance(e.at)).fold(f32::MAX, f32::min);
+            // Beside another way, and on its carriageway, along the road out.
+            for &(d, k, _, _) in &near {
+                if d > ex::BESIDE + 60.0 {
+                    continue;
+                }
+                let (l, half) = (&lines[k].0, lines[k].1);
+                let (beside, b_at) = ex::alongside(&own, l, half);
+                let (on, o_at) = ex::overlay(&own, e.half, &ex::off_mouth(l, &own, half, e.half), half);
+                worst_beside = worst_beside.max(beside);
+                worst_on = worst_on.max(on);
+                if beside > ex::BESIDE_FAULT {
+                    faults.push(format!("  exit {} at {at}: runs {beside:.0} m beside another way, about {:.0},{:.0}", t.name, b_at.x, b_at.y));
+                }
+                if on > 2.0 * e.half {
+                    faults.push(format!("  exit {} at {at}: lies {on:.0} m on another way's carriageway, about {:.0},{:.0}", t.name, o_at.x, o_at.y));
+                }
+            }
+            let to_footprint = footprints.iter().map(|&(lo, hi)| (e.at - e.at.clamp(lo, hi)).length()).fold(f32::MAX, f32::min);
+            match ex::outcome(road, to_edge, to_place, to_footprint) {
+                Outcome::Joined => {
+                    joined += 1;
+                    // Of the ways there, the one the town's road carries on
+                    // into best: at its free end, or on its side.
+                    let mut best: Option<(f32, f32, f32, f32)> = None;
+                    for &(_, k, j, q) in near.iter().filter(|n| n.0 <= ex::JOINED) {
+                        let (line, half) = (&lines[k].0, lines[k].1);
+                        let n = line.len();
+                        let tip = [line[0], line[n - 1]].iter().position(|p| p.distance(q) < ex::JOINED);
+                        let tip = tip.filter(|&te| !ex::met(&lines, k, line[if te == 0 { 0 } else { n - 1 }], &t.own));
+                        let (turn, radius, width) = match tip {
+                            Some(te) => {
+                                let beyond: Vec<Vec2> = if te == 0 { line.clone() } else { line.iter().rev().copied().collect() };
+                                let mut through: Vec<Vec2> = ex::head(&own, ex::RADIUS_REACH).into_iter().rev().collect();
+                                through.extend(ex::head(&beyond, ex::RADIUS_REACH));
+                                let other = ways[k].ends[te];
+                                (ex::turning(&own, &beyond), ex::tightest(&through).0, (2.0 * (e.half - other)).abs())
+                            }
+                            None => {
+                                let along = line[j + 1] - line[j];
+                                (ex::bend(e.out, along, true), ex::tightest(&ex::head(&own, ex::RADIUS_REACH)).0, 0.0)
+                            }
+                        };
+                        if best.is_none_or(|b| turn < b.0) {
+                            best = Some((turn, radius, width, half));
+                        }
+                    }
+                    let (turn, radius, width, half) = best.unwrap_or((0.0, f32::MAX, 0.0, e.half));
+                    let h = |s: f32| {
+                        let p = e.at + e.out * s;
+                        cx.f.height(p.x.clamp(0.0, size - 1.0), p.y.clamp(0.0, size - 1.0))
+                    };
+                    let height = ((h(1.0) - h(-1.0)) - (h(-1.0) - h(-3.0))).abs();
+                    worst_turn = worst_turn.max(turn);
+                    worst_radius = worst_radius.min(radius);
+                    worst_width = worst_width.max(width);
+                    worst_height = worst_height.max(height);
+                    if turn > ex::TURN_FAULT {
+                        faults.push(format!("  exit {} at {at}: turns {turn:.0} deg within 25 m of the join", t.name));
+                    }
+                    let limit = if footpath(half) { ex::RADIUS_FAULT_PATH } else { ex::RADIUS_FAULT };
+                    if radius < limit {
+                        faults.push(format!("  exit {} at {at}: bends at {radius:.0} m radius near the join", t.name));
+                    }
+                    if width > ex::WIDTH_FAULT {
+                        faults.push(format!("  exit {} at {at}: steps {width:.1} m in width at the join", t.name));
+                    }
+                    if height > ex::HEIGHT_FAULT {
+                        faults.push(format!("  exit {} at {at}: steps {height:.2} m in height at the join", t.name));
+                    }
+                    // The mouth: no pavement or kerb across the carriageway
+                    // from just inside the join to a pavement's width past
+                    // it, and no street surface running on past the end
+                    // where no way is (a round end).
+                    let city = cx.state.get::<city::City>();
+                    let off_ways = |p: Vec2| lines.iter().enumerate().all(|(k, (w, h))| t.own.contains(&k) || w.len() < 2 || ex::nearest(w, p).0 > h + 0.5);
+                    let (kerb, round) = ex::mouth(e, city.pavement, &|p: Vec2| city.street_at(p.x, p.y), &off_ways);
+                    if kerb {
+                        faults.push(format!("  exit {} at {at}: a pavement crosses the join's mouth", t.name));
+                    }
+                    if round {
+                        faults.push(format!("  exit {} at {at}: the street's end runs round past the join", t.name));
+                    }
+                }
+                Outcome::Edge => edge += 1,
+                Outcome::Short => {
+                    short += 1;
+                    faults.push(format!("  exit {} at {at}: ends {road:.0} m short of a way", t.name));
+                }
+                Outcome::Place => place += 1,
+                Outcome::Nothing => {
+                    nothing += 1;
+                    faults.push(format!("  exit {} at {at}: ends at nothing", t.name));
+                    // A bridge on the road in, out to an exit that leads
+                    // nowhere.
+                    let deck = cx.state.get::<city::City>().decks.iter().any(|d| [d.a, d.b].iter().any(|q| Vec2::new(q.x, q.z).distance(e.at) < DECK_REACH));
+                    if deck {
+                        faults.push(format!("  exit {} at {at}: a deck on the road in leads to nothing", t.name));
+                    }
+                    cx.warnings.push(format!("town {}: the road out at {at} ends at nothing", t.name));
+                }
+            }
+        }
+        // Ways laid near the town that end beside its road in: within 40 m
+        // of an exit, or 25 m of a road in outside the town, touching no
+        // way and no place.
+        for (k, (l, _)) in lines.iter().enumerate().filter(|(k, (l, _))| !t.own.contains(k) && l.len() >= 2) {
+            for p in [l[0], l[l.len() - 1]] {
+                let Some((d, _, h)) = t.road_in_near(p) else { continue };
+                let near = t.exits.iter().any(|e| e.at.distance(p) < ex::GATE_JOIN) || (d < ex::SHORT_OF_ROAD && !t.inside(p));
+                let touches = d <= h + 1.0 || lines.iter().enumerate().any(|(j, (w, wh))| j != k && w.len() >= 2 && ex::nearest(w, p).0 <= wh + 1.0);
+                let at_place = footprints.iter().any(|&(lo, hi)| (p - p.clamp(lo, hi)).length() <= ex::AT_PLACE) || places.iter().any(|q| q.distance(p) <= ex::AT_PLACE);
+                if near && !touches && !at_place {
+                    faults.push(format!("  exit {}: a way ends {:.0} m short of the road in at {:.0},{:.0}", t.name, d - h, p.x, p.y));
+                }
+            }
+        }
+        let radius = if worst_radius == f32::MAX { "-".to_string() } else { format!("{worst_radius:.0}") };
+        out.push(format!(
+            "  exits {}: {} exits, {joined} joined, {edge} at the edge, {short} short of a way, {place} at a place, {nothing} at nothing; worst turn {worst_turn:.0} deg, tightest radius {radius} m, width step {worst_width:.1} m, height step {worst_height:.2} m, beside {worst_beside:.0} m, on another way {worst_on:.0} m",
+            t.name,
+            t.exits.len()
+        ));
+        out.extend(faults);
+    }
+    out
 }
 
 /// A line of street to lay: a way, or on plan 2 a piece of one.
@@ -970,11 +1431,18 @@ fn edge_point(sqs: &[town::Square], out: Vec2, inn: Vec2) -> Vec2 {
 
 /// Smooth the ground along a street and ease the land each side to it.
 fn grade(f: &mut Fields, way: &town::Way, cause: u16) {
-    let n = way.pts.len();
-    if n < 2 {
+    if way.pts.len() < 2 {
         return;
     }
-    let raw: Vec<f32> = way.pts.iter().map(|p| f.height(p.x, p.y)).collect();
+    let prof = avg_profile(f, &way.pts, &way.wet);
+    lay_profile(f, &way.pts, &prof, way.half + way.walk + 0.5, cause);
+}
+
+/// The ground along a line averaged over about 20 m, leaving out the
+/// points over water.
+fn avg_profile(f: &Fields, pts: &[Vec2], wet: &[bool]) -> Vec<f32> {
+    let n = pts.len();
+    let raw: Vec<f32> = pts.iter().map(|p| f.height(p.x, p.y)).collect();
     // A moving average over about 20 m.
     let mut prof = raw.clone();
     for k in 0..n {
@@ -982,18 +1450,18 @@ fn grade(f: &mut Fields, way: &town::Way, cause: u16) {
         let mut acc = 0.0;
         let mut j = k;
         while j > 0 && acc < 10.0 {
-            acc += way.pts[j].distance(way.pts[j - 1]);
+            acc += pts[j].distance(pts[j - 1]);
             j -= 1;
         }
         let from = j;
         acc = 0.0;
         j = k;
         while j + 1 < n && acc < 10.0 {
-            acc += way.pts[j].distance(way.pts[j + 1]);
+            acc += pts[j].distance(pts[j + 1]);
             j += 1;
         }
         for (q, &h) in raw.iter().enumerate().take(j + 1).skip(from) {
-            if !way.wet[q] {
+            if !wet[q] {
                 s += h;
                 w += 1.0;
             }
@@ -1002,9 +1470,349 @@ fn grade(f: &mut Fields, way: &town::Way, cause: u16) {
             prof[k] = s / w;
         }
     }
-    let core = way.half + way.walk + 0.5;
+    prof
+}
+
+/// On settled water, plan 1's grading with each crossing's deck ends held
+/// as fixed points of the street's grade (`deck_pins`): the line taken at
+/// stations no more than 2 m apart and at each deck's ends, so the street
+/// meets the deck's end at its height. The ends' heights go to `ends`.
+
+fn grade_pinned(f: &mut Fields, plan: &town::Plan, way: &town::Way, cause: u16, ends: &mut Pins) {
+    if way.pts.len() < 2 {
+        return;
+    }
+    let crs = way_crossings(f, &way.pts, &way.wet, way.half, &plan.decks);
+    let at_deck = |p: Vec2| plan.decks.iter().any(|&(a, b)| a.distance(p) < DECK_END || b.distance(p) < DECK_END);
+    if crs.is_empty() && !at_deck(way.pts[0]) && !at_deck(way.pts[way.pts.len() - 1]) {
+        grade(f, way, cause);
+        return;
+    }
+    let n = way.pts.len();
+    let mut cum = vec![0.0f32; n];
+    for k in 1..n {
+        cum[k] = cum[k - 1] + way.pts[k - 1].distance(way.pts[k]);
+    }
+    let len = cum[n - 1];
+    let mut st: Vec<f32> = cum.clone();
+    let mut s = 2.0;
+    while s < len {
+        st.push(s);
+        s += 2.0;
+    }
+    for c in &crs {
+        st.extend([c.a, c.b]);
+    }
+    st.sort_by(|x, y| x.total_cmp(y));
+    st.dedup_by(|x, y| (*x - *y).abs() <= 0.05);
+    let pts: Vec<Vec2> = st.iter().map(|&s| town::lots::point_at(&way.pts, s).0).collect();
+    let wet: Vec<bool> = st.iter().map(|&s| crs.iter().any(|c| (s > c.a + 0.05 && s < c.b - 0.05) || (c.open[0] && s <= c.wb) || (c.open[1] && s >= c.wa))).collect();
+    let mut prof = avg_profile(f, &pts, &wet);
+    deck_pins(f, &pts, &st, &mut prof, &crs, ends, way.half + way.walk + 0.5);
+    pin_deck_ends(f, plan, &pts, &st, &mut prof, ends, way.half + way.walk + 0.5);
+    lay_profile(f, &pts, &prof, way.half + way.walk + 0.5, cause);
+}
+
+/// How near a street's end must be to a sited deck's end to be the
+/// street off it, metres (they are the same node of the street graph).
+const DECK_END: f32 = 0.3;
+
+/// On settled water, the height a sited deck's ends must stand at for its
+/// underside to clear the water under it (a culvert's top, for water under
+/// `town::CULVERT` m), and the water's stretch along it (from, to, metres
+/// from `a`; none where it is dry).
+fn deck_need(f: &Fields, a: Vec2, b: Vec2) -> (f32, Option<(f32, f32)>) {
+    let len = a.distance(b);
+    let n = (len / 0.25).ceil().max(1.0) as usize;
+    let mut level = f.sea;
+    let mut span: Option<(f32, f32)> = None;
+    for j in 0..=n {
+        let s = len * j as f32 / n as f32;
+        let p = a.lerp(b, j as f32 / n as f32);
+        if p.x < 0.0 || p.y < 0.0 || p.x >= f.size || p.y >= f.size {
+            continue;
+        }
+        let i = f.idx(p.x, p.y);
+        if !wet_cell(f, i) {
+            continue;
+        }
+        span = Some(span.map_or((s, s), |(x, _)| (x, s)));
+        if let Some(l) = f.standing_water(i) {
+            level = level.max(l);
+        }
+    }
+    let culvert = span.is_none_or(|(x, y)| y - x < town::CULVERT);
+    (if culvert { level + CULVERT_TOP } else { level + END_CLEAR + city::BRIDGE_SLAB }, span)
+}
+
+/// A street that ends at a sited deck's end (`Plan::decks`) is held to
+/// that end's height: its own grade there, or higher where the deck must
+/// stand higher to clear the water (`deck_need`). It is cut and filled to
+/// it (`town::cross::pin_profile`), the height goes to `pins.deck`, and its
+/// approach is kept to be laid again last (`Pins::held`).
+/// The decks drawn by towns so far, each with its ends' heights: a later
+/// town's road over the same water goes over one of these
+/// (`town::Spec::shared`).
+#[derive(Default)]
+pub struct TownDecks(pub Vec<(town::cross::Cross, [f32; 2])>);
+
+impl crate::world::chronicle::EventState for TownDecks {}
+
+fn pin_deck_ends(f: &Fields, plan: &town::Plan, pts: &[Vec2], st: &[f32], prof: &mut [f32], pins: &mut Pins, core: f32) {
+    let n = pts.len();
+    if n < 2 {
+        return;
+    }
+    let mut held: Vec<(f32, f32, i8)> = Vec::new();
+    for (i, &(a, b)) in plan.decks.iter().enumerate() {
+        for (e, p) in [(0, a), (1, b)] {
+            for (k, side) in [(0usize, 1i8), (n - 1, -1)] {
+                if pts[k].distance(p) >= DECK_END {
+                    continue;
+                }
+                let (need, _) = deck_need(f, a, b);
+                // Grading never sinks a bank cell under the water beside it
+                // (`Fields::bank_floor`): an end set lower would be raised
+                // there and stand proud of the deck.
+                let mut floor = f32::MIN;
+                let r = core + 1.0;
+                for z in ((p.y - r).floor().max(0.0) as usize)..=((p.y + r).ceil().min(f.size - 1.0) as usize) {
+                    for x in ((p.x - r).floor().max(0.0) as usize)..=((p.x + r).ceil().min(f.size - 1.0) as usize) {
+                        let i = z * f.n + x;
+                        if f.centre(i).distance(p) <= r && !f.open_water(i) {
+                            floor = floor.max(f.bank_floor(i));
+                        }
+                    }
+                }
+                // Nor is the deck's top left more than 0.4 m under the bank
+                // beside its last 3 m, where a street off to the side may
+                // stand higher than its own.
+                let other = if e == 0 { b } else { a };
+                let u = (other - p).normalize_or_zero();
+                let side_n = Vec2::new(-u.y, u.x);
+                let mut bank = f32::MIN;
+                let r = core + 2.0;
+                for z in ((p.y - r - 3.0).floor().max(0.0) as usize)..=((p.y + r + 3.0).ceil().min(f.size - 1.0) as usize) {
+                    for x in ((p.x - r - 3.0).floor().max(0.0) as usize)..=((p.x + r + 3.0).ceil().min(f.size - 1.0) as usize) {
+                        let i = z * f.n + x;
+                        let d = f.centre(i) - p;
+                        let t = d.dot(u);
+                        if (0.0..=3.0).contains(&t) && d.dot(side_n).abs() <= r && !f.open_water(i) {
+                            let c = f.centre(i);
+                            bank = bank.max(f.height(c.x, c.y) - 0.4);
+                        }
+                    }
+                }
+                // Nor under the bank beside the other end's last 3 m, where
+                // the deck slopes down from that end to this one: this end
+                // stands high enough that the slope keeps the top within
+                // 0.4 m of that ground (the other end taken at its ground or
+                // the height the water needs, the higher).
+                let len = a.distance(b).max(0.1);
+                // The other end as pinned already, else about where its
+                // street will hold it: the ground there or up to 4 m on off
+                // it, or the height the water needs, the highest.
+                let ho = pins.deck[i][1 - e].unwrap_or_else(|| (0..=4).map(|k| { let q = other + u * k as f32; f.height(q.x, q.y) }).fold(need, f32::max));
+                let mut pair = f32::MIN;
+                for z in ((other.y - r - 3.0).floor().max(0.0) as usize)..=((other.y + r + 3.0).ceil().min(f.size - 1.0) as usize) {
+                    for x in ((other.x - r - 3.0).floor().max(0.0) as usize)..=((other.x + r + 3.0).ceil().min(f.size - 1.0) as usize) {
+                        let i = z * f.n + x;
+                        let d = f.centre(i) - other;
+                        let t = -d.dot(u);
+                        if (0.25..=3.5).contains(&t) && t < len && d.dot(side_n).abs() <= r && !f.open_water(i) {
+                            let c = f.centre(i);
+                            let g = f.height(c.x, c.y);
+                            if g - 0.3 <= ho {
+                                pair = pair.max(ho - (ho - g + 0.3) * len / t);
+                            }
+                        }
+                    }
+                }
+                let h = match plan.deck_fixed.get(i).copied().flatten() {
+                    Some(hs) => hs[e],
+                    None => prof[k].max(need).max(floor).max(bank).max(pair),
+                };
+                pins.deck[i][e] = Some(h);
+                held.push((st[k], h, side));
+            }
+        }
+    }
+    if held.is_empty() {
+        return;
+    }
+    town::cross::pin_profile(st, prof, &held);
+    for &(s0, _, side) in &held {
+        let ks: Vec<usize> = (0..n).filter(|&k| (st[k] - s0) * side as f32 >= -0.05 && (st[k] - s0).abs() <= town::cross::APPROACH + 0.05).collect();
+        if ks.len() >= 2 {
+            let mut ks = ks;
+            if side < 0 {
+                ks.reverse();
+            }
+            pins.held.push((ks.iter().map(|&k| pts[k]).collect(), ks.iter().map(|&k| prof[k]).collect(), core));
+        }
+    }
+}
+
+/// The crossings of a street's line against the water as the town sees it.
+/// Each is stretched to the ends of the sited deck it lies on (`decks`).
+fn way_crossings(f: &Fields, pts: &[Vec2], wet_pts: &[bool], half: f32, decks: &[(Vec2, Vec2)]) -> Vec<town::Crossing> {
+    let wet = |p: Vec2| p.x < 0.0 || p.y < 0.0 || p.x >= f.size || p.y >= f.size || wet_cell(f, f.idx(p.x, p.y));
+    let mut crs = town::crossings(pts, wet_pts, half, &wet);
+    town::cross::widen(pts, &mut crs, decks);
+    crs
+}
+
+/// The highest settled water along a crossing's wet stretch of `pts`, or
+/// the sea's level where none stands.
+fn water_level(f: &Fields, pts: &[Vec2], c: &town::Crossing) -> f32 {
+    let w = (c.wb - c.wa).max(0.0);
+    let k = (w / 0.5).ceil().max(1.0) as usize;
+    (0..=k)
+        .map(|j| town::lots::point_at(pts, c.wa + w * j as f32 / k as f32).0)
+        .filter_map(|p| f.standing_water(f.idx(p.x, p.y)))
+        .fold(f.sea, f32::max)
+}
+
+/// Hold a profile (`prof` at stations `st` along `pts`) to the ends of its
+/// crossings `crs` (whole ones: half bridges are met mid river as before).
+/// Each end stands at the street's own grade there or, where that is too
+/// low, high enough for the deck's underside to clear the water by
+/// `END_CLEAR` (a culvert's top by `CULVERT_TOP`); the street is then cut
+/// and filled to it (`town::cross::pin_profile`), and under the deck the
+/// ground is kept below its underside. Each end and its height go to `ends`
+/// for `bridge`.
+fn deck_pins(f: &Fields, pts: &[Vec2], st: &[f32], prof: &mut [f32], crs: &[town::Crossing], pins_out: &mut Pins, core: f32) {
+    let ends = &mut pins_out.ends;
+    let at = |prof: &[f32], s: f32| -> f32 {
+        let k = st.partition_point(|&v| v < s);
+        if k == 0 {
+            return prof[0];
+        }
+        if k >= st.len() {
+            return prof[st.len() - 1];
+        }
+        let t = (s - st[k - 1]) / (st[k] - st[k - 1]).max(1e-6);
+        prof[k - 1] + (prof[k] - prof[k - 1]) * t
+    };
+    let line: Vec<Vec2> = pts.to_vec();
+    let mut pins = Vec::new();
+    let mut decks = Vec::new();
+    for c in crs.iter().filter(|c| !c.open[0] && !c.open[1]) {
+        let level = water_level(f, &line, c);
+        let culvert = c.wb - c.wa < town::CULVERT;
+        let need = if culvert { level + CULVERT_TOP } else { level + END_CLEAR + city::BRIDGE_SLAB };
+        let ea = at(prof, c.a).max(need);
+        let eb = at(prof, c.b).max(need);
+        pins.push((c.a, ea, -1i8));
+        pins.push((c.b, eb, 1i8));
+        decks.push((c.a, c.b, ea, eb, culvert));
+        ends.push((town::lots::point_at(&line, c.a).0, ea));
+        ends.push((town::lots::point_at(&line, c.b).0, eb));
+    }
+    town::cross::pin_profile(st, prof, &pins);
+    for &(a, b, ea, eb, culvert) in &decks {
+        let under = if culvert { 0.0 } else { city::BRIDGE_SLAB };
+        for k in 0..st.len() {
+            if st[k] > a + 0.05 && st[k] < b - 0.05 {
+                let t = (st[k] - a) / (b - a).max(1e-3);
+                prof[k] = prof[k].min(ea + (eb - ea) * t - under);
+            }
+        }
+        // Each approach, to be laid again once every street is graded.
+        for (lo, hi, s, e, out) in [(a - town::cross::APPROACH, a, a, ea, -1.0f32), (b, b + town::cross::APPROACH, b, eb, 1.0)] {
+            let ks: Vec<usize> = (0..st.len()).filter(|&k| st[k] >= lo - 0.05 && st[k] <= hi + 0.05).collect();
+            let run = ks.first().zip(ks.last()).map_or(0.0, |(&k0, &k1)| st[k1] - st[k0]);
+            if run >= town::cross::APPROACH - 1.0 {
+                pins_out.held.push((ks.iter().map(|&k| pts[k]).collect(), ks.iter().map(|&k| prof[k]).collect(), core));
+            } else {
+                // The street stops at a junction just off the deck (plan 2
+                // cuts its ways there): the approach is laid straight on
+                // along the deck's line, level for `PIN_FLAT`-ish and then
+                // toward the ground no steeper than 1 in 8.
+                let p = town::lots::point_at(&line, s).0;
+                let dir = (town::lots::point_at(&line, s + out * 0.5).0 - town::lots::point_at(&line, s - out * 0.5).0).normalize_or_zero();
+                if dir == Vec2::ZERO {
+                    continue;
+                }
+                let lim = (town::cross::APPROACH - 1.5) / 8.0;
+                let q = p + dir * town::cross::APPROACH;
+                let hq = e + (f.height(q.x, q.y) - e).clamp(-lim, lim);
+                pins_out.held.push((vec![p, p + dir * 1.5, q], vec![e, e, hq], core));
+            }
+        }
+    }
+}
+
+/// Every other street that meets a deck's end within `cross::APPROACH` m
+/// of it (one that goes on from a junction just off the deck, or a quay it
+/// lands on) is held to that end's height the same way, from the point on
+/// it nearest the end: a street graded on its own would meet the deck with
+/// a step.
+fn pin_others(f: &mut Fields, ways: &[town::Way], decks: &[usize], pins: &Pins, cause: u16) {
+    for (_, way) in ways.iter().enumerate().filter(|(wi, w)| w.drawn && w.pts.len() >= 2 && !decks.contains(wi)) {
+        let n = way.pts.len();
+        let mut cum = vec![0.0f32; n];
+        for k in 1..n {
+            cum[k] = cum[k - 1] + way.pts[k - 1].distance(way.pts[k]);
+        }
+        let len = cum[n - 1];
+        let mut st: Vec<f32> = cum.clone();
+        let mut s = 1.0;
+        while s < len {
+            st.push(s);
+            s += 1.0;
+        }
+        st.sort_by(|x, y| x.total_cmp(y));
+        st.dedup_by(|x, y| (*x - *y).abs() <= 0.05);
+        let pts: Vec<Vec2> = st.iter().map(|&s| town::lots::point_at(&way.pts, s).0).collect();
+        let mut held = Vec::new();
+        for pair in pins.ends.chunks(2) {
+            let [(pa, ea), (pb, eb)] = pair else { continue };
+            // The street that carries this deck is pinned already.
+            let near = |q: Vec2| pts.iter().any(|p| p.distance(q) < 1.0);
+            if near(*pa) && near(*pb) {
+                continue;
+            }
+            for &(p, e) in [(*pa, *ea), (*pb, *eb)].iter() {
+                let Some(k) = (0..pts.len()).filter(|&k| pts[k].distance(p) < way.half + way.walk + 1.5).min_by(|&x, &y| pts[x].distance(p).total_cmp(&pts[y].distance(p))) else { continue };
+                held.push((st[k], e, 0i8));
+            }
+        }
+        if held.is_empty() {
+            continue;
+        }
+        let mut prof: Vec<f32> = pts.iter().map(|p| f.height(p.x, p.y)).collect();
+        town::cross::pin_profile(&st, &mut prof, &held);
+        // Only the stretch the pins reach is laid again.
+        let reach = |s: f32| held.iter().any(|h| (s - h.0).abs() <= town::cross::APPROACH + 4.0);
+        let ks: Vec<usize> = (0..st.len()).filter(|&k| reach(st[k])).collect();
+        for run in ks.chunk_by(|a, b| *b == *a + 1) {
+            if run.len() >= 2 {
+                let rp: Vec<Vec2> = run.iter().map(|&k| pts[k]).collect();
+                let rh: Vec<f32> = run.iter().map(|&k| prof[k]).collect();
+                lay_nearest(f, &rp, &rh, way.half + way.walk + 0.5, cause);
+            }
+        }
+    }
+}
+
+/// On settled water, each deck's ends and their heights (`deck_pins`), for
+/// `bridge`; and each deck's approaches with their profiles, laid again
+/// after every street is graded so a street graded later (one that meets
+/// the approach, or runs beside it) doesn't leave a step at the deck's end.
+#[derive(Default)]
+struct Pins {
+    ends: Vec<(Vec2, f32)>,
+    held: Vec<(Vec<Vec2>, Vec<f32>, f32)>,
+    /// Each sited deck's end heights, as the streets off them were held.
+    deck: Vec<[Option<f32>; 2]>,
+}
+
+/// Lay a profile: the ground under the street (within `core` of its line)
+/// to it, and the land each side eased toward it.
+fn lay_profile(f: &mut Fields, pts: &[Vec2], prof: &[f32], core: f32, cause: u16) {
     let feather = 4.0;
-    for (k, s) in way.pts.windows(2).enumerate() {
+    for (k, s) in pts.windows(2).enumerate() {
         let (a, b) = (s[0], s[1]);
         let lo = a.min(b) - Vec2::splat(core + feather);
         let hi = a.max(b) + Vec2::splat(core + feather);
@@ -1027,6 +1835,43 @@ fn grade(f: &mut Fields, way: &town::Way, cause: u16) {
                     f.h[i] = (f.h[i] + (y - f.h[i]) * w * 0.8).max(f.bank_floor(i));
                 }
             }
+        }
+    }
+}
+
+/// `lay_profile`, each cell taking its height from the nearest point of the
+/// line rather than the last segment that reaches it: a deck's approach,
+/// laid at stations a metre or two apart, would otherwise take the height
+/// several metres out at the deck's end.
+fn lay_nearest(f: &mut Fields, pts: &[Vec2], prof: &[f32], core: f32, cause: u16) {
+    let feather = 4.0;
+    let mut best: std::collections::BTreeMap<usize, (f32, f32)> = std::collections::BTreeMap::new();
+    for (k, s) in pts.windows(2).enumerate() {
+        let (a, b) = (s[0], s[1]);
+        let lo = a.min(b) - Vec2::splat(core + feather);
+        let hi = a.max(b) + Vec2::splat(core + feather);
+        for z in (lo.y.max(0.0) as usize)..(hi.y.min(f.size - 1.0) as usize) {
+            for x in (lo.x.max(0.0) as usize)..(hi.x.min(f.size - 1.0) as usize) {
+                let i = z * f.n + x;
+                let (d, _, t) = town::graph::seg_foot(a, b, f.centre(i));
+                if d <= core + feather && best.get(&i).is_none_or(|e| d < e.0) {
+                    best.insert(i, (d, prof[k] + (prof[k + 1] - prof[k]) * t));
+                }
+            }
+        }
+    }
+    for (i, (d, y)) in best {
+        if f.open_water(i) || f.h[i] < f.sea {
+            continue;
+        }
+        if d <= core {
+            f.h[i] = y.max(f.bank_floor(i));
+            f.occupied[i] = true;
+            f.cliff[i] = 0.0;
+            f.cause[i] = cause;
+        } else {
+            let w = 1.0 - (d - core) / feather;
+            f.h[i] = (f.h[i] + (y - f.h[i]) * w * 0.8).max(f.bank_floor(i));
         }
     }
 }
@@ -1059,8 +1904,64 @@ struct CutWall {
 /// `CUT_WALL` into the ground at its edge, the ground just outside its edge
 /// comes down to the street for a wall's footing and the ground behind is
 /// left as it was: the walls are returned for the town to build.
-fn grade_held(f: &mut Fields, plan: &town::Plan, lay: &town::junction::Layout, cause: u16) -> Vec<CutWall> {
-    let profs = town::junction::graded(plan, lay, &|p| f.height(p.x, p.y));
+fn grade_held(f: &mut Fields, plan: &town::Plan, lay: &town::junction::Layout, cause: u16, ends: Option<&mut Pins>) -> Vec<CutWall> {
+    let mut profs = town::junction::graded(plan, lay, &|p| f.height(p.x, p.y));
+    // A road in that joined a road already laid ends at that road's height
+    // and grade, easing to its own over the next 20 m.
+    // (Not a gate kept on a way: its street keeps the town's grade.)
+    for m in plan.meets.iter().filter(|m| m.into == 0.0) {
+        for pr in profs.iter_mut().flatten() {
+            let n = pr.pts.len();
+            if n < 2 {
+                continue;
+            }
+            for last in [false, true] {
+                let e = if last { n - 1 } else { 0 };
+                if pr.pts[e].distance(m.at) > 0.5 {
+                    continue;
+                }
+                let len = pr.s[n - 1];
+                let s: Vec<f32> = (0..n).map(|k| if last { len - pr.s[k] } else { pr.s[k] }).collect();
+                let next = (0..n).filter(|&k| s[k] >= 2.0).min_by(|&a, &b| s[a].total_cmp(&s[b])).unwrap_or(if last { 0 } else { n - 1 });
+                let dir = (pr.pts[next] - pr.pts[e]).normalize_or_zero();
+                route::hold_to_join(&mut pr.h, &s, m.at, dir, &|p| f.height(p.x, p.y), 20.0);
+            }
+        }
+    }
+    // On settled water each deck's ends are fixed points of its street's
+    // grade (`deck_pins`), with a station at each.
+    if let Some(ends) = ends {
+        for (wi, pr) in profs.iter_mut().enumerate() {
+            let Some(pr) = pr else { continue };
+            let way = &plan.ways[wi];
+            let crs = way_crossings(f, &way.pts, &way.wet, way.half, &plan.decks);
+            let whole: Vec<&town::Crossing> = crs.iter().filter(|c| !c.open[0] && !c.open[1]).collect();
+            pin_deck_ends(f, plan, &pr.pts, &pr.s, &mut pr.h, ends, way.half + way.walk + 0.5);
+            if whole.is_empty() {
+                continue;
+            }
+            for c in &whole {
+                for s in [c.a, c.b] {
+                    let k = pr.s.partition_point(|&v| v < s);
+                    if k == 0 || k >= pr.s.len() || (pr.s[k] - s).abs() <= 0.05 || (s - pr.s[k - 1]).abs() <= 0.05 {
+                        continue;
+                    }
+                    let t = (s - pr.s[k - 1]) / (pr.s[k] - pr.s[k - 1]);
+                    let (p, h) = (pr.pts[k - 1].lerp(pr.pts[k], t), pr.h[k - 1] + (pr.h[k] - pr.h[k - 1]) * t);
+                    pr.pts.insert(k, p);
+                    pr.s.insert(k, s);
+                    pr.h.insert(k, h);
+                    pr.wet.insert(k, false);
+                }
+            }
+            for k in 0..pr.s.len() {
+                if whole.iter().any(|c| pr.s[k] > c.a + 0.05 && pr.s[k] < c.b - 0.05) {
+                    pr.wet[k] = true;
+                }
+            }
+            deck_pins(f, &pr.pts, &pr.s, &mut pr.h, &crs, ends, way.half + way.walk + 0.5);
+        }
+    }
     let orig = f.h.clone();
     let cell = |f: &Fields, p: Vec2| (p.x >= 0.0 && p.y >= 0.0 && p.x < f.size - 1.0 && p.y < f.size - 1.0).then(|| f.idx(p.x, p.y));
     // Every laid way's line and how far its pavement reaches, to keep a
@@ -1245,9 +2146,8 @@ struct Span {
 /// and one in the water where none of its points is, the points inside a
 /// crossing flagged wet and the rest dry; and the crossings, each with the
 /// room for a ramp off each end.
-fn at_banks(way: &Laid, f: &Fields) -> (Laid, Vec<(town::Crossing, [f32; 2])>) {
-    let wet = |p: Vec2| p.x < 0.0 || p.y < 0.0 || p.x >= f.size || p.y >= f.size || wet_cell(f, f.idx(p.x, p.y));
-    let crs = town::crossings(&way.pts, &way.wet, way.half, &wet);
+fn at_banks(way: &Laid, f: &Fields, decks: &[(Vec2, Vec2)]) -> (Laid, Vec<(town::Crossing, [f32; 2])>) {
+    let crs = way_crossings(f, &way.pts, &way.wet, way.half, decks);
     let n = way.pts.len();
     let mut cum = vec![0.0f32; n];
     for k in 1..n {
@@ -1323,10 +2223,51 @@ fn met_at(cf: &CityFile, p: Vec2) -> Option<(f32, f32)> {
 /// a filled ramp back along the street, no steeper than 1 in 8. Half a
 /// bridge that ends mid river meets the deck it joins at that deck's
 /// height, or else is the first half and sets it.
-fn bridge(cf: &mut CityFile, f: &Fields, job: &Span) {
+fn bridge(cf: &mut CityFile, f: &Fields, job: &Span, ends: &[(Vec2, f32)]) {
     let Span { line, cr, room, half, walk, mat } = job;
     let len: f32 = line.windows(2).map(|w| w[0].distance(w[1])).sum();
     let at = |s: f32| town::lots::point_at(line, s.clamp(0.0, len)).0;
+    // On settled water each whole deck ends where its street's grade was
+    // pinned (`deck_pins`). The sited deck can reach on over a steep bank
+    // past where this line leaves the water, and plan 2's pieces find their
+    // ends a little off, so each end goes to the nearest pin on the line
+    // from 3 m on the water side to `BANK_REACH` + 4 m out.
+    let mut cr = *cr;
+    if !cr.open[0] && !cr.open[1] {
+        let reach = town::cross::BANK_REACH + 4.0;
+        let snap = |s: f32, out: f32| -> f32 {
+            let mut best: Option<(f32, f32)> = None;
+            for j in 0..=((reach + 3.0) / 0.25) as i32 {
+                let t = s - out * 3.0 + out * j as f32 * 0.25;
+                // Never further from the water than a sited deck reaches.
+                if t < 0.0 || t > len || t < cr.wa - reach || t > cr.wb + reach {
+                    continue;
+                }
+                let p = at(t);
+                // Only this deck's own pins: on the line of its water
+                // stretch, not another deck's met along a quay.
+                let (wa, wb) = (at(cr.wa), at(cr.wb));
+                let axis = (wb - wa).normalize_or_zero();
+                let on_axis = |q: Vec2| (q - wa).perp_dot(axis).abs() < 2.0;
+                if !on_axis(p) {
+                    continue;
+                }
+                if let Some(d) = ends.iter().filter(|e| on_axis(e.0)).map(|e| e.0.distance(p)).filter(|&d| d < 1.5).min_by(|x, y| x.total_cmp(y)) {
+                    let key = (t - s).abs() + d;
+                    if best.is_none_or(|b| key < b.1) {
+                        best = Some((t, key));
+                    }
+                }
+            }
+            best.map_or(s, |b| b.0)
+        };
+        let (a, b) = (snap(cr.a, -1.0), snap(cr.b, 1.0));
+        if a < cr.wa && b > cr.wb {
+            cr.a = a;
+            cr.b = b;
+        }
+    }
+    let cr = &cr;
     let wet = |p: Vec2| p.x < 0.0 || p.y < 0.0 || p.x >= f.size || p.y >= f.size || wet_cell(f, f.idx(p.x, p.y));
     let ground = |s: f32| {
         let p = at(s);
@@ -1424,6 +2365,22 @@ fn bridge(cf: &mut CityFile, f: &Fields, job: &Span) {
             e[i] += raise[i];
         }
     }
+    // On settled water a whole bridge's ends were fixed in its street's
+    // grade (`deck_pins`): the deck takes those heights, and the street,
+    // already cut and filled to them, is its ramp.
+    // Plan 2 lays a street in pieces cut back at its junctions, so an end
+    // found on the piece can stand a little off the one found on the whole
+    // street.
+    let pinned = |s: f32| {
+        let p = at(s);
+        ends.iter().filter(|(q, _)| q.distance(p) < 2.5).min_by(|x, y| x.0.distance(p).total_cmp(&y.0.distance(p))).map(|e| e.1)
+    };
+    if !cr.open[0] && !cr.open[1] {
+        if let (Some(ea), Some(eb)) = (pinned(cr.a), pinned(cr.b)) {
+            e = [ea, eb];
+            ramp = [0.0; 2];
+        }
+    }
     let (s0, s1) = (cr.a - ramp[0], cr.b + ramp[1]);
     let (f0, f1) = (ground(s0), ground(s1));
     let smooth = |u: f32| crate::world::noise::smoothstep(0.0, 1.0, u);
@@ -1452,9 +2409,42 @@ fn bridge(cf: &mut CityFile, f: &Fields, job: &Span) {
         })
         .collect();
     // On dry ground (the abutments and ramps) the deck stands on fill.
-    let fill = ss.windows(2).map(|w| !wet(at((w[0] + w[1]) * 0.5))).collect();
-    let width = if culvert { (half + walk) * 2.0 } else { half * 2.0 + 1.0 };
-    cf.decks.push(DeckDef { pts, width, bridge: true, ends: [!cr.open[0], !cr.open[1]], fill, top: Some(mat.clone()), culvert });
+    let mut fill: Vec<bool> = ss.windows(2).map(|w| !wet(at((w[0] + w[1]) * 0.5))).collect();
+    // On settled water a deck is as wide as its street with the pavements.
+    let width = if culvert || !ends.is_empty() { (half + walk) * 2.0 } else { half * 2.0 + 1.0 };
+    // On settled water a whole deck's end reaches on, level, until no water
+    // lies across its full width within a metre past it (up to 2 m), so
+    // water coming up beside a corner leaves no hole between the deck's end
+    // and the bank: the paving is the street's, so the joint doesn't show.
+    let mut pts = pts;
+    if f.settled && !cr.open[0] && !cr.open[1] && line.len() == 2 {
+        let hw = width * 0.5 + 0.6;
+        let u = (line[1] - line[0]).normalize_or_zero();
+        let side = Vec2::new(-u.y, u.x);
+        let wet_past = |e: Vec2, out: Vec2| (0..=4).any(|k| (-4..=4).any(|c| wet(e + out * k as f32 * 0.25 + side * hw * c as f32 / 4.0)));
+        for (end, out) in [(0usize, -u), (1, u)] {
+            let e = line[end];
+            let mut ext = 0.0f32;
+            while ext < 2.0 && wet_past(e + out * ext, out) {
+                ext += 0.25;
+            }
+            if ext > 0.0 {
+                let q = e + out * ext;
+                let y0 = if end == 0 { pts[0][1] } else { pts[pts.len() - 1][1] };
+                if end == 0 {
+                    pts.insert(0, [q.x, y0, q.y]);
+                    fill.insert(0, true);
+                } else {
+                    pts.push([q.x, y0, q.y]);
+                    fill.push(true);
+                }
+            }
+        }
+    }
+    // On settled water the street's paving runs the whole deck, between
+    // the parapets, and changes to the next street's on its square ends.
+    let paved = f.settled;
+    cf.decks.push(DeckDef { pts, width, bridge: true, ends: [!cr.open[0], !cr.open[1]], fill, top: Some(mat.clone()), culvert, paved });
     // Piers stand in the water at even spans of no more than 12 m; a
     // stretch of water under 8 m needs none.
     for s in pier_stations(cr.wa, cr.wb) {
@@ -1533,4 +2523,64 @@ mod bridge_tests {
         assert!(gaps.iter().all(|&g| g <= 12.0 && (g - gaps[0]).abs() < 1e-4), "{gaps:?}");
         assert!(p.iter().all(|&s| s > 10.0 && s < 40.0));
     }
+}
+
+
+/// Whether footprint `poly` reaches onto the ground beside a sited deck's
+/// last 3.5 m that the town holds no higher than the deck (the same box
+/// as the hold before the decks are drawn).
+fn by_deck_end(plan: &town::Plan, poly: &[Vec2]) -> bool {
+    let n = poly.len();
+    let mut pts: Vec<Vec2> = Vec::new();
+    for k in 0..n {
+        let (p, q) = (poly[k], poly[(k + 1) % n]);
+        let m = (p.distance(q).ceil() as usize).max(1);
+        pts.extend((0..m).map(|j| p.lerp(q, j as f32 / m as f32)));
+    }
+    plan.decks.iter().enumerate().any(|(i, &(a, b))| {
+        let Some(way) = plan.deck_way.get(i).and_then(|&wi| plan.ways.get(wi)) else { return false };
+        let len = a.distance(b).max(0.1);
+        let u = (b - a) / len;
+        let side = Vec2::new(-u.y, u.x);
+        let r = way.half + way.walk + 2.5;
+        let held = |p: Vec2| {
+            let d = p - a;
+            let t = d.dot(u);
+            d.dot(side).abs() <= r && t >= -0.5 && t <= len + 0.5 && (t <= 3.5 || t >= len - 3.5)
+        };
+        pts.iter().any(|&p| held(p))
+    })
+}
+
+/// Seat footprint `poly` beside settled water: false if water stands on
+/// any of the ground under it, else the ground under it is raised to 0.3 m
+/// over the highest water standing within 3 m of it, where it is lower, so
+/// the floor (`city::build`) never stands at or under the water's level.
+fn seat_plot(f: &mut Fields, poly: &[Vec2]) -> bool {
+    let (lo, hi) = poly.iter().fold((Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)), |(l, h), p| (l.min(*p), h.max(*p)));
+    let (lo, hi) = ((lo - Vec2::splat(3.0)).max(Vec2::ZERO), (hi + Vec2::splat(3.0)).min(Vec2::splat(f.size - 1.0)));
+    let mut level = f32::MIN;
+    let mut under = Vec::new();
+    for z in lo.y as usize..=hi.y as usize {
+        for x in lo.x as usize..=hi.x as usize {
+            let i = z * f.n + x;
+            let water = f.standing_water(i);
+            let inside = town::extent::in_poly(poly, f.centre(i));
+            if inside && water.is_some() {
+                return false;
+            }
+            if let Some(l) = water {
+                level = level.max(l);
+            }
+            if inside {
+                under.push(i);
+            }
+        }
+    }
+    if level > f32::MIN {
+        for i in under {
+            f.h[i] = f.h[i].max(level + 0.3);
+        }
+    }
+    true
 }

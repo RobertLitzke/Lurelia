@@ -40,8 +40,10 @@ pub(super) fn draw_structures(w: &super::fields::World, list: &[u32], v: &mut [M
         let age = p.age * w.def.weathering;
         let wear = structure_wear(w, p);
         // Moss grows with the age the world's `weathering` gives, not the
-        // structure's own: slow-crumbling stone still greens over.
+        // structure's own: slow-crumbling stone still greens over. The
+        // amount is world/moss.rs's for the place (the ruin climate's).
         let moss = if def.decays && age > 0.0 { 0.5 * super::ruin::placed_climate(w, p).moss * (1.0 - (-age / 70.0).exp()) } else { 0.0 };
+        let aspect = super::super::moss::aspect() != 0.0;
         let mseed = p.seed ^ 0x4d0;
         let ys = span(p.origin[1] - found, p.origin[1] + s.top, o.y, PADY);
         if ys.is_empty() {
@@ -129,15 +131,14 @@ pub(super) fn draw_structures(w: &super::fields::World, list: &[u32], v: &mut [M
                         continue;
                     }
                     let col_top = (s.col_top[(lz * s.size[0] + lx) as usize] - if def.level { def.anchor[1] } else { 0 }).max(1) as f32;
-                    // Moss in patches, heavier low down.
+                    // Moss in patches, heavier low down and on the shady
+                    // side (world/moss.rs).
                     if let Some(mm) = mossy {
                         if moss > 0.0 && (part == PART_STONE || part == PART_WALL) {
                             let n = perlin3(wx as f32 * 0.13, wy as f32 * 0.2, wz as f32 * 0.13, mseed) * 0.5 + 0.5;
-                            let low = 1.0 - ly as f32 / col_top;
-                            // The way this voxel's open sides face, for
-                            // moss that keeps to the shade (LUR_MOSS_ASPECT).
+                            // The way this voxel's open sides face.
                             let mut open = glam::Vec2::ZERO;
-                            if lur_base::knob::LUR_MOSS_ASPECT.is_set() {
+                            if aspect {
                                 for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                                     let (ax, az) = unrotate(wx + dx - x0, wz + dz - z0, s.size, p.rot);
                                     if s.get(ax, ly, az).0 == AIR {
@@ -145,7 +146,8 @@ pub(super) fn draw_structures(w: &super::fields::World, list: &[u32], v: &mut [M
                                     }
                                 }
                             }
-                            if n + low * 0.35 + super::super::site::moss_aspect(w, open) > 1.1 - moss {
+                            let spot = super::super::moss::Spot { open, under: false, low: 1.0 - ly as f32 / col_top };
+                            if super::super::moss::takes(n, moss + 0.075, super::super::moss::lean(w, spot)) {
                                 m = mm;
                             }
                         }

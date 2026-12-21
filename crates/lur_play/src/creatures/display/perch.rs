@@ -15,7 +15,7 @@ pub fn water_spot(ctx: &Ctx, around: Vec3, rmin: f32, rmax: f32, rng: &mut Rng) 
         let a = rng.unit() * std::f32::consts::TAU;
         let r = rmin + rng.unit() * (rmax - rmin);
         let (x, z) = (around.x + a.sin() * r, around.z + a.cos() * r);
-        ctx.terrain.deep(x, z).then_some(Vec3::new(x, ctx.terrain.sea - FLOAT, z))
+        ctx.terrain.deep(x, z).then_some(Vec3::new(x, ctx.terrain.sea_at(x, z) - FLOAT, z))
     })
 }
 
@@ -62,7 +62,8 @@ impl Settle {
 }
 
 /// The top of the water at (x, z): a river's surface where there is one,
-/// else the sea.
+/// else the sea as the tide has it now. High water's level (`Terrain::sea`)
+/// put bait balls and blooming jellies in the air at low tide.
 pub fn water_top(ctx: &Ctx, x: f32, z: f32) -> f32 {
-    ctx.terrain.inland_water(x, z).map_or(ctx.terrain.sea, |w| w.0)
+    ctx.terrain.inland_water(x, z).map_or_else(|| ctx.terrain.sea_at(x, z), |w| w.0)
 }

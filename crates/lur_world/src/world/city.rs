@@ -454,6 +454,10 @@ pub struct DeckDef {
     /// A culvert over a stream: no rail, and `top` all along.
     #[serde(default)]
     pub culvert: bool,
+    /// `top` all along, over the water too: a town bridge on settled water
+    /// is paved as its street from end to end.
+    #[serde(default)]
+    pub paved: bool,
 }
 
 #[derive(Deserialize)]
@@ -1686,7 +1690,7 @@ pub fn build(f: &mut Fields, file: &CityFile, kit: &Kit, cause: u16, seed: u32, 
                 clip,
                 fill,
                 rail: !d.culvert,
-                top: if fill || d.culvert { top } else { AIR },
+                top: if fill || d.culvert || d.paved { top } else { AIR },
                 ..Deck::plain(Vec3::from(w[0]), Vec3::from(w[1]), d.width * 0.5 + 0.6)
             });
         }

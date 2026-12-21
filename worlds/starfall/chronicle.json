@@ -10,7 +10,7 @@
     {
       "year": -20,
       "event": "place",
-      "cause": "tools/arena/maps/starfall.arena, rasterised brush by brush into quarter-metre voxels.",
+      "cause": "The arena, rasterised brush by brush into quarter-metre voxels.",
       "structure": "arena_starfall",
       "at": [
         128.0,

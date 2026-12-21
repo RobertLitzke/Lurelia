@@ -1,0 +1,16 @@
+{
+  "name": "gun_ladder",
+  "version": 1,
+  "introduced_by": "gun_ladder",
+  "title": "GUN LADDER",
+  "notes": "Every kill moves the killer up a rung to the next gun in rungs, at once and full; a kill on the last rung (the digger) wins. Everybody holds their rung's gun and nothing else, topped up whenever it falls under refill of its most. No weapon or ammo pads. A death credited to nobody (own blast, the void, the floor) costs a rung, never below the first; a death after somebody's blow is theirs. Strongest and easiest first so the end is hard. tune is weapon tuning for these matches only: the digger hits harder so its rung does not stall. minutes is the clock when the run sets none; then the highest rung wins, then kills. Deathmatch only.",
+  "help": "Every kill hands you the next gun. A kill with the digger on the last rung wins.",
+  "hooks": {"gun_ladder": {
+    "rungs": ["rocket_launcher", "minigun", "scrap_gun", "arc_gun", "skipjack", "harpoon_gun", "sidearm", "digger"],
+    "minutes": 10,
+    "refill": 0.5,
+    "tune": {"digger": {"fire": {"splash": {"damage": {"times": 1.5}, "radius": {"times": 1.2}}}}}
+  }},
+  "excludes": ["one_gun", "relic", "no_pickups"],
+  "games": ["deathmatch"]
+}

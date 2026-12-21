@@ -1026,19 +1026,6 @@ pub(crate) fn sun_by_facing(w: &World) -> crate::sunpath::SunByFacing {
     })
 }
 
-/// How much more readily moss takes on a face looking along `dir` (x, z)
-/// than on the world's average face: up to half of `LUR_MOSS_ASPECT` on the
-/// shadiest side, as much less on the sunniest, and nothing with the knob
-/// unset. Added to each moss rule's own noise, so the total stays about the
-/// same and moves round to the shade.
-pub(crate) fn moss_aspect(w: &World, dir: Vec2) -> f32 {
-    let k = lur_base::knob::LUR_MOSS_ASPECT.or(0.0f32);
-    if k == 0.0 || dir.length_squared() < 1e-6 {
-        return 0.0;
-    }
-    k * (sun_by_facing(w).shade(dir) - 0.5)
-}
-
 /// Directions toward the sun every `step` hours while it is up.
 fn sun_dirs(p: &crate::sunpath::SunPath, step: f32) -> Vec<Vec3> {
     let mut out = Vec::new();

@@ -70,5 +70,6 @@
     {"op": "recolour", "at": [12, 2, 18], "until": [20, 10, 20], "from": "bee", "to": "dark"},
     {"op": "recolour", "at": [12, 2, 20], "until": [20, 10, 22], "from": "bee", "to": "dark"}
   ],
-  "vary": {"size": 0.08}
+  "vary": {"size": 0.08},
+  "rig": {"plan": "fish", "bones": [{"name": "body", "role": "root"}]}
 }

@@ -1,7 +1,6 @@
 {
   "name": "bog_moss",
   "version": 1,
-  "holds": 2.0,
   "introduced_by": "hemlow",
   "notes": "Sphagnum lawn of the Wisp Moss: wet green moss with rusty-red and ochre patches.",
   "id": 65,
@@ -14,5 +13,6 @@
     "scale": 5,
     "contrast": 0.8,
     "calm": {"base": [108, 128, 64], "alt": [146, 110, 70]}
-  }
+  },
+  "holds": 2.0
 }

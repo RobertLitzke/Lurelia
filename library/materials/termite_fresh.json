@@ -1,0 +1,15 @@
+{
+  "name": "termite_fresh",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Fresh damp clay the termites have just laid on a mound's tips and mends, dark red-brown.",
+  "smooth": true,
+  "texture": {
+    "pattern": "noise",
+    "base": [142, 96, 64],
+    "alt": [128, 86, 58],
+    "scale": 4,
+    "contrast": 0.9,
+    "calm": {"base": [150, 104, 70], "alt": [136, 94, 64]}
+  }
+}

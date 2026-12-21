@@ -205,6 +205,50 @@ pub fn lights(w: &World) -> (Vec<Glow>, Vec<Beacon>) {
     (glows, beacons)
 }
 
+/// Lights in a cave lining are at least this far apart along the tube,
+/// metres, whatever the material's `gap`: a lining runs for hundreds of
+/// metres and a light every two would fill the cave's share of lamps.
+const LINING_GAP_M: f32 = 6.0;
+/// What a lining's light is multiplied by. A lining's `casts` is set for one
+/// of its voxels in a building (a lantern film on a wall); along a cave the
+/// lights overlap and a whole roof glows, so each is fainter.
+const LINING_STRENGTH: f32 = 0.4;
+/// How far under the roof they hang, as a share of the tube's radius above
+/// its centre line.
+const LINING_UP: f32 = 0.45;
+
+/// The light a cave's glowing lining throws on the rock round it (a
+/// glow-worm roof's faint blue-green fill): lights spaced along every lined
+/// tube whose lining `casts`, lit at every hour, since a cave has no day.
+/// The game sends them from the cave share of the lamps
+/// (`lur_scene::lamps::CAVE_MAX`).
+pub fn lining_lights(w: &World) -> Vec<Glow> {
+    let mut casts: FxHashMap<Mat, (CastsDef, [f32; 3])> = Default::default();
+    for m in &w.lib.materials {
+        if let (Some(c), Some(id)) = (&m.casts, w.lib.material(&m.name)) {
+            casts.insert(id, (c.clone(), linear(c.colour.unwrap_or(m.texture.base))));
+        }
+    }
+    let mut out = Vec::new();
+    for t in w.tubes.iter().filter(|t| t.lining != 0) {
+        let Some((c, colour)) = casts.get(&t.lining) else { continue };
+        let gap = c.gap.max(LINING_GAP_M);
+        let len = t.a.distance(t.b);
+        let n = (len / gap).round().max(1.0) as usize;
+        for i in 0..n {
+            let at = t.a.lerp(t.b, (i as f32 + 0.5) / n as f32) + Vec3::Y * t.r * LINING_UP;
+            let phase = crate::world::noise::unit(crate::world::noise::hash2((at.x * 4.0) as i32, (at.z * 4.0) as i32, at.y as u32)) * 60.0;
+            out.push(Glow {
+                lamp: WorldLamp { pos: at, reach: c.reach.max(t.r * 2.5), colour: *colour, strength: c.strength * LINING_STRENGTH, after_dark: false },
+                flicker: c.flicker.clamp(0.0, 1.0),
+                halo: 0.0,
+                phase,
+            });
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

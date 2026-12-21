@@ -168,7 +168,6 @@ impl Race {
         if t > 3.0 {
             return;
         }
-        let centre = |hud: &mut Hud, y: f32, size: f32, c: [f32; 4], t: &str| centred(hud, w, y, size, c, t);
         let seg = 70.0 * s;
         let (x0, y, bar) = ((w - 3.0 * seg) * 0.5, h * 0.16 + 64.0 * s, 8.0 * s);
         let zone = |left: f32| {
@@ -186,8 +185,6 @@ impl Race {
             hud.rect(x0 + k as f32 * seg + 1.0 * s, y, seg - 2.0 * s, bar, [ink[0], ink[1], ink[2], lit]);
         }
         let x_at = |left: f32| x0 + (3.0 - left.clamp(0.0, 3.0)) / 3.0 * 3.0 * seg;
-        let [r, g, b] = inks[2];
-        centre(hud, y + bar + 6.0 * s, s, [r, g, b, 0.9], "HOLD THE THROTTLE ON 1 FOR A ROCKET START");
         if let Some(from) = self.pilots[seat].gas_from {
             let [r, g, b] = inks[zone(from)];
             let (a, z) = (x_at(from), x_at(t));
@@ -354,6 +351,8 @@ impl Race {
                 centre(hud, h - 34.0 * s, s * 1.6, white, &format!("{:.0} KM/H", p.speed.abs() * 3.6));
             }
         }
+        // Karts behind, along the bottom (behind.rs): only while racing.
+        self.draw_behind(seat, hud, w, h, s);
         if p.my_polish > 1.0005 && !home {
             centre(hud, h - 20.0 * s, s * 0.9, [0.8, 0.85, 0.95, 0.85], &format!("POLISH +{:.1}%", (p.my_polish - 1.0) * 100.0));
         }
@@ -390,12 +389,15 @@ impl Race {
                 let say = if left > 3 { "READY".to_string() } else { left.to_string() };
                 // Above where the gantry's lights stand from the grid.
                 let pop = pops.at(Part::Count);
-                let size = s * 4.0 * pop.scale;
-                // Red, amber and yellow as it comes down.
+                // The count is the rocket start's cue: red and amber while
+                // the throttle is too early, the rocket meter's colours, then
+                // "1" green, bigger and throbbing, the moment to put it down.
+                let go = if left == 1 { 1.3 + 0.08 * (std::f32::consts::TAU * 3.0 * (1.0 - t)).cos() } else { 1.0 };
+                let size = s * 4.0 * pop.scale * go;
                 let count = match left {
                     3 => [1.0, 0.25, 0.2],
-                    2 => [1.0, 0.55, 0.15],
-                    1 => [1.0, 0.9, 0.2],
+                    2 => [1.0, 0.7, 0.2],
+                    1 => [0.3, 1.0, 0.45],
                     _ => [0.6, 0.85, 1.0],
                 };
                 pops.words(hud, (w - pops.width(&say, size)) * 0.5, h * 0.16 - 3.2 * (size - s * 4.0), size, Some(count), pop.over(warm), &say);

@@ -9,7 +9,9 @@ keywords = ["game", "voxel", "exploration", "wgpu", "procedural-generation"]
 categories = ["games", "rendering"]
 
 [workspace]
-members = ["crates/*", "protos/*"]
+members = ["crates/*"]
+# Prototypes kept locally are a workspace of their own, so a clone builds without them.
+exclude = ["protos"]
 # So `cargo test` covers the crates too, not just the game.
 default-members = [".", "crates/*"]
 

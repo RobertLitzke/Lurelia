@@ -1,16 +1,16 @@
 {
   "name": "giant_bamboo",
-  "version": 1,
+  "version": 2,
   "introduced_by": "jadewater",
-  "notes": "bamboo: Giant bamboo: clumps of thick green-gold culms 14-22 m tall, nodding at the tips, leaves on the upper half. Solid.",
+  "notes": "bamboo: Giant bamboo: clumps of thick green-gold culms 14-22 m tall, nodding at the tips, leaves on the upper half. Solid. v2: slenderer and denser, leaves in the top quarter only.",
   "form": "bamboo",
   "height": [14, 22],
-  "trunk_radius": [0.18, 0.24],
-  "crown_radius": [1.8, 3.2],
+  "trunk_radius": [0.14, 0.17],
+  "crown_radius": [2.4, 3.6],
   "bark": "giant_culm",
   "leaf": "bamboo_leaves",
   "max_slope": 0.8,
-  "stems": [7, 13],
-  "crown_base": 0.5,
+  "stems": [10, 18],
+  "crown_base": 0.72,
   "site": {"wet": [0.5, 1.0], "soil": [0.4, 1.0]}
 }

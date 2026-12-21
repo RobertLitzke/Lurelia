@@ -142,7 +142,7 @@ fn depth(t: &Terrain, x: f32, z: f32) -> f32 {
     if !t.inside(x, z, 10.0) {
         return 0.0;
     }
-    t.sea - t.bed(x, z)
+    t.sea_at(x, z) - t.bed(x, z)
 }
 
 /// The surface of water a bird can float on at (x, z): the sea at least
@@ -150,7 +150,7 @@ fn depth(t: &Terrain, x: f32, z: f32) -> f32 {
 /// every side.
 fn level(t: &Terrain, x: f32, z: f32, min_depth: f32) -> Option<f32> {
     if depth(t, x, z) >= min_depth {
-        return Some(t.sea);
+        return Some(t.sea_at(x, z));
     }
     let (l, d) = t.inland_water(x, z)?;
     let around = [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)]
@@ -172,7 +172,7 @@ pub fn water_near(t: &Terrain, at: Vec3, rmin: f32, rmax: f32, toward: Option<Ve
         let (x, z) = (at.x + a.sin() * r, at.z + a.cos() * r);
         let d = depth(t, x, z);
         if (0.6..8.0).contains(&d) && t.coast(x, z).is_none_or(|c| c > -40.0) {
-            return Some(Vec3::new(x, t.sea, z));
+            return Some(Vec3::new(x, t.sea_at(x, z), z));
         }
         if d <= 0.0 {
             if let Some(y) = level(t, x, z, 0.6) {

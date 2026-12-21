@@ -12,7 +12,8 @@ use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 pub(super) fn draw(l: u32, img: &mut Img, r: &mut Rng, s: f32) {
     match l {
-        layer::LEAF_LITTER => leaf_litter(img, r, s),
+        layer::LEAF_LITTER => leaf_litter(img, r, s, false),
+        layer::JUNGLE_LITTER => leaf_litter(img, r, s, true),
         layer::NEEDLE_LITTER => needle_litter(img, r, s),
         layer::PEBBLES => pebbles(img, r, s),
         layer::COBBLES => cobbles(img, r, s),
@@ -29,6 +30,8 @@ pub(super) fn draw(l: u32, img: &mut Img, r: &mut Rng, s: f32) {
         layer::WRACK => wrack(img, r, s),
         layer::SUCCULENTS => succulents(img, r, s),
         layer::HORSETAIL => horsetail(img, r, s),
+        layer::GLASS_SHARDS => glass_shards(img, r, s),
+        layer::BAMBOO_LITTER => bamboo_litter(img, r, s),
         _ => {}
     }
 }
@@ -82,19 +85,28 @@ fn wobble(r: &mut Rng, k: &[f32], amount: f32) -> Vec<(f32, f32, f32)> {
 
 /// Fallen broad leaves seen from above: ovate, narrow and lobed ones in
 /// browns, ochres and rust, the lower ones darker, each with its stalk.
-fn leaf_litter(img: &mut Img, r: &mut Rng, s: f32) {
+///
+/// `carpet` (a jungle floor): the card is drawn wider than its cell, so the
+/// leaves run out to a soft edge all round, smaller and many more of them,
+/// and neighbouring cards join into one layer instead of spots.
+fn leaf_litter(img: &mut Img, r: &mut Rng, s: f32, carpet: bool) {
     // Dull and dark, near the ground's own brightness: a fallen leaf has
     // lost its colour, and bright ones read as confetti.
     let colours = [rgb(104, 76, 50), rgb(118, 88, 56), rgb(88, 64, 44), rgb(128, 104, 66), rgb(112, 72, 46), rgb(96, 82, 56), rgb(122, 96, 58)];
     // Two or three drifts of leaves run together, so a card has a ragged
     // outline instead of reading as a disc.
-    let drifts: Vec<([f32; 2], f32)> = (0..3).map(|_| (in_disc(r, s, s * 0.2), s * r.range(0.16, 0.26))).collect();
-    let n = 46;
+    let drifts: Vec<([f32; 2], f32)> = if carpet {
+        (0..5).map(|_| (in_disc(r, s, s * 0.22), s * r.range(0.2, 0.3))).collect()
+    } else {
+        (0..3).map(|_| (in_disc(r, s, s * 0.2), s * r.range(0.16, 0.26))).collect()
+    };
+    let n = if carpet { 120 } else { 46 };
+    let size = if carpet { (0.06, 0.1) } else { (0.1, 0.16) };
     for i in 0..n {
         let under = 0.68 + 0.36 * i as f32 / n as f32;
         let col = pick(r, &colours);
         let shade = under * r.range(0.88, 1.05);
-        let len = r.range(0.1, 0.16) * s;
+        let len = r.range(size.0, size.1) * s;
         let (dc, dr) = drifts[i % drifts.len()];
         let a = r.range(0.0, TAU);
         let d = r.f().sqrt() * dr;
@@ -123,7 +135,7 @@ fn leaf_litter(img: &mut Img, r: &mut Rng, s: f32) {
         }
     }
     // Crumbs of broken leaf between them.
-    for _ in 0..24 {
+    for _ in 0..if carpet { 60 } else { 24 } {
         let c = in_disc(r, s, s * 0.44);
         let col = pick(r, &colours);
         dot(img, c, r.range(2.0, 3.6), mul(col, r.range(0.55, 0.85)));
@@ -155,6 +167,29 @@ fn needle_litter(img: &mut Img, r: &mut Rng, s: f32) {
         let c = in_disc(r, s, s * 0.22);
         let (ang, len) = (r.range(0.0, TAU), s * r.range(0.17, 0.22));
         cone(img, r, c, ang, len);
+    }
+}
+
+/// Fallen bamboo leaves seen from above: long narrow blades, pointed at both
+/// ends, lying every way over each other in a ragged drift. Old ones under,
+/// grey-brown; newer ones on top in straw and gold, a few still pale green.
+fn bamboo_litter(img: &mut Img, r: &mut Rng, s: f32) {
+    let old = [rgb(98, 84, 58), rgb(86, 74, 52), rgb(108, 94, 66)];
+    let new = [rgb(150, 128, 78), rgb(168, 142, 84), rgb(136, 118, 72), rgb(158, 140, 96), rgb(124, 122, 70)];
+    let lobes = wobble(r, &[2.0, 3.0, 5.0], 0.14);
+    let n = 150;
+    for i in 0..n {
+        let t = i as f32 / n as f32;
+        let a = r.range(0.0, TAU);
+        let rim = 1.0 + lobes.iter().map(|&(k, am, p)| am * (k * a + p).sin()).sum::<f32>();
+        let len = r.range(0.11, 0.17) * s;
+        let d = r.f().sqrt() * (s * 0.45 * rim - len * 0.5).max(0.0);
+        let c = [s * 0.5 + a.cos() * d, s * 0.5 + a.sin() * d];
+        let ang = r.range(0.0, TAU);
+        let base = [c[0] - ang.cos() * len * 0.5, c[1] - ang.sin() * len * 0.5];
+        let col = if t < 0.4 { pick(r, &old) } else { pick(r, &new) };
+        let shade = (0.62 + 0.42 * t) * r.range(0.9, 1.05);
+        leaf(img, base, ang + r.range(-0.05, 0.05), len, len * r.range(0.13, 0.18), shade, col);
     }
 }
 
@@ -808,4 +843,99 @@ fn horsetail(img: &mut Img, r: &mut Rng, s: f32) {
         }
     }
     darken_base(img, 0.3);
+}
+
+/// Broken sky-glass from above: a dozen-odd angular shards, dark smoky
+/// violet with pale lilac and teal glints, each a sharp three- to five-sided
+/// splinter lit brighter along the facet that faces the sky, a white glint
+/// on one edge, and a scatter of grit-sized chips between them.
+fn glass_shards(img: &mut Img, r: &mut Rng, s: f32) {
+    let bodies = [rgb(52, 44, 78), rgb(70, 58, 104), rgb(40, 50, 70), rgb(88, 74, 128), rgb(46, 80, 92)];
+    let glints = [rgb(206, 190, 246), rgb(170, 232, 236), rgb(232, 224, 250)];
+    let mut placed: Vec<([f32; 2], f32)> = Vec::new();
+    for _ in 0..400 {
+        if placed.len() >= 14 {
+            break;
+        }
+        let rad = r.range(0.04, 0.1) * s;
+        let c = in_disc(r, s, s * 0.46 - rad);
+        if placed.iter().any(|(p, q)| ((p[0] - c[0]).powi(2) + (p[1] - c[1]).powi(2)).sqrt() < (q + rad) * 0.75) {
+            continue;
+        }
+        placed.push((c, rad));
+    }
+    for (c, rad) in placed {
+        // A splinter: corners at uneven turns round the middle, one of them
+        // drawn out into a point.
+        let sides = 3 + (r.f() * 3.0) as usize;
+        let ang = r.range(0.0, TAU);
+        let point = (r.f() * sides as f32) as usize % sides;
+        let mut pts: Vec<[f32; 2]> = (0..sides)
+            .map(|k| {
+                let a = ang + TAU * (k as f32 + r.range(-0.25, 0.25)) / sides as f32;
+                let d = rad * if k == point { r.range(1.3, 1.8) } else { r.range(0.45, 0.85) };
+                [c[0] + a.cos() * d, c[1] + a.sin() * d * r.range(0.6, 1.0)]
+            })
+            .collect();
+        // Counter-clockwise, so every edge's inside is on its left.
+        let area: f32 = (0..sides).map(|k| {
+            let (a, b) = (pts[k], pts[(k + 1) % sides]);
+            a[0] * b[1] - b[0] * a[1]
+        }).sum();
+        if area < 0.0 {
+            pts.reverse();
+        }
+        let body = pick(r, &bodies);
+        let glint = pick(r, &glints);
+        let lit = r.range(0.0, TAU);
+        let (lx, ly) = (lit.cos(), lit.sin());
+        let edge = (r.f() * sides as f32) as usize % sides;
+        // Signed distance inside the polygon (positive inside), and the
+        // distance to the glinting edge.
+        let inside = |x: f32, y: f32, grow: f32| -> (f32, f32) {
+            let mut m = f32::MAX;
+            let mut g = f32::MAX;
+            for k in 0..pts.len() {
+                let (a, b) = (pts[k], pts[(k + 1) % pts.len()]);
+                let (ex, ey) = (b[0] - a[0], b[1] - a[1]);
+                let len = (ex * ex + ey * ey).sqrt().max(1e-3);
+                let d = (ex * (y - a[1]) - ey * (x - a[0])) / len + grow;
+                m = m.min(d);
+                if k == edge {
+                    g = d;
+                }
+            }
+            (m, g)
+        };
+        let e = rad * 1.9 + 3.0;
+        // A dark rim where it sits in the ground, then the glass.
+        paint(img, c[0] - e, c[1] - e, c[0] + e, c[1] + e, |x, y| {
+            let (d, _) = inside(x, y, 1.4);
+            (d > -0.5).then(|| ((d + 0.5).min(1.0), mul(body, 0.35)))
+        });
+        paint(img, c[0] - e, c[1] - e, c[0] + e, c[1] + e, |x, y| {
+            let (d, g) = inside(x, y, 0.0);
+            if d <= -0.5 {
+                return None;
+            }
+            // The facet tilts toward `lit`: brighter on that side.
+            let t = (((x - c[0]) * lx + (y - c[1]) * ly) / rad).clamp(-1.0, 1.0);
+            let mut col = mul(body, 0.8 + 0.55 * t);
+            // Glass shows the sky through it near its thin edges.
+            let thin = (1.0 - d / (rad * 0.35)).clamp(0.0, 1.0) * 0.35;
+            col = [0, 1, 2].map(|i| col[i] + (glint[i] - col[i]) * thin);
+            if g < 2.2 {
+                let k = 1.0 - g / 2.2;
+                col = [0, 1, 2].map(|i| col[i] + (1.0 - col[i]) * k * 0.85);
+            }
+            Some(((d + 0.5).min(1.0), col))
+        });
+    }
+    // Chips between the shards.
+    for _ in 0..30 {
+        let c = in_disc(r, s, s * 0.45);
+        let col = if r.f() < 0.4 { pick(r, &glints) } else { mul(pick(r, &bodies), 1.2) };
+        let ang = r.range(0.0, PI);
+        blob(img, c, r.range(1.6, 3.2), 0.55, ang, &[], |_, _, _| col);
+    }
 }

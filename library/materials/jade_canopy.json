@@ -1,0 +1,17 @@
+{
+  "name": "jade_canopy",
+  "version": 2,
+  "introduced_by": "jadewater",
+  "notes": "The fig family's glossy leaf in Jadewater's greens: dark emerald with teal in the shade. The coats (emerald, teal, moss) are drawn from it. v2: broad leaf cards round the crowns, as glossy_leaves had; v1 had none, so the figs' crowns were bare voxels. Sparse: under half the cards of plain leaves, wider, since the figs' crowns are huge.",
+  "smooth": false,
+  "foliage": true,
+  "sprites": {"rule": "sparse leaves", "shape": "broad"},
+  "texture": {
+    "pattern": "blotch",
+    "base": [34, 84, 62],
+    "alt": [48, 102, 74],
+    "scale": 6,
+    "contrast": 1.0,
+    "calm": {"base": [40, 90, 68], "alt": [54, 108, 80]}
+  }
+}

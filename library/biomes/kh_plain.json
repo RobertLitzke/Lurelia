@@ -1,8 +1,8 @@
 {
   "name": "kh_plain",
-  "version": 1,
+  "version": 2,
   "introduced_by": "kitehold",
-  "notes": "The Plain: tall gold bunchgrass on ash and loess, feathergrass tussocks, a wind-bent thorn here and there, wild horses and bison.",
+  "notes": "The Plain: tall gold bunchgrass on ash and loess, feathergrass tussocks, a wind-bent thorn here and there, wild horses and bison. v2 (2026-12-19): one wolf pack on the Plain (count 0.15: counts scale with the biome's area, and 5 made 36 packs).",
   "habitat": "dry_grassland",
   "priority": 1,
   "rules": {},
@@ -40,6 +40,7 @@
     {"creature": "bison", "count": 9},
     {"creature": "pronghorn", "count": 10.8},
     {"creature": "lion", "count": 0.8},
+    {"creature": "wolf", "count": 0.15},
     {"creature": "compsognathus", "count": 7.8},
     {"creature": "skylark", "count": 10},
     {"creature": "eagle", "count": 2},

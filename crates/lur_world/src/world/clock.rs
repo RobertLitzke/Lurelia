@@ -1,6 +1,6 @@
 //! The game clock: the hour of the day, 0 to 24. How fast it runs depends on
-//! where the sun is, so each kind of light gets its own share of a 25-minute
-//! day: the night is hurried, sunset and golden hour are drawn out. The
+//! where the sun is, so each kind of light gets its own share of a 23-minute
+//! day (`DAY_MINUTES`): the night is hurried, sunset and golden hour are drawn out. The
 //! renderer turns an hour into light (render/daylight.rs).
 
 use crate::sunpath::SunPath;
@@ -58,6 +58,13 @@ pub fn dusk() -> f32 {
 /// The hour a new game starts at: mid-afternoon, the light the styles were tuned in.
 pub const START: f32 = 15.0;
 
+/// Real minutes a whole day takes, in every world (25 until 2026-12-19).
+pub const DAY_MINUTES: f32 = 23.0;
+
+/// The day `RATES` was fitted to, in real minutes; `reference_rate` scales
+/// it to `DAY_MINUTES`.
+const FITTED_MINUTES: f32 = 25.0;
+
 /// Game hours per real minute while the sun is in each band of elevation:
 /// night (below -12 degrees), deep twilight, blue hour, sunrise and sunset,
 /// golden hour, warm early and late light, the afternoon look the styles were
@@ -111,7 +118,7 @@ fn reference_rate(hour: f32) -> f32 {
     for (i, (edge, w)) in EDGES.iter().enumerate() {
         r += (RATES[i + 1] - RATES[i]) * smoothstep(edge - w, edge + w, e);
     }
-    r
+    r * FITTED_MINUTES / DAY_MINUTES
 }
 
 /// Advance the clock by `dt` real seconds.
@@ -162,7 +169,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn each_light_gets_its_share_of_a_25_minute_day() {
+    fn each_light_gets_its_share_of_the_day() {
         let bands = [-90.0, -12.0, -6.0, -2.0, 2.0, 11.0, 32.0, 50.0, 90.0];
         let want = [15.0, 7.0, 3.0, 6.7, 15.1, 16.3, 17.0, 19.9];
         let mut got = [0.0f32; 8];
@@ -178,7 +185,7 @@ mod tests {
             got[b] += dh / rate(h);
         }
         let total: f32 = got.iter().sum();
-        assert!((total - 25.0).abs() < 0.1, "a day takes {total} minutes");
+        assert!((total - DAY_MINUTES).abs() < 0.1, "a day takes {total} minutes");
         for (g, w) in got.iter().zip(want) {
             assert!((100.0 * g / total - w).abs() < 0.3, "{got:?}");
         }
@@ -189,7 +196,7 @@ mod tests {
         assert!((advance(23.99, 60.0) - (23.99 + rate(23.99) - 24.0)).abs() < 0.001);
         assert!(rate(0.0) > 2.0 && rate(path().solar(17.5)) < 0.5);
         let (now, total) = night_minutes(0.0);
-        assert!((5.5..6.5).contains(&total) && now > 0.3 * total && now < 0.7 * total);
+        assert!((5.0..6.5).contains(&total) && now > 0.3 * total && now < 0.7 * total);
         assert_eq!(night_minutes(12.0), (0.0, total));
         assert_eq!(next_preset(20.5).1, "NIGHT");
         assert_eq!(next_preset(23.5).1, "DAWN");

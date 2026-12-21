@@ -1,12 +1,12 @@
 {
   "name": "glowworm_ceiling",
-  "version": 2,
+  "version": 4,
   "introduced_by": "hemlow",
-  "notes": "The roof of Lantern Hole: wet stone with scattered blue-green glow-worm lights. v2: grey stone between the lights, and only the lights glow (glow_specks), with threads hanging down.",
+  "notes": "The roof of Lantern Hole: wet stone with scattered blue-green glow-worm lights. v2: grey stone between the lights, and only the lights glow (glow_specks), with threads hanging down. v3: its own threads (glowworm threads), twice as many and twice as long as the lantern film's. v4: casts a faint light of its own on the cave round it (glow.rs `lining_lights`).",
   "id": 67,
   "smooth": false,
   "glow": 1.2,
-  "sprites": "glow threads",
+  "sprites": "glowworm threads",
   "texture": {
     "pattern": "noise",
     "base": [92, 96, 98],
@@ -15,5 +15,6 @@
     "contrast": 1.0,
     "calm": {"base": [96, 100, 102], "alt": [84, 88, 90]}
   },
-  "glow_specks": true
+  "glow_specks": true,
+  "casts": {"reach": 9, "strength": 0.45, "colour": [96, 200, 230], "gap": 5.0, "always": true}
 }

@@ -487,7 +487,6 @@ impl Drop for Corners<'_> {
             p.surf_n = std::mem::take(&mut self.surf_n);
             if let Some(t) = self.trees.take() {
                 p.dens = t.dens;
-                p.ground = t.ground;
             }
         });
     }

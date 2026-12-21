@@ -20,7 +20,8 @@
       "plant": "sapling_maple",
       "density": 0.004,
       "placement": {"verb": "clustered", "params": {"size": 22, "min": 0.45, "max": 0.62}}
-    }
+    },
+    {"plant": "rock_moss", "density": 0.2}
   ],
   "features": [
     {"structure": "boulder", "density": 0.0012, "placement": {"verb": "scatter", "params": {}}},

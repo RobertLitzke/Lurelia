@@ -10,7 +10,9 @@ gives a facing), looking down at about 25 degrees from far enough out to frame
 it, so the land and trees round it are in the picture and nearby buildings
 rarely block it, plus one from overhead, and tiles them into one contact
 sheet (<world>_<n>_sheet.png, 1200 px wide): look at that, not the single
-views. Shots go to screenshots/structures/<name>/ (git-ignored).
+views. For a prop on a forest floor, where those views see only the crowns,
+`--eye` shoots from eye height close in, under the trees. Shots go to
+screenshots/structures/<name>/ (git-ignored), or `--out`, on any drive.
 
 It drives the release binary (target/release/lurelia, or --bin PATH), which
 reads the library at load, so an edited structure file needs no rebuild.
@@ -26,6 +28,15 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VOXEL = 0.25
+
+
+def shown(path):
+    """`path` relative to the checkout, or whole when it is on another drive
+    (os.path.relpath can't cross drives on Windows)."""
+    try:
+        return os.path.relpath(path, ROOT)
+    except ValueError:
+        return path
 
 
 def worlds_using(name):
@@ -99,6 +110,8 @@ def main():
     ap.add_argument("--no-sheet", action="store_true", help="skip the contact sheet")
     ap.add_argument("--dist", type=float, default=None,
                     help="camera distance in metres (default from the size); fix it to compare two versions from the same spot")
+    ap.add_argument("--eye", action="store_true",
+                    help="shoot from eye height (1.7 m over the ground) and close in, under the trees: for a prop a biome scatters under canopy, which the default views look down on through the crowns")
     a = ap.parse_args()
     a.bin = os.path.abspath(os.path.join(ROOT, a.bin))
     if os.name == "nt" and not a.bin.endswith(".exe") and os.path.exists(a.bin + ".exe"):
@@ -107,7 +120,9 @@ def main():
     d = json.load(open(os.path.join(ROOT, "library", "structures", a.name + ".json"), encoding="utf-8"))
     sx, sy, sz = (v * VOXEL for v in d["size"])
     reach = max(math.hypot(sx, sz), sy)
-    dist = a.dist or max(7.0, 1.15 * reach + 4.0)
+    dist = a.dist if a.dist is not None else max(7.0, 1.15 * reach + 4.0)
+    if a.eye and a.dist is None:
+        dist = max(3.0, 0.9 * reach + 2.0)
     out = a.out or os.path.join(ROOT, "screenshots", "structures", a.name)
     os.makedirs(out, exist_ok=True)
     worlds = a.world or worlds_using(a.name)
@@ -132,7 +147,10 @@ def main():
                     # Bearings run clockwise from north (-z).
                     cx = x + dist * math.sin(math.radians(bearing))
                     cz = z - dist * math.cos(math.radians(bearing))
-                    cy = max(g(cx, cz), sea) + 2.0 + sy * 0.4 + dist * 0.45
+                    if a.eye:
+                        cy = max(g(cx, cz), sea) + 1.7
+                    else:
+                        cy = max(g(cx, cz), sea) + 2.0 + sy * 0.4 + dist * 0.45
                     name = f"{int(bearing):03d}"
                 else:
                     # The sheet's last view: from overhead, a little to the south.
@@ -148,11 +166,11 @@ def main():
             shots += views
             if a.no_sheet:
                 for path in views:
-                    print(f"{world} #{k + 1} at {x:.0f},{z:.0f}: {os.path.relpath(path, ROOT)}")
+                    print(f"{world} #{k + 1} at {x:.0f},{z:.0f}: {shown(path)}")
             else:
                 sheet = os.path.join(out, f"{world}_{k + 1}_sheet.png")
                 contact_sheet(views, sheet)
-                print(f"{world} #{k + 1} at {x:.0f},{z:.0f}: {os.path.relpath(sheet, ROOT)}")
+                print(f"{world} #{k + 1} at {x:.0f},{z:.0f}: {shown(sheet)}")
     if not shots:
         sys.exit(1)
 

@@ -418,6 +418,10 @@ pub struct Score {
     /// Damage taken from other fighters: the other side of `dealt`, for the
     /// final board.
     pub taken: f32,
+    /// GUN LADDER (shooter/ladder.rs): the rung reached, from 1, and whether
+    /// this fighter finished the ladder, which wins the match.
+    pub rung: u32,
+    pub topped: bool,
 }
 
 /// The rules' half of a fighter: what the match knows about a body, whoever

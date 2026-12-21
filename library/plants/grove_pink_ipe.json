@@ -1,0 +1,19 @@
+{
+  "name": "grove_pink_ipe",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "A pink ipe of Xtabentun's pink grove, always in full bloom and always dropping it: magenta, shell pink or near crimson from tree to tree.",
+  "leaf": "grove_ipe_blossom",
+  "morphs": [
+    {"name": "bloom", "weight": 3, "colors": {"leaf": "grove_ipe_blossom"}},
+    {"name": "pale", "weight": 2, "colors": {"leaf": "grove_ipe_pale"}},
+    {"name": "deep", "weight": 1, "colors": {"leaf": "grove_ipe_deep"}}
+  ],
+  "canopy": "lobes",
+  "fill": 0.35,
+  "spread": 1.0,
+  "dome": 0.15,
+  "like": "pink_ipe",
+  "autumn": "grove_ipe_blossom",
+  "tier": 0.45
+}

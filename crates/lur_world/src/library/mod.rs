@@ -12,13 +12,19 @@ use std::path::{Path, PathBuf};
 use crate::world::material::Mat;
 
 /// Where the library and worlds live: next to the working directory if present,
-/// else in the source tree.
+/// else in the source tree. A packaged build (`LUR_PACKAGED`, set by
+/// tools/packaged_build.ps1) has no source tree to fall back on, and leaves
+/// the path of the one it was built from out of the exe.
 pub fn data_root() -> PathBuf {
+    const SOURCE: &str = match option_env!("LUR_PACKAGED") {
+        Some(_) => ".",
+        None => concat!(env!("CARGO_MANIFEST_DIR"), "/../.."),
+    };
     let here = PathBuf::from("library");
     if here.is_dir() {
         return PathBuf::from(".");
     }
-    PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+    PathBuf::from(SOURCE)
 }
 
 fn default_arc_keep() -> f32 {
@@ -38,6 +44,7 @@ fn default_fringe() -> f32 {
 }
 
 mod biome;
+mod cave;
 mod coat;
 mod collectible;
 mod creature;
@@ -53,6 +60,7 @@ mod shape;
 mod weapon;
 
 pub use biome::*;
+pub use cave::*;
 pub use coat::*;
 pub use collectible::*;
 pub use creature::*;

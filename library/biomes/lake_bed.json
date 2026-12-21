@@ -14,6 +14,7 @@
     {"creature": "trout", "count": 11},
     {"creature": "goose", "count": 6},
     {"creature": "mallard", "count": 5},
+    {"creature": "white_pelican", "count": 6},
     {"creature": "swan", "count": 1}
   ],
   "mist": 0.6

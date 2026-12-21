@@ -1,4 +1,4 @@
-//! MISSIONS, from the title (notes/MISSIONS.md): KART (the kart adventure,
+//! MISSIONS, from the title: KART (the kart adventure,
 //! the kart challenges and past runs) and ARENA (the arena challenges).
 //! Photography's board is the camera's logbook, in the world.
 //!

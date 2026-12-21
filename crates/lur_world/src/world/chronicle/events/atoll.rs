@@ -280,6 +280,7 @@ impl Process for Atoll {
                         r: tr,
                         lining: 0,
                         wall: 0,
+                        cave: 0,
                     });
                 }
             }

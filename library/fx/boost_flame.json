@@ -1,0 +1,19 @@
+{
+  "name": "boost_flame",
+  "version": 1,
+  "introduced_by": "kart_juice",
+  "notes": "A kart's exhaust while it boosts (fx/hooks.rs `exhaust`): orange tongues off each pipe. Short-lived and left where they were thrown, so at speed they lay a jet a couple of metres long behind the kart.",
+  "shape": "puff",
+  "count": [1, 1],
+  "speed": [4.0, 7.0],
+  "cone_deg": 8,
+  "life": [0.06, 0.11],
+  "size": [0.16, 0.4],
+  "size_jitter": 0.25,
+  "gravity": -1.5,
+  "drag": 3.0,
+  "color": [255, 140, 40],
+  "alpha": 0.85,
+  "glow": 3.0,
+  "near_fade": 1.0
+}

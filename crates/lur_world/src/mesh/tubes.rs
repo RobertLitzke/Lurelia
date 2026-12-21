@@ -122,7 +122,7 @@ pub(super) fn tube_face(v: &[Mat; PAD3], i: isize, d: usize) -> Option<([[i32; 3
 /// Past it (about 128 m) stems and trunks are plain voxel faces, which
 /// read better there (low plants are more distinct at a distance) and which
 /// saved 0.5-0.9 ms a frame from the air over Ribshore's broom and
-/// Saurischia's horsetails (notes/DETAIL_AND_SPEED_IDEAS.md).
+/// Saurischia's horsetails.
 pub(super) const TUBE_MAX_LOD: u8 = 0;
 
 /// Stem bevelling is on unless VOXEL_TUBES=0 (for before/after comparisons),

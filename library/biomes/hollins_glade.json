@@ -30,6 +30,7 @@
   "features": [],
   "creatures": [
     {"creature": "rabbit", "count": 8.8},
+    {"creature": "fanbird", "count": 4},
     {"creature": "pale_hare", "count": 4.4},
     {"creature": "deer", "count": 3.3},
     {"creature": "fae_horse", "count": 1.1},

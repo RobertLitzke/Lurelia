@@ -1,0 +1,16 @@
+{
+  "name": "pale_starling",
+  "version": 1,
+  "introduced_by": "glassfall",
+  "notes": "A leucistic starling: one bird in a flock of eighty, pale fawn and cream where the others are black, its bill and legs still dark. It flies with the flock and is easy to follow in the murmuration.",
+  "colors": {
+    "body": [226, 214, 190],
+    "head": [214, 200, 176],
+    "wing": [200, 186, 160],
+    "tail": [196, 182, 156],
+    "beak": [60, 48, 38],
+    "legs": [70, 56, 44]
+  },
+  "like": "starling",
+  "rarity": 0.012
+}

@@ -1,8 +1,8 @@
 {
   "name": "giant_kapok",
-  "version": 1,
+  "version": 2,
   "introduced_by": "canopy_test",
-  "notes": "branching: The emergent of the canopy town: a straight grey column on great plank buttresses, clear for forty metres, opening into a flat umbrella of limbs above every other crown. The host tree for the walkways.",
+  "notes": "branching: The emergent of the canopy town: a straight grey column on great plank buttresses, clear for forty metres, opening into a flat umbrella of limbs above every other crown. The host tree for the walkways. Forest Lab, promoted 2026-12-18: its flat-topped emergent crown in tiers, without the crest of domes.",
   "form": "branching",
   "height": [62, 80],
   "trunk_radius": [1.5, 2.0],
@@ -13,10 +13,12 @@
   "curve": "arch",
   "canopy": "lobes",
   "leader": 0.15,
-  "fill": 0.7,
+  "fill": 0.4,
   "spread": 0.0,
+  "dome": 0.1,
   "limb": 0.6,
   "max_slope": 0.5,
+  "tier": 0.7,
   "affords": ["perch"],
   "site": {"wet": [0.4, 0.9]}
 }

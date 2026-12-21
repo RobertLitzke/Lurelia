@@ -32,7 +32,7 @@ pub fn draw(l: u32, n: usize) -> Img {
         layer::PALMETTO => palmetto(&mut img, &mut r, n as f32),
         layer::CANE => cane(&mut img, &mut r, n as f32),
         layer::LILY_PAD => lily_pad(&mut img, &mut r, n as f32),
-        l if (layer::LEAF_LITTER..=layer::GLOW_MOSS).contains(&l) => super::sprite_litter::draw(l, &mut img, &mut r, n as f32),
+        l if (layer::LEAF_LITTER..=layer::JUNGLE_LITTER).contains(&l) => super::sprite_litter::draw(l, &mut img, &mut r, n as f32),
         _ => {}
     }
     img

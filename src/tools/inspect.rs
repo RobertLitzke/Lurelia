@@ -15,8 +15,10 @@ pub fn profile_gen(args: &Args) {
         Ok(l) => world::gen::Generator::with_world(l.world),
         Err(_) => world::gen::Generator::new(world::spec::WorldSpec::load_or_create(&args.save_dir.join("random").join("world.json")).expect("world.json")),
     };
+    // Round the spawn point, or round `--ground X,Z` when given.
     let (sp, _) = gen.spawn_point();
-    let (cx, cz) = ((sp.x * VPM) as i32 / 32, (sp.z * VPM) as i32 / 32);
+    let (gx, gz) = args.ground.unwrap_or((sp.x, sp.z));
+    let (cx, cz) = ((gx * VPM) as i32 / 32, (gz * VPM) as i32 / 32);
     let mut scratch = GenScratch::default();
     let mut m = mesh::Mesh::default();
     let (mut chunks, mut quads, mut mesh_ns) = (0u64, 0u64, 0u64);
@@ -75,6 +77,116 @@ pub fn profile_gen(args: &Args) {
     if hashing {
         use std::hash::Hasher;
         println!("GEN_HASH voxels {:016x} meshes {:016x}", voxel_hash.finish(), mesh_hash.finish());
+    }
+}
+
+/// `--moss-report`: how much moss a world grows. Generates every fourth
+/// 8 m column across the world (a sixteenth of it) at full detail and counts
+/// the voxels open to the air by what they are: moss on a host (rock, bark,
+/// stone: `rock_moss`, `tree_moss`, `karst_moss`, `mossy_stone`...), moss
+/// ground (a biome's mossy surface), lichen, and the moss painted over a
+/// material's faces (world/moss.rs), as the faces it would cover at its
+/// share. For comparing a world before and after a change to world/moss.rs.
+pub fn moss_report(_args: &Args) {
+    use world::gen::{pidx, ColKey, GenScratch, CHUNK, M, MY, VPM};
+    let gen = match crate::launch::load(&worldload::selected()) {
+        Ok(l) => world::gen::Generator::with_world(l.world),
+        Err(e) => {
+            eprintln!("moss-report: {e}");
+            std::process::exit(1);
+        }
+    };
+    if let Some(w) = gen.world.as_ref() {
+        world::matlib::install(&w.lib);
+    }
+    // The painted share as the shader scales it (scene.wgsl `moss_over`).
+    let paint = gen.world.as_ref().map_or(1.0, |w| world::moss::uniform(w)[3]) as f64;
+    let cols = (gen.spec.size_m * VPM) as i32 / CHUNK;
+    let mut scratch = GenScratch::default();
+    let (mut host, mut ground, mut lichen, mut painted, mut open) = (0u64, 0u64, 0u64, 0.0f64, 0u64);
+    let mut by: std::collections::BTreeMap<String, u64> = Default::default();
+    let mut names: std::collections::HashMap<world::material::Mat, String> = Default::default();
+    let mut all: std::collections::HashMap<String, u64> = Default::default();
+    // Host moss per sampled column, with the mean spot, for aiming shots.
+    let mut spots: Vec<(u64, [f64; 5])> = Vec::new();
+    let t = Instant::now();
+    for cz in (1..cols).step_by(4) {
+        for cx in (1..cols).step_by(4) {
+            let mut spot = (0u64, [0.0f64; 5]);
+            gen.gen_column_with(ColKey { lod: 0, x: cx, z: cz }, None, &mut scratch, |cy, v, _| {
+                for y in MY..MY + 32 {
+                    for z in M..M + 32 {
+                        for x in M..M + 32 {
+                            let m = v[pidx(x, y, z)];
+                            if m == world::material::AIR {
+                                continue;
+                            }
+                            let air = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]
+                                .iter()
+                                .any(|&(dx, dy, dz): &(i32, i32, i32)| v[pidx((x as i32 + dx) as usize, (y as i32 + dy) as usize, (z as i32 + dz) as usize)] == world::material::AIR);
+                            if !air {
+                                continue;
+                            }
+                            open += 1;
+                            // Names come upper case with spaces ("ROCK MOSS").
+                            let name = names.entry(m).or_insert_with(|| world::matlib::name(world::matlib::base(m)).unwrap_or("").to_lowercase().replace(' ', "_")).as_str();
+                            *all.entry(if name.is_empty() { format!("#{m}") } else { name.to_string() }).or_default() += 1;
+                            let p = world::matlib::moss(m) & 255;
+                            if p > 0 {
+                                painted += p as f64 / 100.0 * paint;
+                            }
+                            if name.contains("lichen") {
+                                lichen += 1;
+                            } else if matches!(name, "rock_moss" | "tree_moss" | "karst_moss" | "mossy_stone" | "log_moss" | "spanish_moss" | "moss_flagstone") {
+                                host += 1;
+                                {
+                                    // Mean spot, and the mean way its faces look (x, z).
+                                    let open = |dx: i32, dz: i32| (v[pidx((x as i32 + dx) as usize, y, (z as i32 + dz) as usize)] == world::material::AIR) as i32 as f64;
+                                    let at = [cx * CHUNK + x as i32 - M as i32, cy * CHUNK + y as i32 - MY as i32, cz * CHUNK + z as i32 - M as i32].map(|c| c as f64 / VPM as f64);
+                                    spot.0 += 1;
+                                    for (a, c) in spot.1.iter_mut().zip([at[0], at[1], at[2], open(1, 0) - open(-1, 0), open(0, 1) - open(0, -1)]) {
+                                        *a += c;
+                                    }
+                                }
+                                *by.entry(name.to_string()).or_default() += 1;
+                            } else if name.contains("moss") && name != "moss_campion" {
+                                ground += 1;
+                                *by.entry(name.to_string()).or_default() += 1;
+                            }
+                        }
+                    }
+                }
+            });
+            spots.push(spot);
+        }
+    }
+    let per = |n: f64| n * 1e4 / open.max(1) as f64;
+    println!(
+        "moss {}: per 10k open voxels host {:.1}, ground {:.1}, lichen {:.1}, painted {:.1}; {open} open voxels in {:.0} s",
+        worldload::selected(),
+        per(host as f64),
+        per(ground as f64),
+        per(lichen as f64),
+        per(painted),
+        t.elapsed().as_secs_f64()
+    );
+    for (k, n) in by {
+        println!("  {k}: {:.1}", per(n as f64));
+    }
+    spots.sort_by_key(|s| std::cmp::Reverse(s.0));
+    for (n, p) in spots.iter().take(8).filter(|s| s.0 > 0) {
+        let k = *n as f64;
+        // Yaw as --look takes it (0 looks to -z, 90 to -x), for a camera on
+        // the open side looking back at the moss.
+        let yaw = p[3].atan2(p[4]).to_degrees().rem_euclid(360.0);
+        println!("  spot {:.0},{:.0},{:.0} seen from yaw {yaw:.0}: {n} host moss voxels", p[0] / k, p[1] / k, p[2] / k);
+    }
+    if lur_base::knob::GEN_HASH.is_set() {
+        let mut v: Vec<_> = all.into_iter().collect();
+        v.sort_by_key(|e| std::cmp::Reverse(e.1));
+        for (k, n) in v.into_iter().take(25) {
+            println!("  all {k}: {:.1}", per(n as f64));
+        }
     }
 }
 

@@ -1,0 +1,15 @@
+{
+  "name": "tube_glaze",
+  "version": 1,
+  "introduced_by": "caves",
+  "notes": "The wall of a lava tube: basalt glazed where the last lava ran past it, dark grey-brown with a bronze sheen and runs of drips.",
+  "smooth": true,
+  "texture": {
+    "pattern": "strata",
+    "base": [70, 60, 56],
+    "alt": [98, 80, 64],
+    "scale": 2,
+    "contrast": 0.8,
+    "calm": {"base": [74, 64, 60], "alt": [100, 84, 68]}
+  }
+}

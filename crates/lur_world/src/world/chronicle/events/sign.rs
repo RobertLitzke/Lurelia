@@ -69,6 +69,23 @@ impl Process for SignEvent {
         // ground, trying the side it faces first. A board with no post of its
         // own is hung on something, so it stays where it was put.
         let p = if sd.post.is_some() { clear_spot(cx, asked, sd.board[0] * 0.5 + 1.0, b0) } else { asked };
+        // On settled water a post the water now stands over moves out to
+        // dry ground.
+        let mut wet_note = String::new();
+        let p = match sd.post.as_ref().and_then(|post| cx.lib.structure(post)) {
+            Some(d) => match super::place::out_of_water(cx, d, p, b0) {
+                super::place::Dry::Stays => p,
+                super::place::Dry::Moved(q) => {
+                    wet_note = format!(" (moved {:.0} m out of the water)", q.distance(p));
+                    q
+                }
+                super::place::Dry::Nowhere => {
+                    cx.warnings.push(format!("sign {style} at {:.0},{:.0}: stands in water, with no dry ground within {:.0} m", p.x, p.y, super::place::DRY_REACH));
+                    p
+                }
+            },
+            None => p,
+        };
         let b = match face_at {
             Some(t) => crate::util::bearing(t - p).to_degrees(),
             None => *bearing,
@@ -119,8 +136,8 @@ impl Process for SignEvent {
         let r = b.to_radians();
         let board = front + glam::Vec2::new(r.sin(), -r.cos()) * (sd.thickness * 0.5 + sd.offset_m);
         cx.signs.push(Sign { at: Vec3::new(board.x, y, board.y), bearing: b, style: si, text: text.clone() });
-        let moved = if p.distance(asked) > 0.1 { format!(" (moved {:.0} m off a building)", p.distance(asked)) } else { String::new() };
-        Ok(format!("sign \"{}\" at {:.0},{:.0} facing {b:.0} deg{moved}", text.join(" / "), p.x, p.y))
+        let moved = if wet_note.is_empty() && p.distance(asked) > 0.1 { format!(" (moved {:.0} m off a building)", p.distance(asked)) } else { String::new() };
+        Ok(format!("sign \"{}\" at {:.0},{:.0} facing {b:.0} deg{moved}{wet_note}", text.join(" / "), p.x, p.y))
     }
 }
 

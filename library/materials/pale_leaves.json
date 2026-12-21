@@ -1,0 +1,17 @@
+{
+  "name": "pale_leaves",
+  "version": 1,
+  "introduced_by": "glassfall",
+  "notes": "The pale birch's leaves, bleached by the bloom: grey-green with a lilac cast. Broadleaf, so a branching crown draws it; pale_needles (a conifer's) left the birch bare.",
+  "id": 254,
+  "smooth": false,
+  "sprites": "leaves",
+  "texture": {
+    "pattern": "blotch",
+    "base": [118, 140, 128],
+    "alt": [158, 146, 178],
+    "scale": 6,
+    "contrast": 1.0,
+    "calm": {"base": [126, 146, 134], "alt": [162, 150, 182]}
+  }
+}

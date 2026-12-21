@@ -26,6 +26,12 @@ use glam::Vec3;
 /// must never do, and a town at night has several hundred.
 pub const MAX: usize = 1024;
 
+/// How many of the `MAX` are kept for cave lights (`push_cave`): the light
+/// of glowing linings under the ground. A town at night beside a cave can
+/// fill the rest, and a cave that went dark as the town's lamps came on
+/// would be wrong.
+pub const CAVE_MAX: usize = 128;
+
 /// The grid: squares of this many metres, this many on a side, centred on
 /// the camera. Shared with `common.wgsl` (`LampBuf`).
 pub const CELL_M: f32 = 8.0;
@@ -72,12 +78,25 @@ pub const POINT: f32 = -2.0;
 #[derive(Default)]
 pub struct Lamps {
     list: Vec<Lamp>,
+    /// Cave lights, kept apart until `sort_to` so they have a share of
+    /// their own.
+    cave: Vec<Lamp>,
     grid: Grid,
 }
 
 impl Lamps {
     pub fn clear(&mut self) {
         self.list.clear();
+        self.cave.clear();
+    }
+
+    /// A cave light: a lamp from the `CAVE_MAX` kept for caves.
+    pub fn push_cave(&mut self, pos: Vec3, reach: f32, color: [f32; 3], strength: f32) {
+        self.cave.push(Lamp {
+            pos: [pos.x, pos.y, pos.z, reach],
+            color: [color[0], color[1], color[2], strength],
+            dir: [0.0, 0.0, 0.0, POINT],
+        });
     }
 
     /// Add a lamp if it can reach `eye`'s neighbourhood. `strength` is how
@@ -101,16 +120,21 @@ impl Lamps {
         });
     }
 
-    /// Keep the `MAX` nearest to `eye` and put them in order, so dropping the
-    /// rest drops the ones that matter least.
+    /// Keep the `MAX` nearest to `eye`, the nearest `CAVE_MAX` cave lights
+    /// among them, so dropping the rest drops the ones that matter least.
     pub fn sort_to(&mut self, eye: Vec3) {
-        if self.list.len() > MAX {
-            self.list.sort_by(|a, b| {
-                let d = |l: &Lamp| (Vec3::new(l.pos[0], l.pos[1], l.pos[2]) - eye).length_squared();
-                d(a).total_cmp(&d(b))
-            });
-            self.list.truncate(MAX);
-        }
+        let nearest = |list: &mut Vec<Lamp>, keep: usize| {
+            if list.len() > keep {
+                list.sort_by(|a, b| {
+                    let d = |l: &Lamp| (Vec3::new(l.pos[0], l.pos[1], l.pos[2]) - eye).length_squared();
+                    d(a).total_cmp(&d(b))
+                });
+                list.truncate(keep);
+            }
+        };
+        nearest(&mut self.cave, CAVE_MAX);
+        nearest(&mut self.list, MAX - self.cave.len());
+        self.list.append(&mut self.cave);
         self.lay_grid(eye);
     }
 
@@ -174,6 +198,10 @@ mod tests {
             let a = i as f32;
             l.push(eye + Vec3::new((a * 7.3).sin() * 150.0, (a * 1.7).sin() * 8.0, (a * 3.1).cos() * 150.0), 4.0 + (i % 60) as f32, [1.0; 3], 1.0);
         }
+        for i in 0..200 {
+            let a = i as f32;
+            l.push_cave(eye + Vec3::new((a * 2.3).sin() * 90.0, -20.0, (a * 1.1).cos() * 90.0), 9.0, [0.4, 0.8, 0.9], 0.5);
+        }
         l.sort_to(eye);
         let g = l.grid();
         for k in 0..4000 {
@@ -187,5 +215,23 @@ mod tests {
                 assert!(!reaches || i < g.head[2] as usize || g.index[at..at + n].contains(&(i as u32)), "lamp {i} reaches {p} and is not listed");
             }
         }
+    }
+
+    /// Cave lights keep their share however many other lamps there are.
+    #[test]
+    fn caves_keep_their_share() {
+        let eye = Vec3::ZERO;
+        let mut l = Lamps::default();
+        for i in 0..MAX * 2 {
+            l.push(Vec3::new(i as f32 * 0.01, 0.0, 0.0), 5.0, [1.0; 3], 1.0);
+        }
+        for i in 0..CAVE_MAX * 2 {
+            l.push_cave(Vec3::new(500.0 + i as f32, -30.0, 0.0), 9.0, [1.0; 3], 0.5);
+        }
+        l.sort_to(eye);
+        assert_eq!(l.len(), MAX);
+        let caves = l.packed().iter().filter(|p| p.pos[1] < -1.0).count();
+        assert_eq!(caves, CAVE_MAX);
+        assert!(l.packed().iter().filter(|p| p.pos[1] < -1.0).all(|p| p.pos[0] < 500.0 + CAVE_MAX as f32));
     }
 }

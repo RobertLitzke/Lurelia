@@ -69,6 +69,40 @@ pub struct RigDef {
     /// flies as drawn.
     #[serde(default)]
     pub fly_neck: Option<f32>,
+    /// How far the body crouches as it feeds or drinks, a share of the hip
+    /// height (0.08 bends the legs a little): a canid at a kill. Each leg
+    /// bends at its middle joint to keep its foot where it stood (motors.rs
+    /// `crouch`). Left out, it feeds standing.
+    #[serde(default)]
+    pub feed_crouch: Option<f32>,
+    /// How far the head pitches down on the neck as it feeds, radians, in
+    /// place of the graze motor's 0.55 (1.1 without a neck bone). Negative
+    /// lifts it against the neck's drop: a canid's neck slopes forward at
+    /// rest, so the same drop that brings a deer's muzzle down curls its
+    /// head back under its chest.
+    #[serde(default)]
+    pub feed_head: Option<f32>,
+    /// Planted feet and a gait with weight in it (lur_play anim/stride.rs),
+    /// for four two-bone legs: each foot stays where it was set down while
+    /// the body passes over it, and the head, hips and body answer the
+    /// feet. `{}` takes the defaults. Left out, the legs swing from the
+    /// motors' sine gait.
+    #[serde(default)]
+    pub stride: Option<StrideDef>,
+}
+
+/// A rig's `stride` block.
+#[derive(Deserialize, Clone, Debug, Default, schemars::JsonSchema)]
+pub struct StrideDef {
+    /// How far the head nods as each forefoot lands at a walk, radians.
+    /// Left out, 0.07: a horse's or a deer's nod. A canter nods deeper and
+    /// a trot carries the head steady.
+    #[serde(default)]
+    pub nod: Option<f32>,
+    /// How high a foot is lifted at a walk, a share of the hip height.
+    /// Left out, 0.12. Faster gaits lift higher.
+    #[serde(default)]
+    pub lift: Option<f32>,
 }
 
 #[derive(Deserialize, Clone, Debug, schemars::JsonSchema)]

@@ -1,0 +1,64 @@
+{
+  "name": "qilin",
+  "version": 1,
+  "introduced_by": "base",
+  "notes": "Qilin: a slender, horse-sized beast in teal scales with a gold sheen, cream throat and belly plates, gold horns, barbels and lower legs, and flames for a mane, beard, tail and tufts at the shoulders and fetlocks. Rare; grazes alone or in a pair, calm, and lets you walk close. The horse's rig and gait; its faceted mesh (library/meshes/qilin.json) carries the flames as hair cards, and this model is the far one.",
+  "colors": {
+    "coat": [64, 146, 124],
+    "belly": [228, 208, 150],
+    "mane": [234, 132, 44],
+    "muzzle": [222, 176, 112],
+    "dark": [224, 176, 88],
+    "hoof": [70, 54, 44],
+    "horn": [228, 208, 160]
+  },
+  "behaviour": {
+    "walk_speed": 1.0,
+    "flee_speed": 8.0,
+    "wary": 5,
+    "flightiness": 0.2,
+    "juvenile_flightiness": 0.3,
+    "spawn_chance": 0.3,
+    "group": {"size": [1, 2], "spacing": 3.0, "range": 16, "alignment": 1.0, "cohesion": 1.0},
+    "displays": [{"kind": "groom", "params": {"style": "mutual"}}],
+    "voice": {"calls": [{"cry": "neigh", "on": "idle", "size": 0.8, "every_s": [240, 720]}]}
+  },
+  "like": "horse",
+  "scale": 0.82,
+  "extra_ops": [
+    {"op": "ellipsoid", "centre": [12.6, 1.0, 22.0], "radius": [1.7, 1.1, 2.1], "mat": "hoof", "part": "leg_fl"},
+    {"op": "ellipsoid", "centre": [19.4, 1.0, 22.0], "radius": [1.7, 1.1, 2.1], "mat": "hoof", "part": "leg_fr"},
+    {"op": "ellipsoid", "centre": [12.6, 1.0, 38.5], "radius": [1.7, 1.1, 2.1], "mat": "hoof", "part": "leg_hl"},
+    {"op": "ellipsoid", "centre": [19.4, 1.0, 38.5], "radius": [1.7, 1.1, 2.1], "mat": "hoof", "part": "leg_hr"},
+    {
+      "op": "segment",
+      "points": [[14.6, 38.8, 9.0], [13.6, 42.0, 10.8], [12.6, 45.0, 13.5]],
+      "radius": 0.9,
+      "mat": "horn",
+      "part": "head"
+    },
+    {
+      "op": "segment",
+      "points": [[17.4, 38.8, 9.0], [18.4, 42.0, 10.8], [19.4, 45.0, 13.5]],
+      "radius": 0.9,
+      "mat": "horn",
+      "part": "head"
+    },
+    {"op": "segment", "points": [[16, 32.6, 5.0], [16, 30.2, 6.2]], "radius": 1.1, "mat": "mane", "part": "head"},
+    {
+      "op": "segment",
+      "points": [[13.2, 19.0, 19.5], [12.0, 23.0, 20.5]],
+      "radius": 1.0,
+      "mat": "mane",
+      "part": "leg_fl"
+    },
+    {
+      "op": "segment",
+      "points": [[18.8, 19.0, 19.5], [20.0, 23.0, 20.5]],
+      "radius": 1.0,
+      "mat": "mane",
+      "part": "leg_fr"
+    }
+  ],
+  "realms": ["fae"]
+}

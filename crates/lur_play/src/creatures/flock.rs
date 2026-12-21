@@ -310,7 +310,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                         f.goal = q.1 + Vec3::new(lead.x, lead.y.max(0.0), lead.z);
                         if q.4 == Reach::Fish {
                             // It takes a fish at the surface, not under it.
-                            f.goal.y = terrain.sea;
+                            f.goal.y = terrain.sea_at(f.goal.x, f.goal.z);
                         }
                     }
                     _ => {
@@ -462,7 +462,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                 // the end. A fish is lifted from just under the surface.
                 acc += (to_goal.normalize_or_zero() * top - fl.vel) * 3.0;
                 if let Some(q) = prey.and_then(quarry_at) {
-                    let at = if q.4 == Reach::Fish { Vec3::new(q.1.x, q.1.y.max(terrain.sea - 0.2), q.1.z) } else { q.1 };
+                    let at = if q.4 == Reach::Fish { Vec3::new(q.1.x, q.1.y.max(terrain.sea_at(q.1.x, q.1.z) - 0.2), q.1.z) } else { q.1 };
                     if (at - p).length() < STRIKE_M {
                         strikes.push((fl.flock, me, q.0, q.4));
                     }
@@ -596,10 +596,13 @@ fn reach(p: Vec3, t: &Terrain) -> Option<Reach> {
     if over.is_some_and(|y| y > p.y + 0.8 && y > t.sea + 0.3) {
         return None;
     }
-    if p.y < t.sea - 0.15 {
-        return (p.y > t.sea - FISH_DEPTH_M && t.wet(p.x, p.z)).then_some(Reach::Fish);
+    // The sea as the tide has it now: at high water's level a fish at low
+    // tide counted as sitting on the water.
+    let sea = t.sea_at(p.x, p.z);
+    if p.y < sea - 0.15 {
+        return (p.y > sea - FISH_DEPTH_M && t.wet(p.x, p.z)).then_some(Reach::Fish);
     }
-    let under = over.unwrap_or(p.y).max(t.sea);
+    let under = over.unwrap_or(p.y).max(sea);
     Some(if p.y > under + 1.5 { Reach::Flying } else { Reach::Sitting })
 }
 

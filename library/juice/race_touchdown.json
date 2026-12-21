@@ -1,0 +1,10 @@
+{
+  "name": "race_touchdown",
+  "version": 1,
+  "introduced_by": "kart_landing",
+  "notes": "The player's kart came down after a hop, or flat after a short flight: no words, the view dipping on the springs and coming back, and a thump sized by the strike (Kind::Touchdown; older builds play the thud chime and ignore the dip).",
+  "color": [200, 190, 170],
+  "view": {"dip": 0.08, "shake": 0.05, "attack": 0.03, "secs": 0.35},
+  "sound": {"chime": "thud", "gain": 0.55},
+  "rumble": 0.3
+}

@@ -1,0 +1,8 @@
+{
+  "name": "stoat_summer",
+  "version": 1,
+  "introduced_by": "faceted",
+  "notes": "The stoat in its brown summer coat: brown back, cream throat and belly with a sharp line between, black tail tip. The `stoat` entry is the white ermine of Jokulgil; this is the same animal for warmer worlds and seasons. Its faceted mesh is library/meshes/stoat_summer.json (tools/faceted/animals/stoat.py).",
+  "colors": {"coat": [178, 120, 78], "belly": [226, 208, 176], "muzzle": [226, 208, 176]},
+  "like": "stoat"
+}

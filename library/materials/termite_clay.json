@@ -1,0 +1,15 @@
+{
+  "name": "termite_clay",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Cemented clay of a termite mound, sun-dried tan, pitted and gritty.",
+  "smooth": true,
+  "texture": {
+    "pattern": "noise",
+    "base": [178, 146, 108],
+    "alt": [156, 124, 90],
+    "scale": 4,
+    "contrast": 0.9,
+    "calm": {"base": [186, 156, 118], "alt": [164, 134, 100]}
+  }
+}

@@ -231,8 +231,9 @@ mod tests {
             assert_eq!(parts.len(), sliced.rig.bones.len());
             // Anything of any size leaves bones that read. Thin creatures can
             // fall below the line, and the loader drops those rather than
-            // drawing a handful of voxels (worldload.rs).
-            if c.height >= 1.2 {
+            // drawing a handful of voxels (worldmodels.rs); an entry can also say
+            // it leaves none.
+            if c.height >= 1.2 && c.ages.bones.as_deref() != Some("none") {
                 assert!(kept >= MIN_BONE_VOXELS, "{}: only {kept} bone voxels, too few to read", c.name);
             }
             checked += 1;

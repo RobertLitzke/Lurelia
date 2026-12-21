@@ -4,6 +4,7 @@
   "size_m": 1536,
   "height_m": 256,
   "sea_level_m": 34,
+  "bank_turf": 0.9,
   "neighbours": {
     "south": {
       "world": "gannet",
@@ -65,6 +66,7 @@
     "lantern_dell",
     "hemlow_meadow",
     "hemlow_green",
+    "hemlow_green_cherries",
     "hem_banks",
     "wisp_moss",
     "edge_hanger",

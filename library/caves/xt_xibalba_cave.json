@@ -1,0 +1,99 @@
+{
+  "name": "xt_xibalba_cave",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Xibalba under Wakah Chan's ceiba: limestone_cave written out whole (this build reads no `like` for caves), darker and cooler. Lit mostly by the glow-worm roofs and the cenote's daylight; tropical bats in their hundreds, cane toads on the silt, no bears or salamanders.",
+  "shape": {
+    "wide": 1.0,
+    "tall": 1.25,
+    "floor": 0.55,
+    "tilt": 0.22,
+    "rough": 0.26,
+    "grain": 0.3
+  },
+  "pacing": {
+    "squeeze": 0.8,
+    "swell": 1.9,
+    "every": 34,
+    "rooms": 0.6
+  },
+  "wall": "cave_limestone",
+  "floor": "cave_silt",
+  "formations": [
+    {
+      "form": "drip",
+      "mat": "flowstone",
+      "spacing": 2.6,
+      "chance": 0.45,
+      "length": [
+        0.6,
+        3.6
+      ],
+      "radius": [
+        0.25,
+        0.75
+      ],
+      "stand": 0.55,
+      "walk": 0.38,
+      "headroom": 2.3
+    },
+    {
+      "form": "hang",
+      "mat": "flowstone",
+      "spacing": 1.4,
+      "chance": 0.35,
+      "length": [
+        0.3,
+        1.1
+      ],
+      "radius": [
+        0.1,
+        0.22
+      ],
+      "walk": 0.0,
+      "headroom": 2.3
+    },
+    {
+      "form": "boulder",
+      "mat": "cave_limestone",
+      "spacing": 7,
+      "chance": 0.25,
+      "length": [
+        0.8,
+        2.2
+      ],
+      "walk": 0.55
+    }
+  ],
+  "light": {
+    "fill": [
+      176,
+      168,
+      150
+    ],
+    "level": 0.34,
+    "floor_lift": 1.35,
+    "fog": [
+      30,
+      34,
+      34
+    ],
+    "fog_density": 0.022,
+    "wet": 0.45,
+    "exposure": 1.6
+  },
+  "creatures": [
+    {
+      "creature": "bat",
+      "count": 18
+    },
+    {
+      "creature": "fruit_bat",
+      "count": 3
+    },
+    {
+      "creature": "toad",
+      "count": 2
+    }
+  ]
+}

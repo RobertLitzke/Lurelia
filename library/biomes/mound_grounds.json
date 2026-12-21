@@ -1,6 +1,6 @@
 {
   "name": "mound_grounds",
-  "version": 1,
+  "version": 2,
   "introduced_by": "lowmouth",
   "notes": "The mound grounds: short grass kept down by deer on the great bird mound and the low half rings east of it, a few old oaks.",
   "habitat": "pasture",
@@ -12,7 +12,7 @@
   "map_color": [196, 200, 140],
   "plants": [
     {"plant": "live_oak", "density": 0.0004, "placement": {"verb": "lone", "params": {"spacing": 50}}},
-    {"plant": "spanish_moss", "density": 0.6, "placement": {"verb": "scatter", "params": {}}}
+    {"plant": "spanish_moss_heavy", "density": 0.6, "placement": {"verb": "scatter", "params": {}}}
   ],
   "creatures": [
     {"creature": "deer", "count": 5.5},

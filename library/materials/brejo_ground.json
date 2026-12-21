@@ -1,0 +1,17 @@
+{
+  "name": "brejo_ground",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "The wet ground of the brejo: mottled olive and brown, dark with standing water and rotting reed, rank grass through it.",
+  "smooth": true,
+  "sprites": "grass",
+  "texture": {
+    "pattern": "blotch",
+    "base": [64, 76, 38],
+    "alt": [92, 74, 42],
+    "scale": 5,
+    "contrast": 1.2,
+    "calm": {"base": [66, 78, 40], "alt": [94, 76, 44]}
+  },
+  "grass": {"sparse": 0.15, "dense": 0.5, "short": 1.6}
+}

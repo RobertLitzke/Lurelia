@@ -111,7 +111,7 @@ animals is a child of another with `add` and `drop`
   needs, read by the Python tools and not by the engine: `personality` (one
   line), `notes`, the `look` and `biome`, a `world` block of world.json
   defaults, a `course` section for kart courses (tools/course/FORMAT.md,
-  "Styles") and an `arena` section for arenas (tools/arena/styles.py), with
+  "Styles") and an `arena` section for arenas, with
   `why` saying the reasons for its choices. `explore_world` names the world a
   card belongs to; `creatures`, `structures` and `events` are for later.
 - A world's menu card shows `card.png` in its folder, else (an arena)

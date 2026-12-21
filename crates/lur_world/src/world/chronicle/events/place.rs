@@ -38,11 +38,12 @@ impl Process for Place {
     fn apply(&self, cx: &mut EventCtx) -> Result<String, String> {
         let Place { structure, at, bearing, face, slots, age, poi, height, when } = self;
         let (seed, cause) = (cx.seed, cx.cause);
-        let p = cx.pos(at)?;
+        let asked = cx.pos(at)?;
         let Some(d) = cx.lib.structure(structure) else {
             cx.warnings.push(format!("place: unknown structure {structure}"));
             return Ok("skipped".into());
         };
+        let p = asked;
         let b = match (bearing, face, at) {
             (Some(b), _, _) => *b + 90.0 * cx.turn(at) as f32,
             (None, Some(t), _) => crate::util::bearing(cx.pos(t)? - p).to_degrees(),
@@ -51,7 +52,30 @@ impl Process for Place {
                 Some(t) => crate::util::bearing(t.at(*along).0 - p).to_degrees(),
                 None => 0.0,
             },
+            // At a seat that knows which way it faces (a `shore` seat faces
+            // inland, a `cove` one the open water): facing that way, so a
+            // jetty runs out over the water from the shore.
+            (None, None, Pos::Named(n)) => cx.seats.get(n).and_then(|s| s.1).unwrap_or(0.0),
             _ => 0.0,
+        };
+        // On settled water a land structure set down at fixed coordinates
+        // whose middle the water now covers moves out to dry ground.
+        let sd = &cx.lib.structures[d];
+        let mut moved = String::new();
+        let p = if height.is_none() && sd.base.is_none() && !sd.tagged(Tag::Bridge) {
+            match out_of_water(cx, d, p, b) {
+                Dry::Stays => p,
+                Dry::Moved(q) => {
+                    moved = format!("; moved {:.0} m out of the water", q.distance(p));
+                    q
+                }
+                Dry::Nowhere => {
+                    cx.warnings.push(format!("place {structure} at {:.0},{:.0}: stands in water, with no dry ground within {DRY_REACH:.0} m", p.x, p.y));
+                    p
+                }
+            }
+        } else {
+            p
         };
         // A levelled structure given a height has its pad levelled there.
         let sd = &cx.lib.structures[d];
@@ -71,8 +95,71 @@ impl Process for Place {
             cx.when.push((k as u32, w.clone()));
         }
         cx.pois.push(Poi { name: poi.clone().unwrap_or(structure.clone()), pos: p, cause });
-        Ok(format!("{structure} at {:.0},{:.0} facing {b:.0} deg{fit}", p.x, p.y))
+        Ok(format!("{structure} at {:.0},{:.0} facing {b:.0} deg{fit}{moved}", p.x, p.y))
     }
+}
+
+/// How far a land structure set down at fixed coordinates may move out of
+/// the water, metres.
+pub(super) const DRY_REACH: f32 = 8.0;
+
+/// Where `out_of_water` puts a structure.
+pub(super) enum Dry {
+    /// Its middle is dry (or the water isn't settled): where it was asked for.
+    Stays,
+    /// Moved to here, the nearest point that puts its middle on dry ground.
+    Moved(Vec2),
+    /// In the water, with no dry ground within `DRY_REACH` m.
+    Nowhere,
+}
+
+/// On settled water (`Fields::settled`), whether structure `def` put down
+/// at `p` facing `bearing` has the middle of its footprint in a settled
+/// river or lake, and if so the nearest spot within `DRY_REACH` m (rings half a
+/// metre apart) that puts the middle on dry ground with a metre of dry
+/// ground round it. The water is where nature put it; the structure goes
+/// where people would have set it.
+pub(super) fn out_of_water(cx: &EventCtx, def: usize, p: Vec2, bearing: f32) -> Dry {
+    let f = &cx.f;
+    if !f.settled {
+        return Dry::Stays;
+    }
+    // What is meant to stand in or by the water stays: a natural feature
+    // (a boulder, a nest in a bank), a mill on its race and weir, a lake's
+    // marker, and anything holding water of its own (a spring's pools).
+    let sd = &cx.lib.structures[def];
+    if sd.tags.iter().any(|t| matches!(t.as_str(), "natural" | "mill" | "lake")) || sd.slots.iter().any(|(k, v)| k.contains("water") || v.contains("water")) {
+        return Dry::Stays;
+    }
+    // The footprint's middle, as `EventCtx::place_on` lays the footprint.
+    let size = crate::world::chronicle::compile_structure(cx.lib, def, &[]).size;
+    let rot = (((bearing.rem_euclid(360.0) + 45.0) / 90.0) as u8) % 4;
+    let (w, d) = shape::rotated_size(size, rot);
+    let (ax, az) = shape::rotate(sd.anchor[0], sd.anchor[2], size, rot);
+    let mid = |q: Vec2| Vec2::new(((q.x * 4.0).floor() as i32 - ax) as f32 + w as f32 * 0.5, ((q.y * 4.0).floor() as i32 - az) as f32 + d as f32 * 0.5) * 0.25;
+    // Settled river and lake water only (`Fields::open_water`): ground under
+    // the sea's level was under it in the old order too, and what stands
+    // there was put there knowing it.
+    let wet = |c: Vec2| c.x < 0.0 || c.y < 0.0 || c.x >= f.size || c.y >= f.size || f.open_water(f.idx(c.x, c.y));
+    if !wet(mid(p)) {
+        return Dry::Stays;
+    }
+    let dry = |c: Vec2| !wet(c) && [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y].iter().all(|&o| !wet(c + o));
+    let mut r = 0.5;
+    while r <= DRY_REACH + 1e-3 {
+        let n = ((r * std::f32::consts::TAU / 0.5).ceil() as usize).max(8);
+        let best = (0..n)
+            .map(|k| {
+                let a = k as f32 / n as f32 * std::f32::consts::TAU;
+                p + Vec2::new(a.cos(), a.sin()) * r
+            })
+            .find(|&q| dry(mid(q)));
+        if let Some(q) = best {
+            return Dry::Moved(q);
+        }
+        r += 0.5;
+    }
+    Dry::Nowhere
 }
 
 /// One end of a bridge: where its tip is, which way is off the bridge, and

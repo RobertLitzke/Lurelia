@@ -88,6 +88,16 @@ pub fn air(spec: &Spec, b: &Body, c: &Controls, ground_n: Option<Vec3>) -> Vec3 
     t
 }
 
+/// An air trick (trick.rs): the body turned at `rate` about `axis` (in the
+/// world, unit) and held still about the other two, so a flip stays a flip
+/// and keeps the heading it left on. It takes over from `air` and `fly`.
+pub fn spin(spec: &Spec, b: &Body, axis: Vec3, rate: f32) -> Vec3 {
+    let err = axis * rate - b.ang;
+    let i = Vec3::from(spec.inertia);
+    let (right, up, back) = (b.rot * Vec3::X, b.rot * Vec3::Y, b.rot * Vec3::Z);
+    (right * (err.dot(right) * i.x) + up * (err.dot(up) * i.y) + back * (err.dot(back) * i.z)) * super::trick::SPIN_PULL
+}
+
 /// How hard a kart on a long flight is turned to its landing, and how that is
 /// damped (about critically), 1/s² and 1/s.
 const FLY_PULL: f32 = 12.0;

@@ -1,0 +1,10 @@
+{
+  "name": "race_boost_item",
+  "version": 1,
+  "introduced_by": "kart_juice",
+  "notes": "The BOOST item fired: a bigger push than a pad, and its roar on the boost's whoosh (Kind::Kick Item; older builds play the boost chime).",
+  "view": {"fov": 0.09, "attack": 0.05, "secs": 0.8},
+  "rush": {"streaks": 0.8, "blur": 0.3, "fringe": 0.3, "attack": 0.05, "secs": 0.8},
+  "sound": {"chime": "boost", "gain": 0.9},
+  "rumble": 0.5
+}

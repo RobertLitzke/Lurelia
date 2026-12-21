@@ -1,0 +1,8 @@
+{
+  "name": "victoria_lily",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Victoria lily: the giant water lily of the Pantanal, its round pads 1.5 to 2.5 m across lying on the still water of the baias (sprite rule \"floating giant\").",
+  "like": "water_lily",
+  "sprites": "floating giant"
+}

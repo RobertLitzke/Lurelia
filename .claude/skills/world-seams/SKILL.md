@@ -9,8 +9,7 @@ Worlds in the atlas are 1536 m tiles that meet edge to edge. The older world is
 authoritative and never changes; the newer one is built to meet it. Most of the
 work is done by the engine at build time and at run time. What it can't do is
 move a coastline, a river or a forest edge: the chronicle has to put those where
-the neighbour has them. Background and measurements are in
-`notes/UBERWORLD_PLAN.md`; the code is `crates/lur_world/src/world/seam.rs`.
+the neighbour has them. The code is `crates/lur_world/src/world/seam.rs`.
 
 Run everything from PowerShell (`cargo` fails from Git Bash). `$BIN` below is
 `target\<dir>\release\lurelia.exe`.
@@ -115,7 +114,7 @@ by share.
    the whole atlas. A tile can go on any side, north and west of the start
    tile too: the layout moves so the atlas origin stays its north-west corner,
    and saves, collectibles, doors and the eco map measure from each tile's own
-   corner (`notes/UBERWORLD_PLAN.md`, "The start tile anywhere").
+   corner.
 
 7. **Shoot the seams.** Headless shots in the atlas, with `--weather sun` so the
    weather doesn't hide the grade and `--no-hud`:
@@ -130,8 +129,8 @@ by share.
    a haze edge, a change of water colour, light or fog, a step in the land.
    Each one is a fault in the list above, not a matter of taste.
 
-8. **Record it.** Add the seam numbers and anything left over to
-   `notes/UBERWORLD_PLAN.md`, and update the atlas `notes` in `atlas.json`.
+8. **Record it.** Add the seam numbers and anything left over to the
+   world's `story.md`, and update the atlas `notes` in `atlas.json`.
 
 ## Known causes of straight lines
 

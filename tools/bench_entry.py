@@ -7,7 +7,8 @@
 
 Builds a flat test world with about --count copies of the entry (plants grow
 from a biome that holds only it, structures stand in a grid, creatures are
-spawned round the camera with VG_SPAWN), then renders the same views with the
+spawned round the camera with VG_SPAWN; sea creatures, those that school or
+breach, get open water 20 m deep and an underwater eye view), then renders the same views with the
 before and the after version and prints a table of the two.
 
 Both versions go in under one name, `zz_bench_subject`, so every placement
@@ -43,6 +44,12 @@ SUBJECT = "zz_bench_subject"
 BIOME = "zz_bench_ground"
 WORLD = "zz_bench"
 VOXEL = 0.25  # metres per structure voxel
+# Creatures that live in the sea: the bench sinks its middle for them.
+SWIMMERS = ("school", "breach")
+# The sea creatures' bench: sea level and the depth of the water there, m.
+# Deep enough for a whale (spawn.rs `put_swim` wants 14 m at low water).
+WATER_SEA = 30.0
+WATER_DEPTH = 20.0
 
 # What the table shows: (label, path into the stats JSON, exact?)
 ROWS = [
@@ -77,6 +84,24 @@ def find_before(kind, name):
         return json.loads(text), f"git HEAD:library/{kind}/{name}.json"
     except subprocess.CalledProcessError:
         sys.exit(f"no before version of {name}: pass --before FILE")
+
+
+def movement(entry, kind):
+    """The creature's movement, through its `like` parents."""
+    seen = set()
+    while entry is not None and entry.get("name") not in seen:
+        seen.add(entry.get("name"))
+        m = entry.get("behaviour", {}).get("movement")
+        if m:
+            return m
+        parent = entry.get("like")
+        path = ROOT / "library" / kind / f"{parent}.json" if parent else None
+        entry = load_json(path) if path and path.exists() else None
+    return None
+
+
+def swims(kind, entries):
+    return kind == "creatures" and any(movement(e, kind) in SWIMMERS for e in entries)
 
 
 def plant_spacing(entries):
@@ -136,6 +161,13 @@ def build_world(sandbox, kind, entries, count):
     # grows under water, so sink the patch to the middle of its range and let
     # the bench biome run on into the water.
     wet = kind == "plants" and all("standing_water" in e for e in entries)
+    if swims(kind, entries):
+        # Open water round the camera, a flat bed WATER_DEPTH m down.
+        world["sea_level_m"] = WATER_SEA
+        world["height_m"] = 96
+        world["spawn_up"] = 0.0
+        events.append({"year": -100, "event": "subside", "cause": "Open water for a sea creature.", "at": "middle",
+                       "radius": size / 2 - 24, "level": [WATER_DEPTH, WATER_DEPTH], "ragged": 0.0, "edge": 6, "grain": 400})
     if wet:
         lo, hi = entries[0]["standing_water"]
         mid = round((lo + hi) / 2, 2)
@@ -200,8 +232,17 @@ def calibrate(binary, sandbox, count):
     return trees
 
 
-def views(kind, c, half):
+def views(kind, c, half, water=False):
     """Each view: name, extra arguments. The bench route walks a 50 m loop."""
+    if water:
+        # Under water: looking along the middle depth, from overhead, and
+        # the field loop, which keeps eye height over the bed.
+        mid = WATER_SEA - WATER_DEPTH * 0.5
+        return [
+            ("eye", ["--pos", f"{c},{mid},{c + 14}", "--look", "0,8", "--frames", "300"]),
+            ("aerial", ["--pos", f"{c},{WATER_SEA + 30},{c + 30}", "--look", "0,-40", "--frames", "300"]),
+            ("walk", ["--ground", f"{c},{c}", "--bench-route", "field", "--frames", "120"]),
+        ]
     if kind == "creatures":
         stand = ["--ground", f"{c},{c}"]
         return [
@@ -288,6 +329,10 @@ def main():
         if kind == "creatures":
             env["VG_SPAWN"] = ",".join([SUBJECT] * ARGS.count)
             env["VG_SPAWN_DIST"] = "6"
+            if swims(kind, [before, after]):
+                # Round the middle, so the schools are in the water wherever
+                # the camera is.
+                env["VG_SPAWN_AT"] = f"{c},{c}"
         subject = sandbox / "library" / kind / f"{SUBJECT}.json"
         # Other entries that change with the version: (path in the sandbox, old text, new text).
         also = []
@@ -311,7 +356,7 @@ def main():
                 counts[which] = trees if kind == "plants" else placed
         if counts:
             print(f"copies grown: before {counts['before']}, after {counts['after']}")
-        vs = views(kind, c, half)
+        vs = views(kind, c, half, swims(kind, [before, after]))
         results = {v: {"before": [], "after": []} for v, _ in vs}
         print(f"bench {kind}/{name}: {ARGS.count} copies, {ARGS.reps} reps, before {before_src}, after {after_src}")
         for rep in range(ARGS.reps):

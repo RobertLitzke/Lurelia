@@ -113,6 +113,21 @@ pub struct Lods {
     /// and a quarter of the square model's triangles.
     pub near: Vec<crate::mesh::decimate::Vert>,
     pub far: Vec<crate::mesh::decimate::Vert>,
+    /// `near` and `far` are a faceted animal's (anim/facets.rs), drawn in
+    /// voxel mode too: its voxel parts no longer sit on its joints.
+    pub faceted: bool,
+    /// A faceted wing's folded twin (anim/facets.rs `folded`): the model
+    /// drawn, turning with the body, as the wing folds, as an offset from
+    /// this model's own index: the creature's models are moved as a block
+    /// after loading, and only the rig's indices are shifted with them.
+    pub folded: Option<usize>,
+    /// A faceted part's feather cards (anim/facets.rs `feathers`): the model
+    /// drawn with the part, on the same instance, as an offset from this
+    /// model's index, as `folded` is.
+    pub feathers: Option<usize>,
+    /// This model is feather cards: `near` is drawn alpha-cut, from both
+    /// sides, up close only, and never casts a shadow.
+    pub cards: bool,
 }
 
 /// A rigged creature's whole body, to be baked as one surface and split
@@ -133,7 +148,9 @@ impl Model {
     /// What the renderer keeps of it.
     pub fn meshes(&self) -> crate::world::drawn::ModelMeshes<'_> {
         let (coarse, near, far) = self.lod.as_ref().map_or((&[][..], &[][..], &[][..]), |l| (&l.coarse.quads[..], &l.near[..], &l.far[..]));
-        crate::world::drawn::ModelMeshes { block: self.block, square: &self.mesh.quads, coarse, near, far }
+        let faceted = self.lod.as_ref().is_some_and(|l| l.faceted);
+        let cards = self.lod.as_ref().is_some_and(|l| l.cards);
+        crate::world::drawn::ModelMeshes { block: self.block, square: &self.mesh.quads, coarse, near, far, faceted, cards }
     }
 
     /// Keep this model's cells for `bake_all`: a creature's model or part.

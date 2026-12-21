@@ -1,0 +1,9 @@
+{
+  "name": "grove_ipe_deep",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "The pink grove's deepest ipe blossom, near crimson, always letting petals go (`rains`).",
+  "like": "ipe_blossom",
+  "texture": {"base": [196, 46, 112], "alt": [222, 78, 140], "calm": {"base": [196, 46, 112], "alt": [222, 78, 140]}},
+  "rains": "petal_fall"
+}

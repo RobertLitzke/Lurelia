@@ -1,8 +1,8 @@
 {
   "name": "lumen_moss",
-  "version": 1,
+  "version": 2,
   "introduced_by": "jadewater",
-  "notes": "Moss on the cenote rims, faintly lit by the film beneath it.",
+  "notes": "Moss on the cenote rims, faintly lit by the film beneath it. v2: casts a faint light of its own on the cave round it (glow.rs `lining_lights`).",
   "id": 241,
   "smooth": true,
   "glow": 0.35,
@@ -14,5 +14,6 @@
     "scale": 6,
     "contrast": 1.0,
     "calm": {"base": [70, 134, 102], "alt": [100, 190, 172]}
-  }
+  },
+  "casts": {"reach": 8, "strength": 0.5, "colour": [110, 220, 160], "gap": 5.0, "always": true}
 }

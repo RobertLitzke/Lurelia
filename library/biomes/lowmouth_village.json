@@ -1,6 +1,6 @@
 {
   "name": "lowmouth_village",
-  "version": 1,
+  "version": 2,
   "introduced_by": "lowmouth",
   "notes": "Lowmouth, the stilt village on the old channel: houses and camps on posts, boardwalks and footbridges over the water, boats tied under them.",
   "habitat": "settlement",
@@ -13,7 +13,7 @@
   "map_color": [190, 150, 110],
   "plants": [
     {"plant": "bald_cypress", "density": 0.002, "placement": {"verb": "scatter", "params": {}}},
-    {"plant": "spanish_moss", "density": 0.6, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "spanish_moss_heavy", "density": 0.6, "placement": {"verb": "scatter", "params": {}}},
     {
       "plant": "cattail",
       "density": 0.7,

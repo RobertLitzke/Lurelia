@@ -997,6 +997,16 @@ fn run_frames(
             }
         }
         game.tick(game::STEP, &input, &mut actions);
+        // --spawn-shot: the camera on a spawn ring, and this frame the last.
+        let mut last_frame = false;
+        if let Some((after, s)) = hooks.spawn_shot {
+            if let Some(at) = game.activity.as_ref().and_then(|a| a.shooter()).and_then(|sh| sh.ring_at(after, s)) {
+                let eye = at + Vec3::new(3.2, 2.6, 3.2);
+                let d = at - eye;
+                game.set_camera(eye, (-d.x).atan2(-d.z), (d.y / d.length()).asin(), true);
+                last_frame = true;
+            }
+        }
         if let Some((out, next)) = eco_dump.as_mut() {
             let t = frame as f32 * game::STEP;
             if t >= *next {
@@ -1115,6 +1125,10 @@ fn run_frames(
         cull_skipped += stats.cull_skipped as u32;
         sprites_sum += stats.sprites;
         last = FrameTiming { stats };
+        if last_frame {
+            println!("spawn-shot at frame {frame}");
+            break;
+        }
     }
     FrameLog {
         times: frame_times,
@@ -1386,6 +1400,7 @@ fn report(gpu: &Gpu, renderer: &Renderer, game: &mut Game, args: &Args, startup:
             "scores": sh.scores().iter().map(|(n, c)| serde_json::json!({ "who": n, "kills": c.kills, "deaths": c.deaths, "shots": c.shots, "hits": c.hits, "dealt": c.dealt, "scalded": c.scalded, "scald_deaths": c.scald_deaths, "relic": c.relic })).collect::<Vec<_>>(),
             "winner": sh.winner(),
             "relic": sh.relic_report(),
+            "ladder": sh.ladder_report(),
             "bots": sh.bot_report(),
             "nav_audit": sh.nav_audit(),
             "zombies": sh.zombie_report(),
@@ -1754,7 +1769,7 @@ fn menu_shot(gpu: &Gpu, target: &wgpu::Texture, view: &wgpu::TextureView, format
             }
         }
         "controls" => {
-            crate::game::draw_help(&mut hud, crate::modes::Allowed::all(), None, wf, hf, menu::scale(hf), "H, Esc or a click to go back");
+            crate::game::draw_help(&mut hud, crate::modes::Allowed::all(), None, wf, hf, menu::scale(hf), "H, Esc or a click to go back", args.stream);
         }
         // MISSIONS and its pages, on a made-up run (src/missions `shot`).
         page if page.starts_with("missions") => crate::missions::shot(&mut hud, &mut m, page, wf, hf),

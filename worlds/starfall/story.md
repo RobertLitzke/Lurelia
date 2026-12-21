@@ -1,3 +1,3 @@
 # starfall
 
-Built from `tools/arena/maps/starfall.arena` by `tools/arena/arena_file.py`.
+The map is `arena_starfall` in `library/structures/`, stamped by `chronicle.json`.

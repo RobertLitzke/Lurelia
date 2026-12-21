@@ -18,6 +18,7 @@
 
 pub mod ambient;
 pub mod hooks;
+pub mod thunk;
 
 use crate::world::material::Mat;
 use lur_scene::particles::Particle as Drawn;
@@ -96,9 +97,19 @@ pub struct Fx {
     /// Kept between frames: the state `hooks` and `ambient` compare against.
     pub hooks: hooks::State,
     pub ambient: ambient::State,
+    pub thunk: thunk::State,
     /// Off with the environment variable VOXEL_FX=0, for comparisons.
     pub on: bool,
+    /// Where something that bounces (`FxDef::bounce`) struck the ground
+    /// since last taken, and how fast, m/s: the game rings a casing on the
+    /// floor from these (`take_clinks`). Capped at `CLINKS`.
+    clinks: Vec<(Vec3, f32)>,
 }
+
+/// Bounces kept for the sound to take, and the slowest strike that bounces
+/// at all, m/s; anything slower lies where it is.
+const CLINKS: usize = 8;
+const BOUNCE_V: f32 = 0.8;
 
 impl Default for Fx {
     fn default() -> Self {
@@ -113,7 +124,9 @@ impl Default for Fx {
             lib_tag: 0,
             hooks: Default::default(),
             ambient: Default::default(),
+            thunk: Default::default(),
             on: !lur_base::knob::VOXEL_FX.off(),
+            clinks: Vec::new(),
         }
     }
 }
@@ -148,6 +161,7 @@ impl Fx {
         self.owed = vec![0.0; self.defs.len()];
         self.items.clear();
         self.ambient = ambient::State::of(lib);
+        self.thunk = thunk::State::of(lib);
     }
 
     #[cfg(test)]
@@ -253,8 +267,29 @@ impl Fx {
         }
     }
 
+    /// The bounces since last asked: where, and how hard.
+    pub fn take_clinks(&mut self) -> Vec<(Vec3, f32)> {
+        std::mem::take(&mut self.clinks)
+    }
+
+    /// How many of effect `name` are alive.
+    pub fn count_of(&self, name: &str) -> usize {
+        self.find(name).map_or(0, |i| self.items.iter().filter(|p| p.def as usize == i).count())
+    }
+
     /// One particle of def `i`.
     fn spawn(&mut self, i: usize, at: Vec3, dir: Vec3, mat: Mat, color: Option<[u8; 3]>) {
+        let most = self.defs[i].most as usize;
+        if most > 0 {
+            // Its own cap: the oldest of the kind makes way.
+            let mine = self.items.iter().enumerate().filter(|(_, p)| p.def as usize == i);
+            let (n, oldest) = mine.fold((0usize, None::<(usize, f32)>), |(n, o), (k, p)| (n + 1, if o.is_none_or(|(_, a)| p.age > a) { Some((k, p.age)) } else { o }));
+            if n >= most {
+                if let Some((k, _)) = oldest {
+                    self.items.swap_remove(k);
+                }
+            }
+        }
         if self.items.len() >= MAX_PARTICLES {
             return;
         }
@@ -265,7 +300,8 @@ impl Fx {
         let life = self.between(d.life).max(0.05);
         let scale = 1.0 + d.size_jitter * (self.roll() * 2.0 - 1.0);
         let spin = self.roll() * std::f32::consts::TAU;
-        let spin_rate = (self.roll() * 2.0 - 1.0) * 6.0;
+        // Cloth rolls slowly; a leaf or chip spins.
+        let spin_rate = (self.roll() * 2.0 - 1.0) * if d.cloth { 0.35 } else { 6.0 };
         let seed = (self.roll() * 16_777_216.0) as u32;
         self.items.push(Particle {
             pos: at,
@@ -288,6 +324,7 @@ impl Fx {
     pub fn step(&mut self, dt: f32, store: &Store) {
         let (wind, lure) = (self.wind, self.lure);
         let defs = &self.defs;
+        let clinks = &mut self.clinks;
         self.items.retain_mut(|p| {
             p.age += dt;
             if p.age >= p.life {
@@ -316,6 +353,17 @@ impl Fx {
                 let vx = [(next.x * 4.0).floor() as i32, (next.y * 4.0).floor() as i32, (next.z * 4.0).floor() as i32];
                 if let Some(m) = store.get(vx[0], vx[1], vx[2]) {
                     if m != AIR && !crate::world::matlib::has(m, crate::world::matlib::flag::WATER) && !crate::world::matlib::has(m, crate::world::matlib::flag::FOLIAGE) {
+                        // Something that bounces strikes and comes up again,
+                        // slower each time, until it is too slow to.
+                        if d.bounce > 0.0 && -v.y > BOUNCE_V {
+                            if clinks.len() < CLINKS {
+                                clinks.push((p.pos, -v.y));
+                            }
+                            p.pos.y = (vx[1] + 1) as f32 / 4.0 + 0.01;
+                            p.vel = Vec3::new(p.vel.x * 0.6, -p.vel.y * d.bounce, p.vel.z * 0.6);
+                            p.spin_rate *= -0.7;
+                            return true;
+                        }
                         p.pos = Vec3::new(next.x, (vx[1] + 1) as f32 / 4.0 + 0.01, next.z);
                         p.vel = Vec3::ZERO;
                         p.rest = true;
@@ -361,7 +409,8 @@ impl Fx {
                 pos: [pos.x, pos.y, pos.z, size],
                 vel: [p.vel.x, p.vel.y, p.vel.z, p.spin],
                 color: [rgb[0] * k, rgb[1] * k, rgb[2] * k, a],
-                info: [d.shape.code(), p.mat as u32, p.seed, (glow > 0.0) as u32],
+                // 4: a leaf drawn as cloth (particles.wgsl P_SHEET).
+                info: [if d.cloth && d.shape == Shape::Leaf { 4 } else { d.shape.code() }, p.mat as u32, p.seed, (glow > 0.0) as u32],
             };
             if d.shape.solid() {
                 out.push(g);
@@ -468,5 +517,52 @@ mod tests {
             "{:?}",
             fx.items.iter().map(|p| p.pos).collect::<Vec<_>>()
         );
+    }
+
+    /// Casings: a kind with `most` never has more than that alive, the
+    /// oldest making way, and one with `bounce` comes up off the floor,
+    /// ringing (`take_clinks`), before it lies still.
+    #[test]
+    fn a_capped_kind_keeps_to_its_cap_and_a_bouncer_bounces() {
+        let mut casing: FxDef = serde_json::from_value(serde_json::json!({
+            "name": "casing", "shape": "chip", "count": [1, 1], "speed": [0.0, 0.0],
+            "life": [5.0, 5.0], "size": [0.02, 0.02], "settle": true, "bounce": 0.4, "most": 6, "gravity": 9.8
+        }))
+        .unwrap();
+        let mut fx = Fx::with_defs(vec![casing.clone()]);
+        let mut s = open();
+        for x in 0..64 {
+            for z in 0..64 {
+                for y in 0..4 {
+                    s.set(x, y, z, crate::world::material::STONE);
+                }
+            }
+        }
+        for _ in 0..40 {
+            fx.burst("casing", Vec3::new(4.0, 3.0, 4.0), Vec3::Y, 0, 1.0);
+            assert!(fx.count_of("casing") <= 6, "{} casings alive", fx.count_of("casing"));
+        }
+        assert_eq!(fx.count_of("casing"), 6);
+        let mut clinks = 0;
+        let mut top_after = 0.0f32;
+        for k in 0..180 {
+            fx.step(1.0 / 60.0, &s);
+            let c = fx.take_clinks();
+            clinks += c.len();
+            if clinks > 0 && k > 0 {
+                top_after = top_after.max(fx.items.iter().map(|p| p.pos.y).fold(0.0, f32::max));
+            }
+        }
+        assert!(clinks >= 6, "only {clinks} strikes rang");
+        assert!(top_after > 1.02, "nothing came up off the floor");
+        assert!(fx.items.iter().all(|p| p.rest), "a casing is still bouncing after three seconds");
+        // Without a bounce it lies where it lands, silent.
+        casing.bounce = 0.0;
+        let mut fx = Fx::with_defs(vec![casing]);
+        fx.burst("casing", Vec3::new(4.0, 3.0, 4.0), Vec3::Y, 0, 1.0);
+        for _ in 0..120 {
+            fx.step(1.0 / 60.0, &s);
+        }
+        assert!(fx.take_clinks().is_empty());
     }
 }

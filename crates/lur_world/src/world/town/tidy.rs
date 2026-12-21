@@ -1,5 +1,5 @@
 //! Plan 2's clean-up of the street graph, once every district has its
-//! streets (`notes/TOWNS_PLAN.md`, strategy 1 and 2).
+//! streets.
 //!
 //! `resolve_ends` settles every street that ends at nothing: it is joined to
 //! a street ahead over the ground, closes a grid's edge, is kept as a court,
@@ -163,7 +163,8 @@ pub fn tidy(g: &mut Graph, dist: &Districts, ground: &dyn Ground, spec: &Spec) -
     // The nodes on the spec's fixed streets (a race road), which nothing
     // here may move, merge or take off.
     let on_fixed = |p: Vec2| spec.streets.iter().any(|(l, _)| l.windows(2).any(|s| seg_foot(s[0], s[1], p).0 < 0.1));
-    let fixed: BTreeSet<u32> = (0..g.nodes.len() as u32).filter(|&n| deg(g, n) > 0 && on_fixed(g.nodes[n as usize])).collect();
+    // A sealed crossing's nodes are fixed too (`cross::seal`).
+    let fixed: BTreeSet<u32> = (0..g.nodes.len() as u32).filter(|&n| deg(g, n) > 0 && (on_fixed(g.nodes[n as usize]) || g.pinned(n))).collect();
     reach_mains(g, dist, ground);
     prune_roads(g, dist, 40.0, &fixed);
     merge_knots(g, &fixed);
@@ -257,7 +258,7 @@ fn reach_mains(g: &mut Graph, dist: &Districts, ground: &dyn Ground) {
             continue;
         }
         let (ha, hb) = g.ends_of(hk);
-        if (hb - ha).normalize_or_zero().dot(dir).abs() > 0.85 {
+        if (hb - ha).normalize_or_zero().dot(dir).abs() > 0.85 || g.locked(hk) {
             continue;
         }
         let m = g.split(hk, x);
@@ -728,6 +729,11 @@ fn spot(g: &mut Graph, log: &mut Log, s: Spot) -> Option<u32> {
         Spot::Node(n) => (deg(g, n) > 0).then_some(n),
         Spot::On(k, p) => {
             let k = if g.segs[k].alive { k } else { g.nearest(p, 0.3, |_| false)?.0 };
+            // Nothing joins a sealed deck, or the street off its end short
+            // of where it may branch.
+            if g.locked(k) {
+                return None;
+            }
             Some(log.split(g, k, p))
         }
     }
@@ -736,6 +742,10 @@ fn spot(g: &mut Graph, log: &mut Log, s: Spot) -> Option<u32> {
 /// Make a move; false (with the graph part changed, for `Log::undo`) if it
 /// can't be made or its link would cross a street.
 fn apply(g: &mut Graph, log: &mut Log, mv: &Move) -> bool {
+    // A sealed crossing is never taken off (`cross::seal`).
+    if mv.kill.iter().any(|&k| g.locked(k)) {
+        return false;
+    }
     for &k in &mv.kill {
         log.kill(g, k);
     }
@@ -1185,7 +1195,7 @@ fn keep_courts(g: &mut Graph, dist: &Districts, ground: &dyn Ground, spec: &Spec
     cands.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     let mut changed = false;
     for (_, _, trim, at, si) in cands {
-        if used[si] >= cap(styles[si]) {
+        if used[si] >= cap(styles[si]) || trim.iter().any(|&k| g.locked(k)) {
             continue;
         }
         for k in trim {
@@ -1251,7 +1261,7 @@ fn remove_tail(g: &mut Graph, n: u32) -> bool {
     let mut any = false;
     for k in t.segs {
         let r = g.segs[k].rank;
-        if road_end(r) || r == rank::QUAY {
+        if road_end(r) || r == rank::QUAY || g.locked(k) {
             break;
         }
         g.segs[k].alive = false;
@@ -1557,12 +1567,17 @@ fn cut_beside(g: &mut Graph) -> bool {
             continue;
         }
         for k in at {
-            if !seen.insert(k) || fixed_line(g.segs[k].rank) {
+            if !seen.insert(k) || fixed_line(g.segs[k].rank) || g.locked(k) {
                 continue;
             }
             let c = walk(g, n, k, f32::MAX);
             for &kk in &c.segs {
                 seen.insert(kk);
+            }
+            // A street that meets the street off a deck's end is that end's
+            // way on: it stays.
+            if g.pinned(n) || g.pinned(c.end()) {
+                continue;
             }
             let pts = c.pts(g);
             for (a, b, _) in beside_runs(g, &c, &BTreeSet::new()) {
@@ -1571,7 +1586,7 @@ fn cut_beside(g: &mut Graph) -> bool {
                 for (i, &kk) in c.segs.iter().enumerate() {
                     let l = pts[i].distance(pts[i + 1]);
                     let m = s + l * 0.5;
-                    if m >= a && m <= b && !fixed_line(g.segs[kk].rank) {
+                    if m >= a && m <= b && !fixed_line(g.segs[kk].rank) && !g.locked(kk) {
                         cuts.push(kk);
                     }
                     s += l;

@@ -765,6 +765,22 @@ fn f16(x: f32) -> u32 {
     h & 0xffff
 }
 
+/// One corner of a faceted animal's triangle (lur_play anim/facets.rs),
+/// packed as the bake's are: `local` in the part's voxel units, the face's
+/// own normal so it shades flat, open air, the seam weight, and bit 24 set
+/// with a face number above it, so the shader gives the whole face one
+/// value of its colour noise (`vs_entity_tri`).
+pub fn pack_facet(local: [f32; 3], normal: [f64; 3], mat: u32, seam: f32, face: u32) -> Vert {
+    let on = oct(normal);
+    let w = (seam.clamp(0.0, 1.0) * 255.0).round() as u32;
+    [
+        f16(local[0]) | f16(local[1]) << 16,
+        f16(local[2]),
+        snorm16(on[0]) | snorm16(on[1]) << 16,
+        (mat & 255) | 255 << 8 | w << 16 | 1 << 24 | (face & 127) << 25,
+    ]
+}
+
 fn snorm16(x: f64) -> u32 {
     ((x.clamp(-1.0, 1.0) * 32767.0).round() as i32 as u32) & 0xffff
 }

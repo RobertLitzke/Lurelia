@@ -297,6 +297,7 @@ fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heigh
             shoulder: kit.shoulder,
             margin: kit.margin,
             steps: kit.steps,
+            fray: kit.fray,
         };
         spans = grade_strip(cx, line, &base, &off, &[], &strip);
     } else if kit.ground == Ground::Deck || kit.ground == Ground::Follow {
@@ -358,6 +359,10 @@ fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heigh
     }
     if kit.half > 0.8 && kit.ground != Ground::Bore {
         cx.state.get::<RoadLines>().0.push((line.to_vec(), kit.half));
+    }
+    if matches!(kit.ground, Ground::Grade | Ground::Deck) {
+        // A deck (a wharf, a boardwalk): no town's road in joins its end.
+        cx.state.get::<Ways>().push(Way { deck: kit.ground == Ground::Deck, ..Way::new(line.to_vec(), kit.half) });
     }
     Laid { length, segs, spans, piers }
 }
@@ -452,10 +457,10 @@ pub fn landing(cx: &mut EventCtx, tip: Vec2, out: Vec2, top: f32, half: f32, fac
 /// ground it was, a fill as wide as the deck, walled with `face` down to the
 /// ground beside it. Ground beside the deck that the join raised more than
 /// 1 m goes back to 1 m over what it was, so the wall shows. Under the
-/// deck's end, back toward the water as far as `under` m or the water's
-/// edge, an abutment of `face` a metre wider than the deck each side stands
-/// from the ground to just under the deck, where the bank falls away below
-/// it.
+/// deck's end, back toward the water as far as `under` m, the water's
+/// edge or `ABUT_REACH` m past where the bank falls away, an abutment of
+/// `face` a metre wider than the deck each side stands from the ground to
+/// just under the deck, where the bank falls away below it.
 pub fn face_landing(cx: &mut EventCtx, l: &Landing, top: Mat, face: Mat, under: f32) {
     let side = Vec2::new(-l.out.y, l.out.x);
     let core = l.half + 0.5;
@@ -527,6 +532,12 @@ pub fn face_landing(cx: &mut EventCtx, l: &Landing, top: Mat, face: Mat, under: 
             s -= 0.5;
             continue;
         }
+        // An abutment holds up the end of the deck and no more: over a dry
+        // cutting (a sunken lane, a gully) the two ends would otherwise run
+        // on under the deck until they met and walled it shut.
+        if back.first().is_some_and(|b| xz(*b).distance(p) >= ABUT_REACH) {
+            break;
+        }
         back.push(Vec3::new(p.x, l.top - 0.25, p.y));
         s -= 0.5;
     }
@@ -547,6 +558,10 @@ pub fn face_landing(cx: &mut EventCtx, l: &Landing, top: Mat, face: Mat, under: 
     }
     cx.state.get::<crate::world::city::City>().decks.extend(decks);
 }
+
+/// The longest abutment under a bridge's end, metres back from where the
+/// bank first falls away under the deck (`face_landing`).
+pub const ABUT_REACH: f32 = 4.0;
 
 /// How far a join runs straight off a bridge's end along its axis before it
 /// turns toward the road it joins, metres.
@@ -758,6 +773,230 @@ impl BridgeHead {
 #[derive(Default)]
 pub struct RoadLines(pub Vec<(Vec<Vec2>, f32)>);
 
+/// Every way laid so far, of any width: a route or network link of any kit
+/// on the ground or on a deck, a ribbon, a `road`, a `path`, a town's roads
+/// out. What a plan 2 town joins its roads in to and what the exits check
+/// measures against (`town::exits`). `RoadLines` stays as it was for the
+/// events that read it.
+#[derive(Default, Clone)]
+pub struct Ways(pub Vec<Way>);
+
+#[derive(Clone, Debug)]
+pub struct Way {
+    pub pts: Vec<Vec2>,
+    pub half: f32,
+    /// Its half width at each end (a town road tapered to the road it
+    /// meets, a route's apron at a town's exit); else `half`.
+    pub ends: [f32; 2],
+    /// The plan 2 town it is a road out of.
+    pub town: Option<String>,
+    /// A deck kit's line (a wharf, a boardwalk).
+    pub deck: bool,
+}
+
+impl Way {
+    pub fn new(pts: Vec<Vec2>, half: f32) -> Way {
+        Way { pts, half, ends: [half; 2], town: None, deck: false }
+    }
+}
+
+impl Ways {
+    pub fn push(&mut self, w: Way) -> usize {
+        self.0.push(w);
+        self.0.len() - 1
+    }
+}
+
+impl crate::world::chronicle::EventState for Ways {}
+
+/// A line that leaves `start` straight along `dir` for `JOIN_LEAD` m, then
+/// curves into `rest` (a line from about there on) without a kink, meeting
+/// it `reach` m along with its heading there; points about `step` m apart.
+/// A road out of a town carries the street's line on this way.
+pub fn lead_line(start: Vec2, dir: Vec2, rest: &[Vec2], reach: f32, step: f32) -> Vec<Vec2> {
+    let straight = |a: Vec2, b: Vec2, out: &mut Vec<Vec2>| {
+        let n = (a.distance(b) / step).ceil().max(1.0) as usize;
+        out.extend((1..=n).map(|j| a.lerp(b, j as f32 / n as f32)));
+    };
+    let lead = start + dir * JOIN_LEAD;
+    let mut out = vec![start];
+    straight(start, lead, &mut out);
+    if rest.len() < 2 {
+        if let Some(&e) = rest.last() {
+            straight(lead, e, &mut out);
+        }
+        return out;
+    }
+    let n = rest.len();
+    let mut j = n - 1;
+    let mut s = 0.0;
+    for k in 1..n {
+        s += rest[k - 1].distance(rest[k]);
+        if s >= reach && rest[k].distance(lead) >= reach * 0.5 {
+            j = k;
+            break;
+        }
+    }
+    let m = rest[j];
+    let tj = (rest[(j + 1).min(n - 1)] - rest[j - 1]).normalize_or_zero();
+    let k = lead.distance(m) * 0.4;
+    let (c1, c2) = (lead + dir * k, m - tj * k);
+    let steps = (lead.distance(m) * 1.3 / step).ceil().max(2.0) as usize;
+    for i in 1..=steps {
+        let t = i as f32 / steps as f32;
+        let u = 1.0 - t;
+        out.push(lead * (u * u * u) + c1 * (3.0 * u * u * t) + c2 * (3.0 * u * t * t) + m * (t * t * t));
+    }
+    out.extend_from_slice(&rest[j + 1..]);
+    out
+}
+
+/// How far a road laid from a town's exit eases from the street's height
+/// to its own grade, metres.
+const EXIT_EASE: f32 = 20.0;
+
+/// The length a taper from one whole width to another needs: no more than
+/// 0.5 m of whole width per 4 m, and at least 12 m.
+pub fn taper_len(from_half: f32, to_half: f32) -> f32 {
+    ((from_half - to_half).abs() * 2.0 * 8.0).max(12.0)
+}
+
+/// Hold a way's heights `h` (at `s` m from a join at `at`, heading away
+/// along `dir`) to the surface it meets there, read from `height`: its
+/// height at the join and its rise over the 2 m behind it carried on, easing
+/// into the way's own grade over `reach` m. So the two share one height and
+/// one grade across the join.
+pub fn hold_to_join(h: &mut [f32], s: &[f32], at: Vec2, dir: Vec2, height: &dyn Fn(Vec2) -> f32, reach: f32) {
+    let Some(e) = (0..s.len()).min_by(|&a, &b| s[a].total_cmp(&s[b])) else { return };
+    let y = height(at);
+    let g = (y - height(at - dir * 2.0)) / 2.0;
+    // The way's own grade over its first 2 m.
+    let own = (0..s.len()).filter(|&k| s[k] >= 2.0).min_by(|&a, &b| s[a].total_cmp(&s[b])).map_or(0.0, |k| (h[k] - h[e]) / s[k].max(0.1));
+    let dh = y - h[e];
+    for k in 0..s.len() {
+        if s[k] < reach {
+            h[k] += (dh + s[k] * (g - own)) * (1.0 - crate::world::noise::smoothstep(0.0, 1.0, s[k] / reach));
+        }
+    }
+}
+
+/// Lay a route whose ends may start at a town's exit (`ends`: the street's
+/// half width there, for each end that does). Such an end starts at the
+/// height the street was graded to there, easing to the route's own grade
+/// over `EXIT_EASE` m, and where the widths differ an apron of the route's
+/// surface tapers from the street's width to the route's (`taper_apron`).
+pub fn lay_from_exits(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, ends: [Option<f32>; 2]) -> Laid {
+    let kit = cx.state.get::<Ribbons>().kits[kit_ix].clone();
+    if ends == [None, None] || kit.ground != Ground::Grade || line.len() < 2 {
+        return lay(cx, line, kit_ix, smooth);
+    }
+    // A point a metre, as `lay_inner` would make it, so the heights given
+    // match the line it grades.
+    let mut pts = vec![line[0]];
+    for w in line.windows(2) {
+        let n = w[0].distance(w[1]).ceil().max(1.0) as usize;
+        pts.extend((1..=n).map(|j| w[0].lerp(w[1], j as f32 / n as f32)));
+    }
+    let n = pts.len();
+    let mut along = vec![0.0f32; n];
+    for k in 1..n {
+        along[k] = along[k - 1] + pts[k - 1].distance(pts[k]);
+    }
+    let len = along[n - 1];
+    // A stair holds its own ends to the street (`lay_stair`); its apron
+    // takes the heights it was laid at.
+    let laid_stair = (kit.steps > 0.0).then(|| lay(cx, &pts, kit_ix, smooth));
+    let mut base = if laid_stair.is_some() { pts.iter().map(|p| cx.f.height(p.x, p.y)).collect() } else { smoothed_ground(&cx.f, &pts, smooth, false) };
+    for (e, half) in ends.iter().enumerate() {
+        if half.is_none() || laid_stair.is_some() {
+            continue;
+        }
+        let end = if e == 0 { 0 } else { n - 1 };
+        let s: Vec<f32> = (0..n).map(|k| if e == 0 { along[k] } else { len - along[k] }).collect();
+        let f = &cx.f;
+        hold_to_join(&mut base, &s, pts[end], (pts[if e == 0 { 2.min(n - 1) } else { n.saturating_sub(3) }] - pts[end]).normalize_or_zero(), &|p| f.height(p.x, p.y), EXIT_EASE);
+    }
+    let laid = match laid_stair {
+        Some(l) => l,
+        None => lay_inner(cx, &pts, kit_ix, smooth, Some(base.clone())),
+    };
+    let mut info = [kit.half; 2];
+    for (e, half) in ends.iter().enumerate() {
+        let Some(h) = *half else { continue };
+        if (h - kit.half).abs() > 0.05 {
+            taper_apron(cx, &pts, &base, e == 1, h, kit.half, kit.mat);
+        }
+        info[e] = h;
+    }
+    if let Some(w) = cx.state.get::<Ways>().0.last_mut() {
+        w.ends = info;
+    }
+    laid
+}
+
+/// An apron of `mat` at one end of a road (`line`, a point a metre, with
+/// its surface `heights`): `from` m half wide at the end, changing evenly
+/// to `to` over `taper_len`, graded to the road's heights with a 2 m
+/// feather. Nothing behind the end is touched.
+pub fn taper_apron(cx: &mut EventCtx, line: &[Vec2], heights: &[f32], last: bool, from: f32, to: f32, mat: Mat) {
+    let (pts, hs): (Vec<Vec2>, Vec<f32>) = if last { (line.iter().rev().copied().collect(), heights.iter().rev().copied().collect()) } else { (line.to_vec(), heights.to_vec()) };
+    let l = taper_len(from, to);
+    let mut st = vec![0.0f32];
+    let mut k = 1;
+    while k < pts.len() && st[k - 1] < l + 1.0 {
+        st.push(st[k - 1] + pts[k - 1].distance(pts[k]));
+        k += 1;
+    }
+    let m = st.len();
+    if m < 2 {
+        return;
+    }
+    let half_at = |s: f32| from + (to - from) * (s / l).clamp(0.0, 1.0);
+    let wide = from.max(to) + 2.5;
+    let (mut lo, mut hi) = (pts[0], pts[0]);
+    for p in &pts[..m] {
+        lo = lo.min(*p);
+        hi = hi.max(*p);
+    }
+    let (lo, hi) = (lo - Vec2::splat(wide), hi + Vec2::splat(wide));
+    let back = (pts[1] - pts[0]).normalize_or_zero();
+    let cause = cx.cause;
+    let f = &mut cx.f;
+    for z in (lo.y.max(0.0) as usize)..=(hi.y.min(f.size - 1.0) as usize) {
+        for x in (lo.x.max(0.0) as usize)..=(hi.x.min(f.size - 1.0) as usize) {
+            let i = z * f.n + x;
+            let p = f.centre(i);
+            if f.open_water(i) || (p - pts[0]).dot(back) < 0.0 {
+                continue;
+            }
+            let mut best = (f32::MAX, 0.0f32, 0.0f32);
+            for j in 0..m - 1 {
+                let (d, _, t) = seg_foot_e6(pts[j], pts[j + 1], p);
+                if d < best.0 {
+                    best = (d, st[j] + (st[j + 1] - st[j]) * t, hs[j] + (hs[j + 1] - hs[j]) * t);
+                }
+            }
+            let (d, s, y) = best;
+            if s > l {
+                continue;
+            }
+            let h = half_at(s);
+            if d <= h {
+                f.h[i] = y.max(f.bank_floor(i));
+                f.surface[i] = mat;
+                f.occupied[i] = true;
+                f.water[i] = Water::Path;
+                f.cliff[i] = 0.0;
+                f.cause[i] = cause;
+            } else if d <= h + 2.0 && !f.occupied[i] {
+                let w = crate::world::noise::smoothstep(h + 2.0, h, d);
+                f.h[i] += (y - f.h[i]) * w;
+                f.cliff[i] *= 1.0 - w;
+            }
+        }
+    }
+}
+
 /// Lay a route that follows the land.
 pub fn lay(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32) -> Laid {
     lay_at(cx, line, kit_ix, smooth, None)
@@ -913,13 +1152,14 @@ fn lay_stair(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, kit: &Kit, given: 
         }
     }
     let (pts, hs) = stair::walking_line(&pieces, 0.5);
-    let strip = Strip { width: kit.half * 2.0, mat: kit.mat, shoulder: kit.shoulder, margin: kit.margin, steps: 0.0 };
+    let strip = Strip { width: kit.half * 2.0, mat: kit.mat, shoulder: kit.shoulder, margin: kit.margin, steps: 0.0, fray: kit.fray };
     let off = vec![0.0; pts.len()];
     let spans = grade_strip(cx, &pts, &hs, &off, &[], &strip);
     let segs = emit_pieces(cx, &pieces, kit_ix, kit, true);
     if kit.half > 0.8 {
         cx.state.get::<RoadLines>().0.push((line.to_vec(), kit.half));
     }
+    cx.state.get::<Ways>().push(Way::new(line.to_vec(), kit.half));
     Laid { length, segs, spans, piers: 0 }
 }
 

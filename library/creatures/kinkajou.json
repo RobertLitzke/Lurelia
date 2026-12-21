@@ -1,7 +1,7 @@
 {
   "name": "kinkajou",
   "version": 1,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "Kinkajou: a golden-brown tree raccoon-kin with a round head, small round ears, big dark eyes, short legs and a long prehensile tail. Sleeps the day away in a hollow of the crown and comes out at night (nocturnal) to work the fruiting trees alone or in twos, along the limbs and over the gaps between crowns (canopy), giving shrill screeches and woofing barks in the dark. Built on the monkey with a rounder head and the tail run on.",
   "colors": {"coat": [178, 128, 68], "belly": [208, 168, 110], "face": [150, 108, 62], "dark": [52, 36, 24], "eye": [10, 8, 8]},
   "behaviour": {

@@ -37,8 +37,7 @@
 //! `FLOOR` of its target has a herd walk in from the map edge nearest one
 //! of its homes, out of the player's sight, at most once in `WALK_IN_H`.
 //!
-//! In an atlas each tile keeps a roster of its own (notes/UBERWORLD_PLAN.md,
-//! "Creatures"), seeded from its own biomes and survey and saved in its own
+//! In an atlas each tile keeps a roster of its own, seeded from its own biomes and survey and saved in its own
 //! folder, with its herds' places in the tile's own metres. What a roster
 //! does depends on where the player is (`Role`): on the tile under them
 //! everything above runs; on a tile near enough to see into, herds keep

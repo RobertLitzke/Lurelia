@@ -38,6 +38,8 @@ pub enum Face {
     Race = 3,
     Arena = 4,
     Horror = 5,
+    /// DejaVu Sans Mono: the frame-stats panel.
+    Mono = 6,
 }
 
 /// One glyph's cell in the atlas (atlas pixels) and how it sits on the pen;
@@ -259,7 +261,7 @@ mod tests {
     #[test]
     fn atlas_has_every_face_and_the_star() {
         let f = font();
-        assert_eq!(f.faces.len(), 6);
+        assert_eq!(f.faces.len(), 7);
         for face in &f.faces {
             for ch in ('A'..='Z').chain('0'..='9') {
                 assert!(face.glyphs.contains_key(&ch), "missing {ch}");

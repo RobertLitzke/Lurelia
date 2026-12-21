@@ -5,6 +5,7 @@
   "size_m": 1536,
   "height_m": 256,
   "sea_level_m": 34,
+  "bank_turf": 0.9,
   "seed": 4417,
   "plants": "v2",
   "fill": 0.15,

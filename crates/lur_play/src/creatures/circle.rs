@@ -41,6 +41,11 @@ pub struct Gull {
     spot_yaw: f32,
     /// Places looked for so far, so each look draws afresh.
     looks: u32,
+    /// Put in a room under the land (a cave): its circle was fitted to the
+    /// hollow when it was placed (spawn.rs `put_circle`), so it keeps that
+    /// circle's height rather than the land's overhead, never comes down to
+    /// settle, and takes no part in displays, which steer by the land.
+    pub roofed: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -104,6 +109,7 @@ impl Gull {
             spot: Vec3::ZERO,
             spot_yaw: 0.0,
             looks: 0,
+            roofed: false,
         }
     }
 
@@ -126,7 +132,7 @@ impl Gull {
     /// Going round its circle, free for a display (not still in one, or
     /// just out of one and not yet back up).
     pub fn circling(&self) -> bool {
-        matches!(self.rest, GullRest::Circling) && !self.shown
+        matches!(self.rest, GullRest::Circling) && !self.shown && !self.roofed
     }
 
     pub fn landing(&self) -> bool {
@@ -215,14 +221,14 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                 // the ground's height, a cormorant leaving a cliff top dropped
                 // the cliff in one step.
                 let low = sp.map_or(0.0, |s| s.beh.fly_height);
-                if (0.0..=LOW_FLY).contains(&low) && low > 0.0 {
+                if (0.0..=LOW_FLY).contains(&low) && low > 0.0 && !gull.roofed {
                     let bob = (on_circle.y - gull.centre.y) * 0.4;
                     let step = t * gull.speed.abs();
                     look.pos.y = low_flight_y(was, look.pos, step, low, bob, on_circle.y, sea, |x, z| terrain.height(x, z), dt);
                 }
                 look.yaw = circle_yaw;
                 gull.next -= dt;
-                if let Some(st) = settle.filter(|_| gull.next <= 0.0 || sleepy) {
+                if let Some(st) = settle.filter(|_| (gull.next <= 0.0 || sleepy) && !gull.roofed) {
                     gull.looks = gull.looks.wrapping_add(1);
                     let group = sp.and_then(|s| s.beh.group.as_ref());
                     // Never somewhere the player would put it straight up again.

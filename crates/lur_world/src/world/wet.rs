@@ -1,4 +1,4 @@
-//! Wet, by its three names (notes/INTERACTIONS_PLAN.md phase 3).
+//! Wet, by its three names.
 //!
 //! - Ground water, at build: where water lies in the land, from the land's
 //!   own moisture (`Fields::moist`: rivers, deltas, springs), the water

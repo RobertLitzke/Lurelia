@@ -1,4 +1,4 @@
-//! A race played as an event of a mission (notes/MISSIONS.md): a node of the
+//! A race played as an event of a mission: a node of the
 //! kart adventure, or a kart challenge. The app hands the race a `RunRace`
 //! after starting it (`Race::set_run`), and gets a `Report` back through
 //! `Activity::outcome` once Enter is pressed on the results.

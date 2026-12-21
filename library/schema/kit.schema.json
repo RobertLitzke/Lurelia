@@ -272,6 +272,12 @@
       ],
       "description": "The slab where the line flies; on a stair (`steps`), the treads. A\nstair's surface is often ground the mesher smooths (path dirt), which\nwould round its risers off: give it a deck of a stone that is not."
     },
+    "fray": {
+      "default": 0.0,
+      "description": "How far the surface's edge wanders in and out, metres: 0 a ruled\nedge; 0.5 to 1 a trodden path or an old bank whose verge the grass\nhas taken back in places. The surface narrows and widens along the\nline by this much each side, the two sides independently.",
+      "format": "float",
+      "type": "number"
+    },
     "going": {
       "default": 0.0,
       "description": "A stair's going (tread depth), metres. 0, the default: 0.5 m on a\nriser up to 0.3 m, and 0.5 to 0.75 m on a taller one, as the ground\nallows.",

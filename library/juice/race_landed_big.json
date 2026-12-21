@@ -1,0 +1,12 @@
+{
+  "name": "race_landed_big",
+  "version": 1,
+  "introduced_by": "kart_landing",
+  "notes": "BIG AIR: a clean landing after 1.6 to 2.6 s in the air, the seconds under it, bigger than race_landed and in gold, with a deeper dip.",
+  "color": [255, 196, 70],
+  "say": {"size": 2.5, "hold_s": 1.2, "priority": 3, "expire_s": 0.8, "style": "race_gold"},
+  "view": {"dip": 0.1, "fov": 0.03, "shake": 0.04, "attack": 0.03, "secs": 0.5},
+  "rush": {"fringe": 0.2, "attack": 0.02, "secs": 0.35},
+  "sound": {"chime": "thud", "gain": 0.65},
+  "rumble": 0.4
+}

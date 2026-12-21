@@ -1,0 +1,48 @@
+{
+  "name": "los_almendros",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Los Almendros: a river town of low whitewashed adobe houses with red tile roofs, streets of packed red earth, a plain square and almond trees. Meant for a town event that stands its own houses on the plots (`footprints: false`).",
+  "like": "vila_azul",
+  "town": {
+    "walls": {
+      "maze": ["va_limewash"],
+      "radial": ["va_limewash"],
+      "grid": ["va_limewash"],
+      "suburb": ["va_limewash"],
+      "village": ["va_limewash"],
+      "ribbon": ["va_limewash"]
+    },
+    "roofs": {
+      "maze": ["tile_terracotta", "tile_terracotta", "roof_tile_red"],
+      "radial": ["tile_terracotta", "tile_terracotta", "roof_tile_red"],
+      "grid": ["tile_terracotta", "tile_terracotta", "roof_tile_red"],
+      "suburb": ["tile_terracotta", "tile_terracotta", "roof_tile_red"],
+      "village": ["tile_terracotta", "tile_terracotta", "roof_tile_red"],
+      "ribbon": ["tile_terracotta", "tile_terracotta", "roof_tile_red"]
+    },
+    "trims": ["timber_frame"],
+    "streets": {
+      "main": "packed_dirt",
+      "ring": "packed_dirt",
+      "street": "packed_dirt",
+      "lane": "packed_dirt",
+      "close": "packed_dirt",
+      "alley": "packed_dirt",
+      "maze_main": "packed_dirt",
+      "maze_street": "packed_dirt",
+      "maze_lane": "packed_dirt",
+      "maze_alley": "packed_dirt",
+      "village_main": "packed_dirt",
+      "village_street": "packed_dirt",
+      "ribbon_main": "packed_dirt",
+      "drive": "packed_dirt",
+      "country": "laterite_road",
+      "quay": "stone_tiles"
+    },
+    "plaza": "packed_dirt",
+    "flat_roof": "tile_terracotta",
+    "church": "va_limewash",
+    "trees": ["almendro"]
+  }
+}

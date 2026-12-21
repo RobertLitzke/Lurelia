@@ -1,7 +1,7 @@
 {
   "name": "giant_otter",
   "version": 2,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "Giant otter: 1.7 m with its flat paddle tail, dark chocolate with a cream throat patch that is blotched differently on every animal, webbed feet. Lives in noisy family groups of four to eight along rivers and bays, swimming most of the day and hauling out on the banks. Built on the otter's wade-and-swim walk at 0.033 m a voxel. Long cylindrical body, thick neck as wide as the broad flat head, blunt muzzle with whisker pads, low round ears, short legs with large flat feet, and a thick-based tail flattened into a paddle. The engine gives each animal the same throat patch; the vary block only shifts the shade.",
   "voxel": 0.033,
   "grid": [32, 32, 52],

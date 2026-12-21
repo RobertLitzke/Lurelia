@@ -735,7 +735,7 @@ pub fn grow(lib: &Library, p: &PlantDef, base: Vec3, seed: u32, worn: Worn) -> T
     let top = blobs.iter().map(|b| b.reach(base, squash, 1.35).1).fold(trunk_h, f32::max);
     let plant = lib.plant(&p.name).map_or(crate::world::gen::NO_PLANT, |i| i as u16);
     let flare = p.buttress * (0.8 + 0.4 * rnd());
-    Tree {
+    let mut t = Tree {
         pos: base,
         kind,
         trunk_h,
@@ -757,7 +757,124 @@ pub fn grow(lib: &Library, p: &PlantDef, base: Vec3, seed: u32, worn: Worn) -> T
         taper: p.trunk_taper.unwrap_or(TRUNK_TAPER).clamp(0.0, 0.85),
         tube_limbs: p.tube_limbs,
         blob_ids: Vec::new(),
+        tufts: Vec::new(),
+    };
+    if p.sprite_crown && trunk_r > 0.0 && matches!(kind, TreeKind::Broad | TreeKind::Pine) && p.palm.is_none() {
+        sprite_crown(&mut t, p, height, crown);
     }
+    t
+}
+
+/// A young tree drawn as sprites at full detail (plant `sprite_crown`): a
+/// thin stem leaning a little in two pieces, and `tufts`, single leaf voxels
+/// the sprite pass turns into a cluster of leaf cards (a broadleaf, at the
+/// end of a twig) or a whorl of needle sprays (a conifer, beside the stem,
+/// as far out from it as the whorl reaches). The blobs and the trunk `grow`
+/// already made are kept as they are: past full detail they are the far
+/// stand-in (stamp.rs `sapling`). Its own random stream, so the stand-in is
+/// the tree it always was.
+fn sprite_crown(t: &mut Tree, p: &PlantDef, height: f32, crown: f32) {
+    use crate::world::gen::VOXEL;
+    let mut rng = Rng::walker(t.seed ^ 0x7475_6674);
+    let mut rnd = || rng.unit();
+    let base = t.pos;
+    // One piece, leaning 7 to 11 degrees: a stem nearer plumb than about 6
+    // degrees is left as square voxels (gen/threads.rs), and a sapling
+    // leans toward the light anyway. Two pieces met in a knot of voxels the
+    // thread could not draw, which stood out as a square block.
+    let a0 = rnd() * TAU;
+    let l0 = 0.12 + 0.07 * rnd();
+    let top_h = height * 0.97;
+    let p2 = base + Vec3::new(a0.cos() * l0.tan(), 1.0, a0.sin() * l0.tan()) * top_h;
+    let stem_at = |y: f32| -> Vec3 { base.lerp(p2, ((y - base.y) / top_h).clamp(0.0, 1.0)) };
+    let r_stem = (t.trunk_r * 0.5).clamp(0.03, 0.045);
+    let mut branches = vec![(base, p2, r_stem)];
+    // Tufts never touch, not even at a corner (the sprite pass knows one by
+    // its having no leaf voxel round it), and stand clear of the stem.
+    let cell = |q: Vec3| (q / VOXEL).floor();
+    let mut tufts: Vec<Vec3> = Vec::new();
+    let put = |q: Vec3, tufts: &mut Vec<Vec3>, clear_of_stem: bool| -> bool {
+        let c = cell(q);
+        // Apart, not even touching at a corner: the sprite pass takes a
+        // leaf voxel for a tuft only with no other leaf round it
+        // (`tuft_wood`).
+        if tufts.iter().any(|&o| (cell(o) - c).abs().max_element() < 2.0) {
+            return false;
+        }
+        let mid = (c + 0.5) * VOXEL;
+        if clear_of_stem && super::gen::seg_dist2(mid, base, p2) < 0.2 * 0.2 {
+            return false;
+        }
+        tufts.push(q);
+        true
+    };
+    if t.kind == TreeKind::Pine {
+        // Whorls up the stem. Each tuft stands on the low-x, low-z side of
+        // the stem, so the whorl's root (the stem voxel) is never behind it
+        // in the chunk, where a sprite cannot be placed, and says how far
+        // the whorl's sprays reach by how far out it stands: two voxels for
+        // the shortest, 2.2 voxels long, and a voxel and a half more for
+        // each voxel further (mesh/sprites.rs, the Branches rule). Two
+        // voxels out on alternate sides, one whorl's tuft never touches the
+        // next's.
+        let rmax = if p.form == Form::Columnar { crown * 0.62 } else { crown };
+        // Clear of the ground by two voxels, or the sprite pass takes the
+        // tuft for a leaf lying on it (`tuft_wood`).
+        let lo = (height * p.crown_base.unwrap_or(0.2)).max(0.6);
+        let span = (top_h - 0.25 - lo).max(0.4);
+        let n = p.whorls.map_or(span / 0.45, |w| lerp_range(w, rnd())).round().clamp(2.0, 9.0) as usize;
+        let taper = p.taper.unwrap_or(CONIFER_TAPER).clamp(0.35, 2.0);
+        for i in 0..n {
+            let f = (i as f32 + 0.5) / n as f32;
+            let y = base.y + lo + span * f;
+            let r = (rmax * (1.0 - f).powf(taper) * (0.85 + 0.3 * rnd())).max(0.35);
+            let len = (1.1 * r / VOXEL).clamp(2.2, 7.5);
+            let d = (2.0 + (len - 2.2) / 1.5) * VOXEL;
+            let th = if i % 2 == 0 { 0.2 * rnd() } else { 1.37 + 0.2 * rnd() };
+            put(stem_at(y) + Vec3::new(-th.cos() * d, 0.0, -th.sin() * d), &mut tufts, true);
+        }
+    } else {
+        // Twigs out of the upper half of the stem, rising, each ending in a
+        // tuft, the widest a little under the middle of the crown.
+        // Each twig leaves the stem from a voxel row of its own: two out of
+        // one stem voxel make a knot the stem's tube cannot cover
+        // (mesh/lean.rs takes only voxels with at most three neighbours),
+        // which draws as a cube of bark.
+        let y0 = height * (0.35 + 0.12 * rnd());
+        let rows = (((top_h - 0.3 - y0) / VOXEL) as usize).max(1);
+        let n = (6 + (rnd() * 3.0) as usize).min(rows);
+        let h0 = rnd() * TAU;
+        for k in 0..n {
+            let row = (k * rows + rows / 2) / n;
+            let f = (row as f32 + 0.5) / rows as f32;
+            let y = base.y + y0 + row as f32 * VOXEL;
+            let a = h0 + k as f32 * 2.4 + (rnd() - 0.5) * 0.5;
+            let rise = 0.25 + 0.5 * rnd();
+            let dir = Vec3::new(a.cos() * rise.cos(), rise.sin(), a.sin() * rise.cos());
+            let prof = (1.0 - (f - 0.35).abs() * 1.1).max(0.4);
+            let reach = (crown * (0.75 + 0.35 * rnd()) * prof).max(0.45);
+            let from = stem_at(y);
+            let end = from + dir * reach;
+            if put(end, &mut tufts, true) {
+                branches.push((from, end - dir * 0.18, 0.025));
+                // A long twig carries a second tuft partway along it.
+                if reach > 0.6 {
+                    put(from + dir * reach * 0.5 + Vec3::Y * 0.15, &mut tufts, true);
+                }
+            }
+        }
+    }
+    // The leader's tuft, on the stem's tip: it takes the stem's last voxel
+    // (tufts are drawn first), so it always stands on the stem.
+    put(p2 + Vec3::Y * 0.1, &mut tufts, false);
+    let reach = tufts.iter().map(|q| Vec3::new(q.x - base.x, 0.0, q.z - base.z).length() + 1.0).fold(t.radius, f32::max);
+    let top = tufts.iter().map(|q| q.y - base.y + 0.9).fold(t.top, f32::max);
+    t.branches = branches;
+    t.tufts = tufts;
+    t.radius = reach;
+    t.top = top;
+    t.sticks = r_stem + 0.01;
+    t.tube_limbs = true;
 }
 
 crate::util::named! {
@@ -1325,7 +1442,7 @@ fn bend(curve: Curve) -> glam::Vec2 {
 /// horizontal direction away from the trunk. Returns the path's points and
 /// the direction it ends in, so foliage and the next fork can follow it.
 #[allow(clippy::too_many_arguments)]
-fn trace(branches: &mut Vec<(Vec3, Vec3, f32)>, curve: Curve, at: Vec3, dir: Vec3, out: Vec3, len: f32, r0: f32, r1: f32, segs: usize, rnd: &mut dyn FnMut() -> f32) -> (Vec<Vec3>, Vec3) {
+fn trace(branches: &mut Vec<(Vec3, Vec3, f32)>, curve: Curve, at: Vec3, dir: Vec3, out: Vec3, len: f32, r0: f32, r1: f32, segs: usize, crook: f32, rnd: &mut dyn FnMut() -> f32) -> (Vec<Vec3>, Vec3) {
     let mut d = dir.normalize_or_zero();
     if d == Vec3::ZERO {
         d = Vec3::Y;
@@ -1352,6 +1469,13 @@ fn trace(branches: &mut Vec<(Vec3, Vec3, f32)>, curve: Curve, at: Vec3, dir: Vec
         };
         let jitter = (side * (rnd() - 0.5) + Vec3::Y * (rnd() - 0.5) * 0.6) * wander / segs as f32 * 2.0;
         d = (d + turn + jitter).normalize_or_zero();
+        // Crooked limbs (`crook`): now and then a joint breaks to a new
+        // angle, sideways, up or down, where the limb was broken or turned
+        // for the light. No draws at all at 0, so other plants are unchanged.
+        if crook > 0.0 && s > 0 && rnd() < 0.3 + 0.35 * crook {
+            let kink = side * (rnd() * 2.0 - 1.0) + Vec3::Y * (rnd() * 2.0 - 1.0) * 0.8 + out * (rnd() - 0.3) * 0.5;
+            d = (d + kink * 0.55 * crook).normalize_or_zero();
+        }
         if d == Vec3::ZERO {
             d = Vec3::Y;
         }
@@ -1399,11 +1523,18 @@ fn branching(
     // Several stems from one root (elder, hazel): they leave the ground
     // leaning and take the place of the first limbs.
     let basal = p.stems.filter(|_| p.form == Form::Branching).map(|s| lerp_range(s, rnd()).round().max(1.0) as usize).unwrap_or(1);
+    // Tiers (`tier`): more limbs, from further down, reaching wider and
+    // climbing less, each under a flatter pad (`crown_mass`). Lobes and vase
+    // only; cloud and layers have their own massing.
+    let tier = if matches!(canopy, Canopy::Lobes | Canopy::Vase) && basal == 1 { p.tier.unwrap_or(0.0).clamp(0.0, 1.0) } else { 0.0 };
+    // Crooked limbs (`crook`): each first limb its own curve, climb and
+    // heading, and kinks along every limb and fork. 0 is today's tree.
+    let crook = p.crook.unwrap_or(0.0).clamp(0.0, 1.0);
 
     // The trunk's clear length. A wide crown forks lower; a multi-stemmed
     // plant has almost no trunk at all.
     let trunk_h = if basal > 1 { height * 0.1 + 0.25 } else { height * p.bole.map_or(0.46 - 0.12 * spread, |b| b.clamp(0.15, 0.85)) };
-    let first_lo = if basal > 1 { trunk_h * 0.55 } else { trunk_h * 0.72 };
+    let first_lo = if basal > 1 { trunk_h * 0.55 } else { trunk_h * (0.72 - 0.3 * tier) };
 
     // Where the first limbs leave: staggered up the top quarter of the trunk,
     // never all from one node. The node that pinched every old branching tree
@@ -1411,7 +1542,7 @@ fn branching(
     let n_first = if basal > 1 {
         basal
     } else {
-        3 + (rnd() < 0.35 + 0.5 * spread) as usize + (rnd() < spread * 0.5) as usize
+        3 + (rnd() < 0.35 + 0.5 * spread) as usize + (rnd() < spread * 0.5) as usize + (tier * 3.0).round() as usize
     };
     let depth = if height > 9.0 { 2 } else { 1 };
     let a0 = rnd() * TAU;
@@ -1428,6 +1559,19 @@ fn branching(
         let f = k as f32 / n_first.max(1) as f32;
         let y = first_lo + (trunk_h - first_lo) * f + (rnd() - 0.5) * 0.2;
         let az = a0 + k as f32 * PHI + (rnd() - 0.5) * 0.5;
+        // A crooked tree's limbs each go their own way: one nearly upright,
+        // the next long and low, one bowed, one kinked.
+        let (curve, climb, reach, az) = if crook > 0.0 {
+            let c = match (rnd() * 4.0) as u32 {
+                0 => curve,
+                1 => Curve::Sweep,
+                2 => Curve::Kinked,
+                _ => Curve::Straight,
+            };
+            (c, 1.0 + crook * (rnd() * 1.7 - 0.6), 1.0 + crook * (rnd() - 0.5) * 0.5, az + (rnd() - 0.5) * crook * 0.9)
+        } else {
+            (curve, 1.0, 1.0, az)
+        };
         let out = Vec3::new(az.cos(), 0.0, az.sin());
         let foot = base + Vec3::Y * y;
         // A limb is aimed by the box the crown is meant to fill: so far out
@@ -1438,8 +1582,11 @@ fn branching(
         let deep = height - trunk_h;
         // The limb covers a little over half the crown's reach; the forks off
         // it and the lobe over them make up the rest.
-        let run = crown * (0.30 + 0.20 * spread) * (1.2 - 0.4 * f) * (0.85 + 0.3 * rnd());
-        let rise = deep * (0.38 + 0.30 * f) * (1.0 - 0.25 * spread) * (0.85 + 0.3 * rnd());
+        let run = crown * (0.30 + 0.20 * spread) * (1.2 - 0.4 * f) * (0.85 + 0.3 * rnd()) * (1.0 + 0.9 * tier);
+        // Tiers flatten the low limbs most and the top ones hardly at all,
+        // so a tiered crown still reaches the plant's height.
+        let rise = deep * (0.38 + 0.30 * f) * (1.0 - 0.25 * spread) * (0.85 + 0.3 * rnd()) * (1.0 - 0.4 * tier * (1.0 - f));
+        let (rise, run) = if crook > 0.0 { ((rise * climb).min(deep * 0.9), run * reach) } else { (rise, run) };
         let aim = (Vec3::Y * rise + out * run).normalize();
         let b = bend(curve);
         let dir = (aim - out * b.x * 0.5 - Vec3::Y * b.y * 0.5).normalize();
@@ -1450,9 +1597,9 @@ fn branching(
         let r = share_r(trunk_r_at, share.clamp(0.12, 0.85));
         trunk_r_at = share_r(trunk_r_at, (1.0 - share).clamp(0.2, 0.97));
         let len = (rise * rise + run * run).sqrt();
-        let (pts, end_dir) = trace(branches, curve, foot, dir, out, len, r, r * 0.68, 4, rnd);
+        let (pts, end_dir) = trace(branches, curve, foot, dir, out, len, r, r * 0.68, 4, crook, rnd);
         let mut mine = Vec::new();
-        fork(branches, curve, &pts, end_dir, out, len, r * 0.68, depth, rnd, &mut mine);
+        fork(branches, curve, &pts, end_dir, out, len, r * 0.68, depth, crook, rnd, &mut mine);
         lobes.push((mine.iter().map(|t: &Vec<Vec3>| *t.last().unwrap()).collect(), out));
         twigs.extend(mine);
     }
@@ -1464,14 +1611,14 @@ fn branching(
         let len = height * 0.32 * leader + 0.6;
         let az = rnd() * TAU;
         let out = Vec3::new(az.cos(), 0.0, az.sin());
-        let (pts, end_dir) = trace(branches, Curve::Straight, foot, Vec3::Y, out * 0.3, len, trunk_r_at, trunk_r_at * 0.6, 3, rnd);
+        let (pts, end_dir) = trace(branches, Curve::Straight, foot, Vec3::Y, out * 0.3, len, trunk_r_at, trunk_r_at * 0.6, 3, crook, rnd);
         let mut mine = Vec::new();
-        fork(branches, curve, &pts, end_dir, out, len * 0.8, trunk_r_at * 0.6, depth, rnd, &mut mine);
+        fork(branches, curve, &pts, end_dir, out, len * 0.8, trunk_r_at * 0.6, depth, crook, rnd, &mut mine);
         lobes.push((mine.iter().map(|t: &Vec<Vec3>| *t.last().unwrap()).collect(), out));
         twigs.extend(mine);
     }
 
-    crown_mass(canopy, blobs, &lobes, &twigs, crown, fill, spread, p.dome.unwrap_or(DOME).clamp(0.0, 1.0), flower, rnd);
+    crown_mass(canopy, blobs, &lobes, &twigs, crown, fill, spread, p.dome.unwrap_or(DOME).clamp(0.0, 1.0), tier, flower, rnd);
     let canopy_lo = lobes.iter().flat_map(|(tips, _)| tips.iter().map(|t| t.y)).fold(f32::MAX, f32::min).min(base.y + trunk_h) - base.y - crown * 0.4;
     (TreeKind::Broad, trunk_h, canopy_lo.max(0.0))
 }
@@ -1479,7 +1626,7 @@ fn branching(
 /// Fork the end of a limb into two or three, and again, down to the twigs,
 /// which are collected in `twigs` for the foliage pass.
 #[allow(clippy::too_many_arguments)]
-fn fork(branches: &mut Vec<(Vec3, Vec3, f32)>, curve: Curve, pts: &[Vec3], dir: Vec3, out: Vec3, len: f32, r: f32, depth: u32, rnd: &mut dyn FnMut() -> f32, twigs: &mut Vec<Vec<Vec3>>) {
+fn fork(branches: &mut Vec<(Vec3, Vec3, f32)>, curve: Curve, pts: &[Vec3], dir: Vec3, out: Vec3, len: f32, r: f32, depth: u32, crook: f32, rnd: &mut dyn FnMut() -> f32, twigs: &mut Vec<Vec<Vec3>>) {
     let at = *pts.last().unwrap();
     if depth == 0 {
         twigs.push(pts.to_vec());
@@ -1494,13 +1641,15 @@ fn fork(branches: &mut Vec<(Vec3, Vec3, f32)>, curve: Curve, pts: &[Vec3], dir: 
         let o = (Vec3::new(az.cos(), 0.0, az.sin()) * 0.75 + out * 0.5).normalize_or_zero();
         let o = if o == Vec3::ZERO { out } else { o };
         let tilt = 0.20 + 0.22 * rnd();
+        // Crooked: the forks splay wider some of the time.
+        let tilt = if crook > 0.0 { tilt + crook * 0.25 * rnd() } else { tilt };
         let d = (dir * (1.0 - tilt) + o * tilt).normalize();
         let cr = share_r(r, 1.0 / n as f32);
         // Well under half the parent: the twigs stay inside the lobe of
         // foliage grown over them.
         let cl = len * (0.26 + 0.12 * rnd());
-        let (cp, cd) = trace(branches, curve, at, d, o, cl, cr, cr * 0.6, 3, rnd);
-        fork(branches, curve, &cp, cd, o, cl, cr * 0.6, depth - 1, rnd, twigs);
+        let (cp, cd) = trace(branches, curve, at, d, o, cl, cr, cr * 0.6, 3, crook, rnd);
+        fork(branches, curve, &cp, cd, o, cl, cr * 0.6, depth - 1, crook, rnd, twigs);
     }
 }
 
@@ -1508,7 +1657,7 @@ fn fork(branches: &mut Vec<(Vec3, Vec3, f32)>, curve: Curve, pts: &[Vec3], dir: 
 /// is one first-order limb's twig tips with the way the limb heads; `twigs`
 /// are all the terminal paths.
 #[allow(clippy::too_many_arguments)]
-fn crown_mass(style: Canopy, blobs: &mut Vec<Blob>, lobes: &[(Vec<Vec3>, Vec3)], twigs: &[Vec<Vec3>], crown: f32, fill: f32, spread: f32, dome: f32, flower: Option<Mat>, rnd: &mut dyn FnMut() -> f32) {
+fn crown_mass(style: Canopy, blobs: &mut Vec<Blob>, lobes: &[(Vec<Vec3>, Vec3)], twigs: &[Vec<Vec3>], crown: f32, fill: f32, spread: f32, dome: f32, tier: f32, flower: Option<Mat>, rnd: &mut dyn FnMut() -> f32) {
     // Leaves clothing the outer part of every twig, in every style: a limb
     // ends in foliage along it, not in one ball stuck on the tip.
     let sleeve_r = crown
@@ -1536,7 +1685,7 @@ fn crown_mass(style: Canopy, blobs: &mut Vec<Blob>, lobes: &[(Vec<Vec3>, Vec3)],
         }
         let c = tips.iter().fold(Vec3::ZERO, |a, b| a + *b) / tips.len() as f32;
         let span = tips.iter().map(|t| t.distance(c)).fold(0.0f32, f32::max);
-        let wide = if style == Canopy::Vase { 0.68 } else { 0.55 };
+        let wide = if style == Canopy::Vase { 0.68 } else { 0.55 } + 0.12 * tier;
         let r = (span + sleeve_r * 0.9).clamp(crown * 0.3, crown * wide);
         mass.push((c, r, *out));
     }
@@ -1597,6 +1746,9 @@ fn crown_mass(style: Canopy, blobs: &mut Vec<Blob>, lobes: &[(Vec<Vec3>, Vec3)],
         // default lets them lie out broad, an oak's or a maple's.
         _ => {
             let (rise, pull, bridge) = if style == Canopy::Vase { (1.25, -0.18, (fill * 0.5 + 0.5).min(1.0)) } else { (1.0, 0.08, fill) };
+            // Tiered crowns: each lobe a flatter pad pushed out over its limb,
+            // and most notches left open, so sky shows between the tiers.
+            let (rise, pull, bridge) = (rise * (1.0 - 0.5 * tier), pull + 0.15 * tier, bridge * (1.0 - 0.7 * tier));
             for (c, r, out) in &mass {
                 blobs.push(Blob::dome(*c + *out * r * pull + Vec3::Y * r * 0.12, *r, rise + 0.2 * rnd()));
             }
@@ -1618,7 +1770,7 @@ fn crown_mass(style: Canopy, blobs: &mut Vec<Blob>, lobes: &[(Vec<Vec3>, Vec3)],
             }
             // A broken crest: a few small domes riding over the top, where
             // `dome` asks for a fuller crown.
-            let crest = (dome * (2.0 + 2.0 * spread)).round() as usize;
+            let crest = (dome * (2.0 + 2.0 * spread) * (1.0 - tier)).round() as usize;
             for _ in 0..crest {
                 let a = rnd() * TAU;
                 let d = rx * 0.6 * rnd().sqrt();
@@ -1671,6 +1823,7 @@ fn stalk_marker(mat: Mat, base: Vec3, seed: u32) -> Tree {
         taper: crate::world::flora::TRUNK_TAPER,
         tube_limbs: false,
         blob_ids: Vec::new(),
+        tufts: Vec::new(),
     }
 }
 
@@ -2873,7 +3026,8 @@ fn place_growths(w: &World) -> Vec<super::gen::Tree> {
             let off = (j as f32 / (n - 1).max(1) as f32 - 0.5) * width;
             let at = Vec2::new(g.at.x, g.at.z) + side * off + g.out * (0.25 + 0.3 * rnd());
             let len = (p.height[0] + (p.height[1] - p.height[0]) * rnd()) * (0.7 + 0.6 * rnd());
-            strands.extend(down_face(w, at, g.out, g.at.y + 0.1, len).into_iter().map(|(c, l)| Blob::ball(c, l)));
+            let anchor = Vec2::new(g.at.x, g.at.z) + side * off;
+            strands.extend(hang_from(w, anchor, at, g.out, g.at.y + 0.1, len).into_iter().map(|(c, l)| Blob::ball(c, l)));
         }
         if strands.is_empty() {
             continue;
@@ -2904,6 +3058,7 @@ fn place_growths(w: &World) -> Vec<super::gen::Tree> {
             taper: crate::world::flora::TRUNK_TAPER,
             tube_limbs: false,
             blob_ids: Vec::new(),
+            tufts: Vec::new(),
         });
     }
     out
@@ -2924,13 +3079,34 @@ fn rock_at(w: &World, towers: &[&super::fields::Tower], p: Vec3) -> bool {
     p.y < ground
 }
 
+/// `down_face` from a lip: the strand starts with a stub at `anchor`, on the
+/// rock top, so stamp::vine lays a run from there over the edge to where the
+/// strand drops. Without it a strand pushed off a face that widens downward
+/// starts in the air beside the lip with nothing above it. Where the face
+/// falls away under the lip so far that the strand would first drop more
+/// than 1.25 m from the anchor, nothing hangs: the run would be a bar in
+/// the air (in Jadewater, about one strand in thirty).
+fn hang_from(w: &World, anchor: Vec2, at: Vec2, out: Vec2, top: f32, len: f32) -> Vec<(Vec3, f32)> {
+    let mut pieces = down_face(w, at, out, top, len);
+    let Some(first) = pieces.first() else {
+        return pieces;
+    };
+    if Vec2::new(first.0.x - anchor.x, first.0.z - anchor.y).length() > 1.25 {
+        return Vec::new();
+    }
+    pieces.insert(0, (Vec3::new(anchor.x, top, anchor.y), 0.05));
+    pieces
+}
+
 /// A vine strand hanging from `top` (y) at `at`, `len` m down a face whose
-/// open side is `out`: metre lengths, each moved out just far enough to clear
-/// the rock over its whole metre, so the strand follows a cliff or a tower's
-/// bulges down (draw_vine joins the pieces) instead of running into the rock
-/// and showing again below. Stops a little above the ground, or where it
-/// would have to stand more than 6 m off the face.
+/// open side is `out`: half-metre lengths, each moved out just far enough to
+/// clear the rock over its whole length, so the strand follows a cliff or a
+/// tower's bulges down (draw_vine joins the pieces) instead of running into
+/// the rock and showing again below. Short pieces keep it close to a face
+/// that slopes outward. Stops a little above the ground, or where it would
+/// have to stand more than 6 m off the face.
 fn down_face(w: &World, at: Vec2, out: Vec2, top: f32, len: f32) -> Vec<(Vec3, f32)> {
+    const STEP: f32 = 0.5;
     let mut pieces = Vec::new();
     // Only the towers the strand can touch: it stays within 6 m of `at`
     // (Jadewater has fifty towers and thousands of strands).
@@ -2939,11 +3115,11 @@ fn down_face(w: &World, at: Vec2, out: Vec2, top: f32, len: f32) -> Vec<(Vec3, f
     let mut y = top;
     let mut o: f32 = 0.0;
     while y > end + 0.05 {
-        let seg = (y - end).min(1.0);
+        let seg = (y - end).min(STEP);
         // Out until clear; then back in toward the face while that stays clear.
         let clear = |o: f32| {
             let q = at + out * o;
-            [0.0, 0.35, 0.7, seg].iter().all(|dy| !rock_at(w, &towers, Vec3::new(q.x, y - dy, q.y)))
+            [0.0, seg * 0.5, seg].iter().all(|dy| !rock_at(w, &towers, Vec3::new(q.x, y - dy, q.y)))
         };
         while o < 6.0 && !clear(o) {
             o += 0.25;
@@ -2965,7 +3141,7 @@ fn down_face(w: &World, at: Vec2, out: Vec2, top: f32, len: f32) -> Vec<(Vec3, f
             break;
         }
         pieces.push((Vec3::new(q.x, y, q.y), seg));
-        y -= 1.0;
+        y -= STEP;
     }
     pieces
 }
@@ -2985,6 +3161,9 @@ fn place_vines(w: &World, trees: &mut Vec<super::gen::Tree>, bi: usize, ui: usiz
     };
     let host = |h: &str| p.hosts.is_empty() || p.hosts.iter().any(|x| x == h);
     let seed = hash32(w.def.seed ^ name_key(&w.lib.biomes[bi].name) ^ use_key(w.def.seeds_v1(), ui, &u.plant, 0x85eb_ca6b) ^ 0x7669_6e65);
+    // How heavy the swags are (plant `swag`): carried to the stamp in the
+    // vine's `flare`, which a vine has no other use for.
+    let heavy = p.swag.unwrap_or(1.0).clamp(0.25, 4.0);
     // A vine is one material all through, so its coat is drawn where it
     // hangs: a curtain of wisteria is violet or lilac or white, and the next
     // tree along carries another.
@@ -3028,13 +3207,14 @@ fn place_vines(w: &World, trees: &mut Vec<super::gen::Tree>, bi: usize, ui: usiz
             squash: 1.0,
             branches: swags,
             plant: pi as u16,
-            flare: 0.0,
+            flare: heavy,
             autumn,
             flower: 0,
             sticks: 0.0,
             taper: crate::world::flora::TRUNK_TAPER,
             tube_limbs: false,
             blob_ids: Vec::new(),
+            tufts: Vec::new(),
         })
     };
     let mut add = Vec::new();
@@ -3113,7 +3293,7 @@ fn place_vines(w: &World, trees: &mut Vec<super::gen::Tree>, bi: usize, ui: usiz
                 }
             }
             near.sort_by(|a, b| a.0.total_cmp(&b.0));
-            let want = (1.0 + rnd() * 2.2) as usize;
+            let want = ((1.0 + rnd() * 2.2) * heavy.min(2.0)) as usize;
             let mut hung = 0;
             for &(_, j) in near.iter().take(4) {
                 if hung >= want {
@@ -3142,7 +3322,7 @@ fn place_vines(w: &World, trees: &mut Vec<super::gen::Tree>, bi: usize, ui: usiz
                 swags.push((a, b, sag));
                 hung += 1;
                 // Often a second strand alongside, hung lower or higher.
-                if rnd() < 0.5 {
+                if rnd() < (0.5 * heavy).min(1.0) {
                     let off = Vec3::new(rnd() - 0.5, 0.0, rnd() - 0.5) * 0.8;
                     let sag2 = (sag * (0.6 + 0.8 * rnd())).min(room);
                     swags.push((a + off, b - off, sag2.max(span * 0.08)));
@@ -3210,7 +3390,7 @@ fn place_vines(w: &World, trees: &mut Vec<super::gen::Tree>, bi: usize, ui: usiz
                     // foot; on a plain cliff it stops above the ground.
                     let tall = if towered { 1.0 + 0.9 * rnd() } else { 1.0 };
                     let len = (p.height[0] + (p.height[1] - p.height[0]) * rnd()) * (0.6 + 0.4 * rnd()) * tall;
-                    strands.extend(down_face(w, at, d, lip_y + 0.15, len));
+                    strands.extend(hang_from(w, lip + side * off - d * 0.3, at, d, lip_y + 0.15, len));
                 }
                 if let Some(v) = make(strands, Vec::new(), h0) {
                     add.push(v);
@@ -3238,7 +3418,9 @@ fn shaded_dir(r: f32, base: f32) -> Vec2 {
 /// faces of bare ground. Each patch is (centre, the way it faces, radius) in
 /// the record's `branches`, and `blobs` stays empty. The biome entry's
 /// `density` is the chance a host carries a colony: each tree, and each 4 m
-/// cell of steep ground.
+/// cell of steep ground. A skin (not a bracket) takes it through
+/// world/moss.rs: scaled by how much moss the place grows, and on rock
+/// weighted by how shaded the face is.
 fn place_crusts(w: &World, trees: &mut Vec<super::gen::Tree>, bi: usize, ui: usize, pi: usize) {
     let u = &w.lib.biomes[bi].plants[ui];
     let p = &w.lib.plants[pi];
@@ -3286,6 +3468,7 @@ fn place_crusts(w: &World, trees: &mut Vec<super::gen::Tree>, bi: usize, ui: usi
             taper: crate::world::flora::TRUNK_TAPER,
             tube_limbs: false,
             blob_ids: Vec::new(),
+            tufts: Vec::new(),
         })
     };
     let mut add = Vec::new();
@@ -3299,7 +3482,8 @@ fn place_crusts(w: &World, trees: &mut Vec<super::gen::Tree>, bi: usize, ui: usi
                 continue;
             }
             let h = hash32(seed ^ (k as u32).wrapping_mul(0x9e37_79b9));
-            if unit(h) >= u.density {
+            let chance = if bracket { u.density } else { u.density * super::moss::scale(super::moss::amount(w, t.pos.x, t.pos.z)) };
+            if unit(h) >= chance {
                 continue;
             }
             let mut rng = Rng::walker(h);
@@ -3348,7 +3532,10 @@ fn place_crusts(w: &World, trees: &mut Vec<super::gen::Tree>, bi: usize, ui: usi
         for cz in 1..cells - 1 {
             for cx in 1..cells - 1 {
                 let h0 = hash2(cx, cz, seed);
-                if unit(h0) >= u.density {
+                // Skins can reach a cell up to twice the density's chance (the
+                // shadiest faces in a mossy place); the face decides below.
+                let most = if bracket { u.density } else { u.density * 2.0 };
+                if unit(h0) >= most {
                     continue;
                 }
                 let q = Vec2::new((cx as f32 + unit(hash32(h0 ^ 1))) * step, (cz as f32 + unit(hash32(h0 ^ 2))) * step);
@@ -3378,9 +3565,20 @@ fn place_crusts(w: &World, trees: &mut Vec<super::gen::Tree>, bi: usize, ui: usi
                 if drop < 1.5 {
                     continue;
                 }
-                // Moss keeps to the faces that look away from the sun.
-                if shaded && d.y > -0.25 {
-                    continue;
+                // A skin's chance is the density scaled by how much moss the
+                // place grows (world/moss.rs); moss keeps to the faces the sun
+                // reaches least, likelier the shadier the face: 1.25 shade^2,
+                // which over every facing keeps about the share the old
+                // one-sided rule kept.
+                if !bracket {
+                    let mut chance = u.density * super::moss::scale(super::moss::amount(w, q.x, q.y));
+                    if shaded {
+                        let s = super::moss::shade(w, d);
+                        chance *= 1.25 * s * s;
+                    }
+                    if unit(h0) >= chance.min(most) {
+                        continue;
+                    }
                 }
                 let mut rng = Rng::walker(h0);
                 let mut rnd = || rng.unit();
@@ -4065,7 +4263,11 @@ mod tests {
         };
         for name in ["fir", "giant_fir", "pine", "sapling_fir", "karst_pine"] {
             let Some(pi) = lib.plant(name) else { continue };
-            let p = &lib.plants[pi];
+            // A sprite-crowned sapling keeps this crown for past full detail,
+            // where it is grown the same, but its tufts stand over it.
+            let mut p = lib.plants[pi].clone();
+            p.sprite_crown = false;
+            let p = &p;
             for s in 0..16u32 {
                 let t = grow(&lib, p, Vec3::ZERO, hash32(s.wrapping_mul(2654435761)), Worn::default());
                 // Not every plant with a conifer's name has a conifer's form:
@@ -4120,6 +4322,66 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A sprite-crowned sapling (`sprite_crown`) at full detail: every tuft
+    /// it asks for is a lone leaf voxel in the chunk, and the sprite pass
+    /// grows each one into its crown, a whorl of sprays for a conifer's (and
+    /// the leader's cards) or a cluster of cards for a broadleaf's, all
+    /// carried as far as stalks (`REACH`). A leaf lying on a log or rock
+    /// beside it grows none.
+    #[test]
+    fn sprite_saplings_grow_a_crown_from_every_tuft() {
+        use crate::mesh::sprites::{scatter, REACH};
+        use crate::world::gen::{pidx, PAD3, M, MY};
+        use crate::world::stamp::{Press, Stamp};
+        let _guard = crate::world::matlib::table_lock();
+        let (lib, errs) = Library::load(&crate::library::data_root());
+        assert!(errs.is_empty(), "{errs:?}");
+        crate::world::matlib::install(&lib);
+        let vsize = crate::world::gen::VOXEL;
+        let o = Vec3::new(-(M as f32), -(MY as f32), -(M as f32)) * vsize;
+        let mut tried = 0;
+        for p in lib.plants.iter().filter(|p| p.sprite_crown) {
+            for s in 0..8u32 {
+                let base = Vec3::new(3.0 + 0.37 * s as f32, 0.6, 4.6 - 0.29 * s as f32);
+                let t = grow(&lib, p, base, hash32(s.wrapping_mul(2654435761) ^ 77), Worn::default());
+                assert!(!t.tufts.is_empty(), "{} seed {s}: no tufts", p.name);
+                let mut buf = vec![crate::world::material::AIR; PAD3];
+                let v: &mut [Mat; PAD3] = buf.as_mut_slice().try_into().unwrap();
+                // A floor of bark up to the sapling's foot, which rounds like
+                // wood (a fallen log, rounded rock), and a leaf lying on it.
+                let foot = ((base.y - o.y) / vsize) as usize;
+                for y in 0..foot {
+                    for z in 0..crate::world::gen::PAD {
+                        for x in 0..crate::world::gen::PAD {
+                            v[pidx(x, y, z)] = crate::world::material::BARK;
+                        }
+                    }
+                }
+                v[pidx(M + 31, foot, M + 2)] = t.leaf;
+                t.press(&mut Press { v, o, vsize, leaf_seed: 1 });
+                for q in &t.tufts {
+                    let c = ((*q - o) / vsize).floor();
+                    assert_eq!(v[pidx(c.x as usize, c.y as usize, c.z as usize)], t.leaf, "{} seed {s}: tuft at {q} not drawn", p.name);
+                }
+                let mut out = Vec::new();
+                scatter(v, false, None, [0, 0, 0], vsize, false, &|_, _| -1.0e6, &|_, _| 0.5, &mut out);
+                // Bit 24 is REACH on a card, billboard or spray (kinds 0 to
+                // 2) and means something else on other kinds (litter's wet).
+                let reach: Vec<_> = out.iter().filter(|q| q[3] & REACH != 0 && (q[1] >> 8 & 255) <= 2).collect();
+                // Sprites are placed in sixteenths of a voxel from the chunk's
+                // corner, x in the low ten bits and z in the next ten.
+                let litter = reach.iter().filter(|q| (q[0] & 1023) as usize / 16 >= 30 && ((q[0] >> 10 & 1023) as usize / 16).abs_diff(2) <= 1).count();
+                assert_eq!(litter, 0, "{} seed {s}: a leaf lying on the ground grew a crown", p.name);
+                let per = reach.len() as f32 / t.tufts.len() as f32;
+                eprintln!("{} seed {s}: {} tufts, {} sprites, {per:.1} each", p.name, t.tufts.len(), reach.len());
+                let least = if t.kind == TreeKind::Pine { 8.0 } else { 5.0 };
+                assert!(per >= least, "{} seed {s}: {} sprites over {} tufts, under {least} each", p.name, reach.len(), t.tufts.len());
+                tried += 1;
+            }
+        }
+        assert!(tried >= 40, "only {tried} saplings");
     }
 }
 

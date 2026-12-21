@@ -1,4 +1,4 @@
-//! Column generation: the surface sample at a point, the cached column heights,
+﻿//! Column generation: the surface sample at a point, the cached column heights,
 //! and `gen_column_with`, which fills a column's chunks with voxels.
 
 use super::*;
@@ -392,6 +392,13 @@ impl Generator {
                 })
                 .unwrap_or_default()
         };
+        // Each tower's moss share where it stands (world/moss.rs): its own
+        // `moss_share` scaled by how much moss the place grows.
+        let tower_moss: Vec<f32> = match &self.world {
+            Some(w) => towers.iter().map(|t| if t.moss != 0 { t.moss_share * crate::world::moss::scale(crate::world::moss::amount(w, t.c.x, t.c.y)) } else { 0.0 }).collect(),
+            None => Vec::new(),
+        };
+        let moss_of = |t: &super::fields::Tower| towers.iter().position(|x| std::ptr::eq(*x, t)).map_or(t.moss_share, |i| tower_moss[i]);
         for pz in 0..PAD {
             for px in 0..PAD {
                 let c = cols[(pz + 1) * G + px + 1];
@@ -464,7 +471,23 @@ impl Generator {
                         Some(w) if tower == 2 && !w.f.inland.is_empty() && w.f.inland.contains_key(&(w.f.idx(xm, zm) as u32)) => c.h,
                         _ => f32::INFINITY,
                     },
+                    bank: 0.0,
+                    bank_level: 0.0,
                 });
+                if !self.banks.is_empty() && tower == 0 {
+                    let last = info.last_mut().unwrap();
+                    if let Some(&(d, level)) = self.banks.get(&last.cell) {
+                        // Up to a few metres from the water every column,
+                        // thinning out by the reach along a ragged line,
+                        // and only on a bank a few metres high: a gorge's
+                        // walls keep their rock.
+                        let near = 1.0 - smoothstep(BANK_REACH * 0.5, BANK_REACH, d);
+                        let low = 1.0 - smoothstep(BANK_TOP * 0.7, BANK_TOP, c.h - level);
+                        let edge = 0.1 + 0.85 * (perlin2(xm * 0.13, zm * 0.13, sd[S_STRATA] + 33) * 0.5 + 0.5);
+                        last.bank = if near * low > edge { self.bank_turf } else { 0.0 };
+                        last.bank_level = level;
+                    }
+                }
             }
         }
 
@@ -578,7 +601,7 @@ impl Generator {
                         // as a quarry.
                         let rocky = c.slope > 1.35 || (c.cliff > 0.35 && c.slope > 0.8) || depth < -0.01 || (c.tower == 2 && (depth > 2.0 || c.h < sea + 6.0 || c.slope > 1.2));
                         if let Some(w) = &self.world {
-                            let mut m = field_material(w, c, ym, depth, vsize, rocky, sd[S_STRATA]);
+                            let mut m = bank_material(w, c, Vec3::new(xm, ym, zm), depth, vsize, sd[S_STRATA]).unwrap_or_else(|| field_material(w, c, ym, depth, vsize, rocky, sd[S_STRATA]));
                             // A tower's own rock and mantle.
                             if c.tower > 0 {
                                 let p = Vec3::new(xm, ym, zm);
@@ -597,13 +620,16 @@ impl Generator {
                                             m = if t.moss != 0 && perlin3(xm * 0.5, ym * 0.5, zm * 0.5, ss + 9) > -0.4 { t.moss } else { t.soil };
                                         } else if t.moss != 0 {
                                             // Streaks: long up and down, narrow across, and
-                                            // more of them just below an overhang.
+                                            // more of them just below an overhang, on the
+                                            // shady side and toward the foot (world/moss.rs).
                                             let under = t.inside(p + Vec3::Y * 2.5) && !t.inside(p + glam::Vec3::new(0.0, 2.5, 0.0) + (p - Vec3::new(t.c.x, p.y, t.c.y)).normalize_or_zero() * 0.6);
-                                            let n = (perlin3(xm * 0.08, ym * 0.05, zm * 0.08, ss + 18) * 0.55 + perlin3(xm * 0.5, ym * 0.09, zm * 0.5, ss + 8) * 0.45) * 0.5
-                                                + 0.5
-                                                + if under { 0.2 } else { 0.0 }
-                                                + crate::world::site::moss_aspect(w, Vec2::new(xm - t.c.x, zm - t.c.y));
-                                            if n > 1.0 - t.moss_share {
+                                            let n = (perlin3(xm * 0.08, ym * 0.05, zm * 0.08, ss + 18) * 0.55 + perlin3(xm * 0.5, ym * 0.09, zm * 0.5, ss + 8) * 0.45) * 0.5 + 0.5;
+                                            let spot = crate::world::moss::Spot {
+                                                open: Vec2::new(xm - t.c.x, zm - t.c.y),
+                                                under,
+                                                low: 1.0 - (ym - t.base) / (t.top - t.base).max(1.0),
+                                            };
+                                            if crate::world::moss::takes(n, moss_of(t), crate::world::moss::lean(w, spot)) {
                                                 m = t.moss;
                                             }
                                         }
@@ -906,6 +932,85 @@ fn laid_surface(f: &super::fields::Fields, x: f32, z: f32) -> Mat {
     } else {
         hi
     })
+}
+
+/// How far (m) from river or lake water a bank is turfed (`bank_map`).
+const BANK_REACH: f32 = 22.0;
+/// How high (m) above the water a turfed bank reaches before the ground
+/// keeps its own rock.
+const BANK_TOP: f32 = 10.0;
+
+/// The cells within `BANK_REACH` of river or lake water, for a world that
+/// turfs its banks (`WorldDef::bank_turf`): each one's distance to the
+/// nearest water's edge and that water's level. Empty for every other
+/// world. Run once when the generator takes the world; returns the amount
+/// of turf too, which `LUR_BANK_TURF` overrides.
+pub(super) fn bank_map(w: &super::fields::World) -> (f32, HashMap<u32, (f32, f32)>) {
+    let f = &w.f;
+    let turf = lur_base::knob::LUR_BANK_TURF.parse().unwrap_or(w.def.bank_turf).clamp(0.0, 1.0);
+    let mut out: HashMap<u32, (f32, f32)> = HashMap::default();
+    if turf <= 0.0 || f.inland.is_empty() {
+        return (turf, out);
+    }
+    let n = f.n as i32;
+    let r = BANK_REACH.ceil() as i32;
+    let wet = |x: i32, z: i32| x < 0 || z < 0 || x >= n || z >= n || f.inland.contains_key(&((z * n + x) as u32));
+    for (&k, water) in &f.inland {
+        // Sea-level patches under a waterfall's splash are not a bank.
+        if water.level <= f.sea + 0.02 {
+            continue;
+        }
+        let (x, z) = ((k as i32) % n, (k as i32) / n);
+        // Only the water's edge stamps its surroundings.
+        if wet(x + 1, z) && wet(x - 1, z) && wet(x, z + 1) && wet(x, z - 1) {
+            continue;
+        }
+        for dz in -r..=r {
+            for dx in -r..=r {
+                let (a, b) = (x + dx, z + dz);
+                let d = ((dx * dx + dz * dz) as f32).sqrt() * super::fields::CELL;
+                if a < 0 || b < 0 || a >= n || b >= n || d > BANK_REACH {
+                    continue;
+                }
+                let e = out.entry((b * n + a) as u32).or_insert((f32::MAX, water.level));
+                if d < e.0 {
+                    *e = (d, water.level);
+                }
+            }
+        }
+    }
+    (turf, out)
+}
+
+/// A voxel of a turfed bank (`ColInfo::bank`), or None to leave it to the
+/// usual rules: below the water, deep in the bank, or under a street or a
+/// laid surface. The face of the cut takes the biome's ground in patches,
+/// earth between them and under the turf, so the steps read as a grassed
+/// slope and slumped earth rather than bands of rock.
+fn bank_material(w: &super::fields::World, c: &ColInfo, p: Vec3, depth: f32, vsize: f32, seed: u32) -> Option<Mat> {
+    if c.bank <= 0.0 || p.y < c.bank_level - 0.3 {
+        return None;
+    }
+    let top = depth < vsize + 0.01;
+    // The top of gentle ground, a street, a laid surface or lying snow keeps
+    // the usual rules; only a steep top (bare earth or rock otherwise) is
+    // turfed, as the lip of the bank.
+    if top && (c.street != 0 || c.laid != 0 || c.lying || c.slope <= 1.1) {
+        return None;
+    }
+    let bm = w.biome_mats[w.f.biome[c.fringe as usize] as usize];
+    let earth = bm.subsurface;
+    let turf = 1.2;
+    if depth >= turf + 2.0 {
+        return None;
+    }
+    if depth >= turf || c.laid != 0 {
+        return Some(earth);
+    }
+    // Patchy: a slow drift broken by a finer one, so bare earth shows in
+    // scars where `bank_turf` is under 1.
+    let n = (perlin3(p.x * 0.09, p.y * 0.12, p.z * 0.09, seed + 31) * 0.6 + perlin3(p.x * 0.45, p.y * 0.3, p.z * 0.45, seed + 32) * 0.4) * 0.5 + 0.5;
+    Some(if n < c.bank * 1.05 { w.realm_ground(c.cell as usize, bm.surface) } else { earth })
 }
 
 /// The voxel material at depth `depth` below the surface of a field column.

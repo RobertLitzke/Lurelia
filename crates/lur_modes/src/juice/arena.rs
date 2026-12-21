@@ -139,6 +139,32 @@ impl Director for Arena {
                     }
                 }
             }
+            // The gun ladder: the player's step up names the new gun, the
+            // last rung louder still, and anybody else reaching it is a
+            // warning to everybody.
+            ArenaMoment::Ladder { name, gun, rung, of, mine, down, ink } => {
+                let last = rung >= of;
+                match (*mine, *down, last) {
+                    (true, true, _) => Play {
+                        say: extra(gun.clone(), format!("DOWN TO RUNG {rung} OF {of}"), "ladder"),
+                        ..Play::of("arena_ladder_down")
+                    },
+                    (true, false, true) => Play {
+                        say: needed(gun.clone(), "LAST RUNG   ONE KILL WINS", "ladder"),
+                        ..Play::of("arena_ladder_last")
+                    },
+                    (true, false, false) => Play {
+                        pitch: (1.0 + STEP_UP * rung.saturating_sub(2) as f32).min(TOP),
+                        say: extra(gun.clone(), format!("RUNG {rung} OF {of}"), "ladder"),
+                        ..Play::of("arena_ladder_up")
+                    },
+                    (false, _, _) => Play {
+                        ink: Some(*ink),
+                        say: needed(format!("{name} HAS THE {gun}"), "ONE KILL FROM THE WIN", "ladder"),
+                        ..Play::of("arena_ladder_warn")
+                    },
+                }
+            }
             ArenaMoment::SecondsLeft(n) => Play {
                 say: extra(format!("{n} SECONDS LEFT"), "", "time"),
                 ..Play::of("arena_minute")

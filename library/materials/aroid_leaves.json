@@ -1,0 +1,12 @@
+{
+  "name": "aroid_leaves",
+  "version": 1,
+  "introduced_by": "jadewater",
+  "notes": "Glossy aroid leaves (elephant ear): big faceted paddles, no leaf cards. From Forest Lab (2026-12-18).",
+  "like": "glossy_leaves",
+  "passable": true,
+  "foliage": false,
+  "sprites": "none",
+  "texture": {"base": [44, 98, 46], "alt": [64, 122, 54], "calm": {"base": [44, 98, 46], "alt": [64, 122, 54]}},
+  "facet": true
+}

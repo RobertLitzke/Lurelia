@@ -27,6 +27,7 @@ use std::time::Duration;
 pub use crate::rig::FOV_Y;
 pub use crate::world::clock::STEP;
 
+mod cave_light;
 pub mod eco;
 mod live;
 pub mod map;
@@ -76,6 +77,9 @@ pub const NEAR: f32 = 0.05;
 /// How far past a lamp's own reach it is still gathered for a frame, metres:
 /// the camera may be outside the sphere while what it is looking at is in it.
 const LAMP_SLACK: f32 = 50.0;
+/// Cave lights further than this past their reach from the camera are left
+/// out: rock stands between, and the cave share is kept for the near ones.
+const CAVE_LIGHT_M: f32 = 60.0;
 /// The half-angle of the cone lamps are kept in, as a tangent: wide enough
 /// to hold the view frustum at any field of view this game uses, since a
 /// lamp dropped while it is lighting something on screen is a room that
@@ -140,6 +144,9 @@ pub struct Settings {
     /// Creatures drawn as smooth decimated meshes (true) or as voxels
     /// (docs/CREATURES.md "Model resolution and decimation").
     pub smooth_creatures: bool,
+    /// Feather cards on faceted animals (anim/facets.rs `feathers`), drawn
+    /// up close.
+    pub feathers: bool,
     pub show_stats: bool,
     /// The debug minimap (F6): a north-up map of the ground round the player.
     pub minimap: bool,
@@ -163,6 +170,7 @@ impl Default for Settings {
             style: Style::default(),
             slopes: true,
             smooth_creatures: true,
+            feathers: true,
             show_stats: false,
             minimap: false,
             drive_chase: true,
@@ -261,6 +269,11 @@ pub struct Game {
     /// in the hollows (world/damp.rs). Stepped with the weather; not saved,
     /// so a world opens on ground that suits the sky it opens under.
     pub damp: crate::world::damp::Damp,
+    /// The light of the cave the camera is in, eased in and out (game/cave_light.rs).
+    cave_light: cave_light::CaveLight,
+    /// Whether the player's lantern is lit (the ' key). It shows only where
+    /// it is dark: in a cave, or at night (`cave_light::lantern`).
+    pub lantern_on: bool,
     /// Lightning out of a dry storm (world/lightning.rs): stepped on the
     /// wall clock, since a strike is over in half a second.
     pub lightning: crate::world::lightning::Lightning,
@@ -313,6 +326,9 @@ pub struct Game {
     pub settings: Settings,
     /// The key table is up (headless `--show-help`).
     pub show_help: bool,
+    /// A dot for the crosshair and no outline on the aimed-at voxel: the
+    /// look for `--stream`, where the game is played on a TV with a pad.
+    pub dot_aim: bool,
     pub time: f32,
     acc: f32,
     pub alpha: f32,
@@ -380,6 +396,12 @@ pub struct Game {
     /// A race's polished racing line, every mark so far, for the renderer.
     pub polish: crate::render::polish::Marks,
     pub frame_ms: VecDeque<f32>,
+    /// Each frame's work in ms, the waits for the display (vsync, mailbox,
+    /// the frame cap) left out: what the stats line's uncapped figure is.
+    work_ms: VecDeque<f32>,
+    /// The GPU's average ms a frame while the stats are up (the renderer's
+    /// frame timer); None when it hasn't any yet or the adapter can't time.
+    pub gpu_ms: Option<f32>,
     dig_cd: f32,
     place_cd: f32,
     message: Option<(String, f32)>,
@@ -457,7 +479,7 @@ impl Game {
             Err(e) => return Err(e),
         };
         let save_dir = match &loaded {
-            // An atlas keeps one save of its own (notes/UBERWORLD_PLAN.md "Saves").
+            // An atlas keeps one save of its own.
             Some(l) if l.atlas.is_some() => save_dir.join(&name),
             Some(l) => save_dir.join(&l.world.def.name),
             None => save_dir.join("random"),
@@ -713,6 +735,8 @@ impl Game {
             hour: start_hour,
             clock_running: launch.day_night && !space,
             damp: crate::world::damp::Damp::settled(&weather.sky()).with_override(lur_base::knob::VG_DAMP.get()),
+            cave_light: Default::default(),
+            lantern_on: true,
             lightning: crate::world::lightning::Lightning::new(spec.seed as u32),
             marks: crate::creatures::sign::Marks::default(),
             boot: (0.0, false),
@@ -747,6 +771,7 @@ impl Game {
             palette_dirty: false,
             settings,
             show_help: false,
+            dot_aim: false,
             time: 0.0,
             acc: 0.0,
             alpha: 1.0,
@@ -777,6 +802,8 @@ impl Game {
             overlay: Default::default(),
             polish: Default::default(),
             frame_ms: VecDeque::new(),
+            work_ms: VecDeque::new(),
+            gpu_ms: None,
             dig_cd: 0.0,
             place_cd: 0.0,
             message: None,
@@ -1336,8 +1363,7 @@ impl Game {
         self.rings.contains(&Ring::Reading)
     }
 
-    /// An atlas's tiles hold their whole trees only near the player
-    /// (notes/UBERWORLD_PLAN.md, "Tiles in memory"): every level from
+    /// An atlas's tiles hold their whole trees only near the player: every level from
     /// `far::far_lod` up draws the far copies anyway, so a tile out of reach
     /// of the finer levels lets its whole trees go, and one coming within
     /// it, along where the player is heading, has them read back from its
@@ -1532,6 +1558,10 @@ impl Game {
         } else {
             input
         };
+        // The cave's light follows the camera in and out (game/cave_light.rs).
+        let eye = self.camera().eye;
+        let here = self.generator().world_at(eye.x, eye.z).map(|(w, c)| (w.clone(), c));
+        self.cave_light.step(here.as_ref().map(|(w, c)| (&**w, *c)), eye, dt);
         // A race holding the sky and the hour (a cup's sky by the lap)
         // moves them itself, and the clock and the weather's drift wait.
         let held = self.activity.as_ref().and_then(|a| a.sky_hold());
@@ -2536,22 +2566,39 @@ impl Game {
             snow,
         };
         crate::fx::hooks::step(&mut self.fx, &body, &self.store, STEP);
+        // Running into a tree: a thunk, and the crown shakes down snow or
+        // leaves. Free roam only: a race has its own knocks.
+        if self.activity.is_none() {
+            let dress = crate::fx::thunk::Dress { season, snow: snow || sky.snow > 0.3 };
+            if let Some(car) = self.ride.car() {
+                crate::fx::thunk::car(&mut self.fx, &self.store, car, self.ride.drive_events.crash, dress);
+            } else if !self.player.fly && !self.player.swimming {
+                let b = &self.player.body;
+                crate::fx::thunk::body(&mut self.fx, &self.store, self.player.pos, b.half_w, b.height, before.1, b.vel, dress);
+            }
+        }
         if let Some(car) = self.ride.car() {
             crate::fx::hooks::vehicle(&mut self.fx, car, &self.ride.drive_events, STEP);
+            crate::fx::hooks::landing(&mut self.fx, car, self.ride.drive_events.landed);
             crate::fx::hooks::drift(&mut self.fx, car, 0, STEP);
+            crate::fx::hooks::exhaust(&mut self.fx, car, 0, STEP);
         }
         // The guests' and the rivals' drifts smoke and spark as the player's do.
         for (i, g) in self.guests.iter().enumerate() {
             if let Some(car) = g.ride.car() {
                 crate::fx::hooks::vehicle(&mut self.fx, car, &g.ride.drive_events, STEP);
+                crate::fx::hooks::landing(&mut self.fx, car, g.ride.drive_events.landed);
                 crate::fx::hooks::drift(&mut self.fx, car, i + 1, STEP);
+                crate::fx::hooks::exhaust(&mut self.fx, car, i + 1, STEP);
             }
         }
         if let Some(a) = &self.activity {
             let fx = &mut self.fx;
             a.vehicles(&mut |colour, car| {
                 if (car.pos() - eye).length() < 120.0 {
+                    crate::fx::hooks::landing(fx, car, car.events.landed);
                     crate::fx::hooks::drift(fx, car, colour, STEP);
+                    crate::fx::hooks::exhaust(fx, car, colour, STEP);
                 }
             });
         }
@@ -2559,7 +2606,12 @@ impl Game {
             let e = crate::world::clock::sun_elevation(self.hour);
             ((2.0 - e) / 8.0).clamp(0.0, 1.0)
         };
-        crate::fx::ambient::step(&mut self.fx, &self.store, eye, season, sky.wind, dark, sky.heat, sky.rain, STEP);
+        let (streamer, store, sea) = (&self.streamer, &self.store, self.sea);
+        let water = |p: Vec3| {
+            let land = streamer.generator().world_at(p.x, p.z).map(|(w, at)| (&**w, at));
+            crate::physics::water_at_tile(land, sea, store, p).0
+        };
+        crate::fx::ambient::step(&mut self.fx, store, &water, eye, season, sky.wind, dark, sky.heat, sky.rain, STEP);
         // Falling snow near the camera, as flakes in the world: they drift
         // past as you move, which the screen-space fall (post.wgsl) cannot.
         // Spawned over a box round the eye, a little above it, so they come
@@ -2606,6 +2658,10 @@ impl Game {
             }
         }
         self.fx.step(STEP, &self.store);
+        // Casings ringing on the floor: quiet, from where each struck.
+        for (at, v) in self.fx.take_clinks() {
+            crate::noises::emit(crate::noises::Noise::at(crate::noises::Kind::Clink(v), at, (0.12 + 0.05 * v).min(0.35)));
+        }
     }
 
     /// A fight's cues as sounds (src/sound): what a round struck, by what
@@ -2639,6 +2695,8 @@ impl Game {
                 } => emit(Noise::at(Kind::Splat(radius), at, 1.2)),
                 Cue::Burst { at, radius, .. } => emit(Noise::at(Kind::Burst(radius), at, 2.0 * (radius / 3.0).clamp(0.4, 2.0).sqrt())),
                 Cue::Sparks { at } => emit(Noise::at(Kind::Sparks, at, 0.6)),
+                // Its ring is the floor's, when it lands (`Fx::clinks`).
+                Cue::Casing { .. } => {}
                 Cue::Flesh { .. } => {}
                 Cue::Muzzle { .. } => {}
                 Cue::Flame { .. } => {}
@@ -2700,6 +2758,7 @@ impl Game {
                         self.fx.burst("flame_core", at + dir * reach * 0.8, -dir + Vec3::Y, 0, amount * 2.0);
                     }
                 }
+                Cue::Casing { at, dir, look } => self.fx.burst(look, at, dir, 0, 1.0),
                 Cue::Sparks { at } => {
                     self.fx.burst("impact_sparks", at, Vec3::Y, 0, 2.0);
                     self.fx.burst("bore_sparks", at, Vec3::Y, 0, 1.5);
@@ -3166,6 +3225,15 @@ impl Game {
                     self.overlay.halo(at, eye, g.halo * (1.0 + mist), [r, gr, b, a.min(0.5)]);
                 }
             }
+            // The glow of cave linings, at every hour, from the cave share:
+            // only what is near enough to reach the camera's neighbourhood.
+            for g in &w.cave_lights {
+                let l = &g.lamp;
+                let lp = l.pos + corner;
+                if lp.distance(eye) < l.reach + CAVE_LIGHT_M {
+                    self.lamps.push_cave(lp, l.reach, l.colour, l.strength * g.waver(self.time));
+                }
+            }
             // Lighthouses: each beam is a long spot on the land and water and a
             // shaft of light in the air, brighter in mist.
             for b in w.beacons.iter().filter(|_| dark > 0.0) {
@@ -3428,7 +3496,7 @@ impl Game {
         // No dig outline on the EDIT page: the camera there is the studio's,
         // and the box would sit on the floor beside the subject in every shot.
         // Nor at the wheel, where it floats on the road ahead.
-        let highlight = self.target.filter(|_| !self.editing && self.ride.car().is_none()).map(|(h, _)| {
+        let highlight = self.target.filter(|_| !self.editing && !self.dot_aim && self.ride.car().is_none()).map(|(h, _)| {
             let a = Vec3::new(h[0] as f32, h[1] as f32, h[2] as f32) / 4.0;
             (a, a + Vec3::splat(0.25))
         });
@@ -3460,6 +3528,7 @@ impl Game {
             lamps: &self.lamps,
             shadows: self.settings.shadows,
             decimated: self.settings.smooth_creatures,
+            feathers: self.settings.feathers,
             style: self.settings.style,
             slopes: self.streamer.smooth(),
             screen: if self.juiced() {
@@ -3506,6 +3575,28 @@ impl Game {
                 .map(|f| (f.x, f.z, f.half_m + crate::world::gen::STUDIO_BANK_M)),
             lens: (self.camera.active && self.camera.raised && self.camera.book.is_none() && self.activity.is_none()).then(|| self.camera.lens.fx(self.camera.orient, aspect, true)),
             mirror: self.mirrored(),
+            cave: if self.studio_lit() {
+                [[0.0; 4]; 3]
+            } else if self.cave_light.stepped() {
+                self.cave_light.uniform()
+            } else {
+                cave_light::CaveLight::at(self.generator().world_at(eye.x, eye.z).map(|(w, c)| (&**w, c)), eye).unwrap_or_default()
+            },
+            lantern: if self.studio_lit() || !self.lantern_on {
+                [[0.0; 4]; 2]
+            } else {
+                let cave = if self.cave_light.stepped() {
+                    self.cave_light.uniform()[0][3]
+                } else {
+                    cave_light::CaveLight::at(self.generator().world_at(eye.x, eye.z).map(|(w, c)| (&**w, c)), eye).map_or(0.0, |u| u[0][3])
+                };
+                cave_light::lantern(self.player.pos, cave, crate::world::clock::sun_dir(self.hour).y)
+            },
+            openings: if self.studio_lit() {
+                [[0.0; 4]; 2 * crate::render::OPENINGS]
+            } else {
+                cave_light::openings(self.generator().world_at(eye.x, eye.z).map(|(w, c)| (&**w, c)), eye)
+            },
         }
     }
 
@@ -3706,6 +3797,21 @@ impl Game {
         hud.label(x, y + px + 4.0, s * 0.8, dim, &format!("{:.0}M ACROSS", SPAN));
     }
 
+    /// Record a frame's work (`work_ms`), kept over the same 240 frames as
+    /// `frame_ms`.
+    pub fn note_work(&mut self, ms: f32) {
+        self.work_ms.push_back(ms);
+        while self.work_ms.len() > 240 {
+            self.work_ms.pop_front();
+        }
+    }
+
+    /// The CPU's average work a frame in ms (`work_ms`).
+    fn cpu_ms(&self) -> Option<f32> {
+        let n = self.work_ms.len();
+        (n > 0).then(|| self.work_ms.iter().sum::<f32>() / n as f32)
+    }
+
     pub fn frame_summary(&self) -> (f32, f32, f32) {
         if self.frame_ms.is_empty() {
             return (0.0, 0.0, 0.0);
@@ -3730,10 +3836,18 @@ impl Game {
         let p = self.player.pos;
         let _ = max;
         let mut lines = vec![
-            format!("{:.0} FPS  {:.1} MS  P99 {:.1}", 1000.0 / avg.max(0.001), avg, p99),
+            match self.cpu_ms() {
+                Some(cpu) => format!("{:.0} FPS ({:.0})  {:.1} MS  P99 {:.1}", 1000.0 / avg.max(0.001), 1000.0 / cpu.max(self.gpu_ms.unwrap_or(0.0)).max(0.001), avg, p99),
+                None => format!("{:.0} FPS  {:.1} MS  P99 {:.1}", 1000.0 / avg.max(0.001), avg, p99),
+            },
             format!("QUADS {:.1}M  SHADOW {:.1}M  QUEUE {}", r.quads as f64 / 1e6, r.shadow_quads as f64 / 1e6, st.queued),
             format!("{:.0} {:.0} {:.0}  {}", p.x, p.y, p.z, if self.player.fly { "FLY" } else { self.ride.mode.name() }),
         ];
+        if let Some(cpu) = self.cpu_ms() {
+            let gpu = self.gpu_ms.map_or("--".to_string(), |g| format!("{g:.1}"));
+            let limit = frame_limit(avg, cpu, self.gpu_ms).map_or(String::new(), |l| format!("  LIMIT {l}"));
+            lines.insert(1, format!("CPU {cpu:.1} MS  GPU {gpu} MS{limit}"));
+        }
         // The worst hitch of the last few seconds and what took the time.
         if let Some((ms, part)) = crate::trace::worst() {
             lines.push(format!("HITCH {:.0} MS  {}", ms, part.to_uppercase()));
@@ -3756,10 +3870,10 @@ impl Game {
             lines.push(self.aim_debug());
         }
         lines.extend(self.heard_debug());
-        let wmax = lines.iter().map(|l| Hud::text_width(l, s)).fold(0.0, f32::max);
+        let wmax = lines.iter().map(|l| Hud::mono_width(l, s)).fold(0.0, f32::max);
         hud.rect(8.0, 8.0, wmax + 16.0, line * lines.len() as f32 + 12.0, [0.0, 0.0, 0.0, 0.35]);
         for (i, l) in lines.iter().enumerate() {
-            hud.label(16.0, 14.0 + i as f32 * line, s, dim, l);
+            hud.mono_label(16.0, 14.0 + i as f32 * line, s, dim, l);
         }
         // Driving: each wheel's load, slip and compression, low on the left
         // where nothing else is, for tuning the car (library/vehicles). Not
@@ -3769,12 +3883,12 @@ impl Game {
         }
         let wheels = self.ride.drive_debug();
         if !wheels.is_empty() {
-            let wmax = wheels.iter().map(|l| Hud::text_width(l, s)).fold(0.0, f32::max);
+            let wmax = wheels.iter().map(|l| Hud::mono_width(l, s)).fold(0.0, f32::max);
             let top = line * wheels.len() as f32 + 12.0;
             let y0 = h - top - 60.0 * s;
             hud.rect(8.0, y0 - 6.0, wmax + 16.0, top, [0.0, 0.0, 0.0, 0.35]);
             for (i, l) in wheels.iter().enumerate() {
-                hud.label(16.0, y0 + i as f32 * line, s, dim, l);
+                hud.mono_label(16.0, y0 + i as f32 * line, s, dim, l);
             }
         }
         self.build_tune(hud, w, h, false);
@@ -3953,9 +4067,14 @@ impl Game {
             // With the camera out, the focus box the viewfinder uses.
             crate::camera::focus_box(hud, cx, cy, s, [1.0, 1.0, 1.0, 0.8]);
         } else {
-            // Crosshair.
-            hud.rect(cx - 9.0, cy - 1.0, 18.0, 2.0, [1.0, 1.0, 1.0, 0.8]);
-            hud.rect(cx - 1.0, cy - 9.0, 2.0, 18.0, [1.0, 1.0, 1.0, 0.8]);
+            // Crosshair, or a dot.
+            if self.dot_aim {
+                let d = (3.0 * s).round().max(4.0);
+                hud.rect((cx - d * 0.5).round(), (cy - d * 0.5).round(), d, d, [1.0, 1.0, 1.0, 0.8]);
+            } else {
+                hud.rect(cx - 9.0, cy - 1.0, 18.0, 2.0, [1.0, 1.0, 1.0, 0.8]);
+                hud.rect(cx - 1.0, cy - 9.0, 2.0, 18.0, [1.0, 1.0, 1.0, 0.8]);
+            }
             // Where the rope would catch: four corners round the crosshair,
             // or round the spot the aim assist found when it isn't there.
             if let (Some(a), false) = (self.ride.hook_target, self.player.fly) {
@@ -3988,7 +4107,7 @@ impl Game {
         self.build_inspector(hud, w, h, s, None);
         self.build_eco_keys(hud, w, s);
         if self.settings.minimap {
-            let panel = if self.settings.show_stats { line * 5.0 + 20.0 } else { 0.0 };
+            let panel = if self.settings.show_stats { line * 6.0 + 20.0 } else { 0.0 };
             self.build_minimap(hud, 16.0, 16.0 + panel, 60.0 * s, s);
         }
 
@@ -4126,7 +4245,7 @@ impl Game {
 
     /// The controls, over a dimmed and paused game.
     fn build_help(&self, hud: &mut Hud, w: f32, h: f32, s: f32) {
-        draw_help(hud, self.ride.allowed, self.activity.as_ref().and_then(|a| a.controls()), w, h, s, "Esc or a click to go back");
+        draw_help(hud, self.ride.allowed, self.activity.as_ref().and_then(|a| a.controls()), w, h, s, "Esc or a click to go back", false);
     }
 
     /// A pocket compass seen face on. The mark at the top is where you face; the
@@ -4271,6 +4390,22 @@ pub struct ShotPlan {
     /// x, y, w, h in screen pixels.
     pub crop: [u32; 4],
     pub lens: crate::render::LensFx,
+}
+
+/// What holds the frame rate down, for the stats panel, from the average
+/// frame, the CPU's work and the GPU's time, all in ms. The CPU and GPU
+/// work on different frames at once, so the frame takes about the longer of
+/// the two; a frame well past both is waiting on vsync, mailbox or the
+/// frame cap. None when the GPU can't be timed and the CPU doesn't explain it.
+fn frame_limit(frame: f32, cpu: f32, gpu: Option<f32>) -> Option<&'static str> {
+    let top = cpu.max(gpu.unwrap_or(0.0));
+    if frame > top * 1.2 + 0.5 {
+        Some("SYNC/CAP")
+    } else if gpu.is_some_and(|g| g > cpu) {
+        Some("GPU")
+    } else {
+        gpu.map(|_| "CPU")
+    }
 }
 
 /// What the camera's tasks may ask for in this world: its creatures (not
@@ -4591,6 +4726,18 @@ pub fn screen_flip(mirrored: bool) -> Mat4 {
 
 #[cfg(test)]
 mod tests {
+    /// The stats panel's LIMIT: the longer of CPU and GPU, or the display
+    /// when the frame is well past both.
+    #[test]
+    fn frame_limit_names_the_slow_side() {
+        use super::frame_limit;
+        assert_eq!(frame_limit(8.0, 3.0, Some(7.8)), Some("GPU"));
+        assert_eq!(frame_limit(6.7, 6.5, Some(4.0)), Some("CPU"));
+        assert_eq!(frame_limit(8.33, 3.0, Some(3.2)), Some("SYNC/CAP"));
+        assert_eq!(frame_limit(8.33, 3.0, None), Some("SYNC/CAP"));
+        assert_eq!(frame_limit(3.1, 3.0, None), None);
+    }
+
     /// Mirrored, left steers right in the world and the stick turns over;
     /// twice over is where it started.
     #[test]
@@ -4815,9 +4962,14 @@ mod tests {
 }
 
 /// The controls screen: the key table (input.rs), without the modes a world
-/// leaves out (`allowed`), over a dimmed background.
-pub fn draw_help(hud: &mut Hud, allowed: crate::modes::Allowed, game: Option<crate::modes::Controls>, w: f32, h: f32, _s: f32, foot: &str) {
-    let boxes = crate::input::help_boxes_for(allowed, game);
+/// leaves out (`allowed`), over a dimmed background. With `pad_only`, the
+/// controller's box alone.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_help(hud: &mut Hud, allowed: crate::modes::Allowed, game: Option<crate::modes::Controls>, w: f32, h: f32, _s: f32, foot: &str, pad_only: bool) {
+    let mut boxes = crate::input::help_boxes_for(allowed, game);
+    if pad_only {
+        boxes.retain(|(title, _)| *title == crate::input::PAD_BOX);
+    }
     crate::menu::draw_controls(hud, &boxes, w, h, foot);
 }
 

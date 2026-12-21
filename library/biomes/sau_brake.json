@@ -31,7 +31,8 @@
       "placement": {"verb": "clustered", "params": {"size": 14, "min": 0.2, "max": 1.0}}
     },
     {"plant": "shelf_fungus", "density": 0.25},
-    {"plant": "tree_moss", "density": 0.6}
+    {"plant": "tree_moss", "density": 0.6},
+    {"plant": "rock_moss", "density": 0.3}
   ],
   "features": [{"structure": "mossy_log", "density": 0.0006, "placement": {"verb": "scatter", "params": {}}}],
   "creatures": [

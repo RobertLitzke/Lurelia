@@ -1,4 +1,4 @@
-//! The overhead map (notes/UBERWORLD_PLAN.md, "The overhead map"): the whole
+//! The overhead map: the whole
 //! world, or every tile of an atlas side by side, north up, for looking at.
 //! Each tile's picture is its authors' map (world/atlas.rs: biomes, hill
 //! shading, rivers, streets, roofs), drawn once at load and kept beside its

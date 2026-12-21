@@ -1,0 +1,9 @@
+{
+  "name": "mossy_log_wood",
+  "version": 1,
+  "introduced_by": "glassfall",
+  "notes": "The rotted wood of a fallen log with moss painted over it (`moss`), mostly on its top: the mossy log's moss as a surface, not a layer of moss voxels (2026-12-19).",
+  "like": "temple_wood",
+  "moss": {"share": 0.6, "color": [62, 88, 34]},
+  "holds": 1.5
+}

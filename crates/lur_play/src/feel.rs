@@ -21,6 +21,11 @@ pub struct Feel {
     pub shake: f32,
     /// How far a slipstream has charged, 0 to 1.
     pub draft: f32,
+    /// A kart's drift: 0 not drifting, a quarter on starting one and a
+    /// quarter more each tier, 1 at the third; and which way it turns, 1
+    /// right and -1 left.
+    pub drift: f32,
+    pub drift_dir: f32,
     /// What is coming for the player: where it is, and how near, 0 to 1.
     pub threat: Option<(Vec3, f32)>,
     /// How near death the player is: 0 until they are badly hurt, then up

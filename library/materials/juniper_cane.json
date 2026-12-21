@@ -1,0 +1,7 @@
+{
+  "name": "juniper_cane",
+  "version": 1,
+  "introduced_by": "saltmirror",
+  "notes": "The stems of protea and pincushion: juniper_bark as a cane material of its own. A cane's bark is meshed as a thin tube for every plant that wears it, so sharing juniper_bark drew the trees' trunks as tubes (2026-12-19).",
+  "like": "juniper_bark"
+}

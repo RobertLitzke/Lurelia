@@ -38,7 +38,7 @@
     "backwater_flats",
     "lowmouth_village",
     "sawgrass",
-    "hammock"
+    "lm_hammock"
   ],
   "default_biome": "bottomland",
   "seabed_biome": "backwater_flats",

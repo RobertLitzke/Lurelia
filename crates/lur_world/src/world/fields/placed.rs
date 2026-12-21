@@ -122,6 +122,10 @@ pub struct Tube {
     /// Material of the rock all round the tunnel, floor included, under the
     /// lining (0: the ground's own rock).
     pub wall: Mat,
+    /// Its cave kind, one more than its place in `World::caves` (0: none,
+    /// carved the old way: a round tube with a flat floor).
+    #[serde(default)]
+    pub cave: u16,
 }
 
 /// Something the chronicle asks to grow at an exact spot (a banyan on a

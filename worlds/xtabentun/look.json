@@ -1,0 +1,17 @@
+{
+  "notes": "Hot wet afternoon over the floodplain. Greens held back toward olive so the trees sit in the land instead of glowing on it; shadows darker and cool, blue-green under the canopies, highlights warm.",
+  "ambient": [0.36, 0.47, 0.7],
+  "tint": [
+    {"at": 0.0, "color": [0.82, 0.9, 1.0]},
+    {"at": 0.25, "color": [0.9, 0.96, 1.0]},
+    {"at": 0.55, "color": [1.0, 1.0, 0.94]},
+    {"at": 0.8, "color": [1.06, 1.0, 0.88]},
+    {"at": 1.0, "color": [1.07, 1.0, 0.86]}
+  ],
+  "knobs": {
+    "saturation": 0.86,
+    "contrast": 0.36,
+    "crown_shade": 0.8,
+    "site_lush": 0.6
+  }
+}

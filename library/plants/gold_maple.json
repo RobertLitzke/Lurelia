@@ -1,12 +1,12 @@
 {
   "name": "gold_maple",
-  "version": 1,
+  "version": 2,
   "introduced_by": "faerie",
-  "notes": "A maple whose leaves stay gold all year: the first sign of the change.",
-  "height": [10, 15],
-  "trunk_radius": [0.45, 0.65],
+  "notes": "A maple whose leaves stay gold all year: the first sign of the change. Forests taller (2026-12-18): 14-20 m, not 10-15, its crown in tiers.",
+  "height": [14, 20],
+  "trunk_radius": [0.55, 0.75],
   "buttress": 0.5,
-  "crown_radius": [3.4, 4.6],
+  "crown_radius": [4.4, 5.8],
   "leaf": "gold_leaves",
   "morphs": [
     {"name": "leaf", "weight": 0.7, "notes": "Gone gold."},
@@ -18,5 +18,6 @@
   "like": "maple",
   "autumn": null,
   "site": {"wet": [0.3, 0.8], "soil": [0.4, 1.0]},
-  "realms": ["fae"]
+  "realms": ["fae"],
+  "tier": 0.4
 }

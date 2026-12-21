@@ -1,8 +1,8 @@
 {
   "name": "rib_oldgrowth",
-  "version": 1,
+  "version": 2,
   "introduced_by": "ribshore",
-  "notes": "The old stand inland: Douglas fir and redwood over sword fern and salal, the trunks too wide to reach round, a few fallen giants.",
+  "notes": "The old stand inland: Douglas fir and redwood over sword fern and salal, the trunks too wide to reach round, a few fallen giants. Forests taller (2026-12-18): canopy trees x1.07, to a closed crown cover like Kitehold's maple wood.",
   "habitat": "conifer_forest",
   "priority": 4,
   "rules": {"region": "firstand", "elev": [3, 200]},
@@ -11,18 +11,18 @@
   "soil": 0.35,
   "map_color": [30, 52, 40],
   "plants": [
-    {"plant": "redwood", "density": 0.006, "placement": {"verb": "clustered", "params": {"size": 36}}},
+    {"plant": "redwood", "density": 0.00642, "placement": {"verb": "clustered", "params": {"size": 36}}},
     {
       "plant": "giant_fir",
-      "density": 0.008,
+      "density": 0.00857,
       "placement": {"verb": "clustered", "params": {"size": 30, "min": 0.4, "max": 0.6}}
     },
-    {"plant": "sitka_spruce", "density": 0.004, "placement": {"verb": "clustered", "params": {"size": 40}}},
+    {"plant": "sitka_spruce", "density": 0.00428, "placement": {"verb": "clustered", "params": {"size": 40}}},
     {"plant": "fern", "density": 0.07, "placement": {"verb": "clustered", "params": {"size": 12}}},
     {"plant": "salal", "density": 0.04, "placement": {"verb": "clustered", "params": {"size": 16}}},
     {"plant": "huckleberry", "density": 0.02, "placement": {"verb": "clustered", "params": {"size": 14}}},
     {"plant": "tree_moss", "density": 0.5, "placement": {"verb": "scatter", "params": {}}},
-    {"plant": "giant_douglas", "density": 0.0003, "placement": {"verb": "lone", "params": {"spacing": 30}}}
+    {"plant": "giant_douglas", "density": 0.00032, "placement": {"verb": "lone", "params": {"spacing": 30}}}
   ],
   "features": [
     {"structure": "mossy_log", "density": 0.0008, "placement": {"verb": "scatter", "params": {}}},

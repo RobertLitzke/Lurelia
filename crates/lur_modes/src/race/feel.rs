@@ -24,6 +24,20 @@ const DRAFT_AFTER: f32 = 1.0;
 // 1.06 for most drivers.
 const DRAFT_PUSH: f32 = 3.0;
 
+/// The slipstream's air ribbons (`Race::draw_draft`): where each runs across
+/// the zone (a share of its half-width) and how high, metres; from how far
+/// behind the kart ahead they start, the length of each straight piece,
+/// how far they wave, how wide they are (metres), their colour (linear) and
+/// how strong they are uncharged and fully charged.
+const RIBBONS: [(f32, f32); 4] = [(-0.75, 0.35), (-0.3, 0.75), (0.3, 0.75), (0.75, 0.35)];
+const RIBBON_FROM: f32 = 1.6;
+const RIBBON_SEG: f32 = 1.0;
+const RIBBON_WAVE: f32 = 0.2;
+const RIBBON_GUST: f32 = 0.7;
+const RIBBON_W: f32 = 0.09;
+const RIBBON_INK: [f32; 3] = [0.55, 0.82, 1.0];
+const RIBBON_ALPHA: (f32, f32) = (0.15, 0.55);
+
 /// The share of the slipstream's push `gap` metres behind a kart: 1 up to
 /// `draft_full`, easing smoothly to `draft_edge` at `draft_back`, both
 /// stretched by `reach` (`Perk::tow_reach`).
@@ -46,6 +60,7 @@ impl Race {
         let n = self.karts();
         self.draft.resize(n, 0.0);
         self.sling.resize(n, (0.0, 0.0));
+        self.towing.resize(n, None);
         let at = |r: &Race, k: usize| {
             let l = r.laps_of(k);
             (l.progress, l.place.map_or(0.0, |p| p.off), l.finish.is_some())
@@ -68,10 +83,11 @@ impl Race {
                 .filter_map(|j| {
                     let (q, o, _) = at(self, j);
                     let side = if links[j] { r.chain_side } else { DRAFT_SIDE } * reach.sqrt();
-                    ((1.5..r.draft_back * reach).contains(&(q - p)) && (o - off).abs() < side).then_some((q - p, links[j]))
+                    ((1.5..r.draft_back * reach).contains(&(q - p)) && (o - off).abs() < side).then_some((q - p, links[j], j))
                 })
-                .min_by(|a, b| a.0.total_cmp(&b.0))
-                .map(|(gap, chain)| draft_share(&r, gap, reach) * if chain { r.chain_push } else { 1.0 });
+                .min_by(|a, b| a.0.total_cmp(&b.0));
+            self.towing[k] = tow.map(|t| t.2);
+            let tow = tow.map(|(gap, chain, _)| draft_share(&r, gap, reach) * if chain { r.chain_push } else { 1.0 });
             let was = self.draft[k];
             self.draft[k] = if tow.is_some() { was + dt } else { 0.0 };
             let push = match tow {
@@ -87,6 +103,9 @@ impl Race {
                     // Just pulled out of a slipstream it had ridden: the slingshot.
                     if was >= catch {
                         self.sling[k].0 = sling_s;
+                        if let Some(p) = self.pilots.get_mut(k).filter(|_| sling_s > 0.0 && !done) {
+                            p.moments.push(Moment::Slingshot);
+                        }
                     }
                     let (left, share) = self.sling[k];
                     self.sling[k].0 = (left - dt).max(0.0);
@@ -109,6 +128,53 @@ impl Race {
                         t.draft_s += dt;
                     }
                 }
+            }
+        }
+    }
+
+    /// Air ribbons off the kart person `h` is in the slipstream of, laid
+    /// over the zone that tows (as wide and as long as `slipstream` reads
+    /// it, following the road), fainter toward its end and stronger as the
+    /// slipstream charges. None while out of every slipstream.
+    pub(super) fn draw_draft(&self, h: usize, out: &mut lur_scene::overlay::Overlay) {
+        if !matches!(self.phase, Phase::Racing) || self.pilots.get(h).is_none_or(|p| p.laps.finish.is_some()) {
+            return;
+        }
+        let Some(Some(j)) = self.towing.get(h).copied() else { return };
+        let Some(pose) = self.arms.poses.get(j).filter(|p| p.on) else { return };
+        let Some(pl) = self.laps_of(j).place else { return };
+        let r = &self.arms.rules;
+        let reach = self.perk(h).tow_reach;
+        let len = r.draft_back * reach;
+        let chain = self.draft.get(j).is_some_and(|&d| d >= DRAFT_AFTER * self.perk(j).tow_catch) || self.on_rail(j);
+        let side = if chain { r.chain_side } else { DRAFT_SIDE } * reach.sqrt();
+        let charge = self.draft_charge(h);
+        let alpha = RIBBON_ALPHA.0 + (RIBBON_ALPHA.1 - RIBBON_ALPHA.0) * charge;
+        let y0 = self.track.height_at(pl.s).unwrap_or(pose.pos.y);
+        let segs = ((len - RIBBON_FROM) / RIBBON_SEG).ceil().max(1.0) as usize;
+        for (i, &(lane, up)) in RIBBONS.iter().enumerate() {
+            let mut prev: Option<Vec3> = None;
+            for n in 0..=segs {
+                let d = (RIBBON_FROM + n as f32 * RIBBON_SEG).min(len);
+                let s = pl.s - d;
+                let (p, dir) = self.track.at(s);
+                let right = Vec2::new(-dir.y, dir.x);
+                // A wave running back down each ribbon, as air shed off a kart.
+                let wave = RIBBON_WAVE * (d * 0.45 - self.clock * 9.0 + i as f32 * 1.7).sin();
+                let q = p + right * (pl.off + lane * side + wave);
+                let y = pose.pos.y + self.track.height_at(s).map_or(0.0, |g| g - y0) + up + 0.5 * wave;
+                let at = Vec3::new(q.x, y, q.y);
+                if let Some(a) = prev {
+                    // Fading toward the zone's end, and broken into gusts
+                    // streaming back off the kart.
+                    let fade = (1.0 - d / len).max(0.0).sqrt();
+                    let gust = 0.5 + 0.5 * (d * RIBBON_GUST - self.clock * 16.0 + i as f32 * 2.1).sin();
+                    let a_now = alpha * fade * gust * gust;
+                    if a_now > 0.01 {
+                        out.line(a, at, RIBBON_W * (0.6 + 0.4 * charge), [RIBBON_INK[0], RIBBON_INK[1], RIBBON_INK[2], a_now]);
+                    }
+                }
+                prev = Some(at);
             }
         }
     }

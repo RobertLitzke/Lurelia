@@ -219,14 +219,32 @@ fn a_race_counts_its_laps_and_orders_its_standings() {
 #[test]
 fn an_elimination_race_leaves_two_to_finish() {
     let bench = ring_bench();
-    let on = vec![crate::world::fields::MutatorOn { name: "elimination".into(), title: "Elimination".into(), hooks: vec![("elimination".into(), serde_json::Value::Null)] }];
+    let on = vec![
+        crate::world::fields::MutatorOn { name: "elimination".into(), title: "Elimination".into(), hooks: vec![("elimination".into(), serde_json::Value::Null)] },
+        crate::world::fields::MutatorOn { name: "bounty".into(), title: "Bounty".into(), hooks: vec![("bounty".into(), serde_json::Value::Null)] },
+    ];
     let mut run = Run { race: start_on_ring_with(3, 4, &bench.saves, on), bench };
     assert!(run.race.mutated());
+    // Every kart with something to fire, so the karts that go out have
+    // items in hand and in the air when they do.
+    run.race.arms.only = Some(Item::Gun);
     let began = run.bench.steps;
     let mut gone = 0;
+    // Each kart out's counts as it went: nothing it does after counts.
+    let mut at_out: Vec<(usize, u32, u32, u32)> = Vec::new();
     while !run.race.all_home() {
         assert!(run.bench.steps - began < 300 * 60, "five minutes on, the race has not ended: {}", run.race.status());
         run.run(1.0);
+        let counts = |t: &tally::Tally| (t.used.iter().sum::<u32>(), t.hits.iter().sum::<u32>(), t.bounties);
+        for g in &run.race.gone {
+            if !at_out.iter().any(|a| a.0 == g.k) {
+                let (u, h, b) = counts(&run.race.tally[g.k]);
+                at_out.push((g.k, u, h, b));
+            }
+        }
+        for &(k, used, hits, bounties) in &at_out {
+            assert_eq!(counts(&run.race.tally[k]), (used, hits, bounties), "kart {k} is out and still scoring");
+        }
         let s = run.race.standings();
         let mut who: Vec<usize> = s.iter().map(|x| x.0).collect();
         who.sort_unstable();
@@ -238,6 +256,7 @@ fn an_elimination_race_leaves_two_to_finish() {
         ks.dedup();
         assert_eq!(ks.len(), run.race.gone.len(), "a kart went out twice");
     }
+    assert!(at_out.iter().any(|a| a.1 > 0), "no kart out had fired anything, so the test showed nothing: {at_out:?}");
     assert_eq!(run.race.gone.len(), 3, "{}", run.race.status());
     assert!(run.race.gone.iter().all(|g| g.lap < 3), "one went out on the final lap: {:?}", run.race.gone);
     let s = run.race.standings();

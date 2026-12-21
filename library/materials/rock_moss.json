@@ -1,7 +1,6 @@
 {
   "name": "rock_moss",
   "version": 1,
-  "holds": 2.0,
   "introduced_by": "base",
   "notes": "Moss on stone: dark damp green in blotches with the grey stone showing between them.",
   "smooth": false,
@@ -13,5 +12,6 @@
     "scale": 8,
     "contrast": 1.0,
     "calm": {"base": [122, 120, 114], "alt": [80, 112, 58]}
-  }
+  },
+  "holds": 2.0
 }

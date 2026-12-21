@@ -1,0 +1,21 @@
+{
+  "name": "xt_bluff",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "The steep karst faces of the Steps and the south-west mountains: bare grey limestone with bromeliads and ferns on the ledges and vines down the faces.",
+  "habitat": "bare_rock",
+  "priority": 16,
+  "rules": {"slope": [0.95, 20]},
+  "surface": "stone",
+  "subsurface": "dirt",
+  "soil": 0.9,
+  "map_color": [150, 150, 140],
+  "plants": [
+    {"plant": "bromeliad", "density": 0.03, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "fern", "density": 0.04, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "hanging_vine", "density": 0.2, "placement": {"verb": "scatter", "params": {}}}
+  ],
+  "features": [],
+  "creatures": [],
+  "collectibles": []
+}

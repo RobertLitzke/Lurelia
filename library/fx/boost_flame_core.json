@@ -1,0 +1,19 @@
+{
+  "name": "boost_flame_core",
+  "version": 1,
+  "introduced_by": "kart_juice",
+  "notes": "The white-yellow heart of a boost's flame, right at the pipe (fx/hooks.rs `exhaust`).",
+  "shape": "puff",
+  "count": [1, 1],
+  "speed": [5.0, 8.0],
+  "cone_deg": 4,
+  "life": [0.04, 0.07],
+  "size": [0.1, 0.2],
+  "size_jitter": 0.2,
+  "gravity": -1.0,
+  "drag": 2.0,
+  "color": [255, 236, 190],
+  "alpha": 0.95,
+  "glow": 4.0,
+  "near_fade": 1.0
+}

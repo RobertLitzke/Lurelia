@@ -59,6 +59,25 @@ struct Globals {
     // x = where full detail ends, y = where the 50 cm ring ends (m);
     // z = the cross-fades' clock now, w = how long a cross-fade takes (s).
     levels: vec4<f32>,
+    // The painted moss's rule (world/moss.rs `uniform`): xy = the shadiest
+    // facing (x, z), z = how far shade by facing moves it, w = what a
+    // material's share is multiplied by.
+    moss: vec4<f32>,
+    // The cave the camera is in (world/cave.rs, library/caves/):
+    // [0] rgb = the rock's own fill light times its level, w = how far the
+    //     camera is into the cave, 0 to 1 (0 outside: nothing changes);
+    // [1] rgb = the cave's fog, w = its density per metre;
+    // [2] x = how much brighter floors are than roofs, y = how wet the
+    //     rock is, z = how much deeper the occlusion is in here, w = the
+    //     exposure the eye opens to (the post pass reads it, not this).
+    cave: array<vec4<f32>, 3>,
+    // The lantern the player carries (render/mod.rs `FrameParams::lantern`):
+    // [0] where it is and the metres it reaches (0 for none), [1] its
+    // colour times its strength.
+    lantern: array<vec4<f32>, 2>,
+    // Skylights and shafts (render/mod.rs `FrameParams::openings`): per
+    // opening [x, z, radius, mouth height], [foot height, 0, 0, 0].
+    openings: array<vec4<f32>, 16>,
 };
 
 fn exp_val(i: u32) -> f32 {
@@ -187,6 +206,14 @@ fn mat_holds(mat: u32) -> f32 {
     return f32(mats[MAT_IDS + mat].w) / 64.0;
 }
 
+// The moss painted over material `mat` (world/matlib.rs `moss`, in the
+// classic drift row's w): share of its faces in x, colour (linear) in yzw.
+fn mat_moss(mat: u32) -> vec4<f32> {
+    let w = mats[MAT_IDS * 2u + mat].w;
+    let c = vec3<f32>(f32((w >> 8u) & 255u), f32((w >> 16u) & 255u), f32(w >> 24u)) / 255.0;
+    return vec4<f32>(f32(w & 255u) / 100.0, pow(c, vec3<f32>(2.2)));
+}
+
 // The material id at index `l` of chunk `slot`'s palette (mesh.rs
 // `Palette`). A terrain quad's material fields and a sprite's tint are such
 // indices. The palette is stored as quads just before the chunk's own, eight
@@ -268,8 +295,27 @@ fn one_lamp(i: u32, world: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
     return l.color.rgb * (l.color.w * fall * wrap * wrap * cone);
 }
 
+// The carried lantern: a lamp like `one_lamp`'s, but softer round the
+// side (it is held, and swings), and with a little light kept to the
+// edge of its reach, so what it shows doesn't end in a hard ring.
+fn lantern_light(world: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
+    let reach = g.lantern[0].w;
+    if (reach <= 0.0) {
+        return vec3<f32>(0.0);
+    }
+    let d = g.lantern[0].xyz - world;
+    let dist = length(d);
+    if (dist >= reach) {
+        return vec3<f32>(0.0);
+    }
+    let k = 1.0 - dist / reach;
+    let fall = k * k * (0.85 + 0.15 * k) / (1.0 + dist * dist * 0.12);
+    let wrap = max(dot(n, d / max(dist, 1e-4)) * 0.6 + 0.4, 0.0);
+    return g.lantern[1].rgb * fall * wrap;
+}
+
 fn lamp_light(world: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
-    var acc = vec3<f32>(0.0);
+    var acc = lantern_light(world, n);
     if (g.lamps.x < 0.5) {
         return acc;
     }
@@ -1059,7 +1105,7 @@ fn apply_fog_m(col: vec3<f32>, world: vec3<f32>, mist: f32) -> vec3<f32> {
     if (g.snow.y > 0.5) {
         return col;
     }
-    let h = haze(world);
+    let h = haze_at(world);
     var out = mix(col, h.rgb, h.a);
     if (g.weather.y > 0.03) {
         // The bow hangs in the rain in front of whatever is there, as much
@@ -1068,10 +1114,11 @@ fn apply_fog_m(col: vec3<f32>, world: vec3<f32>, mist: f32) -> vec3<f32> {
         let d = length(to);
         out += rainbow(to / max(d, 1e-3)) * (1.0 - exp(-d / 300.0)) * (1.0 - h.a);
     }
-    if (mist <= 0.0) {
+    let m = mist * (1.0 - g.cave[0].w);
+    if (m <= 0.0) {
         return out;
     }
-    return mix(out, mist_color(normalize(world - g.cam_pos.xyz)), mist);
+    return mix(out, mist_color(normalize(world - g.cam_pos.xyz)), m);
 }
 
 fn apply_fog(col: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
@@ -1083,8 +1130,8 @@ fn fog_terms(world: vec3<f32>) -> vec4<f32> {
     if (g.snow.y > 0.5) {
         return vec4<f32>(0.0, 0.0, 0.0, 1.0);
     }
-    let h = haze(world);
-    let m = fog_mist(world);
+    let h = haze_at(world);
+    let m = fog_mist(world) * (1.0 - g.cave[0].w);
     let mc = mist_color(normalize(world - g.cam_pos.xyz));
     return vec4<f32>(h.rgb * h.a * (1.0 - m) + mc * m, (1.0 - h.a) * (1.0 - m));
 }

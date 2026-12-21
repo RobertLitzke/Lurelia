@@ -1,0 +1,13 @@
+{
+  "name": "xt_silt_bare",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Patches of bare silt in the open Pantanal where the flood sat longest, the gaps between the grass clumps.",
+  "like": "xt_pantanal",
+  "priority": 5,
+  "rules": {"region": "silt_bare"},
+  "surface": "xt_flood_silt",
+  "fringe": 3,
+  "map_color": [120, 116, 82],
+  "creatures": []
+}

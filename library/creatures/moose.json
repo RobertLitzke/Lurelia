@@ -1,0 +1,19 @@
+{
+  "name": "moose",
+  "version": 1,
+  "introduced_by": "kaldvik",
+  "notes": "Moose: the largest deer, dark brown with pale grey-buff legs, a high shoulder hump, a long drooping muzzle, a dewlap under the throat and broad palmate antlers. Alone or in twos, browsing willow and wading in the shallows; it swims well.",
+  "colors": {"coat": [78, 58, 44], "belly": [92, 70, 54], "mane": [56, 40, 30], "rump": [84, 62, 46], "leg": [170, 152, 124]},
+  "behaviour": {
+    "walk_speed": 1.1,
+    "flee_speed": 7.5,
+    "wary": 10,
+    "flightiness": 0.5,
+    "swims": true,
+    "group": {"size": [1, 2], "spacing": 6, "range": 24, "alignment": 0.5, "cohesion": 0.5},
+    "voice": {"calls": [{"cry": "snort", "on": "flee", "size": 1.4, "chance": 0.5}]}
+  },
+  "like": "elk",
+  "scale": 1.15,
+  "vary": {"size": 0.08, "shade": 0.08, "hue": 0.03}
+}

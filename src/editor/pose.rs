@@ -197,6 +197,9 @@ pub fn drive(anim: &mut Anim, model: &Model, sp: &Species, pose: Pose, at: Vec3,
             hide: false,
             pivot: model.pivot,
             scale: 1.0,
+            lift: 0.0,
+            // It walks on the spot here, so its feet can't be planted.
+            feet: None,
         },
     );
 }

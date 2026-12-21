@@ -1189,6 +1189,14 @@ fn debug() -> bool {
 /// size in metres, scaled to the individual.
 pub fn apply(rig: &Rig, pose: &mut Pose, o: &Overlay, voxel: f32) {
     use crate::anim::motors::upper_leg;
+    // A body with its own pose on its back (the faceted otter) takes it as
+    // the overlay rolls it over, all of it on its back, none belly down.
+    if let Some(bp) = rig.back_pose.as_ref().filter(|_| o.roll != 0.0) {
+        let k = (1.0 - o.roll.cos()) * 0.5;
+        for (v, to) in pose.bones.iter_mut().zip(bp).skip(1) {
+            *v = v.lerp(*to, k);
+        }
+    }
     crate::anim::motors::look(rig, pose, o.turn, o.head);
     if let Some(b) = pose.bones.first_mut() {
         b.x += o.rear;

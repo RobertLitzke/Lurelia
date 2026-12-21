@@ -42,6 +42,8 @@ pub mod carcass;
 pub mod carry;
 pub mod census;
 pub mod circle;
+#[cfg(test)]
+pub mod course;
 pub mod crowd;
 pub mod display;
 pub mod flit;
@@ -288,6 +290,8 @@ impl Look {
 pub struct Pathing {
     pub moving: u32,
     pub blocked: u32,
+    /// Scrambles up a ledge taller than the walker's step, out of a hole
+    /// it was stuck in (walk.rs `unstick`). Walkers no longer jump.
     pub jumps: u32,
     pub on_foliage: u32,
     pub turned: u32,
@@ -296,6 +300,17 @@ pub struct Pathing {
     /// tail would have gone into a trunk, a wall or a cliff (walk.rs
     /// `ends_hit`).
     pub ends_held: u32,
+    /// Times a walker turned most of a circle in two seconds without
+    /// getting a body length anywhere: spinning on the spot (walk.rs `Spin`).
+    pub spins: u32,
+    /// Steps a walker's facing swung faster than `walk::SNAP_RAD_S`: a
+    /// flip the eye sees as a jump rather than a turn.
+    pub snaps: u32,
+    /// Times a walker gave up on where it was going after being stuck on
+    /// the way twice (walk.rs `unstick`).
+    pub gave_up: u32,
+    /// Walker-steps spent pushing through brush that gives way.
+    pub in_brush: u32,
     /// Bird-steps sitting on a river or the sea (should be none).
     pub birds_on_water: u32,
     /// Bird-steps sitting anywhere.

@@ -1,17 +1,17 @@
 {
   "name": "bamboo_culm",
-  "version": 1,
+  "version": 2,
   "introduced_by": "jadewater",
-  "notes": "Golden bamboo culms with green nodes. Passable: you push between the stalks.",
+  "notes": "Golden bamboo culms with green nodes. Passable: you push between the stalks. v2: golden yellow, the gold of the gorges.",
   "id": 234,
   "smooth": false,
   "passable": true,
   "texture": {
     "pattern": "strata",
-    "base": [172, 150, 72],
-    "alt": [134, 136, 62],
+    "base": [196, 168, 72],
+    "alt": [164, 150, 64],
     "scale": 3,
     "contrast": 1.0,
-    "calm": {"base": [170, 150, 78], "alt": [138, 138, 66]}
+    "calm": {"base": [202, 174, 78], "alt": [170, 156, 70]}
   }
 }

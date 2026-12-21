@@ -50,7 +50,7 @@ struct Plunge {
 fn surface(ctx: &Ctx, x: f32, z: f32) -> Option<f32> {
     match ctx.terrain.inland_water(x, z) {
         Some((level, depth)) if depth > 0.4 => Some(level),
-        _ => ctx.terrain.deep(x, z).then_some(ctx.terrain.sea),
+        _ => ctx.terrain.deep(x, z).then_some(ctx.terrain.sea_at(x, z)),
     }
 }
 

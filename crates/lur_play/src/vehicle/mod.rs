@@ -10,6 +10,7 @@
 
 mod assist;
 mod body;
+pub mod trick;
 pub mod bot;
 pub mod draw;
 mod grip;
@@ -47,6 +48,13 @@ const FAST_TOP: f32 = 0.05;
 const ROAD_DRAG: f32 = 0.25;
 /// The levels a drift charges, one each `Spec::drift_charge` seconds.
 pub const DRIFT_TIERS: u32 = 3;
+/// How far a drifting kart's body is drawn leaning out of the turn,
+/// radians, and how much further each tier.
+const DRIFT_LEAN: f32 = 0.06;
+const DRIFT_LEAN_TIER: f32 = 0.014;
+/// Seconds after a boost begins that `Vehicle::surge` stops counting: the
+/// driver is back upright and the exhaust's flare is over well before.
+pub const SURGE_DONE: f32 = 1.0;
 
 /// On a flight this many seconds long from lip to landing, a kart turns its
 /// nose to its landing (`Vehicle::nose_for`) and sticks to it
@@ -88,6 +96,8 @@ pub struct Controls {
     /// Air control: 1 noses down, 1 rolls right.
     pub pitch: f32,
     pub roll: f32,
+    /// The trick key (trick.rs): pressed in the air, a whole turn.
+    pub trick: bool,
 }
 
 /// One wheel's state, for the physics and for drawing it.
@@ -137,7 +147,32 @@ pub struct Events {
     pub clean_landing: bool,
     /// A drift's boost fired this step: how many tiers it had charged.
     pub drift_boost: f32,
+    /// A flight of more than `LANDED_AIR` seconds came to an end this step,
+    /// once the landing was settled (three wheels down, or 0.3 s passed).
+    pub landed: Option<Landed>,
 }
+
+/// A landing after a flight: seconds in the air, the hardest the springs
+/// were struck while it settled (m/s), and whether it was clean (upright
+/// and soft enough for a kart's landing boost).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Landed {
+    pub air: f32,
+    pub impact: f32,
+    pub clean: bool,
+    /// The air tricks it came down on, counted only on a clean landing.
+    pub tricks: trick::Tricks,
+}
+
+/// Air time, seconds, that makes a landing worth reporting (`Events::landed`).
+pub const LANDED_AIR: f32 = 0.5;
+/// The drawn squash of a kart's body on its springs as it lands: metres of
+/// drop for each m/s the springs were struck at, the most it drops, and its
+/// spring's rate (Hz) and damping. Drawn only.
+const SQUASH_PER: f32 = 0.03;
+const SQUASH_MOST: f32 = 0.16;
+const SQUASH_HZ: f32 = 3.2;
+const SQUASH_DAMP: f32 = 0.42;
 
 pub struct Vehicle {
     pub spec: Spec,
@@ -156,6 +191,12 @@ pub struct Vehicle {
     /// water taken in (0 in the air): what a bot can feel of a slick road.
     pub ground_mu: f32,
     pub kick_t: f32,
+    /// Seconds since a boost last began, and how big it was (its seconds,
+    /// as `kick_t` was set): a kart's driver is thrown back in the seat and
+    /// its exhaust flares (draw.rs, fx/hooks.rs). Drawn only.
+    pub surge: f32,
+    pub surge_k: f32,
+    kick_seen: f32,
     /// Seconds left of `FAST_TOP` more top speed (`boost_for`).
     pub fast_t: f32,
     pub air_time: f32,
@@ -163,6 +204,14 @@ pub struct Vehicle {
     nose_to: Option<f32>,
     /// Seconds it goes on doing so after one, off any bounce.
     flew: f32,
+    /// An air trick under way (trick.rs), whether the trick key was pressed
+    /// in this flight and is still held, and the key a step ago.
+    pub spin: Option<trick::Spin>,
+    trick_armed: bool,
+    trick_was: bool,
+    /// The tricks finished in this flight, and those it touched down with.
+    pub tricks: trick::Tricks,
+    landed_tricks: trick::Tricks,
     /// Seconds left of sticking to the ground it came down on.
     stick_t: f32,
     /// Gliding (race/course.rs): its nose and its bank steer it, so they
@@ -215,6 +264,11 @@ pub struct Vehicle {
     /// A hop it is drawn making when another kart slams into it.
     pub(crate) bounce: Bounce,
     pub events: Events,
+    /// The body drawn sunk on its springs after a landing, metres, now and
+    /// a step ago, and how fast it moves (`SQUASH_*`). Drawn only.
+    pub squash: f32,
+    pub prev_squash: f32,
+    squash_v: f32,
     /// The buffers `Window` copies each step's voxels into, kept between steps.
     window: WindowBuf,
     /// The ribbon it is riding (rail.rs), if any.
@@ -396,9 +450,17 @@ impl Vehicle {
             drift: None,
             ground_mu: 0.0,
             kick_t: 0.0,
+            surge: SURGE_DONE,
+            surge_k: 0.0,
+            kick_seen: 0.0,
             fast_t: 0.0,
             nose_to: None,
             flew: 0.0,
+            spin: None,
+            trick_armed: false,
+            trick_was: false,
+            tricks: trick::Tricks::default(),
+            landed_tricks: trick::Tricks::default(),
             stick_t: 0.0,
             gliding: false,
             air_time: 0.0,
@@ -429,6 +491,9 @@ impl Vehicle {
             brushed: 0.0,
             bounce: Bounce::default(),
             events: Events::default(),
+            squash: 0.0,
+            prev_squash: 0.0,
+            squash_v: 0.0,
             window: WindowBuf::default(),
             rail: None,
         }
@@ -569,6 +634,7 @@ impl Vehicle {
         self.prev_rot = self.b.rot;
         self.prev_steer = self.steer;
         self.prev_vis = [self.vis[0], self.vis[2]];
+        self.prev_squash = self.squash;
         for w in &mut self.wheels {
             w.prev_t = w.t;
             w.prev_roll = w.roll;
@@ -578,6 +644,9 @@ impl Vehicle {
         self.brushed = (self.brushed - dt).max(0.0);
         self.bounce.step(self.spec.gravity, dt);
         if self.rail.is_some() {
+            self.spin = None;
+            self.tricks = trick::Tricks::default();
+            self.trick_was = c.trick;
             self.boosting = c.boost || self.kick_t > 0.0;
             self.asleep = false;
             self.waiting = false;
@@ -629,6 +698,19 @@ impl Vehicle {
             }
             self.nose_to = (self.flew > 0.0).then_some(nose);
         }
+        // An air trick: a press of the key in the air arms it, and while it
+        // is held each whole turn starts as the last one ends. Not gliding,
+        // where the nose steers, nor while it is being turned upright.
+        let press = c.trick && !self.trick_was;
+        self.trick_was = c.trick;
+        if self.grounded > 0 || self.gliding || self.righting > 0.0 {
+            self.trick_armed = false;
+        } else {
+            self.trick_armed = c.trick && (self.trick_armed || press);
+            if self.spin.is_none() && self.trick_armed && self.air_time > OFF_GROUND {
+                self.spin = Some(trick::Spin::new(trick::TrickKind::from_keys(c)));
+            }
+        }
         let under = if self.stick_t > 0.0 { self.slope_at(store, self.b.pos) } else { None };
 
         // Every voxel the step reads, copied out once: the wheels read the
@@ -660,6 +742,12 @@ impl Vehicle {
         self.window = win.into_buf();
         self.events.thump = thump;
         self.events.crash = crash;
+        // A trick that strikes the ground or a wall with the body is over,
+        // so it doesn't go on turning on its roof.
+        if crash > 0.0 && self.spin.is_some() {
+            self.spin = None;
+            self.trick_armed = false;
+        }
         self.stick_to(under, dt);
         self.after(c, dt);
     }
@@ -939,6 +1027,7 @@ impl Vehicle {
                 load: k_load,
                 mu: k_mu / weight,
                 drag: k_drag / weight * coast,
+                g,
             };
             let drift = self.drift.map(|d| (d.dir, c.steer * d.dir));
             let ask = kart::Ask {
@@ -1047,9 +1136,10 @@ impl Vehicle {
         }
         if down == 0 {
             let below = self.wheels.iter().find_map(|w| w.contact.map(|c| c.n));
-            t += match self.nose_to {
-                Some(nose) => assist::fly(s, &self.b, c, nose),
-                None => assist::air(s, &self.b, c, below),
+            t += match (&self.spin, self.nose_to) {
+                (Some(sp), _) => assist::spin(s, &self.b, sp.axis(&self.b), sp.rate()),
+                (None, Some(nose)) => assist::fly(s, &self.b, c, nose),
+                (None, None) => assist::air(s, &self.b, c, below),
             };
         }
         if self.righting > 0.0 {
@@ -1059,6 +1149,17 @@ impl Vehicle {
         }
 
         self.b.integrate(f, t, h);
+        if let Some(sp) = &mut self.spin {
+            sp.left -= self.b.ang.dot(sp.axis(&self.b)) * h;
+            if sp.left <= trick::SPIN_DONE {
+                // Square at the end of the turn: what is left of the
+                // turning goes, so it doesn't carry on past level.
+                let axis = sp.axis(&self.b);
+                self.b.ang -= axis * self.b.ang.dot(axis);
+                self.tricks.add(sp.kind);
+                self.spin = None;
+            }
+        }
         if kart {
             // Lifted to halfway back to where the spring sits at rest, so it
             // is not left wound up to throw the kart off the top.
@@ -1138,6 +1239,17 @@ impl Vehicle {
         } else if was == 0 && self.air_time > 0.0 {
             let impact = self.wheels.iter().map(|w| w.x_dot).fold(0.0f32, f32::max);
             self.landing = Some((0.0, impact, self.air_time));
+            // A trick nearly round when it touched down still counts.
+            if let Some(sp) = self.spin.take() {
+                if sp.left <= trick::SPIN_SLACK {
+                    self.tricks.add(sp.kind);
+                }
+            }
+            self.landed_tricks = std::mem::take(&mut self.tricks);
+            // The body sinks on its springs, the harder the deeper.
+            if self.air_time > OFF_GROUND {
+                self.squash_v = self.squash_v.max(impact.max(1.0) * SQUASH_PER * SQUASH_HZ * std::f32::consts::TAU);
+            }
             if self.air_time > LONG_AIR && self.flew > 0.0 {
                 self.stick_t = STICK_SECS;
             }
@@ -1155,22 +1267,47 @@ impl Vehicle {
                         // A kart's landing boost grows with the hang time,
                         // as kart games give it: up to four times the kick,
                         // held at the boosted top speed a while.
+                        // Each air trick landed adds to it (trick.rs).
+                        let tricks = self.landed_tricks;
                         if s.handling == Handling::Kart {
                             let k = (1.0 + 2.0 * (*air - 0.5)).clamp(1.0, 4.0);
-                            self.b.vel += fwd * s.clean_kick * k;
-                            self.kick_t = self.kick_t.max((*air * 0.6).min(1.5));
+                            self.b.vel += fwd * s.clean_kick * k * tricks.kick();
+                            let more = trick::TRICK_SECS * tricks.count().min(trick::TRICK_MOST) as f32;
+                            self.kick_t = self.kick_t.max((*air * 0.6).min(1.5) + more);
                         } else {
-                            self.b.vel += fwd * s.clean_kick;
+                            self.b.vel += fwd * s.clean_kick * tricks.kick();
                         }
                         self.events.clean_landing = true;
-                        self.events.note = Some(format!("CLEAN LANDING   {:.1} S AIR", air));
+                        self.events.note = Some(match tricks.name() {
+                            Some(name) => format!("{name}   CLEAN LANDING   {:.1} S AIR", air),
+                            None => format!("CLEAN LANDING   {:.1} S AIR", air),
+                        });
                     } else {
                         self.events.note = Some(format!("{:.1} S AIR", air));
                     }
                 }
+                if *air > LANDED_AIR {
+                    let clean = self.events.clean_landing;
+                    let tricks = if clean { self.landed_tricks } else { trick::Tricks::default() };
+                    self.events.landed = Some(Landed { air: *air, impact: *impact, clean, tricks });
+                }
                 self.landing = None;
             } else if *t >= 0.3 {
+                // Never settled on three wheels: a bad landing.
+                if *air > LANDED_AIR {
+                    self.events.landed = Some(Landed { air: *air, impact: *impact, clean: false, tricks: trick::Tricks::default() });
+                }
                 self.landing = None;
+            }
+        }
+        // The drawn squash: a damped spring back to nothing, never above
+        // the ride height.
+        {
+            let w = std::f32::consts::TAU * SQUASH_HZ;
+            self.squash_v += (-self.squash * w * w - 2.0 * SQUASH_DAMP * w * self.squash_v) * dt;
+            self.squash = (self.squash + self.squash_v * dt).clamp(-0.03, SQUASH_MOST);
+            if self.squash >= SQUASH_MOST {
+                self.squash_v = self.squash_v.min(0.0);
             }
         }
 
@@ -1204,7 +1341,13 @@ impl Vehicle {
         let acc = self.b.rot.inverse() * ((self.b.vel - self.prev_vel) / dt);
         self.prev_vel = self.b.vel;
         let g = 9.81;
-        let roll_to = if down > 0 { -acc.x / g * s.visual_roll } else { 0.0 };
+        // Drifting, it leans out of the turn instead, further each tier:
+        // drawn only, the physics never sees it.
+        let roll_to = match (&self.drift, down > 0) {
+            (Some(d), true) => d.dir.signum() * (DRIFT_LEAN + DRIFT_LEAN_TIER * self.drift_tier() as f32),
+            (None, true) => -acc.x / g * s.visual_roll,
+            _ => 0.0,
+        };
         let pitch_to = if down > 0 { acc.z / g * s.visual_pitch } else { 0.0 };
         let spring = |x: f32, v: f32, to: f32| {
             let w = std::f32::consts::TAU * 1.8;
@@ -1212,6 +1355,14 @@ impl Vehicle {
             ((x + v * dt).clamp(-0.12, 0.12), v)
         };
         (self.vis[0], self.vis[1]) = spring(self.vis[0], self.vis[1], roll_to.clamp(-0.12, 0.12));
+        // A boost beginning: kick_t set higher than it ran down to.
+        if self.kick_t > self.kick_seen + 0.05 {
+            self.surge = 0.0;
+            self.surge_k = self.kick_t;
+        } else {
+            self.surge = (self.surge + dt).min(SURGE_DONE);
+        }
+        self.kick_seen = self.kick_t;
         (self.vis[2], self.vis[3]) = spring(self.vis[2], self.vis[3], pitch_to.clamp(-0.1, 0.1));
 
         // The engine: revs through four gears with the road speed, flaring
@@ -1273,8 +1424,10 @@ impl Vehicle {
                 if down >= 2 {
                     d.t += dt * if kart { 0.4 + 0.6 * keys } else { 1.0 };
                 }
-                let flat = Vec3::new(self.b.vel.x, 0.0, self.b.vel.z);
-                let lost = kart && flat.length() > 2.0 && flat.normalize().dot(Vec3::new(fwd.x, 0.0, fwd.z).normalize_or(fwd)) < 0.34;
+                // Measured across the kart's own floor, not the world's, so
+                // a drift on a steep bank isn't judged by its shadow.
+                let flat = self.b.vel - up * self.b.vel.dot(up);
+                let lost = kart && flat.length() > 2.0 && flat.normalize().dot((fwd - up * fwd.dot(up)).normalize_or(fwd)) < 0.34;
                 if lost {
                     d.t = 0.0;
                 }
@@ -1976,6 +2129,66 @@ mod tests {
         let (gripping, sliding) = (left(false), left(true));
         assert!(sliding > 11.0 && sliding < 14.5, "sliding {sliding:.1}");
         assert!(sliding > gripping + 3.0, "sliding {sliding:.1}, gripping {gripping:.1}");
+    }
+
+    /// Air tricks (trick.rs), on a kart and on the explore buggy: a press of
+    /// the key in the air turns it one whole turn of the kind the keys ask
+    /// for and it comes down clean on it, paid more than a plain landing; a
+    /// key held from the ground does nothing; and one started too late to
+    /// finish doesn't count.
+    #[test]
+    fn an_air_trick_turns_once_and_lands_clean() {
+        let s = land(|_, _| 10.0, DIRT, (-1, 18), (-1, 1));
+        let dt = 1.0 / 60.0;
+        // Launched off flat ground at `up` m/s, the trick key pressed at
+        // `press` seconds into the flight (or held from the start), A or D
+        // held with it as `roll`: what it landed and how fast it went on.
+        let flight = |spec: Spec, up: f32, press: Option<f32>, held: bool, roll: f32| {
+            let mut k = Vehicle::new(spec, Vec3::new(0.0, 11.0, 0.0), EAST);
+            k.b.vel = Vec3::new(20.0, up, 0.0);
+            // Held, it was already down as it left the ground.
+            k.trick_was = held;
+            let mut landed = None;
+            let mut turns = 0;
+            for i in 0..240 {
+                let t = i as f32 * dt;
+                // A tap: the key down for a tenth of a second.
+                let trick = held || press.is_some_and(|p| t >= p && t < p + 0.1);
+                // A or D held with the trick key, as a driver taps them (held
+                // on, they lean a kart on a long flight: `assist::fly`).
+                let roll = if trick { roll } else { 0.0 };
+                let c = Controls { throttle: 1.0, roll, trick, ..Default::default() };
+                k.step(&c, &s, -100.0, true, dt);
+                turns = turns.max(k.tricks.count());
+                if let Some(l) = k.events.landed {
+                    landed = Some((l, k.v_fwd()));
+                    break;
+                }
+            }
+            (landed.expect("never landed"), turns)
+        };
+        // A kart falls much faster than the buggy, so it is thrown higher.
+        // The buggy's springs take a 4.5 m/s landing as clean, less than a
+        // jump with room for a trick lands at on flat ground: allowed more
+        // here, since what is tested is the trick.
+        let buggy = Spec { clean_impact: 12.0, ..Spec::default() };
+        for (spec, name, up, late) in [(the_kart(), "kart", 12.0, 0.7), (buggy, "buggy", 6.0, 0.75)] {
+            let ((plain, plain_v), _) = flight(spec.clone(), up, None, false, 0.0);
+            assert!(plain.clean && plain.tricks.count() == 0, "{name}: plain landing {plain:?}");
+            let ((flip, flip_v), _) = flight(spec.clone(), up, Some(0.12), false, 0.0);
+            assert!(flip.clean, "{name}: the flip didn't land clean: {flip:?}");
+            assert_eq!(flip.tricks, trick::Tricks { flips: 1, ..Default::default() }, "{name}");
+            assert!(flip_v > plain_v + 0.2, "{name}: a trick pays more ({flip_v:.2} against {plain_v:.2})");
+            let ((roll, _), _) = flight(spec.clone(), up, Some(0.12), false, -1.0);
+            assert!(roll.clean, "{name}: the roll didn't land clean: {roll:?}");
+            assert_eq!(roll.tricks.rolls, 1, "{name}");
+            // Held from the ground it was never pressed in the air.
+            let ((held, _), turns) = flight(spec.clone(), up, None, true, 0.0);
+            assert_eq!((held.tricks.count(), turns), (0, 0), "{name}: a key held from the ground");
+            // Pressed just before it comes down: not finished, not counted.
+            let ((late, _), _) = flight(spec.clone(), up, Some(late), false, 0.0);
+            assert_eq!(late.tricks.count(), 0, "{name}: a trick not finished counted");
+        }
     }
 
     /// On a long flight, with the throttle and the steering held as a driver

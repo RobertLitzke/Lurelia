@@ -1,0 +1,22 @@
+{
+  "name": "rising_sheet",
+  "version": 2,
+  "introduced_by": "xtabentun",
+  "notes": "A bedsheet lifting off the washing line in one Los Almendros courtyard and going up into the sky: drawn as cloth (`cloth`), a sheet about 2.2 by 1.7 m lying open on the air, heeling and turning slowly as it climbs at about 1 m/s, drifting a little with the wind, until it is a speck some 120 m up. Older builds draw it as a big leaf.",
+  "shape": "leaf",
+  "count": [1, 1],
+  "speed": [0.3, 0.6],
+  "cone_deg": 20,
+  "life": [110.0, 140.0],
+  "size": [1.1, 1.1],
+  "size_jitter": 0.1,
+  "gravity": -0.22,
+  "drag": 0.5,
+  "wind": 0.15,
+  "flutter": 0.25,
+  "color": [246, 244, 236],
+  "alpha": 1.0,
+  "near_fade": 0.0,
+  "cloth": true,
+  "most": 3
+}

@@ -1,3 +1,3 @@
 # megalith
 
-Built from `tools/arena/maps/megalith.arena` by `tools/arena/arena_file.py`.
+The map is `arena_megalith` in `library/structures/`, stamped by `chronicle.json`.

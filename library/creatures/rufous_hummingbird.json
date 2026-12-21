@@ -10,7 +10,10 @@
     "tail": [186, 88, 40],
     "wing": [70, 60, 54]
   },
-  "behaviour": {"displays": [{"kind": "sky_dive"}, {"kind": "shuttle"}, {"kind": "chase_off", "rate": 25}], "winter": 0.0},
+  "behaviour": {
+    "displays": [{"kind": "sky_dive"}, {"kind": "shuttle"}, {"kind": "chase_off", "rate": 25, "cast": {"from": "related"}}],
+    "winter": 0.0
+  },
   "like": "annas_hummingbird",
   "scale": 0.92
 }

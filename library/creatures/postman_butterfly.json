@@ -1,7 +1,7 @@
 {
   "name": "postman_butterfly",
   "version": 1,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "Postman butterfly (Heliconius melpomene), drawn about 1.8 times life size, 12.6 cm across the wings (7 cm in life). Long narrow rounded forewings, black with a broad crimson band across each; the hindwing underside has a thin yellow bar. It is poisonous and knows it: it floats along slowly at the forest edge and the edge of clearings and hardly minds you. Forewing and hindwing are one bone per side; the body, head, eyes and clubbed antennae stay still.",
   "voxel": 0.003,
   "grid": [52, 32, 40],

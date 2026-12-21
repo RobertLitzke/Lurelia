@@ -216,7 +216,9 @@ pub static MOVERS: [MoverDef; 13] = [
         name: "circle",
         moves: |m| matches!(m, Mover::Circle { .. }),
         spawn: spawn::put_circle,
-        indoors: false,
+        // In a cave it goes round a circle fitted to the hollow
+        // (spawn.rs `cave_circle`).
+        indoors: true,
         build: Build::Flier,
         update: super::circle::update,
         strip: |w, e| drop(w.remove_one::<super::circle::Gull>(e)),

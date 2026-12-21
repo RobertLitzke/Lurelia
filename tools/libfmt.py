@@ -114,7 +114,7 @@ _UNTRACKED = None
 def untracked():
     """Library files git ignores, which CATALOGUE.md -- itself published --
     therefore leaves out. Some entries are written by a tool out of data that
-    is not ours to ship (third_party/README.md), and .gitignore is the one
+    is not ours to ship, and .gitignore is the one
     place that says which. Empty if there is no git here, which only means a
     checkout without one lists everything."""
     global _UNTRACKED
@@ -174,7 +174,7 @@ def engine_materials(file=("worldload.rs",), name="ENGINE_MATERIALS"):
 
 def world_dirs():
     """Every world folder, as (label, path). `local/worlds` is kept out of the
-    published game (local/README.md) but its worlds reach library entries just
+    published game but its worlds reach library entries just
     the same, so leaving it out would report those entries unused. They all
     answer to the one label "local", which the catalogue never prints, since
     CATALOGUE.md is published and an unpublished world is not."""

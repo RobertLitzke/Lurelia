@@ -27,6 +27,7 @@
     {"creature": "heron", "count": 5},
     {"creature": "sea_turtle", "count": 2.2},
     {"creature": "gull", "count": 4},
+    {"creature": "marine_iguana", "count": 8},
     {"creature": "glossy_starling", "count": 20},
     {"creature": "kingfisher", "count": 2},
     {"creature": "sanderling", "count": 14},

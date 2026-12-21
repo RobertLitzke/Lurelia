@@ -1,7 +1,7 @@
 {
   "name": "owl_butterfly",
   "version": 1,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "Owl butterfly (Caligo), drawn about 1.7 times life size, 24 cm across the wings (14 cm in life). Dull blue-grey and brown above; below, mottled bark brown with one huge black-and-yellow eyespot on each hindwing, the owl's eye that gives it its name. It flies at dusk and dawn in slow heavy flaps near the forest floor and sleeps through the day. The engine has no resting pose, so the wings stay spread. Wings are one bone per side; the body and clubbed antennae stay still.",
   "voxel": 0.005,
   "grid": [60, 32, 44],

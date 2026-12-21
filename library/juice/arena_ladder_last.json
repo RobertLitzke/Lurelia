@@ -1,0 +1,13 @@
+{
+  "name": "arena_ladder_last",
+  "version": 1,
+  "introduced_by": "gun_ladder",
+  "notes": "GUN LADDER: the player reached the last rung. The digger's name as big as the arena letters anything, ONE KILL WINS under it, a gold sweep, the deep chime and a shake of the pad.",
+  "color": [255, 200, 60],
+  "say": {"lane": "banner", "size": 3.4, "hold_s": 2.4, "priority": 5, "expire_s": 3.0, "style": "arena_win"},
+  "tint": {"alpha": 0.45, "attack": 0.08, "secs": 1.0, "sweep": true},
+  "view": {"fov": 0.05, "shake": 0.05, "attack": 0.04, "secs": 0.6},
+  "confetti": {"count": 60, "secs": 1.8},
+  "sound": {"chime": "deep", "gain": 0.7},
+  "rumble": 0.5
+}

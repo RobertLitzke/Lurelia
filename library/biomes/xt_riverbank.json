@@ -1,0 +1,62 @@
+{
+  "name": "xt_riverbank",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Gallery strips along Xtabentun's rivers: figs, cecropias and buriti palms leaning over slow brown water, heliconias under them, white morning glory over everything; giant otters, caimans, botos and piranhas in the water, sulphurs on the sandbars.",
+  "habitat": "riparian",
+  "priority": 7,
+  "rules": {"river": [0, 12]},
+  "surface": "xt_reed_bank",
+  "subsurface": "river_mud",
+  "soil": 0.7,
+  "map_color": [70, 120, 70],
+  "plants": [
+    {
+      "plant": "water_hyacinth",
+      "density": 0.05,
+      "placement": {"verb": "clustered", "params": {"size": 14, "min": 0.0, "max": 1.0}}
+    },
+    {
+      "plant": "water_lily",
+      "density": 0.03,
+      "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.0, "max": 1.0}}
+    },
+    {
+      "plant": "victoria_lily",
+      "density": 0.01,
+      "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.0, "max": 1.0}}
+    },
+    {"plant": "small_fig", "density": 0.004, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "cecropia", "density": 0.004, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "buriti_palm", "density": 0.003, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "strangler_fig", "density": 0.001, "placement": {"verb": "scatter", "params": {}}},
+    {
+      "plant": "heliconia",
+      "density": 0.02,
+      "placement": {"verb": "clustered", "params": {"size": 8, "min": 0.0, "max": 1.0}}
+    },
+    {"plant": "hanging_vine", "density": 0.12, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "xtabentun_vine", "density": 0.08, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "common_reed", "density": 0.35, "placement": {"verb": "riparian", "params": {"width": 5}}},
+    {"plant": "cattail", "density": 0.2, "placement": {"verb": "riparian", "params": {"width": 4}}},
+    {"plant": "papyrus", "density": 0.04, "placement": {"verb": "riparian", "params": {"width": 6}}},
+    {"plant": "switchcane", "density": 0.05, "placement": {"verb": "riparian", "params": {"width": 9}}}
+  ],
+  "features": [],
+  "creatures": [
+    {"creature": "giant_otter", "count": 6},
+    {"creature": "capybara", "count": 10},
+    {"creature": "yacare_caiman", "count": 16},
+    {"creature": "kingfisher", "count": 4},
+    {"creature": "jaguar", "count": 0.3},
+    {"creature": "piranha", "count": 30},
+    {"creature": "boto", "count": 4},
+    {"creature": "anhinga", "count": 4},
+    {"creature": "sulphur_butterfly", "count": 72},
+    {"creature": "iguana", "count": 6},
+    {"creature": "tapir", "count": 3}
+  ],
+  "collectibles": [],
+  "sound": {"wind": 0.8},
+  "mist": 0.35
+}

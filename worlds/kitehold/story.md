@@ -151,9 +151,9 @@ out of the cloud forest to dig.
 
 ## What no one has explained
 
-The Skylights have bats, and they have something else. Out of the
-largest skylight at dusk, with the bats, come small winged animals the
-size of a dog that are warm to stand near and faintly glow, like the
+The Skylights have bats, and they have something else. Down in the tubes
+and out on the lava go heavy, low, horned animals, longer than a man, that
+are warm to stand near and glow in the cracks between their plates, like the
 inside of Cinderhorn's channels. Kitehold calls them ember drakes. They
 are not seen anywhere far from the lava, and the further the flow is from
 the cone, the fewer there are.

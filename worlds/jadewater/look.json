@@ -1,38 +1,38 @@
 {
-  "notes": "Wet air over a green sea. Jade close to, milky aqua through the towers, and the far ones a blue-green paler than the sky. The haze holds its own colour (it is not held to the sky's value), so from a summit the gorges fill with jade milk instead of going white.",
+  "notes": "Warm wet air at the end of the day. Cream haze close to, going lavender through the towers, the far ones paler than the sky; a lavender sky pinking at the horizon; warm low sun. Greens stay olive and golden, never bright, and the rock reads khaki through the mist.",
   "ramp": [
     {
       "at": 0,
       "color": [
-        0.5,
-        1.12,
-        0.78
+        1.06,
+        0.98,
+        0.84
       ]
     },
     {
       "at": 0.4,
       "color": [
-        0.4,
-        0.9,
-        0.8
+        0.98,
+        0.92,
+        0.9
       ]
     },
     {
       "at": 1,
       "color": [
-        0.3,
-        0.72,
-        0.7
+        0.88,
+        0.85,
+        0.94
       ]
     }
   ],
   "knobs": {
     "ramp_reach": 620.0,
-    "haze_density": 0.9,
+    "haze_density": 1.1,
     "haze_height": 50.0,
     "sky_ramp": 0.7,
-    "contrast": 0.32,
-    "saturation": 1.12,
+    "contrast": 0.26,
+    "saturation": 0.86,
     "ramp_curve": 0.7,
     "ramp_value": 0.35,
     "sky_reach": 0.4,
@@ -41,56 +41,56 @@
     "sun_glow": 0.4
   },
   "ambient": [
-    0.22,
-    1.05,
-    0.92
+    0.95,
+    0.9,
+    0.86
   ],
   "sun_tint": [
-    1.04,
+    1.12,
     1.0,
     0.8
   ],
   "zenith": [
-    0.1,
-    0.5,
-    0.98
+    0.6,
+    0.58,
+    0.8
   ],
   "horizon": [
-    0.52,
-    0.92,
-    0.98
+    0.96,
+    0.86,
+    0.86
   ],
   "tint": [
     {
       "at": 0,
       "color": [
-        0.86,
-        1.02,
-        1.0
+        0.98,
+        0.96,
+        0.98
       ]
     },
     {
       "at": 0.4,
       "color": [
-        0.95,
         1.02,
-        0.98
+        0.99,
+        0.94
       ]
     },
     {
       "at": 0.75,
       "color": [
-        1.04,
-        1.02,
-        0.92
+        1.06,
+        1.0,
+        0.9
       ]
     },
     {
       "at": 1,
       "color": [
-        1.08,
-        1.02,
-        0.88
+        1.1,
+        1.0,
+        0.86
       ]
     }
   ]

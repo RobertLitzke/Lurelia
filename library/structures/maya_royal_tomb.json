@@ -1,7 +1,7 @@
 {
   "name": "maya_royal_tomb",
   "version": 1,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "A two-tier funerary platform 13 m square with a carved altar slab on top, a stair up the east side and, on local -Z, a 1.5 m wide stair tunnel that descends 2.75 m into a vaulted crypt 4 m square with red-painted walls and a stone sarcophagus. It stands 5.75 m above the ground and carves the stair trench and crypt.",
   "size": [80, 40, 64],
   "anchor": [28, 14, 34],

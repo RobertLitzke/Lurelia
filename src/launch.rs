@@ -22,7 +22,7 @@ use std::sync::Mutex;
 /// folder holds nothing the game reads). A world whose world.json says
 /// `"listed": false` is kept for tests and headless measuring (`--world`
 /// still opens it) but left off the menus' list. An atlas (a folder with an
-/// `atlas.json`, notes/UBERWORLD_PLAN.md) is listed first of the places to
+/// `atlas.json`) is listed first of the places to
 /// explore.
 pub fn available() -> Vec<String> {
     let mut out: Vec<String> = crate::worldload::folders().into_iter().filter(|w| info(w).listed).collect();
@@ -40,7 +40,7 @@ pub fn available() -> Vec<String> {
 /// Whether a world can be played as explore (`games`): the worlds
 /// that carry a survey.
 pub fn explorable(name: &str) -> bool {
-    // An atlas is for exploring and nothing else (notes/UBERWORLD_PLAN.md).
+    // An atlas is for exploring and nothing else.
     if crate::world::tiles::is_atlas(name) {
         return true;
     }
@@ -1525,7 +1525,7 @@ pub fn info(world: &str) -> Info {
     info
 }
 
-/// An atlas's `Info` (notes/UBERWORLD_PLAN.md): its start tile's, since the
+/// An atlas's `Info`: its start tile's, since the
 /// game takes the hour, the modes and the vehicles from there, with every
 /// season any tile has and the atlas's own name. Explore only: no zombie
 /// round, arena or race. The sentence under the list is the opening of the

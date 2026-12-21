@@ -10,6 +10,7 @@
 //! entity instance. A creature without an `Anim` component is drawn at rest.
 
 pub mod bones;
+pub mod facets;
 pub mod figure;
 pub mod flesh;
 pub mod flight;
@@ -20,6 +21,7 @@ pub mod ragdoll;
 pub mod sheet;
 pub mod slice;
 pub mod spine;
+pub mod stride;
 pub mod trail;
 pub mod undead;
 
@@ -71,6 +73,29 @@ pub struct Rig {
     pub fly_tip: f32,
     /// How far the neck leans forward in flight (`RigDef::fly_neck`).
     pub fly_neck: f32,
+    /// How much of `fly_tip` the head turns back up in flight: 1 keeps it as
+    /// drawn, less lets it lead forward with the body (a mesh bird's `fly_head`).
+    pub fly_head: f32,
+    /// How far the body crouches as it feeds, a share of the hip height
+    /// (`RigDef::feed_crouch`).
+    pub feed_crouch: f32,
+    /// The head's pitch on the neck as it feeds (`RigDef::feed_head`).
+    pub feed_head: Option<f32>,
+    /// How far the neck bones bend down as it feeds, radians, in place of
+    /// the graze motor's 1.3 (a mesh file's `feed_neck`: the flamingo's long
+    /// neck needs more to put the bill in the water).
+    pub feed_neck: Option<f32>,
+    /// How a perched bird folds its wings, when not flight.rs's own fold:
+    /// (pitch, yaw, up) of the inner wing and of the tip on it, for the
+    /// right wing (side +1). Only a faceted mesh sets it (facets.rs).
+    pub wing_fold: Option<[[f32; 3]; 2]>,
+    /// How this body lies on its back afloat, per bone (pitch, yaw, roll),
+    /// in place of `swim::back_pose`'s by role; the root's entry is unused
+    /// (the roll over is the swim's own). Only a faceted mesh sets it
+    /// (facets.rs): the otter's paws folded on its chest.
+    pub back_pose: Option<Vec<Vec3>>,
+    /// Planted feet (`RigDef::stride`, stride.rs).
+    pub stride: Option<crate::defs::rig::StrideDef>,
 }
 
 impl Rig {
@@ -107,6 +132,9 @@ pub struct Pose {
     /// how far the jiggle has thrown it, creature frame, metres.
     pub sag: f32,
     pub jiggle: Vec3,
+    /// A bird's wing fold, 0 spread to 1 folded (flight.rs): a faceted wing
+    /// with a folded twin (facets.rs `folded`) swaps to it as this closes.
+    pub fold: f32,
 }
 
 impl Pose {
@@ -117,6 +145,7 @@ impl Pose {
             tuck: Vec::new(),
             sag: 0.0,
             jiggle: Vec3::ZERO,
+            fold: 0.0,
         }
     }
 
@@ -128,6 +157,7 @@ impl Pose {
         self.tuck.clear();
         self.sag = 0.0;
         self.jiggle = Vec3::ZERO;
+        self.fold = 0.0;
     }
 
     pub fn lerp(&self, other: &Pose, t: f32) -> Pose {
@@ -151,6 +181,7 @@ impl Pose {
         out.bones.extend((0..n).map(|i| at(self, i).lerp(at(other, i), t)));
         out.sag = self.sag + (other.sag - self.sag) * t;
         out.jiggle = self.jiggle.lerp(other.jiggle, t);
+        out.fold = self.fold + (other.fold - self.fold) * t;
     }
 }
 
@@ -343,24 +374,79 @@ pub fn push_parts_at(
         } else {
             scale
         };
-        let w = at + yq * jp;
+        let mut w = at + yq * jp;
         // The parent's rotation, for the seam of a smooth part, which
         // follows it (mesh/decimate.rs): x, y, z of the quaternion, w >= 0.
         let pq = b.parent.and_then(|p| fk.get(p)).map_or(Quat::IDENTITY, |f| f.1);
         let pq = if pq.w < 0.0 { -pq } else { pq };
-        out.push((
-            model,
-            Instance {
-                pos_yaw: [w.x, w.y, w.z, yaw],
-                info: [pm.voxel * s, pm.pivot.x, pm.pivot.y, pm.pivot.z],
-                tint,
-                rot: [q.x, q.y, q.z, q.w],
-                shift: [shift[0], shift[1], shift[2], 0.0],
-                flesh: rig.soft.as_ref().map_or([[0.0; 4]; 3], |s| s.instance(rig, pose, &fk[..], voxel * scale, bi)),
-                glow: [0.0, pq.x, pq.y, pq.z],
-                fade: [0.0; 4],
-            },
-        ));
+        let flesh = rig.soft.as_ref().map_or([[0.0; 4]; 3], |s| s.instance(rig, pose, &fk[..], voxel * scale, bi));
+        // A faceted wing with a folded twin (facets.rs): as the fold closes
+        // the spread wing shrinks into its shoulder and the twin, lying on
+        // the flank, grows out of it, turning with the body. A rigid spread
+        // wing can't stack its feathers the way a folded one does.
+        // A wing tip on such a wing shrinks with it, toward the shoulder.
+        // Any other bone's twin (the body: round standing, sleek in flight)
+        // turns with the bone itself and takes over at once mid-fold, while
+        // the wings are moving.
+        let twin_of = |m: usize| models.get(m).and_then(|x| x.lod.as_ref()).and_then(|l| l.folded).map(|d| m + d);
+        let twin = twin_of(model);
+        let wing = b.role == Role::Wing;
+        let on_twin = b.parent.filter(|&p| wing && twin_of(rig.bones[p].model + base).is_some());
+        let f = pose.fold.clamp(0.0, 1.0);
+        let grow = |a: f32, b: f32| {
+            let t = ((f - a) / (b - a)).clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        let mut s_spread = s;
+        if let (Some(p), None) = (on_twin, twin) {
+            let k = 1.0 - grow(0.45, 0.9);
+            if k <= 0.01 {
+                continue;
+            }
+            s_spread = s * k;
+            w = at + yq * (fk[p].0 + (jp - fk[p].0) * k);
+        }
+        if let Some(k) = twin {
+            let swap = if f >= 0.6 { 1.0 } else { 0.0 };
+            s_spread = s * if wing { 1.0 - grow(0.45, 0.9) } else { 1.0 - swap };
+            let s_fold = s * if wing { grow(0.3, 0.8) } else { swap };
+            let tq = if b.parent.is_some() { pq } else { q };
+            if let (Some(fm), true) = (models.get(k), s_fold > 0.01) {
+                out.push((
+                    k,
+                    Instance {
+                        pos_yaw: [w.x, w.y, w.z, yaw],
+                        info: [fm.voxel * s_fold, fm.pivot.x, fm.pivot.y, fm.pivot.z],
+                        tint,
+                        rot: [tq.x, tq.y, tq.z, tq.w],
+                        shift: [shift[0], shift[1], shift[2], 0.0],
+                        flesh,
+                        glow: [0.0, pq.x, pq.y, pq.z],
+                        fade: [0.0; 4],
+                    },
+                ));
+            }
+            if s_spread <= 0.01 {
+                continue;
+            }
+        }
+        let inst = Instance {
+            pos_yaw: [w.x, w.y, w.z, yaw],
+            info: [pm.voxel * s_spread, pm.pivot.x, pm.pivot.y, pm.pivot.z],
+            tint,
+            rot: [q.x, q.y, q.z, q.w],
+            shift: [shift[0], shift[1], shift[2], 0.0],
+            flesh,
+            glow: [0.0, pq.x, pq.y, pq.z],
+            fade: [0.0; 4],
+        };
+        // Its feather cards (facets.rs `feathers`) ride on the same instance;
+        // the renderer draws them up close only, and not at all with
+        // `Settings::feathers` off.
+        if let Some(k) = pm.lod.as_ref().and_then(|l| l.feathers).map(|d| model + d) {
+            out.push((k, inst));
+        }
+        out.push((model, inst));
     }
 }
 
@@ -510,6 +596,13 @@ mod tests {
             sit_up: 0.0,
             fly_tip: 0.0,
             fly_neck: 0.0,
+            fly_head: 1.0,
+            feed_crouch: 0.0,
+            feed_head: None,
+            feed_neck: None,
+            stride: None,
+            back_pose: None,
+            wing_fold: None,
             bones: vec![b("body", None, [16.0, 10.0, 16.0]), b("neck", Some(0), [16.0, 12.0, 10.0]), b("head", Some(1), [16.0, 18.0, 10.0])],
         }
     }

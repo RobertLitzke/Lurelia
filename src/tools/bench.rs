@@ -32,7 +32,7 @@ pub enum Route {
     Corners,
     /// (An atlas) a flight at 80 m/s from the spawn over the middle of every
     /// tile, row by row, 70 m over the highest ground just ahead: tiles
-    /// promoted and let go all the way (notes/UBERWORLD_PLAN.md).
+    /// promoted and let go all the way.
     Atlas,
 }
 

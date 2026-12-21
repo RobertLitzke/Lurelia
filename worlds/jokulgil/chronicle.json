@@ -2568,6 +2568,8 @@
    "year": 1850,
    "event": "network",
    "cause": "THE MINE: galleries bored through the ice of the tongue, following the ore under it, in loops and dead ends",
+   "cave": "ice_cave",
+   "radius": 2.0,
    "height": 46.7,
    "wander": 4,
    "nodes": {

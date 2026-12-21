@@ -77,6 +77,7 @@ impl Params {
             Goal::Relic => s.relic as f32 / self.relic_points.max(1.0),
             Goal::Captures => s.kills as f32 + s.caps as f32 * self.capture_points.max(0.0),
             Goal::Kills | Goal::TeamKills => s.kills as f32,
+            Goal::Ladder => s.rung as f32,
         }
     }
 

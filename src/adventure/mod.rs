@@ -1,4 +1,4 @@
-//! The kart adventure (notes/MISSIONS.md): a roguelike run of about 45-50
+//! The kart adventure: a roguelike run of about 45-50
 //! minutes across a generated map of races and stops, three legs each
 //! closed by a showdown. Pick a road, race or stop, take a reward, go on.
 //!

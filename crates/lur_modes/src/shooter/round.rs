@@ -61,6 +61,9 @@ pub enum Goal {
     /// side with the most between them (relic.rs). Kills only break a tie
     /// the relic's holder does not.
     Relic,
+    /// GUN LADDER (ladder.rs): the first to finish the ladder wins; if the
+    /// clock runs out first, the highest rung, then the most kills.
+    Ladder,
 }
 
 /// The two sides' names and colours, for the board and the HUD. Side 0 is
@@ -309,7 +312,7 @@ impl Round {
         }
         let first = side.unwrap_or(0);
         let rows: Vec<(String, Score, Option<u8>)> = scores.iter().enumerate().map(|(i, (n, s))| (n.clone(), *s, teams.get(i).copied().flatten())).collect();
-        let (rows, me, fighters) = placed(rows, |_, (_, s, t)| (*t != Some(first), std::cmp::Reverse(s.relic), std::cmp::Reverse(s.caps), std::cmp::Reverse(s.kills), s.deaths));
+        let (rows, me, fighters) = placed(rows, |_, (_, s, t)| (*t != Some(first), !s.topped, std::cmp::Reverse(s.rung), std::cmp::Reverse(s.relic), std::cmp::Reverse(s.caps), std::cmp::Reverse(s.kills), s.deaths));
         let awards = awards(&rows, true, self.goal == Goal::Captures);
         self.put_up(Board {
             rows,
@@ -335,11 +338,12 @@ impl Round {
     /// The deathmatch board: most kills first, then fewest deaths, so a tie
     /// on the target goes to whoever died less getting there. With the
     /// relic, most relic points first; level on those, whoever holds it
-    /// now, then the kills.
+    /// now, then the kills. On the gun ladder, whoever finished it, then
+    /// the highest rung (all others are level on both).
     fn end_alone(&mut self, scores: &[(String, Score)]) {
         let rows: Vec<(String, Score, Option<u8>)> = scores.iter().map(|(n, s)| (n.clone(), *s, None)).collect();
         let holder = self.holder;
-        let (rows, me, fighters) = placed(rows, |i, (_, s, _)| (std::cmp::Reverse(s.relic), holder != Some(i), std::cmp::Reverse(s.kills), s.deaths));
+        let (rows, me, fighters) = placed(rows, |i, (_, s, _)| (!s.topped, std::cmp::Reverse(s.rung), std::cmp::Reverse(s.relic), holder != Some(i), std::cmp::Reverse(s.kills), s.deaths));
         let awards = awards(&rows, false, false);
         self.put_up(Board {
             rows,
@@ -377,7 +381,7 @@ impl Round {
                     self.end_teams(t, scores, teams);
                 }
             }
-            Goal::Captures | Goal::Relic => {}
+            Goal::Captures | Goal::Relic | Goal::Ladder => {}
         }
     }
 
@@ -402,7 +406,7 @@ impl Round {
         if self.clock >= self.time_s {
             match self.goal {
                 Goal::Kills => self.end_alone(scores),
-                Goal::Relic if teams.iter().all(|t| t.is_none()) => self.end_alone(scores),
+                Goal::Relic | Goal::Ladder if teams.iter().all(|t| t.is_none()) => self.end_alone(scores),
                 _ => self.end_teams(totals, scores, teams),
             }
         }
@@ -424,7 +428,7 @@ impl Round {
         }
         match self.goal {
             Goal::Kills => self.end_alone(scores),
-            Goal::Relic if teams.iter().all(|t| t.is_none()) => self.end_alone(scores),
+            Goal::Relic | Goal::Ladder if teams.iter().all(|t| t.is_none()) => self.end_alone(scores),
             Goal::TeamKills => self.end_teams(team_kills(scores, teams), scores, teams),
             _ => self.end_teams(totals, scores, teams),
         }
@@ -533,7 +537,7 @@ impl Round {
 
     /// Which columns the sheet wants for this match.
     pub fn kinds(&self) -> Kinds {
-        Kinds { flags: self.goal == Goal::Captures, relic: self.goal == Goal::Relic }
+        Kinds { flags: self.goal == Goal::Captures, relic: self.goal == Goal::Relic, ladder: self.goal == Goal::Ladder }
     }
 
     /// The board's rows as the sheet's lines.
@@ -582,6 +586,9 @@ impl Round {
         self.draw_awards(hud, board, t, rows_end + AWARD_AFTER, w, h, s);
         // The columns this match counts: captures first in capture the flag.
         let mut cols: Vec<(&str, fn(&Score) -> u32)> = Vec::new();
+        if self.goal == Goal::Ladder {
+            cols.push(("RUNG", |s: &Score| s.rung));
+        }
         if self.goal == Goal::Captures {
             cols.push(("CAPS", |s: &Score| s.caps));
         }
@@ -685,6 +692,7 @@ impl Round {
         pops.headline(hud, (w - hw) * 0.5, r.y, size, ink, colour, t.min(100.0), &heading);
         let what = match (self.target(), self.goal) {
             (_, Goal::Relic) => Some("MOST TIME WITH THE RELIC".to_string()),
+            (_, Goal::Ladder) => Some("FIRST TO THE TOP OF THE LADDER".to_string()),
             (Some(t), Goal::Captures) => Some(format!("FIRST TO {t} CAPTURES")),
             (Some(t), _) => Some(format!("FIRST TO {t}")),
             (None, _) => None,

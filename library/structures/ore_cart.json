@@ -2,10 +2,10 @@
   "name": "ore_cart",
   "version": 2,
   "introduced_by": "redrock",
-  "notes": "A steel ore tub on 0.75 m gauge rail, 2 m long, heaped with copper ore, wheels flanged on two axles and a coupling hook at each end; 3 m of track under it, long axis along local Z.",
+  "notes": "A steel ore tub on 0.75 m gauge rail, 2 m long, heaped with copper ore, wheels flanged on two axles and a coupling hook at each end; 3 m of track under it, long axis along local Z. Levelled, so the rails sit on a bed rather than half sunk in a slope.",
   "size": [10, 11, 12],
   "anchor": [5, 0, 6],
-  "level": false,
+  "level": true,
   "tags": ["harlow"],
   "slots": {
     "iron": "rust_iron",

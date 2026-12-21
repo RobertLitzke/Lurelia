@@ -1,0 +1,74 @@
+{
+  "name": "ice_cave",
+  "version": 1,
+  "introduced_by": "caves",
+  "notes": "A hollow in glacier ice: a melt channel or a gallery bored through it, round and even, its walls scalloped by the air that moves through, icicles along the roof and blocks of fallen ice on the floor. The daylight comes through the ice itself, so it is never dark and the roof glows bluer than the floor.",
+  "shape": {
+    "wide": 1.0,
+    "tall": 1.05,
+    "floor": 0.6,
+    "tilt": 0.0,
+    "rough": 0.07,
+    "grain": 0.45
+  },
+  "pacing": {
+    "squeeze": 0.95,
+    "swell": 1.15,
+    "every": 30,
+    "rooms": 0.0
+  },
+  "wall": "fall_ice_blue",
+  "floor": "dirty_ice",
+  "formations": [
+    {
+      "form": "hang",
+      "mat": "glacier_ice",
+      "spacing": 1.0,
+      "chance": 0.45,
+      "length": [
+        0.25,
+        1.1
+      ],
+      "radius": [
+        0.06,
+        0.15
+      ],
+      "walk": 0.0,
+      "headroom": 2.3
+    },
+    {
+      "form": "boulder",
+      "mat": "glacier_ice",
+      "spacing": 8,
+      "chance": 0.2,
+      "length": [
+        0.6,
+        1.6
+      ],
+      "walk": 0.6
+    }
+  ],
+  "light": {
+    "fill": [
+      150,
+      195,
+      235
+    ],
+    "level": 0.65,
+    "floor_lift": 0.8,
+    "fog": [
+      70,
+      110,
+      140
+    ],
+    "fog_density": 0.012,
+    "wet": 0.5,
+    "exposure": 1.4
+  },
+  "creatures": [
+    {
+      "creature": "stoat",
+      "count": 0.3
+    }
+  ]
+}

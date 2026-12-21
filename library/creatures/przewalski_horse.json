@@ -33,5 +33,57 @@
     {"op": "box", "from": [14, 35, 16], "to": [18, 38, 21], "mat": "mane", "part": "neck"}
   ],
   "vary": {"size": 0.07, "shade": 0.1, "hue": 0.04},
+  "rig": {
+    "plan": "quadruped",
+    "feed_head": 0.0,
+    "bones": [
+      {"name": "body", "role": "root"},
+      {"name": "neck", "role": "neck", "parent": "body", "joint": [16.0, 26.266, 17.994]},
+      {"name": "head", "role": "head", "parent": "neck", "joint": [16.0, 36.023, 11.24]},
+      {"name": "ear_l", "role": "ear", "parent": "head", "joint": [13.749, 39.024, 9.739], "side": "l"},
+      {"name": "ear_r", "role": "ear", "parent": "head", "joint": [18.251, 39.024, 9.739], "side": "r"},
+      {"name": "leg_fl", "role": "leg", "parent": "body", "joint": [12.998, 19.512, 20.996], "side": "l", "pair": 0},
+      {
+        "name": "leg_fl_low",
+        "role": "leg",
+        "parent": "leg_fl",
+        "joint": [12.998, 10.507, 20.996],
+        "claims": [[[9, 0, 15], [16, 11, 26]]],
+        "side": "l",
+        "pair": 0
+      },
+      {"name": "leg_fr", "role": "leg", "parent": "body", "joint": [19.002, 19.512, 20.996], "side": "r", "pair": 0},
+      {
+        "name": "leg_fr_low",
+        "role": "leg",
+        "parent": "leg_fr",
+        "joint": [19.002, 10.507, 20.996],
+        "claims": [[[15, 0, 15], [22, 11, 26]]],
+        "side": "r",
+        "pair": 0
+      },
+      {"name": "leg_hl", "role": "leg", "parent": "body", "joint": [12.998, 19.512, 37.507], "side": "l", "pair": 1},
+      {
+        "name": "leg_hl_low",
+        "role": "leg",
+        "parent": "leg_hl",
+        "joint": [12.998, 10.507, 37.507],
+        "claims": [[[9, 0, 32], [16, 11, 43]]],
+        "side": "l",
+        "pair": 1
+      },
+      {"name": "leg_hr", "role": "leg", "parent": "body", "joint": [19.002, 19.512, 37.507], "side": "r", "pair": 1},
+      {
+        "name": "leg_hr_low",
+        "role": "leg",
+        "parent": "leg_hr",
+        "joint": [19.002, 10.507, 37.507],
+        "claims": [[[15, 0, 32], [22, 11, 43]]],
+        "side": "r",
+        "pair": 1
+      },
+      {"name": "tail", "role": "tail", "parent": "body", "joint": [16.0, 25.516, 40.508]}
+    ]
+  },
   "realms": ["real", "ice_age"]
 }

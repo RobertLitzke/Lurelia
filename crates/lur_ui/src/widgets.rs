@@ -366,14 +366,19 @@ pub fn draw_menu<C>(hud: &mut Hud, menu: &mut Menu, heading: &str, items: &[Item
     };
     // A line with a smaller one under its value stands that much taller.
     let st = italic(u, 1.55);
-    let sub_h = (1.5 * u).round();
+    // Room for the sub line's ascenders clear of the value's descenders
+    // (an italic "Off" over "needs a cup's table" ran into it at 1.5).
+    let sub_h = (2.4 * u).round();
     let subs = rows.iter().filter(|i| i.sub.is_some()).count() as f32 * sub_h;
     let room_lines = room - subs;
     // A list a little too long for its room closes its lines up before it
     // scrolls: the launch screen's dozen lines are better all in view,
     // tighter, than nine of them and a bar.
     if rows.len() as f32 * pitch > room_lines {
-        pitch = (room_lines / rows.len() as f32).floor().clamp((1.5 * size).round(), pitch);
+        // Never below 1.5 lines of type, nor above the pitch it had; min()
+        // keeps the floor from passing the ceiling when the type is large.
+        let least = (1.5 * size).round().min(pitch);
+        pitch = (room_lines / rows.len() as f32).floor().clamp(least, pitch);
     }
     let row_h = |i: &Item<C>| pitch + if i.sub.is_some() { sub_h } else { 0.0 };
     // A list too long for the window is scrolled instead of running off the
@@ -495,7 +500,7 @@ pub fn draw_menu<C>(hud: &mut Hud, menu: &mut Menu, heading: &str, items: &[Item
             right = if lit {
                 let aw = Hud::measure(vt, "\u{2039}  ") + 1.2 * u;
                 minus = [vx - 0.6 * u, ry, aw, line_h];
-                let ink = if it.dim { with_a(p.apricot, 0.45) } else { p.apricot };
+                let ink = if it.dim { with_a(p.apricot, 0.7) } else { p.apricot };
                 let end = vx + hud.set_lit(vt, vx, base, Ink::Flat(ink), 0.6, &format!("\u{2039}  {v}  \u{203a}"));
                 plus = [end - aw + 0.6 * u, ry, aw, line_h];
                 end
@@ -507,7 +512,7 @@ pub fn draw_menu<C>(hud: &mut Hud, menu: &mut Menu, heading: &str, items: &[Item
             // What the value comes to, under it where the value starts.
             if let Some(sub) = &it.sub {
                 let sx = vx + Hud::measure(vt, "\u{2039}  ") + vt.track * vt.size;
-                let end = sx + hud.set_lit(st, sx, base + 1.8 * u, Ink::Flat(with_a(p.note, if lit { 0.95 } else { 0.75 })), 0.5, sub);
+                let end = sx + hud.set_lit(st, sx, base + 2.7 * u, Ink::Flat(with_a(p.note, if lit { 0.95 } else { 0.75 })), 0.5, sub);
                 right = right.max(end);
             }
         }

@@ -81,6 +81,49 @@ who killed the player last, the lead). The match's rules write to it and never r
   `race_hit_by`. LOW GRAVITY sends `Float` on landing after 1.6 s or more in the air
   (`race_float`, HANG TIME and the seconds), since the jump moments do not scale with
   air time.
+  Every landing of the player's kart after 0.5 s or more in the air is `RaceMoment::Landed`
+  (air time, impact speed, and whether it came down clean, from `vehicle::Landed`), played
+  by `Race::landed` in `juice/race.rs`. A clean one under 0.9 s is only felt
+  (`race_touchdown`: a thump sized by the fall, a small view dip, rumble). From 0.9 s it is
+  lettered in the race lettering with CLEAN under it: `race_landed` with the air time,
+  `race_landed_big` (BIG AIR, gold, a rush at the edges) from 1.6 s and `race_landed_huge`
+  (HUGE AIR, a gold tint and confetti) from 2.6 s. A bad landing (not square, striking
+  harder than the kart's `clean_impact`, or still bouncing at 0.3 s) is never celebrated:
+  from 0.9 s it is `race_landed_flat`, the seconds smaller and plain orange with LANDED FLAT under them and
+  a deeper dip, and one that struck at 9 m/s or more (`HARD_HIT`) is `race_landed_hard`
+  (HARD LANDING in the alert lettering, a shake and a roll). The kart's clean landing is
+  strict (3.5 m/s), so the race's bots, who never pitch the nose to the slope, mostly land
+  flat. The view dip is
+  the recipe's `view.dip` (metres the eye drops, eased in and back out like the rest of
+  `view`, at most `DIP_MOST`). The thump is `Kind::Touchdown(impact)`, through
+  `Play::noise`, louder and lower as the fall grows.
+  One landing lights one lettering. Landed wins: HANG TIME is held back for 0.5 s
+  (`ONE_LANDING_S`) after a lettered landing, both use the say key `air` so one replaces
+  the other, and the landing boost (`race_boost_landing`) has no words, only its kick
+  sound. The ride's own plain note (CLEAN LANDING and the seconds) is not shown in a race
+  (`ride/drive.rs`). An air trick landed clean (`vehicle/trick.rs`, named in `Landed::tricks`)
+  is lettered a tier up from its air time, even under 0.9 s: `race_landed_big` under 1.6 s,
+  else `race_landed_huge`, with the trick's name (DOUBLE FLIP, FLIP + BARREL ROLL) as the big
+  line and the seconds and CLEAN under it. The squash of the kart on its wheels (every kart, by impact) and the
+  dust ring at the wheels (`landing_ring`, the colour of what each wheel landed on) are
+  the game's own (`vehicle/mod.rs` `squash`, `fx/hooks.rs` `landing`), not juice.
+  Every boost the player gets is a short sound from one family (`noises::Kick`: a shared
+  air sweep and thump with a top for each source). The drift release, rocket start and
+  bounty keep their recipes and swap the chime for the kick through `Play::noise`;
+  `RaceMoment::Boost(Kick)` covers the rest: `race_boost_pad`, `race_boost_landing` for a
+  clean landing, and `race_boost_item` for the dash. An old build still plays the recipes'
+  chimes. Leaving a slipstream that had caught is `RaceMoment::Slingshot`
+  (`race_slingshot`: a pop, a view kick and SLINGSHOT in pale blue).
+  While the player drifts, `Feel::drift` (tier+1 over 4) and `Feel::drift_dir` give a small
+  shake (`DRIFT_SHAKE`), a rumble on the rumble channel (`DRIFT_RUMBLE`) and the camera
+  sliding up to `DRIFT_SLIDE_M` toward the outside of the turn, eased at `DRIFT_SLIDE_RATE`
+  and scaled by motion; it never slides on foot. A slipstream's charge holds two wind
+  voices (`Kind::Wind`, keys `WIND_KEY` and the next), the open one fading and the tight
+  one rising and lifting in pitch as it charges, scaled by sound. The squeal, the lean,
+  the tier-coloured exhaust, the boost flame and the driver thrown back are the game's own
+  (`race/mod.rs` `engines`, `vehicle/mod.rs`, `fx/hooks.rs` `exhaust`, `vehicle/draw.rs`),
+  like the drift smoke, and the ribbons and the markers for karts behind are drawn by the
+  race (`race/feel.rs` `draw_draft`, `race/behind.rs`).
 - **The arena** is crisp. Kills go up with up to two medals (docs/SHOOTER.md, "The dead"), and
   each kill of a streak sounds higher. The map's name over the opening shot, FIGHT, the lead,
   match point, the last minute, flags and the result are banners, and a bot on a run is a
@@ -100,6 +143,15 @@ who killed the player last, the lead). The match's rules write to it and never r
   deep chime and a rumble, louder when it is the player; each step it grows after that is
   `arena_juggernaut_grow`, a callout whose chime rises with the size. Both use the fighter's
   own colour.
+  GUN LADDER (docs/SHOOTER.md) sends `ArenaMoment::Ladder`. The player's step up is
+  `arena_ladder_up`: the new gun's name as a banner in `arena_hot`, RUNG n OF m under it,
+  and a chime that rises a step with each rung. Reaching the last rung is
+  `arena_ladder_last`, bigger, gold and with confetti, ONE KILL WINS under the digger's
+  name. Anybody else reaching it is `arena_ladder_warn` to everybody: NAME HAS THE DIGGER
+  in the alert lettering, a red pulse and the warning chime. Going down a rung (your own
+  death) is `arena_ladder_down`, a dull callout. All four share the say key `ladder`.
+  The spawn ring, the minigun's tracers and the spent casings are the game's own
+  (docs/SHOOTER.md), not juice.
 - **The zombie round** keeps quiet so that hordes land. An ordinary kill is only felt. Danger
   (how many are after the player, and how near) darkens the edges quickly and lifts slowly, with
   a heartbeat. Being held closes the view in and pulls it about. A refuge is warmer and quieter.

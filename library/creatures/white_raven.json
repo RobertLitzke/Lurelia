@@ -1,0 +1,16 @@
+{
+  "name": "white_raven",
+  "version": 1,
+  "introduced_by": "kaldvik",
+  "notes": "A white raven: leucistic, not albino, so its eyes stay dark; pinkish bill and legs. Very few are ever seen, and people remember where.",
+  "colors": {
+    "body": [238, 236, 230],
+    "head": [240, 238, 232],
+    "wing": [232, 230, 224],
+    "tail": [236, 234, 228],
+    "beak": [214, 182, 170],
+    "legs": [214, 182, 170]
+  },
+  "like": "raven",
+  "rarity": 0.004
+}

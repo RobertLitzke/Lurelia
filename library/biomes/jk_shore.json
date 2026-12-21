@@ -16,7 +16,9 @@
     {"creature": "eider", "count": 4},
     {"creature": "black_oystercatcher", "count": 4},
     {"creature": "gull", "count": 3},
-    {"creature": "harbor_seal", "count": 2}
+    {"creature": "harbor_seal", "count": 2},
+    {"creature": "aurora_eel", "count": 1.1},
+    {"creature": "polar_bear", "count": 0.4}
   ],
   "collectibles": [{"item": "seashell", "density": 0.002, "placement": {"verb": "scatter", "params": {}}}]
 }

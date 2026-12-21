@@ -1,8 +1,8 @@
 {
   "name": "street_maple",
-  "version": 3,
+  "version": 4,
   "introduced_by": "city",
-  "notes": "A planted street maple: smaller and tidier than the bigleaf, a few leaves turning, its trunk tapering into smooth limbs. v2: tapered trunk and tube limbs. v3: the few trees turning early are now a morph, and in autumn each tree goes mostly scarlet, crimson or orange, some ochre gold, a few still olive.",
+  "notes": "A planted street maple: smaller and tidier than the bigleaf, a few leaves turning, its trunk tapering into smooth limbs. v2: tapered trunk and tube limbs. v3: the few trees turning early are now a morph, and in autumn each tree goes mostly scarlet, crimson or orange, some ochre gold, a few still olive. Forests taller (2026-12-18): no tiers, though its parent's crown now has them.",
   "height": [7, 10],
   "trunk_radius": [0.2, 0.28],
   "crown_radius": [2.4, 3.4],
@@ -32,5 +32,6 @@
   "like": "maple",
   "trunk_taper": 0.55,
   "thin_limbs": 0.2,
-  "tube_limbs": true
+  "tube_limbs": true,
+  "tier": 0.0
 }

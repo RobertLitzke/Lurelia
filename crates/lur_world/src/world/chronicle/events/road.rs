@@ -72,7 +72,8 @@ impl Process for Road {
             }
         }
         let off = vec![0.0; line.len()];
-        let spans = grade_strip(cx, &line, &base, &off, &[], &Strip { width: *width, mat: m, shoulder: sh, margin: 6.0, steps: 0.0 });
+        let spans = grade_strip(cx, &line, &base, &off, &[], &Strip { width: *width, mat: m, shoulder: sh, margin: 6.0, steps: 0.0, fray: 0.0 });
+        cx.state.get::<crate::world::route::Ways>().push(crate::world::route::Way::new(line.clone(), width * 0.5));
         for (a, b, y) in &spans {
             cx.pois.push(Poi { name: format!("road gap to bridge, deck {y:.1} m"), pos: (*a + *b) * 0.5, cause });
         }

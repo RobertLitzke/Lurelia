@@ -1,0 +1,109 @@
+{
+  "name": "jungle_stump",
+  "version": 1,
+  "introduced_by": "jadewater",
+  "notes": "The broken stump of an old fig, a metre out of the ground on a flared foot, hollow at the top with moss in it, and six roots snaking out 3 to 5 m over the jungle floor, half sunk, 30 cm proud at most. Moss on the upper stump. Carves nothing.",
+  "size": [40, 10, 40],
+  "anchor": [20, 2, 20],
+  "level": false,
+  "decays": false,
+  "tags": ["natural"],
+  "slots": {"bark": "banyan_bark", "moss": "karst_moss"},
+  "ops": [
+    {"op": "ellipsoid", "centre": [20, 2.5, 20], "radius": [5.2, 2.6, 5.2], "mat": "bark", "part": "stump"},
+    {
+      "op": "segment",
+      "points": [[20, 1, 20], [20, 5, 20], [20.3, 7, 19.8]],
+      "radius": 3.4,
+      "mat": "bark",
+      "part": "stump"
+    },
+    {"op": "ellipsoid", "centre": [20.3, 8.2, 19.8], "radius": [2.6, 1.6, 2.6], "mat": "air", "part": "stump"},
+    {"op": "ellipsoid", "centre": [19.4, 7.4, 20.6], "radius": [2.2, 0.9, 1.8], "mat": "moss", "part": "moss"},
+    {
+      "op": "segment",
+      "points": [[23.47, 2.05, 19.57], [26.47, 2.3, 19.86], [29.44, 1.75, 20.39]],
+      "radius": 1.4,
+      "mat": "bark",
+      "part": "roots"
+    },
+    {
+      "op": "segment",
+      "points": [[29.44, 1.75, 20.39], [32.35, 2.0, 18.63], [35.04, 1.45, 16.68]],
+      "radius": 0.9,
+      "mat": "bark",
+      "part": "roots"
+    },
+    {
+      "op": "segment",
+      "points": [[21.28, 2.05, 23.26], [22.53, 2.3, 25.78], [24.42, 1.75, 27.97]],
+      "radius": 1.4,
+      "mat": "bark",
+      "part": "roots"
+    },
+    {
+      "op": "segment",
+      "points": [[24.42, 1.75, 27.97], [27.24, 2.0, 29.47], [29.82, 1.45, 30.97]],
+      "radius": 0.9,
+      "mat": "bark",
+      "part": "roots"
+    },
+    {
+      "op": "segment",
+      "points": [[18.51, 2.05, 23.17], [18.12, 2.3, 26.31], [18.93, 1.75, 29.61]],
+      "radius": 1.4,
+      "mat": "bark",
+      "part": "roots"
+    },
+    {
+      "op": "segment",
+      "points": [[18.93, 1.75, 29.61], [18.66, 2.0, 32.68], [16.68, 1.45, 35.49]],
+      "radius": 0.9,
+      "mat": "bark",
+      "part": "roots"
+    },
+    {
+      "op": "segment",
+      "points": [[16.65, 2.05, 21.02], [13.11, 2.3, 23.05], [9.51, 1.75, 24.88]],
+      "radius": 1.4,
+      "mat": "bark",
+      "part": "roots"
+    },
+    {
+      "op": "segment",
+      "points": [[9.51, 1.75, 24.88], [5.34, 2.0, 25.36], [0.59, 1.45, 23.04]],
+      "radius": 0.9,
+      "mat": "bark",
+      "part": "roots"
+    },
+    {
+      "op": "segment",
+      "points": [[17.26, 2.05, 17.82], [14.42, 2.3, 15.58], [12.35, 1.75, 12.45]],
+      "radius": 1.4,
+      "mat": "bark",
+      "part": "roots"
+    },
+    {
+      "op": "segment",
+      "points": [[12.35, 1.75, 12.45], [11.14, 2.0, 8.69], [9.35, 1.45, 5.5]],
+      "radius": 0.9,
+      "mat": "bark",
+      "part": "roots"
+    },
+    {
+      "op": "segment",
+      "points": [[20.54, 2.05, 16.54], [22.0, 2.3, 13.01], [24.8, 1.75, 10.06]],
+      "radius": 1.4,
+      "mat": "bark",
+      "part": "roots"
+    },
+    {
+      "op": "segment",
+      "points": [[24.8, 1.75, 10.06], [26.93, 2.0, 6.91], [26.69, 1.45, 2.66]],
+      "radius": 0.9,
+      "mat": "bark",
+      "part": "roots"
+    },
+    {"op": "recolour", "at": [14, 5, 17], "until": [27, 8, 27], "from": "bark", "to": "moss"}
+  ]
+}

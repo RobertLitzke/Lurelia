@@ -1,0 +1,14 @@
+{
+  "name": "pillar_steps",
+  "version": 1,
+  "introduced_by": "jadewater",
+  "notes": "The stairs cut up the faces of Jadewater's terraced pillar: 2.2 m wide, half-metre risers of the temple's dressed stone, switching back on level landings where the cliff is sheer.",
+  "ground": "grade",
+  "width": 2.2,
+  "mat": "temple_stone",
+  "shoulder": "karst_soil",
+  "margin": 1.5,
+  "deck": {"thick": 0.5, "mat": "temple_stone"},
+  "steps": 0.5,
+  "tags": ["path", "stair"]
+}

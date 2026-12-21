@@ -1,7 +1,7 @@
 {
   "name": "howler_monkey",
   "version": 2,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "Black-and-gold howler (Alouatta caraya), the male form: stocky and heavy, deep chest and pot belly, a big head with a short, deep, forward-jutting dog-like face of bare dark skin, the throat swollen under a thick black beard that makes the jaw huge, long strong limbs with long hands and feet, and a thick prehensile tail curled at the tip with a bare patch on the underside of the curl. Shaggy black coat. Troops live up in the crowns (the canopy movement) and come down only to cross open ground or drink, and a dawn roar carries for kilometres. The female is the golden-buff form (howler_monkey_female, drawn through forms; it spawns as this entry). Built on the monkey, redrawn at 0.025 m a voxel (20 along its 0.5 m height); v2 redraws the shapes.",
   "voxel": 0.025,
   "grid": [32, 34, 56],

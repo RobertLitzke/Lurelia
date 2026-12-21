@@ -3,6 +3,7 @@
 
 use super::moment::{RaceMoment, Reveal, Rival, Start};
 use super::{Director, Feel, Moment, Play, Say};
+use crate::noises::{Kick, Kind};
 
 /// Seconds between the beats of an incoming rocket, far off and close. The
 /// close one keeps the edge's pulses under three a second.
@@ -18,8 +19,21 @@ const LAST_LAP: f32 = 1.3;
 /// buzzes; and the hull points of a hit that sounds and pops fullest.
 const TICK_S: f32 = 0.07;
 const TICK_FULL: f32 = 25.0;
+/// A landing's tiers by air time, seconds: under `AIR_SAID` a hop, felt and
+/// heard but not lettered; then the seconds, BIG AIR and HUGE AIR, each
+/// lettered bigger. A bad landing from as long is lettered small and plain
+/// (LANDED FLAT under the seconds), and from a strike of `HARD_HIT` m/s or
+/// more it is HARD LANDING.
+const AIR_SAID: f32 = 0.9;
+const AIR_BIG: f32 = 1.6;
+const AIR_HUGE: f32 = 2.6;
+const HARD_HIT: f32 = 9.0;
+/// How long after a landing's words LOW GRAVITY's HANG TIME stays quiet,
+/// seconds: one landing gets one line.
+const ONE_LANDING_S: f32 = 0.5;
+/// Spring strikes, m/s, that are a landing's full thump.
+const THUMP_FULL: f32 = 8.0;
 
-#[derive(Default)]
 pub struct Race {
     last_lap: bool,
     beat: f32,
@@ -27,6 +41,49 @@ pub struct Race {
     tick: f32,
     /// The finish as announced, for a record to be added to.
     finish: Option<(String, String)>,
+    /// Seconds since a landing was lettered.
+    landed: f32,
+}
+
+/// A landing of the player's kart. The clean one is celebrated: its air
+/// time lettered bigger the longer it flew, the view dipping and coming
+/// back. A flat or bad one is smaller and duller, with a deeper dip and no
+/// celebration, and a hard one says so. An air trick is named, a tier
+/// up. Every one thumps,
+/// sized by the strike (`Kind::Touchdown`). The landing boost's kick
+/// (`Boost(Kick::Landing)`) has no words, so a clean landing has one line.
+pub(super) fn landed(air: f32, impact: f32, clean: bool, trick: Option<&str>) -> Play {
+    let amount = (impact / THUMP_FULL).clamp(0.3, 1.4);
+    let noise = Some(Kind::Touchdown(impact));
+    // An air trick landed clean (vehicle/trick.rs), however short the
+    // flight, is lettered a tier up from its air time: its name the big
+    // line, the time under it.
+    if let (true, Some(name)) = (clean, trick) {
+        let recipe = if air < AIR_BIG { "race_landed_big" } else { "race_landed_huge" };
+        let say = Say { text: name.to_string(), sub: format!("{air:.1} S   CLEAN"), key: "air", needed: false };
+        return Play { amount: (air / AIR_HUGE + 0.3).clamp(0.8, 1.3), noise, say: Some(say), ..Play::of(recipe) };
+    }
+    if air < AIR_SAID {
+        return Play { amount: if clean { amount * 0.7 } else { amount.max(0.7) }, noise, ..Play::of("race_touchdown") };
+    }
+    if !clean {
+        if impact >= HARD_HIT {
+            return Play { amount, noise, say: with("HARD LANDING", format!("{air:.1} S AIR"), "air"), ..Play::of("race_landed_hard") };
+        }
+        return Play { amount, noise, say: with(format!("{air:.1} S AIR"), "LANDED FLAT", "air"), ..Play::of("race_landed_flat") };
+    }
+    let (recipe, text, sub) = match air {
+        a if a < AIR_BIG => ("race_landed", format!("{a:.1} S AIR"), "CLEAN".to_string()),
+        a if a < AIR_HUGE => ("race_landed_big", "BIG AIR".to_string(), format!("{a:.1} S   CLEAN")),
+        a => ("race_landed_huge", "HUGE AIR".to_string(), format!("{a:.1} S   CLEAN")),
+    };
+    Play { amount: (air / AIR_HUGE).clamp(0.6, 1.2), noise, say: Some(Say { text, sub, key: "air", needed: false }), ..Play::of(recipe) }
+}
+
+impl Default for Race {
+    fn default() -> Race {
+        Race { last_lap: false, beat: 0.0, flare: 0.0, tick: 0.0, finish: None, landed: ONE_LANDING_S }
+    }
 }
 
 fn say(text: impl Into<String>, key: &'static str, needed: bool) -> Option<Say> {
@@ -62,7 +119,7 @@ impl Director for Race {
         let play = match m {
             RaceMoment::Count(_) => Play::of("race_count"),
             RaceMoment::Started(Start::Clean) => Play { say: say("GO", "start", true), ..Play::of("race_go") },
-            RaceMoment::Started(Start::Rocket) => Play { say: with("GO", "ROCKET START", "start"), ..Play::of("race_rocket_start") },
+            RaceMoment::Started(Start::Rocket) => Play { say: with("GO", "ROCKET START", "start"), noise: Some(Kind::Kick(Kick::Rocket)), ..Play::of("race_rocket_start") },
             RaceMoment::Started(Start::Bogged) => Play { say: with("GO", "BOGGED DOWN", "start"), ..Play::of("race_bogged") },
             RaceMoment::DriftTier(t) => {
                 // The colour of the player's drift smoke and sparks.
@@ -74,8 +131,19 @@ impl Director for Race {
                 };
                 Play { ink, ..Play::of(recipe) }
             }
-            RaceMoment::DriftBoost(t) => Play { amount: *t as f32 / 3.0, ..Play::of("race_drift_boost") },
+            // A boost's sound says where it came from (`Kind::Kick`), in
+            // place of the recipe's chime, which older builds still play.
+            RaceMoment::DriftBoost(t) => Play { amount: *t as f32 / 3.0, noise: Some(Kind::Kick(Kick::Drift)), ..Play::of("race_drift_boost") },
+            RaceMoment::Boost(k) => {
+                let recipe = match k {
+                    Kick::Pad => "race_boost_pad",
+                    Kick::Landing => "race_boost_landing",
+                    _ => "race_boost_item",
+                };
+                Play { noise: Some(Kind::Kick(*k)), ..Play::of(recipe) }
+            }
             RaceMoment::Slipstream => Play::of("race_slipstream"),
+            RaceMoment::Slingshot => Play { say: say("SLINGSHOT", "draft", false), ..Play::of("race_slingshot") },
             RaceMoment::Place { from, to, rival } => self.place(*from, *to, *rival),
             RaceMoment::Hit { rival, at } => Play { ink: Some(rival.ink), at: Some(*at), say: say(format!("HIT {}", rival.name), "hit", true), ..Play::of("race_hit") },
             RaceMoment::HitBy { rival, at } => Play { at: Some(*at), say: say(format!("HIT BY {}", rival.name), "hit_by", true), ..Play::of("race_hit_by") },
@@ -202,9 +270,29 @@ impl Director for Race {
             }
             RaceMoment::BountyOn { mine: true, .. } => Play { say: with("BOUNTY ON YOU", "NO ITEMS FOR THE LEADER", "bounty"), ..Play::of("race_bounty_on") },
             RaceMoment::BountyOn { rival, mine: false } => Play { ink: Some(rival.ink), say: say(format!("BOUNTY ON {}", rival.name), "bounty", true), ..Play::of("race_bounty_on") },
-            RaceMoment::BountyPaid { rival, mine: true } => Play { ink: Some(rival.ink), say: with("BOUNTY", format!("{} HIT  BOOST", rival.name), "bounty"), ..Play::of("race_bounty_paid") },
+            RaceMoment::BountyPaid { rival, mine: true } => Play {
+                ink: Some(rival.ink),
+                say: with("BOUNTY", format!("{} HIT  BOOST", rival.name), "bounty"),
+                noise: Some(Kind::Kick(Kick::Bounty)),
+                ..Play::of("race_bounty_paid")
+            },
             RaceMoment::BountyPaid { rival, mine: false } => Play { say: say(format!("{} TOOK THE BOUNTY", rival.name), "bounty", false), ..Play::of("race_hit_by") },
-            RaceMoment::Float { secs } => Play { amount: (secs / 3.0).clamp(0.5, 1.0), say: say(format!("HANG TIME {secs:.1} S"), "air", false), ..Play::of("race_float") },
+            // The landing's own line wins: HANG TIME only where no landing
+            // was lettered just now. Either way round, the two share the key
+            // "air", so the later replaces the earlier.
+            RaceMoment::Float { secs } => {
+                if self.landed < ONE_LANDING_S {
+                    return;
+                }
+                Play { amount: (secs / 3.0).clamp(0.5, 1.0), say: say(format!("HANG TIME {secs:.1} S"), "air", false), ..Play::of("race_float") }
+            }
+            RaceMoment::Landed { air, impact, clean, trick } => {
+                let p = landed(*air, *impact, *clean, trick.as_deref());
+                if p.say.is_some() {
+                    self.landed = 0.0;
+                }
+                p
+            }
         };
         out.push(play);
     }
@@ -213,6 +301,7 @@ impl Director for Race {
         self.flare -= dt;
         self.beat -= dt;
         self.tick -= dt;
+        self.landed += dt;
         if let Some((at, near)) = f.threat {
             if self.beat <= 0.0 {
                 self.beat = BEAT_S[0] + (BEAT_S[1] - BEAT_S[0]) * near;

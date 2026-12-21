@@ -14,6 +14,8 @@
   "creatures": [
     {"creature": "arctic_fox", "count": 1.5},
     {"creature": "ptarmigan", "count": 5},
-    {"creature": "rime_hare", "count": 2}
+    {"creature": "rime_hare", "count": 2},
+    {"creature": "aurora_eel", "count": 1.0},
+    {"creature": "polar_bear", "count": 0.4}
   ]
 }

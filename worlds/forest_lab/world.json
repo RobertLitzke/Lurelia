@@ -1,0 +1,50 @@
+{
+  "name": "forest_lab",
+  "title": "Forest Lab",
+  "blurb": "Test world: Hemlow's Hollins, Kitehold's maple wood and Jadewater's karst jungle side by side on matched ground, for forest look and speed work.",
+  "listed": false,
+  "size_m": 768,
+  "height_m": 96,
+  "sea_level_m": 4,
+  "seed": 6061,
+  "plants": "v2",
+  "fill": 0.15,
+  "moss": 1.5,
+  "sun": {
+    "latitude": 40
+  },
+  "rock": [
+    [
+      "oolite",
+      1.0
+    ]
+  ],
+  "spawn": [
+    256,
+    300
+  ],
+  "spawn_bearing": 270,
+  "default_biome": "hollins",
+  "seabed_biome": "seabed",
+  "biomes": [
+    "forest_lab_hollins",
+    "hollins",
+    "kh_maple",
+    "forest_lab_jungle",
+    "hemlow_meadow",
+    "seabed"
+  ],
+  "start_hour": 10.0,
+  "weather": {
+    "sun": 1.0
+  },
+  "start_weather": "sun",
+  "seasons": [
+    "summer",
+    "autumn"
+  ],
+  "start_season": "summer",
+  "games": [
+    "explore"
+  ]
+}

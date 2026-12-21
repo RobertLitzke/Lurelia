@@ -1,0 +1,10 @@
+{
+  "name": "race_boost_pad",
+  "version": 1,
+  "introduced_by": "kart_juice",
+  "notes": "Over a boost pad: a short push of the view and streaks, and the pad's zap on the boost's whoosh (Kind::Kick Pad; older builds play the boost chime).",
+  "view": {"fov": 0.06, "attack": 0.04, "secs": 0.5},
+  "rush": {"streaks": 0.6, "blur": 0.2, "attack": 0.04, "secs": 0.5},
+  "sound": {"chime": "boost", "gain": 0.7},
+  "rumble": 0.3
+}

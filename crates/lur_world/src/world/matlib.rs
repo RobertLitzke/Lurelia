@@ -59,6 +59,10 @@ pub struct MatTable {
     /// How long it holds the wet after rain, 1 for ordinary ground
     /// (`MaterialDef::holds`).
     holds: Vec<f32>,
+    /// Moss over its faces (`MaterialDef::moss`), packed for the shader:
+    /// share in hundredths in the low byte, sRGB colour in the three above
+    /// (0 for none).
+    moss: Vec<u32>,
     /// Bare rock and volcanic ground to the site fields, as declared or by
     /// name (world/named.rs).
     rock: Vec<bool>,
@@ -494,6 +498,7 @@ pub fn install(lib: &Library) {
         scatter: vec![&[]; IDS],
         surface: vec![None; IDS],
         holds: vec![1.0; IDS],
+        moss: vec![0; IDS],
         rock: (0..IDS).map(|i| builtin_name(i).is_some_and(super::named::rock)).collect(),
         volcanic: (0..IDS).map(|i| builtin_name(i).is_some_and(super::named::volcanic)).collect(),
         tread: vec![None; IDS],
@@ -556,6 +561,11 @@ pub fn install(lib: &Library) {
         }
         t.surface[i] = m.surface;
         t.holds[i] = m.holds.unwrap_or(1.0).clamp(0.0, 3.9);
+        t.moss[i] = m.moss.as_ref().map_or(0, |d| {
+            let share = (d.share.clamp(0.0, 1.0) * 100.0).round() as u32;
+            let [r, g, b] = d.color.unwrap_or([88, 112, 46]);
+            if share == 0 { 0 } else { share | (r as u32) << 8 | (g as u32) << 16 | (b as u32) << 24 }
+        });
         t.rock[i] = m.rock.unwrap_or_else(|| super::named::rock(&m.name));
         t.volcanic[i] = m.volcanic.unwrap_or_else(|| super::named::volcanic(&m.name));
         t.tread[i] = m.tread.as_deref().filter(|c| super::named::TREADS.contains(c)).map(|c| -> &'static str { Box::leak(c.to_string().into_boxed_str()) });
@@ -617,6 +627,21 @@ pub fn install(lib: &Library) {
                 if LIB_IDS.contains(&(id as usize)) {
                     t.rounds[id as usize] = true;
                 }
+            }
+        }
+    }
+    // And so are their coats (a fig's emerald and teal leaves): generated
+    // from the plant's own material, they are rounded where it is. They
+    // were left out, so every coated crown was meshed as bare voxel cubes
+    // instead of leaf blocks.
+    for m in lib.materials.iter().filter(|m| m.coat_of.is_some()) {
+        let i = m.id as usize;
+        if !LIB_IDS.contains(&i) {
+            continue;
+        }
+        if let Some(b) = m.coat_of.as_ref().and_then(|src| lib.material(src)) {
+            if LIB_IDS.contains(&(b as usize)) && t.rounds[b as usize] {
+                t.rounds[i] = true;
             }
         }
     }
@@ -932,6 +957,12 @@ pub fn volcanic(m: Mat) -> bool {
 /// The tread class material `m` declares (creatures/sign.rs), if it does.
 pub fn tread(m: Mat) -> Option<&'static str> {
     tab().and_then(|t| t.tread.get(m as usize).copied().flatten())
+}
+
+/// Moss painted over material `m`'s faces, packed for the shader (see
+/// `MatTable::moss`), 0 for none.
+pub fn moss(m: Mat) -> u32 {
+    tab().and_then(|t| t.moss.get(m as usize).copied()).unwrap_or(0)
 }
 
 /// How long material `m` holds the wet after rain, 1 for ordinary ground

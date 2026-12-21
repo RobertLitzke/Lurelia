@@ -86,6 +86,8 @@ pub struct Args {
     pub blocky: bool,
     /// Creatures drawn as voxels, not their decimated meshes.
     pub voxel_creatures: bool,
+    /// Faceted animals without their feather cards.
+    pub no_feathers: bool,
     pub show_help: bool,
     pub show_worlds: bool,
     /// (headless) draw a menu screen: title, settings, worlds, loading or pause.
@@ -120,6 +122,8 @@ pub struct Args {
     pub survey: bool,
     /// Build the world and print its plant site fields' spread by biome, exit.
     pub site_report: bool,
+    /// Count the moss a world grows over a sample of it, exit.
+    pub moss_report: bool,
     /// Run the bot tournament: how many rounds each entrant plays.
     pub tourney: Option<u32>,
     pub tourney_seconds: Option<f32>,
@@ -300,6 +304,10 @@ pub struct Hooks {
     /// `--end-match S`: the match ends S seconds in, as a clock would end
     /// it, for the final board's shots.
     pub end_match: Option<f32>,
+    /// `--spawn-shot S`: the run ends on the first spawn ring that has been
+    /// up S seconds, the camera on it; `--spawn-shot a:S` S seconds after
+    /// its fighter arrived (shooter/spawn.rs).
+    pub spawn_shot: Option<(bool, f32)>,
     /// `--tab S`: Tab pressed S seconds in: the stats sheet, or the final
     /// board's second page.
     pub tab: Option<f32>,
@@ -345,6 +353,7 @@ impl Default for Hooks {
             sky_at: None,
             kill_me: None,
             end_match: None,
+            spawn_shot: None,
             tab: None,
             watch: None,
         }
@@ -372,6 +381,7 @@ into that world.
   --style NAME          classic or calm (default: the saved choice)
   --blocky              square voxel steps instead of slopes
   --voxel-creatures     creatures as voxels instead of smooth decimated meshes
+  --no-feathers         faceted animals without their feather cards
   --bench               fly a fixed route and report frame times
   --bench-route field   walk a loop at eye height instead, round the spawn (or
                         --ground): in a field with animals, the work of playing
@@ -452,7 +462,9 @@ Headless (no window):
   --kill-me S           (headless match) a bot kills the player S seconds in, for the kill
                         camera; --end-match S ends the match then, for the final board;
                         --tab S presses Tab then (the stats sheet, the board's second page);
-                        --watch N puts the camera over bot N's shoulder
+                        --watch N puts the camera over bot N's shoulder;
+                        --spawn-shot S ends on a spawn ring S seconds up (a:S after
+                        its fighter arrived)
   --ride-realtime       (headless ride) hold each tick to 1/60 s; --ride-jolts M prints
                         every jolt over M m/s per tick
   --eco-dump FILE       (headless) write every animal as one JSON line each --eco-every
@@ -461,6 +473,8 @@ Headless (no window):
                         for HOURS game hours as fast as they compute; print each
                         species' numbers as a JSON line every 6 hours, then exit
   --profile-gen         time terrain generation and meshing on one thread
+                        (round the spawn point, or round --ground X,Z)
+  --moss-report         count the moss a world grows over a sixteenth of it
   --world NAME          play worlds/NAME or local/worlds/NAME (default glassfall; random = a noise-generated island)
   --mode NAME           how to play it: explore or fps (default: what the world is built for)
   --hour H              time of day, 0 to 24, with the clock stopped (default 15, running)
@@ -603,6 +617,7 @@ pub fn parse_args() -> Args {
         style: None,
         blocky: false,
         voxel_creatures: false,
+        no_feathers: false,
         show_help: false,
         show_worlds: false,
         show_menu: None,
@@ -615,6 +630,7 @@ pub fn parse_args() -> Args {
         validate: false,
         survey: false,
         site_report: false,
+        moss_report: false,
         tourney: None,
         tourney_seconds: None,
         league: None,
@@ -769,6 +785,20 @@ pub fn parse_args() -> Args {
             "--race-until" => h.race_until = Some(val(&mut i).into()),
             "--kill-me" => h.kill_me = Some(span(&mut i, 0.0, 1e6)),
             "--end-match" => h.end_match = Some(span(&mut i, 0.0, 1e6)),
+            "--spawn-shot" => {
+                let v = val(&mut i);
+                let (after, s) = match v.strip_prefix("a:") {
+                    Some(s) => (true, s),
+                    None => (false, v.as_str()),
+                };
+                match s.parse::<f32>() {
+                    Ok(s) => h.spawn_shot = Some((after, s)),
+                    Err(_) => {
+                        eprintln!("--spawn-shot: want S or a:S, seconds");
+                        std::process::exit(2);
+                    }
+                }
+            }
             "--tab" => h.tab = Some(span(&mut i, 0.0, 1e6)),
             "--watch" => h.watch = Some(count(&mut i)),
             "--headless" => a.headless = true,
@@ -832,6 +862,7 @@ pub fn parse_args() -> Args {
             }
             "--blocky" => a.blocky = true,
             "--voxel-creatures" => a.voxel_creatures = true,
+            "--no-feathers" => a.no_feathers = true,
             "--world" => a.world = Some(val(&mut i)),
             // The launch screen's choice, for a run started from here: the
             // rest of its options keep their defaults.
@@ -905,6 +936,7 @@ pub fn parse_args() -> Args {
             "--validate" => a.validate = true,
             "--survey" => a.survey = true,
             "--site-report" => a.site_report = true,
+            "--moss-report" => a.moss_report = true,
             "--tourney" => a.tourney = Some(count(&mut i)),
             "--tourney-seconds" => a.tourney_seconds = Some(span(&mut i, 1.0, 36000.0)),
             "--league" => a.league = Some(count(&mut i)),

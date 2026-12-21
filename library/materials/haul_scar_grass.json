@@ -1,0 +1,17 @@
+{
+  "name": "haul_scar_grass",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "The grass grown back in the steamer's haul swath: greener and ranker than the cerrado round it, where the cut let water lie.",
+  "smooth": true,
+  "sprites": "grass",
+  "texture": {
+    "pattern": "noise",
+    "base": [132, 126, 66],
+    "alt": [146, 136, 74],
+    "scale": 4,
+    "contrast": 0.6,
+    "calm": {"base": [132, 126, 66], "alt": [146, 136, 74]}
+  },
+  "grass": {"sparse": 0.5, "dense": 0.9, "short": 1.2}
+}

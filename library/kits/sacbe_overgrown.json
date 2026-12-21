@@ -1,0 +1,14 @@
+{
+  "name": "sacbe_overgrown",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Xtabentun's sacbes: the Maya white road a thousand years on, a causeway 5 m wide grown over with grass and moss, the squared limestone kerb mostly fallen, a stone here and there along each edge. Laid on a relative earthwork 1 to 1.5 m high so it stands as a low straight bank through the grass and the forest.",
+  "ground": "follow",
+  "width": 5.0,
+  "mat": "sacbe_overgrown",
+  "posts": [
+    {"side": "left", "out": -0.2, "every": 7.3, "size": [1.1, 0.4, 0.5], "mat": "mossy_stone"},
+    {"side": "right", "out": -0.2, "every": 9.1, "phase": 3.4, "size": [1.1, 0.35, 0.5], "mat": "mossy_stone"}
+  ],
+  "tags": ["path"]
+}

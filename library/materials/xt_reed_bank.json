@@ -1,0 +1,19 @@
+{
+  "name": "xt_reed_bank",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "A river or pond bank in the Pantanal, grown thick: tall rank grass and rushes down to the water, the mud under them hardly showing.",
+  "smooth": true,
+  "tint": "meadow",
+  "sprites": "grass",
+  "scatter": [{"sprite": "rushes", "share": 0.18}, {"sprite": "horsetail", "share": 0.04}],
+  "texture": {
+    "pattern": "noise",
+    "base": [92, 110, 56],
+    "alt": [104, 112, 62],
+    "scale": 5,
+    "contrast": 0.6,
+    "calm": {"base": [94, 112, 58], "alt": [106, 114, 64]}
+  },
+  "grass": {"sparse": 0.75, "dense": 1.0, "short": 3.2}
+}

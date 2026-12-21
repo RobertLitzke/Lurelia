@@ -43,7 +43,7 @@ struct Tandem {
 
 fn start(cast: &[Member], p: &Params, rng: &mut Rng, ctx: &Ctx) -> Option<Box<dyn Run>> {
     let a = &cast[0];
-    let surface = ctx.terrain.inland_water(a.pos.x, a.pos.z).map(|w| w.0).or_else(|| ctx.terrain.wet(a.pos.x, a.pos.z).then_some(ctx.terrain.sea))?;
+    let surface = ctx.terrain.inland_water(a.pos.x, a.pos.z).map(|w| w.0).or_else(|| ctx.terrain.wet(a.pos.x, a.pos.z).then_some(ctx.terrain.sea_at(a.pos.x, a.pos.z)))?;
     Some(Box::new(Tandem {
         pos: a.pos,
         dir: rng.unit() * TAU,

@@ -1,7 +1,7 @@
 {
   "name": "maya_temple",
   "version": 1,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "A ruined Classic Maya temple-pyramid, 24 m wide and 31 m deep with its stair, 29 m to the top of the roof comb: eight steep terraces with aprons and inset corners, a 6 m stair up the front (local -Z), and a cella with three doorways into two narrow vaulted rooms. Carves nothing.",
   "size": [96, 120, 124],
   "anchor": [48, 0, 62],

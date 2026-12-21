@@ -26,7 +26,7 @@ impl Process for Track {
         let m = cx.mat(mat)?;
         let base = smoothed_ground(&cx.f, &line, 30.0, true);
         let (off, bank, built) = track_features(&line, *scale);
-        grade_strip(cx, &line, &base, &off, &bank, &Strip { width: *width, mat: m, shoulder: m, margin: 4.0, steps: 0.0 });
+        grade_strip(cx, &line, &base, &off, &bank, &Strip { width: *width, mat: m, shoulder: m, margin: 4.0, steps: 0.0, fray: 0.0 });
         if let Some(name) = poi {
             cx.pois.push(Poi { name: name.clone(), pos: line[0], cause: cx.cause });
         }

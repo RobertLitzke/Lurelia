@@ -1,0 +1,18 @@
+{
+  "name": "xt_red_earth",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Bare red cerrado earth between the grass clumps: ironstone pebbles, a few dry twigs and wisps of straw, hardly any grass.",
+  "smooth": true,
+  "sprites": "grass",
+  "scatter": [{"sprite": "pebbles", "share": 0.08}, {"sprite": "twigs", "share": 0.05}, {"sprite": "straw", "share": 0.04}],
+  "texture": {
+    "pattern": "noise",
+    "base": [150, 98, 64],
+    "alt": [166, 116, 76],
+    "scale": 5,
+    "contrast": 0.7,
+    "calm": {"base": [158, 104, 68], "alt": [172, 122, 80]}
+  },
+  "grass": {"sparse": 0.0, "dense": 0.08, "short": 1.0}
+}

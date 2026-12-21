@@ -214,9 +214,14 @@ impl Terrain<'_> {
         self.land.map_or(glam::Vec2::ZERO, |l| l.here(x, z).current(x, z))
     }
 
-    /// Open sea deep enough for a seabird to sit on.
+    /// A river's surface as the renderer draws it now (`Here::river_top`).
+    pub fn river_top(&self, x: f32, z: f32) -> Option<f32> {
+        self.land.and_then(|l| l.here(x, z).river_top(x, z))
+    }
+
+    /// Open sea deep enough for a seabird to sit on, as the tide stands now.
     pub fn deep(&self, x: f32, z: f32) -> bool {
-        self.land.is_some_and(|l| l.here(x, z).height(x, z) < self.sea - 0.6)
+        self.land.is_some_and(|l| l.here(x, z).height(x, z) < self.sea_at(x, z) - 0.6)
     }
 
     /// Height of the sea or lake bed (ten metres down without a world).

@@ -22,6 +22,15 @@ pub const FILL_FADE: [f32; 2] = [27.0, 42.0];
 /// full-detail chunks that carry sprites (the default view of 128 m), so they
 /// don't grow out of the ground as the player walks up.
 pub const STALK_FADE: [f32; 2] = [112.0, 124.0];
+/// A sapling's sprite crown (sprites.rs `REACH`) stays whole until here,
+/// as far as full detail can reach: a 16 m node splits into full detail
+/// while its nearest point is within 128 m (stream.rs), so full detail ends
+/// anywhere from 128 m to 151 m, and past it the stand-in voxel crown is
+/// drawn. Ending with the stalks (124 m) left saplings a bare stem out to
+/// wherever their node switched. Held this long, the crown swaps for its
+/// stand-in at the switch. The stalks' run carries the sprites, and every
+/// full-detail chunk draws it (render/mod.rs), so nothing else cuts them.
+pub const REACH_FADE: [f32; 2] = [140.0, 152.0];
 /// A chunk's centre is within 7 m of any sprite in it.
 const CHUNK_SLACK: f32 = 7.0;
 /// Chunks whose centre is further than this (m) draw no sprites: leaf

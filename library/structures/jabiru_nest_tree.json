@@ -1,0 +1,392 @@
+{
+  "name": "jabiru_nest_tree",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "A lone grassland tree 14 m tall and 16 m across: a stout pale-grey trunk 1 m thick at the foot, a low sparse crown of thick forking limbs with leaf clumps on their ends, and on the top fork a flat jabiru stork's nest of dark sticks 2.5 m across and 0.8 m deep. Settles into the ground without levelling it.",
+  "size": [84, 58, 84],
+  "anchor": [42, 0, 42],
+  "foundation": 2,
+  "level": false,
+  "decays": false,
+  "tags": ["tree", "nest"],
+  "slots": {"bark": "grey_brown_bark", "leaf": "jade_canopy", "nest": "stick_wood"},
+  "ops": [
+    {"op": "ellipsoid", "centre": [42, 1.5, 42], "radius": [3.6, 2.6, 3.6], "mat": "bark", "part": "wood"},
+    {
+      "op": "segment",
+      "points": [[42, 0, 42], [41.5, 13, 42.5], [42, 26, 42]],
+      "radius": 2.3,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {"op": "segment", "points": [[42, 18, 42], [42, 26, 42]], "radius": 2.8, "mat": "bark", "part": "wood"},
+    {
+      "op": "segment",
+      "points": [[42, 26, 42], [39, 36, 43], [38, 44, 42]],
+      "radius": 2.0,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[42, 26, 42], [45, 36, 41], [46, 44, 42]],
+      "radius": 2.0,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {"op": "segment", "points": [[38, 43, 42], [46, 43, 42]], "radius": 1.5, "mat": "bark", "part": "wood"},
+    {
+      "op": "segment",
+      "points": [[42, 26, 42], [51.9, 31.6, 44.4], [64.0, 43.2, 47.3]],
+      "radius": 2.1,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[64.0, 43.2, 47.3], [70.9, 45.4, 46.5]],
+      "radius": 1.0,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [70.9, 46.4, 46.5],
+      "radius": [8.07176, 3.76569, 7.116],
+      "mat": "leaf",
+      "part": "leaf"
+    },
+    {
+      "op": "segment",
+      "points": [[64.0, 43.2, 47.3], [69.8, 46.2, 51.2]],
+      "radius": 1.0,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [69.8, 47.2, 51.2],
+      "radius": [7.07499, 3.83365, 7.13971],
+      "mat": "leaf",
+      "part": "leaf"
+    },
+    {"op": "ellipsoid", "centre": [54.8, 34.6, 45.1], "radius": [7, 3.2, 7], "mat": "leaf", "part": "leaf"},
+    {
+      "op": "segment",
+      "points": [[42, 26, 42], [47.3, 32.3, 51.3], [53.8, 44.6, 62.6]],
+      "radius": 2.1,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[53.8, 44.6, 62.6], [59.1, 46.9, 67.1]],
+      "radius": 1.0,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [59.1, 47.9, 67.1],
+      "radius": [7.44648, 4.02743, 8.89542],
+      "mat": "leaf",
+      "part": "leaf"
+    },
+    {
+      "op": "segment",
+      "points": [[53.8, 44.6, 62.6], [55.0, 47.8, 69.5]],
+      "radius": 1.0,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [55.0, 48.8, 69.5],
+      "radius": [7.79336, 4.37626, 7.09317],
+      "mat": "leaf",
+      "part": "leaf"
+    },
+    {"op": "ellipsoid", "centre": [48.8, 35.3, 53.9], "radius": [7, 3.2, 7], "mat": "leaf", "part": "leaf"},
+    {
+      "op": "segment",
+      "points": [[42, 26, 42], [35.7, 29.6, 50.3], [27.9, 39.2, 60.4]],
+      "radius": 2.1,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[27.9, 39.2, 60.4], [25.8, 41.4, 67.1]],
+      "radius": 1.0,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [25.8, 42.4, 67.1],
+      "radius": [7.61696, 4.21613, 7.36145],
+      "mat": "leaf",
+      "part": "leaf"
+    },
+    {
+      "op": "segment",
+      "points": [[27.9, 39.2, 60.4], [22.0, 42.3, 64.2]],
+      "radius": 1.0,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [22.0, 43.3, 64.2],
+      "radius": [8.27783, 3.7724, 8.09549],
+      "mat": "leaf",
+      "part": "leaf"
+    },
+    {"op": "ellipsoid", "centre": [33.8, 32.6, 52.7], "radius": [7, 3.2, 7], "mat": "leaf", "part": "leaf"},
+    {
+      "op": "segment",
+      "points": [[42, 26, 42], [32.5, 29.8, 45.0], [20.8, 39.6, 48.7]],
+      "radius": 2.1,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[20.8, 39.6, 48.7], [15.2, 43.0, 53.0]],
+      "radius": 1.0,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [15.2, 44.0, 53.0],
+      "radius": [7.85518, 3.71415, 8.17112],
+      "mat": "leaf",
+      "part": "leaf"
+    },
+    {
+      "op": "segment",
+      "points": [[20.8, 39.6, 48.7], [13.8, 42.6, 48.4]],
+      "radius": 1.0,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [13.8, 43.6, 48.4],
+      "radius": [7.59953, 4.19438, 8.39799],
+      "mat": "leaf",
+      "part": "leaf"
+    },
+    {"op": "ellipsoid", "centre": [29.6, 32.8, 45.9], "radius": [7, 3.2, 7], "mat": "leaf", "part": "leaf"},
+    {
+      "op": "segment",
+      "points": [[42, 26, 42], [33.3, 31.1, 35.3], [22.8, 42.2, 27.2]],
+      "radius": 2.1,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[22.8, 42.2, 27.2], [16.1, 46.0, 25.0]],
+      "radius": 1.0,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [16.1, 47.0, 25.0],
+      "radius": [8.45889, 3.68794, 8.96035],
+      "mat": "leaf",
+      "part": "leaf"
+    },
+    {
+      "op": "segment",
+      "points": [[22.8, 42.2, 27.2], [19.0, 44.4, 21.2]],
+      "radius": 1.0,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [19.0, 45.4, 21.2],
+      "radius": [7.83625, 4.15714, 7.30397],
+      "mat": "leaf",
+      "part": "leaf"
+    },
+    {"op": "ellipsoid", "centre": [31.0, 34.1, 33.5], "radius": [7, 3.2, 7], "mat": "leaf", "part": "leaf"},
+    {
+      "op": "segment",
+      "points": [[42, 26, 42], [42.7, 31.7, 32.1], [43.6, 43.3, 19.9]],
+      "radius": 2.1,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[43.6, 43.3, 19.9], [41.7, 46.9, 13.2]],
+      "radius": 1.0,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [41.7, 47.9, 13.2],
+      "radius": [8.14605, 4.27548, 7.6275],
+      "mat": "leaf",
+      "part": "leaf"
+    },
+    {
+      "op": "segment",
+      "points": [[43.6, 43.3, 19.9], [46.5, 46.7, 13.5]],
+      "radius": 1.0,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [46.5, 47.7, 13.5],
+      "radius": [8.18874, 3.9799, 7.91241],
+      "mat": "leaf",
+      "part": "leaf"
+    },
+    {"op": "ellipsoid", "centre": [42.9, 34.7, 29.1], "radius": [7, 3.2, 7], "mat": "leaf", "part": "leaf"},
+    {
+      "op": "segment",
+      "points": [[42, 26, 42], [52.3, 30.9, 36.7], [64.9, 41.8, 30.2]],
+      "radius": 2.1,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[64.9, 41.8, 30.2], [69.7, 45.1, 25.1]],
+      "radius": 1.0,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [69.7, 46.1, 25.1],
+      "radius": [7.12134, 4.10149, 8.29426],
+      "mat": "leaf",
+      "part": "leaf"
+    },
+    {
+      "op": "segment",
+      "points": [[64.9, 41.8, 30.2], [71.9, 45.8, 29.3]],
+      "radius": 1.0,
+      "mat": "bark",
+      "part": "wood"
+    },
+    {
+      "op": "ellipsoid",
+      "centre": [71.9, 46.8, 29.3],
+      "radius": [8.64385, 3.6846, 7.77158],
+      "mat": "leaf",
+      "part": "leaf"
+    },
+    {"op": "ellipsoid", "centre": [55.0, 33.9, 35.3], "radius": [7, 3.2, 7], "mat": "leaf", "part": "leaf"},
+    {"op": "cylinder", "base": [42, 45, 42], "radius": 5, "height": 3, "mat": "nest", "part": "wood"},
+    {"op": "ellipsoid", "centre": [42, 45, 42], "radius": [5.4, 2.4, 5.4], "mat": "nest", "part": "wood"},
+    {"op": "cylinder", "base": [42, 47, 42], "radius": 5, "height": 2, "mat": "nest", "part": "wood"},
+    {
+      "op": "segment",
+      "points": [[46.0, 47.0, 42.3], [49.0, 48.4, 42.5]],
+      "radius": 0.6,
+      "mat": "nest",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[45.8, 47.2, 43.2], [48.7, 47.2, 44.2]],
+      "radius": 0.6,
+      "mat": "nest",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[44.1, 47.2, 45.4], [45.8, 47.7, 47.9]],
+      "radius": 0.6,
+      "mat": "nest",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[43.1, 48.3, 45.9], [43.9, 47.2, 48.8]],
+      "radius": 0.6,
+      "mat": "nest",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[41.2, 47.8, 45.9], [40.6, 49.7, 48.9]],
+      "radius": 0.6,
+      "mat": "nest",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[39.1, 48.3, 44.8], [37.0, 47.8, 46.9]],
+      "radius": 0.6,
+      "mat": "nest",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[38.5, 47.5, 43.9], [35.8, 49.7, 45.2]],
+      "radius": 0.6,
+      "mat": "nest",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[38.1, 47.2, 41.3], [35.1, 47.5, 40.7]],
+      "radius": 0.6,
+      "mat": "nest",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[38.2, 47.4, 40.7], [35.4, 48.5, 39.7]],
+      "radius": 0.6,
+      "mat": "nest",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[39.6, 47.4, 38.8], [37.8, 47.0, 36.4]],
+      "radius": 0.6,
+      "mat": "nest",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[41.0, 47.6, 38.1], [40.2, 48.7, 35.2]],
+      "radius": 0.6,
+      "mat": "nest",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[43.6, 48.0, 38.3], [44.8, 48.5, 35.6]],
+      "radius": 0.6,
+      "mat": "nest",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[44.6, 48.0, 39.0], [46.6, 47.2, 36.7]],
+      "radius": 0.6,
+      "mat": "nest",
+      "part": "wood"
+    },
+    {
+      "op": "segment",
+      "points": [[45.8, 48.2, 40.9], [48.7, 49.6, 40.0]],
+      "radius": 0.6,
+      "mat": "nest",
+      "part": "wood"
+    }
+  ]
+}

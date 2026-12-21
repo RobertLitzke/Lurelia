@@ -1,0 +1,39 @@
+{
+  "name": "xt_cerrado",
+  "version": 2,
+  "introduced_by": "xtabentun",
+  "notes": "The cerrado on the low hills down to the sea: tall gold grass on red earth, crooked pequi trees standing apart, termite mounds, rheas and anteaters, macaws.",
+  "habitat": "parkland",
+  "priority": 5,
+  "rules": {"region": "cerrado", "elev": [-5, 260]},
+  "surface": "xt_cerrado_grass",
+  "subsurface": "red_sand",
+  "soil": 0.35,
+  "map_color": [176, 160, 92],
+  "plants": [
+    {
+      "plant": "pequi",
+      "density": 0.005,
+      "placement": {"verb": "clustered", "params": {"size": 18, "min": 0.15, "max": 1.0}}
+    },
+    {"plant": "xt_pink_ipe", "density": 0.0008, "placement": {"verb": "lone", "params": {"spacing": 50}}},
+    {"plant": "buriti_palm", "density": 0.0002, "placement": {"verb": "lone", "params": {"spacing": 60}}}
+  ],
+  "features": [
+    {"structure": "termite_mound_red", "density": 0.00024, "placement": {"verb": "scatter", "params": {}}},
+    {"structure": "termite_mound_red_b", "density": 0.0002, "placement": {"verb": "scatter", "params": {}}},
+    {"structure": "termite_dome", "density": 9.6e-05, "placement": {"verb": "scatter", "params": {}}},
+    {"structure": "termite_dome_b", "density": 0.000104, "placement": {"verb": "scatter", "params": {}}},
+    {"structure": "termite_knobs_red", "density": 0.00016, "placement": {"verb": "scatter", "params": {}}},
+    {"structure": "fallen_log", "density": 0.00012, "placement": {"verb": "scatter", "params": {}}}
+  ],
+  "creatures": [
+    {"creature": "rhea", "count": 2},
+    {"creature": "giant_anteater", "count": 4},
+    {"creature": "hyacinth_macaw", "count": 4},
+    {"creature": "king_swallowtail", "count": 30},
+    {"creature": "vulture", "count": 3},
+    {"creature": "jaguar", "count": 0.3}
+  ],
+  "collectibles": []
+}

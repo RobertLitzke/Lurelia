@@ -32,6 +32,10 @@ pub struct Gpu {
     pub multi_draw: bool,
     /// Timestamp queries are on (VOXEL_GPU_PROFILE=1; see prof.rs).
     pub timestamps: bool,
+    /// Timestamps on the encoder are available, for the frame's GPU time on
+    /// the stats panel (prof.rs `FrameTimer`). Asked for whenever the
+    /// adapter has them; they cost nothing until written.
+    pub frame_timer: bool,
     /// Pipeline statistics queries are on (VOXEL_GPU_STATS=1; see prof.rs
     /// `GpuCounts`): how many vertices and pixels each part shades.
     pub pipeline_stats: bool,
@@ -76,6 +80,11 @@ impl Gpu {
         if timestamps {
             required |= ts;
         }
+        let frame_ts = wgpu::Features::TIMESTAMP_QUERY | wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS;
+        let frame_timer = feats.contains(frame_ts);
+        if frame_timer {
+            required |= frame_ts;
+        }
         // Vulkan only: compiled pipelines kept on disk (`use_pipeline_cache`).
         if feats.contains(wgpu::Features::PIPELINE_CACHE) && !lur_base::knob::VOXEL_PIPELINE_CACHE.off() {
             required |= wgpu::Features::PIPELINE_CACHE;
@@ -113,6 +122,7 @@ impl Gpu {
             queue,
             multi_draw,
             timestamps,
+            frame_timer,
             pipeline_stats,
         }
     }

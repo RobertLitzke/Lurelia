@@ -1,0 +1,12 @@
+{
+  "name": "haul_scar",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "The swath cut up the slope to haul a steamer, long grown back: a band about 9 m wide of rank grass greener and taller than the dry cerrado round it, graded a little into the slope, its edges wandering by more than a metre where the scrub has crept back in. Reads from above and along its line, hardly at all across it.",
+  "ground": "grade",
+  "width": 6,
+  "mat": "haul_scar_grass",
+  "margin": 2,
+  "tags": ["path"],
+  "fray": 1.4
+}

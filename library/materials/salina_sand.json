@@ -1,0 +1,17 @@
+{
+  "name": "salina_sand",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "The white sand rim of a salina, a salt pond of the Pantanal: bare, crusted, nothing growing on it.",
+  "smooth": true,
+  "crisp": false,
+  "sprites": "none",
+  "texture": {
+    "pattern": "noise",
+    "base": [226, 222, 204],
+    "alt": [238, 236, 222],
+    "scale": 6,
+    "contrast": 0.5,
+    "calm": {"base": [222, 218, 200], "alt": [234, 232, 218]}
+  }
+}

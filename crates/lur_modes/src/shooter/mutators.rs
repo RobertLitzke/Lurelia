@@ -14,6 +14,7 @@
 
 use super::hud::Seen;
 use super::juggernaut;
+use super::ladder;
 use super::relic;
 use super::round::Round;
 use super::rules::Rules;
@@ -80,7 +81,7 @@ pub trait Hook: std::any::Any + Send {
 }
 
 /// Every hook there is, by the name a file gives it.
-pub const NAMES: [&str; 5] = [Vampire::NAME, HeadshotsOnly::NAME, OneGun::NAME, relic::NAME, juggernaut::NAME];
+pub const NAMES: [&str; 6] = [Vampire::NAME, HeadshotsOnly::NAME, OneGun::NAME, relic::NAME, juggernaut::NAME, ladder::NAME];
 
 /// The hook `name` with its `params` from the mutator's file.
 pub fn build(name: &str, params: &serde_json::Value) -> Result<Box<dyn Hook>, String> {
@@ -90,6 +91,7 @@ pub fn build(name: &str, params: &serde_json::Value) -> Result<Box<dyn Hook>, St
         OneGun::NAME => Box::new(params_of::<OneGun>(name, params)?),
         relic::NAME => Box::new(relic::Relic::new(params_of::<relic::Params>(name, params)?)),
         juggernaut::NAME => Box::new(juggernaut::Juggernaut::new(params_of::<juggernaut::Params>(name, params)?)),
+        ladder::NAME => Box::new(ladder::Ladder::new(params_of::<ladder::Params>(name, params)?)),
         _ => return Err(format!("no mutator hook called {name} (one of {})", NAMES.join(", "))),
     })
 }

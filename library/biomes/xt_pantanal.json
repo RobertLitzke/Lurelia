@@ -1,0 +1,62 @@
+{
+  "name": "xt_pantanal",
+  "version": 2,
+  "introduced_by": "xtabentun",
+  "notes": "Xtabentun's open Pantanal: wet green grass on sand that floods every wet season, termite mounds, a lone palm or ipe, hyacinth and lilies on the ponds, capybara herds, caimans by the water, jabirus, rheas and anteaters. No wet_meadow biome has this ground or these animals; flood_meadow is African and stands in water.",
+  "habitat": "wet_meadow",
+  "priority": 1,
+  "rules": {},
+  "surface": "xt_floodgrass",
+  "subsurface": "dirt",
+  "soil": 0.55,
+  "map_color": [128, 168, 88],
+  "plants": [
+    {
+      "plant": "water_hyacinth",
+      "density": 0.05,
+      "placement": {"verb": "clustered", "params": {"size": 14, "min": 0.0, "max": 1.0}}
+    },
+    {
+      "plant": "water_lily",
+      "density": 0.03,
+      "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.0, "max": 1.0}}
+    },
+    {
+      "plant": "victoria_lily",
+      "density": 0.01,
+      "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.0, "max": 1.0}}
+    },
+    {
+      "plant": "common_reed",
+      "density": 0.03,
+      "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.0, "max": 1.0}}
+    },
+    {"plant": "buriti_palm", "density": 0.0002, "placement": {"verb": "lone", "params": {"spacing": 60}}},
+    {"plant": "xt_pink_ipe", "density": 0.0003, "placement": {"verb": "lone", "params": {"spacing": 45}}},
+    {"plant": "yellow_ipe", "density": 0.00012, "placement": {"verb": "lone", "params": {"spacing": 70}}}
+  ],
+  "features": [
+    {"structure": "termite_dome", "density": 9e-05, "placement": {"verb": "scatter", "params": {}}},
+    {"structure": "termite_dome_b", "density": 9e-05, "placement": {"verb": "scatter", "params": {}}},
+    {"structure": "termite_mound_red", "density": 6e-05, "placement": {"verb": "scatter", "params": {}}},
+    {"structure": "termite_mound_red_b", "density": 3e-05, "placement": {"verb": "scatter", "params": {}}},
+    {"structure": "termite_knobs_red", "density": 3e-05, "placement": {"verb": "scatter", "params": {}}}
+  ],
+  "creatures": [
+    {"creature": "capybara", "count": 30},
+    {"creature": "yacare_caiman", "count": 24},
+    {"creature": "jabiru", "count": 6},
+    {"creature": "rhea", "count": 2},
+    {"creature": "giant_anteater", "count": 3},
+    {"creature": "great_egret", "count": 10},
+    {"creature": "roseate_spoonbill", "count": 8},
+    {"creature": "heron", "count": 4},
+    {"creature": "sulphur_butterfly", "count": 120},
+    {"creature": "king_swallowtail", "count": 36},
+    {"creature": "dragonfly", "count": 12},
+    {"creature": "firefly", "count": 30},
+    {"creature": "jaguar", "count": 0.3}
+  ],
+  "collectibles": [],
+  "mist": 0.3
+}

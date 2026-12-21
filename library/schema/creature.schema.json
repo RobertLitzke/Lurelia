@@ -1754,6 +1754,24 @@
           },
           "type": "array"
         },
+        "feed_crouch": {
+          "default": null,
+          "description": "How far the body crouches as it feeds or drinks, a share of the hip\nheight (0.08 bends the legs a little): a canid at a kill. Each leg\nbends at its middle joint to keep its foot where it stood (motors.rs\n`crouch`). Left out, it feeds standing.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "feed_head": {
+          "default": null,
+          "description": "How far the head pitches down on the neck as it feeds, radians, in\nplace of the graze motor's 0.55 (1.1 without a neck bone). Negative\nlifts it against the neck's drop: a canid's neck slopes forward at\nrest, so the same drop that brings a deer's muzzle down curls its\nhead back under its chest.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "fly_neck": {
           "default": null,
           "description": "How far a bird's neck bones lean forward in flight, radians, so a\nlong neck drawn upright stretches out ahead; the head turns back by\nthe same. Only bones with the `neck` role move. Left out, the neck\nflies as drawn.",
@@ -1791,6 +1809,17 @@
             "number",
             "null"
           ]
+        },
+        "stride": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StrideDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Planted feet and a gait with weight in it (lur_play anim/stride.rs),\nfor four two-bone legs: each foot stays where it was set down while\nthe body passes over it, and the head, hips and body answer the\nfeet. `{}` takes the defaults. Left out, the legs swing from the\nmotors' sine gait."
         }
       },
       "required": [
@@ -1910,6 +1939,30 @@
         "male"
       ],
       "type": "string"
+    },
+    "StrideDef": {
+      "description": "A rig's `stride` block.",
+      "properties": {
+        "lift": {
+          "default": null,
+          "description": "How high a foot is lifted at a walk, a share of the hip height.\nLeft out, 0.12. Faster gaits lift higher.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "nod": {
+          "default": null,
+          "description": "How far the head nods as each forefoot lands at a walk, radians.\nLeft out, 0.07: a horse's or a deer's nod. A canter nods deeper and\na trot carries the head steady.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
     },
     "SwimHabit": {
       "description": "How a school of swimmers lives (`behaviour.habit`; lur_play's\ncreatures/swim.rs). See `Behaviour::habit` for what each is.",

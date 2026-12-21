@@ -29,6 +29,7 @@ pub mod gibs;
 pub(crate) mod hold;
 mod hud;
 pub mod juggernaut;
+pub mod ladder;
 pub mod mutators;
 pub mod relic;
 pub mod rivals;
@@ -37,6 +38,7 @@ mod seats;
 pub mod series;
 mod sheet;
 mod show;
+mod spawn;
 mod start;
 mod tape;
 pub use start::{start, Entry, NoStart};
@@ -234,6 +236,10 @@ pub struct Arena {
     hold: Hold,
     /// Set once the graph has settled: every bot is re-placed on real ground.
     bots_to_the_field: bool,
+    /// The rings on the floor where fighters are about to come back, and
+    /// the spawn each of those is being given, by fighter (spawn.rs).
+    rings: Vec<spawn::Ring>,
+    reserved: Vec<Option<SpawnPoint>>,
     /// The match: the target score, the end of it and the scoreboard
     /// (round.rs).
     round: round::Round,
@@ -448,6 +454,42 @@ impl Shooter {
         }))
     }
 
+    /// How the gun ladder went, for the headless report: each step with its
+    /// time, everybody's rung at the end, and the longest anybody sat on one
+    /// rung. None without it.
+    pub fn ladder_report(&self) -> Option<serde_json::Value> {
+        let l: &ladder::Ladder = self.rules.hook(ladder::NAME).and_then(|h| h.as_any().downcast_ref())?;
+        let line = |t: f32, s: &ladder::Step| {
+            let what = match *s {
+                ladder::Step::Up { who, to } => format!("{} up to rung {} ({})", self.name_of(who), to + 1, l.p.rungs.get(to).map_or("", |g| g.as_str())),
+                ladder::Step::Down { who, to } => format!("{} down to rung {}", self.name_of(who), to + 1),
+                ladder::Step::Topped { who } => format!("{} finished the ladder", self.name_of(who)),
+            };
+            format!("{t:>6.1}s {what}")
+        };
+        // Per rung, the longest anybody stood on it before moving up.
+        let mut since: Vec<(usize, f32)> = vec![(0, 0.0); self.bots.len() + 1];
+        let mut stall = vec![0.0f32; l.p.rungs.len()];
+        for (t, s) in &l.log {
+            let (who, to) = match *s {
+                ladder::Step::Up { who, to } | ladder::Step::Down { who, to } => (who, Some(to)),
+                ladder::Step::Topped { who } => (who, None),
+            };
+            if let Some(p) = since.get_mut(who) {
+                if let Some(w) = stall.get_mut(p.0) {
+                    *w = w.max(t - p.1);
+                }
+                *p = (to.unwrap_or(p.0), *t);
+            }
+        }
+        Some(serde_json::json!({
+            "rungs": l.p.rungs,
+            "at_end": (0..=self.bots.len()).map(|w| format!("{} {}", self.name_of(w), l.rung.get(w).map_or(1, |r| r + 1))).collect::<Vec<_>>(),
+            "longest_on_rung_s": stall,
+            "steps": l.log.iter().map(|(t, s)| line(*t, s)).collect::<Vec<_>>(),
+        }))
+    }
+
     /// What share of the map's own gravity the match is played at.
     pub fn gravity_share(&self) -> f32 {
         self.def.gravity.unwrap_or(1.0)
@@ -526,6 +568,13 @@ impl Shooter {
         Some(crate::rig::Camera { eye, fwd: (look - eye).normalize_or(fwd), up: Vec3::Y, fov_scale: 1.0 })
     }
 
+    /// A debug hook (`--spawn-shot`): where the first spawn ring is that
+    /// has been up `s` seconds (or, `after`, whose fighter came back `s`
+    /// seconds ago; respawns only, not the first spawns' flashes).
+    pub fn ring_at(&self, after: bool, s: f32) -> Option<Vec3> {
+        self.arena.rings.iter().find(|r| if after { r.lead > 0.0 && r.arrived.is_some_and(|a| r.age - a >= s) } else { r.arrived.is_none() && r.age >= s }).map(|r| r.at)
+    }
+
     /// A debug hook (`--end-match`): the match over now, as its clock would
     /// end it.
     pub fn end_match(&mut self) {
@@ -579,6 +628,8 @@ impl Arena {
             feed: Vec::new(),
             hold: Hold::default(),
             bots_to_the_field: false,
+            rings: Vec::new(),
+            reserved: Vec::new(),
             bench: false,
             round: game.round(rules),
             // The palette slots were filled when the models were built
@@ -1496,9 +1547,12 @@ impl Arena {
         self.sheet = false;
         self.dressed = false;
         self.restart_book();
+        self.rings.clear();
+        self.reserved.clear();
         for who in 0..=self.bots.len() {
             self.come_back(who, player, store);
         }
+        self.all_arrive(&*rules);
         self.clean_world = true;
         self.note = Some("A NEW MATCH".into());
     }
@@ -1520,24 +1574,12 @@ impl Arena {
     /// in, and a bot you have worked down to a quarter is suddenly whole
     /// again with its death count untouched.
     fn put_at_spawn(&mut self, who: usize, player: &mut Player, store: &Store, heal: bool) {
-        // Away from whoever is still up, so a body does not come back in
-        // the lap of the one that just shot it.
-        // In a team match, away from the other side: coming back beside a
-        // teammate is no danger.
-        let team = self.team_of(who);
-        let enemy = |t: Option<u8>| team.is_none() || t != team;
-        let mut away = Vec::with_capacity(self.bots.len() + 1);
-        if who != 0 && self.me.alive() && enemy(self.me.team) {
-            away.push(player.pos);
-        }
-        away.extend(
-            self.bots
-                .iter()
-                .enumerate()
-                .filter(|(i, b)| i + 1 != who && b.fighter.alive() && enemy(b.fighter.team))
-                .map(|(_, b)| b.pos()),
-        );
-        let s = self.next_spawn(&away, team);
+        // A respawn whose ring is already on the floor comes back there.
+        let held = if heal { self.reserved.get_mut(who).and_then(|r| r.take()) } else { None };
+        let s = match held {
+            Some(s) => s,
+            None => self.spawn_for(who, player),
+        };
         let pos = self.floor_at(store, s.at[0], s.at[1], s.ceiling, self.home.0.y).0;
         let yaw = -s.bearing.to_radians();
         if who == 0 {
@@ -1559,6 +1601,47 @@ impl Arena {
                 b.fighter.revive(self.def.give_all);
                 b.figure.revive();
             }
+        }
+        // Seen arriving, where a ring was waiting for them or not.
+        if heal && self.rings.iter().any(|r| r.who == who && r.arrived.is_none()) {
+            self.arrived(who, pos);
+        }
+    }
+
+    /// The spawn point fighter `who` would be given now.
+    fn spawn_for(&mut self, who: usize, player: &Player) -> SpawnPoint {
+        // Away from whoever is still up, so a body does not come back in
+        // the lap of the one that just shot it.
+        // In a team match, away from the other side: coming back beside a
+        // teammate is no danger.
+        let team = self.team_of(who);
+        let enemy = |t: Option<u8>| team.is_none() || t != team;
+        let mut away = Vec::with_capacity(self.bots.len() + 1);
+        if who != 0 && self.me.alive() && enemy(self.me.team) {
+            away.push(player.pos);
+        }
+        away.extend(
+            self.bots
+                .iter()
+                .enumerate()
+                .filter(|(i, b)| i + 1 != who && b.fighter.alive() && enemy(b.fighter.team))
+                .map(|(_, b)| b.pos()),
+        );
+        self.next_spawn(&away, team)
+    }
+
+    /// Every fighter but the player flashes in where they stand: the first
+    /// spawns of a match, which have no wait to show a ring in. Not zombies.
+    fn all_arrive(&mut self, rules: &dyn Rules) {
+        self.rings.clear();
+        self.reserved.clear();
+        let zombie = rules.as_any().downcast_ref::<zombies::Run>();
+        for who in 1..=self.bots.len() {
+            if zombie.is_some_and(|z| z.is_zombie(who)) || !self.bots[who - 1].fighter.alive() {
+                continue;
+            }
+            let at = self.bots[who - 1].body.pos;
+            self.arrived(who, at);
         }
     }
 
@@ -1800,8 +1883,12 @@ impl Arena {
                 if shot.beam {
                     self.combat.hold_beam(&mut scene, eye, muzzle, aim, &f, i + 1, dt);
                 }
+                let gun = self.bots[i].fighter.arsenal.current().map(|g| g.def.clone());
                 for _ in 0..shot.shots {
                     self.combat.fire(&mut scene, eye, muzzle, aim, &f, i + 1, shot.strength);
+                    if let Some(g) = &gun {
+                        self.combat.spent(i + 1, &g.name, f.kind, muzzle, aim);
+                    }
                 }
             }
             self.bots[i].fighter.score.shots += shot.shots;
@@ -2132,6 +2219,7 @@ impl Arena {
             for i in 1..=self.bots.len() {
                 self.put_at_spawn(i, player, store, false);
             }
+            self.all_arrive(&*rules);
         }
         // The opening shot holds everything else back until it has run.
         if self.intro_step(player, store, dt) {
@@ -2140,6 +2228,7 @@ impl Arena {
         if let Some(d) = &mut self.death {
             d.t += dt;
         }
+        self.step_rings(dt);
         self.killcam_step(fire, input.jump, dt);
         rules.plan(self, player, store, land, dt);
         let foes = self.foes(player);
@@ -2157,6 +2246,11 @@ impl Arena {
             if !b.fighter.alive() {
                 b.fighter.respawn -= dt;
             }
+        }
+        {
+            // A ring on the floor for whoever comes back soon (spawn.rs).
+            let zombie = rules.as_any().downcast_ref::<zombies::Run>();
+            self.ring_spawns(player, store, |who| zombie.is_some_and(|z| z.is_zombie(who)));
         }
         for i in 1..=self.bots.len() {
             if self.bots[i - 1].fighter.respawn <= 0.0 && self.bots[i - 1].fighter.health <= 0.0 {
@@ -2222,8 +2316,12 @@ impl Arena {
                     if shot.beam {
                         self.combat.hold_beam(&mut scene, eye, muzzle, aim, &f, 0, dt);
                     }
+                    let gun = self.me.arsenal.current().map(|g| g.def.clone());
                     for _ in 0..shot.shots {
                         self.combat.fire(&mut scene, eye, muzzle, aim, &f, 0, shot.strength);
+                        if let Some(g) = &gun {
+                            self.combat.spent(0, &g.name, f.kind, muzzle, aim);
+                        }
                     }
                 }
                 self.me.score.shots += shot.shots;
@@ -2630,6 +2728,7 @@ impl Activity for Shooter {
             self.combat.draw(player.eye(1.0), out);
         }
         self.beacons(player, out);
+        self.arena.draw_rings(out);
         self.rules.overlay(&self.arena, player, out);
     }
 

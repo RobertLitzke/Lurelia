@@ -1,6 +1,6 @@
 {
   "name": "pronghorn",
-  "version": 2,
+  "version": 3,
   "introduced_by": "redrock",
   "notes": "Pronghorn: tan and white, short black horns with a forward prong, the fastest thing on the open flats. Modelled for decimation on 41.7 mm voxels: deep-chested barrel, slim segment legs with knees, dark hooves, white belly, rump, throat bands and cheeks, dark nose and eyes. Small herds.",
   "voxel": 0.0417,
@@ -140,6 +140,8 @@
   ],
   "rig": {
     "plan": "quadruped",
+    "feed_head": 0.0,
+    "feed_crouch": 0.06,
     "bones": [
       {"name": "body", "role": "root"},
       {"name": "neck", "role": "neck", "parent": "body", "joint": [16, 23.6, 16.4]},

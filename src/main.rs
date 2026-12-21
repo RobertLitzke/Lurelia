@@ -60,13 +60,56 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
 
+/// Add every panic to `path` as well as the console: under Sunshine there is
+/// no console, and a crash left nothing behind to say where it was. The
+/// time, thread, file and line, and message; the default hook still prints.
+fn crash_log(path: PathBuf) {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        default(info);
+        let when = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let what = info
+            .payload()
+            .downcast_ref::<&str>()
+            .map(|s| s.to_string())
+            .or_else(|| info.payload().downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "(no message)".to_string());
+        let at = info.location().map_or("(unknown place)".to_string(), |l| format!("{}:{}:{}", l.file(), l.line(), l.column()));
+        let thread = std::thread::current().name().unwrap_or("unnamed").to_string();
+        // No world name: `worldload::selected` takes a lock, and a panic
+        // while it was held would hang or panic again here.
+        let line = format!("unix {when} | thread {thread} | {at}\n  {what}\n");
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+            use std::io::Write;
+            let _ = f.write_all(line.as_bytes());
+        }
+    }));
+}
+
+/// Run from the exe's own folder when the data is there and not here, so a
+/// packaged copy started from anywhere finds its library, worlds and saves.
+fn find_data() {
+    if std::path::Path::new("library").is_dir() {
+        return;
+    }
+    let beside = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.to_path_buf()));
+    if let Some(dir) = beside.filter(|d| d.join("library").is_dir()) {
+        let _ = std::env::set_current_dir(dir);
+    }
+}
+
 fn main() {
+    find_data();
     // The frame loop runs above normal, so another program at normal priority
     // (a build, a browser) cannot hold its core for a scheduler quantum and
     // show as a hitch. The sound device's thread is time-critical, above it.
     util::set_thread_priority(util::Priority::AboveNormal);
     lur_ui::font::set_logo(include_bytes!("../library/logo/lurelia-black-outline.png"));
     let args = parse_args();
+    crash_log(args.save_dir.join("crash.log"));
     if let Some(w) = &args.world {
         worldload::select(w);
     }
@@ -115,6 +158,10 @@ fn main() {
     }
     if args.schematic {
         std::process::exit(tools::schematic::run(&args));
+    }
+    if args.moss_report {
+        tools::inspect::moss_report(&args);
+        return;
     }
     if args.profile_gen {
         profile_gen(&args);
@@ -224,6 +271,7 @@ pub(crate) fn new_game(args: &Args) -> Result<Game, String> {
         style: args.style.unwrap_or_default(),
         slopes: !args.blocky,
         smooth_creatures: !args.voxel_creatures,
+        feathers: !args.no_feathers,
         show_stats: true,
         minimap: false,
         drive_chase: args.drive_chase.unwrap_or(crate::game::Settings::default().drive_chase),
@@ -302,6 +350,10 @@ struct Running {
     pad_on: bool,
     /// A held direction in a menu, and how long until it steps again.
     pad_repeat: (u32, f32),
+    /// Run with `--stream`: the help screen shows the controller alone.
+    stream: bool,
+    /// When the last frame panicked (`recover_from_panic`), seconds since t0.
+    last_panic: Option<f32>,
     /// Screenshots and camera photos being written to disk.
     writing: Vec<std::thread::JoinHandle<Result<PathBuf, String>>>,
     last: Instant,
@@ -327,6 +379,11 @@ struct Running {
     loading: Option<Loading>,
     /// A short line under the pause menu ("SAVED") and when it was set.
     flash: Option<(String, f32)>,
+    /// LOOK page edits not yet exported, per style, as the style's own
+    /// values (what the world graded for itself put back): kept when a world
+    /// is let go and laid under the next world's grading, so switching world
+    /// before EXPORT doesn't lose them.
+    held_look: Vec<(render::Style, render::Look, render::grade::Grade)>,
     /// The colour the LOOK page's picker is on, and the row it was opened
     /// from, so closing it comes back to the same line.
     pick_hsv: [f32; 3],
@@ -604,13 +661,16 @@ fn frame_latency(mode: wgpu::PresentMode) -> u32 {
 }
 
 /// How frames reach the display. With vsync off, immediate comes before
-/// mailbox: mailbox never tears, but it swaps at a refresh and can make the
-/// loop wait for a free image, which ties the frame rate to the display's.
-/// Immediate doesn't wait for a refresh, and can tear.
-/// `VOXEL_PRESENT=mailbox` puts mailbox first for comparisons.
-fn present_mode(modes: &[wgpu::PresentMode], vsync: bool) -> wgpu::PresentMode {
+/// mailbox unless `mailbox` (VSYNC "Fast") asks for it: mailbox never tears,
+/// but it swaps at a refresh and can make the loop wait for a free image,
+/// which ties the frame rate to the display's. That is the point of Fast: at
+/// 150 fps on a 120 Hz display immediate shows frames at uneven ages and
+/// judders, where mailbox settles at 120. Immediate doesn't wait for a
+/// refresh, and can tear.
+/// `VOXEL_PRESENT=mailbox` puts mailbox first whatever the setting.
+fn present_mode(modes: &[wgpu::PresentMode], vsync: bool, mailbox: bool) -> wgpu::PresentMode {
     use wgpu::PresentMode::{Immediate, Mailbox};
-    let mailbox = lur_base::knob::VOXEL_PRESENT.is("mailbox");
+    let mailbox = mailbox || lur_base::knob::VOXEL_PRESENT.is("mailbox");
     let order = if mailbox { [Mailbox, Immediate] } else { [Immediate, Mailbox] };
     if vsync {
         wgpu::PresentMode::Fifo
@@ -709,13 +769,13 @@ impl Running {
         match s {
             Setting::Fullscreen => self.set_fullscreen(p.fullscreen),
             Setting::Vsync => {
-                self.config.present_mode = present_mode(&self.present_modes, p.vsync);
+                self.config.present_mode = present_mode(&self.present_modes, p.vsync, p.mailbox);
                 self.config.desired_maximum_frame_latency = frame_latency(self.config.present_mode);
                 self.surface.configure(&self.gpu.device, &self.config);
             }
             Setting::View | Setting::Msaa | Setting::FpsCap => {}
             Setting::Sound | Setting::Volume | Setting::Ambience | Setting::Effects | Setting::Wildlife | Setting::Music => self.sound.set_levels(p.sound),
-            Setting::Style | Setting::Shadows | Setting::Slopes | Setting::Creatures | Setting::Stats | Setting::Juice(_) | Setting::JuiceLevel(_) | Setting::DamageNumbers | Setting::SlowMotion | Setting::KillCamera => {
+            Setting::Style | Setting::Shadows | Setting::Slopes | Setting::Creatures | Setting::Feathers | Setting::Stats | Setting::Juice(_) | Setting::JuiceLevel(_) | Setting::DamageNumbers | Setting::SlowMotion | Setting::KillCamera => {
                 if let Some(g) = &mut self.game {
                     let resmooth = g.settings.slopes != p.settings.slopes;
                     g.settings = p.settings;
@@ -728,6 +788,40 @@ impl Running {
         }
     }
 
+    /// After a frame panicked: save the world if it will still save, let it
+    /// go, and show the title with a line saying what happened. A stream
+    /// keeps running, where quitting left Moonlight hung on the TV. A second
+    /// panic within 10 s means the title itself is broken: quit then.
+    fn recover_from_panic(&mut self) {
+        use std::panic::{catch_unwind, AssertUnwindSafe};
+        let now = self.t0.elapsed().as_secs_f32();
+        if self.last_panic.is_some_and(|t| now - t < 10.0) {
+            std::process::exit(101);
+        }
+        self.last_panic = Some(now);
+        self.loading = None;
+        self.bench = None;
+        let mut saved = false;
+        if let Some(mut g) = self.game.take() {
+            // Either of these may panic again on what the first one broke;
+            // then the save is lost, but not the game.
+            saved = catch_unwind(AssertUnwindSafe(|| g.save())).is_ok();
+            let _ = catch_unwind(AssertUnwindSafe(move || drop(g)));
+        }
+        self.input = MoveInput::default();
+        self.pad_input = MoveInput::default();
+        self.pad_fire = (false, false);
+        self.held = (false, false);
+        self.actions = Actions::default();
+        self.set_screen(Screen::Title);
+        // One sentence: the footer is set in sentence case.
+        self.load_error = Some(if saved {
+            "SOMETHING BROKE, SO THE WORLD CLOSED WITH YOUR PROGRESS SAVED (DETAILS IN SAVES/CRASH.LOG)".to_string()
+        } else {
+            "SOMETHING BROKE, SO THE WORLD CLOSED (DETAILS IN SAVES/CRASH.LOG)".to_string()
+        });
+    }
+
     /// Start loading a world as the launch screen says: the current one is
     /// saved and let go first.
     fn start_load(&mut self, args: &Args, chosen: launch::Chosen, from_args: bool) {
@@ -736,6 +830,7 @@ impl Running {
         }
         let name = chosen.world.clone();
         let name = name.as_str();
+        self.hold_look();
         if let Some(mut g) = self.game.take() {
             g.save();
         }
@@ -758,6 +853,7 @@ impl Running {
         a.shadows = self.prefs.settings.shadows;
         a.blocky = !self.prefs.settings.slopes;
         a.voxel_creatures = !self.prefs.settings.smooth_creatures;
+        a.no_feathers = !self.prefs.settings.feathers;
         a.drive_chase = Some(self.prefs.settings.drive_chase);
         a.view = self.prefs.view;
         let job = std::thread::Builder::new().name("load world".into()).spawn(move || new_game(&a).inspect(|_| render::horizon::wait())).expect("load thread");
@@ -787,7 +883,14 @@ impl Running {
                 Ok(Ok(mut game)) => {
                     game.gpu_name = self.gpu_name.clone();
                     game.settings = self.prefs.settings;
+                    game.dot_aim = args.stream;
                     show_world(&mut self.renderer, &game);
+                    let world = game.generator().world.as_ref().and_then(|w| w.look.clone());
+                    for (style, look, grade) in &self.held_look {
+                        let (look, grade) = lookpage::over(*look, grade.clone(), world.as_ref(), *style);
+                        self.renderer.set_look(*style, look);
+                        self.renderer.set_grade(*style, grade);
+                    }
                     l.game = Some(game);
                     l.streaming = Some(Instant::now());
                 }
@@ -1224,6 +1327,27 @@ impl Running {
         g.generator().world.as_ref().and_then(|w| w.look.clone())
     }
 
+    /// Before the world is let go: keep every style the LOOK page has
+    /// changed from its files, as the style's own values, for the next world.
+    fn hold_look(&mut self) {
+        if self.game.is_none() {
+            return;
+        }
+        let world = self.world_look();
+        self.held_look = render::Style::ALL
+            .iter()
+            .filter_map(|&style| {
+                let (look, grade) = (self.renderer.look_of(style), self.renderer.grade_of(style).clone());
+                let (fl, fg) = lookpage::from_file(style, world.as_ref())?;
+                if lookpage::same(&look, &grade, &fl, &fg) {
+                    return None;
+                }
+                let (look, grade) = lookpage::style_part(style, look, grade, world.as_ref())?;
+                Some((style, look, grade))
+            })
+            .collect();
+    }
+
     fn note_flash(&mut self, m: String) {
         self.flash = Some((m, self.t0.elapsed().as_secs_f32()));
     }
@@ -1500,6 +1624,7 @@ impl Running {
             Choice::Mission(_) => self.mission_choice(args, c, dir),
             Choice::MainMenu => {
                 self.prefs_from_game(args);
+                self.hold_look();
                 if let Some(mut g) = self.game.take() {
                     g.save();
                 }
@@ -2154,6 +2279,26 @@ impl Running {
             return;
         }
         self.pad_repeat = (0, 0.0);
+        // Both sticks clicked together is F2: screenshot mode, in and out,
+        // so a stream with no keyboard at the far end can take one. In it
+        // RT is the shutter, Start (or the sticks again) leaves, and the
+        // d-pad zooms (up and down) and tilts (left and right) instead of
+        // being the keys below.
+        let sticks = (L_STICK | R_STICK) as u32;
+        if s.held & sticks == sticks && s.pressed & sticks != 0 {
+            self.actions.screenshot_toggle = true;
+        }
+        let shooting = self.game.as_ref().is_some_and(|g| g.in_screenshot());
+        if shooting {
+            if s.hit(UP as u32) {
+                self.actions.brush_delta += 1;
+            }
+            if s.hit(DOWN as u32) {
+                self.actions.brush_delta -= 1;
+            }
+            self.actions.tilt_left |= s.hit(LEFT as u32);
+            self.actions.tilt_right |= s.hit(RIGHT as u32);
+        }
         // Buttons that stand for a key pressed once (or, for U, held).
         let keys = [
             (X as u32, KeyCode::KeyU),
@@ -2166,6 +2311,9 @@ impl Running {
             (RIGHT as u32, KeyCode::KeyF),
         ];
         for (b, code) in keys {
+            if shooting && b & (UP | DOWN | LEFT | RIGHT) as u32 != 0 {
+                continue;
+            }
             if s.pressed & b != 0 {
                 self.key(args, code, true);
             } else if s.released & b != 0 {
@@ -2182,7 +2330,7 @@ impl Running {
             // "Go on" where something waits: another race, another match.
             self.actions.accept = true;
         }
-        let driving = self.game.as_ref().is_some_and(|g| g.ride.car().is_some());
+        let driving = !shooting && self.game.as_ref().is_some_and(|g| g.ride.car().is_some());
         // In a race, the usual kart-racing layout: A or RT
         // drives, B or LT brakes, RB hops and, held into a turn, drifts; LB
         // or X uses the item (and LB, with nothing carried, is the small
@@ -2223,13 +2371,23 @@ impl Running {
         };
         // On foot the triggers are the mouse buttons: dig and build, fire.
         // In a race LB is the left button: it uses the item.
-        self.pad_fire = if racing {
+        let fire = if racing {
             (s.down((LB | X) as u32), false)
         } else if driving {
             (false, false)
         } else {
             (s.rt > 0.5, s.lt > 0.5)
         };
+        // Letting go takes the action back out, as a mouse release does.
+        // Nothing else clears `dig` on foot, so one press of RT used to
+        // leave the player digging until the mouse was clicked.
+        if self.pad_fire.0 && !fire.0 && !self.held.0 {
+            self.actions.dig = false;
+        }
+        if self.pad_fire.1 && !fire.1 && !self.held.1 {
+            self.actions.place = false;
+        }
+        self.pad_fire = fire;
         // The right stick looks round, faster the further it is pushed.
         if let (Some(g), true) = (&mut self.game, s.right != glam::Vec2::ZERO) {
             let k = g.fov() / game::FOV_Y;
@@ -2379,6 +2537,10 @@ impl Running {
             Action::Minimap => g.settings.minimap = !g.settings.minimap,
             Action::WorldMap => g.map_toggle(),
             Action::Juice => g.toggle_juice(),
+            Action::Lantern => {
+                g.lantern_on = !g.lantern_on;
+                g.note(if g.lantern_on { "LANTERN ON" } else { "LANTERN OFF" });
+            }
             Action::Look => self.set_screen(Screen::Look {
                 page: 0,
                 pick: None,
@@ -2776,9 +2938,15 @@ impl Running {
             Screen::Missions { .. } => self.draw_missions(items, w, h),
             Screen::Help { back } => {
                 let allowed = self.game.as_ref().map_or(modes::Allowed::all(), |g| g.ride.allowed);
-                let foot = if *back == Back::Playing { "H, Esc or a click to resume" } else { "H, Esc or a click to go back" };
+                // Streamed to a TV, the controller is all there is: its box alone.
+                let foot = match (self.stream, *back == Back::Playing) {
+                    (true, true) => "B to resume",
+                    (true, false) => "B to go back",
+                    (false, true) => "H, Esc or a click to resume",
+                    (false, false) => "H, Esc or a click to go back",
+                };
                 let controls = self.game.as_ref().and_then(|g| g.activity.as_ref()).and_then(|a| a.controls());
-                game::draw_help(&mut self.hud, allowed, controls, w, h, s, foot);
+                game::draw_help(&mut self.hud, allowed, controls, w, h, s, foot, self.stream);
             }
         }
     }
@@ -2879,6 +3047,10 @@ impl Running {
                 // A held button is put back every frame, whoever took it out
                 // of `actions` last frame (see `held`).
                 if self.screen == Screen::Playing {
+                    let after = lur_base::knob::LUR_PANIC_AFTER.or(-1.0f32);
+                    if after >= 0.0 && g.time > after {
+                        panic!("LUR_PANIC_AFTER: a test panic {after} s into play");
+                    }
                     self.actions.dig |= self.held.0 || self.pad_fire.0;
                     self.actions.place |= self.held.1 || self.pad_fire.1;
                 }
@@ -2986,6 +3158,9 @@ impl Running {
             ..Default::default()
         });
         let tr = trace::start();
+        // The GPU's frame time for the stats panel and a benchmark's report,
+        // timed only while one of them wants it.
+        self.renderer.set_gpu_timer(in_world && (self.bench.is_some() || self.game.as_ref().is_some_and(|g| g.settings.show_stats)));
         match (&mut self.game, in_world) {
             (Some(g), true) if g.seats() > 1 => {
                 // Split: each seat's view drawn into its part of the window
@@ -3043,6 +3218,10 @@ impl Running {
         wait += presenting.elapsed().as_secs_f32();
         let work = now.elapsed().as_secs_f32() - wait;
         self.pacer.work = work;
+        if let Some(g) = self.game.as_mut().filter(|_| !loading) {
+            g.note_work(work * 1000.0);
+            g.gpu_ms = self.renderer.gpu_ms();
+        }
         if let Some(b) = self.bench.as_mut().filter(|_| !loading) {
             b.frame(work * 1000.0, wait * 1000.0, trace::peek);
         }
@@ -3161,6 +3340,7 @@ pub(crate) fn show_world(renderer: &mut Renderer, game: &Game) {
         if let Some(s) = w.def.surf {
             renderer.set_surf(s.uniform(), w.f.shore.uniform());
         }
+        renderer.set_moss(world::moss::uniform(w));
     }
     let mist_n = side(render::MIST_N);
     renderer.set_mist(&gen.mist_grid(mist_n), mist_n, gen.water_grid(mist_n));
@@ -3241,8 +3421,16 @@ impl ApplicationHandler for App {
         if a.voxel_creatures {
             prefs.settings.smooth_creatures = false;
         }
+        if a.no_feathers {
+            prefs.settings.feathers = false;
+        }
         if a.vsync {
             prefs.vsync = true;
+        }
+        // On a TV the frame stats are clutter: each stream starts without
+        // them. SETTINGS, PERFORMANCE STATS brings them back for that run.
+        if a.stream {
+            prefs.settings.show_stats = false;
         }
         if a.view_set {
             prefs.view = a.view;
@@ -3266,7 +3454,8 @@ impl ApplicationHandler for App {
         let gpu = Gpu::new(instance, Some(&surface));
         let caps = surface.get_capabilities(&gpu.adapter);
         let format = caps.formats.iter().copied().find(|f| f.is_srgb()).unwrap_or(caps.formats[0]);
-        let present = present_mode(&caps.present_modes, prefs.vsync || a.stream);
+        // A stream runs Fast (mailbox): no tearing, and less lag than On.
+        let present = if a.stream { present_mode(&caps.present_modes, false, true) } else { present_mode(&caps.present_modes, prefs.vsync, prefs.mailbox) };
         let size = window.inner_size();
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
@@ -3305,6 +3494,8 @@ impl ApplicationHandler for App {
             pad: pad::Pad::new(),
             pad_input: MoveInput::default(),
             pad_fire: (false, false),
+            stream: a.stream,
+            last_panic: None,
             pad_on: false,
             pad_repeat: (0, 0.0),
             last: Instant::now(),
@@ -3322,6 +3513,7 @@ impl ApplicationHandler for App {
             slides: Slides::new(menu::picture_paths(None), seed),
             loading: None,
             flash: None,
+            held_look: Vec::new(),
             pick_hsv: [0.0; 3],
             look_at: 0,
             drag: None,
@@ -3568,10 +3760,19 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::RedrawRequested => {
-                r.frame(args);
+                // A panic in a frame takes the world down, not the game:
+                // crash.log has it (crash_log), and the title comes back.
+                if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| r.frame(args))).is_err() {
+                    r.recover_from_panic();
+                }
                 if let Some(b) = &r.bench {
                     if b.t >= b.duration {
-                        println!("{}", serde_json::to_string_pretty(&b.report()).unwrap());
+                        let mut report = b.report();
+                        // The GPU's average over the last 120 frames timed.
+                        if let Some(ms) = r.renderer.gpu_ms() {
+                            report["gpu_ms_recent"] = ms.into();
+                        }
+                        println!("{}", serde_json::to_string_pretty(&report).unwrap());
                         r.quit = true;
                     }
                 }

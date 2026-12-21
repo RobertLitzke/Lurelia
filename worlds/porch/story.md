@@ -1,3 +1,3 @@
 # porch
 
-Built from `tools/arena/maps/porch.arena` by `tools/arena/arena_file.py`.
+The map is `arena_porch` in `library/structures/`, stamped by `chronicle.json`.

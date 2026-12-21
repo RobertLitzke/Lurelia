@@ -33,6 +33,10 @@ pub struct Prefs {
     /// Full-detail radius in metres; applies when a world loads.
     pub view: f32,
     pub vsync: bool,
+    /// With vsync off, present in mailbox mode ("Fast" on the VSYNC line):
+    /// no tearing, and on most drivers the loop settles at the refresh rate
+    /// instead of running at an uneven rate past it.
+    pub mailbox: bool,
     /// The most frames a second while vsync is off; 0 for no cap.
     pub fps_cap: u32,
     /// A launch choice this build cannot read takes its default and leaves
@@ -52,6 +56,7 @@ impl Default for Prefs {
             msaa: default_msaa(),
             view: 128.0,
             vsync: false,
+            mailbox: false,
             fps_cap: 0,
             last: crate::launch::Launch::default(),
             sound: crate::sound::Levels::default(),
@@ -121,6 +126,7 @@ pub enum Setting {
     Shadows,
     Slopes,
     Creatures,
+    Feathers,
     Msaa,
     View,
     Vsync,
@@ -469,6 +475,20 @@ fn msaa_label(n: u32, now: u32) -> String {
     }
 }
 
+/// The VSYNC line's values: off (immediate, can tear), fast (mailbox: no
+/// tearing, the newest frame shown at each refresh) and on (FIFO).
+const SYNCS: [&str; 3] = ["Off", "Fast", "On"];
+
+fn sync_index(p: &Prefs) -> usize {
+    if p.vsync {
+        2
+    } else if p.mailbox {
+        1
+    } else {
+        0
+    }
+}
+
 /// The frame cap line's value. Vsync paces the frames itself, so the cap
 /// waits for it to be off.
 fn fps_cap_label(cap: u32, vsync: bool) -> String {
@@ -490,9 +510,10 @@ pub fn settings_items(p: &Prefs, in_world: bool, msaa_now: u32) -> Vec<Item> {
         set("SHADOWS", Setting::Shadows, on(p.settings.shadows)),
         set("SLOPED GROUND", Setting::Slopes, on(p.settings.slopes)),
         set("CREATURES", Setting::Creatures, if p.settings.smooth_creatures { "Smooth" } else { "Voxel" }.to_string()),
+        set("FEATHERS", Setting::Feathers, on(p.settings.feathers)),
         set("ANTIALIASING", Setting::Msaa, msaa_label(p.msaa, msaa_now)),
         set("VIEW DISTANCE", Setting::View, view),
-        set("VSYNC", Setting::Vsync, on(p.vsync)),
+        set("VSYNC", Setting::Vsync, SYNCS[sync_index(p)].to_string()),
         set("FRAME CAP", Setting::FpsCap, fps_cap_label(p.fps_cap, p.vsync)),
         set("PERFORMANCE STATS", Setting::Stats, on(p.settings.show_stats)),
         set("KILL CAMERA", Setting::KillCamera, on(p.settings.kill_camera)),
@@ -538,12 +559,16 @@ pub fn step(p: &mut Prefs, s: Setting, dir: i32) {
         Setting::Shadows => p.settings.shadows = !p.settings.shadows,
         Setting::Slopes => p.settings.slopes = !p.settings.slopes,
         Setting::Creatures => p.settings.smooth_creatures = !p.settings.smooth_creatures,
+        Setting::Feathers => p.settings.feathers = !p.settings.feathers,
         Setting::Msaa => {
             let n = SAMPLES.len() as i32;
             let at = SAMPLES.iter().position(|v| *v == p.msaa).unwrap_or(n as usize - 1) as i32;
             p.msaa = SAMPLES[(at + dir).rem_euclid(n) as usize];
         }
-        Setting::Vsync => p.vsync = !p.vsync,
+        Setting::Vsync => {
+            let at = (sync_index(p) as i32 + dir).rem_euclid(SYNCS.len() as i32);
+            (p.vsync, p.mailbox) = (at == 2, at == 1);
+        }
         Setting::FpsCap => {
             let n = FPS_CAPS.len() as i32;
             let at = FPS_CAPS.iter().position(|v| *v >= p.fps_cap).unwrap_or(0) as i32;
@@ -909,6 +934,25 @@ mod settings_tests {
         let back: Prefs = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
         assert_eq!(back.fps_cap, 144);
         assert_eq!((fps_cap_label(0, true), fps_cap_label(60, false), fps_cap_label(60, true)), ("Off".to_string(), "60 fps".to_string(), "60 fps, with vsync off".to_string()));
+    }
+
+    /// VSYNC steps Off, Fast (mailbox), On and round, and an old settings
+    /// file with vsync off lands on Off.
+    #[test]
+    fn vsync_steps_through_fast() {
+        let old: Prefs = serde_json::from_str(r#"{"view":96.0,"vsync":false}"#).unwrap();
+        assert_eq!(sync_index(&old), 0);
+        let mut p = Prefs::default();
+        let mut seen = vec![];
+        for _ in 0..3 {
+            step(&mut p, Setting::Vsync, 1);
+            seen.push((p.vsync, p.mailbox));
+        }
+        assert_eq!(seen, [(false, true), (true, false), (false, false)]);
+        step(&mut p, Setting::Vsync, -1);
+        assert_eq!((p.vsync, p.mailbox), (true, false));
+        let back: Prefs = serde_json::from_str(&serde_json::to_string(&Prefs { mailbox: true, ..Prefs::default() }).unwrap()).unwrap();
+        assert!(back.mailbox);
     }
 
     /// Antialiasing is off or 4x: 2x measured no cheaper than 4x on a 3060

@@ -159,6 +159,11 @@ pub struct Generator {
     /// in its world, where the creatures read them, and has no near set.
     far_trees: Option<std::sync::Arc<super::far::TreeSet>>,
     near_trees: std::sync::RwLock<Option<std::sync::Arc<super::far::TreeSet>>>,
+    /// The cells near river and lake water, for a world that turfs its banks
+    /// (`column::bank_map`): distance to the water's edge and its level.
+    banks: HashMap<u32, (f32, f32)>,
+    /// How much those banks are turfed (`WorldDef::bank_turf`).
+    bank_turf: f32,
 }
 
 const S_COAST: usize = 0;
@@ -228,6 +233,11 @@ struct ColInfo {
     /// Over a tower raised column holding water (a lake on its top): the
     /// rock stops at the lake bed, the cell's height. Infinite elsewhere.
     cap: f32,
+    /// How turfed this column's ground is as a river or lake bank, 0 to 1:
+    /// the world's `bank_turf` on a bank (`column::bank_map`), 0 elsewhere;
+    /// and that water's level.
+    bank: f32,
+    bank_level: f32,
 }
 
 impl Generator {
@@ -250,6 +260,8 @@ impl Generator {
             beside: Vec::new(),
             far_trees: None,
             near_trees: std::sync::RwLock::new(None),
+            banks: HashMap::default(),
+            bank_turf: 0.0,
         }
     }
 
@@ -324,6 +336,7 @@ impl Generator {
             ..WorldSpec::default()
         };
         let mut g = Self::new(spec);
+        (g.bank_turf, g.banks) = column::bank_map(&world);
         g.world = Some(world);
         g.ground_epoch = next_ground_epoch();
         g

@@ -7,6 +7,7 @@
 # -KeepBuild keeps target/stream, for a faster build next time (1 GB or more).
 param([switch]$KeepBuild)
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'packaged_build.ps1')
 
 $root = Split-Path -Parent $PSScriptRoot
 $out = Join-Path $root 'dist\stream'
@@ -32,8 +33,7 @@ if ($free -lt 10) { throw ("Only {0:N1} GB free; the build needs 10." -f $free) 
 
 Push-Location $root
 try {
-    cargo build --locked --profile dist --target-dir $target
-    if ($LASTEXITCODE -ne 0) { throw 'the build failed; dist/stream is unchanged' }
+    Invoke-PackagedBuild $root $target
 
     Assert-NotRunning
     New-Item -ItemType Directory -Force $out | Out-Null

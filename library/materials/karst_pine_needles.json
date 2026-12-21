@@ -1,0 +1,17 @@
+{
+  "name": "karst_pine_needles",
+  "version": 1,
+  "introduced_by": "jadewater",
+  "notes": "Deep pine green, almost blue-black in shade: the needles of Jadewater's karst pines.",
+  "smooth": false,
+  "foliage": true,
+  "sprites": "needles",
+  "texture": {
+    "pattern": "blotch",
+    "base": [32, 66, 54],
+    "alt": [46, 84, 64],
+    "scale": 6,
+    "contrast": 0.9,
+    "calm": {"base": [38, 72, 60], "alt": [52, 90, 70]}
+  }
+}

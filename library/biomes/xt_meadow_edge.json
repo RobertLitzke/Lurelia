@@ -1,0 +1,11 @@
+{
+  "name": "xt_meadow_edge",
+  "version": 2,
+  "introduced_by": "xtabentun",
+  "notes": "Jokulgil's cool meadows come up over the south edge in ragged tongues, so the border is no line. No larch: it reads as a conifer spire in tropical ground.",
+  "like": "jk_meadow",
+  "priority": 10,
+  "rules": {"region": "meadow_edge"},
+  "subsurface": "dirt",
+  "drop": {"plants": ["larch"]}
+}

@@ -1,8 +1,8 @@
 {
   "name": "canopy_laurel",
-  "version": 1,
+  "version": 2,
   "introduced_by": "canopy_test",
-  "notes": "branching: The main canopy under the emergents: tall, slim, dark-leaved broadleaf trees that close the sky at thirty metres.",
+  "notes": "branching: The main canopy under the emergents: tall, slim, dark-leaved broadleaf trees that close the sky at thirty metres. Forests taller (2026-12-18): its crown in tiers.",
   "form": "branching",
   "height": [26, 34],
   "trunk_radius": [0.8, 1.1],
@@ -15,5 +15,6 @@
   "leader": 0.45,
   "fill": 0.65,
   "max_slope": 0.6,
-  "site": {"wet": [0.4, 1.0], "rock": [0.0, 0.4]}
+  "site": {"wet": [0.4, 1.0], "rock": [0.0, 0.4]},
+  "tier": 0.5
 }

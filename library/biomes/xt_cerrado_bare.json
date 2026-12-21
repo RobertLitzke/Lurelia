@@ -1,0 +1,14 @@
+{
+  "name": "xt_cerrado_bare",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Patches of bare red earth in the cerrado, the gaps between the grass clumps.",
+  "like": "xt_cerrado",
+  "priority": 7,
+  "rules": {"region": "cerrado_bare", "elev": [-5, 260]},
+  "surface": "xt_red_earth",
+  "fringe": 3,
+  "map_color": [168, 124, 82],
+  "creatures": [],
+  "drop": {"plants": ["pequi"]}
+}

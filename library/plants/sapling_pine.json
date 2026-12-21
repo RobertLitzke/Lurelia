@@ -1,8 +1,8 @@
 {
   "name": "sapling_pine",
-  "version": 1,
+  "version": 2,
   "introduced_by": "glassfall",
-  "notes": "Young pine coming back after fire. Bushy and upswept, like the pines it will grow into.",
+  "notes": "Young pine coming back after fire. Bushy and upswept, like the pines it will grow into. Sprite crown (2026-12-19): at full detail a thin leaning stem with tufts of leaf cards on twigs, or whorls of needle sprays, instead of a crown of leaf voxels that came out a ball or a stack of boxes; past it the old crown stands in.",
   "form": "sapling",
   "height": [2, 4],
   "trunk_radius": [0.08, 0.12],
@@ -12,5 +12,6 @@
   "sweep": "up",
   "taper": 0.85,
   "whorls": [4, 6],
-  "site": {"soil": [0.0, 0.7], "shade": [0.0, 0.4]}
+  "site": {"soil": [0.0, 0.7], "shade": [0.0, 0.4]},
+  "sprite_crown": true
 }

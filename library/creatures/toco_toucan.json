@@ -1,7 +1,7 @@
 {
   "name": "toco_toucan",
   "version": 2,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "flit: Toco toucan: about 60 cm, black with a white throat and chest edged below by a thin red band, red under the tail, bare blue skin round the eye with an orange ring inside it, and an enormous orange bill as long as the body, deep and flattened from the sides, with a red-orange ridge, a black band at its base and a black oval at the tip. Perched upright with a long drooping tail; flies level, the body tipped forward by fly_tip. Hops through the crowns and flies short undulating hops from tree to tree in twos and threes.",
   "voxel": 0.02,
   "grid": [36, 32, 48],

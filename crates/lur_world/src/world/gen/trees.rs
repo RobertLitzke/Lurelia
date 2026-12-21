@@ -64,6 +64,13 @@ pub struct Tree {
     /// blob is there.
     #[serde(default)]
     pub blob_ids: Vec<u32>,
+    /// A young tree drawn as sprites at full detail (plant `sprite_crown`,
+    /// flora.rs `sprite_crown`): one leaf voxel at each point, which the
+    /// sprite pass grows into a cluster of leaves or a whorl of needles,
+    /// on a stem and twigs drawn as sticks. Past full detail the blobs and
+    /// trunk stand in for it. Empty for every other tree.
+    #[serde(default)]
+    pub tufts: Vec<Vec3>,
 }
 
 impl Tree {
@@ -96,6 +103,9 @@ pub fn shift_tree(t: &mut Tree, by: Vec3) {
     t.pos += by;
     for b in &mut t.blobs {
         b.c += by;
+    }
+    for q in &mut t.tufts {
+        *q += by;
     }
     // A crust's or bracket's second point is the way it faces, not a place.
     let facing = matches!(t.kind, TreeKind::Crust | TreeKind::Bracket);
@@ -184,6 +194,7 @@ impl Generator {
                     taper: crate::world::flora::TRUNK_TAPER,
                     tube_limbs: false,
                     blob_ids: Vec::new(),
+                    tufts: Vec::new(),
                     pos: base,
                     kind,
                     trunk_h,
@@ -218,6 +229,7 @@ impl Generator {
                     taper: crate::world::flora::TRUNK_TAPER,
                     tube_limbs: false,
                     blob_ids: Vec::new(),
+                    tufts: Vec::new(),
                     pos: base,
                     kind,
                     trunk_h,
@@ -264,6 +276,7 @@ impl Generator {
                     taper: crate::world::flora::TRUNK_TAPER,
                     tube_limbs: false,
                     blob_ids: Vec::new(),
+                    tufts: Vec::new(),
                     pos: base,
                     kind,
                     trunk_h,

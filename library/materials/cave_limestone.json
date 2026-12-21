@@ -1,0 +1,15 @@
+{
+  "name": "cave_limestone",
+  "version": 1,
+  "introduced_by": "caves",
+  "notes": "The wall of a limestone cave: honey-grey rock in thin wet beds, streaked darker where water runs down it, pale enough to read by a little light.",
+  "smooth": true,
+  "texture": {
+    "pattern": "strata",
+    "base": [138, 120, 92],
+    "alt": [118, 102, 80],
+    "scale": 2,
+    "contrast": 0.75,
+    "calm": {"base": [142, 124, 96], "alt": [122, 106, 84]}
+  }
+}

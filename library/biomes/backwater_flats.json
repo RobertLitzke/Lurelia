@@ -16,7 +16,8 @@
     {"creature": "channel_catfish", "count": 15.4},
     {"creature": "alligator_gar", "count": 6.6},
     {"creature": "water_snake", "count": 3.3},
-    {"creature": "otter", "count": 3.3}
+    {"creature": "otter", "count": 3.3},
+    {"creature": "white_pelican", "count": 6}
   ],
   "mist": 0.7
 }

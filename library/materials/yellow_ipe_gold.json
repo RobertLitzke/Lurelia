@@ -1,0 +1,9 @@
+{
+  "name": "yellow_ipe_gold",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Yellow ipe blossom, the grove's bright gold: the commonest crown, always letting petals go (`rains`).",
+  "like": "blossom_leaves",
+  "texture": {"base": [250, 190, 30], "alt": [255, 214, 70], "calm": {"base": [250, 190, 30], "alt": [255, 214, 70]}},
+  "rains": "petal_fall"
+}

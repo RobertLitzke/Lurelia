@@ -1,0 +1,31 @@
+{
+  "name": "xt_riverbluff",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "The steep cut banks of Xtabentun's rivers: not bare stone but earth held by roots, tall grass and sedge, reeds and cane at the foot, a willow leaning out here and there and vines hanging over the lip.",
+  "like": "xt_bluff",
+  "priority": 17,
+  "rules": {"slope": [0.95, 20], "river": [0, 32]},
+  "surface": "xt_reed_bank",
+  "map_color": [90, 104, 62],
+  "plants": [
+    {
+      "plant": "common_reed",
+      "density": 0.12,
+      "placement": {"verb": "clustered", "params": {"size": 8, "min": 0.1, "max": 1.0}}
+    },
+    {
+      "plant": "switchcane",
+      "density": 0.05,
+      "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.2, "max": 1.0}}
+    },
+    {
+      "plant": "golden_sedge",
+      "density": 0.08,
+      "placement": {"verb": "clustered", "params": {"size": 6, "min": 0.1, "max": 1.0}}
+    },
+    {"plant": "willow", "density": 0.004, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "hanging_vine", "density": 0.25, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "fern", "density": 0.1, "placement": {"verb": "scatter", "params": {}}}
+  ]
+}

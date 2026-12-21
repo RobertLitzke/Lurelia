@@ -174,6 +174,22 @@ pub struct Strip {
     pub margin: f32,
     /// Cut the graded surface into risers this high (m); 0 a smooth grade.
     pub steps: f32,
+    /// How far the painted edge wanders in and out, metres (`KitDef::fray`).
+    pub fray: f32,
+}
+
+impl Strip {
+    /// Where the surface ends this side of the line at `p`: `half` moved in
+    /// or out by up to `fray` with a noise a few metres long, so the edge
+    /// is not a ruled line. Each side of the line gets its own noise.
+    pub fn edge(&self, half: f32, p: Vec2, side: f32) -> f32 {
+        if self.fray <= 0.0 {
+            return half;
+        }
+        let seed = if side >= 0.0 { 0x5f3a_91c1 } else { 0x2b7e_1516 };
+        let n = crate::world::noise::fbm2(p.x * 0.28, p.y * 0.28, 3, seed);
+        (half + self.fray * (n * 1.6).clamp(-1.0, 1.0)).max(half * 0.4)
+    }
 }
 
 /// Cut and fill a strip along `line` to `base + off` (tilted by `bank` m per
@@ -292,10 +308,18 @@ pub fn grade_strip_except(cx: &mut EventCtx, line: &[Vec2], base: &[f32], off: &
         if f.h[i] < target - GAP {
             continue;
         }
+        let edge = s.edge(half, f.centre(i), side);
+        if d < edge && d >= half + 1.0 {
+            // Frayed out past the graded band: the surface only, laid on
+            // the feathered ground.
+            f.surface[i] = m;
+        }
         if d < half + 1.0 {
             f.h[i] = target.max(f.bank_floor(i));
-            f.surface[i] = if d < half { m } else { shoulder };
-            f.occupied[i] = true;
+            f.surface[i] = if d < edge { m } else if s.fray > 0.0 && d < half { f.surface[i] } else { shoulder };
+            // A frayed edge lets the verge's plants back in where the
+            // surface has drawn in, so the line of trees beside it wanders too.
+            f.occupied[i] = s.fray <= 0.0 || d < edge + 0.3;
             f.water[i] = Water::Path;
             f.cliff[i] = 0.0;
             f.cause[i] = cause;

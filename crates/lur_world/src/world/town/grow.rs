@@ -17,6 +17,18 @@ const STEP: f32 = 5.0;
 /// joins a road already found rather than running beside it, so the roads
 /// gather into a few before they reach the middle.
 pub fn main_roads(c: Vec2, gates: &[Vec2], ground: &dyn Ground, seed: u32) -> Vec<Vec<Vec2>> {
+    search(c, gates, &[], ground, seed)
+}
+
+/// Plan 2: a road in's stretch outside the town, found the same way from
+/// `from` (its join, or its gate) to `to` (a point off the town's edge on
+/// the road's line). The ways in `follow` count as roads already found, so
+/// the road rides one that goes its way. From `from` to about `to`.
+pub fn road_to(from: Vec2, to: Vec2, follow: &[&[Vec2]], ground: &dyn Ground, seed: u32) -> Vec<Vec2> {
+    search(to, &[from], follow, ground, seed).pop().unwrap_or_default()
+}
+
+fn search(c: Vec2, gates: &[Vec2], follow: &[&[Vec2]], ground: &dyn Ground, seed: u32) -> Vec<Vec<Vec2>> {
     let size = ground.size();
     let mut lo = c;
     let mut hi = c;
@@ -37,7 +49,32 @@ pub fn main_roads(c: Vec2, gates: &[Vec2], ground: &dyn Ground, seed: u32) -> Ve
         let z = (((p.y - lo.y) / STEP).round() as i64).clamp(0, nz as i64 - 1) as usize;
         z * nx + x
     };
-    let goal = cell(c);
+    for line in follow {
+        for w in line.windows(2) {
+            let n = (w[0].distance(w[1]) / (STEP * 0.5)).ceil().max(1.0) as usize;
+            for k in 0..=n {
+                let p = w[0].lerp(w[1], k as f32 / n as f32);
+                if p.cmpge(lo - Vec2::splat(STEP * 0.5)).all() && p.cmple(hi + Vec2::splat(STEP * 0.5)).all() {
+                    used[cell(p)] = true;
+                }
+            }
+        }
+    }
+    // On settled water the ground under a river is its bed, carved deeper
+    // than the flagged channel was: the climb down to it and out again is
+    // not a road's (a bridge spans it), so over water only the water's own
+    // cost counts.
+    let deck = super::cross::on(ground);
+    // And a market on the waterfront whose cell is water has the roads end
+    // on the nearest dry cell, not out in the river where they would meet.
+    let goal = {
+        let g = cell(c);
+        if deck && wet[g] {
+            (0..nx * nz).filter(|&i| !wet[i]).min_by(|&i, &j| at(i % nx, i / nx).distance(c).total_cmp(&at(j % nx, j / nx).distance(c))).unwrap_or(g)
+        } else {
+            g
+        }
+    };
     let mut out = Vec::new();
     for gate in gates {
         let start = cell(*gate);
@@ -60,7 +97,7 @@ pub fn main_roads(c: Vec2, gates: &[Vec2], ground: &dyn Ground, seed: u32) -> Ve
                 }
                 let j = zz as usize * nx + xx as usize;
                 let len = STEP * if dx != 0 && dz != 0 { std::f32::consts::SQRT_2 } else { 1.0 };
-                let grade = (hs[j] - hs[i]).abs() / len;
+                let grade = if deck && (wet[i] || wet[j]) { 0.0 } else { (hs[j] - hs[i]).abs() / len };
                 let mut cost = len * (1.0 + 60.0 * grade * grade + if grade > 0.18 { 30.0 } else { 0.0 });
                 if wet[j] {
                     cost += len * 14.0;
@@ -142,6 +179,9 @@ pub fn resample(pts: &[Vec2], step: f32) -> Vec<Vec2> {
 /// is at most `span` m and no other bridge stands within 110 m of it: a
 /// town has a few bridges, not one per street.
 pub fn bridged_runs(bridges: &mut Vec<Vec2>, pts: &[Vec2], ground: &dyn Ground, keep: impl Fn(Vec2) -> bool, span: f32) -> Vec<Vec<Vec2>> {
+    // On settled water the town's crossings are sited (`cross`): a line
+    // stops at the water.
+    let span = if super::cross::on(ground) { 0.0 } else { span };
     let mut out = Vec::new();
     let mut run: Vec<Vec2> = Vec::new();
     let mut k = 0;
@@ -160,6 +200,14 @@ pub fn bridged_runs(bridges: &mut Vec<Vec2>, pts: &[Vec2], ground: &dyn Ground, 
             continue;
         }
         if !ground.wet(p) {
+            // On settled water a line also stops where it would pass over
+            // a stream between two of its points.
+            if let Some(&q) = run.last().filter(|_| span == 0.0) {
+                let n = (q.distance(p) / 0.5).ceil().max(1.0) as usize;
+                if (1..n).any(|j| ground.wet(q.lerp(p, j as f32 / n as f32))) {
+                    flush(&mut run, &mut out);
+                }
+            }
             run.push(p);
             k += 1;
             continue;
@@ -752,6 +800,16 @@ fn grow_one(g: &mut Graph, dist: &Districts, d: u8, ground: &dyn Ground, p: &Gro
         let look = pos + dir * (p.step + p.gap * 0.5);
         let hit = g.hits(pos, look, snap).into_iter().find(|&(_, kk, _)| walked > 1.0 || kk != k);
         if let Some((_, kk, x)) = hit {
+            // On settled water a lane meets no street across water: it
+            // stops at the bank.
+            let m = (pos.distance(x) / 0.5).ceil().max(1.0) as usize;
+            if super::cross::on(ground) && (1..=m).any(|j| ground.wet(pos.lerp(x, j as f32 / m as f32))) {
+                break;
+            }
+            // Nothing meets a sealed deck or the street off its end.
+            if g.locked(kk) {
+                break;
+            }
             // A crossing at a glancing angle makes a sliver; refuse it.
             let (ha, hb) = g.ends_of(kk);
             if (hb - ha).normalize_or_zero().dot(dir).abs() > 0.8 {
@@ -999,13 +1057,15 @@ pub fn reach_on(g: &mut Graph, ground: &dyn Ground) {
         if !wet.is_empty() {
             let span = wet.len() as f32 * p.distance(x) / steps as f32;
             let mid = wet[wet.len() / 2];
-            if span > 25.0 || g.bridges.iter().any(|b| b.distance(mid) < 45.0) {
+            // On settled water a street crosses only where a crossing was
+            // sited (`cross`).
+            if span > 25.0 || g.bridges.iter().any(|b| b.distance(mid) < 45.0) || super::cross::on(ground) {
                 continue;
             }
             g.bridges.push(mid);
         }
         let (ha, hb) = g.ends_of(hk);
-        if (hb - ha).normalize_or_zero().dot(dir).abs() > 0.85 {
+        if (hb - ha).normalize_or_zero().dot(dir).abs() > 0.85 || g.locked(hk) {
             continue;
         }
         let m = g.split(hk, x);
@@ -1074,6 +1134,11 @@ fn back_lanes(g: &mut Graph, dist: &Districts, d: u8, ground: &dyn Ground) {
 /// bridge stands within 45 m. A quarter cut off by a canal gets its bridges
 /// this way, whatever pattern laid its lanes.
 pub fn bridge_canals(g: &mut Graph, ground: &dyn Ground) -> usize {
+    // On settled water the canals' crossings were sited with the rest
+    // (`cross`).
+    if super::cross::on(ground) {
+        return 0;
+    }
     let (deg, meant) = (g.degrees(), g.meant_ends());
     let ends: Vec<u32> = (0..g.nodes.len() as u32).filter(|&n| deg[n as usize] == 1 && !meant[n as usize]).collect();
     let mut made = 0;

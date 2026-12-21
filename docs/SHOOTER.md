@@ -283,6 +283,20 @@ revolution, which is the only way to see a model that is otherwise only ever
 viewed from the one place it is held. `--bot-sheet --sheet-guns a,b` stands a
 bot holding each, still on the top row and swinging or firing below.
 
+Two things show a gun working, both set in code (`combat/brass.rs`) rather
+than in the gun's file. Every fourth minigun round (`TRACERS`) is a tracer: a
+bright streak 3 m long with a fainter tail, flying down that round's real line
+at 280 m/s and stopping where it hit, drawn for everybody whoever fired it.
+The other rounds keep their thin flicker. Guns that throw brass (`BRASS`: the
+minigun, sidearm and sniper rifle in the arena, the realistic kit's rifles and
+pistol; shotgun shells from the shotgun) eject a spent case to the right and
+up from the muzzle's side for every round, the player's and every bot's. A case
+is a particle (`library/fx/casing.json`, `casing_shell.json`) that falls,
+bounces with `bounce` of its speed (a new `FxDef` key) and rings on each hard
+bounce (`Kind::Clink`, at most `CLINKS` a step). Each kind keeps to its `most`
+(48 cases, 16 shells), the oldest going first, and lies for under three
+seconds.
+
 ## A weapon that writes to the world
 
 The bore, the Digger, the goo gun and the rocket's crater change the map. An
@@ -549,6 +563,7 @@ The ones there are:
 - FRAGILE WALLS: every gun's craters four times the size.
 - THE RELIC, below.
 - JUGGERNAUT, below.
+- GUN LADDER, below.
 
 The launch screen and the arena page have a MUTATORS line when the game has
 any to offer. It opens a checklist: tick as many as you like, and one that
@@ -594,6 +609,49 @@ the seconds before it goes back) with its rate, and your score against the
 leader's. Taken, dropped and back use the flag's sounds and banners; each step
 up in value, the last 30 seconds and the result have their own
 (`docs/JUICE.md`).
+
+## The gun ladder
+
+GUN LADDER (`shooter/ladder.rs`, `library/mutators/gun_ladder.json`) is a
+deathmatch where every kill hands you the next gun. Everybody starts on the
+first rung with that rung's gun and nothing else; a kill moves the killer up a
+rung, the gun changing at once and full. The last rung is the digger, and a
+kill with it finishes the ladder and wins the match. The rungs are the file's
+`rungs`, strongest and easiest first: rocket launcher, minigun, scrap gun, arc
+gun, skipjack, harpoon gun, sidearm, digger. Eleven rungs (with the goo gun,
+bore and sniper rifle) were too many: bots on Porch kill at about two a minute
+between three of them, and nobody finished on Slagdeck or Megalith in ten
+minutes. With eight, a bot finished Porch in 7:41 and Megalith (five bots) in
+5:45; Slagdeck's two bots made eight kills in ten minutes, as they do in a
+plain deathmatch, and the clock decided it. The digger's rung was never where a
+match stalled (21 s and 7 s on it): the longest anybody sat on a rung was 2 to
+4 minutes on the minigun, arc gun or skipjack.
+
+- There are no weapon or ammunition pads; health, armour and power-ups stay.
+  A rung's gun is filled whenever it falls under `refill` (half) of its most,
+  so nobody runs dry.
+- A death credited to nobody (your own blast, the void, the floor) costs a
+  rung, never below the first. A death to the floor or the void after
+  somebody's blow is theirs, as everywhere in the arena, so it moves them up
+  and costs the one who fell nothing.
+- With a clock (`minutes`, 10, or the run's own), the highest rung when it
+  runs out wins, then the most kills.
+- `tune` is weapon tuning for these matches only: the digger's blow is half as
+  hard again and reaches a little further, so the last rung does not stall.
+
+It is offered for deathmatch only. In teams a side's kills would have to be
+pooled or split, and either way one fighter's ladder decides for everybody;
+capture the flag is won by flags. It excludes ONE GUN and NO PICKUPS (which
+fight it over the guns) and THE RELIC (which fights it over the result).
+JUGGERNAUT can run with it: it grows whoever is highest on the ladder.
+
+The HUD shows the clock, your rung and gun, the next gun (or A KILL WINS IT on
+the last rung) and the leader's rung. The board and the final board have a
+RUNG column and sort by whoever finished, then the rung; the Tab sheet says
+TOP for whoever finished; the final board's
+heading says FIRST TO THE TOP OF THE LADDER. Its moments are in
+docs/JUICE.md. Bots need nothing new: they hold one gun and fight with what
+they have, and close in with the digger as they always do.
 
 ## The juggernaut
 
@@ -822,6 +880,20 @@ is not there until the world has streamed in (the same wait as the nav graph
 and the pads), and it is dropped the moment the player walks off under their
 own steam. In a deathmatch the saved position is not read at all; exploring
 still comes back to where you were.
+
+A fighter coming back is seen coming (`shooter/spawn.rs`). In the last
+`RING_S` (0.8 s) of their respawn wait, or the last 60% of a shorter one, their
+spawn point is chosen by the same rule and held for them, and a ring comes up
+on the floor there: a dashed circle in their side's colour (their own in a
+deathmatch) closing from 1.5 m to 0.45 m and brightening, with a rising hum
+from the spot (`Kind::SpawnRise`). As they appear it is thrown outward and
+fades, and the hum resolves (`Kind::SpawnArrive`). The wait is not lengthened;
+the only change to the match is that the spawn is chosen up to 0.8 s earlier.
+Bots are not told about the ring. The player's own return has no ring (they are
+watching their death) and keeps its own sound at the ear (`Kind::Respawn`).
+The first spawns of a match have no wait, so they only flash as the fighters
+appear, after the opening shot. Zombies have none, or a horde's return would
+cover the floor; the zombie round's survivors and capture the flag's sides do.
 
 ## The opening shot
 

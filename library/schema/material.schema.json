@@ -223,6 +223,37 @@
       },
       "type": "object"
     },
+    "MossDef": {
+      "additionalProperties": false,
+      "description": "Moss painted over a material's faces (`MaterialDef::moss`).",
+      "properties": {
+        "color": {
+          "default": null,
+          "description": "The moss's colour (sRGB); default an olive moss green.",
+          "items": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "share": {
+          "description": "Share of its faces under moss, 0 to 1.",
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "share"
+      ],
+      "type": "object"
+    },
     "Recipe": {
       "properties": {
         "alt": {
@@ -573,6 +604,17 @@
       "description": "The entry this one is a variant of (inherit.rs): it starts from that entry and overrides what it gives.",
       "type": "string"
     },
+    "moss": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MossDef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Moss painted flat over its faces in patches: thickest on what faces\nup, streaking down the sides, thin under overhangs (scene.wgsl\n`moss_over`). No voxels are added, so bark and cliff rock take it\nwithout growing a crust. `{\"share\": 0.4}`, with `color` to change the\nmoss from its olive green."
+    },
     "name": {
       "type": "string"
     },
@@ -589,6 +631,14 @@
       "default": false,
       "description": "Thin growth that bodies pass through (hanging vines): drawn like any\nvoxel, but physics never collides with it.",
       "type": "boolean"
+    },
+    "rains": {
+      "default": null,
+      "description": "An fx that falls off this material all day, every season, wherever\na plant wears it near the camera: the petals of Xtabentun's groves,\nwhose ipes never stop flowering (fx/ambient.rs `rain`).",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "rock": {
       "default": null,

@@ -1,6 +1,6 @@
 {
   "name": "lamp_terrace",
-  "version": 1,
+  "version": 2,
   "introduced_by": "thornpan_delta",
   "notes": "The sandstone terraces round the dry meander loop under the Lamp (Thornpan Delta): ledges of red sand and gold grass where the baobabs stand close together, the one shade in the gorge, with acacias between them and the herds that come down to the river resting under them.",
   "habitat": "parkland",
@@ -19,7 +19,13 @@
     },
     {"plant": "rabbitbrush", "density": 0.03, "placement": {"verb": "scatter", "params": {}}}
   ],
-  "features": [{"structure": "termite_mound", "density": 0.0006, "placement": {"verb": "lone", "params": {"spacing": 30}}}],
+  "features": [
+    {"structure": "termite_mound", "density": 0.00018, "placement": {"verb": "lone", "params": {"spacing": 30}}},
+    {"structure": "termite_mound_b", "density": 0.00015, "placement": {"verb": "lone", "params": {"spacing": 30}}},
+    {"structure": "termite_cathedral", "density": 7.2e-05, "placement": {"verb": "lone", "params": {"spacing": 30}}},
+    {"structure": "termite_stump", "density": 7.8e-05, "placement": {"verb": "lone", "params": {"spacing": 30}}},
+    {"structure": "termite_knobs", "density": 0.00012, "placement": {"verb": "lone", "params": {"spacing": 30}}}
+  ],
   "creatures": [
     {"creature": "giraffe", "count": 3},
     {"creature": "zebra", "count": 3},

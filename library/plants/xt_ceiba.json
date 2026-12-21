@@ -1,0 +1,27 @@
+{
+  "name": "xt_ceiba",
+  "version": 3,
+  "introduced_by": "xtabentun",
+  "notes": "branching: Xtabentun's great ceiba, after the kapoks of the Yucatan: a short massive grey bole on huge plank-and-root buttresses, splitting low into a few thick limbs that go up and out every which way, crooked and kinked, under a broad, full crown of small leaves that hides most of the wood. The sacred tree at Wakah Chan, and the giants of the rainforest and temple woods. v3: v2's few huge separate pads on long bare arches read as sparse and strange; now crooked limbs (crook), every notch bridged and a crest of domes over the top, only a trace of tier.",
+  "height": [38, 50],
+  "trunk_radius": [2.2, 2.9],
+  "buttress": 7.0,
+  "crown_radius": [22, 29],
+  "bark": "banyan_bark",
+  "leaf": "jade_canopy",
+  "morphs": [
+    {"name": "emerald", "weight": 3, "shades": 2, "colors": {"leaf": [[40, 84, 46], [54, 100, 56]]}},
+    {"name": "olive", "weight": 2, "shades": 2, "colors": {"leaf": [[66, 86, 44], [82, 100, 52]]}}
+  ],
+  "curve": "arch",
+  "canopy": "lobes",
+  "leader": 0.25,
+  "fill": 1.0,
+  "spread": 1.0,
+  "dome": 1.0,
+  "limb": 0.75,
+  "like": "giant_kapok",
+  "bole": 0.3,
+  "tier": 0.12,
+  "crook": 0.8
+}

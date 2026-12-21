@@ -51,6 +51,12 @@ fn start(cast: &[Member], p: &Params, rng: &mut Rng, ctx: &Ctx) -> Option<Box<dy
     let bed = ctx.terrain.bed(mid.x, mid.z);
     let want = (n as f32).cbrt() * cast[0].height.max(0.1) * 1.2;
     let radius = p.num("radius", 3.0, rng).min(want).min((top - bed) * 0.4).max(0.4);
+    // Too shallow to hold the ball with its clearance above and below: no
+    // ball. The clamp below would get a floor over its ceiling and panic,
+    // which crashed a stream at a lake edge in Ribshore.
+    if top - bed < 2.0 * radius + 0.6 {
+        return None;
+    }
     let centre = Vec3::new(mid.x, ((top + bed) * 0.5).clamp(bed + radius + 0.3, top - radius - 0.3), mid.z);
     // Spread evenly over a sphere (a golden-angle spiral), some deeper in.
     let slots = (0..n)

@@ -1,0 +1,54 @@
+{
+  "name": "jadewater",
+  "version": 1,
+  "introduced_by": "jadewater",
+  "notes": "Ladderstone on the Stair Rock in Jadewater: the Order's own timber and tile buildings stood on the plots, lanes of the temple's pale dressed stone, mossy flags for the steps and squares, coral-red lacquer rails, low dry-stone walls round the terraces. Meant for a town that stands the world's own buildings on its plots (footprints false).",
+  "like": "kitehold",
+  "deck": "temple_stone",
+  "deck_top": "moss_flagstone",
+  "rail": "coral_lacquer",
+  "town": {
+    "walls": {
+      "village": ["temple_stone", "coral_lacquer"],
+      "ribbon": ["temple_stone", "coral_lacquer"],
+      "maze": ["temple_stone", "coral_lacquer"],
+      "grid": ["temple_stone", "coral_lacquer"],
+      "radial": ["temple_stone", "coral_lacquer"],
+      "suburb": ["temple_stone", "coral_lacquer"]
+    },
+    "roofs": {
+      "village": ["tile_slate"],
+      "ribbon": ["tile_slate"],
+      "maze": ["tile_slate"],
+      "grid": ["tile_slate"],
+      "radial": ["tile_slate"],
+      "suburb": ["tile_slate"]
+    },
+    "trims": ["trim_dark"],
+    "streets": {
+      "main": "temple_stone",
+      "ring": "temple_stone",
+      "street": "temple_stone",
+      "lane": "moss_flagstone",
+      "close": "moss_flagstone",
+      "alley": "moss_flagstone",
+      "country": "temple_stone",
+      "quay": "temple_stone",
+      "village_main": "temple_stone",
+      "village_street": "moss_flagstone",
+      "ribbon_main": "temple_stone",
+      "drive": "moss_flagstone"
+    },
+    "plaza": "moss_flagstone",
+    "flat_roof": "packed_dirt",
+    "church": "temple_stone",
+    "trees": ["flowering_cherry", "karst_pine"],
+    "field_wall": "dry_stone_wall",
+    "rail": "timber_fence",
+    "town_wall": "dry_stone_wall",
+    "garden": "dry_stone_wall",
+    "hedge": "hedgerow",
+    "shacks": [],
+    "steps": "temple_stone"
+  }
+}

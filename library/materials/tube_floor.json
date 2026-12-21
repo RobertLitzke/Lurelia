@@ -1,0 +1,16 @@
+{
+  "name": "tube_floor",
+  "version": 1,
+  "introduced_by": "caves",
+  "notes": "The floor of a lava tube: the last flow's crust, ropy and cracked, black-grey with a little rust, gritty with fallen roof.",
+  "smooth": true,
+  "surface": "hardpack",
+  "texture": {
+    "pattern": "noise",
+    "base": [82, 76, 74],
+    "alt": [106, 92, 80],
+    "scale": 3,
+    "contrast": 0.7,
+    "calm": {"base": [86, 80, 78], "alt": [110, 96, 84]}
+  }
+}

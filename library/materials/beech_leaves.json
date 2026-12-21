@@ -1,18 +1,18 @@
 {
   "name": "beech_leaves",
-  "version": 1,
+  "version": 2,
   "introduced_by": "hemlow",
-  "notes": "Fresh bright-green beech leaves in flat sprays.",
+  "notes": "Fresh bright-green beech leaves in flat sprays. Forest Lab, promoted 2026-12-18: a deeper green, as Forest Lab's beeches.",
   "id": 71,
   "smooth": false,
   "tint": "leaves",
   "sprites": {"rule": "leaves", "shape": "broad"},
   "texture": {
     "pattern": "blotch",
-    "base": [92, 136, 52],
-    "alt": [110, 150, 60],
+    "base": [52, 94, 40],
+    "alt": [88, 132, 56],
     "scale": 7,
     "contrast": 1.0,
-    "calm": {"base": [96, 136, 56], "alt": [112, 148, 62]}
+    "calm": {"base": [58, 98, 44], "alt": [92, 134, 60]}
   }
 }

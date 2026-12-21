@@ -1,8 +1,8 @@
 {
   "name": "banyan_bark",
-  "version": 1,
+  "version": 2,
   "introduced_by": "jadewater",
-  "notes": "Smooth grey banyan bark, fluted where the aerial roots have fused into the trunk.",
+  "notes": "Smooth grey banyan bark, fluted where the aerial roots have fused into the trunk. v2: moss painted over it in patches (`moss`), in place of tree_moss crusts in Jadewater.",
   "id": 237,
   "smooth": false,
   "texture": {
@@ -12,5 +12,6 @@
     "scale": 6,
     "contrast": 0.8,
     "calm": {"base": [140, 134, 122], "alt": [118, 114, 104]}
-  }
+  },
+  "moss": {"share": 0.4, "color": [52, 74, 28]}
 }

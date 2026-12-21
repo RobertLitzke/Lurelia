@@ -89,19 +89,24 @@ impl Race {
             Some(i) if k < n => self.bots[i].car.pos(),
             _ => ride.car().map_or(Vec3::ZERO, |c| c.pos()),
         };
-        let f = (w / WALK_PER).min(n as f32);
-        let i = f.floor() as usize;
-        let t = ease(f - i as f32);
-        let target = at(i).lerp(at((i + 1).min(n)), t);
-        // Beside the grid, level with the kart looked at and a little ahead.
+        // How far down the grid, in slots: one glide from the front row to
+        // the back, eased in and out as a whole, never stopping at a kart.
+        let walk = n as f32 * WALK_PER;
+        let f = n as f32 * ease(w / walk.max(1e-3));
+        // Beside the grid, a little ahead of the slot passing, looking down
+        // the middle of the road at it: the karts slide through the frame
+        // left and right of the aim rather than the camera turning to each.
         let s = -6.0 * (f + 1.0) + WALK_AHEAD;
         let (p, d) = self.track.at(s);
         let side = Vec2::new(-d.y, d.x);
         let q = p + side * WALK_SIDE;
-        let road = self.track.height_at(s).unwrap_or(target.y);
+        let road = self.track.height_at(s).unwrap_or(at(0).y);
         let ground = super::arms::ground_top(store, q.x, q.y, road).map_or(road, |g| g.max(road));
         let mut eye = Vec3::new(q.x, ground + WALK_UP, q.y);
-        let mut aim = target + Vec3::Y * 0.7;
+        let s_aim = -6.0 * (f + 1.0);
+        let (pa, _) = self.track.at(s_aim);
+        let road_aim = self.track.height_at(s_aim).unwrap_or(road);
+        let mut aim = Vec3::new(pa.x, road_aim + 0.7, pa.y);
         let settle = n as f32 * WALK_PER + WALK_REST;
         if w > settle {
             let k = ease((w - settle) / WALK_SETTLE);

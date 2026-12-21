@@ -1,7 +1,7 @@
 {
   "name": "tapir",
   "version": 2,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "Lowland tapir: a heavy barrel of dark grey-brown, higher at the rump than the shoulder, on short slim legs with dark three- and four-toed feet. A long head ends in a short drooping proboscis over the upper lip; paler cheeks and throat, a stiff low mane along the nape, small upright ears with white rims, a stub tail. Shy and mostly out at dusk, dawn and night, it keeps to the water's edge and takes to rivers when pressed. Built on the capybara's wading walk, redrawn at 0.06 m a voxel (counted along its 1.9 m length).",
   "voxel": 0.06,
   "grid": [32, 32, 38],

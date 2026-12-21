@@ -1,8 +1,8 @@
 {
   "name": "kh_cloud",
-  "version": 1,
+  "version": 2,
   "introduced_by": "kitehold",
-  "notes": "Cloud forest on the upper bench and the back face of the Steps, inside the cloud most afternoons: tree ferns, podocarps and laurels dripping with moss, bromeliads up every trunk.",
+  "notes": "Cloud forest on the upper bench and the back face of the Steps, inside the cloud most afternoons: tree ferns, podocarps and laurels dripping with moss, bromeliads up every trunk. Forests taller (2026-12-18): canopy trees x1.06, to a closed crown cover like Kitehold's maple wood.",
   "habitat": "cloud_forest",
   "priority": 5,
   "rules": {"region": "bench", "elev": [140, 172]},
@@ -12,7 +12,7 @@
   "map_color": [60, 110, 90],
   "plants": [
     {"plant": "tree_fern", "density": 0.04, "placement": {"verb": "scatter", "params": {}}},
-    {"plant": "canopy_laurel", "density": 0.008, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "canopy_laurel", "density": 0.00848, "placement": {"verb": "scatter", "params": {}}},
     {
       "plant": "podocarp",
       "density": 0.012,

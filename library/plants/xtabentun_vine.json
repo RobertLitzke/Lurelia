@@ -1,0 +1,12 @@
+{
+  "name": "xtabentun_vine",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Xtabentun, the white morning glory the world is named for: a vine hanging from trees and ruins, thick with white trumpets, worked by bees for the honey Los Almendros makes its liqueur from.",
+  "height": [2.5, 6.0],
+  "bark": "xtabentun_vine_leaves",
+  "leaf": "xtabentun_vine_leaves",
+  "like": "hanging_vine",
+  "hosts": ["tree"],
+  "affords": ["nectar"]
+}

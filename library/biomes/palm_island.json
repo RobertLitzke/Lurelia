@@ -1,6 +1,6 @@
 {
   "name": "palm_island",
-  "version": 2,
+  "version": 3,
   "introduced_by": "thornpan",
   "notes": "A palm island in the delta: a sand knoll a metre and a half up, ringed with fan palms grown from nuts that went through an elephant, with grass on its crown and usually one baobab.",
   "habitat": "hammock",
@@ -16,7 +16,13 @@
     {"plant": "acacia", "density": 0.003, "placement": {"verb": "scatter", "params": {}}},
     {"plant": "sawgrass", "density": 0.02, "placement": {"verb": "scatter", "params": {}}}
   ],
-  "features": [{"structure": "termite_mound", "density": 0.0006, "placement": {"verb": "lone", "params": {"spacing": 30}}}],
+  "features": [
+    {"structure": "termite_mound", "density": 0.00018, "placement": {"verb": "lone", "params": {"spacing": 30}}},
+    {"structure": "termite_mound_b", "density": 0.00015, "placement": {"verb": "lone", "params": {"spacing": 30}}},
+    {"structure": "termite_cathedral", "density": 7.2e-05, "placement": {"verb": "lone", "params": {"spacing": 30}}},
+    {"structure": "termite_stump", "density": 7.8e-05, "placement": {"verb": "lone", "params": {"spacing": 30}}},
+    {"structure": "termite_knobs", "density": 0.00012, "placement": {"verb": "lone", "params": {"spacing": 30}}}
+  ],
   "creatures": [
     {"creature": "warthog", "count": 6.6},
     {"creature": "macaque", "count": 4.4},

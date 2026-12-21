@@ -1,12 +1,12 @@
 {
   "name": "hollins_deep",
-  "version": 1,
+  "version": 2,
   "introduced_by": "hemlow",
-  "notes": "The heart of the Hollins, where the wood is plainly somebody else's: oaks a hundred feet high and as far round as a cottage, gold maples and wisteria grown into trees between them, blossom hanging from everything, glassbloom at their feet, and white deer with one horn among the others.",
+  "notes": "The heart of the Hollins, where the wood is plainly somebody else's: oaks a hundred feet high and as far round as a cottage, gold maples and wisteria grown into trees between them, blossom hanging from everything, glassbloom at their feet, and white deer with one horn among the others. Forests taller (2026-12-18): a floor of leaf litter under the oaks and maples, not moss grass (grass tufts under a closed canopy cost ~1.5 ms and read as a lawn).",
   "habitat": "broadleaf_forest",
   "priority": 5,
   "rules": {"region": "deepwood"},
-  "surface": "moss_grass",
+  "surface": "beech_litter",
   "subsurface": "dirt",
   "soil": 0.5,
   "map_color": [40, 110, 92],
@@ -58,7 +58,8 @@
       "plant": "holly",
       "density": 0.001,
       "placement": {"verb": "clustered", "params": {"size": 16, "min": 0.3, "max": 1.0}}
-    }
+    },
+    {"plant": "rock_moss", "density": 0.3}
   ],
   "features": [
     {"structure": "mossy_log", "density": 0.0012, "placement": {"verb": "scatter", "params": {}}},
@@ -66,6 +67,7 @@
   ],
   "creatures": [
     {"creature": "unicorn", "count": 2.2},
+    {"creature": "fanbird", "count": 3},
     {"creature": "mossback_deer", "count": 9.9},
     {"creature": "deer", "count": 4.4},
     {"creature": "fae_horse", "count": 3.3},

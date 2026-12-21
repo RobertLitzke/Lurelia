@@ -17,6 +17,8 @@ const P_PUFF: u32 = 0u;
 const P_CHIP: u32 = 1u;
 const P_STREAK: u32 = 2u;
 const P_LEAF: u32 = 3u;
+// A leaf drawn as cloth (fx `cloth`): a sheet rolling slowly, in folds.
+const P_SHEET: u32 = 4u;
 
 struct PartOut {
     @builtin(position) clip: vec4<f32>,
@@ -28,6 +30,8 @@ struct PartOut {
     @location(4) @interpolate(flat) kind: vec2<u32>,
     // The light on a soft particle, worked out once here.
     @location(5) @interpolate(flat) lit: vec3<f32>,
+    // A sheet's billow: x = phase, y = seed.
+    @location(6) @interpolate(flat) fold: vec2<f32>,
 };
 
 @vertex
@@ -65,6 +69,18 @@ fn vs_particle(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32)
         up = normalize(cross(n, axis));
         normal = select(-n, n, dot(n, f) > 0.0);
         size = max(size, dist * 0.0010);
+    } else if (shape == P_SHEET) {
+        // Lying open, near level, the way wind carries a sheet: it heels
+        // over and back about its long side and turns slowly as it rolls.
+        let h = f32(p.info.z & 1023u) / 1023.0 * 6.2831853 + spin * 0.6;
+        let axis = vec3<f32>(cos(h), 0.0, sin(h));
+        let side = vec3<f32>(-axis.z, 0.0, axis.x);
+        let heel = 0.7 * sin(spin * 1.7) + 0.55;
+        let n = normalize(vec3<f32>(0.0, 1.0, 0.0) * cos(heel) + side * sin(heel));
+        right = axis;
+        up = normalize(cross(n, axis)) * 0.78;
+        normal = n;
+        size = max(size, dist * 0.0015);
     } else if (shape == P_STREAK) {
         // Stretched along its flight as it shows on screen.
         let v = p.vel.xyz;
@@ -92,6 +108,7 @@ fn vs_particle(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32)
     out.color = vec4<f32>(rgb, p.color.a);
     out.normal = normal;
     out.kind = vec2<u32>(shape, p.info.w);
+    out.fold = vec2<f32>(spin * 4.0, f32(p.info.z & 4095u) / 4095.0 * 6.2831853);
     let world = pos + (right * corner.x + up * corner.y) * size;
     out.world = world;
     out.clip = g.view_proj * vec4<f32>(world, 1.0);
@@ -109,6 +126,35 @@ fn vs_particle(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32)
 @fragment
 fn fs_particle_solid(in: PartOut) -> @location(0) vec4<f32> {
     let c = in.corner;
+    if (in.kind.x == P_SHEET) {
+        // A hemmed rectangle whose edges ripple, lit through moving folds
+        // that run across it; both faces are cloth.
+        let ph = in.fold.x;
+        let sd = in.fold.y;
+        let edge_x = 0.96 - 0.05 * (1.0 + sin(c.y * 7.0 + ph * 1.3 + sd));
+        let edge_y = 0.96 - 0.05 * (1.0 + sin(c.x * 6.0 - ph + sd * 2.0));
+        if (abs(c.x) > edge_x || abs(c.y) > edge_y) {
+            discard;
+        }
+        let wave = c.x * 3.6 + sin(c.y * 2.2 + sd) * 1.2 - ph;
+        let wave2 = c.y * 4.3 + c.x * 1.1 + ph * 0.7 + sd;
+        let n0 = normalize(in.normal);
+        let t0 = normalize(cross(n0, vec3<f32>(0.0, 0.0, 1.0) + n0.yzx * 0.01));
+        let b0 = cross(n0, t0);
+        var nn = normalize(n0 + t0 * 0.55 * cos(wave) + b0 * 0.3 * cos(wave2));
+        let to_eye = g.cam_pos.xyz - in.world;
+        if (dot(nn, to_eye) < 0.0) {
+            nn = -nn;
+        }
+        // The deep of each fold a little darker, and a hem line round it.
+        let shade = 0.86 + 0.14 * (0.5 + 0.5 * sin(wave));
+        let hem = select(1.0, 0.9, abs(c.x) > edge_x - 0.05 || abs(c.y) > edge_y - 0.05);
+        // Thin cotton: the sun shows through it, so its shaded face glows
+        // rather than going dark against the sky.
+        let alb = in.color.rgb * shade * hem;
+        let col = light(alb, in.world, nn, 2.6, 0.0) + alb * g.sun_color.rgb * g.sun_color.w * 0.18;
+        return vec4<f32>(apply_fog(col, in.world), 1.0);
+    }
     if (in.kind.x == P_LEAF) {
         // An oval drawn to a point at each end.
         let w = 0.55 * (1.0 - c.y * c.y * 0.6);

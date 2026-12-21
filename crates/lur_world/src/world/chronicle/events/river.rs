@@ -127,8 +127,12 @@ pub fn carve(cx: &mut EventCtx, line: &[Vec2], width: f32, depth: f32, bed_m: Ma
         });
     }
     let half = width * 0.5;
+    // Cells the channel takes from dry land, or cuts deep into: whatever
+    // stood on them is swept away (`sweep`).
+    let (mut taken, mut flooded) = (Vec::new(), Vec::new());
     for i in touched {
         let (d, b) = best[i];
+        let (was_open, was_h) = (f.water[i] == Water::Open, f.h[i]);
         let target = if d < half { b } else { b + (d - half) * 0.5 };
         if target < f.h[i] {
             f.h[i] = target;
@@ -138,7 +142,241 @@ pub fn carve(cx: &mut EventCtx, line: &[Vec2], width: f32, depth: f32, bed_m: Ma
             f.water[i] = Water::Open;
             f.surface[i] = bed_m;
         }
+        if !was_open && d < half {
+            flooded.push(i);
+        }
+        if (!was_open && d < half) || was_h - f.h[i] > SWEEP_CUT {
+            taken.push(i);
+        }
     }
+    sweep(cx, &taken);
+    cut_streets(cx, &flooded);
+}
+
+/// How deep a channel must cut into a cell to undermine what stands on it,
+/// metres.
+const SWEEP_CUT: f32 = 1.0;
+
+/// Placed structures a river took away: a channel carved after them (an
+/// `avulsion` through a town built on the old course) ran where they stood.
+/// Indices into `EventCtx::placed`, taken out after the last event
+/// (`remove_swept`), so the events between keep their indices.
+#[derive(Default)]
+pub struct Swept(pub Vec<usize>);
+impl crate::world::chronicle::EventState for Swept {}
+
+/// Mark every structure standing on `cells` as swept away: one levelled on
+/// the ground. Things seated on water or a bank (`base`: piers, bridges,
+/// wrecks) were built for it, and boulders and logs (not levelled) lie in a
+/// river as well as beside it.
+fn sweep(cx: &mut EventCtx, cells: &[usize]) {
+    if cells.is_empty() || cx.placed.is_empty() {
+        return;
+    }
+    let set: std::collections::HashSet<usize> = cells.iter().copied().collect();
+    const V: f32 = crate::world::gen::VOXEL;
+    let mut hit = Vec::new();
+    for (k, p) in cx.placed.iter().enumerate() {
+        let Some(d) = cx.lib.structures.get(p.def) else { continue };
+        if d.base.is_some() || !d.level {
+            continue;
+        }
+        let (x0, z0, x1, z1) = p.footprint(&cx.shapes);
+        let (lo, hi) = (Vec2::new(x0 as f32, z0 as f32) * V, Vec2::new(x1 as f32, z1 as f32) * V);
+        let mut on = false;
+        let mut z = lo.y.floor();
+        'cells: while z < hi.y {
+            let mut x = lo.x.floor();
+            while x < hi.x {
+                let q = Vec2::new(x + 0.5, z + 0.5);
+                if q.x >= 0.0 && q.y >= 0.0 && q.x < cx.f.size && q.y < cx.f.size && set.contains(&cx.f.idx(q.x, q.y)) {
+                    on = true;
+                    break 'cells;
+                }
+                x += 1.0;
+            }
+            z += 1.0;
+        }
+        if on {
+            hit.push(k);
+        }
+    }
+    let swept = &mut cx.state.get::<Swept>().0;
+    for k in hit {
+        if !swept.contains(&k) {
+            swept.push(k);
+        }
+    }
+}
+
+/// Cut the town streets a channel now runs across: each street segment is
+/// split where its carriageway is over the new water (`cells`), the pieces
+/// left on either bank ending square, and a junction pad in the water goes.
+/// The towns' records (crossing.rs) are cut the same way, so the water audit
+/// measures the streets that are left. A street laid over the water on
+/// purpose is a deck, which is not a street and is left alone.
+fn cut_streets(cx: &mut EventCtx, cells: &[usize]) {
+    if cells.is_empty() {
+        return;
+    }
+    let set: std::collections::HashSet<usize> = cells.iter().copied().collect();
+    let f = &cx.f;
+    let wet = |p: Vec2| p.x >= 0.0 && p.y >= 0.0 && p.x < f.size && p.y < f.size && set.contains(&f.idx(p.x, p.y));
+    // Whether a street `half` wide is over the water at `p`, heading `dir`.
+    let over = |p: Vec2, dir: Vec2, half: f32| {
+        let side = Vec2::new(-dir.y, dir.x);
+        wet(p) || wet(p + side * half) || wet(p - side * half)
+    };
+    // The dry runs of a..b as fractions along it, each at least a metre long.
+    let runs = |a: Vec2, b: Vec2, half: f32| -> Option<Vec<(f32, f32)>> {
+        let len = a.distance(b);
+        let dir = (b - a).normalize_or_zero();
+        let steps = (len / 0.5).ceil().max(1.0) as usize;
+        let dry: Vec<bool> = (0..=steps).map(|k| !over(a.lerp(b, k as f32 / steps as f32), dir, half)).collect();
+        if dry.iter().all(|&d| d) {
+            return None;
+        }
+        let mut out = Vec::new();
+        let mut from: Option<usize> = None;
+        for (k, &d) in dry.iter().enumerate() {
+            match (d, from) {
+                (true, None) => from = Some(k),
+                (false, Some(s)) => {
+                    out.push((s as f32 / steps as f32, (k - 1) as f32 / steps as f32));
+                    from = None;
+                }
+                _ => {}
+            }
+        }
+        if let Some(s) = from {
+            out.push((s as f32 / steps as f32, 1.0));
+        }
+        out.retain(|(t0, t1)| (t1 - t0) * len >= 1.0);
+        Some(out)
+    };
+    let mut cut = 0;
+    let city = cx.state.get::<crate::world::city::City>();
+    let mut streets = Vec::with_capacity(city.streets.len());
+    for s in city.streets.drain(..) {
+        let Some(pieces) = runs(s.a, s.b, s.half.max(s.half_b)) else {
+            streets.push(s);
+            continue;
+        };
+        cut += 1;
+        for (t0, t1) in pieces {
+            let (h0, h1) = (s.half + (s.half_b - s.half) * t0, s.half + (s.half_b - s.half) * t1);
+            let (w0, w1) = (s.walk + (s.walk_b - s.walk) * t0, s.walk + (s.walk_b - s.walk) * t1);
+            streets.push(crate::world::city::Street {
+                a: s.a.lerp(s.b, t0),
+                b: s.a.lerp(s.b, t1),
+                half: h0,
+                half_b: h1,
+                walk: w0,
+                walk_b: w1,
+                square_a: if t0 > 0.0 { true } else { s.square_a },
+                square_b: if t1 < 1.0 { true } else { s.square_b },
+                strip: s.strip,
+                mat: s.mat,
+            });
+        }
+    }
+    city.streets = streets;
+    city.pads.retain(|p| !wet(p.at));
+    if cut > 0 {
+        city.index();
+    }
+    for t in &mut cx.state.get::<crate::world::crossing::Crossings>().towns {
+        let mut streets = Vec::new();
+        let mut ranks = Vec::new();
+        for (k, (pts, half)) in t.streets.drain(..).enumerate() {
+            let rank = t.ranks.get(k).copied().unwrap_or(0);
+            let mut piece: Vec<Vec2> = Vec::new();
+            let mut flush = |piece: &mut Vec<Vec2>| {
+                if piece.len() >= 2 {
+                    streets.push((std::mem::take(piece), half));
+                    ranks.push(rank);
+                }
+                piece.clear();
+            };
+            for w in pts.windows(2) {
+                match runs(w[0], w[1], half) {
+                    None => {
+                        if piece.is_empty() {
+                            piece.push(w[0]);
+                        }
+                        piece.push(w[1]);
+                    }
+                    Some(rs) => {
+                        for (t0, t1) in rs {
+                            if t0 > 0.0 {
+                                flush(&mut piece);
+                            }
+                            if piece.is_empty() {
+                                piece.push(w[0].lerp(w[1], t0));
+                            }
+                            piece.push(w[0].lerp(w[1], t1));
+                        }
+                        if !piece.is_empty() && piece.last().is_some_and(|p| p.distance(w[1]) > 0.01) {
+                            flush(&mut piece);
+                        }
+                    }
+                }
+            }
+            flush(&mut piece);
+        }
+        t.streets = streets;
+        t.ranks = ranks;
+    }
+}
+
+/// After the last event: take out the structures a river swept away
+/// (`Swept`), renumbering what stands only some of the time. Returns a line
+/// for the build log, or none.
+pub fn remove_swept(cx: &mut EventCtx) -> Option<String> {
+    let swept = cx.state.take::<Swept>().0;
+    if swept.is_empty() {
+        return None;
+    }
+    const V: f32 = crate::world::gen::VOXEL;
+    let mut gone = vec![false; cx.placed.len()];
+    let mut names = Vec::new();
+    let mut boxes = Vec::new();
+    for &k in &swept {
+        let Some(p) = cx.placed.get(k) else { continue };
+        gone[k] = true;
+        let (x0, z0, x1, z1) = p.footprint(&cx.shapes);
+        boxes.push((Vec2::new(x0 as f32, z0 as f32) * V, Vec2::new(x1 as f32, z1 as f32) * V));
+        let name = cx.lib.structures.get(p.def).map_or("a structure", |d| d.name.as_str());
+        names.push(format!("{name} at {:.0},{:.0}", p.origin[0] as f32 * V, p.origin[2] as f32 * V));
+    }
+    let mut new_index = vec![usize::MAX; gone.len()];
+    let mut next = 0;
+    for (k, g) in gone.iter().enumerate() {
+        if !g {
+            new_index[k] = next;
+            next += 1;
+        }
+    }
+    let mut k = 0;
+    cx.placed.retain(|_| {
+        let keep = !gone[k];
+        k += 1;
+        keep
+    });
+    cx.when.retain_mut(|(i, _)| {
+        let to = new_index[*i as usize];
+        *i = to as u32;
+        to != usize::MAX
+    });
+    // The towns' records lose the houses too, so the water audit
+    // (crossing.rs) measures what still stands.
+    for t in &mut cx.state.get::<crate::world::crossing::Crossings>().towns {
+        t.buildings.retain(|poly| {
+            let c = poly.iter().copied().sum::<Vec2>() / poly.len().max(1) as f32;
+            !boxes.iter().any(|(lo, hi)| c.cmpge(*lo).all() && c.cmple(*hi).all())
+        });
+    }
+    Some(format!("  river swept away {} structures: {}", names.len(), names.join(", ")))
 }
 
 /// A line carried back from its first point to the nearest edge of the world

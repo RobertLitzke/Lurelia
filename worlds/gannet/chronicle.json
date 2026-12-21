@@ -756,6 +756,7 @@
    "year": -3000,
    "event": "passage",
    "cause": "the sea cave under Hogback: a crack the swell worked open, its mouth in the kelp on the island's south side. Its roof dips under the sea where the cliff meets the shore, so the way in is a short dive under a lip of rock",
+   "cave": "sea_cave",
    "path": [
     [
      352,
@@ -780,6 +781,7 @@
    "year": -3000,
    "event": "passage",
    "cause": "the sea cave past the lip: the roof lifts clear of the water and the sea fills the tunnel half way, swimmable at the surface on to the grotto",
+   "cave": "sea_cave",
    "path": [
     [
      354,
@@ -803,6 +805,7 @@
    "year": -3000,
    "event": "passage",
    "cause": "THE GROTTO: the chamber the sea cave opens into under the middle of the island, the sea coming in at its foot",
+   "cave": "sea_cave",
    "path": [
     [
      346,
@@ -822,6 +825,7 @@
    "year": -3000,
    "event": "passage",
    "cause": "THE GROTTO: the sand slope at the back of the chamber, where the swell has piled a beach",
+   "cave": "sea_cave",
    "path": [
     [
      360,
@@ -841,6 +845,7 @@
    "year": -3000,
    "event": "passage",
    "cause": "THE GROTTO: the dry back of the chamber, lit by two chimneys to the turf",
+   "cave": "sea_cave",
    "path": [
     [
      374,
@@ -872,6 +877,7 @@
    "year": -3000,
    "event": "passage",
    "cause": "THE GROTTO: the pool, scoured deep where the swell comes in and turns",
+   "cave": "sea_cave",
    "path": [
     [
      347,
@@ -1128,7 +1134,11 @@
     980
    ],
    "within": 60,
-   "rule": "shore"
+   "rule": "shore",
+   "elev": [
+    0.4,
+    1.8
+   ]
   },
   {
    "year": 1952,
@@ -1136,8 +1146,7 @@
    "cause": "THE STATION: the landing stage, half fallen in",
    "structure": "jetty",
    "at": "station_landing",
-   "bearing": 90,
-   "age": 46
+   "age": 30
   },
   {
    "year": 1961,
@@ -1907,11 +1916,23 @@
   },
   {
    "year": 1760,
+   "event": "seat",
+   "cause": "SHAD LANDING: the low bank where the ferry stage could reach the water",
+   "name": "shad_stage",
+   "near": "shad",
+   "within": 60,
+   "rule": "shore",
+   "elev": [
+    0.4,
+    1.8
+   ]
+  },
+  {
+   "year": 1760,
    "event": "place",
    "cause": "SHAD LANDING: the ferry stage",
    "structure": "jetty",
-   "at": "shad",
-   "bearing": 250
+   "at": "shad_stage"
   },
   {
    "year": 1760,

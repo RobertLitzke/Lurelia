@@ -60,6 +60,13 @@ Optional fields:
   steep slopes) then shows level bands that line up across the whole world;
   without it `rock` gives random 1.3 m bands. A thin formation (1 m) makes a
   level line on every cliff that reaches its height (Redrock's high-water mark).
+- `bank_turf` (0): how much of the cut banks of rivers and lakes is turfed
+  over, 0 to 1. Within about 8 m of the water and up to about 7 m above it,
+  the steep face takes the biome's ground over a metre of its earth instead of
+  bare rock bands, with bare earth in scars where it is under 1; a gorge's
+  higher walls keep their rock. Use about 0.9 in green country (Hemlow,
+  Kitehold); leave it 0 where the strata belong (Redrock, Windbarrow's chalk).
+  `LUR_BANK_TURF=0.9` tries it on a world without editing it.
 - `weathering` (1): multiplies the age of abandoned buildings for decay. A
   desert keeps its timber: Redrock uses 0.2.
 - `moss` (1): how much moss old stonework grows; 0 in a desert.
@@ -246,7 +253,7 @@ so every other event keeps its noise (Redrock's falls, crater and oases).
 | `earthwork` | parts [{from, to, width, top, top_end}], arcs [{centre, radius, from, to, width, top}], slope (1.8), relative, mat, poi | earth heaped up by people: ridges along segments and arcs (bearings `from` to `to`, clockwise) with flat crests `width` m across standing `top` m over the sea (over the ground with `relative`), sides at `slope` run per rise; overlapping pieces join, the higher wins. A part's crest runs on flat for half its width past each end, so stepping heights down a chain of flat parts makes terraces: give a part `top_end` and it slopes evenly from `top` to `top_end` and falls at `slope` past its ends instead, and chained sloping parts make one even ramp (Jokulgil's paramo tapering to its south-west corner). Lowmouth's bird effigy mound (body, head, wings, tail as parts) and the Poverty Point half rings (arcs). `mat` lays everything it raises in that material instead of the biome's ground: Gannet Harbor's breakwater is a granite earthwork with the `breakwater` kit along its crest |
 | `deposit` | at, radius, thickness, mat, shape, depth (1) | raises the ground with a layer, burying what was there (walls too). `shape: "dome"` eases it out to nothing at the rim with no step: a knoll, a low hill, an islet in a lake (run after the lake). `depth` is the deepest water it may build up out of, so a bank can stand out of a lagoon floor three metres down (Jadewater's bay hills) instead of stopping at the shore |
 | `settlement` | name, at, radius, houses, buildings [structure...], extras [{structure, count, near: centre/river/edge}], slots {slot: material}, path (mat) | picks flat dry sites, levels pads, faces buildings to the centre, paths to the centre; paints region `name`. Older than `town`; use `town` for any new settlement |
-| `place` | structure, at, bearing or face (pos), slots, age, poi, height, when (hours, far, near, moon) | one structure (landing, shrine, anomaly). `height` hangs it with its anchor voxel at that height above sea, whatever the ground (a levelled structure has its pad levelled there too: Saurischia's bridge towers stand with their floors at the deck's height): a rope bridge strung between two rock walls at mid-height, its ends buried in the rock (run a `passage` along the same line for the tunnels it lands in). On a passage floor, use the floor's height, not the passage's (see `passage`). `when` makes it stand only some of the time, the rest of the time its plot empty: `{"hours": [from, to]}` (wrapping past midnight, [23, 3]), `"far": m` (seen only from further than that: gone when you get there), `"near": m` (only within that), `"moon": true` (only while the moon is out, the sun more than 5 degrees down, so it follows dusk and dawn through the year; false: only while it is not); all given must hold. The game flips it and redraws the ground under it (Lowmouth's juke joint, the man at the crossroads, the ghost steamer, the light in Ribshore's titan's eye). Give a hung structure `base: "rim"` too, or it is dropped onto the ground with the logs and boulders |
+| `place` | structure, at, bearing or face (pos), slots, age, poi, height, when (hours, far, near, moon) | one structure (landing, shrine, anomaly). With neither `bearing` nor `face`, at a `shore` or `cove` seat it faces the way the seat does: a jetty (`base: "sea"`, shore end in front) put at a `shore` seat runs out over the water. Give that seat `elev` [0.4, 1.8] so the shore end isn't buried in a bank. `height` hangs it with its anchor voxel at that height above sea, whatever the ground (a levelled structure has its pad levelled there too: Saurischia's bridge towers stand with their floors at the deck's height): a rope bridge strung between two rock walls at mid-height, its ends buried in the rock (run a `passage` along the same line for the tunnels it lands in). On a passage floor, use the floor's height, not the passage's (see `passage`). `when` makes it stand only some of the time, the rest of the time its plot empty: `{"hours": [from, to]}` (wrapping past midnight, [23, 3]), `"far": m` (seen only from further than that: gone when you get there), `"near": m` (only within that), `"moon": true` (only while the moon is out, the sun more than 5 degrees down, so it follows dusk and dawn through the year; false: only while it is not); all given must hold. The game flips it and redraws the ground under it (Lowmouth's juke joint, the man at the crossroads, the ghost steamer, the light in Ribshore's titan's eye). Give a hung structure `base: "rim"` too, or it is dropped onto the ground with the logs and boulders |
 | `spires` | structures (list), at, radius, count, spacing (8), poi | tall landmarks picked at random from the list, turned at random, at least `spacing` m apart; base "sea" ones stand in water 1.5 to 16 m deep, the rest on dry free ground. Usually one to a few (a spire, a tower; sea stacks are `tower` events); a field of dozens (hoodoos) should be very rare, at most one per world. Library: `glass_spire`, `ruined_tower`, `hoodoo`, `hoodoo_tall`, `hoodoo_squat` |
 | `abandon` | settlement | sets that settlement's age from the event's year: decay |
 | `fire` | at, radius, wind_bearing, stretch, char (mat) | burn mask stretched downwind; sets burn year (biomes use burn age) |
@@ -429,7 +436,7 @@ two materials that merely look alike.
 
 `bloom` ({"flower": "red", "share": 0.4}): one wildflower through a ground's own grass, `share` of the tufts drawn as that flower in drifts instead of the meadow's mixed wildflowers. `flower` is white (daisy), blue (lupine), yellow (balsamroot), red (paintbrush) or orange (poppy). A material `like` the ground round it with a `bloom` makes a band of colour that is otherwise the same ground: Kitehold's buried stream beds.
 
-`scatter` ([{"sprite": "leaf_litter", "share": 0.3}, {"sprite": "rushes", "share": 0.06, "shore": 0.6}]): litter and low plants lying on a ground besides what its `sprites` rule grows (its grass keeps growing). `share` is the chance a 1 m square holds a spot of it on average; broad patches tens of metres across run from none to twice that. `shore` keeps it to within that many metres above the water beside it. The sprites (mesh/sprites.rs `LITTER_KINDS`) are leaf_litter, needle_litter, pebbles, cobbles, twigs, moss, lichen (only under open sky), mushrooms, clover, rushes, straw, thistle, shells, wrack, succulents, horsetail and glow_moss, all in their own colours so they suit any world. Reuse a ground that already carries the right litter before giving a new one its own list; `library/sprites/README.md` lists which grounds carry what.
+`scatter` ([{"sprite": "leaf_litter", "share": 0.3}, {"sprite": "rushes", "share": 0.06, "shore": 0.6}]): litter and low plants lying on a ground besides what its `sprites` rule grows (its grass keeps growing). `share` is the chance a 1 m square holds a spot of it on average; broad patches tens of metres across run from none to twice that. `shore` keeps it to within that many metres above the water beside it. The sprites (mesh/sprites.rs `LITTER_KINDS`) are leaf_litter, needle_litter, pebbles, cobbles, twigs, moss, lichen (only under open sky), mushrooms, clover, rushes, straw, thistle, shells, wrack, succulents, horsetail, glow_moss and glass_shards (broken sky-glass, Glassfall's), all in their own colours so they suit any world. Reuse a ground that already carries the right litter before giving a new one its own list; `library/sprites/README.md` lists which grounds carry what.
 
 `grass` ({"sparse": 0.1, "dense": 0.85, "short": 1.0}): how grass grows on a
 ground material that grows grass (`sprites` a grass rule). `sparse` and `dense` are the share of
@@ -735,6 +742,10 @@ fence, a wall, a bridge, a boardwalk, a walkway, a bored passage.
   `bore` kit a `shoulder` lines the passage's walls and roof with one voxel
   of that material (Jokulgil's `ice_gallery`: ice all round, whatever the
   column above holds); without it only the floor is laid.
+- `fray` (m, default 0): on a `grade` kit, how far the surface's edge wanders
+  in and out along the line, each side on its own, so a trail or a swath is
+  not a ruled strip; plants come back in where it draws in (Xtabentun's
+  `xt_trail` 0.55, `haul_scar` 1.4).
 - `walk {width, gap, mat, kerb, side}`: a footway each side, past a planting
   gap, with a raised kerb.
 - `rails [{side, out, from, to, thick, mat}]`: members running the whole
@@ -1011,7 +1022,7 @@ ground keeps stone standing under heavy moss and plants. Without either,
 nothing changes. The world's `weathering`, `moss` and `overgrowth` multiply
 the result (`world/ruin.rs` `ruin_climate`; `VG_OVERGROWTH_LOG=1` prints what
 each ruin got). `tropical_forest` and `salt_flat` (no plants on a salt pan)
-have blocks; `jabiru_bench` and Jadewater's `karst_jungle` too.
+have blocks; Jadewater's `karst_jungle` too.
 
 Placement verbs: scatter; clustered (size, min, max: patchy groves); edge
 (width, inner: near other biomes; `field` "a,b" only near those biomes, as a

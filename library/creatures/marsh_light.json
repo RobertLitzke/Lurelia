@@ -29,5 +29,6 @@
     {"op": "ellipsoid", "centre": [16, 16, 16], "radius": [3.4, 3.4, 3.4], "mat": "halo"},
     {"op": "ellipsoid", "centre": [16, 16, 16], "radius": [2.2, 2.2, 2.2], "mat": "wisp"}
   ],
-  "realms": ["fae"]
+  "realms": ["fae"],
+  "rig": {"plan": "fish", "bones": [{"name": "body", "role": "root"}]}
 }

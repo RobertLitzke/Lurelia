@@ -52,6 +52,7 @@
     {"creature": "crow", "count": 2},
     {"creature": "walrus", "count": 6.6},
     {"creature": "bone_crab", "count": 2.2},
+    {"creature": "bone_isopod", "count": 3.3},
     {"creature": "black_oystercatcher", "count": 3},
     {"creature": "eagle", "count": 1},
     {"creature": "sanderling", "count": 12},

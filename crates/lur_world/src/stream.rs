@@ -36,7 +36,7 @@ pub const FULL_DETAIL_M: f32 = 128.0;
 /// to the coarser levels sooner, for fewer and bigger voxels far off: a
 /// performance setting, not a look. 0.875 saved about 0.5 ms a frame from
 /// the air at 1440p and view 256, and changed only the outlines of far trees
-/// and ridges (notes/DETAIL_AND_SPEED_IDEAS.md). The horizon is unchanged:
+/// and ridges. The horizon is unchanged:
 /// the coarsest level still reaches the world's edge.
 pub const FAR_SHARE: f32 = 0.875;
 

@@ -1,12 +1,12 @@
 {
   "name": "bigleaf_maple",
-  "version": 2,
+  "version": 3,
   "introduced_by": "city",
-  "notes": "The Northwest's big maple: green, broad, mossy-limbed. Street and yard tree. Goes gold in autumn, now and then orange. v2: was the sugar maple's red.",
-  "height": [11, 17],
-  "trunk_radius": [0.5, 0.7],
+  "notes": "The Northwest's big maple: green, broad, mossy-limbed. Street and yard tree. Goes gold in autumn, now and then orange. v2: was the sugar maple's red. Forests taller (2026-12-18): 18-26 m, not 11-17, its crown in tiers.",
+  "height": [18, 26],
+  "trunk_radius": [0.6, 0.85],
   "buttress": 0.55,
-  "crown_radius": [3.5, 5.0],
+  "crown_radius": [5.5, 7.0],
   "morphs": [
     {"name": "gold", "weight": 4, "colors": {"autumn": "maple_gold"}},
     {"name": "orange", "weight": 1, "colors": {"autumn": "maple_orange"}}
@@ -17,5 +17,6 @@
   "max_slope": 0.6,
   "like": "maple",
   "autumn": "maple_gold",
-  "site": {"wet": [0.25, 1.0], "exposure": [0.0, 0.65]}
+  "site": {"wet": [0.25, 1.0], "exposure": [0.0, 0.65]},
+  "tier": 0.5
 }

@@ -1,7 +1,7 @@
 {
   "name": "maya_arch",
   "version": 1,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "A freestanding Maya corbel arch 10 m wide, 4 m deep and 7 m tall, facing local -Z; a 3 m passage steps in from 2.75 m to a capstone at 5.25 m, under a moulding and a lattice frieze, with two small niches in the front face. Part of the top facing has fallen; it carves a level pad.",
   "size": [44, 30, 20],
   "anchor": [22, 0, 10],

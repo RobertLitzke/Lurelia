@@ -1,0 +1,17 @@
+{
+  "name": "white_pelican",
+  "version": 1,
+  "introduced_by": "faceted",
+  "notes": "White pelican: the brown pelican's build in white, with black flight feathers, a pink-orange bill and a yellow pouch, as the reference pelican sheets paint it. Floats in groups and flies in lines. Its faceted mesh is library/meshes/white_pelican.json (tools/faceted/animals/white_pelican.py); the brown pelican is the same mesh recoloured.",
+  "colors": {
+    "white": [238, 230, 214],
+    "beak": [234, 194, 158],
+    "dark": [70, 58, 52],
+    "grey": [190, 164, 136],
+    "yellow": [234, 196, 112],
+    "chestnut": [204, 152, 116],
+    "pouch": [234, 196, 112],
+    "eye": [16, 12, 10]
+  },
+  "like": "brown_pelican"
+}

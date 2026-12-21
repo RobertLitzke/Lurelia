@@ -466,6 +466,8 @@ pub fn build_world_with(files: &crate::worldload::WorldFiles, lib: Library, edge
     // on settled water.
     let late = lur_base::knob::VG_SETTLE_LATE.on();
     let item_keys = run_events(&mut cx, &events, &keys, def.seed, late, &mut log)?;
+    // What a river carved after it was built ran away with (`river::sweep`).
+    log.extend(events::river::remove_swept(&mut cx));
     // The stages after the chronicle, timed the same way the events are: on a
     // big world most of the build is here, not in the events.
     let mut stages: Vec<(&str, f32)> = Vec::new();
@@ -523,7 +525,10 @@ pub fn build_world_with(files: &crate::worldload::WorldFiles, lib: Library, edge
     // Every bridge, and each town's streets and buildings, measured against
     // the water's final shape (crossing.rs): notes, not warnings.
     let world_name = dir.file_name().map_or_else(|| def.name.clone(), |n| n.to_string_lossy().into_owned());
-    log.extend(super::crossing::audit(&mut cx, &world_name));
+    let tubes = cx.state.get::<events::lava_tube::Tubes>().0.clone();
+    log.extend(super::crossing::audit(&mut cx, &world_name, &tubes));
+    // Where each plan 2 town's roads out lead (`town::exits`).
+    log.extend(events::town::check_exits(&mut cx));
     stage("bridge audit", &mut stages);
     // The race track over all of it: whatever the world did, the road and
     // its corridor are the track's.
@@ -640,6 +645,8 @@ pub fn build_world_with(files: &crate::worldload::WorldFiles, lib: Library, edge
         signs,
         lamps,
         glows: Vec::new(),
+        cave_lights: Vec::new(),
+        cave_mouths: Vec::new(),
         beacons: Vec::new(),
         vents,
         biome_mats,
@@ -648,6 +655,7 @@ pub fn build_world_with(files: &crate::worldload::WorldFiles, lib: Library, edge
         strata_level,
         seam_rock,
         tubes: Vec::new(),
+        caves: Vec::new(),
         towers: Vec::new(),
         bones: Default::default(),
         growths: Vec::new(),
@@ -670,6 +678,11 @@ pub fn build_world_with(files: &crate::worldload::WorldFiles, lib: Library, edge
     // What the events kept between them: tunnels, towers, bones, a city,
     // ribbons and the rest (`EventState::finish`).
     state.finish(&mut world);
+    if !world.caves.is_empty() {
+        let n = world.tubes.iter().filter(|t| t.cave != 0).count();
+        let kinds: Vec<&str> = world.caves.iter().map(|c| c.name.as_str()).collect();
+        world.log.push(format!("caves: {n} tube segments of {} ({})", kinds.len(), kinds.join(", ")));
+    }
     stage("world assembly", &mut stages);
     flora::reseat_features(&mut world);
     flora::place_features(&mut world);
@@ -752,6 +765,11 @@ pub fn build_world_with(files: &crate::worldload::WorldFiles, lib: Library, edge
     world.spawn_yaw = -(world.def.spawn_bearing + 90.0 * spawn_at.map_or(0, |s| s.1) as f32).to_radians();
     world.index();
     (world.glows, world.beacons) = super::glow::lights(&world);
+    world.cave_lights = super::glow::lining_lights(&world);
+    world.cave_mouths = super::cave::mouths(&world.tubes);
+    if !world.cave_lights.is_empty() {
+        world.log.push(format!("  cave lights: {} from glowing linings", world.cave_lights.len()));
+    }
     if !world.glows.is_empty() || !world.beacons.is_empty() {
         world.log.push(format!("  night lights: {} from glowing things, {} beacons", world.glows.len(), world.beacons.len()));
     }

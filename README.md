@@ -9,7 +9,7 @@ Lurelia is an engine that allows you to play different games in different worlds
 
 - A peaceful open-world exploration game where you hike, mountain bike,
   wingsuit, kayak, free-climb and scuba dive across landscapes shaped by
-  simulated geological history. You'll share terrain as varied as paleolithic grasslands, tropical karst towers, nordic fjords, faerie forests and an upland where dinosaurs never died out, with more than 260 species of wildlife, 181 species of plants, and dozens of procedural structures, artifacts, towns, trails and roads.
+  simulated geological history. You'll share terrain as varied as paleolithic grasslands, tropical karst towers, nordic fjords, faerie forests and an upland where dinosaurs never died out, with more than 280 species of wildlife, 219 species of plants, and dozens of procedural structures, artifacts, towns, trails and roads.
 - A fast retro arena deathmatch where triple jumps, double dodges,   terrain-carving, trap-laying, enemy-decimating weapons that change each map, each time you play it. No multiplayer, but supports smart local bots.
 - Kart racing on hand-built circuits: drift boosts, pickup rows of weapons,
   shields and boosts, a racing line that polishes in as karts wear it, and
@@ -64,11 +64,11 @@ flow into one another:
   allows it, and take it over dunes, voxel steps and dirt roads on long soft
   suspension, hopping and drifting as a kart does.
 
-### 275 creatures and 181 plants
+### 333 animals and 219 plants
 
-All of the life is procedural. The library holds 181 plant species across
-twenty-eight growth forms, from tall conifers, weeping willows and hollow
-walk-in baobabs to kelp beds and antler coral, and more than 260 animal species, sauropods and tyrannosaurs among them, animated
+All of the life is procedural. The library holds 219 plants across
+twenty-nine growth forms, from tall conifers, weeping willows and hollow
+walk-in baobabs to kelp beds and antler coral, and 333 animals, counting separate females and young: more than 280 species, sauropods and tyrannosaurs among them. Most are faceted, flat-shaded meshes, animated
 in real time by bone motors rather than recorded clips.
 
 Wildlife fills the air, land and water with behaviour of its own:
@@ -134,9 +134,10 @@ made of live, destructible voxels.
 
 ## The worlds
 
-Lurelia ships with fourteen open-world landscapes, ten kart circuits and
-eight arenas, and
-can also load random islands and worlds you keep locally:
+Lurelia ships with sixteen open-world landscapes, fourteen kart circuits and
+eight arenas, and can also load worlds you keep locally. Eight of the landscapes
+join at their edges into one, the Uberworld, which you can cross without a
+loading screen; the Zoo keeps every animal in a pen for a closer look.
 
 - Glassfall: a volcanic island with a meteor crater, a strewn field of black
   glass where strange flora grows, wrecks on a coral reef, and an abandoned
@@ -172,13 +173,20 @@ can also load random islands and worlds you keep locally:
 - Bonebight: a town built inside a titan's ribcage in the dunes, a driftwood
   marsh, and a chain ferry out to an abandoned research outpost on a drowned
   caldera.
+- Jokulgil: the high country east of Kitehold, where a glacier comes down from
+  pink-grey spires past a mining town, and the treefolk keep a town of
+  monoliths in the forest.
+- Xtabentun: a Pantanal held up on a plateau east of Saurischia, with round
+  ponds and forest islands, Maya temples joined by white causeways and a town
+  of almond trees where two rivers meet.
 - Peregrine Ridge, Vermilion Mesa and Ribstrand: kart circuits. A fast
   loop over chalk downs, a figure-eight up a red rock mesa and back through
   a tunnel under its own road, and a lap of a grey beach and its dunes that
   ends down the middle of a titan's ribcage.
 - Gannet Harbor, Hemlow Lanes, Kaldvik Fjord, Kitehold Rock, Lowmouth Bayou,
-  Saltmirror Array and Thornpan Delta: seven more circuits, each set in the
-  country of the world it is named after.
+  Saltmirror Array, Thornpan Delta, Bonebight Bay, Glassfall Crater, Jadewater
+  Caves and Saurischia Falls: eleven more circuits, each set in the country of
+  the world it is named after.
 - Porch, Transmission, Slagdeck and Duelbox: the arenas. A frozen outpost of
   rooms and a long porch, a three-storey relay station inside a glacier, an
   offshore smelter over molten slag, and a plain box for testing weapons.
@@ -195,13 +203,13 @@ On an RTX 3060 at 1440p with 4x MSAA a frame takes 2.3 to 5 ms, thanks to GPU
 depth-pyramid occlusion culling, leaf crowns meshed in larger blocks, draw
 lists bucketed near to far, and shadow cascades updated in slices.
 
-Content is data: over 550 materials, 402 structures, 275 creatures, 249 biomes and
-181 plants, each a short JSON file in `library/`. Two studios built into the
+Content is data: 679 materials, 627 structures, 343 creatures (the animals, the bots and the
+zombies), 334 biomes and 219 plants, each a short JSON file in `library/`. Two studios built into the
 game let you change it while it runs: one grades the sky, fog and colour ramps
 live, and a turntable studio edits creatures, plants, materials and weapons and
 writes the change straight back to disk. The engine also runs headless from
 the command line to take screenshots, draw top-down world maps, run bot
-tournaments and run more than 800 unit and shader tests.
+tournaments and run more than 1,100 unit and shader tests.
 
 ## Installation
 
@@ -218,6 +226,9 @@ Keep `--locked` and don't run `cargo update`: three crates in `Cargo.lock` are
 held one patch release back so the GNU toolchain builds without an external
 assembler. The first build takes about a minute and opens on the title screen.
 
+`tools\package_release.ps1` makes a copy to give to other people: the exe, the
+data and the licences, in `dist/release`.
+
 [GUIDE.md](GUIDE.md) has the full controls and command-line flags,
 [ARCHITECTURE.md](ARCHITECTURE.md) the code structure, and
 [docs/PERFORMANCE.md](docs/PERFORMANCE.md) the rendering pipeline.
@@ -225,7 +236,9 @@ assembler. The first build takes about a minute and opens on the title screen.
 ## License
 
 Dual-licensed under [MIT](LICENSE-MIT) and [Apache 2.0](LICENSE-APACHE), at
-your option. The five bundled fonts (Cinzel, Cormorant Garamond, Creepster,
-Racing Sans One and Russo One) are under the SIL Open Font License 1.1, whose
-text ships beside them in
-[library/fonts/](library/fonts/).
+your option. Five of the six bundled fonts (Cinzel, Cormorant Garamond, Creepster,
+Racing Sans One and Russo One) are under the SIL Open Font License 1.1, and
+DejaVu Sans Mono is under the Bitstream Vera licence. Their texts ship beside
+them in [library/fonts/](library/fonts/). `tools/third_party_notices.py`
+writes out the licences of the Rust crates the game is built from, and a
+packaged release includes them.

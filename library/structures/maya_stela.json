@@ -1,7 +1,7 @@
 {
   "name": "maya_stela",
   "version": 1,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "A carved limestone stela 3.2 m tall, 1.2 m wide and 0.5 m thick, leaning a few degrees back, with a round altar 1.5 m across and 0.7 m high in front of it. The front (local -Z) is carved in low relief with a standing figure in a tall headdress, with glyph blocks down both edges.",
   "size": [12, 16, 14],
   "anchor": [6, 0, 7],

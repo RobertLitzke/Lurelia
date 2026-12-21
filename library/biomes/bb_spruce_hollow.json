@@ -14,7 +14,8 @@
     {"plant": "fern", "density": 0.1, "placement": {"verb": "clustered", "params": {}}},
     {"plant": "salal", "density": 0.04, "placement": {"verb": "clustered", "params": {}}},
     {"plant": "tree_moss", "density": 0.5, "placement": {"verb": "scatter", "params": {}}},
-    {"plant": "snag", "density": 0.0012, "placement": {"verb": "lone", "params": {"spacing": 20}}}
+    {"plant": "snag", "density": 0.0012, "placement": {"verb": "lone", "params": {"spacing": 20}}},
+    {"plant": "rock_moss", "density": 0.15}
   ],
   "creatures": [
     {"creature": "elk", "count": 5.5},

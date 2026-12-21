@@ -1,7 +1,7 @@
 {
   "name": "maya_quarry",
   "version": 1,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "An open limestone quarry 16 m by 13 m and 3 m deep, cut in three benches, with a stepped ramp up the east side, a block half freed on the floor, dressed blocks stacked on the benches and the east rim, and heaps of waste rubble. It carves the pit, which floods.",
   "size": [72, 22, 60],
   "anchor": [36, 12, 30],

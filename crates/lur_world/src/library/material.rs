@@ -243,6 +243,11 @@ pub struct MaterialDef {
     /// (fx/ambient.rs).
     #[serde(default)]
     pub sheds: Option<String>,
+    /// An fx that falls off this material all day, every season, wherever
+    /// a plant wears it near the camera: the petals of Xtabentun's groves,
+    /// whose ipes never stop flowering (fx/ambient.rs `rain`).
+    #[serde(default)]
+    pub rains: Option<String>,
     /// It lights what is round it after dark, wherever a structure holds it
     /// (world/glow.rs). `glow` alone only makes the material itself bright.
     #[serde(default)]
@@ -324,6 +329,13 @@ pub struct MaterialDef {
     /// material (scene.wgsl `damp_ground`, under the WET HOLDS experiment).
     #[serde(default)]
     pub holds: Option<f32>,
+    /// Moss painted flat over its faces in patches: thickest on what faces
+    /// up, streaking down the sides, thin under overhangs (scene.wgsl
+    /// `moss_over`). No voxels are added, so bark and cliff rock take it
+    /// without growing a crust. `{"share": 0.4}`, with `color` to change the
+    /// moss from its olive green.
+    #[serde(default)]
+    pub moss: Option<MossDef>,
     /// Grows the grass understory on its top faces (scene.wgsl
     /// `understory`). Default: the name says grass (world/named.rs).
     #[serde(default)]
@@ -381,6 +393,17 @@ impl MaterialDef {
     pub fn is_door(&self) -> bool {
         self.door.unwrap_or_else(|| self.name.starts_with("door_"))
     }
+}
+
+/// Moss painted over a material's faces (`MaterialDef::moss`).
+#[derive(Deserialize, Clone, Debug, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MossDef {
+    /// Share of its faces under moss, 0 to 1.
+    pub share: f32,
+    /// The moss's colour (sRGB); default an olive moss green.
+    #[serde(default)]
+    pub color: Option<[u8; 3]>,
 }
 
 /// The light a glowing material throws on its surroundings (`casts`).

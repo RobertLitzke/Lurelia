@@ -74,6 +74,11 @@ pub struct PlatformDef {
     /// Metres the model's bottom sits below the plate's: a hull under a deck.
     #[serde(default)]
     pub model_drop: f32,
+    /// A faceted mesh drawn in place of `model`'s voxels, from
+    /// `library/meshes/props/NAME.json` (anim/facets.rs `load_prop`), on the
+    /// model's pivot. Older builds ignore it and draw the voxels.
+    #[serde(default)]
+    pub mesh: Option<String>,
     /// It floats: the whole path goes down with the tide, so a ferry stated
     /// at high water stays on the water at low.
     #[serde(default)]

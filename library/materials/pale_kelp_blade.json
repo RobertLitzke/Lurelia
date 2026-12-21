@@ -1,0 +1,15 @@
+{
+  "name": "pale_kelp_blade",
+  "version": 1,
+  "introduced_by": "bonebight",
+  "notes": "Pale kelp's blades, bleached grey-green and violet. Its own material: a kelp's blade marks where kelp strands are drawn, which drew spiral pine crowns as kelp when pale_kelp wore pale_needles.",
+  "smooth": false,
+  "texture": {
+    "pattern": "blotch",
+    "base": [92, 118, 112],
+    "alt": [132, 114, 156],
+    "scale": 5,
+    "contrast": 1.0,
+    "calm": {"base": [104, 126, 120], "alt": [136, 120, 164]}
+  }
+}

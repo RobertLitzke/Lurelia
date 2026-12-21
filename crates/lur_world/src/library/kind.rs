@@ -180,6 +180,8 @@ macro_rules! library_kinds {
             /// One world's biomes once `keep_biomes` has run. A biome is stored per
             /// cell as a byte: its position here.
             biomes: $crate::library::BiomeDef,
+            /// Cave kinds: what a hollow under the land is like (library/cave.rs).
+            caves: $crate::library::CaveDef,
             /// The kinds of ground biomes are instances of (`BiomeDef::habitat`).
             habitats: $crate::library::HabitatDef,
             /// What materials are made of: how hard they break and how fast they
@@ -298,6 +300,19 @@ impl Kind for BiomeDef {
         ..Rules::PLAIN
     };
     const KEEPS_JSON: bool = true;
+    fn name(&self) -> &str {
+        &self.name
+    }
+}
+
+// Cave kinds inherit (`"like": "limestone_cave"`), their shape, pacing and
+// light merged key by key, so a new kind is a few lines over an old one.
+impl Kind for CaveDef {
+    const DIR: &'static str = "caves";
+    const WHAT: &'static str = "cave kind";
+    const INHERITS: bool = true;
+    const RULES: Rules = Rules { merged: &["shape", "pacing", "light"], ..Rules::PLAIN };
+    const NAMES_OTHERS: bool = true;
     fn name(&self) -> &str {
         &self.name
     }

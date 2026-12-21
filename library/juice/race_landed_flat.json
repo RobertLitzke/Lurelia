@@ -1,0 +1,11 @@
+{
+  "name": "race_landed_flat",
+  "version": 1,
+  "introduced_by": "kart_landing",
+  "notes": "A flat or bad landing (not square, or striking harder than the kart's clean_impact) after 0.9 s or more in the air, short of a hard one: the seconds small in the race lettering with LANDED FLAT under them, a deeper dip than a clean one, a dull thump and no celebration.",
+  "color": [200, 190, 170],
+  "say": {"size": 1.9, "hold_s": 0.8, "priority": 2, "expire_s": 0.6, "style": "race"},
+  "view": {"dip": 0.12, "shake": 0.06, "attack": 0.02, "secs": 0.4},
+  "sound": {"chime": "thud", "gain": 0.55, "pitch": 0.9},
+  "rumble": 0.45
+}

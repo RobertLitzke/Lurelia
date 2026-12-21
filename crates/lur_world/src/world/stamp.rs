@@ -138,6 +138,7 @@ impl Walk<'_> {
         if settled == Some(AIR) {
             return;
         }
+
         for py in a[1]..=b[1] {
             for pz in a[2]..=b[2] {
                 for px in a[0]..=b[0] {
@@ -227,6 +228,13 @@ fn mark(limb: Option<usize>, blob: Option<usize>) {
 /// `o` is the padded array's minimum corner in metres. Returns true if anything
 /// was written.
 fn woody(t: &Tree, v: &mut [Mat; PAD3], o: Vec3, vsize: f32, leaf_seed: u32) -> bool {
+    // A sapling drawn as sprites (flora.rs `sprite_crown`) at full detail;
+    // past it, the trunk and the crown of blobs below stand in for it, and
+    // its stem and twigs, which belong to the sprites, are left out.
+    let sprite = !t.tufts.is_empty();
+    if sprite && vsize < 0.3 {
+        return sapling(t, v, o, vsize);
+    }
     let any = std::cell::Cell::new(false);
     let mut herb = false;
     let raster = |lo: Vec3, hi: Vec3, v: &mut [Mat; PAD3], f: &dyn Fn(Vec3) -> Mat| -> bool {
@@ -433,7 +441,9 @@ fn woody(t: &Tree, v: &mut [Mat; PAD3], o: Vec3, vsize: f32, leaf_seed: u32) -> 
         {
             // Branches from the trunk top toward each outer blob, or the
             // tree's own limbs.
-            if t.branches.is_empty() {
+            if sprite {
+                // The stand-in: a sapling's stem and twigs are its sprites'.
+            } else if t.branches.is_empty() {
                 let top = t.pos + Vec3::new(0.0, t.trunk_h - 0.4, 0.0);
                 for (bi, b) in t.blobs.iter().enumerate().skip(1) {
                     let target = top + (b.c - top) * 0.75;
@@ -669,6 +679,36 @@ fn woody(t: &Tree, v: &mut [Mat; PAD3], o: Vec3, vsize: f32, leaf_seed: u32) -> 
     any.get() || herb
 }
 
+/// A sapling at full detail (flora.rs `sprite_crown`): one leaf voxel at each
+/// tuft, drawn first so the stem and twigs going past never take its place,
+/// then the stem and twigs as sticks, one line of voxels each, which the
+/// mesher draws as thin tubes along their own lines (mesh/lean.rs). The
+/// sprite pass makes the crown out of the tufts. A bare one (winter) has
+/// only its sticks.
+fn sapling(t: &Tree, v: &mut [Mat; PAD3], o: Vec3, vsize: f32) -> bool {
+    let mut any = false;
+    if t.leaf != AIR {
+        let idx = |m: f32, o: f32| ((m - o) / vsize).floor() as i32;
+        for q in &t.tufts {
+            let (x, y, z) = (idx(q.x, o.x), idx(q.y, o.y), idx(q.z, o.z));
+            if (0..PAD as i32).contains(&x) && (0..PADY as i32).contains(&y) && (0..PAD as i32).contains(&z) {
+                let i = pidx(x as usize, y as usize, z as usize);
+                if v[i] == AIR {
+                    v[i] = t.leaf;
+                    any = true;
+                }
+            }
+        }
+    }
+    for &(a, b, r) in &t.branches {
+        let rr = r.max(0.62 * vsize);
+        let pad = Vec3::splat(rr + 0.05);
+        let wood = matlib::grained(t.bark, matlib::Axis::of(b - a));
+        any |= raster_into(v, o, vsize, a.min(b) - pad, a.max(b) + pad, &|_, _| None, &|p: Vec3| if seg_dist2(p, a, b) < rr * rr { wood } else { AIR });
+    }
+    any
+}
+
 /// Moss, lichen or shelf fungus on a host (flora::place_crusts): each entry of
 /// `branches` is (centre, the way it faces, radius). A patch is a decal: it
 /// recolours the host's own outermost voxels, so moss adds nothing to the
@@ -768,7 +808,11 @@ fn vine(t: &Tree, v: &mut [Mat; PAD3], o: Vec3, vsize: f32) -> bool {
             let sway = 0.18 * u * (len / 3.0).min(1.0);
             let p = top + bow * u * u + Vec3::new(ax * sway * (d * 0.9 + phase).sin() * 2.0, -d, az * sway * (d * 0.7 + phase).cos() * 2.0);
             put(p, v);
-            if unit(hash32(s ^ j as u32)) < 0.18 && j + 2 < steps {
+            // No knot at a free end; a short piece down a face (flora::down_face)
+            // has the next piece below it, so it may knot nearer its foot
+            // (at about the old per-metre rate).
+            let inner = if len <= 0.55 { j + 1 < steps } else { j + 2 < steps };
+            if unit(hash32(s ^ j as u32)) < 0.18 && inner {
                 let side = if unit(hash32(s ^ (j as u32) << 8)) < 0.5 { Vec3::X } else { Vec3::Z };
                 put(p + side * vsize, v);
             }
@@ -776,6 +820,9 @@ fn vine(t: &Tree, v: &mut [Mat; PAD3], o: Vec3, vsize: f32) -> bool {
     }
     // Swags: a strand slung between two crowns, sagging `sag` metres at the
     // middle in a catenary, leafy here and there, with short ends dangling.
+    // A vine's `flare` is its plant's swag weight (flora::place_vines);
+    // 0 in records from before it was set.
+    let heavy = if t.flare > 0.0 { t.flare } else { 1.0 };
     for (k, &(a, b, sag)) in t.branches.iter().enumerate() {
         let s = hash32(t.seed ^ 0x7377_6167 ^ (k as u32).wrapping_mul(0x9e37_79b9));
         let c = 1.6f32;
@@ -788,13 +835,18 @@ fn vine(t: &Tree, v: &mut [Mat; PAD3], o: Vec3, vsize: f32) -> bool {
             let p = a + (b - a) * u + Vec3::Y * cat * sag;
             put(p, v);
             let h = hash32(s ^ j as u32);
-            if unit(h) < 0.22 {
+            // A heavy swag is a rope of moss, not a thread: a second voxel
+            // under the first along most of it.
+            if unit(h >> 20) < (heavy - 1.0).clamp(0.0, 0.9) {
+                put(p - Vec3::Y * vsize, v);
+            }
+            if unit(h) < (0.22 * heavy).min(0.9) {
                 let side = if unit(h >> 8) < 0.5 { Vec3::X } else { Vec3::Z };
                 put(p + side * vsize, v);
             }
             // Now and then a dangle off the lower part of the swag.
-            if j > 1 && j + 1 < steps && cat < -0.3 && unit(hash32(h ^ 0x64)) < 0.05 * vsize / 0.25 {
-                let n = ((0.3 + 1.0 * unit(h >> 12)) / vsize).ceil() as i32;
+            if j > 1 && j + 1 < steps && cat < -0.3 && unit(hash32(h ^ 0x64)) < 0.05 * heavy * vsize / 0.25 {
+                let n = ((0.3 + 1.0 * unit(h >> 12)) * heavy / vsize).ceil() as i32;
                 for i in 1..=n {
                     put(p - Vec3::Y * (i as f32 * vsize), v);
                 }

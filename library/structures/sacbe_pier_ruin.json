@@ -1,0 +1,27 @@
+{
+  "name": "sacbe_pier_ruin",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "A fallen pier of a Maya sacbe where it crossed a river: a block of squared limestone on a rubble core about 3 by 3.5 m and 2.5 m high, its top broken down in steps and grown with moss, a few blocks tumbled round its foot. Stood in a row across the water, or as an abutment on each bank, they show where the causeway went over. It carves nothing.",
+  "size": [24, 12, 24],
+  "anchor": [12, 0, 12],
+  "foundation": 4,
+  "level": false,
+  "decays": false,
+  "tags": ["ruin", "maya"],
+  "slots": {"stone": "maya_limestone", "core": "maya_rubble", "moss": "karst_moss"},
+  "ops": [
+    {"op": "box", "from": [4, 0, 4], "to": [16, 6, 18], "mat": "core", "part": "stone"},
+    {"op": "box", "from": [4, 6, 4], "to": [16, 8, 18], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [4, 8, 4], "to": [11, 10, 12], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [9, 8, 8], "to": [16, 9, 18], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [4, 8, 12], "to": [9, 8, 18], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [5, 10, 5], "to": [10, 11, 10], "mat": "moss", "part": "stone"},
+    {"op": "box", "from": [6, 9, 6], "to": [11, 10, 12], "mat": "moss", "part": "stone"},
+    {"op": "box", "from": [1, 0, 13], "to": [4, 2, 15], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [0, 0, 12], "to": [3, 2, 14], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [7, 0, 0], "to": [10, 2, 2], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [0, 0, 8], "to": [3, 2, 10], "mat": "stone", "part": "stone"},
+    {"op": "box", "from": [2, 0, 0], "to": [5, 2, 2], "mat": "stone", "part": "stone"}
+  ]
+}

@@ -10,10 +10,13 @@ use crate::anim::{Plan, Role};
 use glam::Vec3;
 use std::f32::consts::TAU;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Gait {
     Walk,
     Trot,
+    /// Only for a rig with planted feet (stride.rs): three beats, between
+    /// a trot and a gallop.
+    Canter,
     Gallop,
     Bound,
 }
@@ -23,6 +26,7 @@ impl Gait {
         match self {
             Gait::Walk => "walk",
             Gait::Trot => "trot",
+            Gait::Canter => "canter",
             Gait::Gallop => "gallop",
             Gait::Bound => "bound",
         }
@@ -32,6 +36,7 @@ impl Gait {
         match self {
             Gait::Walk => (0.32, 0.55),
             Gait::Trot => (0.5, 0.85),
+            Gait::Canter => (0.65, 1.0),
             Gait::Gallop => (0.75, 1.1),
             Gait::Bound => (0.8, 1.0),
         }
@@ -47,7 +52,7 @@ impl Gait {
         match self {
             Gait::Walk => 1.7,
             Gait::Trot => 2.4,
-            Gait::Gallop | Gait::Bound => 3.2,
+            Gait::Canter | Gait::Gallop | Gait::Bound => 3.2,
         }
     }
 
@@ -56,6 +61,7 @@ impl Gait {
         match self {
             Gait::Walk => 2.4,
             Gait::Trot => 3.2,
+            Gait::Canter => 4.2,
             Gait::Gallop => 5.0,
             Gait::Bound => 4.0,
         }
@@ -71,6 +77,9 @@ impl Gait {
             // Diagonal pairs.
             (Gait::Trot, true, true) | (Gait::Trot, false, false) => 0.0,
             (Gait::Trot, _, _) => 0.5,
+            (Gait::Canter, false, true) => 0.0,
+            (Gait::Canter, false, false) | (Gait::Canter, true, true) => 0.3,
+            (Gait::Canter, true, false) => 0.55,
             // Transverse gallop.
             (Gait::Gallop, false, true) => 0.0,
             (Gait::Gallop, false, false) => 0.1,
@@ -119,6 +128,22 @@ pub fn gait_for(plan: Option<Plan>, speed: f32, leg_m: f32) -> Gait {
         Gait::Walk
     } else if fr < 2.5 || plan == Some(Plan::Sprawler) {
         Gait::Trot
+    } else {
+        Gait::Gallop
+    }
+}
+
+/// `gait_for` with a canter between the trot and the gallop, for a rig
+/// with planted feet (stride.rs). A horse trots to a Froude number of about
+/// 1.6 and canters to about 3.5 before it gallops.
+pub fn gait_with_canter(speed: f32, leg_m: f32) -> Gait {
+    let fr = speed * speed / (9.8 * leg_m.max(0.05));
+    if fr < 0.6 {
+        Gait::Walk
+    } else if fr < 1.6 {
+        Gait::Trot
+    } else if fr < 3.5 {
+        Gait::Canter
     } else {
         Gait::Gallop
     }
@@ -245,22 +270,39 @@ fn key(rig: &Rig, level: u8, leg_m: f32) -> Pose {
 fn sit_up(rig: &Rig, p: &mut Pose, leg_m: f32) {
     let tip = rig.sit_up;
     p.bones[0].x = tip;
-    p.root.y = -0.45 * leg_m;
+    // It stands on its hind feet: the body is lifted (or dropped) so the
+    // hind hips keep their standing height as the body tips up about its
+    // joint, as display/mod.rs plants legs under a rear.
+    let hips: Vec<Vec3> = (0..rig.bones.len())
+        .filter(|&i| upper_leg(rig, i) && !front(rig, i))
+        .map(|i| rig.bones[i].joint - rig.bones[0].joint)
+        .collect();
+    p.root.y = if hips.is_empty() {
+        -0.45 * leg_m
+    } else {
+        let h = hips.iter().sum::<Vec3>() / hips.len() as f32;
+        let voxel = leg_m / hip(rig).max(1e-3);
+        -(h.y * (tip.cos() - 1.0) - h.z * tip.sin()) * voxel
+    };
     for i in 0..rig.bones.len() {
         let b = &rig.bones[i];
         let fr = front(rig, i);
         let e = &mut p.bones[i];
         if upper_leg(rig, i) {
-            // Every leg turns with the body; the hind ones are swung back
-            // down to lie folded on the ground, the fore ones a little
-            // forward of hanging, paws in front of the chest.
-            e.x = if fr { -tip * 0.55 } else { 1.4 - tip * 0.85 };
+            // Every leg turns with the body; the hind ones are turned back
+            // to stand straight down under the hips, feet flat, and the fore
+            // ones hang a little forward, paws in front of the chest (as on the
+            // alert prairie dog sheet).
+            e.x = if fr { -tip * 0.75 } else { -tip };
         } else if lower_leg(rig, i) {
             e.x = if fr { 1.1 } else { -1.9 };
         } else if b.role == Role::Head || b.role == Role::Neck {
-            e.x = -tip * if b.role == Role::Head { 0.8 } else { 0.4 };
+            // the head turned back by the whole tip, so it looks level
+            let neck = rig.bones.iter().any(|b| b.role == Role::Neck);
+            e.x = -tip * if b.role == Role::Neck { 0.4 } else if neck { 0.6 } else { 1.0 };
         } else if b.role == Role::Tail {
-            e.x = -tip * 0.85;
+            // turned back a little past the tip, so it lies along the ground behind
+            e.x = -tip - 0.15;
         }
     }
 }
@@ -434,7 +476,7 @@ fn biped(rig: &Rig, pose: &mut Pose, g: Gait, phase: f32, w: f32, leg_m: f32) {
     let (swing, knee, arm, lean) = match g {
         Gait::Walk => (0.42, 0.95, 0.30, 0.03),
         Gait::Trot => (0.62, 1.35, 0.60, 0.11),
-        Gait::Gallop | Gait::Bound => (0.70, 1.55, 0.82, 0.16),
+        Gait::Canter | Gait::Gallop | Gait::Bound => (0.70, 1.55, 0.82, 0.16),
     };
     for i in 0..rig.bones.len() {
         let b = &rig.bones[i];
@@ -501,7 +543,7 @@ fn biped(rig: &Rig, pose: &mut Pose, g: Gait, phase: f32, w: f32, leg_m: f32) {
         }
     }
     // Running leaves the ground: one rise and fall a step, not a cycle.
-    if matches!(g, Gait::Gallop | Gait::Bound) {
+    if matches!(g, Gait::Canter | Gait::Gallop | Gait::Bound) {
         pose.root.y += 0.06 * leg_m * (2.0 * t + 1.2).sin() * w;
     }
 }
@@ -550,8 +592,8 @@ pub fn gait(rig: &Rig, pose: &mut Pose, g: Gait, phase: f32, w: f32, leg_m: f32)
     match g {
         Gait::Walk | Gait::Trot => pose.root.y -= 0.03 * leg_m * (2.0 * t).sin().abs() * w,
         // A two-legged run rises and falls once a step, with no rocking.
-        Gait::Gallop | Gait::Bound if two => pose.root.y += 0.05 * leg_m * (2.0 * t + 0.6).sin() * w,
-        Gait::Gallop | Gait::Bound => {
+        Gait::Canter | Gait::Gallop | Gait::Bound if two => pose.root.y += 0.05 * leg_m * (2.0 * t + 0.6).sin() * w,
+        Gait::Canter | Gait::Gallop | Gait::Bound => {
             pose.bones[0].x += 0.12 * (t + 1.2).sin() * w;
             pose.root.y += 0.08 * leg_m * (t + 0.6).sin() * w;
         }
@@ -596,14 +638,68 @@ pub fn graze(rig: &Rig, pose: &mut Pose, w: f32, t: f32) {
     }
     let necks = rig.bones.iter().filter(|b| b.role == Role::Neck).count();
     // Without a neck the head does all the bending.
-    let head = if necks == 0 { 1.1 } else { 0.55 };
+    let head = rig.feed_head.unwrap_or(if necks == 0 { 1.1 } else { 0.55 });
+    // The ears tip back against most of the head's drop, so they stay up
+    // instead of pointing ahead past the muzzle like horns.
+    let neck = rig.feed_neck.unwrap_or(1.3);
+    let drop = if necks == 0 { 0.0 } else { neck } + head;
+    let ears = (0.7 * drop).clamp(0.0, 1.0);
     for i in 0..rig.bones.len() {
         match rig.bones[i].role {
-            Role::Neck => pose.bones[i].x -= 1.3 / necks as f32 * w,
+            Role::Neck => pose.bones[i].x -= neck / necks as f32 * w,
             Role::Head => pose.bones[i].x -= (head + 0.08 * (t * 9.0).sin()) * w,
-            Role::Root | Role::Spine | Role::Jaw | Role::Tail | Role::Leg | Role::Arm | Role::Wing | Role::Ear => {}
+            Role::Ear => pose.bones[i].x += ears * w,
+            Role::Root | Role::Spine | Role::Jaw | Role::Tail | Role::Leg | Role::Arm | Role::Wing => {}
         }
     }
+}
+
+/// A crouch as it feeds (`Rig::feed_crouch`): the body drops `share` of the
+/// hip height and each two-bone leg bends to keep its foot where it stood,
+/// solved in the leg's side view. The middle joint goes the way it is bent
+/// at rest; a straight leg bends forward at the front, back at the hind.
+pub fn crouch(rig: &Rig, pose: &mut Pose, share: f32, voxel: f32) {
+    if share <= 0.0 {
+        return;
+    }
+    let drop = share * hip(rig);
+    // The pitch of an offset seen from the side, from straight down, positive
+    // toward -z: a positive pitch swings a foot forward.
+    let ang = |v: Vec3| (-v.z).atan2(-v.y);
+    for i in 0..rig.bones.len() {
+        if !upper_leg(rig, i) {
+            continue;
+        }
+        let Some(j) = rig.bones.iter().position(|k| k.parent == Some(i) && k.role == Role::Leg) else {
+            continue;
+        };
+        let (j1, j2) = (rig.bones[i].joint, rig.bones[j].joint);
+        let foot = Vec3::new(j2.x, rig.floor, j2.z);
+        let l1 = (j2.y - j1.y).hypot(j2.z - j1.z);
+        let l2 = (j2.y - rig.floor).max(0.01);
+        let top = j1 - Vec3::Y * drop;
+        let to_foot = foot - top;
+        let d = to_foot.y.hypot(to_foot.z);
+        if d >= l1 + l2 || d < 1e-3 || l1 < 1e-3 {
+            continue;
+        }
+        let a = ((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d)).clamp(-1.0, 1.0).acos();
+        let bend = ang(j2 - j1) - ang(foot - j1);
+        let sign = if bend.abs() > 0.02 {
+            bend.signum()
+        } else if front(rig, i) {
+            1.0
+        } else {
+            -1.0
+        };
+        let t1 = ang(to_foot) + sign * a;
+        let mid = top + Vec3::new(0.0, -t1.cos(), -t1.sin()) * l1;
+        let t2 = ang(foot - mid);
+        let (r1, r2) = (ang(j2 - j1), ang(foot - j2));
+        pose.bones[i].x += t1 - r1;
+        pose.bones[j].x += (t2 - r2) - (t1 - r1);
+    }
+    pose.root.y -= drop * voxel;
 }
 
 /// Tail swish and stride bounce; `alarm` raises it (a deer's white flag).
@@ -645,8 +741,10 @@ pub fn breathe(pose: &mut Pose, t: f32, rate: f32, leg_m: f32) {
 
 /// Wings folded back along the body, for a bird walking on the ground (the
 /// same fold flight.rs uses for a perched bird). A wing with a `spread` pose
-/// is already folded at rest (a pterosaur's), so it is left alone.
+/// is already folded at rest (a pterosaur's), so it is left alone. A
+/// faceted bird's folded twins (anim/mod.rs `push_parts_at`) take over.
 pub fn fold_wings(rig: &Rig, pose: &mut Pose) {
+    pose.fold = 1.0;
     for i in 0..rig.bones.len() {
         let b = &rig.bones[i];
         if b.role != Role::Wing || b.spread.is_some() {
@@ -715,7 +813,38 @@ pub fn undulate(rig: &Rig, pose: &mut Pose, phase: f32, amp: f32, w: f32) {
                 let wave = (TAU * (phase - 0.18 * k as f32)).sin();
                 pose.bones[i].z += b.side * a * wave * w;
             }
-            Role::Tail => pose.bones[i].x += 0.12 * (TAU * (phase - 0.5)).sin() * w,
+            Role::Tail => {
+                // How many tail bones are above this one. A ray's one tail
+                // bone (k 0) bobs as before; a chain (the aurora eel's body)
+                // carries the wave on down, each bone a little later, and
+                // weaves from side to side as well.
+                let mut k = 0;
+                let mut q = b.parent;
+                while let Some(j) = q {
+                    if rig.bones[j].role != Role::Tail {
+                        break;
+                    }
+                    k += 1;
+                    q = rig.bones[j].parent;
+                }
+                let chain = k > 0 || rig.bones.iter().any(|c| c.parent == Some(i) && c.role == Role::Tail);
+                if chain {
+                    // An eel winds from side to side: a wave of bend runs from
+                    // the head to the tail, each bone a little later and bending
+                    // a little more. A rise and fall a quarter out of step with
+                    // it made the body corkscrew in circles, so
+                    // only a slight one is left, in step with the bend.
+                    // About two waves lie along twelve bones, so the bends
+                    // mostly cancel and the head holds its line: the middle
+                    // sways about 0.7 m either way on the 12 m eel, the
+                    // tail 1.4 m.
+                    let wave = (TAU * (phase - 0.17 * k as f32)).sin();
+                    pose.bones[i].y += 0.22 * (0.75 + 0.04 * k as f32) * wave * w;
+                    pose.bones[i].x += 0.02 * wave * w;
+                } else {
+                    pose.bones[i].x += 0.12 * (TAU * (phase - 0.5)).sin() * w;
+                }
+            }
             Role::Root | Role::Spine | Role::Neck | Role::Head | Role::Jaw | Role::Leg | Role::Arm | Role::Ear => {}
         }
     }

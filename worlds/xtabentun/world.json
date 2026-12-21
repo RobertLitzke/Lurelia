@@ -1,0 +1,99 @@
+{
+  "name": "xtabentun",
+  "title": "Xtabentun",
+  "blurb": "East of Saurischia's high country: a Pantanal held up on a plateau, round ponds and forest islands, Maya temples in the rainforest joined by white causeways, Los Almendros where the rivers meet, a steamer stranded in the hills, and butterflies everywhere.",
+  "size_m": 1536,
+  "height_m": 320,
+  "sea_level_m": 34,
+  "seed": 3141,
+  "plants": "v2",
+  "fill": 0.15,
+  "neighbours": {
+    "west": {
+      "world": "saurischia",
+      "offset": 0
+    },
+    "south": {
+      "world": "jokulgil",
+      "offset": 0
+    }
+  },
+  "surf": {
+    "height": 0.3
+  },
+  "sun": {
+    "latitude": 50
+  },
+  "rock": [
+    [
+      "karst_limestone",
+      0.7
+    ],
+    [
+      "stone",
+      0.3
+    ]
+  ],
+  "spawn": [
+    1000,
+    700
+  ],
+  "spawn_bearing": 0,
+  "seasons": [
+    "spring",
+    "summer"
+  ],
+  "start_season": "summer",
+  "weather": {
+    "sun": 1.0,
+    "heat": 0.9,
+    "clouds": 0.8,
+    "rain": 0.9,
+    "fog": 0.5,
+    "storm": 0.3
+  },
+  "start_weather": "sun",
+  "start_hour": 16.0,
+  "ruin_climate": true,
+  "moss": 1.2,
+  "default_biome": "xt_pantanal",
+  "seabed_biome": "seabed",
+  "biomes": [
+    "xt_pantanal",
+    "xt_riverbank",
+    "xt_salina",
+    "xt_brejo",
+    "xt_cordilheira",
+    "xt_capao",
+    "xt_rainforest",
+    "xt_butterfly_wood",
+    "xt_temple",
+    "xt_ceiba",
+    "xt_yellow_grove",
+    "xt_pink_grove",
+    "xt_cerrado",
+    "xt_vereda",
+    "xt_town",
+    "xt_bluff",
+    "sau_thunderfield",
+    "beach",
+    "jk_birchwood",
+    "jk_erratics",
+    "xt_jk_meadow",
+    "xt_yellow_grove_edge",
+    "xt_pink_grove_edge",
+    "xt_yellow_grove_strays",
+    "xt_pink_grove_strays",
+    "xt_baia_fringe",
+    "xt_titan_edge",
+    "xt_fernwood_edge",
+    "xt_spruce_edge",
+    "xt_tangle_edge",
+    "xt_meadow_edge",
+    "xt_cerrado_bare",
+    "xt_silt_bare",
+    "xt_riverbluff",
+    "seabed"
+  ],
+  "bank_turf": 0.9
+}

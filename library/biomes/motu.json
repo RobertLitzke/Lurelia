@@ -21,6 +21,7 @@
   ],
   "creatures": [
     {"creature": "gull", "count": 4},
+    {"creature": "marine_iguana", "count": 10},
     {"creature": "sea_turtle", "count": 1.1},
     {"creature": "sanderling", "count": 10},
     {"creature": "snowy_plover", "count": 6}

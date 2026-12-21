@@ -13,6 +13,7 @@ Faces, all SIL Open Font License (licence texts beside the fonts):
   3 race        Racing Sans One: the juice layer's words in a race
   4 arena       Russo One: the same in an arena
   5 horror      Creepster: the same in the zombie round
+  6 mono        DejaVu Sans Mono (Bitstream Vera licence): the frame-stats panel
 Glyph 0x2726 in face 0 is the logo's four-point star.
 
 Needs Pillow, numpy, scipy and fontTools.
@@ -40,6 +41,7 @@ FACES = [
     ('race', 'RacingSansOne-Regular.ttf', None),
     ('arena', 'RussoOne-Regular.ttf', None),
     ('horror', 'Creepster-Regular.ttf', None),
+    ('mono', 'DejaVuSansMono.ttf', None),
 ]
 CHARS = [chr(c) for c in range(32, 127)] + list('·‹›–—’×°')
 STAR = 0x2726

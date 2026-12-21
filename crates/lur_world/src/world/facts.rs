@@ -1,5 +1,4 @@
-//! The facts the world keeps about itself, and who reads them
-//! (notes/INTERACTIONS_PLAN.md phase 5).
+//! The facts the world keeps about itself, and who reads them.
 //!
 //! A fact is a number or a map that something works out and other things
 //! read: the ground water in the site fields, the frost the weather has
@@ -98,13 +97,13 @@ facts! {
     "climate_wet": "How wet a place is to weather in: habitat, the land's moisture, the world's rain", "0 to 1", Ground, Build, "lur_world/world/wet.rs",
         ["lur_world/world/ruin.rs", "game/eco.rs"], ["climate_wet", "climate_wet_of"];
     "ruin_climate": "How ruins weather at a place: crumble, moss, overgrowth", "0 to 1 each", Ground, Build, "lur_world/world/ruin.rs",
-        ["lur_world/world/gen/decay.rs", "lur_world/world/gen/structures.rs", "lur_world/world/overgrow.rs", "lur_world/world/fields/def.rs", "game/eco.rs"], ["ruin_climate", "placed_climate"];
+        ["lur_world/world/gen/decay.rs", "lur_world/world/gen/structures.rs", "lur_world/world/overgrow.rs", "lur_world/world/fields/def.rs", "lur_world/world/moss.rs", "game/eco.rs"], ["ruin_climate", "placed_climate"];
 
     // The sun, for the world.
     "sun_by_facing": "Hours of sun on each compass facing and the sky, for each season", "hours, weighted by how squarely it strikes", PerFacing, Build, "lur_base/sunpath.rs",
-        ["lur_world/world/site.rs", "lur_world/world/flora.rs"], ["SunByFacing", "sun_by_facing"];
-    "moss_aspect": "How much more readily moss takes on a face, by how little sun it gets", "about -0.15 to 0.15 at LUR_MOSS_ASPECT 0.3", PerFacing, Build, "lur_world/world/site.rs",
-        ["lur_world/world/gen/structures.rs", "lur_world/world/gen/column.rs", "lur_world/world/overgrow.rs"], ["moss_aspect"];
+        ["lur_world/world/site.rs", "lur_world/world/flora.rs", "lur_world/world/moss.rs"], ["SunByFacing", "sun_by_facing"];
+    "moss": "How much moss a place grows and where on a host it takes: shade by facing, overhangs, the foot", "amount about 1 in an ordinary place; lean about -0.15 to 0.7", PerFacing, Build, "lur_world/world/moss.rs",
+        ["lur_world/world/gen/structures.rs", "lur_world/world/gen/column.rs", "lur_world/world/overgrow.rs", "lur_world/world/flora.rs", "main.rs", "tools/inspect.rs", "lur_voxel_render/render/mod.rs", "lur_voxel_render/shaders/scene.wgsl"], ["moss::", "g.moss", "set_moss"];
 
     // Materials.
     "holds": "How long a material holds the wet after rain", "0 sheds to 3.9, 1 ordinary", PerMaterial, Build, "lur_world/world/matlib.rs",

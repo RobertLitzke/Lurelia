@@ -100,6 +100,12 @@ pub struct PlantDef {
     /// show under the crown (street oaks and maples).
     #[serde(default)]
     pub tube_limbs: bool,
+    /// Draw it at full detail as a thin stem with tufts of leaf cards on
+    /// twigs (broadleaf forms) or whorls of needle sprays (conifer forms),
+    /// instead of a crown of leaf voxels; past full detail the voxel crown
+    /// stands in. For saplings, whose crowns are too small for leaf voxels.
+    #[serde(default)]
+    pub sprite_crown: bool,
     /// A dead tree's shape, on the generic entries placement v2 draws its
     /// woods' dead from (`flora::skeleton`): `standing` (a snag with its top
     /// gone), `broken` (snapped low), `stump` or `log` (fallen, lying along
@@ -166,6 +172,22 @@ pub struct PlantDef {
     /// 0.55).
     #[serde(default)]
     pub fill: Option<f32>,
+    /// Form "branching", canopy "lobes" or "vase": 0 to 1, how far the crown
+    /// breaks into tiers of flat pads with sky between them instead of one
+    /// mass of domes: more first limbs, leaving lower down the trunk and
+    /// reaching further out, each under a flatter lobe, with fewer notches
+    /// bridged and no crest. A mature beech or oak in a wood, a banyan.
+    /// Default 0. A new key rather than a canopy style, so builds from before
+    /// it still read the plants that use it.
+    #[serde(default)]
+    pub tier: Option<f32>,
+    /// Form "branching": 0 to 1, how crooked the limbs are. Each first limb
+    /// takes its own curve, climb and heading instead of all sharing the
+    /// plant's `curve`, and limbs and forks break to new angles at some
+    /// joints: an old ceiba's or kapok's limbs going up and out every which
+    /// way. Default 0, every limb alike.
+    #[serde(default)]
+    pub crook: Option<f32>,
     /// Form "branching": 0 to 1, how much of the trunk carries on up through
     /// the crown as a leader instead of being spent in the lowest fork. 0 is
     /// an oak's open vase, 1 a cottonwood's single spar (default 0.35).
@@ -203,6 +225,12 @@ pub struct PlantDef {
     /// only when named). Empty means tree and rock.
     #[serde(default)]
     pub hosts: Vec<String>,
+    /// Form "vine": how heavy its swags between neighbouring crowns are, 1
+    /// as drawn by default. 2 hangs about twice as many strands, each two
+    /// voxels deep, with twice the dangles at twice the length (Lowmouth's
+    /// moss).
+    #[serde(default)]
+    pub swag: Option<f32>,
     /// Form "crust": how it sits on its host. "bracket" stands out from a
     /// trunk in shelves (bracket fungus); "patch" (the default) is a skin
     /// hugging the surface (moss, lichen). `crown_radius` is one patch's

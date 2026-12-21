@@ -1,8 +1,8 @@
 {
   "name": "kh_dogtown",
-  "version": 1,
+  "version": 2,
   "introduced_by": "kitehold",
-  "notes": "A prairie-dog town: the grass bitten to the roots over a patch a hundred metres or so across, fifty to seventy-five burrow mounds on pale aprons of kicked-out soil, sentries sitting up on them.",
+  "notes": "A prairie-dog town: the grass bitten to the roots over a patch a hundred metres or so across, fifty to seventy-five burrow mounds on pale aprons of kicked-out soil, sentries sitting up on them. v2 (2026-12-19): prairie dogs 40 -> 120 over the three towns, so each town is busy.",
   "habitat": "dry_grassland",
   "priority": 7,
   "rules": {"region": "dogtown"},
@@ -14,7 +14,7 @@
   "plants": [{"plant": "ash_poppy", "density": 0.004, "placement": {"verb": "scatter", "params": {}}}],
   "features": [{"structure": "burrow_mound", "density": 0.0042, "placement": {"verb": "scatter", "params": {"spacing": 7}}}],
   "creatures": [
-    {"creature": "prairie_dog", "count": 40},
+    {"creature": "prairie_dog", "count": 120},
     {"creature": "hawk", "count": 2},
     {"creature": "eagle", "count": 1},
     {"creature": "coyote", "count": 0.8},

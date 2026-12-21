@@ -1,0 +1,35 @@
+{
+  "name": "xt_baia_fringe",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "The muddy, reedy margin of a baia: wet olive ground, reeds and cattails standing into the water, herons and caimans at the edge.",
+  "like": "xt_brejo",
+  "priority": 6,
+  "rules": {"region": "baia_fringe"},
+  "subsurface": "dirt",
+  "map_color": [86, 112, 64],
+  "plants": [
+    {
+      "plant": "common_reed",
+      "density": 0.1,
+      "placement": {"verb": "clustered", "params": {"size": 7, "min": 0.0, "max": 1.0}}
+    },
+    {"plant": "cattail", "density": 0.1, "placement": {"verb": "riparian", "params": {"width": 6}}},
+    {
+      "plant": "water_hyacinth",
+      "density": 0.05,
+      "placement": {"verb": "clustered", "params": {"size": 14, "min": 0.0, "max": 1.0}}
+    },
+    {
+      "plant": "water_lily",
+      "density": 0.03,
+      "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.0, "max": 1.0}}
+    },
+    {
+      "plant": "victoria_lily",
+      "density": 0.01,
+      "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.0, "max": 1.0}}
+    }
+  ],
+  "creatures": [{"creature": "heron", "count": 1}, {"creature": "great_egret", "count": 1}, {"creature": "frog", "count": 4}]
+}

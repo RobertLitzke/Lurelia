@@ -78,5 +78,6 @@ shadow quads +123%, walking frame p50 3.96 -> 4.21 ms.
    `library/CATALOGUE.md` reflects the new versions and notes.
 
 Originals of data entries are kept under `notes/replaced_structures/`,
-`notes/replaced_creatures/` and `notes/replaced_plants/`, so a rework the
+`notes/replaced_creatures/` and `notes/replaced_plants/` (local folders git
+ignores; make them if they are missing), so a rework the
 user dislikes can be put back. A feature's code change is undone with git.

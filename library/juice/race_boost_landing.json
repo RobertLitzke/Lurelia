@@ -1,0 +1,10 @@
+{
+  "name": "race_boost_landing",
+  "version": 1,
+  "introduced_by": "kart_juice",
+  "notes": "A clean landing paid a boost: a thump and the whoosh (Kind::Kick Landing; older builds play the boost chime), a short push of the view.",
+  "view": {"fov": 0.05, "shake": 0.04, "attack": 0.02, "secs": 0.45},
+  "rush": {"streaks": 0.45, "attack": 0.03, "secs": 0.45},
+  "sound": {"chime": "boost", "gain": 0.7},
+  "rumble": 0.4
+}

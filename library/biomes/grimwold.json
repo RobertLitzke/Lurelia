@@ -1,8 +1,8 @@
 {
   "name": "grimwold",
-  "version": 1,
+  "version": 2,
   "introduced_by": "hemlow",
-  "notes": "The Grimwold, on the high ground over Raven Scar: the edge of an older world. Monkey-puzzles standing high over a thicket of podocarp scrub, seed ferns, tree ferns and cycads, ginkgos among them, horsetails along the Wend, yews thick along the top of the Scar, moss and fern underfoot and mist between the trunks. The village keeps away from it.",
+  "notes": "The Grimwold, on the high ground over Raven Scar: the edge of an older world. Monkey-puzzles standing high over a thicket of podocarp scrub, seed ferns, tree ferns and cycads, ginkgos among them, horsetails along the Wend, yews thick along the top of the Scar, moss and fern underfoot and mist between the trunks. The village keeps away from it. Forests taller (2026-12-18): canopy trees x2.08, to a closed crown cover like Kitehold's maple wood.",
   "habitat": "conifer_forest",
   "priority": 6,
   "rules": {"region": "grimwold"},
@@ -12,14 +12,14 @@
   "soil": 0.4,
   "map_color": [26, 46, 36],
   "plants": [
-    {"plant": "araucaria", "density": 0.0035, "placement": {"verb": "lone", "params": {"spacing": 15}}},
-    {"plant": "yew", "density": 0.006, "placement": {"verb": "edge", "params": {"width": 30}}},
+    {"plant": "araucaria", "density": 0.00729, "placement": {"verb": "lone", "params": {"spacing": 15}}},
+    {"plant": "yew", "density": 0.01249, "placement": {"verb": "edge", "params": {"width": 30}}},
     {
       "plant": "ginkgo",
-      "density": 0.0004,
+      "density": 0.00083,
       "placement": {"verb": "clustered", "params": {"size": 24, "min": 0.3, "max": 1.0}}
     },
-    {"plant": "giant_fir", "density": 0.0003, "placement": {"verb": "lone", "params": {"spacing": 34}}},
+    {"plant": "giant_fir", "density": 0.00062, "placement": {"verb": "lone", "params": {"spacing": 34}}},
     {
       "plant": "tree_fern",
       "density": 0.06,

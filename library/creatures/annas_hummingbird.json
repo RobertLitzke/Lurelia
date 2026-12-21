@@ -19,7 +19,7 @@
     "legs": [30, 28, 28]
   },
   "behaviour": {
-    "displays": [{"kind": "sky_dive"}, {"kind": "shuttle"}, {"kind": "chase_off"}],
+    "displays": [{"kind": "sky_dive"}, {"kind": "shuttle"}, {"kind": "chase_off", "cast": {"from": "related"}}],
     "movement": "hum",
     "walk_speed": 7,
     "flee_speed": 14,

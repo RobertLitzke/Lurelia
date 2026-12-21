@@ -255,7 +255,7 @@ metres between the houses of the closed blocks and at least this between
 library houses; `gradient` (default true),
 plots thinning toward the edge except along the roads in; `irregular`
 (default true), corner buildings filling odd corners; `plan` (default 1),
-which generator grows the town: 2 is the one `notes/TOWNS_PLAN.md` builds
+which generator grows the town: 2 is the newer one
 (see below).
 
 ### Plan 2
@@ -340,6 +340,124 @@ plan 1:
 - The measures add `stepped` (metres of lane on steps) and `steep` (metres
   of lane, close or alley steeper than 1 in 6 over 8 m and not on steps).
 
+#### Exits and joins
+
+On plan 2 a town's roads in and the world's roads are joined
+(`town/exits.rs`). What they join is `route::Ways`: every way laid so far,
+of any width (a route or network link of any kit, a ribbon, a `road`, a
+`path`, another town's roads out). `route::RoadLines` stays as it was for
+the events that read it.
+
+- The town is laid out first as if no other way existed: its roads in
+  are found from the gates as typed (`grow::main_roads`) and fitted to
+  their crossings (`cross::fit_mains`), and its extent, districts and
+  graph come from those lines. Inside the outline (its bounds, else its
+  radius) every road in stays point for point that line. Each road is then
+  fitted to its join outside the town only (`roads_out` in
+  `town/mod.rs`), from where it last leaves the outline going out.
+- A gate within 40 m of the world's edge, with no way to join, carries its
+  road on to the edge.
+- A gate within 40 m of a way joins it. Within 40 m of the way's end the
+  gate becomes that end, and the road in leaves it straight along the
+  way's line; it narrows to the way's width over 12 to 28 m (no more than
+  0.5 m of whole width in 4 m), stops square at the join, and its height
+  and grade start at the way's surface there and ease into its own over
+  20 m. Of two ends there, it takes the one whose line carried on points
+  most nearly at the town. Another town's road out is joined the same way.
+  Otherwise the gate meets the way on its side, at its edge, square to it,
+  at its height; no surface is laid along the way. Not joined end to end:
+  an end a bridge lands on, a deck's end (a wharf), an end another way
+  reaches within 1.5 m plus its half width of (a junction, or one road
+  laid in two pieces), an end whose line carried on points away from the
+  town, an end the road in would turn back from (its heading over the
+  first 25 m more than 90 degrees off the end's, `exits::turns_back`), an
+  end whose gate lies on another way's carriageway, and a join that is in
+  the water or whose first 6 m would be. A side join at the end of a way
+  that others meet there leaves from the joint along the road's own line.
+  A gate with no way within 40 m stays.
+- Where the gate is more than 30 m outside the outline, the stretch from
+  the join to 12 m outside the outline is found again by the town's search
+  (`grow::road_to`), with the ways outside the town counted as roads
+  found (decks excepted), and comes in straight along the town's line for
+  its last 12 m, so there is no kink at the outline. A road that rides a
+  way for 12 m or more starts where it last leaves it (`exits::ride`),
+  meeting it square on its side there: the stretch on the way is not the
+  town's, and is not drawn or graded again. It leaves its join along the
+  join's line and curves into its line (`route::lead_line`); where that
+  bends tighter than 26 m within 45 m of the join it turns off round a 26
+  m radius instead (`exits::turn_off`), and its bends are eased to 12 m
+  (`exits::ease_bends`) up to the straight into the town. With no join
+  and no edge the road keeps the line it was found on.
+- Where the gate is inside the outline or within 30 m outside it, the road
+  in is kept whole, point for point as the town was laid out: no join is
+  shaped. The exit is recorded as it is, a way laid before the town meets
+  it as it was laid, and the check reports the turn. Where the road's end
+  lies on a way's carriageway its end is cut square and its pavements stop
+  at that way's edge.
+- The crossings on a stretch found again are sited again; those on the
+  part kept stay.
+- The gate end of a road fitted outside the town is kept: no pruning of
+  short stubs takes it off, and it is not moved off a bank. A road kept
+  whole is pruned and tidied as it was before there were joins, so a town
+  with no gate more than 30 m outside its outline is laid out exactly as it
+  would be with no way near it. Where pruning takes such a road back from
+  its gate, the exit is where the road now ends, and the check reports how
+  far short of the way it is.
+- The town then registers its exits: for each gate, where its road in ends,
+  the heading out there, the width and surface there and the height it was
+  graded to, with the town's outline.
+- A `route`, `network` or `path` laid later whose end lies inside the
+  town, within 6 m of an exit, or within 40 m of one and not on another
+  way and its other end is not behind the exit (more than 100 degrees
+  off its heading), starts from an exit: the one there, else the one
+  nearest its other end. A `route` or `path` end within 40 m of an exit it
+  lies behind ends on the town's road in instead, at the road's edge
+  nearest it. It leaves straight along the exit's heading for 6
+  m and turns into the line it found the same way, starts at the street's
+  height and eases to its own grade over 20 m, and where it is narrower an
+  apron of its own surface tapers from the street's width to its own at the
+  same rate as above. Where the exit's heading is more than 100 degrees off
+  the bearing to the other end, a warning says the town has no road out
+  that way. A `route` whose other end is within 15 m of its exit is not
+  laid: the town's road already reaches it.
+- After the chronicle each exit is checked against every way: joined (a
+  way not the town's own within 6 m), at the edge (within 12 m of the
+  world's edge), at a place (on or within 6 m of a placed structure's
+  footprint, whatever way lies beyond; or within 30 m of a point of
+  interest, placed structure or seat with no way within 40 m), short of a
+  way (one within 40 m that it does not reach) or at nothing, which is a
+  warning. A `path` laid from an exit gets the same tapered apron as a
+  route. The build log
+  gets one line per town, `exits NAME: N exits, J joined, E at the edge, S
+  short of a way, P at a place, X at nothing; worst turn T deg, tightest
+  radius R m, width step W m, height step H m, beside B m, on another way O
+  m`, and a line for each fault:
+  - turning more than 45 degrees within 25 m past the join: the largest
+    change between the town road's heading over its last 10 m and any
+    heading (over 3 m) of the way beyond within 25 m;
+  - a radius under 12 m (6 m where the road or the way is a footpath)
+    within 30 m either side of the join, from circles through points 6 m
+    apart;
+  - a step of over 1.5 m in whole width at an end join;
+  - a step of over 0.3 m in height (the change in rise over 2 m across the
+    join against the 2 m before it);
+  - running more than 20 m within 16 m of another way without being on it;
+  - lying on another way's carriageway (the two surfaces overlapping by
+    more than half a metre) for longer than its own whole width, not
+    counting the mouth where one of the two joins the other on its side
+    (`exits::off_mouth`);
+  - at a join, a pavement across the carriageway from 1 m inside the join
+    to 3.5 m past it, or the street's own surface running round past its
+    end where no way is (`exits::mouth`);
+  - an exit at nothing with a deck within 30 m of it: a bridge on the road
+    in that leads nowhere;
+  - a way laid near the town (an end within 40 m of an exit, or within 25 m
+    of a road in outside the town) that ends touching no way and no place:
+    "a way ends N m short of the road in";
+  - ending short of a way, or at nothing.
+
+  `tools/towns/bench.sh` prints them.
+
 ### Bridges
 
 Where a street crosses water the game walks its line in quarter metres to
@@ -384,7 +502,7 @@ ignore the key and grow the town as if it weren't there.
 
 ### Settled water
 
-Settlement is built after the water (Rob, 2026-12-12: "the towns should
+Settlement is built after the water (2026-12-12: "the towns should
 conform more to the landscape than the other way"). Before a settlement event
 runs, if any other kind of event has run since the water last settled (or it
 never has), the lakes, rivers and cenotes so far are settled for real
@@ -403,7 +521,20 @@ events before the water settled carved, and every other event still reads
 it. So a town's water test is the settled water, a deck's clearance and a
 culvert's top are measured from the settled level under the deck (a culvert
 whose bank is lower is raised on a ramp to 0.25 m over it), and routes, placed
-bridges' landings and the route search's cost grid see the same water.
+bridges' landings and the route search's cost grid see the same water. On
+settled water:
+
+- each bank end of a deck is raised (on the same ramp, at most 2 m and as far
+  as the street has room for) until the deck's underside clears the water
+  there by 0.55 m, not only at mid-span;
+- a deck with water under both ends (a street out on the river between two of
+  its junctions) stands at its clearance or meets the decks already there,
+  instead of on the bed under its far end;
+- grading never sinks a bank cell under the level of the water beside it
+  (`Fields::bank_floor`), in town grading, `geom::grade_strip_except` and route
+  grading;
+- plots keep 1.5 m off the water (`town::Ground::near_wet`), and a wall tower
+  that would stand in water is left out.
 
 A settle can run any number of times. Each one first puts back, on every cell
 the last settle changed and nothing has changed since, what was there before
@@ -417,6 +548,159 @@ a level, so the water keeps the level the town was built to.
 
 `VG_SETTLE_LATE=1` builds as before this: the water settles once, after every
 event, and settlement reads the flagged channel and the old level guess.
+
+#### Crossings on settled water
+
+On settled water a town sites its crossings before its streets
+(`town/cross.rs`), on plan 1 and plan 2 alike. A crossing is a straight deck
+square to the water's line (within 20 degrees, the line read as the bridge
+audit reads it), from bank to bank, with 12 m of dry ground straight off each
+end. Where the bank is cut steeply below its plain, the deck reaches on over
+it, up to 24 m each end, to where the ground off its end rises no more than
+1 in 8 over 8 m; a site whose banks stay steeper than 1 in 5 is not used.
+Water up to 60 m wide is crossed (45 m for the town's own streets).
+
+- Each main road is found across the land as before (over water the climb
+  down to the bed and out again no longer counts: a bridge spans it), and
+  each of its crossings is moved to the best site within 20 m along the bank,
+  then within 60 m; a road already crossing within 70 m shares its deck. The
+  road is re-laid straight onto the deck for 12 m each side. A road whose
+  water no site can take keeps its way and the plan says so.
+- The town then takes more crossings of its own, 70 m apart, where both
+  approaches land well inside the town: narrowest water first, then nearest
+  the centre. Each is laid as a main street from the first street straight
+  off one end to the first off the other; an end that meets none is joined
+  to the district's streets once they are laid.
+- No other street crosses water: grid, radial and ring streets stop at it,
+  lanes don't grow over it or reach across it, and the canal and plan 1
+  reach-on bridges and Bridge Street are not built.
+- No junction or street end is left within 2.5 m of water: an end is pulled
+  back along its street, a junction moved up the slope away from the water.
+
+Each sited crossing is sealed into the street graph once its street is laid
+(`cross::seal`): four fixed nodes, the street 8 m off one end, the two deck
+ends and the street 8 m off the other, joined by three segments, the deck
+one of them. No later pass moves, merges or takes off these nodes or
+segments (tidying, keeping off the water, pruning, plan 2's piece cutting),
+nothing joins the deck ends, and nothing joins the deck. A street or quay
+laid under a deck that stands 3 m or more over the ground there (read from
+the ground at its ends) passes under it as one street with no junction.
+One that meets a lower deck, or the 8 m of street off its end, goes through
+the node at the end of that 8 m instead: from the last point it laid that
+leaves that node 60 degrees or more off the way to the deck (up to 30 m
+back), swinging out to a point 8 m square off the node where it has to, and
+on to the first point past it that leaves it as square. So a street leaves
+each deck end straight along the deck's line for 8 m before it branches. A
+street the districts joined to that node less than 60 degrees off the way
+to the deck swings out the same way (`cross::swing_leads`), and tidying
+doesn't cut a street that meets that node as running beside another. Two
+quay ends within 45 m of each other with a deck between them are joined
+past it the same way. A crossing whose street was taken off over it, or one
+where no street was laid over it, is not built, and the summary line says
+so.
+
+Each deck is its own way of the plan (`Plan::decks`, `Plan::deck_way`),
+drawn whole from end to end as one bridge, as wide as its street and its
+pavements; no deck comes from a wet run of a street, and the streets stop at
+its ends. Each deck end is a fixed point of its street's grade: it stands at
+the street's own smoothed grade there, or higher where the deck's underside
+would come within 0.8 m of the water (a culvert's top within 0.25 m), where
+grading would raise the bank beside it, or where the ground beside the
+deck's last 3 m stands more than 0.4 m over it. The street is cut or filled
+to it, level for 1.5 m and no steeper than 1 in 8 for 12 m off it, and so is
+every other street that meets the end; those approaches are laid last, after
+squares and courts, each ground cell taking the height of the nearest piece
+of the approach. The deck takes the ends' heights with no ramp of its own.
+
+Where a street the districts laid stops at a stream narrower than a
+culvert's limit, with a street straight on past it within 16 m, it carries
+on over the stream in a culvert sealed the same way (not within 25 m of
+another crossing). Once the streets are final, crossings that lead nowhere are
+taken off first, and then wherever a street ends within 6 m of water with
+another street or street end within 40 m of it across water narrower than
+12 m, a crossing is sited between them, square to the water's line within
+30 degrees and sealed the same way (not within 25 m of a crossing still
+standing); where none passes the summary line names the place. A ring or
+other line laid point to point stops where it would pass over a stream
+between two of its points. A street laid over a crossing that then can't
+be sealed is taken off the water again.
+
+When everything else is done (`cross::lead_joins`, `loose_stubs`,
+`bank_ends`, on both plans):
+
+- A street that joins a crossing's approach within 10 m of its lead node
+  (the node 8 m off the deck's end) is moved to join at the lead node
+  itself, where the move crosses no water or other street and leaves no two
+  arms there within 50 degrees.
+- A crossing street's end that met no street when it was laid, and still
+  sticks out less than 15 m past a junction, is taken off.
+- A street that ends within 6 m of inland water, other than a quay or a
+  country road, is joined on to the nearest street on its own bank within
+  25 m with no water between, else taken off back to its last junction. The
+  summary line counts the street ends left within 6 m of inland water,
+  which should be none.
+- Each of the town's own crossings then takes the width of the street it
+  carries (`cross::fit_width`): at each end the widest street leaving it
+  beyond the lead (a line of the crossing's own rank that reaches a
+  junction within 15 m of the deck's end counts as the lead, and the
+  streets off that junction are measured), and the narrower end decides.
+  The deck and its leads take that street's rank, a lane at the least
+  (about a 3.6 m footbridge), never a wider one, so there is no step at the
+  deck's end or the lead node. A road in's crossing keeps the road's
+  width.
+
+A town's decks are kept for the towns built after it, with their ends'
+heights (`TownDecks`). A later town's road in that crosses water within 20 m
+of one goes over that deck, at those heights, and doesn't draw its own.
+
+The ground beside each deck's last 3.5 m is held to no more than 0.4 m over
+the deck's top there once every street is graded, and no house is built on
+that ground. An end also stands high enough that the deck, sloping down from
+its other end, keeps within 0.3 m of the bank beside that other end's last
+3.5 m. A deck on settled water is paved all along with its street's
+surface between the parapets, so the paving changes only on the square line
+across each end; the kit's `deck_top` is no longer laid over the water. A
+whole deck's end reaches on, level, up to 2 m, until no water lies across
+its full width within a metre past it, so where the water comes up beside
+one corner there is no hole between the end and the bank. Just off each
+end, as wide as the deck, the ground is brought up to the deck's top, so
+the end's face doesn't show as a seam.
+
+On settled water a house whose footprint has water standing on it is not
+built. One beside the water has the ground under it raised to 0.3 m over
+the highest water standing within 3 m, so its floor is never cut below the
+water; nothing cuts or grades the plot of a house that isn't built. The
+summary line gives how many houses were built of the plan's and why the
+rest weren't. Junction pads are graded flat out to their reach; on settled
+water two arms of a junction nearly in line, back to back, no longer claim
+a long pad between them (the cosine in a side street's least claim keeps its
+sign), which had graded a 25 m disc flat beside a stream and cut house-sized
+pits into its banks.
+
+A structure set down at fixed coordinates by `place` or `sign` (one with no
+`base`, not a bridge, not given a `height`) whose footprint's middle the
+settled water covers moves to the nearest dry ground within 8 m, and the
+build log says how far ("moved 3 m out of the water"); with no dry ground
+that close it stays and a build warning says so. Things meant to stand by
+or in water stay where they are: those tagged `natural`, `mill` or `lake`,
+and those with a water slot (a spring's pools).
+
+The town's own crossings take street rank. A stream narrower than a
+culvert's limit is crossed out to the town's edge; a bridge's approaches land
+well inside it. On both plans a crossing of the town's own is built only
+where 60 m of street can be reached from each end without going back over
+it, or a road out, or 24 m (two houses' fronts: a village lane); otherwise it is taken off, the street off the dead side
+with it, and the street on the other side stops at the bank. Once every
+street is laid (and joined on), a town with crossings has its junctions
+tidied once more on both plans. No plot is built on a sited deck or within
+4 m of its ends. A landmark meant for a square that finds no room there
+tries the other squares, in a fixed order that takes no numbers from the
+town's stream. On settled water Bridge Street runs only to the bank, and
+only in a town with no crossings of its own.
+
+A main road fitted to its crossings can step over the town's edge and back
+in; its country road starts where it leaves the town for the last time, so
+the two meet.
 
 ### Bridge audit
 
@@ -432,37 +716,61 @@ along the widest street there, then the straightest.
 
 | Measure | Fault when |
 |---|---|
-| end step: the deck's end (its slope carried on) against the ground 1 and 2 m along the approach | over 0.3 m |
-| end sunk: ground within the deck's width plus 2 m each side of its last 3 m above the deck | over 0.5 m |
+| hairpin (spans only): the sharpest turn within 4 m, over the deck and 4 m of each approach | over 120 degrees; the end measures are then skipped, since each end would read the other leg |
+| end step: the deck's end (its slope carried on) against the ground 1 and 2 m along the approach (a placed bridge with its own landing: 1 m only, since the landing eases down) | over 0.3 m |
+| end sunk: ground within the deck's width plus 2 m each side of its last 3 m above the deck. A town deck or culvert faults on either side; a span or placed bridge only within the deck's width or on both sides at once, since a road on a slope has its uphill bank cut | over 0.5 m |
 | end hanging: underside (top less 0.75 m) over the highest ground under the last metre, where there is no fill or abutment | over 0.5 m |
 | approach bend: the approach's first 8 m against the deck's last 8 m | over 20 degrees |
 | approach offset: the approach 1 m out, sideways off the deck's axis | over 0.75 m |
-| approach grade: steepest rise over 8 m of the first 12 m | steeper than 1 in 6 |
-| no approach: nothing to walk on within 3 m off an end (a road or path cell, ground a later `path` event surfaced, a street, a road line, a graded ribbon, another deck) | any |
+| approach grade: steepest rise over 8 m of the first 12 m (a placed bridge: only where a road is joined to it) | steeper than 1 in 6 |
+| deck grade (spans only): the deck's rise over its length | steeper than 1 in 6 |
+| no approach: nothing to walk on within 3 m off an end (a road or path cell, ground a later `path` event surfaced, a street, a road line, a graded ribbon 0.4 m or more across, another deck; for a placed bridge also dry ground 1 m off within 0.5 m of the deck) | any |
 | clearance: underside over the water, lowest along the deck (a culvert: its top) | under 0.75 m (a culvert: under 0) |
-| skew: the deck against the line of the water's banks within 25 m | over 30 degrees |
+| skew: the deck against the line of the water's banks within the deck's half length plus its length (at least 4 m, at most 25 m) | over 30 degrees |
+| width step (town decks): the deck's half width against the widest street that leaves an end, read 1.5 m off it | deck over 1.5 times as wide, or no street at all |
 | piers: a town deck's pier on dry ground; water over 14 m with no pier (town decks and spans) | any |
 | dry bridge: a town deck or culvert with no water under it | any |
 
 An end that meets another deck (half a bridge, or a chain's next bay)
-or stands in the water (a chain's inner end) is not measured. A deck
-with the ground more than 3 m over it along most of its length is in a
-cave, under the surface the height field holds, and is listed as not
-measured. Each town is measured too: metres of
-street centre line over water and under no deck, junctions within 1.5 m of
-water, buildings over water, and metres of street with water within 3 m of
-its edge for more than 8 m without crossing it.
+or stands in the water (a chain's inner end) is not measured; a placed
+bridge's ends are judged open or not from the final water 0.5 to 2.5 m off.
+A placed bridge's ends face away from each other along its deck line: the
+structure's anchor is not its middle (bridge_bay's is at the pier end), so
+the tips `place.rs` gives can face the wrong way. An end that leads into a
+lava tube or `passage` tunnel, or onto a placed structure's floor at the
+deck's height with 1.75 m of air over it (a gate tower's arch), is a way
+on: its ground measures are skipped. A deck with the ground more than 3 m
+over it along most of its length is in a cave, under the surface the
+height field holds, and is listed as not measured.
+
+Each town is measured too: metres of street centre line over water and
+under no deck (and where each wet stretch starts), junctions within 1.5 m
+of water, buildings over water, metres of street with water within 3 m of
+its edge for more than 8 m without crossing it, and:
+
+| Measure | Counted when |
+|---|---|
+| bank ends: a street end (not a quay's or a country road's) joined to nothing, not at a deck, within 6 m of inland water | any |
+| facing across water: a street end with another street within 40 m whose line to it crosses one stretch of water under 12 m wide, with no deck within 25 m of that water | any |
+| pits at the bank: a building's lowest ground more than 1.5 m under the ground 3 m outside it, on the side towards water within 10 m | any |
 
 `--gazetteer` prints a line per crossing after the events (`crossing
-<kind> <label> at x,z span S m: ok`, or `: FAULT` and the faults), a line
-per town with a non-zero measure, and `crossings: N ..., with faults: M;
-faults by kind: ...`. These are notes, not warnings. With
+<kind> <label> at x,z span S m: ok`, or `: FAULT` and the faults; an end
+is named by its compass side, with its x,z when both ends face the same
+side), a line per town with a non-zero measure, and `crossings: N ...,
+with faults: M; faults by kind: ...`. These are notes. Some findings are
+also `--validate` warnings (`bridge audit: ...`), switched by constants in
+`crossing.rs`: a town deck or culvert with any fault, and a street end at
+the bank, are on; streets, junctions and buildings on water are off,
+because Glassfall's year -90 flood cut its village road by design; placed
+bridges and spans stay notes, as many still fault. With
 `VG_TOWN_SKETCH=dir` the same lines and each fault's numbers go to
 `dir/<world>_crossings.txt`. `tools/towns/bridges.sh [PLAN]` runs every
 world in `worlds/` and townlab from the scratch copy and prints each one's
-faulty crossings, town lines and totals, then a grand total; a world that
-takes over two minutes or fails to load is skipped and named. The
-thresholds are constants at the top of `crossing.rs`.
+faulty crossings, town lines and warnings, then a grand total by kind and
+the town measures summed; a world that takes over two minutes or fails to
+load is skipped and named. The thresholds are constants at the top of
+`crossing.rs`.
 
 ## Replacing an older settlement
 
@@ -515,7 +823,8 @@ each end, sharp junction and court circle is; the same numbers end the
 event's line in `--gazetteer`. `VG_TOWN_PLAN=2` grows every town with `plan`
 2 whatever its world says, and
 `tools/towns/bench.sh [PLAN]` prints those lines for Bonebight, Gannet,
-Saurischia and townlab from a scratch copy of the data.
-`local/worlds/townlab` holds three towns for comparing changes, and
+Saurischia and townlab from a scratch copy of the data. Townlab is a test
+world of three towns for comparing changes, kept in `local/worlds/townlab`
+and not in the repository; the scripts need one there.
 `tools/towns/shots.sh DIR` takes an overhead and a low-angle shot of each;
 `tools/towns/JUDGE.md` is the fixed brief a reviewer scores them against.

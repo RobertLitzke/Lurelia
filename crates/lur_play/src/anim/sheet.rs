@@ -73,17 +73,32 @@ pub fn spawn(ents: &mut Entities, models: &[Model], what: &str, eye: Vec3, yaw: 
             let [a, b] = moves(need_rig()?, m.voxel, m.pivot, sp.verb(), &sp.beh);
             [cells(model, a), cells(model, b)]
         }
+        "swim" => {
+            let [a, b] = swim(need_rig()?);
+            [cells(model, a), cells(model, b)]
+        }
         "family" => family(ents, models, si),
         "herd" => herd(ents, si),
         "ages" => ages(ents, models, si),
-        other => return Err(format!("unknown sheet {other}: use bones, moves, family, herd or ages")),
+        other => return Err(format!("unknown sheet {other}: use bones, moves, swim, family, herd or ages")),
     };
     // Spacing from the largest creature on the sheet.
     let big = rows.iter().flatten().map(|c| models[c.model].voxel * c.morph.as_ref().map_or(1.0, |x| x.scale)).fold(m.voxel, f32::max);
     // Side-on: the body's length (model z) runs along the camera's right.
     // A crab's legs and an octopus's arms fill the whole grid that way.
     let sprawls = m.rig.as_ref().is_some_and(|r| matches!(r.plan, Some(Plan::Crab | Plan::Octopus)));
-    let length = if sprawls { 33.0 } else { 26.0 } * big;
+    // A long body (a coyote's grid is 60 voxels) is spaced by its measured
+    // reach, so a lowered head doesn't sink into the next cell.
+    // A faceted body can be much longer than its voxels (the 12 m aurora eel
+    // over a 6 m voxel one, whose sheet overlapped each eel with the next):
+    // take its bones' hulls too, which bind() set from the mesh.
+    let hulls = m.rig.as_ref().map_or(0.0, |r| {
+        let zs = r.bones.iter().flat_map(|b| b.hull.iter().map(|h| h.z));
+        let (lo, hi) = zs.fold((f32::MAX, f32::MIN), |(lo, hi), z| (lo.min(z), hi.max(z)));
+        if hi > lo { (hi - lo) * m.voxel } else { 0.0 }
+    });
+    let reach = (m.reach[1] - m.reach[0]).max(hulls) * big / m.voxel;
+    let length = (if sprawls { 33.0 } else { 26.0 } * big).max(reach);
     let tall = 32.0 * big;
     let spacing = length * 1.1;
     let cols = rows[0].len().max(rows[1].len());
@@ -460,6 +475,21 @@ fn serpent_moves(rig: &Rig, voxel: f32, pivot: Vec3) -> [Vec<(String, Pose)>; 2]
         ("draped, swaying".to_string(), along(&spine::drape(&ch, voxel, Vec3::ZERO, Vec3::Z, ch.n() / 3, len * 0.035))),
         ("limp".to_string(), crate::anim::limp::settled(rig, voxel, pivot, 5)),
     ];
+    [lower, upper]
+}
+
+/// A swimmer's tail and legs as it swims (creatures/swim.rs `swim_pose`) at a
+/// steady 1 m/s, at four points of its beat: side-on below, and rolled onto
+/// its side above so its back faces the camera and the tail's sweep shows.
+fn swim(rig: &Rig) -> [Vec<(String, Pose)>; 2] {
+    let at = |k: usize, roll: f32| {
+        let mut p = Pose::rest(rig.bones.len());
+        crate::creatures::swim::swim_pose(rig, &mut p, k as f32 * std::f32::consts::FRAC_PI_2, 1.0, false);
+        p.bones[0].z += roll;
+        p
+    };
+    let lower = (0..4).map(|k| (format!("swim {}", k as f32 / 4.0), at(k, 0.0))).collect();
+    let upper = (0..4).map(|k| (format!("from above {}", k as f32 / 4.0), at(k, std::f32::consts::FRAC_PI_2))).collect();
     [lower, upper]
 }
 

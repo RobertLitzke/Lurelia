@@ -1,0 +1,18 @@
+{
+  "name": "karst_tower",
+  "version": 1,
+  "introduced_by": "jadewater",
+  "notes": "Jadewater's tower limestone: weathered khaki grey with darker streaks running down it where rain has stained it, the same rock top to foot with no beds showing, and moss over it in patches (painted flat, `moss`).",
+  "smooth": false,
+  "texture": {
+    "pattern": "columns",
+    "base": [106, 100, 80],
+    "alt": [84, 82, 68],
+    "scale": 3,
+    "contrast": 0.75,
+    "calm": {"base": [110, 104, 84], "alt": [88, 86, 72]}
+  },
+  "facet": true,
+  "rock": true,
+  "moss": {"share": 0.36, "color": [52, 74, 28]}
+}

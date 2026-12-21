@@ -1,0 +1,18 @@
+{
+  "name": "pale_sparrow",
+  "version": 1,
+  "introduced_by": "glassfall",
+  "notes": "A leucistic sparrow: cream-white with a buff wash on the head and wings, the commonest pale bird people report. It keeps with ordinary sparrows.",
+  "colors": {
+    "body": [238, 232, 218],
+    "head": [226, 206, 176],
+    "head_cap": [220, 204, 180],
+    "wing": [228, 216, 194],
+    "tail": [230, 220, 200],
+    "breast": [244, 240, 230],
+    "beak": [150, 120, 96],
+    "legs": [220, 196, 170]
+  },
+  "like": "sparrow",
+  "rarity": 0.01
+}

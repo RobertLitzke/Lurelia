@@ -1,0 +1,41 @@
+{
+  "name": "woolly_rhino",
+  "version": 1,
+  "introduced_by": "base",
+  "notes": "Woolly rhinoceros: the ice-age rhino of the cold steppe and mammoth country, the white rhino's build under a rich brown-ginger shaggy coat, paler on the heavy shoulder hump and along the back, a skirt of long hair hanging from the flanks and belly and a ruff round the neck, small ears, shorter legs, a tufted tail and a very long front horn sweeping forward and up over a smaller second one. Grazes the steppe in small groups, head low; pressed, it stands its ground and squares up, horn first, rather than running. The voxel model is the rhino's with a longer horn, a pale hump and a dark fringe under the belly; the faceted mesh (library/meshes/woolly_rhino.json) wears sprite hair.",
+  "colors": {
+    "coat": [138, 92, 60],
+    "belly": [96, 62, 40],
+    "nose": [120, 86, 64],
+    "horn": [194, 168, 126],
+    "toe": [150, 120, 90],
+    "dark": [64, 42, 30],
+    "eye": [16, 12, 10],
+    "mane": [100, 64, 40],
+    "hump": [176, 138, 96]
+  },
+  "behaviour": {
+    "flightiness": 0.08,
+    "winter": 1,
+    "group": {"size": [1, 5], "spacing": 4.5, "range": 20, "alignment": 0.7, "cohesion": 1.1},
+    "voice": {
+      "size": 2.4,
+      "calls": [
+        {"cry": "snort", "on": "display:threat", "boost": 5},
+        {"cry": "snort", "on": "flee", "chance": 0.6, "boost": 3},
+        {"cry": "grunt", "on": "idle", "every_s": [200, 600], "boost": 2}
+      ]
+    }
+  },
+  "like": "rhino",
+  "extra_ops": [
+    {"op": "ellipsoid", "centre": [16.0, 17.0, 17.5], "radius": [4.8, 1.8, 6.0], "mat": "hump"},
+    {"op": "ellipsoid", "centre": [16.0, 6.0, 24.5], "radius": [4.4, 1.3, 9.0], "mat": "mane"},
+    {"op": "ellipsoid", "centre": [16.0, 7.2, 16.8], "radius": [4.4, 1.4, 3.6], "mat": "mane"},
+    {"op": "ellipsoid", "centre": [16.0, 10.6, 12.6], "radius": [3.6, 2.0, 2.4], "mat": "mane", "part": "neck"},
+    {"op": "segment", "points": [[16.0, 14.5, 0.8], [16.0, 17.8, 0.7]], "radius": 0.42, "mat": "horn", "part": "head"},
+    {"op": "segment", "points": [[16.0, 12.5, 4.8], [16.0, 13.6, 4.4]], "radius": 0.5, "mat": "horn", "part": "head"},
+    {"op": "ellipsoid", "centre": [16.0, 7.6, 36.0], "radius": [0.9, 1.5, 0.9], "mat": "mane", "part": "tail"}
+  ],
+  "realms": ["ice_age"]
+}

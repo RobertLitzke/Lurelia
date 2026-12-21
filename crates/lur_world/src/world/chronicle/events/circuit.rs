@@ -177,7 +177,7 @@ impl Process for Circuit {
         let deck = deck_mask(&road_y, &raw);
         let halfs = vec![self.width * 0.5; n];
         let walls = vec![self.wall; n];
-        grade_strip_except(cx, &line, &base, &off, &bank, &Strip { width: self.width, mat: m, shoulder: kerb, margin: 12.0, steps: 0.0 }, &deck);
+        grade_strip_except(cx, &line, &base, &off, &bank, &Strip { width: self.width, mat: m, shoulder: kerb, margin: 12.0, steps: 0.0, fray: 0.0 }, &deck);
         if self.wall > 0.0 {
             let wm = cx.mat_code(self.wall_mat.as_deref().unwrap_or(WALL_MAT))?;
             build_walls(cx, &line, &road_y, &halfs, &walls, wm, &deck);
@@ -571,15 +571,20 @@ pub(crate) fn lay_decks(cx: &mut EventCtx, line: &[Vec2], heights: &[f32], raw: 
                     let half = halfs[k];
                     if along <= 0.75 {
                         if x < half + 1.0 {
-                            cols.column(lx, lz, ry - 0.75, ry - V, slab);
-                            cols.column(lx, lz, ry - V, ry, if x < half { roads[k] } else { kerb });
                             // The surface's true height, eased along the road
                             // between this point and its neighbours, for the
-                            // wheels (`Fields::deck_tops`).
+                            // wheels (`Fields::deck_tops`). The column is laid
+                            // to it, not to the point's own height: the wheels
+                            // only take the true height within about half a
+                            // voxel of the drawn top, and on a steep deck the
+                            // point's height rounded can be further off than
+                            // that, which drops them onto the voxel steps.
                             let (kb, kf) = ((k + n - 1) % n, (k + 1) % n);
                             let span = line[kb].distance(line[kf]).max(1e-3);
                             let grade = (heights[kf] - heights[kb]) / span;
                             let true_y = ry + (q - line[k]).dot(dir(k)) * grade;
+                            cols.column(lx, lz, true_y - 0.75, true_y - V, slab);
+                            cols.column(lx, lz, true_y - V, true_y, if x < half { roads[k] } else { kerb });
                             let key = (cols.o[0] + lx, cols.o[2] + lz);
                             cx.f.deck_tops.entry(key).or_default().push(true_y / V);
                         } else if x < half + 1.5 {

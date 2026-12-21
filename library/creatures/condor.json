@@ -1,6 +1,6 @@
 {
   "name": "condor",
-  "version": 2,
+  "version": 3,
   "introduced_by": "redrock",
   "notes": "soar: California condor: black, with a bare pink-grey head and white bands under the wings, 3 m across. Soars for hours on the cliff updrafts, alone or in pairs, and hardly beats its wings.",
   "colors": {
@@ -26,6 +26,22 @@
     "fly_height": 60,
     "wingbeat": 1.2,
     "voice": {"calls": [{"cry": "hiss", "on": "flee", "size": 1.5, "chance": 0.5}]}
+  },
+  "rig": {
+    "plan": "bird",
+    "bones": [
+      {"name": "body", "role": "root"},
+      {"name": "neck", "role": "neck", "parent": "body", "joint": [36.0, 14.6, 17.8]},
+      {"name": "head", "role": "head", "parent": "neck", "joint": [36.0, 16.2, 16.8]},
+      {"name": "wing_l", "role": "wing", "parent": "body", "joint": [32.0, 13.3, 24.0], "side": "l"},
+      {"name": "wing_l_tip", "role": "wing", "parent": "wing_l", "joint": [17.0, 13.3, 24.0], "side": "l"},
+      {"name": "wing_r", "role": "wing", "parent": "body", "joint": [40.0, 13.3, 24.0], "side": "r"},
+      {"name": "wing_r_tip", "role": "wing", "parent": "wing_r", "joint": [55.0, 13.3, 24.0], "side": "r"},
+      {"name": "tail", "role": "tail", "parent": "body", "joint": [36.0, 10.0, 28.6]},
+      {"name": "leg_l", "role": "leg", "parent": "body", "joint": [33.4, 7.6, 21.5], "side": "l", "pair": 0},
+      {"name": "leg_r", "role": "leg", "parent": "body", "joint": [38.6, 7.6, 21.5], "side": "r", "pair": 0}
+    ],
+    "fly_tip": 0.55
   },
   "like": "eagle",
   "scale": 1.3,

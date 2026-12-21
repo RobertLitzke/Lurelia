@@ -113,8 +113,8 @@ impl Check for MaterialDef {
                         out.push(format!("material {}: sprites {:?} is not a rule (one of {})", m.name, s.rule(), SPRITE_RULES.join(", ")));
                     }
                     if let Some(sh) = s.shape() {
-                        if s.rule() != "leaves" {
-                            out.push(format!("material {}: only leaves take a shape, not {}", m.name, s.rule()));
+                        if s.rule() != "leaves" && s.rule() != "sparse leaves" {
+                            out.push(format!("material {}: only leaves and sparse leaves take a shape, not {}", m.name, s.rule()));
                         } else if !LEAF_SHAPES.iter().any(|(n, _)| *n == sh) {
                             let all: Vec<&str> = LEAF_SHAPES.iter().map(|(n, _)| *n).collect();
                             out.push(format!("material {}: leaf shape {sh:?} is not one of {}", m.name, all.join(", ")));
@@ -476,6 +476,31 @@ impl Check for BiomeDef {
                 if !(0.0..=1.0).contains(s) {
                     out.push(format!("biome {}: realm {r} strength must be 0 to 1", b.name));
                 }
+            }
+        }
+    }
+}
+
+impl Check for lur_world::library::CaveDef {
+    fn check(lib: &Library, out: &mut Vec<String>) {
+        for c in &lib.caves {
+            let what = format!("cave kind {}", c.name);
+            for m in c.wall.iter().chain(c.floor.iter()) {
+                mat(lib, m, &what, out);
+            }
+            for f in &c.formations {
+                mat(lib, &f.mat, &what, out);
+                if f.length[0] > f.length[1] || f.radius[0] > f.radius[1] {
+                    out.push(format!("{what}: a formation's length and radius are [low, high]"));
+                }
+            }
+            for u in &c.creatures {
+                if lib.creature(&u.creature).is_none() {
+                    out.push(format!("{what}: unknown creature {}", u.creature));
+                }
+            }
+            if !(0.0..=1.0).contains(&c.light.level) {
+                out.push(format!("{what}: light.level is a share of the open sky's fill, 0 to 1"));
             }
         }
     }

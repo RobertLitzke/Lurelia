@@ -99,6 +99,16 @@ pub struct Tally {
     pub(super) laps_done: u32,
     #[serde(skip)]
     pub(super) hull_was: f32,
+    /// For the board: items used with a gun's burst counted once, hits
+    /// landed with a burst counted once a kart it struck, and the karts the
+    /// burst under way has struck (a bit each). `used` and `hits` count
+    /// every round, for the tuning runs.
+    #[serde(skip)]
+    pub(super) presses: u32,
+    #[serde(skip)]
+    pub(super) landed: u32,
+    #[serde(skip)]
+    pub(super) burst_struck: u64,
     #[serde(skip)]
     wide_now: Option<(f32, f32, f32)>,
     #[serde(skip)]
@@ -128,13 +138,37 @@ impl Tally {
         }
     }
 
-    /// Items used, all kinds together, and hits landed.
+    /// Items used, all kinds together, and hits landed, as the board shows
+    /// them: a gun's burst is one use, and one hit on each kart it struck.
+    /// A gun fires 45 rounds a burst, so counting rounds gave one gun
+    /// pickup 45 uses and 20-odd hits.
     pub fn items_used(&self) -> u32 {
-        self.used.iter().sum()
+        self.presses
     }
 
     pub fn hits_landed(&self) -> u32 {
-        self.hits.iter().sum()
+        self.landed
+    }
+
+    /// A use of an item: `burst` when it starts a new burst of a held item
+    /// or is any other item's press.
+    pub(super) fn pressed(&mut self, burst: bool) {
+        if burst {
+            self.presses += 1;
+            self.burst_struck = 0;
+        }
+    }
+
+    /// A hit on kart `who` landed with an item, `held` if a held item's
+    /// round: a burst counts once a kart.
+    pub(super) fn struck(&mut self, who: usize, held: bool) {
+        let bit = 1u64 << (who % 64);
+        if !held || self.burst_struck & bit == 0 {
+            self.landed += 1;
+        }
+        if held {
+            self.burst_struck |= bit;
+        }
     }
 
     /// The best lap, and which (from 1).
@@ -209,4 +243,34 @@ pub fn odds(item: Item) -> Option<(f32, f32)> {
         t.get("odds").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default()
     });
     o.get(item.key()).copied()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A gun's burst of rounds is one use on the board, and one hit on each
+    /// kart it struck; a rocket is one of each a time.
+    #[test]
+    fn a_burst_counts_once_on_the_board() {
+        let mut t = Tally::default();
+        t.pressed(true);
+        for _ in 0..44 {
+            t.pressed(false);
+        }
+        for who in [3, 3, 3, 5, 3, 5] {
+            t.struck(who, true);
+        }
+        assert_eq!((t.items_used(), t.hits_landed()), (1, 2));
+        // The next burst counts its karts afresh.
+        t.pressed(true);
+        t.struck(3, true);
+        assert_eq!((t.items_used(), t.hits_landed()), (2, 3));
+        // Rockets, each its own.
+        t.pressed(true);
+        t.struck(3, false);
+        t.pressed(true);
+        t.struck(3, false);
+        assert_eq!((t.items_used(), t.hits_landed()), (4, 5));
+    }
 }

@@ -1,13 +1,13 @@
 {
   "name": "oak",
-  "version": 2,
+  "version": 3,
   "introduced_by": "glassfall",
-  "notes": "A broad, spreading oak on a stout buttressed trunk: heavy crooked limbs under a wide, domed crown wider than the tree is tall.",
+  "notes": "A broad, spreading oak on a stout buttressed trunk: heavy crooked limbs under a wide, domed crown wider than the tree is tall. Forests taller (2026-12-18): a canopy oak of 18-25 m, not 10-14, its crown in tiers.",
   "form": "branching",
-  "height": [10, 14],
-  "trunk_radius": [0.6, 0.8],
+  "height": [18, 25],
+  "trunk_radius": [0.75, 1.0],
   "buttress": 0.6,
-  "crown_radius": [4.4, 5.4],
+  "crown_radius": [6.0, 7.5],
   "bark": "bark",
   "leaf": "leaves",
   "curve": "arch",
@@ -19,5 +19,6 @@
   "autumn": "leaves_autumn",
   "thin_limbs": 0.12,
   "trunk_taper": 0.25,
-  "site": {"wet": [0.3, 0.9], "soil": [0.35, 1.0]}
+  "site": {"wet": [0.3, 0.9], "soil": [0.35, 1.0]},
+  "tier": 0.5
 }

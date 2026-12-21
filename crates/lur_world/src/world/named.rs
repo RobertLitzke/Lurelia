@@ -1,5 +1,4 @@
-//! What a material or a plant is by its name, where its file does not say
-//! (notes/INTERACTIONS_PLAN.md phase 4).
+//! What a material or a plant is by its name, where its file does not say.
 //!
 //! Many properties began as a word in the name: a ground is grass if it says
 //! "grass", bare rock if it says "granite" and not "cobble". Each now has an

@@ -1,0 +1,24 @@
+{
+  "name": "xt_town",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "The streets and yards of Los Almendros: packed earth, almond trees in rows, the odd buriti palm, chickens' work everywhere.",
+  "habitat": "settlement",
+  "priority": 30,
+  "rules": {"region": "los_almendros"},
+  "surface": "lawn_grass",
+  "subsurface": "packed_dirt",
+  "soil": 0.6,
+  "map_color": [200, 120, 90],
+  "plants": [
+    {"plant": "almendro", "density": 0.004, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "buriti_palm", "density": 0.0003, "placement": {"verb": "lone", "params": {"spacing": 40}}}
+  ],
+  "features": [],
+  "creatures": [
+    {"creature": "sulphur_butterfly", "count": 30},
+    {"creature": "donkey", "count": 3},
+    {"creature": "cow", "count": 3}
+  ],
+  "collectibles": []
+}

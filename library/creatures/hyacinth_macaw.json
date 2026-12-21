@@ -1,7 +1,7 @@
 {
   "name": "hyacinth_macaw",
   "version": 2,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "flock: Hyacinth macaw: a metre long counting its long pointed tail, all cobalt blue, darker on the wings and tail, with a huge deep black hooked bill, a bare yellow ring round the eye and a yellow crescent at the base of the lower bill. Drawn perched, body slanted and tail trailing; fly_tip levels it in flight. Noisy pairs and small flocks that fly over the forest and drop into the palms.",
   "voxel": 0.0225,
   "grid": [56, 32, 58],

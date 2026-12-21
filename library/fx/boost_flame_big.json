@@ -1,0 +1,19 @@
+{
+  "name": "boost_flame_big",
+  "version": 1,
+  "introduced_by": "kart_juice",
+  "notes": "A kart's exhaust at the start of a big boost (a full drift, the BOOST item): the flame bigger and longer than `boost_flame`.",
+  "shape": "puff",
+  "count": [1, 1],
+  "speed": [5.0, 8.0],
+  "cone_deg": 10,
+  "life": [0.08, 0.15],
+  "size": [0.26, 0.7],
+  "size_jitter": 0.25,
+  "gravity": -1.5,
+  "drag": 3.0,
+  "color": [255, 120, 30],
+  "alpha": 0.85,
+  "glow": 3.2,
+  "near_fade": 1.0
+}

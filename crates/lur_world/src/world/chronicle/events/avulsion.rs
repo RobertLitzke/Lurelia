@@ -64,3 +64,44 @@ impl Process for Avulsion {
         Ok(format!("{river} breaks out at {:.0},{:.0}; {} m of old bed dries", b.x, b.y, old.len() * 2))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::fixture;
+
+    /// A river that breaks out through a structure built on its way sweeps
+    /// it away, and leaves one off its new course standing.
+    #[test]
+    fn a_new_course_sweeps_away_what_stood_on_it() {
+        let dir = std::env::temp_dir().join(format!("lur_avulsion_sweep_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::copy(fixture::world_dir().join("world.json"), dir.join("world.json")).unwrap();
+        let chronicle = r#"{
+          "places": {"in_way": [150.0, 150.0], "aside": [200.0, 60.0]},
+          "events": [
+            {"year": -1000, "event": "terrain", "cause": "a level lawn with the sea to the south", "base": 16, "hills": 2, "ridges": 0, "rough": 0, "vary": 0, "warp": 1, "shelf": 3,
+             "sea": [{"edge": "south", "reach": 60, "bays": 0, "skerries": 0}]},
+            {"year": -500, "event": "river", "cause": "a stream to the sea", "name": "r", "path": [[60, 10], [60, 120], [60, 250]], "width": 6, "depth": 1.5, "bed": "fix_sand", "bank": "fix_soil", "meander": 0},
+            {"year": -100, "event": "place", "cause": "built where the river will go", "structure": "fix_cairn", "at": "in_way", "bearing": 0},
+            {"year": -100, "event": "place", "cause": "built well off it", "structure": "fix_cairn", "at": "aside", "bearing": 0},
+            {"year": -50, "event": "avulsion", "cause": "a flood", "river": "r", "breach": [60, 80], "path": [[110, 120], [150, 150], [170, 250]], "old_bed": "fix_soil"}
+          ]
+        }"#;
+        std::fs::write(dir.join("chronicle.json"), chronicle).unwrap();
+        // The cairn is a pile of rock, which lies in a river as well as
+        // beside it: both stand. Levelled, it is a building, and goes.
+        let build = |level: bool| {
+            let mut lib = fixture::world_library();
+            let k = lib.structure("fix_cairn").unwrap();
+            lib.structures[k].level = level;
+            crate::world::chronicle::build_world(&dir, lib)
+        };
+        let (rock, built) = (build(false), build(true));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(rock.unwrap().placed.len(), 2, "a pile of rock is not swept away");
+        let world = built.unwrap();
+        let at: Vec<(i32, i32)> = world.placed.iter().map(|p| ((p.origin[0] as f32 * crate::world::gen::VOXEL) as i32, (p.origin[2] as f32 * crate::world::gen::VOXEL) as i32)).collect();
+        assert_eq!(at.len(), 1, "one cairn left standing: {at:?}");
+        assert!((at[0].0 - 200).abs() < 5 && (at[0].1 - 60).abs() < 5, "the one off the new course stands: {at:?}");
+    }
+}

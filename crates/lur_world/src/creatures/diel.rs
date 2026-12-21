@@ -112,7 +112,7 @@ pub fn drowsy(p: Period, hour: f32) -> f32 {
 /// outside its own hours (`drowsy`), or put down by the weather
 /// (`sheltering`, world/weather.rs `Sky::sheltering`: cattle stand out a
 /// shower, but a downpour has them lying up under the trees). The one test
-/// every mover asks (notes/INTERACTIONS_PLAN.md 6a); each compares it with
+/// every mover asks; each compares it with
 /// its own threshold.
 pub fn drowsy_now(p: Period, hour: f32, sheltering: f32) -> f32 {
     drowsy(p, hour).max(sheltering)

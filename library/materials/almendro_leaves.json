@@ -1,0 +1,8 @@
+{
+  "name": "almendro_leaves",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Tropical almond leaves: big glossy obovate leaves in flat tiers, dark green.",
+  "like": "beech_leaves",
+  "texture": {"base": [58, 104, 46], "alt": [78, 124, 58], "calm": {"base": [64, 110, 50], "alt": [84, 128, 60]}}
+}

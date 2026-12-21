@@ -98,6 +98,12 @@ pub struct World {
     /// survey measures.
     pub glows: Vec<super::glow::Glow>,
     pub beacons: Vec<super::glow::Beacon>,
+    /// The light its caves' glowing linings throw, at every hour
+    /// (`glow::lining_lights`).
+    pub cave_lights: Vec<super::glow::Glow>,
+    /// The open ends of the cave tubes of a kind (`cave::mouths`): the only
+    /// places, with their skylights, where such a cave meets the sky.
+    pub cave_mouths: Vec<glam::Vec3>,
     /// Steam, smoke: what breathes particles all the time (`WorldVent`).
     pub vents: Vec<WorldVent>,
     pub biome_mats: Vec<BiomeMats>,
@@ -112,6 +118,9 @@ pub struct World {
     /// that crosses the seam keeps its beds (`rock_near`).
     pub seam_rock: Vec<SeamRock>,
     pub tubes: Vec<Tube>,
+    /// The cave kinds its tubes name (`Tube::cave`), resolved for the
+    /// generator (world/cave.rs).
+    pub caves: Vec<super::cave::Cave>,
     /// Volumetric rock towers (event `tower`).
     pub towers: Vec<Tower>,
     /// Skeletons drawn as volumes (event `skeleton`).

@@ -1,4 +1,4 @@
-//! Missions (notes/MISSIONS.md): objectives, the summary of an event they
+//! Missions: objectives, the summary of an event they
 //! are judged on, and the open board a mission tree can be drawn onto.
 //!
 //! Games don't know about missions. Each fills a `Summary` of what happened

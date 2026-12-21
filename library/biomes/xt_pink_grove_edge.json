@@ -1,0 +1,15 @@
+{
+  "name": "xt_pink_grove_edge",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "The ring round the pink grove: cerrado grass strewn with pink petals, the grove's trees standing apart and thinning out.",
+  "like": "xt_pink_grove",
+  "priority": 24,
+  "rules": {"region": "pink_grove_edge"},
+  "surface": "petals_pink_strewn",
+  "subsurface": "dirt",
+  "fringe": 4,
+  "map_color": [196, 130, 120],
+  "plants": [{"plant": "grove_pink_ipe", "density": 0.004, "placement": {"verb": "scatter", "params": {}}}],
+  "creatures": [{"creature": "king_swallowtail", "count": 12}]
+}

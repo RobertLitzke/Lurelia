@@ -1,8 +1,8 @@
 {
   "name": "plane_tree",
-  "version": 2,
+  "version": 3,
   "introduced_by": "saurischia",
-  "notes": "A boulevard plane: a tall clean trunk of flaking pale bark, limbs rising then spreading under a broad high dome of big leaves.",
+  "notes": "A boulevard plane: a tall clean trunk of flaking pale bark, limbs rising then spreading under a broad high dome of big leaves. Forests taller (2026-12-18): no tiers, though its parent's crown now has them.",
   "height": [16, 24],
   "trunk_radius": [0.38, 0.55],
   "buttress": 0.3,
@@ -21,5 +21,6 @@
   "trunk_taper": 0.5,
   "thin_limbs": 0.2,
   "tube_limbs": true,
-  "site": {"wet": [0.2, 0.8], "soil": [0.4, 1.0]}
+  "site": {"wet": [0.2, 0.8], "soil": [0.4, 1.0]},
+  "tier": 0.0
 }

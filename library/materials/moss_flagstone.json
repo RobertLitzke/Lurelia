@@ -1,7 +1,6 @@
 {
   "name": "moss_flagstone",
   "version": 1,
-  "holds": 2.0,
   "introduced_by": "faerie",
   "notes": "Flagstones gone green at the edges.",
   "id": 184,
@@ -14,5 +13,6 @@
     "scale": 1,
     "contrast": 1.0,
     "calm": {"base": [156, 162, 144], "alt": [120, 146, 98]}
-  }
+  },
+  "holds": 2.0
 }

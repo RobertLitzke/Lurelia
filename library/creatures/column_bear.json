@@ -1,0 +1,32 @@
+{
+  "name": "column_bear",
+  "version": 1,
+  "introduced_by": "kaldvik",
+  "notes": "graze: Column bear: a big night bear of the basalt and ice country, charcoal fur tinted blue, glowing blue eyes, a mosaic of hexagonal basalt plates over its neck and back with blue light in the joints, a crown of crystal columns along the spine and sheaths of columns up its shoulders and forearms. Out only after dark; by day it lies up among the rocks.",
+  "colors": {"bear": [58, 61, 66], "muzzle": [90, 91, 96], "dark": [36, 38, 44]},
+  "behaviour": {
+    "displays": [{"kind": "roll"}, {"kind": "rub", "params": {"style": "back"}}],
+    "movement": "graze",
+    "sleeps_on_side": true,
+    "walk_speed": 0.8,
+    "flee_speed": 6.0,
+    "wary": 14,
+    "flightiness": 0.25,
+    "flees_from": ["player"],
+    "spawn_chance": 0.05,
+    "swims": true,
+    "active": "nocturnal",
+    "off_hours": 0.0,
+    "voice": {
+      "size": 2.2,
+      "calls": [
+        {"cry": "growl", "on": "chase", "boost": 3},
+        {"cry": "snort", "on": "flee", "size": 1.2, "chance": 0.6},
+        {"cry": "grunt", "on": "idle", "every_s": [300, 900], "chance": 0.3}
+      ]
+    }
+  },
+  "like": "bear",
+  "scale": 1.5,
+  "vary": {"size": 0.08, "shade": 0.05, "hue": 0.01}
+}

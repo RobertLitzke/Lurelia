@@ -17,7 +17,10 @@
     {"creature": "ice_elk", "count": 2},
     {"creature": "rime_fox", "count": 1.5},
     {"creature": "icewing", "count": 10},
-    {"creature": "rime_wolf", "count": 1}
+    {"creature": "rime_wolf", "count": 1},
+    {"creature": "column_bear", "count": 0.5},
+    {"creature": "aurora_eel", "count": 1.5},
+    {"creature": "polar_bear", "count": 0.4}
   ],
   "sound": {"wind": 1.2, "ground": "stone"}
 }

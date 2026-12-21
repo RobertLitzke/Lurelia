@@ -17,6 +17,7 @@
   "creatures": [
     {"creature": "harbor_seal", "count": 5},
     {"creature": "gull", "count": 6},
+    {"creature": "marine_iguana", "count": 12},
     {"creature": "cormorant", "count": 4},
     {"creature": "black_oystercatcher", "count": 3},
     {"creature": "puffin", "count": 8},

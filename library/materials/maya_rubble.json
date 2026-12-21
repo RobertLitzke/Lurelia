@@ -1,7 +1,7 @@
 {
   "name": "maya_rubble",
   "version": 1,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "The rubble-and-mortar core of a Maya building, bared where the facing stones fell: rough grey-brown lumps with soil in the gaps. Fallen slopes and collapsed mounds.",
   "smooth": false,
   "texture": {

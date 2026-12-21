@@ -1,8 +1,8 @@
 {
   "name": "sapling_fir",
-  "version": 1,
+  "version": 2,
   "introduced_by": "glassfall",
-  "notes": "A young fir in the understorey: a narrow dark cone from knee to twice head height.",
+  "notes": "A young fir in the understorey: a narrow dark cone from knee to twice head height. Sprite crown (2026-12-19): at full detail a thin leaning stem with tufts of leaf cards on twigs, or whorls of needle sprays, instead of a crown of leaf voxels that came out a ball or a stack of boxes; past it the old crown stands in.",
   "form": "sapling",
   "height": [1.2, 3.6],
   "trunk_radius": [0.05, 0.08],
@@ -12,5 +12,6 @@
   "max_slope": 0.9,
   "crown_base": 0.1,
   "whorls": [5, 7],
-  "site": {"shade": [0.25, 1.0]}
+  "site": {"shade": [0.25, 1.0]},
+  "sprite_crown": true
 }

@@ -9,6 +9,7 @@
   "map_color": [126, 160, 96],
   "creatures": [
     {"creature": "mammoth", "count": 4},
+    {"creature": "woolly_rhino", "count": 1.1},
     {"creature": "marmot", "count": 5},
     {"creature": "apollo", "count": 6},
     {"creature": "snowfinch", "count": 6},

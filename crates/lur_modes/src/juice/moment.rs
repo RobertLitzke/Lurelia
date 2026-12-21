@@ -203,6 +203,11 @@ pub enum ArenaMoment {
     /// juggernaut (`grew` false), or the juggernaut grew a step to `size`
     /// times their own height. `mine` when it is the player.
     Juggernaut { name: String, size: f32, grew: bool, mine: bool, ink: [f32; 3] },
+    /// GUN LADDER (shooter/ladder.rs): `name` moved to rung `rung` of `of`
+    /// (from 1), where `gun` is the gun's display name. The player's own
+    /// steps up (`mine`) and down (`down`) are told to them; anybody
+    /// reaching the last rung is told to everybody.
+    Ladder { name: String, gun: String, rung: u32, of: u32, mine: bool, down: bool, ink: [f32; 3] },
 }
 
 /// A step of the final board's reveal.
@@ -248,8 +253,14 @@ pub enum RaceMoment {
     /// let go for its boost.
     DriftTier(u32),
     DriftBoost(u32),
-    /// The slipstream began to pull.
+    /// The slipstream began to pull, and the player pulled out of one they
+    /// had caught: its slingshot.
     Slipstream,
+    Slingshot,
+    /// The player's kart took a boost from a pad, the BOOST item or a clean
+    /// landing. A drift's, a rocket start's and a bounty's have moments of
+    /// their own.
+    Boost(crate::noises::Kick),
     /// The player's place changed and stayed changed. `rival` is who they
     /// passed, or who passed them.
     Place { from: usize, to: usize, rival: Rival },
@@ -313,6 +324,11 @@ pub enum RaceMoment {
     BountyPaid { rival: Rival, mine: bool },
     /// LOW GRAVITY: the player came down after `secs` in the air.
     Float { secs: f32 },
+    /// The player's kart came down after `air` seconds in the air, its
+    /// springs struck at `impact` m/s; `clean` if it landed upright and soft
+    /// enough for the landing boost (vehicle/mod.rs `Events::landed`);
+    /// `trick` names the air tricks it landed (vehicle/trick.rs).
+    Landed { air: f32, impact: f32, clean: bool, trick: Option<String> },
 }
 
 /// Moments kept waiting. A game nobody draws (a bench, a tournament) never

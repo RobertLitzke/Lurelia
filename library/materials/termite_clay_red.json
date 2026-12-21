@@ -1,0 +1,15 @@
+{
+  "name": "termite_clay_red",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Cemented red earth of a cerrado termite mound, rust brown and gritty.",
+  "smooth": true,
+  "texture": {
+    "pattern": "noise",
+    "base": [160, 98, 64],
+    "alt": [140, 84, 54],
+    "scale": 4,
+    "contrast": 0.9,
+    "calm": {"base": [168, 108, 72], "alt": [150, 94, 62]}
+  }
+}

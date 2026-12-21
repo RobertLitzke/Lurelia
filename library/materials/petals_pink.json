@@ -1,0 +1,19 @@
+{
+  "name": "petals_pink",
+  "version": 3,
+  "introduced_by": "xtabentun",
+  "notes": "Ground buried in fallen pink ipe petals, the floor of Xtabentun's pink grove. v3: v1's flat magenta read as paint and v2's brown blotches were ugly; now a dusty rose carpet of older petals flecked with fresh pink, short grass through it taking the petals' colour, red flowers, leaf litter and twigs, after the yellow grove's floor.",
+  "smooth": true,
+  "sprites": "grass",
+  "scatter": [{"sprite": "leaf_litter", "share": 0.3}, {"sprite": "twigs", "share": 0.04}],
+  "texture": {
+    "pattern": "speckle",
+    "base": [190, 116, 120],
+    "alt": [234, 126, 170],
+    "scale": 3,
+    "contrast": 1.0,
+    "calm": {"base": [192, 120, 124], "alt": [236, 130, 172]}
+  },
+  "grass": {"sparse": 0.1, "dense": 0.45, "short": 0.5},
+  "bloom": {"flower": "red", "share": 0.3}
+}

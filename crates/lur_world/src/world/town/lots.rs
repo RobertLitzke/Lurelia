@@ -221,6 +221,16 @@ pub fn build(plan: &mut Plan, dist: &Districts, spec: &Spec, ground: &dyn Ground
     for &p in &plan.turnings.clone() {
         mark_disc(&mut r, p, 8.0, STREET);
     }
+    // On settled water a sited deck can reach on past where its street
+    // leaves the water: nothing is built on it or within 4 m of its ends.
+    for &(a, b) in &plan.decks.clone() {
+        let u = (b - a).normalize_or_zero();
+        let (a, b) = (a - u * 4.0, b + u * 4.0);
+        let n = (a.distance(b) / 1.0).ceil().max(1.0) as usize;
+        for j in 0..=n {
+            mark_disc(&mut r, a.lerp(b, j as f32 / n as f32), 6.0, STREET);
+        }
+    }
     // Plan 2: nothing is built within 4 m of a bridge's end on the bank,
     // across the deck's width and a metre more each side. A stream under
     // `CULVERT` m wide is a culvert, flush with the street: no head to keep.
@@ -1416,6 +1426,21 @@ fn landmarks(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, gro
                 square_k += 1;
                 if let Some(sq) = plan.plazas.get(k) {
                     around(sq.c, sq.w, &mut cands, rng);
+                }
+                // On settled water a square can lose its free sides to the
+                // decks' ends; the other squares come after it. Their
+                // candidates take no numbers from the town's stream, so a
+                // town whose square has room comes out as before.
+                if ground.settled() {
+                    for (_, sq) in plan.plazas.iter().enumerate().filter(|(j, _)| *j != k && *j > 0) {
+                        for k in 0..24 {
+                            let a = k as f32 / 24.0 * std::f32::consts::TAU;
+                            let d = Vec2::new(a.cos(), a.sin());
+                            for extra in [1.0f32, 4.0, 8.0] {
+                                cands.push((sq.c + d * (sq.w + lm.size.max_element() * 0.5 + extra), sq.c));
+                            }
+                        }
+                    }
                 }
             }
             Near::High => {

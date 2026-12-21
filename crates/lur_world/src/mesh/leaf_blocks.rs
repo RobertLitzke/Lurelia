@@ -8,6 +8,49 @@ pub(super) fn leaf_blocks_on() -> bool {
     !lur_base::knob::VOXEL_LEAF_BLOCKS.off()
 }
 
+/// Bark buried in leaves is left out unless VOXEL_DEEP_LEAF_CULL=0.
+pub(super) fn deep_leaf_cull_on() -> bool {
+    !lur_base::knob::VOXEL_DEEP_LEAF_CULL.off()
+}
+
+/// The leaf voxels of `l` with something solid two voxels out along every
+/// axis (out of the array counts as open). Bark is meshed as if the leaves
+/// weren't there (mod.rs, "Leaf blocks"), so every limb and trunk inside a
+/// crown made faces nobody could see: in Kitehold's maple wood about a fifth of all
+/// trunk and limb quads (2026-12-19). A bark face against one of these voxels
+/// is at least a whole leaf cell inside the crown's surface and is dropped.
+/// Two voxels, not one, because a cell needs only five of its eight voxels to
+/// count as leaves, so one voxel in can still be at the surface; where a
+/// limb leaves the crown its bark is in the open and keeps its faces.
+pub(super) fn deep_leaves(l: &[Mat; PAD3]) -> Vec<bool> {
+    let k = Kinds::new();
+    let mut out = vec![false; PAD3];
+    let dims = [PAD as isize, PADY as isize, PAD as isize];
+    for y in 0..PADY as isize {
+        for z in 0..PAD as isize {
+            for x in 0..PAD as isize {
+                let p = [x, y, z];
+                let i = (x * STRIDE[0] + y * STRIDE[1] + z * STRIDE[2]) as usize;
+                if !k.is(l[i], K_LEAF) {
+                    continue;
+                }
+                let mut ok = true;
+                'axes: for a in 0..3 {
+                    for s in [-2isize, -1, 1, 2] {
+                        let c = p[a] + s;
+                        if c < 0 || c >= dims[a] || l[(i as isize + s * STRIDE[a]) as usize] == AIR {
+                            ok = false;
+                            break 'axes;
+                        }
+                    }
+                }
+                out[i] = ok;
+            }
+        }
+    }
+    out
+}
+
 /// Foliage drawn as leaf blocks: rounded leaves, not faceted rock or stems.
 pub(super) fn block_leaf(m: Mat) -> bool {
     m != AIR && rounds(m) && crate::world::matlib::has(m, crate::world::matlib::flag::FOLIAGE) && !crate::world::matlib::facets(m) && !tubes(m)

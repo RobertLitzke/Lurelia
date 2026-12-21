@@ -1,0 +1,50 @@
+{
+  "name": "xt_brejo",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "The brejo in the crook of the Tinta east of Los Almendros: where the river spills in the wet season and never quite drains, dark mottled ground, reeds and cattails among small pools, hyacinth on the water, caimans, jabirus and spoonbills wading. Saurischia's horsetail marsh without its dinosaurs.",
+  "like": "sau_marsh",
+  "priority": 10,
+  "rules": {"region": "brejo"},
+  "surface": "brejo_ground",
+  "subsurface": "dirt",
+  "map_color": [72, 92, 58],
+  "plants": [
+    {
+      "plant": "common_reed",
+      "density": 0.16,
+      "placement": {"verb": "clustered", "params": {"size": 9, "min": 0.0, "max": 1.0}}
+    },
+    {"plant": "cattail", "density": 0.12, "placement": {"verb": "riparian", "params": {"width": 10}}},
+    {
+      "plant": "papyrus",
+      "density": 0.03,
+      "placement": {"verb": "clustered", "params": {"size": 7, "min": 0.2, "max": 1.0}}
+    },
+    {
+      "plant": "water_hyacinth",
+      "density": 0.05,
+      "placement": {"verb": "clustered", "params": {"size": 14, "min": 0.0, "max": 1.0}}
+    },
+    {
+      "plant": "water_lily",
+      "density": 0.03,
+      "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.0, "max": 1.0}}
+    },
+    {
+      "plant": "victoria_lily",
+      "density": 0.01,
+      "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.0, "max": 1.0}}
+    }
+  ],
+  "creatures": [
+    {"creature": "yacare_caiman", "count": 4},
+    {"creature": "jabiru", "count": 3},
+    {"creature": "roseate_spoonbill", "count": 4},
+    {"creature": "heron", "count": 3},
+    {"creature": "great_egret", "count": 4},
+    {"creature": "capybara", "count": 6},
+    {"creature": "frog", "count": 12},
+    {"creature": "dragonfly", "count": 14}
+  ]
+}

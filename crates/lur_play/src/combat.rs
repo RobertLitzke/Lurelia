@@ -17,6 +17,7 @@
 //! list of `Hit`s for the rules to apply, so a bot's rocket reaches the
 //! player down the same path the player's reaches the bot.
 
+pub mod brass;
 pub mod real;
 pub mod shot;
 pub mod sludge;
@@ -141,6 +142,10 @@ pub struct Combat {
     /// before `step`.
     pub aims: Vec<(usize, Vec3, Vec3)>,
     tracers: Vec<Tracer>,
+    /// Tracers travelling down a fast gun's shot line (brass.rs), and the
+    /// rounds each fighter has fired of the gun in hand, for which is one.
+    streaks: Vec<brass::Streak>,
+    rounds: Vec<(usize, u32)>,
     bursts: Vec<Burst>,
     rng: u32,
     /// What landed on the fighters since the rules last took it.
@@ -268,6 +273,9 @@ pub enum Cue {
     /// Sparks thrown off something breaking, such as a dead bot's chest
     /// lamp.
     Sparks { at: Vec3 },
+    /// A spent casing thrown from `at` along `dir`: which particle
+    /// (`brass::BRASS`).
+    Casing { at: Vec3, dir: Vec3, look: &'static str },
     /// A round or a shell went into fighter `who` at `at`, travelling along
     /// `dir`. Whether that bleeds is the rules' to say: a zombie does, a
     /// robot does not (`Shooter::bleeds`).
@@ -1425,6 +1433,10 @@ impl Combat {
             t.left -= dt;
             t.left > 0.0
         });
+        self.streaks.retain_mut(|s| {
+            s.went += brass::STREAK_SPEED * dt;
+            s.live()
+        });
         self.bursts.retain_mut(|b| {
             b.left -= dt;
             b.left > 0.0
@@ -1510,6 +1522,8 @@ impl Combat {
         self.strikes.clear();
         self.shells.clear();
         self.tracers.clear();
+        self.streaks.clear();
+        self.rounds.clear();
         self.bursts.clear();
         self.fires.clear();
         // The sludge on the map goes too, and goes the only way anything
@@ -1541,6 +1555,48 @@ impl Combat {
         })
     }
 
+    /// Fighter `by` fired a round of `gun` (its library name) in `kind`
+    /// from `muzzle` along `aim`, through `fire` just now: a fast gun's
+    /// every few rounds is a tracer down the line that round took, and a gun
+    /// that throws casings throws one (brass.rs). Looks only.
+    pub fn spent(&mut self, by: usize, gun: &str, kind: FireKind, muzzle: Vec3, aim: Vec3) {
+        if kind != FireKind::Hitscan {
+            return;
+        }
+        let n = match self.rounds.iter_mut().find(|r| r.0 == by) {
+            Some(r) => {
+                r.1 = r.1.wrapping_add(1);
+                r.1
+            }
+            None => {
+                self.rounds.push((by, 1));
+                1
+            }
+        };
+        if brass::tracer_due(gun, n) {
+            if let Some(t) = self.tracers.last() {
+                if self.streaks.len() >= brass::STREAKS {
+                    self.streaks.remove(0);
+                }
+                self.streaks.push(brass::Streak { a: t.a, b: t.b, went: 0.0 });
+            }
+        }
+        if let Some(look) = brass::casing_of(gun) {
+            let (at, dir) = brass::eject(muzzle, aim);
+            self.cue(Cue::Casing { at, dir, look });
+        }
+    }
+
+    /// Tracers travelling down their lines, for a recording (`tracer_lines`
+    /// has the fading ones).
+    pub fn streak_lines(&self) -> impl Iterator<Item = (Vec3, Vec3, f32, [f32; 4])> + '_ {
+        let k = brass::STREAK_INK;
+        self.streaks.iter().flat_map(move |s| {
+            let [core, tail] = s.parts();
+            [(core.0, core.1, brass::STREAK_W[0], [k[0], k[1], k[2], 1.0]), (tail.0, tail.1, brass::STREAK_W[1], [k[0], k[1], k[2], 0.45])]
+        })
+    }
+
     /// Draw it all as overlay lines: tracers fading, shells as a bright
     /// streak along their flight.
     /// Overlay lines are ribbons a fixed width in metres, so anything within
@@ -1556,6 +1612,16 @@ impl Combat {
             }
             let start = t.a + v / len * (NEAR_CLEAR - (t.a - eye).length()).clamp(0.0, len);
             out.line(start, t.b, t.width, [t.tint[0], t.tint[1], t.tint[2], a * 0.95]);
+        }
+        // A tracer on its way, clear of the eye as the rest are.
+        for (p, q, w, ink) in self.streak_lines() {
+            let v = p - q;
+            let len = v.length();
+            if len < 0.05 || (p - eye).length() < NEAR_CLEAR {
+                continue;
+            }
+            let q = if (q - eye).length() < NEAR_CLEAR { q + v / len * (NEAR_CLEAR - (q - eye).length()).clamp(0.0, len) } else { q };
+            out.line(q, p, w, ink);
         }
         // The shell itself is a model in the world (`viewmodel::SHELLS`,
         // drawn by the rules' `instances`); what is left here is the trail

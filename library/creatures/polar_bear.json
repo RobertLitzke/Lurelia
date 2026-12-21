@@ -1,0 +1,26 @@
+{
+  "name": "polar_bear",
+  "version": 1,
+  "introduced_by": "kaldvik",
+  "notes": "Polar bear: a long-necked white bear of the coasts and the ice, half again a black bear's size, with a small head, black nose and claws. Walks the shore and the snowfields alone and swims between floes.",
+  "colors": {"bear": [236, 230, 212], "muzzle": [226, 220, 200], "dark": [30, 28, 28]},
+  "behaviour": {
+    "walk_speed": 1.0,
+    "flee_speed": 7.0,
+    "wary": 10,
+    "flightiness": 0.2,
+    "swims": true,
+    "spawn_chance": 0.3,
+    "voice": {
+      "size": 2.2,
+      "calls": [
+        {"cry": "growl", "on": "chase", "boost": 3},
+        {"cry": "snort", "on": "flee", "size": 1.2, "chance": 0.6},
+        {"cry": "grunt", "on": "idle", "every_s": [300, 900], "chance": 0.3}
+      ]
+    }
+  },
+  "like": "bear",
+  "scale": 1.5,
+  "vary": {"size": 0.1, "shade": 0.05, "hue": 0.02}
+}

@@ -186,23 +186,33 @@ pub mod layer {
     pub const SUCCULENTS: u32 = 66;
     pub const HORSETAIL: u32 = 67;
     pub const GLOW_MOSS: u32 = 68;
-    pub const COUNT: u32 = 69;
+    /// Broken sky-glass on the ground (Glassfall's strewn field).
+    pub const GLASS_SHARDS: u32 = 69;
+    /// Fallen bamboo leaves: long, narrow and straw-gold, criss-crossed.
+    pub const BAMBOO_LITTER: u32 = 70;
+    /// A jungle floor's fallen leaves: wider than a cell, so they carpet it.
+    pub const JUNGLE_LITTER: u32 = 71;
+    /// Glow-worm strands under a glowworm ceiling: GLOW_THREADS drawn for a
+    /// card twice as tall as it is wide (Rule::Canopy `tall`), so the drops
+    /// come out round on the longer strands.
+    pub const GLOW_STRANDS: u32 = 72;
+    pub const COUNT: u32 = 73;
 
     /// Layers numbered after FROND that are still drawn small (sprite_tex.rs).
     pub fn small(l: u32) -> bool {
-        l < FROND || (l >= LEAVES_BROAD_A && !(LEAF_LITTER..=GLOW_MOSS).contains(&l)) || l == FLOWERS_YELLOW || l == FLOWERS_RED || l == ROSES || l == VINE_FLOWERS || l == WISTERIA || l == GLOW_THREADS || l == LILY_FLOWER
+        l < FROND || (l >= LEAVES_BROAD_A && !(LEAF_LITTER..=JUNGLE_LITTER).contains(&l)) || l == FLOWERS_YELLOW || l == FLOWERS_RED || l == ROSES || l == VINE_FLOWERS || l == WISTERIA || l == GLOW_THREADS || l == LILY_FLOWER
     }
 
     /// Blooms drawn in their own colour on a canopy, not the block's.
     pub fn untinted(l: u32) -> bool {
-        l == ROSES || l == VINE_FLOWERS || l == GLOW_THREADS || l == LILY_FLOWER
+        l == ROSES || l == VINE_FLOWERS || l == GLOW_THREADS || l == GLOW_STRANDS || l == LILY_FLOWER
     }
 
     /// Billboards that are drawn with a top and a bottom: a wisteria raceme
     /// hangs and a glowworm thread drops from the roof, so these keep the
     /// camera's own up instead of taking a random roll.
     pub fn upright(l: u32) -> bool {
-        l == WISTERIA || l == GLOW_THREADS
+        l == WISTERIA || l == GLOW_THREADS || l == GLOW_STRANDS
     }
 }
 
@@ -218,6 +228,78 @@ pub const STILL: u32 = 1 << 20;
 /// Word3 bit 21: a card that grows under the sea as well as over it, so
 /// foliage.wgsl doesn't hide it at the waterline (eelgrass).
 pub const WET: u32 = 1 << 21;
+
+/// Word3 bit 24 on a billboard, spray or card: it lasts out to the edge of
+/// full detail (render/foliage.rs REACH_FADE) rather than shrinking away with
+/// the leaves, and goes in the stalks' run. A sapling's crown (`tuft_wood`)
+/// has no leaf blocks behind it to carry it once its cards are gone, so it
+/// holds until the stand-in crown takes over. Bit 24 means something else
+/// on other kinds (litter's wet).
+pub const REACH: u32 = 1 << 24;
+
+/// Wood: what a sapling's tufts look for round them (a stem or a twig).
+fn wood(m: Mat) -> bool {
+    m != AIR && rounds(m) && !super::leaf_blocks::block_leaf(m)
+}
+
+/// A sapling's tuft (world/flora.rs `sprite_crown`): leaf voxel `(x, y, z)`
+/// standing in the open, with wood within `reach` voxels across, at its
+/// level or one above or below (a stem drawn as a leaning line of voxels
+/// skips some levels). The nearest such wood and how far it is across, in
+/// voxels. None for any other leaf voxel, which keeps its leaf cards.
+///
+/// In the open means no other leaf voxel touching it, not even at a corner,
+/// at most four solid voxels touching it and at most twenty within two: a
+/// twig's end or a stem's tip, and not a leaf lying on the ground (soil
+/// rounds, so it passes for wood) or on a big tree's limb. Without the
+/// counts every leaf of autumn litter took a crown, which nearly doubled a
+/// maple wood's sprites.
+fn tuft_wood(at: &impl Fn(isize, isize, isize) -> Mat, x: isize, y: isize, z: isize, reach: isize) -> Option<([isize; 3], f32)> {
+    // The voxels touching it first, which turns most leaves away at once.
+    let mut solid = 0;
+    for k in 0..27isize {
+        let m = at(x + k % 3 - 1, y + k / 3 % 3 - 1, z + k / 9 - 1);
+        if k != 13 && m != AIR {
+            solid += 1;
+            if solid > 4 || super::leaf_blocks::block_leaf(m) {
+                return None;
+            }
+        }
+    }
+    for k in 0..125isize {
+        let (dx, dy, dz) = (k % 5 - 2, k / 5 % 5 - 2, k / 25 - 2);
+        let m = at(x + dx, y + dy, z + dz);
+        if dx.abs().max(dy.abs()).max(dz.abs()) == 2 && m != AIR {
+            solid += 1;
+            if solid > 20 {
+                return None;
+            }
+        }
+    }
+    // Straight under or over it: the top of the stem a leader stands on.
+    for dy in [-1isize, 1] {
+        if wood(at(x, y + dy, z)) {
+            return Some(([x, y + dy, z], 0.0));
+        }
+    }
+    for r in 1..=reach {
+        let mut best: Option<([isize; 3], isize)> = None;
+        for dy in [0isize, -1, 1] {
+            for dz in -r..=r {
+                for dx in -r..=r {
+                    let d2 = dx * dx + dz * dz;
+                    if dx.abs().max(dz.abs()) == r && wood(at(x + dx, y + dy, z + dz)) && best.is_none_or(|b| d2 < b.1) {
+                        best = Some(([x + dx, y + dy, z + dz], d2));
+                    }
+                }
+            }
+        }
+        if let Some((w, d2)) = best {
+            return Some((w, (d2 as f32).sqrt()));
+        }
+    }
+    None
+}
 
 /// One kind of litter a ground's `scatter` can name (kind LITTER).
 #[derive(Clone, Copy, Debug)]
@@ -254,7 +336,7 @@ const fn stand(name: &'static str, layer: u32, sway: bool, size: (f32, f32), asp
 
 /// The litter a ground's `scatter` may name, in no world's colours: each is
 /// drawn in its own (render/sprite_litter.rs), so one set suits every world.
-pub const LITTER_KINDS: [Litter; 17] = [
+pub const LITTER_KINDS: [Litter; 20] = [
     flat("leaf_litter", layer::LEAF_LITTER, (0.6, 1.0), (1, 2), 0.8, false, false),
     flat("needle_litter", layer::NEEDLE_LITTER, (0.6, 0.95), (1, 2), 0.8, false, false),
     flat("pebbles", layer::PEBBLES, (0.35, 0.6), (1, 2), 0.6, true, false),
@@ -272,6 +354,9 @@ pub const LITTER_KINDS: [Litter; 17] = [
     stand("succulents", layer::SUCCULENTS, false, (0.1, 0.18), 1.6, (1, 3), 0.35, false),
     stand("horsetail", layer::HORSETAIL, true, (0.35, 0.6), 0.6, (2, 3), 0.5, true),
     flat("glow_moss", layer::GLOW_MOSS, (0.4, 0.75), (1, 3), 0.7, false, false),
+    flat("glass_shards", layer::GLASS_SHARDS, (0.35, 0.6), (1, 2), 0.6, true, false),
+    flat("bamboo_litter", layer::BAMBOO_LITTER, (1.2, 1.6), (1, 2), 0.9, false, false),
+    flat("jungle_litter", layer::JUNGLE_LITTER, (1.2, 1.6), (1, 2), 0.9, false, false),
 ];
 
 /// The index in `LITTER_KINDS` of the litter called `name`, if there is one.
@@ -326,12 +411,15 @@ enum Rule {
     /// `mix`: a leaf material shared by many species (plain LEAVES grows on
     /// oaks, maples, alders and hazels alike) takes one of `MIXED` per grove
     /// instead of `layers`, so neighbouring woods differ in leaf shape.
+    /// `stretch`: a card this many times as tall as it is wide (1 is square);
+    /// a hanging layer keeps its top where a square card's would be.
     Canopy {
         layers: &'static [u32],
         chance: f32,
         size: (f32, f32),
         tint: Mat,
         mix: bool,
+        stretch: f32,
     },
     /// Branch sprays out of the open sides of a conifer, `size` long.
     Branches { chance: f32, size: (f32, f32) },
@@ -369,8 +457,9 @@ fn grove(wx: i32, wz: i32) -> &'static [u32] {
 pub const LEAF_SHAPES: [(&str, &[u32]); 6] = [("pointed", POINTED), ("broad", BROAD), ("lobed", LOBED), ("narrow", NARROW), ("heart", HEART), ("maple", MAPLE)];
 
 /// The rules a material's `sprites` entry may name (`library_rule`).
-pub const SPRITE_RULES: [&str; 42] = [
+pub const SPRITE_RULES: [&str; 45] = [
     "floating rosette",
+    "floating giant",
     "agave stalk",
     "yucca stalk",
     "cattail leaves",
@@ -404,6 +493,7 @@ pub const SPRITE_RULES: [&str; 42] = [
     "forest floor",
     "needles",
     "glow threads",
+    "glowworm threads",
     "karst moss",
     "wisteria",
     "vine leaves",
@@ -411,6 +501,7 @@ pub const SPRITE_RULES: [&str; 42] = [
     "vine",
     "flower",
     "leaves",
+    "sparse leaves",
     "none",
 ];
 
@@ -472,7 +563,9 @@ pub fn guess(name: &str) -> Option<(&'static str, Option<&'static str>)> {
         "forest floor"
     } else if name.contains("NEEDLES") {
         "needles"
-    } else if name == "LANTERN FILM" || name == "GLOWWORM CEILING" {
+    } else if name == "GLOWWORM CEILING" {
+        "glowworm threads"
+    } else if name == "LANTERN FILM" {
         "glow threads"
     } else if name == "KARST MOSS" {
         "karst moss"
@@ -581,6 +674,7 @@ fn rule(m: Mat) -> Option<Rule> {
             layers: POINTED,
             chance: 0.5,
             size: (2.2, 3.2),
+            stretch: 1.0,
         }),
         BIRCH_LEAVES => Some(Rule::Canopy {
             mix: false,
@@ -588,6 +682,7 @@ fn rule(m: Mat) -> Option<Rule> {
             layers: POINTED,
             chance: 0.5,
             size: (2.2, 3.2),
+            stretch: 1.0,
         }),
         PINE => Some(Rule::Branches { chance: 0.75, size: (1.7, 2.6) }),
         _ => library_rule(m),
@@ -619,6 +714,18 @@ fn rule_for(m: Mat, spec: Option<(&str, Option<&str>)>) -> Option<Rule> {
             spread: 5.0,
             size: (1.8, 3.0),
             spike: 0.12,
+        }));
+    }
+    // Giant pads (the Victoria lily): a few huge round leaves, 1.5 to 2.5 m
+    // across, drawn with the lily's own pad and flower.
+    if spec.is_some_and(|(k, _)| k == "floating giant") {
+        return Some(Rule::Herb(Herb::Pads {
+            layer: layer::LILY_PAD,
+            flower: layer::LILY_FLOWER,
+            count: (1, 3),
+            spread: 10.0,
+            size: (6.0, 10.0),
+            bloom: 0.08,
         }));
     }
     if crate::world::matlib::has(m, crate::world::matlib::flag::FLOATING) {
@@ -658,6 +765,7 @@ fn rule_for(m: Mat, spec: Option<(&str, Option<&str>)>) -> Option<Rule> {
             layers,
             chance,
             size,
+            stretch: 1.0,
         })
     };
     match key {
@@ -715,6 +823,7 @@ fn rule_for(m: Mat, spec: Option<(&str, Option<&str>)>) -> Option<Rule> {
             layers: NARROW,
             chance: 0.45,
             size: (0.7, 1.1),
+            stretch: 1.0,
         }),
         // Feathery scale-leaved sprays round the tamarisk's crown.
         "tamarisk" => canopy(&[layer::SAGE], 0.75, (2.0, 3.0)),
@@ -751,6 +860,16 @@ fn rule_for(m: Mat, spec: Option<(&str, Option<&str>)>) -> Option<Rule> {
         "needles" => Some(Rule::Branches { chance: 0.75, size: (1.7, 2.6) }),
         // Threads hanging from a glowing cave roof.
         "glow threads" => canopy(&[layer::GLOW_THREADS], 0.1, (1.0, 2.0)),
+        // Glow-worm strands under a glowworm ceiling: twice as many as the
+        // lantern film's threads, and twice as long on cards as wide as theirs.
+        "glowworm threads" => Some(Rule::Canopy {
+            mix: false,
+            tint: 0,
+            layers: &[layer::GLOW_STRANDS],
+            chance: 0.2,
+            size: (1.0, 2.0),
+            stretch: 2.0,
+        }),
         // Now and then a fern sticking out of the moss on a wall.
         "karst moss" => canopy(&[layer::FROND], 0.06, (1.4, 2.4)),
         // Wisteria strands: leaves, and racemes hanging all down them.
@@ -770,6 +889,7 @@ fn rule_for(m: Mat, spec: Option<(&str, Option<&str>)>) -> Option<Rule> {
             layers: LOBED,
             chance: 0.6,
             size: (1.2, 1.9),
+            stretch: 1.0,
         }),
         // Hanging strands: small leaves, so a strand stays a strand.
         "vine" => canopy(HEART, 0.4, (1.2, 1.9)),
@@ -787,8 +907,15 @@ fn rule_for(m: Mat, spec: Option<(&str, Option<&str>)>) -> Option<Rule> {
                 layers: POINTED,
                 chance: 0.5,
                 size: (2.2, 3.2),
+                stretch: 1.0,
             }),
         },
+        // Leaves on a crown so big (the figs) that the full share of cards
+        // costs more than it shows: under half as many, a third wider each.
+        "sparse leaves" => {
+            let layers = shape.and_then(|s| LEAF_SHAPES.iter().find(|(n, _)| *n == s)).map_or(POINTED, |(_, l)| *l);
+            canopy(layers, 0.2, (3.0, 4.3))
+        }
         "none" => None,
         // Any other ground with a `grass` block in its file (Saltmirror's
         // fan sand): short dry tufts in the ground's own colour, no meadow.
@@ -1068,7 +1195,10 @@ fn litter<A: Fn(isize, isize, isize) -> Mat, C: Fn(isize, isize, isize) -> Optio
     let scale = s.scale;
     let (mx, mz) = ((w[0] as f32 + 0.5) * scale, (w[2] as f32 + 0.5) * scale);
     let n = perlin2(mx / 30.0, mz / 30.0, 700 + salt) * 0.7 + perlin2(mx / 11.0, mz / 11.0, 701 + salt) * 0.3;
-    let chance = (e.share * 2.0 * smoothstep(-0.3, 0.3, n)).min(1.0);
+    // Past a share of 0.5 the bare stretches fill too, until at 1 every
+    // cell has its spot: a floor carpeted in leaves, not strewn with them.
+    let fill = ((e.share - 0.5) * 2.0).clamp(0.0, 1.0);
+    let chance = (e.share * 2.0 * (fill + (1.0 - fill) * smoothstep(-0.3, 0.3, n))).min(1.0);
     if unit(hash3(cx, w[1], cz, 62 + salt)) >= chance {
         return;
     }
@@ -1138,7 +1268,8 @@ fn litter<A: Fn(isize, isize, isize) -> Mat, C: Fn(isize, isize, isize) -> Optio
             let (Some(xa), Some(xb), Some(za), Some(zb)) = (ground(qx + r, qz), ground(qx - r, qz), ground(qx, qz + r), ground(qx, qz - r)) else {
                 continue;
             };
-            if (xa + xb - 2.0 * g).abs() > 0.3 || (za + zb - 2.0 * g).abs() > 0.3 {
+            let (bx, bz) = (xa + xb - 2.0 * g, za + zb - 2.0 * g);
+            if bx.abs() > 0.3 || bz.abs() > 0.3 {
                 continue;
             }
             let (sx, sz) = ((xa - xb) / (2.0 * r), (za - zb) / (2.0 * r));
@@ -1146,7 +1277,16 @@ fn litter<A: Fn(isize, isize, isize) -> Mat, C: Fn(isize, isize, isize) -> Optio
                 continue;
             }
             let qs = |v: f32| ((v * 16.0).round() + 64.0).clamp(0.0, 127.0) as u32;
-            let pos = [qx - m0, g - my0 + 0.03 / scale, qz - m0];
+            // In a hollow the ground rises toward the card's edges, by half
+            // the bend at `r` and more beyond it: lift the card by that, so
+            // its edges don't sink into the ground and flicker along the
+            // line where they cross it. Each piece of a spot lies a step
+            // (the 1/16 voxel the position is stored in) over the last, so
+            // two that overlap are never in one plane.
+            let reach = (size * 0.5 / r).max(1.0);
+            let sag = (bx.max(bz).max(0.0) * 0.5 * reach * reach).min(0.3);
+            let lift = 0.03 / scale + sag + i as f32 / 16.0;
+            let pos = [qx - m0, g - my0 + lift, qz - m0];
             let word3 = spec.layer | qs(sx) << 10 | qs(sz) << 17 | wet;
             out.push(pack_ext(pos, under, LITTER, a, size, size, seed, word3));
         } else {
@@ -1444,8 +1584,59 @@ pub fn scatter(
                         size,
                         tint: leaf_tint,
                         mix,
+                        stretch,
                     } => {
                         let layers = if mix { grove(wx, wz) } else { layers };
+                        // A sapling's tuft: a cluster of cards round the
+                        // one voxel, which no leaf block draws.
+                        if lodf <= 1.0 && tuft_wood(&at, px, py, pz, 1).is_some() {
+                            let mut rng = hash3(wx, wy, wz, 53);
+                            let mut rnd = || {
+                                rng = crate::world::noise::hash32(rng.wrapping_add(0x9e37_79b9));
+                                rng
+                            };
+                            let n = 6 + rnd() % 3;
+                            for _ in 0..n {
+                                let a = unit(rnd()) * std::f32::consts::TAU;
+                                let rr = 1.3 * unit(rnd()).sqrt();
+                                let mut off = [a.cos() * rr, (unit(rnd()) - 0.35) * 1.3, a.sin() * rr];
+                                // Mirrored back into the chunk where it would
+                                // fall behind it: a sprite can't sit there.
+                                for k in [0, 2] {
+                                    if [x, y, z][k] as f32 + 0.5 + off[k] < 0.05 {
+                                        off[k] = -off[k];
+                                    }
+                                }
+                                let mut p = [x as f32 + 0.5 + off[0], y as f32 + 0.5 + off[1], z as f32 + 0.5 + off[2]];
+                                let h = rnd();
+                                let s = (size.0 + (size.1 - size.0) * unit(h)) * 0.8;
+                                let layer = layers[(h >> 4) as usize % layers.len()];
+                                let tint = if layer::untinted(layer) || layer == layer::PALMETTO {
+                                    0
+                                } else if leaf_tint != 0 {
+                                    leaf_tint
+                                } else {
+                                    m
+                                };
+                                let roll = if layer::upright(layer) { 0 } else { h >> 24 };
+                                if layer::upright(layer) {
+                                    p[1] -= s * (stretch - 1.0) * 0.5;
+                                }
+                                // Lit as the face it stands out from would be.
+                                let (ax, ay, az) = (off[0].abs(), off[1].abs(), off[2].abs());
+                                let d = if ay >= ax && ay >= az {
+                                    if off[1] >= 0.0 { 2 } else { 3 }
+                                } else if ax >= az {
+                                    if off[0] >= 0.0 { 0 } else { 1 }
+                                } else if off[2] >= 0.0 {
+                                    4
+                                } else {
+                                    5
+                                };
+                                stalks.push(pack(p, tint, BILLBOARD, roll, s, s * stretch, h >> 16, layer | REACH, d));
+                            }
+                            continue;
+                        }
                         for (d, n) in NORMALS.iter().enumerate() {
                             if at(px + n[0], py + n[1], pz + n[2]) != AIR {
                                 continue;
@@ -1469,7 +1660,12 @@ pub fn scatter(
                             let s = size.0 + (size.1 - size.0) * unit(h2);
                             let layer = layers[(h2 >> 4) as usize % layers.len()];
                             // Flowers keep their own colour; leaves take the block's.
-                            let tint = if layer::untinted(layer) {
+                            // A palm or tree fern's fronds (`palm frond`) use the
+                            // palmetto picture, which is drawn in its own green
+                            // as the herb wears it, not in the grey leaf
+                            // pictures are drawn in for tinting: the frond's
+                            // dark material over it came out black.
+                            let tint = if layer::untinted(layer) || layer == layer::PALMETTO {
                                 0
                             } else if leaf_tint != 0 {
                                 leaf_tint
@@ -1477,7 +1673,11 @@ pub fn scatter(
                                 m
                             };
                             let roll = if layer::upright(layer) { 0 } else { h >> 24 };
-                            out.push(pack(p, tint, BILLBOARD, roll, s, s, h >> 16, layer, d as u32));
+                            if layer::upright(layer) {
+                                // Hanging from its top: the longer card reaches further down.
+                                p[1] -= s * (stretch - 1.0) * 0.5;
+                            }
+                            out.push(pack(p, tint, BILLBOARD, roll, s, s * stretch, h >> 16, layer, d as u32));
                         }
                     }
                     Rule::Herb(herb) => {
@@ -1633,6 +1833,78 @@ pub fn scatter(
                         }
                     }
                     Rule::Branches { chance, size } => {
+                        // A sapling's tuft: a whorl of sprays round the stem,
+                        // their reach told by how far out the tuft stands
+                        // (world/flora.rs `sprite_crown`), or over the stem's
+                        // top, its leader.
+                        if let Some((w, dist)) = if lodf <= 1.0 { tuft_wood(&at, px, py, pz, 6) } else { None } {
+                            let mut rng = hash3(wx, wy, wz, 59);
+                            let mut rnd = || {
+                                rng = crate::world::noise::hash32(rng.wrapping_add(0x9e37_79b9));
+                                rng
+                            };
+                            let spray = |out: &mut Vec<Quad>, root: [f32; 3], a: f32, len: f32, droop: u32, seed: u32| {
+                                let a = (a.rem_euclid(1.0) * 256.0) as u32;
+                                for plane in 0..2u32 {
+                                    let wd = if plane == 0 { len * 0.8 } else { len * 0.65 };
+                                    out.push(pack_ext(root, m, SPRAY, a, wd, len, seed, layer::NEEDLES | plane << 11 | droop << 12 | REACH));
+                                }
+                            };
+                            // The leader's tuft caps the stem: no wood beside
+                            // it or over it. A whorl's stands two voxels or
+                            // more out (flora.rs), though where the stem
+                            // leans a voxel nearer it can touch.
+                            let capped = (0..18isize).all(|k| !wood(at(px + k % 3 - 1, py + k / 9, pz + k / 3 % 3 - 1)));
+                            if !(capped && dist < 1.9) {
+                                // The stem's voxel, which flora.rs keeps on
+                                // the far side of the tuft from the chunk's
+                                // low corner, so it is never behind it.
+                                let root = [((w[0] - m0) as f32 + 0.5).max(0.0), y as f32 + 0.5, ((w[2] - m0) as f32 + 0.5).max(0.0)];
+                                let len0 = 1.5 * (dist.max(2.0) - 2.0) + 2.2;
+                                let n = 6 + rnd() % 2;
+                                let a0 = unit(rnd());
+                                for k in 0..n {
+                                    let a = a0 + (k as f32 + 0.35 * unit(rnd())) / n as f32;
+                                    let len = len0 * (0.8 + 0.4 * unit(rnd()));
+                                    let droop = 6 + rnd() % 11;
+                                    spray(&mut stalks, root, a, len, droop, rnd() >> 24);
+                                }
+                                // A ring of short ones a little higher,
+                                // between the whorl's: the twigs that fill a
+                                // young fir between its tiers.
+                                let up = [root[0], root[1] + 0.9, root[2]];
+                                for k in 0..3 {
+                                    let len = len0 * (0.45 + 0.2 * unit(rnd()));
+                                    spray(&mut stalks, up, a0 + (k as f32 + 0.5) / 3.0, len, 4 + rnd() % 8, rnd() >> 24);
+                                }
+                                // And sprigs facing the camera round the
+                                // whorl, which give it some depth from the
+                                // side, where every spray is edge-on.
+                                for k in 0..3 {
+                                    let a = (a0 + (k as f32 + 0.25) / 3.0) * std::f32::consts::TAU;
+                                    let r = len0 * (0.35 + 0.2 * unit(rnd()));
+                                    let p = [(root[0] + a.cos() * r).max(0.05), root[1] + 0.15, (root[2] + a.sin() * r).max(0.05)];
+                                    let s = (len0 * 0.65).max(1.3);
+                                    let h = rnd();
+                                    stalks.push(pack(p, m, BILLBOARD, h >> 24, s, s, h >> 16, layer::NEEDLES | REACH, 2));
+                                }
+                            } else {
+                                // Two stiff cards straight up, and a few short
+                                // sprays round their foot.
+                                let root = [x as f32 + 0.5, y as f32, z as f32 + 0.5];
+                                let hgt = 2.2 + 1.2 * unit(rnd());
+                                let a = rnd() & 255;
+                                for turn in [0, 64] {
+                                    stalks.push(pack(root, m, CARD, a + turn, hgt * 0.45, hgt, rnd() >> 24, layer::NEEDLES | FADE_LEAF | STILL | REACH, 7));
+                                }
+                                let a0 = unit(rnd());
+                                for k in 0..3 {
+                                    let len = 1.2 + 0.6 * unit(rnd());
+                                    spray(&mut stalks, root, a0 + k as f32 / 3.0, len, 12 + rnd() % 10, rnd() >> 24);
+                                }
+                            }
+                            continue;
+                        }
                         // Sides only: a conifer reads as tiers of level branches.
                         for d in [0usize, 1, 4, 5] {
                             let n = NORMALS[d];
@@ -1853,7 +2125,9 @@ mod tests {
                 let y = ((q[0] >> 20) & 2047) as f32 / 16.0 - 2.0;
                 let stand = (q[3] >> 8) & 1 == 1;
                 let want = if stand { 8.0 - 0.12 } else { 8.0 + 0.12 };
-                assert!((y - want).abs() < 0.07, "litter at {y}, stand {stand}");
+                // Later pieces of a flat spot lie a 1/16 step over the one before.
+                let steps = if stand { 0.0 } else { 2.0 / 16.0 };
+                assert!(y > want - 0.07 && y < want + steps + 0.07, "litter at {y}, stand {stand}");
                 if !stand {
                     assert_eq!((q[3] >> 10) & 127, 64, "flat ground, but a slope");
                 }

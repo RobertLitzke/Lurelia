@@ -1,7 +1,7 @@
 {
   "name": "glasswing",
   "version": 1,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "Glasswing (Greta oto), drawn about 1.8 times life size, 10.5 cm across the wings (6 cm in life). The wings are clear between dark brown veins, with a dark brown border, a white bar near the forewing tip and a hint of orange at the edge. The clear panels are a see-through colour (a fifth value, opacity 0.2), so what is behind shows through between the dark veins and border; older builds draw them a pale glassy blue-grey. It keeps to the shaded understorey and flits slowly low under the trees. Wings are one bone per side; the body and clubbed antennae stay still.",
   "voxel": 0.0028,
   "grid": [48, 32, 40],

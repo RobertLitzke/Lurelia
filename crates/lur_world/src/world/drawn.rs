@@ -169,6 +169,12 @@ pub struct ModelMeshes<'a> {
     pub coarse: &'a [[u32; 4]],
     pub near: &'a [[u32; 4]],
     pub far: &'a [[u32; 4]],
+    /// A faceted animal's part: `near` and `far` are drawn in either
+    /// creature mode.
+    pub faceted: bool,
+    /// Feather cards (models.rs `Lods::cards`): `near` drawn alpha-cut and
+    /// two-sided, up close, when `FrameParams::feathers` is on.
+    pub cards: bool,
 }
 
 /// The palette's first block, shared by every model whose `block` is 0:

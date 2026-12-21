@@ -159,6 +159,7 @@ impl Race {
                 fwd: c.forward(),
                 up: c.up(),
                 on: pl.laps.ghost <= 0.0 && pl.laps.finish.is_none(),
+                vel: c.b.vel,
             }));
         }
         for b in &self.bots {
@@ -167,6 +168,7 @@ impl Race {
                 fwd: b.car.forward(),
                 up: b.car.up(),
                 on: !b.ghost && !b.home() && b.laps.ghost <= 0.0,
+                vel: b.car.b.vel,
             });
         }
         self.arms.poses = p;
@@ -823,7 +825,9 @@ impl Race {
         }
         // Measured once a burst for the gun: not again while one is.
         let ix = super::tally::ix(item);
-        if !(item.held() && self.gains.iter().any(|g| g.k == k && g.item == ix)) {
+        let burst = !(item.held() && self.gains.iter().any(|g| g.k == k && g.item == ix));
+        self.tally[k].pressed(burst);
+        if burst {
             self.measure(k, ix);
         }
         match item {
@@ -884,6 +888,9 @@ impl Race {
             Item::Boost => {
                 if let Some(car) = kart(&mut self.bots, w, k) {
                     boost_kick(car, self.arms.rules.boost_s);
+                }
+                if let Some(p) = self.pilots.get_mut(k) {
+                    p.moments.push(Moment::Boost(crate::noises::Kick::Item));
                 }
             }
             Item::Shield => {
@@ -1130,7 +1137,9 @@ impl Race {
         let n = self.karts();
         let hits = std::mem::take(&mut self.arms.hits);
         for h in hits {
-            if h.who >= n {
+            // A kart out (ELIMINATION) does nothing more: what it had in
+            // the air when it went lands on nobody.
+            if h.who >= n || self.is_gone(h.by) {
                 continue;
             }
             let more = self.more(h.by, h.who);
@@ -1164,6 +1173,7 @@ impl Race {
                 if spun || slow > 0.0 || knock != Vec3::ZERO {
                     let by = &mut self.tally[h.by];
                     by.hits[i] += 1;
+                    by.struck(h.who, item.held());
                     by.dmg[i] += self.harm[h.who].damage - was;
                     by.slow[i] += slow;
                     self.tally[h.who].taken += 1;
@@ -1220,9 +1230,10 @@ impl Race {
                     }
                 }
             }
-            let thrown = thrown && !(self.harm[k].shield > 0.0 || self.harm[k].over > 0.0);
+            let thrown = thrown && !(self.harm[k].shield > 0.0 || self.harm[k].over > 0.0) && !self.is_gone(thrower);
             if thrown && thrower < n {
                 self.tally[thrower].hits[super::tally::ix(Item::Ripple)] += 1;
+                self.tally[thrower].struck(k, false);
                 self.tally[k].taken += 1;
             }
             if on_rail {
@@ -1280,9 +1291,10 @@ impl Race {
                 let steady = self.perk(k).knock;
                 let (keep, hop) = (1.0 - (1.0 - r.block_keep) * BLOCK_SHARE * steady, r.block_hop * steady);
                 self.harm[k].hurt(r, r.hull_block * BLOCK_SHARE * more);
-                if by < n && by != k {
+                if by < n && by != k && !self.is_gone(by) {
                     let i = super::tally::ix(Item::Block);
                     self.tally[by].hits[i] += 1;
+                    self.tally[by].struck(k, false);
                     self.tally[by].dmg[i] += self.harm[k].damage - was;
                     self.tally[k].taken += 1;
                 }

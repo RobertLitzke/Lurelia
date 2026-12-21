@@ -86,6 +86,12 @@ pub struct KitDef {
     /// Material for the last metre each side of the surface.
     #[serde(default)]
     pub shoulder: Option<String>,
+    /// How far the surface's edge wanders in and out, metres: 0 a ruled
+    /// edge; 0.5 to 1 a trodden path or an old bank whose verge the grass
+    /// has taken back in places. The surface narrows and widens along the
+    /// line by this much each side, the two sides independently.
+    #[serde(default)]
+    pub fray: f32,
     /// How far beside the surface a graded cut is feathered back, metres.
     #[serde(default = "crate::defaults::four")]
     pub margin: f32,
@@ -313,6 +319,8 @@ pub struct Kit {
     pub half: f32,
     pub mat: Mat,
     pub shoulder: Mat,
+    /// How far the surface's edge wanders, metres (`KitDef::fray`).
+    pub fray: f32,
     /// A bored passage's lining: one voxel of this round its walls and
     /// roof (the kit's `shoulder`, when it names one), so a gallery through
     /// glacier ice is ice inside whatever the column holds; 0 for none.
@@ -462,6 +470,7 @@ impl Kit {
             half,
             mat: surface,
             shoulder,
+            fray: def.fray.max(0.0),
             lining,
             margin: def.margin,
             steps: def.steps,

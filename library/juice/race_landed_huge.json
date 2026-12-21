@@ -1,0 +1,14 @@
+{
+  "name": "race_landed_huge",
+  "version": 1,
+  "introduced_by": "kart_landing",
+  "notes": "HUGE AIR: a clean landing after 2.6 s or more in the air. The biggest lettering the race has for a landing, a warm flash at the edges, a little confetti, the deepest clean dip.",
+  "color": [255, 170, 60],
+  "say": {"size": 3.2, "hold_s": 1.5, "priority": 4, "expire_s": 1.0, "style": "race_gold"},
+  "tint": {"alpha": 0.22, "secs": 0.6},
+  "view": {"dip": 0.13, "fov": 0.05, "shake": 0.06, "attack": 0.03, "secs": 0.6},
+  "rush": {"fringe": 0.35, "streaks": 0.3, "attack": 0.02, "secs": 0.45},
+  "confetti": {"count": 40, "secs": 1.6},
+  "sound": {"chime": "thud", "gain": 0.8},
+  "rumble": 0.55
+}

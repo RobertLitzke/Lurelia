@@ -1,6 +1,6 @@
 {
   "name": "levee",
-  "version": 1,
+  "version": 2,
   "introduced_by": "lowmouth",
   "notes": "The levee and the high ground along the Marrow: mown grass, a few great live oaks, cottonwoods and willows down the bank.",
   "habitat": "riparian",
@@ -14,7 +14,7 @@
     {"plant": "live_oak", "density": 0.0003, "placement": {"verb": "lone", "params": {"spacing": 60}}},
     {"plant": "cottonwood", "density": 0.004, "placement": {"verb": "riparian", "params": {"width": 18}}},
     {"plant": "willow", "density": 0.004, "placement": {"verb": "riparian", "params": {"width": 10}}},
-    {"plant": "spanish_moss", "density": 0.9, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "spanish_moss_heavy", "density": 0.9, "placement": {"verb": "scatter", "params": {}}},
     {"plant": "buttonbush", "density": 0.002, "placement": {"verb": "riparian", "params": {"width": 8}}},
     {
       "plant": "switchcane",
@@ -33,7 +33,7 @@
     {"creature": "raccoon", "count": 3.3},
     {"creature": "skunk", "count": 1.1},
     {"creature": "bat", "count": 4.4},
-    {"creature": "firefly", "count": 22},
+    {"creature": "firefly", "count": 44},
     {"creature": "capybara", "count": 1.1}
   ]
 }

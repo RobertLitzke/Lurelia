@@ -138,6 +138,12 @@ fn reach(rec: &LakeRec, p: Vec2) -> (f32, f32) {
 const BANK_CURVE: f32 = 0.012;
 const BANK_MORE: f32 = 40.0;
 
+/// Ground this far under a dug lake's bed is a drop beside it, not its
+/// shore, metres (`shape`). Hemlow's moss pools stand 5 m under where they
+/// were dug and keep their level; Jadewater's tower pool has an 11 m drop
+/// beside it.
+const CLIFF: f32 = 8.0;
+
 /// Height of the graded bank over the waterline, `out` metres past it.
 fn bank_rise(slope: Option<f32>, out: f32) -> f32 {
     match slope {
@@ -154,14 +160,28 @@ pub fn shape(f: &mut Fields, rec: &LakeRec, owner: &mut HashMap<u32, f32>, water
     let outer = rec.radius * rec.stretch * (1.0 + rec.ragged * 1.2) + 8.0;
     // The lowest ground just round the shore sets the water level (not a
     // river channel running in or out).
-    let mut rim = f32::MAX;
+    // Once the basin is dug, ground well under the lake's own bed is not
+    // its shore: the land falls away there (a pool at the edge of a tower's
+    // top, with a fall over the side), and the water stands in the lip
+    // `river::hold_water` raises, not down at the foot of the drop.
+    let floor = rec.level.map(|l| {
+        let (bed, _, _) = super::river::read(f, keep, f.idx(rec.centre.x, rec.centre.y));
+        bed.min(l - rec.depth) - CLIFF
+    });
+    let (mut rim, mut any) = (f32::MAX, f32::MAX);
     each_near(f, rec.centre, outer, |f: &mut Fields, i, _, p| {
         let (s, _) = reach(rec, p);
         let (h, occupied, w) = super::river::read(f, keep, i);
         if (1.15..1.45).contains(&s) && !occupied && w != Water::Open {
-            rim = rim.min(h);
+            any = any.min(h);
+            if floor.is_none_or(|fl| h >= fl) {
+                rim = rim.min(h);
+            }
         }
     });
+    if rim == f32::MAX {
+        rim = any;
+    }
     if rim == f32::MAX {
         rim = f.height(rec.centre.x, rec.centre.y);
     }

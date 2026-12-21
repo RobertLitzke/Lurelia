@@ -259,6 +259,8 @@ impl Ride {
                 boost: boosting,
                 pitch: input.ahead(),
                 roll: input.side(),
+                // The hop key, pressed again in the air (vehicle/trick.rs).
+                trick: input.jump,
             }
         };
         let h0 = car.heading();
@@ -277,7 +279,10 @@ impl Ride {
             self.swing.1 = p.yaw;
         }
         let ev = std::mem::take(&mut car.events);
-        if let Some(n) = &ev.note {
+        // In a race the landing is lettered by the juice (RaceMoment::Landed),
+        // so the plain air-time note would say it twice.
+        let race_letters = self.race_boost.is_some() && ev.landed.is_some();
+        if let Some(n) = ev.note.as_ref().filter(|_| !race_letters) {
             self.note = Some(n.clone());
         }
         if ev.clean_landing {

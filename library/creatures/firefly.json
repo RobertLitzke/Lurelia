@@ -23,5 +23,6 @@
     {"op": "ellipsoid", "centre": [17.4, 17.0, 15.4], "radius": [1.0, 0.4, 2.8], "mat": "wingcase"},
     {"op": "set", "at": [15, 16, 11], "mat": "mothbody"},
     {"op": "set", "at": [17, 16, 11], "mat": "mothbody"}
-  ]
+  ],
+  "rig": {"plan": "fish", "bones": [{"name": "body", "role": "root"}]}
 }

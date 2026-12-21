@@ -1,0 +1,9 @@
+{
+  "name": "forest_lab_jungle",
+  "version": 11,
+  "introduced_by": "forest_lab",
+  "notes": "Forest Lab: the lab strip's karst_jungle, with nothing of its own since the lab's settings were promoted into karst_jungle (2026-12-18). New experiments go here as add/drop again.",
+  "like": "karst_jungle",
+  "priority": 5,
+  "rules": {"region": "jadeside"}
+}

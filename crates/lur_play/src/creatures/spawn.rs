@@ -434,6 +434,9 @@ pub fn world_creatures(
     // buried arena, a cave -- and newcomers are looked for on its floor,
     // not on the land overhead (#377).
     let indoors = super::terrain::roof_over(store, player).map(|_| player);
+    // In a cave of a kind that lists its animals, those are what is wanted,
+    // whatever the biomes overhead keep (library/caves/).
+    let cave_list = indoors.and_then(|p| land.here(p.x, p.z).cave(p)).map(|c| c.creatures.as_slice()).filter(|l| !l.is_empty());
     // What the biomes around the player want.
     let mut want: HashMap<usize, f32> = HashMap::default();
     let mut in_cave: std::collections::HashSet<usize> = Default::default();
@@ -445,12 +448,12 @@ pub fn world_creatures(
             player + Vec3::new(a.cos(), 0.0, a.sin()) * 45.0
         };
         let b = land.here(p.x, p.z).biome(p.x, p.z);
-        for cu in cave_or_open(b, indoors.is_some()) {
+        for cu in cave_list.unwrap_or_else(|| cave_or_open(b, indoors.is_some())) {
             // Herds that are kept as records (roster.rs) are not made up here.
             if let Some(s) = species.iter().position(|x| x.name == cu.creature && !super::roster::recorded(x)) {
                 let e = want.entry(s).or_insert(0.0);
                 *e = e.max(cu.count);
-                if indoors.is_some() && !b.cave_creatures.is_empty() {
+                if indoors.is_some() && (cave_list.is_some() || !b.cave_creatures.is_empty()) {
                     in_cave.insert(s);
                 }
             }
@@ -587,7 +590,11 @@ pub fn world_creatures(
             };
             let r = lo + rng.unit() * (hi - lo);
             let (x, z) = (player.x + dir.x * r, player.z + dir.z * r);
-            if chance_at(land, x, z, sp, in_cave.contains(&s)).is_none_or(|c| luck >= c) {
+            let chance = match cave_list {
+                Some(list) if in_cave.contains(&s) => chance_in(list, &sp.name, sp.beh.spawn_chance),
+                _ => chance_at(land, x, z, sp, in_cave.contains(&s)),
+            };
+            if chance.is_none_or(|c| luck >= c) {
                 continue;
             }
             let group = sp.beh.group.clone().unwrap_or_default();
@@ -973,7 +980,7 @@ pub(super) fn put_flock(p: &mut Place) -> bool {
 }
 
 pub(super) fn put_swim(p: &mut Place) -> bool {
-    let (x, z, sea, f, sp) = (p.x, p.z, p.terrain.sea, p.here, p.sp);
+    let (x, z, f, sp) = (p.x, p.z, p.here, p.sp);
     let whale = p.mover == Mover::Breach;
     let seed = p.seed(0xf15);
     if p.room.is_some() {
@@ -1048,14 +1055,25 @@ pub(super) fn put_circle(p: &mut Place) -> bool {
     let (sp, s) = (p.sp, p.s);
     let rng = &mut *p.rng;
     let _yaw = rng.unit();
+    // In a cave, a circle that fits the hollow: under the roof, clear of the
+    // walls all the way round, or none.
+    let fit = match p.room {
+        Some(near) => match cave_circle(&p.terrain, p.x, p.z, near, sp.beh.fly_height, radius.0 + rng.unit() * radius.1) {
+            Some(f) => Some(f),
+            None => return false,
+        },
+        None => None,
+    };
     let gy = p.here.height(p.x, p.z).max(p.terrain.sea);
-    let centre = Vec3::new(p.x, gy + sp.beh.fly_height.max(1.0) + rng.unit() * 3.0, p.z);
-    let mut radius = radius.0 + rng.unit() * radius.1;
+    let centre = fit.map_or_else(|| Vec3::new(p.x, gy + sp.beh.fly_height.max(1.0) + rng.unit() * 3.0, p.z), |f| f.0);
+    let mut radius = fit.map_or(radius.0 + rng.unit() * radius.1, |f| f.1);
     let mut speed = speed.0 + rng.unit() * speed.1;
     if let Some(v) = sp.beh.fly_speed.filter(|v| *v > 0.0) {
         // A faster flyer goes round a wider circle, so it doesn't wheel
-        // tighter than the gulls do.
-        radius *= (v / speed).max(1.0);
+        // tighter than the gulls do; in a cave the walls set the circle.
+        if fit.is_none() {
+            radius *= (v / speed).max(1.0);
+        }
         speed = v * (0.9 + 0.2 * rng.unit());
     }
     let speed = speed * if rng.unit() < 0.5 { 1.0 } else { -1.0 };
@@ -1075,9 +1093,52 @@ pub(super) fn put_circle(p: &mut Place) -> bool {
         if let Some(st) = &sp.beh.settle {
             g.first_settle(st);
         }
+        if fit.is_some() {
+            g.radius = g.radius.min(radius);
+            g.roofed = true;
+        }
         p.world.spawn((g, Creature::of(s), Look::new(sp.model, Vec3::ZERO, 0.0)));
     }
     true
+}
+
+/// A circle for a flyer in the cave `near` stands in, near (x, z): its
+/// centre and radius. The centre is `fly_height` over the floor, held down
+/// to a little over half the room's height, and the radius `want`, halved
+/// until every point round it (and a metre and a half up and down, where
+/// the circle bobs, circle.rs) is clear of rock. None where the room is too
+/// low or too tight for any circle.
+fn cave_circle(t: &super::terrain::Terrain, x: f32, z: f32, near: Vec3, fly_height: f32, want: f32) -> Option<(Vec3, f32)> {
+    /// Clear room kept over and under the bob of the circle, metres.
+    const CLEAR: f32 = 0.4;
+    const BOB: f32 = 1.5;
+    let (gy, m) = super::terrain::ground_near(t.store, x, z, near)?;
+    if water_voxel(m) {
+        return None;
+    }
+    let roof = super::terrain::roof_over(t.store, Vec3::new(x, gy, z))?;
+    let lo = gy + CLEAR + BOB;
+    let hi = roof - CLEAR - BOB;
+    if hi < lo {
+        return None;
+    }
+    let y = (gy + fly_height.max(1.0)).clamp(lo, lo.max(gy + (roof - gy) * 0.55).min(hi));
+    let centre = Vec3::new(x, y, z);
+    let clear = |r: f32| {
+        (0..16).all(|k| {
+            let a = k as f32 * std::f32::consts::TAU / 16.0;
+            let p = centre + Vec3::new(a.cos() * r, 0.0, a.sin() * r);
+            [-BOB, 0.0, BOB].iter().all(|dy| !t.in_rock(p + Vec3::Y * *dy))
+        })
+    };
+    let mut r = want.clamp(1.0, 8.0);
+    while r >= 1.0 {
+        if clear(r) {
+            return Some((centre, r));
+        }
+        r *= 0.6;
+    }
+    None
 }
 
 pub(super) fn put_walk(p: &mut Place) -> bool {
@@ -1153,9 +1214,11 @@ fn inland_pool(f: &super::lands::Here, x: f32, z: f32, r: f32) -> Option<(Vec3, 
         for j in -steps..=steps {
             let (px, pz) = (x + i as f32 * 2.0, z + j as f32 * 2.0);
             let Some(w) = f.wet(px, pz) else { continue };
-            let d = w.level - f.height(px, pz);
+            // Only where the renderer draws the water, at its drawn surface.
+            let Some(top) = f.river_top(px, pz) else { continue };
+            let d = top - f.height(px, pz);
             if w.level > f.sea() && d >= 1.2 && best.is_none_or(|b| d > b.1) {
-                best = Some((Vec3::new(px, w.level, pz), d));
+                best = Some((Vec3::new(px, top, pz), d));
             }
         }
     }

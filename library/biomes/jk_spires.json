@@ -38,7 +38,8 @@
     {"creature": "alpine_chough", "count": 8},
     {"creature": "wallcreeper", "count": 2},
     {"creature": "bearded_vulture", "count": 1},
-    {"creature": "marmot", "count": 2}
+    {"creature": "marmot", "count": 2},
+    {"creature": "column_bear", "count": 0.6}
   ],
   "sound": {"wind": 1.3}
 }

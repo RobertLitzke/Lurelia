@@ -1,0 +1,21 @@
+{
+  "name": "xt_butterfly_wood",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "The butterfly wood: the forest island west of Los Almendros and the forest round Pepen Witz, where the butterflies are bigger than they have any right to be: morphos as wide as an eagle down the river, and every other kind thicker than anywhere else.",
+  "like": "xt_rainforest",
+  "priority": 11,
+  "rules": {"region": "butterfly_wood"},
+  "subsurface": "dirt",
+  "map_color": [52, 96, 92],
+  "add": {
+    "creatures": [
+      {"creature": "giant_morpho", "count": 42},
+      {"creature": "morpho", "count": 120},
+      {"creature": "glasswing", "count": 120},
+      {"creature": "owl_butterfly", "count": 48},
+      {"creature": "white_witch_moth", "count": 24},
+      {"creature": "postman_butterfly", "count": 90}
+    ]
+  }
+}

@@ -38,6 +38,7 @@
     {"creature": "skylark", "count": 6},
     {"creature": "rabbit", "count": 6},
     {"creature": "fox", "count": 1},
+    {"creature": "stoat_summer", "count": 1.1},
     {"creature": "peregrine", "count": 1},
     {"creature": "nightjar", "count": 3.3}
   ],

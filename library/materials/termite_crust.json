@@ -1,0 +1,16 @@
+{
+  "name": "termite_crust",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "The weathered skin low on an old termite mound: grey-tan, rain-pitted, flecked with lichen.",
+  "smooth": true,
+  "scatter": [{"sprite": "lichen", "share": 0.06}],
+  "texture": {
+    "pattern": "speckle",
+    "base": [146, 132, 112],
+    "alt": [178, 170, 112],
+    "scale": 4,
+    "contrast": 0.9,
+    "calm": {"base": [156, 142, 122], "alt": [182, 174, 122]}
+  }
+}

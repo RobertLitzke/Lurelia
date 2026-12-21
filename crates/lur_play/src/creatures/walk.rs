@@ -10,7 +10,7 @@ use super::{Creature, Look, Pathing, Species};
 use crate::anim::life::Act;
 use crate::anim::Role;
 use crate::models::Model;
-use crate::physics::{drawn_ground_lift, move_body, Body};
+use crate::physics::{drawn_ground_lift, Body};
 use crate::world::live::{Live, LiveChan};
 use crate::world::noise::Rng;
 use glam::Vec3;
@@ -44,6 +44,10 @@ const BEDS_DOWN: f32 = 0.85;
 /// the odd stretch, against a lone animal's short naps.
 const BEDDED_LIES: f32 = 0.9;
 const BEDDED_S: [f32; 2] = [240.0, 720.0];
+/// By daylight (between first and last light) every chance of lying down
+/// above is scaled by this, so animals sleep a fifth less in the day than
+/// their hours alone would have them. Night sleep is untouched.
+const DAY_SLEEP: f32 = 0.8;
 /// How much a fully wary herd's flee distance grows (roam.rs): 1.8 times at
 /// wariness 1, 0.76 times at its least, -0.3.
 const WARY_REACH: f32 = 0.8;
@@ -105,8 +109,6 @@ pub struct Critter {
     /// Which way it last stepped round an obstacle (+1 left, -1 right), so it
     /// keeps following a wall instead of dithering at it.
     pub side: f32,
-    /// Seconds spent pushing without getting anywhere.
-    pub stuck: f32,
     /// Running because the herd ran (herd.rs), not from anything it sensed
     /// itself. Such a flee does not set the rest of the herd off again, or
     /// a herd's overlapping 1.4 s flees keep it running with nothing after it.
@@ -126,7 +128,48 @@ pub struct Critter {
     /// Whether it stood on the generator's ground, past full detail, when
     /// it was last stepped (terrain.rs `far_ground`).
     pub far: bool,
+    /// A way round something that it holds to: the heading, and seconds
+    /// left before it looks again at the way it wants to go (`steer_round`).
+    pub detour: Option<(f32, f32)>,
+    /// Over about the last second: metres it meant to go and metres it
+    /// went, each decaying, so `went / meant` is its progress (`unstick`).
+    pub meant: f32,
+    pub went: f32,
+    /// Times it has been stuck since it last made progress. The second
+    /// time it gives up what it was doing.
+    pub trips: u8,
+    /// How fast it is turning, radians a second, eased so a turn starts
+    /// and ends gently rather than snapping (`face`).
+    pub turn_v: f32,
+    /// For the spin count (`Pathing::spins`).
+    pub spin: Spin,
+    /// How much of its body is in brush (`physics::brush`), last step.
+    pub brush: f32,
+    /// Seconds left in which it may scramble up a ledge as tall as
+    /// `SCRAMBLE_M`: out of a hole it is stuck in (`unstick`).
+    pub scramble: f32,
+    /// Added to the drawn height while the body eases through a step up
+    /// or down, metres, decaying to nothing (`STEP_EASE_S`).
+    pub step_off: f32,
+    /// The drawn ground's slope under it (physics::drawn_ground_lift), eased.
+    pub ground_lift: f32,
 }
+
+/// Turning and ground covered since `from` was taken, for the spin count.
+#[derive(Clone, Copy, Default)]
+pub struct Spin {
+    pub turned: f32,
+    pub from: Vec3,
+    pub t: f32,
+}
+
+/// A facing that swings faster than this, radians a second, is a snap.
+pub const SNAP_RAD_S: f32 = 12.0;
+/// A spin: this much turning inside `SPIN_S` seconds...
+const SPIN_RAD: f32 = 1.5 * std::f32::consts::PI;
+const SPIN_S: f32 = 2.0;
+/// ...while getting less than this far, or its own length if longer.
+const SPIN_M: f32 = 1.0;
 
 /// A short flight from one spot to another: up, across, down.
 #[derive(Clone, Copy, Debug)]
@@ -146,7 +189,6 @@ impl Critter {
             timer,
             rng: Rng::walker(rng),
             side,
-            stuck: 0.0,
             herded: false,
             sleep: Sleep::Free,
             wary: 0.0,
@@ -154,6 +196,16 @@ impl Critter {
             walked: 0.0,
             left: false,
             far: false,
+            detour: None,
+            meant: 0.0,
+            went: 0.0,
+            trips: 0,
+            turn_v: 0.0,
+            spin: Spin::default(),
+            brush: 0.0,
+            scramble: 0.0,
+            step_off: 0.0,
+            ground_lift: 0.0,
         }
     }
 }
@@ -283,6 +335,18 @@ const TURN_FROM_M: f32 = 1.5;
 /// The slowest a big walker goes while turning hard: it creeps forward
 /// round the arc instead of standing to spin.
 const TURN_CRAWL: f32 = 0.2;
+/// The same for a small walker, which pivots on a sharp turn.
+const SMALL_CRAWL: f32 = 0.25;
+/// How fast a small walker turns at a walk, radians a second; bolting or
+/// chasing it turns at `FREE_TURN`.
+const SMALL_TURN: f32 = 6.0;
+/// How much brush slows a walker that is all in it (`physics::brush`).
+const BRUSH_SLOW: f32 = 0.45;
+/// The deepest hole a stuck walker scrambles out of, metres (`unstick`).
+const SCRAMBLE_M: f32 = 1.05;
+/// How quickly the drawn body catches up with a step up or down, seconds
+/// (`Critter::step_off`).
+const STEP_EASE_S: f32 = 0.07;
 
 /// How fast a walker `height` metres tall can turn, radians a second, or
 /// `FREE_TURN` for one that turns at once. Falls off a little faster than
@@ -311,39 +375,89 @@ fn hunt_sight(height: f32) -> f32 {
     (height * 8.0).max(14.0)
 }
 
+/// What a probe found along a way a walker might take (`way`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Way {
+    /// Something it cannot pass: a trunk, a wall, a ledge taller than its
+    /// step, a drop, deep water.
+    Blocked,
+    /// Brush in the way, which gives way to it (`physics::hits_firm`) but
+    /// slows it: it goes round if there is a way round close by.
+    Brush,
+    Clear,
+}
+
+/// How much worse a way through brush scores than a clear one (`steer_round`).
+const BRUSH_COST: f32 = 0.35;
+/// How much worse a gap only its body's width fits through scores.
+const SQUEEZE_COST: f32 = 0.25;
+
+/// The tallest ledge a walker `height` metres tall steps up without a
+/// thought, metres: half a metre for a deer or smaller, up to 0.9 for an
+/// elephant. Anything taller is a wall to its steering.
+pub fn step_of(height: f32) -> f32 {
+    (height * 0.25).clamp(0.5, 0.9)
+}
+
 /// Can a body this size walk `dist` metres along `dir` from feet at `pos`:
-/// nothing taller than a step in the way (trunks, walls, cliffs, low
-/// branches at head height), no shrub crown to climb onto, no drop deeper
-/// than 1.6 m, no river deeper than `max_depth`?
+/// nothing taller than `step` in the way (trunks, walls, cliffs, low
+/// branches at head height), no drop deeper than 1.6 m, no river deeper
+/// than `max_depth`? Brush counts against it but does not stop it, and the
+/// ground under a bush is the ground, not the top of the bush.
 ///
 /// A climber (`climbs` above 0, library `climbs`) takes rock as steep as
 /// that up or down: see `climbable`.
 #[allow(clippy::too_many_arguments)]
-fn walkable(terrain: &Terrain, pos: Vec3, dir: Vec3, dist: f32, half_w: f32, height: f32, sea: f32, max_depth: f32, climbs: f32) -> bool {
+fn way(terrain: &Terrain, pos: Vec3, dir: Vec3, dist: f32, half_w: f32, height: f32, step: f32, sea: f32, max_depth: f32, climbs: f32) -> Way {
     if climbs > 0.0 {
-        return climbable(terrain, pos, dir, dist, half_w, height, sea, max_depth, climbs);
+        return if climbable(terrain, pos, dir, dist, half_w, height, sea, max_depth, climbs) { Way::Clear } else { Way::Blocked };
     }
     let store = terrain.store;
     let mut y = pos.y;
+    let mut brush = false;
     let n = (dist / 0.4).ceil().max(1.0) as i32;
     for k in 1..=n {
         let p = pos + dir * (dist * k as f32 / n as f32);
-        if crate::physics::hits(store, Vec3::new(p.x, y + 0.5, p.z), half_w, height) {
-            return false;
+        let at = Vec3::new(p.x, y + step, p.z);
+        if crate::physics::hits_firm(store, at, half_w, height) {
+            return Way::Blocked;
         }
-        let Some((gy, m)) = voxel_ground(store, p.x, p.z, y + 0.5) else {
-            return false;
+        brush = brush || crate::physics::hits(store, at, half_w, height);
+        let Some((gy, m)) = firm_ground(store, p.x, p.z, y + step) else {
+            return Way::Blocked;
         };
-        // Walk round shrub and tree crowns, not over them.
-        if gy < sea + 0.2 || gy < y - 1.6 || crate::mesh::sprites::leafy(m) || water_voxel(m) {
-            return false;
+        if gy < sea + 0.2 || gy < y - 1.6 || water_voxel(m) {
+            return Way::Blocked;
         }
         if terrain.inland_water(p.x, p.z).is_some_and(|w| w.1 > max_depth) {
-            return false;
+            return Way::Blocked;
         }
         y = gy;
     }
-    true
+    if brush {
+        Way::Brush
+    } else {
+        Way::Clear
+    }
+}
+
+/// The ground under (x, z) below `from_y`, through any leaves or brush on
+/// it: what a walker's feet come down on (`physics::hits_firm`).
+pub fn firm_ground(store: &crate::world::store::Store, x: f32, z: f32, from_y: f32) -> Option<(f32, crate::world::material::Mat)> {
+    let mut from = from_y;
+    for _ in 0..24 {
+        let (gy, m) = voxel_ground(store, x, z, from)?;
+        if !soft(m) {
+            return Some((gy, m));
+        }
+        from = gy - 0.3;
+    }
+    None
+}
+
+/// Brush and leaves, which a walker's body passes through.
+fn soft(m: crate::world::material::Mat) -> bool {
+    crate::world::matlib::has(m, crate::world::matlib::flag::FOLIAGE) || crate::mesh::sprites::leafy(m)
 }
 
 /// The rise or drop a climber takes in one horizontal `run` of ground,
@@ -584,6 +698,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
         hour,
         sky,
         thirst: thirst(hour),
+        day: daytime(hour),
         dt,
         slopes,
     };
@@ -699,6 +814,8 @@ struct Step<'a> {
     sky: &'a crate::world::weather::Sky,
     /// How thirsty animals are at this hour (`thirst`).
     thirst: f32,
+    /// The sun is up: between first and last light (`daytime`).
+    day: bool,
     dt: f32,
     slopes: bool,
 }
@@ -782,6 +899,8 @@ pub struct Percept<'a> {
     pub drowsy: f32,
     /// How thirsty animals are at this hour (`thirst`).
     pub thirst: f32,
+    /// The sun is up (`daytime`): it lies down less (`DAY_SLEEP`).
+    pub day: bool,
     /// How far out it minds the player, metres: its nerve's distance,
     /// shorter asleep and longer in a herd that has been hunted.
     pub wary: f32,
@@ -1137,6 +1256,7 @@ fn sense<'a>(
         slow,
         drowsy,
         thirst: w.thirst,
+        day: w.day,
         wary,
         hop,
         still,
@@ -1325,6 +1445,7 @@ fn decide(
             Sleep::Going => (0.0, [0.0, 0.0]),
             Sleep::Bedded => (BEDDED_LIES, BEDDED_S),
         };
+        let chance = if p.day { chance * DAY_SLEEP } else { chance };
         if chance > 0.0 && crit.alarm < 0.2 && matches!(crit.mood, Mood::Idle | Mood::Walk) && crit.rng.unit() < chance {
             l.act = Act::Lie;
             crit.mood = Mood::Idle;
@@ -1581,33 +1702,52 @@ fn locomote(
         && body.on_ground
         && crush_ahead(crit, body, look, morph, models, terrain, plants, speed, crush);
     if speed > 0.0 {
-        steer_round(crit, body, look, insp.as_deref_mut(), terrain, plants, speed, long.then_some(&ends as &dyn Fn(Vec3, f32) -> bool), far, crushing, p.wades, p.swims, climbs, stats);
+        steer_round(crit, body, look, insp.as_deref_mut(), terrain, plants, speed, long.then_some(&ends as &dyn Fn(Vec3, f32) -> bool), far, crushing, p.wades, p.swims, climbs, dt, stats);
+    } else {
+        crit.detour = None;
     }
     let speed = match crit.mood {
         Mood::Idle => 0.0,
         _ if afloat => speed.min(slow.max(0.8) * 1.2),
         _ => speed,
     };
+    // Brush gives way but holds it back; a big animal trampling it hardly
+    // notices.
+    let speed = speed * (1.0 - crit.brush * if crushing { 0.1 } else { BRUSH_SLOW });
     let dir = Vec3::new(crit.heading.sin(), 0.0, crit.heading.cos());
     // Turning has inertia, the more so the bigger the body: a deer
     // swings round in a stride, a triceratops leans into a wide arc. A
     // big walker turns toward its heading at its own rate and goes the
     // way it faces, slowing into a sharp turn rather than pivoting on
-    // the spot or sliding sideways while its body catches up.
+    // the spot or sliding sideways while its body catches up. A small
+    // one turns quickly but not at once, and slows while it turns, so it
+    // pivots on a sharp turn rather than running a loop round it.
     let rate = turn_rate(body.height, crit.mood);
     let heavy = rate < FREE_TURN && !afloat && !own.flying() && !backing;
+    let mut turned = false;
     let (dir, speed) = if heavy && speed > 0.0 {
-        let want = crit.heading + std::f32::consts::PI;
-        let off = crate::util::wrap_angle(want - look.yaw);
-        look.yaw += off.clamp(-rate * dt, rate * dt);
+        face(crit, &mut look.yaw, crit.heading + std::f32::consts::PI, rate, dt);
+        turned = true;
         let facing = Vec3::new(-look.yaw.sin(), 0.0, -look.yaw.cos());
         let lined_up = (facing.dot(dir) + 1.0) * 0.5;
         (facing, speed * (lined_up * lined_up).max(TURN_CRAWL))
+    } else if speed > 0.0 && !afloat && !own.flying() && !backing {
+        let off = crate::util::wrap_angle(crit.heading + std::f32::consts::PI - look.yaw);
+        (dir, speed * ((off.cos() + 1.0) * 0.5).max(SMALL_CRAWL))
     } else {
         (dir, speed)
     };
     let target = dir * speed;
-    let k = (dt * if body.on_ground { 10.0 } else { 2.0 }).min(1.0);
+    // Speeding up and slowing down take a moment: a step or two to get
+    // going, a little longer for a walk than a bolt.
+    let k = if !body.on_ground {
+        2.0
+    } else if target.length_squared() > body.vel.x * body.vel.x + body.vel.z * body.vel.z {
+        if matches!(crit.mood, Mood::Flee | Mood::Chase) { 7.0 } else { 4.0 }
+    } else {
+        6.0
+    };
+    let k = (dt * k).min(1.0);
     body.vel.x += (target.x - body.vel.x) * k;
     body.vel.z += (target.z - body.vel.z) * k;
     body.vel.y = (body.vel.y - 24.0 * dt).max(-40.0);
@@ -1636,27 +1776,36 @@ fn locomote(
                 }
             }
         }
-        if climbs > 0.0 {
-            // On a narrow box, up steps as tall as its slope allows, and
-            // down the face foot by foot rather than falling off each
-            // ledge and landing on the next.
-            let (hw, grounded) = (body.half_w, body.on_ground);
+        // Up ledges as tall as its step (a climber's slope allows more),
+        // and down them foot by foot rather than falling off each one and
+        // landing: the body is drawn easing through both (`step_off`).
+        // Brush gives way (`physics::hits_firm`). Stuck in a hole, it
+        // scrambles out of one up to a metre deep (`unstick`).
+        let (hw, grounded) = (body.half_w, body.on_ground);
+        let (up, down) = if climbs > 0.0 {
             body.half_w = climb_half_w(hw);
-            let r = move_body(store, &mut look.pos, body, body.vel * dt, climb_rise(climbs, 0.25));
-            if grounded && !body.on_ground && body.vel.y <= 0.0 {
-                if let Some((gy, m)) = voxel_ground(store, look.pos.x, look.pos.z, look.pos.y + 0.1) {
-                    if gy < look.pos.y && look.pos.y - gy < climb_rise(climbs, 0.3) && !water_voxel(m) && !crate::mesh::sprites::leafy(m) {
-                        look.pos.y = gy;
-                        body.vel.y = 0.0;
-                        body.on_ground = true;
-                    }
+            (climb_rise(climbs, 0.25), climb_rise(climbs, 0.3))
+        } else {
+            let s = step_of(body.height);
+            (if crit.scramble > 0.0 { SCRAMBLE_M.max(s) } else { s }, s)
+        };
+        let r = crate::physics::move_body_with(store, &mut look.pos, body, body.vel * dt, up, crate::physics::hits_firm);
+        if grounded && !body.on_ground && body.vel.y <= 0.0 && !afloat {
+            if let Some((gy, m)) = firm_ground(store, look.pos.x, look.pos.z, look.pos.y + 0.1) {
+                if gy < look.pos.y && look.pos.y - gy < down && !water_voxel(m) {
+                    crit.step_off += look.pos.y - gy;
+                    look.pos.y = gy;
+                    body.vel.y = 0.0;
+                    body.on_ground = true;
                 }
             }
-            body.half_w = hw;
-            r
-        } else {
-            move_body(store, &mut look.pos, body, body.vel * dt, 0.5)
         }
+        body.half_w = hw;
+        if r.stepped > 0.0 {
+            crit.step_off -= r.stepped;
+            stats.jumps += (r.stepped > step_of(body.height) + 0.01) as u32;
+        }
+        r
     };
     // Afloat: held at the surface and carried by the current.
     if p.swims {
@@ -1692,57 +1841,44 @@ fn locomote(
         stats.moving += 1;
         stats.blocked += res.blocked as u32;
     }
-    if res.blocked && body.on_ground && speed > 0.0 && !crushing {
-        // Jump only onto a low ledge with room above it, never up a
-        // trunk or a wall.
-        let up = look.pos + Vec3::Y * 1.0;
-        if !crate::physics::hits(store, up, body.half_w, body.height) && !crate::physics::hits(store, up + dir * 0.3, body.half_w, body.height) {
-            body.vel.y = 5.5;
-            stats.jumps += 1;
-        }
-    }
-    // Pushing without getting anywhere: turn well away.
     let moved = Vec3::new(look.pos.x - before.x, 0.0, look.pos.z - before.z).length();
-    if speed > 0.3 && moved < speed * dt * 0.25 {
-        crit.stuck += dt;
-    } else {
-        crit.stuck = (crit.stuck - dt).max(0.0);
+    crit.scramble = (crit.scramble - dt).max(0.0);
+    if let Some((_, m)) = voxel_ground(store, look.pos.x, look.pos.z, look.pos.y - 0.05).filter(|_| body.on_ground) {
+        stats.on_foliage += soft(m) as u32;
     }
-    if crit.stuck > 0.6 {
-        crit.stuck = 0.0;
-        crit.heading += std::f32::consts::PI * (0.5 + crit.rng.unit());
-        stats.stuck += 1;
-    }
-    if let Some((_, m)) = voxel_ground(store, look.pos.x, look.pos.z, look.pos.y + 0.1) {
-        stats.on_foliage += crate::mesh::sprites::leafy(m) as u32;
-    }
+    crit.brush = if far { 0.0 } else { crate::physics::brush(store, look.pos, body.half_w, body.height) };
+    stats.in_brush += (crit.brush > 0.05) as u32;
     if speed > 0.1 && !heavy && !backing {
         let want = dir.x.atan2(dir.z) + std::f32::consts::PI;
-        look.yaw = crate::util::turn_toward(look.yaw, want, (dt * FREE_TURN).min(1.0));
+        let r = if matches!(crit.mood, Mood::Flee | Mood::Chase) { FREE_TURN } else { SMALL_TURN };
+        face(crit, &mut look.yaw, want, r, dt);
+        turned = true;
     }
     // Standing in a display, turned the way it is told: a big body at
-    // its own rate, a small one at once.
+    // its own rate, a small one quickly.
     if let Some(super::display::Drive::Stay { face: Some(want) }) = shown.map(|o| o.drive) {
         if speed <= 0.1 {
-            let off = crate::util::wrap_angle(want - look.yaw);
             let r = if heavy || rate < FREE_TURN { rate } else { FREE_TURN * 0.5 };
-            look.yaw += off.clamp(-r * dt, r * dt);
+            face(crit, &mut look.yaw, want, r, dt);
+            turned = true;
         }
     }
     // Eating, turned to face what it is eating.
     if crit.mood == Mood::Eat && speed <= 0.1 {
-        let off = crate::util::wrap_angle(crit.heading + std::f32::consts::PI - look.yaw);
-        let r = rate.min(FREE_TURN * 0.5);
-        look.yaw += off.clamp(-r * dt, r * dt);
+        face(crit, &mut look.yaw, crit.heading + std::f32::consts::PI, rate.min(FREE_TURN * 0.5), dt);
+        turned = true;
     }
     // A zoo animal held at home turns to face the way its pen faces.
     if let Some(k) = kept {
         let pacing = matches!(k.lock, super::zoo::Lock::Free | super::zoo::Lock::Run | super::zoo::Lock::Act(Act::Walk));
         if !pacing && shown.is_none() && speed <= 0.1 {
-            let off = crate::util::wrap_angle(k.yaw - look.yaw);
             let r = if heavy || rate < FREE_TURN { rate } else { FREE_TURN * 0.5 };
-            look.yaw += off.clamp(-r * dt, r * dt);
+            face(crit, &mut look.yaw, k.yaw, r, dt);
+            turned = true;
         }
+    }
+    if !turned {
+        crit.turn_v = 0.0;
     }
     // The same for the turns above: facing the way it walks, a display,
     // its food or its pen never swings the neck or tail into a trunk.
@@ -1750,12 +1886,18 @@ fn locomote(
         look.yaw = yaw_moved;
         stats.ends_held += 1;
     }
+    let spun = count_turning(crit, look.yaw - yaw0, look.pos, (reach_of[1] - reach_of[0]) * scale, dt, stats);
+    if !afloat && !own.flying() {
+        unstick(crit, speed, moved, spun, dt, insp.as_deref_mut(), stats);
+    }
     if !w.slopes || afloat || far {
-        look.lift = 0.0;
+        crit.ground_lift = 0.0;
     } else if body.on_ground {
         let target = drawn_ground_lift(store, look.pos);
-        look.lift += (target - look.lift) * (dt * 20.0).min(1.0);
+        crit.ground_lift += (target - crit.ground_lift) * (dt * 20.0).min(1.0);
     }
+    crit.step_off *= (-dt / STEP_EASE_S).exp();
+    look.lift = crit.ground_lift + crit.step_off;
     let moving = Vec3::new(body.vel.x, 0.0, body.vel.z).length();
     look.bob = if !p.hop && body.on_ground { (moving * 0.02) * (look.pos.x + look.pos.z).sin().abs() } else { 0.0 };
     if let (Some(a), Some(rig)) = (anim, models[look.model].rig.as_ref()) {
@@ -1763,6 +1905,13 @@ fn locomote(
         // A climber's forefeet can be well above its middle on a face.
         let from_y = look.pos.y + 1.5 + climbs * 0.5;
         let ground = |x: f32, z: f32| voxel_ground(store, x, z, from_y).map(|g| g.0).or_else(|| super::terrain::far_ground(store, x, z));
+        // Where a planted foot comes down: the ground under any brush, as
+        // it is drawn.
+        let feet = |x: f32, z: f32| match firm_ground(store, x, z, from_y) {
+            Some((gy, _)) if w.slopes => Some(gy + drawn_ground_lift(store, Vec3::new(x, gy, z))),
+            Some((gy, _)) => Some(gy),
+            None => super::terrain::far_ground(store, x, z),
+        };
         a.step(
             rig,
             models[look.model].voxel,
@@ -1781,6 +1930,8 @@ fn locomote(
                 hide: p.hiding,
                 pivot: models[look.model].pivot,
                 scale: morph.map_or(1.0, |m| m.scale),
+                lift: look.lift,
+                feet: Some(&feet),
             },
         );
         if let Some(out) = shown {
@@ -1797,6 +1948,100 @@ fn locomote(
             super::swim::back_pose(rig, &mut a.pose, f.back, look.pos.x * 3.0 + look.pos.z * 2.0);
         }
     }
+}
+
+/// Count snaps and spins (`Pathing::snaps`, `spins`) from how far a walker
+/// turned this step, `turn` radians, and where it now stands.
+fn count_turning(crit: &mut Critter, turn: f32, pos: Vec3, length: f32, dt: f32, stats: &mut Pathing) -> bool {
+    let turn = crate::util::wrap_angle(turn).abs();
+    if dt > 0.0 && turn / dt > SNAP_RAD_S {
+        stats.snaps += 1;
+    }
+    let s = &mut crit.spin;
+    if s.t == 0.0 {
+        s.from = pos;
+    }
+    s.turned += turn;
+    s.t += dt;
+    let mut spun = false;
+    if s.t >= SPIN_S {
+        let got = Vec3::new(pos.x - s.from.x, 0.0, pos.z - s.from.z).length();
+        if s.turned > SPIN_RAD && got < SPIN_M.max(length) {
+            stats.spins += 1;
+            spun = true;
+        }
+        *s = Spin::default();
+    }
+    spun
+}
+
+/// Seconds over which a walker's progress is judged (`unstick`).
+const PROGRESS_S: f32 = 1.0;
+
+/// Judge a walker's progress over about the last second, and do something
+/// about it when it has been pushing without getting anywhere or has spun
+/// round on the spot. The first time it takes a way well off to one side
+/// and holds it, scrambling out if it is in a hole; the second time it
+/// gives up what it was doing: a walk ends and it stands, and a flight, a
+/// chase or a kill carried off takes another way.
+fn unstick(crit: &mut Critter, speed: f32, moved: f32, spun: bool, dt: f32, insp: Option<&mut super::inspect::Inspect>, stats: &mut Pathing) {
+    use std::f32::consts::{FRAC_PI_2, PI};
+    let fade = (-dt / PROGRESS_S).exp();
+    crit.meant = crit.meant * fade + speed * dt;
+    crit.went = crit.went * fade + moved;
+    let stuck = (crit.meant > 0.35 && crit.went < 0.2 * crit.meant) || spun;
+    if !stuck {
+        if crit.meant > 0.35 && crit.went > 0.6 * crit.meant {
+            crit.trips = 0;
+        }
+        return;
+    }
+    stats.stuck += 1;
+    crit.meant = 0.0;
+    crit.went = 0.0;
+    crit.trips += 1;
+    let why = if crit.trips == 1 {
+        let a = crit.heading + crit.side * FRAC_PI_2 * (1.0 + 0.5 * crit.rng.unit());
+        crit.heading = a;
+        crit.detour = Some((a, 1.5));
+        crit.scramble = 3.0;
+        "stuck: takes another way"
+    } else {
+        crit.trips = 0;
+        crit.side = -crit.side;
+        stats.gave_up += 1;
+        if crit.mood == Mood::Walk {
+            crit.detour = None;
+            crit.mood = Mood::Idle;
+            crit.timer = 1.5 + crit.rng.unit() * 2.0;
+            "stuck twice: gives up and stands"
+        } else {
+            let a = crit.heading + crit.side * PI * (0.6 + 0.4 * crit.rng.unit());
+            crit.heading = a;
+            crit.detour = Some((a, 2.0));
+            "stuck twice: another way entirely"
+        }
+    };
+    if let Some(i) = insp {
+        i.why(why.into());
+    }
+}
+
+/// How hard a walker turns toward the way it wants to face: radians a
+/// second for each radian it is off, up to its rate.
+const TURN_GAIN: f32 = 7.0;
+/// How quickly its turning speed follows that, per second: a turn starts
+/// and ends over about a tenth of a second.
+const TURN_EASE: f32 = 12.0;
+
+/// Turn `yaw` toward `want` at up to `rate` radians a second, the turning
+/// speed eased (`Critter::turn_v`) so it never snaps round.
+fn face(crit: &mut Critter, yaw: &mut f32, want: f32, rate: f32, dt: f32) {
+    let off = crate::util::wrap_angle(want - *yaw);
+    let v = (off * TURN_GAIN).clamp(-rate, rate);
+    crit.turn_v += (v - crit.turn_v) * (dt * TURN_EASE).min(1.0);
+    let d = crit.turn_v * dt;
+    *yaw += if d * off > 0.0 && d.abs() > off.abs() { off } else { d };
 }
 
 /// A footfall each stride on the ground, for the marks it leaves
@@ -2153,15 +2398,28 @@ fn crush_ahead(crit: &Critter, body: &Body, look: &Look, morph: Option<&crate::v
     crushing
 }
 
-/// Steer round trunks, walls, drops and water: if the way ahead is
-/// blocked, take the nearest clear heading, trying first the side it last
-/// went round. Past full detail (`far`) it reads the generator's ground.
-/// `crushing` holds its line into a shrub that is being trampled. A long
-/// body also asks `ends` (`ends_hit` for its feet and facing) whether its
-/// head or tail would be in a trunk, a wall or a cliff once it had walked
-/// that far, so it turns before its head is in the trunk, not after.
+/// How many ways round `steer_round` scores, evenly round the circle.
+const WAYS: usize = 16;
+/// Seconds a walker holds a way it chose before it looks again, the
+/// shortest and the longest: long enough that two ways round a trunk
+/// scoring alike do not swap every step.
+const HOLD_S: [f32; 2] = [0.6, 1.0];
+
+/// Steer round trunks, walls, drops, water and brush. If the way it wants
+/// (`crit.heading`, which what it is doing sets) is not clear, it scores
+/// `WAYS` headings: toward the way it wants, less for brush, a little more
+/// for the way it already faces and the side it last went round. The
+/// winner is held for `HOLD_S` (`crit.detour`), even while a hunt or a
+/// herd re-aims it every step, until the way it wants is clear again. Past
+/// full detail (`far`) it reads the generator's ground. `crushing` holds
+/// its line into a shrub that is being trampled. A long body also asks
+/// `ends` (`ends_hit` for its feet and facing) whether its head or tail
+/// would be in a trunk, a wall or a cliff once it had walked that far, so
+/// it turns before its head is in the trunk, not after.
 #[allow(clippy::too_many_arguments)]
-fn steer_round(crit: &mut Critter, body: &Body, look: &Look, mut insp: Option<&mut super::inspect::Inspect>, terrain: &Terrain, plants: &super::plants::Flora, speed: f32, ends: Option<&dyn Fn(Vec3, f32) -> bool>, far: bool, crushing: bool, wades: bool, swims: bool, climbs: f32, stats: &mut Pathing) {
+fn steer_round(crit: &mut Critter, body: &Body, look: &Look, mut insp: Option<&mut super::inspect::Inspect>, terrain: &Terrain, plants: &super::plants::Flora, speed: f32, ends: Option<&dyn Fn(Vec3, f32) -> bool>, far: bool, crushing: bool, wades: bool, swims: bool, climbs: f32, dt: f32, stats: &mut Pathing) {
+    use std::f32::consts::{PI, TAU};
+    let wrap = crate::util::wrap_angle;
     let sea = terrain.sea;
     let reach = (0.8 + speed * 0.45).clamp(1.2, 3.5);
     // The collision box is a square the width of the body; a long
@@ -2178,77 +2436,120 @@ fn steer_round(crit: &mut Critter, body: &Body, look: &Look, mut insp: Option<&m
     // The probes cast, kept for the inspector's world lines.
     let probed = std::cell::RefCell::new(Vec::new());
     let inspected = insp.is_some();
-    let clear = |a: f32| {
+    let step = if crit.scramble > 0.0 { SCRAMBLE_M.max(step_of(body.height)) } else { step_of(body.height) };
+    let probe_up = |a: f32, reach: f32, wide: f32, step: f32| {
         let d = Vec3::new(a.sin(), 0.0, a.cos());
-        let ok = if far {
-            far_walkable(terrain, plants, look.pos, d, reach + body.half_w, body.half_w, water_line, max_depth, climbs)
+        let w = if far {
+            if far_walkable(terrain, plants, look.pos, d, reach + body.half_w, body.half_w, water_line, max_depth, climbs) {
+                Way::Clear
+            } else {
+                Way::Blocked
+            }
         } else {
-            walkable(terrain, look.pos, d, reach, wide, body.height, water_line, max_depth, climbs) && !ends.is_some_and(|hit| hit(look.pos + d * reach, a + std::f32::consts::PI))
+            match way(terrain, look.pos, d, reach, wide, body.height, step, water_line, max_depth, climbs) {
+                Way::Blocked => Way::Blocked,
+                _ if ends.is_some_and(|hit| hit(look.pos + d * reach, a + PI)) => Way::Blocked,
+                w => w,
+            }
         };
         if inspected {
-            probed.borrow_mut().push((a, reach, ok));
+            probed.borrow_mut().push((a, reach, w != Way::Blocked));
         }
-        ok
+        w
     };
-    if !crushing && !clear(crit.heading) {
-        stats.turned += 1;
-        let mut found = None;
-        'fan: for k in 1..=7 {
-            for s in [crit.side, -crit.side] {
-                let off = s * k as f32 * 0.4;
-                if clear(crit.heading + off) {
-                    found = Some(off);
-                    break 'fan;
+    let probe = |a: f32, reach: f32, wide: f32| probe_up(a, reach, wide, step);
+    let want = crit.heading;
+    let mut chosen = None;
+    // Holding a way it chose: back to the way it wants once that is clear,
+    // a fresh look once the hold runs out or the held way shuts.
+    if let Some((h, left)) = crit.detour.take() {
+        let left = left - dt;
+        let back = crushing || (wrap(h - want).abs() > 0.01 && probe(want, reach, wide) == Way::Clear);
+        if !back && left > 0.0 && probe(h, reach, wide) != Way::Blocked {
+            crit.detour = Some((h, left));
+            chosen = Some(h);
+        }
+    }
+    if chosen.is_none() && !crushing {
+        let ahead = probe(want, reach, wide);
+        if ahead != Way::Clear {
+            stats.turned += 1;
+            let facing = look.yaw - PI;
+            let mut best: Option<(f32, f32)> = None;
+            for k in 0..WAYS {
+                let off = wrap(k as f32 * TAU / WAYS as f32);
+                let a = want + off;
+                let mut w = if k == 0 { ahead } else { probe(a, reach, wide) };
+                // Straight ahead, a gap its body fits through but its wider
+                // look does not (`wide`): it squeezes through, at a cost.
+                let mut squeeze = 0.0;
+                if k == 0 && w == Way::Blocked && wide > body.half_w {
+                    w = probe(a, reach, body.half_w);
+                    squeeze = SQUEEZE_COST;
+                }
+                if w == Way::Blocked {
+                    continue;
+                }
+                let score = off.cos() - squeeze - if w == Way::Brush { BRUSH_COST } else { 0.0 } + 0.15 * wrap(a - facing).cos() + if off * crit.side > 0.0 { 0.1 } else { 0.0 };
+                if best.is_none_or(|b| score > b.0) {
+                    best = Some((score, a));
                 }
             }
-        }
-        if found.is_none() {
-            // Nothing clear at arm's length. Try again at half the
-            // reach and the body's own width: an animal that has
-            // walked into a gap between two trees can creep out of
-            // it instead of spinning on the spot.
-            let tight = |a: f32| {
-                let d = Vec3::new(a.sin(), 0.0, a.cos());
-                let ok = if far {
-                    far_walkable(terrain, plants, look.pos, d, reach * 0.5, body.half_w, water_line, max_depth, climbs)
-                } else {
-                    walkable(terrain, look.pos, d, reach * 0.5, body.half_w, body.height, water_line, max_depth, climbs)
-                };
-                if inspected {
-                    probed.borrow_mut().push((a, reach * 0.5, ok));
+            let mut found = best.map(|b| b.1);
+            let mut scramble = false;
+            if found.is_none() {
+                // Nothing clear at arm's length. Try again at half the
+                // reach and the body's own width: an animal that has
+                // walked into a gap between two trees can creep out of
+                // it instead of spinning on the spot.
+                'tight: for k in 1..=9 {
+                    for s in [crit.side, -crit.side] {
+                        let a = want + s * k as f32 * 0.35;
+                        if probe(a, reach * 0.5, body.half_w) != Way::Blocked {
+                            found = Some(a);
+                            break 'tight;
+                        }
+                    }
                 }
-                ok
-            };
-            'tight: for k in 1..=9 {
-                for s in [crit.side, -crit.side] {
-                    let off = s * k as f32 * 0.35;
-                    if tight(crit.heading + off) {
-                        found = Some(off);
-                        break 'tight;
+            }
+            if found.is_none() && !far && climbs == 0.0 && step < SCRAMBLE_M {
+                // Still nothing: in a hole. The nearest way up a ledge it
+                // can scramble.
+                found = (0..WAYS).map(|k| want + wrap(k as f32 * TAU / WAYS as f32)).find(|&a| probe_up(a, reach * 0.5, body.half_w, SCRAMBLE_M) != Way::Blocked);
+                scramble = found.is_some();
+            }
+            match found {
+                Some(a) => {
+                    let off = wrap(a - want);
+                    if off.abs() > 0.01 {
+                        crit.side = off.signum();
+                    }
+                    crit.detour = Some((a, HOLD_S[0] + crit.rng.unit() * (HOLD_S[1] - HOLD_S[0])));
+                    if scramble {
+                        crit.scramble = 3.0;
+                    }
+                    chosen = Some(a);
+                }
+                // Boxed in: stop, face back the way it came, think
+                // again. It keeps turning the same way while it is
+                // stuck, so it works round whatever has it rather than
+                // flipping end for end every frame.
+                None => {
+                    crit.detour = None;
+                    crit.heading += crit.side * (2.0 + crit.rng.unit() * 0.6);
+                    if crit.mood == Mood::Walk {
+                        crit.mood = Mood::Idle;
+                        crit.timer = 0.8 + crit.rng.unit() * 1.5;
+                        if let Some(i) = insp.as_deref_mut() {
+                            i.why("idle: boxed in, every probe blocked".into());
+                        }
                     }
                 }
             }
         }
-        match found {
-            Some(off) => {
-                crit.heading += off;
-                crit.side = off.signum();
-            }
-            // Boxed in: stop, face back the way it came, think
-            // again. It keeps turning the same way while it is
-            // stuck, so it works round whatever has it rather than
-            // flipping end for end every frame.
-            _ => {
-                crit.heading += crit.side * (2.0 + crit.rng.unit() * 0.6);
-                if crit.mood == Mood::Walk {
-                    crit.mood = Mood::Idle;
-                    crit.timer = 0.8 + crit.rng.unit() * 1.5;
-                    if let Some(i) = insp.as_deref_mut() {
-                        i.why("idle: boxed in, every probe blocked".into());
-                    }
-                }
-            }
-        }
+    }
+    if let Some(a) = chosen {
+        crit.heading = a;
     }
     if let Some(i) = insp.as_deref_mut() {
         i.probes = probed.into_inner();
@@ -2277,6 +2578,16 @@ pub(crate) fn thirst(hour: f32) -> f32 {
     };
     let from_end = off(crate::world::clock::dawn()).min(off(crate::world::clock::dusk()));
     1.0 - 0.7 * (from_end / 2.5).clamp(0.0, 1.0)
+}
+
+/// Whether `hour` is between first and last light today (world/clock.rs).
+pub(crate) fn daytime(hour: f32) -> bool {
+    let (dawn, dusk) = (crate::world::clock::dawn(), crate::world::clock::dusk());
+    if dawn <= dusk {
+        hour >= dawn && hour < dusk
+    } else {
+        hour >= dawn || hour < dusk
+    }
 }
 
 /// Where a startled flier goes: 25-50 m away, roughly away from the
@@ -2341,6 +2652,14 @@ mod tests {
     use crate::creatures::movers::Bench;
     use crate::creatures::startle::Threat;
     use crate::ride::Mode;
+
+    /// Midday is day and midnight is not, whatever the world's latitude
+    /// does to first and last light.
+    #[test]
+    fn daytime_midday_not_midnight() {
+        assert!(daytime(12.0));
+        assert!(!daytime(0.0));
+    }
 
     /// A hungry fox smells a kill 48 m off on the live grid and is pointed
     /// at the carcass itself; where the smell lingers with the carcass gone

@@ -42,8 +42,7 @@ foot and from the air, the picture is wider: about half of the terrain pass
 was its pixel shader (`VOXEL_FLAT_TERRAIN=1`), though each screen pixel was
 shaded under once; 61-85% of the terrain quads were past 256 m; crowns were
 3-25% of them, ground the most and thin stems next; and walking through grass
-the near tufts cost 2.5-2.9 ms. The numbers are in
-`notes/DETAIL_AND_SPEED_IDEAS.md`.
+the near tufts cost 2.5-2.9 ms.
 
 ## Don't draw what's hidden
 
@@ -165,7 +164,7 @@ loads in 2.6 seconds rather than over 25.
   `VOXEL_PLANE_MERGE=0` turns it off. A further step, the far ground as a
   simplified heightfield across voxel layers, was tried and removed: it
   saved only 1-5% more quads, since each of its squares must keep one
-  material (`notes/heightfield_shelved.patch`).
+  material.
 - The terrain's pixel shader has no `discard`. One anywhere in it, even on a
   branch that never runs, cost 1.2-2 ms of a 6-10 ms terrain pass, because
   the GPU can no longer test depth before shading. Chunks that need it (the
@@ -288,7 +287,7 @@ cost:
   reflections with it, and dark skies band a little.
 - `VOXEL_EXP=name,name=value` sets the renderer experiments (`render/exp.rs`,
   the LOOK page's EXPERIMENTS list), and the stats file lists the ones not
-  at their default. notes/DETAIL_AND_SPEED_IDEAS.md has what each measured.
+  at their default.
 
 `--threads 1` shows how generation scales, and `VOXEL_PACING=0`, `VOXEL_OCCLUSION=0`,
 `VOXEL_FRINGE=0`, `VOXEL_GRAIN=0` and `VOXEL_COLUMN_CULL=0` turn individual

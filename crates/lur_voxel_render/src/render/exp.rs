@@ -6,7 +6,7 @@
 //!
 //! `VOXEL_EXP=name,name=0.5,...` sets them at start, which is how headless
 //! shots and benches compare one against another; a bare name means 1.
-//! notes/DETAIL_AND_SPEED_IDEAS.md says what each one was measured to do.
+//! docs/PERFORMANCE.md has the timings that were kept.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -32,7 +32,7 @@ const fn switch(name: &'static str, label: &'static str, help: &'static str) -> 
     Def { name, label, default: 0.0, lo: 0.0, hi: 1.0, step: 1.0, help, remesh: false }
 }
 
-/// A switch that starts on: a change Rob has judged and kept, still on the
+/// A switch that starts on: a change that has been judged and kept, still on the
 /// LOOK page so it can be turned off to compare against what it replaced.
 const fn kept(name: &'static str, label: &'static str, help: &'static str) -> Def {
     Def { name, label, default: 1.0, lo: 0.0, hi: 1.0, step: 1.0, help, remesh: false }
@@ -76,8 +76,8 @@ pub const DEFS: &[Def] = &[
         "COVER BLEND",
         "The far grass cover gets four times sparser and twice as big at each level swap (128 m, then 224 m at view 256). With this on, over the last quarter before each swap three cards in four shrink away and the fourth grows to the next level's size, so nothing changes at the swap itself. Best with FAR COVER MATCH. Fly the wingsuit over grassland.",
     ),
-    // The surface step (common.wgsl surface_colour), notes/INTERACTIONS_PLAN.md
-    // phase 1: each change it makes to the picture, on its own switch.
+    // The surface step (common.wgsl surface_colour):
+    // each change it makes to the picture, on its own switch.
     kept(
         "surface_one",
         "ONE WET LOOK",

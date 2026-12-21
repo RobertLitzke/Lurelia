@@ -284,6 +284,38 @@ fn recipe(k: Kind) -> Recipe {
         Rush => g(&[low(380.0, 3.5, 0.1), band(900.0, 0.8, 1.0, 0.1), low(1800.0, 0.3, 0.1)], 0.5, 1.2),
         // A two-stroke buzz: a pulse train for the firing, a growl under it.
         Engine => g(&[pulse(7.0, 0.9), band(240.0, 2.0, 1.2, 0.1), low(420.0, 1.0, 0.1)], 0.3, 1.4),
+        // Rubber scrubbing across the road: narrow noise near 1.8 kHz with
+        // its overtone, and a little hiss over it. Held; the race pitches
+        // it a whole tone up each drift tier.
+        Squeal => g(&[slow(band(1800.0, 9.0, 1.6, 0.08), 0.05), slow(band(3500.0, 7.0, 0.6, 0.08), 0.05), slow(high(6000.0, 0.08, 0.08), 0.05)], 0.15, 1.1),
+        // The slipstream's air: an open rush, and the whistle it narrows
+        // to as the charge builds. The race raises both together, which
+        // raises their filters too.
+        Wind(false) => r(&[slow(band(700.0, 0.9, 0.9, 0.2), 0.15), slow(low(300.0, 0.7, 0.2), 0.15)], 0.2),
+        Wind(true) => r(&[slow(band(1300.0, 7.0, 2.2, 0.2), 0.12), slow(band(2600.0, 9.0, 0.6, 0.2), 0.12)], 0.2),
+        // A boost beginning: air let go, the lowpass opening up over a
+        // thump, the same for every source; and on top of it, a mark of
+        // where it came from.
+        Kick(k) => {
+            use crate::noises::Kick as K;
+            let air = swept(slow(band(420.0, 1.1, 0.8, 0.3), 0.01), 2400.0, 0.16);
+            let thump = tone(110.0, 58.0, 0.1, 0.5, 0.13);
+            let top = match k {
+                // Sparks off the rear: a bright saw rising an octave.
+                K::Drift => [from(tone(700.0, 1400.0, 0.08, 0.16, 0.12), Src::Saw), later(high(4200.0, 0.25, 0.05), 0.02)],
+                // An electric zap: two square notes a fifth apart.
+                K::Pad => [from(tone(880.0, 880.0, 0.0, 0.14, 0.06), Src::Square), later(from(tone(1320.0, 1320.0, 0.0, 0.14, 0.09), Src::Square), 0.05)],
+                // A canister lit: a dark roar under the air.
+                K::Item => [slow(low(260.0, 1.4, 0.35), 0.02), band(900.0, 1.5, 0.4, 0.2)],
+                // Coming down clean: a heavier thump first.
+                K::Landing => [tone(90.0, 42.0, 0.08, 0.8, 0.12), low(200.0, 1.2, 0.08)],
+                // Off the line: a pop, and the air held longer.
+                K::Rocket => [pulse(3.0, 0.7), later(slow(band(600.0, 1.0, 0.6, 0.4), 0.03), 0.02)],
+                // A coin: two bell notes.
+                K::Bounty => [tone(1568.0, 1568.0, 0.0, 0.22, 0.12), later(tone(2093.0, 2093.0, 0.0, 0.22, 0.3), 0.07)],
+            };
+            g(&[air, thump, top[0], top[1]], 0.25, 1.1)
+        }
         Shot(Report::Lob) => g(
             &[
                 pulse(2.5, 1.2),
@@ -649,12 +681,45 @@ fn recipe(k: Kind) -> Recipe {
         ),
         Jump => r(&[slow(band(700.0, 1.2, 0.35, 0.08), 0.03)], 0.1),
         Land(_) => r(&[low(240.0, 1.0, 0.09), tone(90.0, 45.0, 0.05, 0.7, 0.08), band(1500.0, 1.0, 0.2, 0.02)], 0.3),
+        // Wood struck: a short hollow knock, a body that drops a little in
+        // pitch and a bandpassed ring where a trunk sounds, with a tick of
+        // bark on the front. Softer and higher than a landing.
+        Thunk(_) => r(&[tone(150.0, 110.0, 0.04, 0.8, 0.07), band(480.0, 3.5, 0.6, 0.05), low(320.0, 0.5, 0.04), band(2300.0, 1.5, 0.15, 0.01)], 0.3),
         Pad => r(&[tone(110.0, 420.0, 0.15, 0.8, 0.25), swept(slow(band(600.0, 1.5, 0.6, 0.25), 0.02), 2400.0, 0.2)], 0.5),
         Teleport => r(
             &[from(tone(300.0, 1400.0, 0.2, 0.4, 0.35), Src::Saw), swept(slow(band(1500.0, 2.0, 0.6, 0.3), 0.05), 5000.0, 0.25)],
             0.6,
         ),
         Respawn => r(&[swept(slow(band(400.0, 2.0, 0.6, 0.4), 0.15), 3200.0, 0.4), tone(440.0, 880.0, 0.3, 0.3, 0.5)], 0.6),
+        // A spawn coming: a hum rising a fifth under an airy sweep, slow
+        // to come in, for the ring's last moments; and the chord it lands
+        // on as the fighter appears, a bright fifth over a soft thump.
+        // The first layer's attack is short enough for its first block to
+        // be heard (a voice whose every layer starts under 1e-3 is let go).
+        SpawnRise => r(
+            &[
+                slow(tone(196.0, 294.0, 0.7, 0.35, 0.8), 0.3),
+                slow(tone(392.0, 588.0, 0.7, 0.15, 0.8), 0.5),
+                swept(slow(band(500.0, 2.0, 0.35, 0.75), 0.55), 2600.0, 0.75),
+            ],
+            0.6,
+        ),
+        SpawnArrive => r(
+            &[
+                tone(587.0, 587.0, 0.0, 0.32, 0.45),
+                later(tone(880.0, 880.0, 0.0, 0.26, 0.5), 0.03),
+                tone(120.0, 60.0, 0.08, 0.45, 0.12),
+                high(5000.0, 0.15, 0.06),
+            ],
+            0.7,
+        ),
+        // A kart coming down: a deep thump dropping in pitch, the chassis
+        // rattling over it, and a scrape of grit. Bigger strikes are lower
+        // and longer (`size`).
+        Touchdown(_) => r(&[tone(85.0, 38.0, 0.1, 0.9, 0.16), low(260.0, 0.9, 0.1), band(1100.0, 1.4, 0.25, 0.06), later(band(2400.0, 2.0, 0.12, 0.05), 0.02)], 0.3),
+        // A spent casing on a hard floor: two thin metal partials ringing
+        // a moment, with the tick of the strike.
+        Clink(_) => r(&[tone(4200.0, 4150.0, 0.0, 0.5, 0.12), tone(6300.0, 6250.0, 0.0, 0.3, 0.08), high(7000.0, 0.3, 0.01)], 0.15),
         FlagTaken(true) | FlagCaptured(false) => r(
             &[from(tone(440.0, 440.0, 0.0, 0.4, 0.15), Src::Square), later(from(tone(330.0, 330.0, 0.0, 0.4, 0.3), Src::Square), 0.15)],
             0.3,
@@ -829,7 +894,7 @@ impl Fx {
 
     /// Start a noise (or keep a held one up).
     pub fn start(&mut self, s: Shot, sr: f32) {
-        let hold = matches!(s.kind, Kind::Beam(_) | Kind::Rush | Kind::Engine);
+        let hold = matches!(s.kind, Kind::Beam(_) | Kind::Rush | Kind::Engine | Kind::Squeal | Kind::Wind(_));
         let lr = pan(s.pan);
         if hold {
             if let Some(v) = self.voices.iter_mut().find(|v| v.hold && v.key == s.key && v.release >= 1.0) {
@@ -871,6 +936,9 @@ impl Fx {
             Kind::Burst(r) | Kind::Splat(r) => (r / 3.0).clamp(0.5, 2.0),
             Kind::Hurt(h) => 0.7 + h.clamp(0.0, 1.0),
             Kind::Land(v) => (v / 12.0).clamp(0.3, 1.5),
+            Kind::Thunk(v) => (v / 7.0).clamp(0.7, 1.4),
+            Kind::Touchdown(v) => (v / 6.0).clamp(0.5, 1.8),
+            Kind::Clink(v) => (3.0 / v.max(0.5)).clamp(0.8, 1.3),
             _ => 1.0,
         };
         let mut air = [OnePole::default(), OnePole::default()];

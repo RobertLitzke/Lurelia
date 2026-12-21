@@ -117,9 +117,9 @@ pub const JUVENILE_SHARE: f32 = 0.05;
 pub const AGED_SHARE: f32 = 0.05;
 pub const DEAD_SHARE: f32 = 0.025;
 
-/// How long bones lie before they are gone: half a day, and the day is 25 real
-/// minutes (world/clock.rs), so 750 seconds of `Entities::clock`.
-pub const BONES_LAST_S: f32 = 750.0;
+/// How long bones lie before they are gone: half a day, and the day is
+/// `clock::DAY_MINUTES` real minutes (23), so 690 seconds of `Entities::clock`.
+pub const BONES_LAST_S: f32 = 690.0;
 /// How long a fresh kill stays a body before it is bones.
 pub const CARCASS_S: f32 = 60.0;
 

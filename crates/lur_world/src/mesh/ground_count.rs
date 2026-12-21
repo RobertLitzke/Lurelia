@@ -1,5 +1,5 @@
 //! How many of the far ground's quads could go, measured without changing
-//! anything drawn (notes/DETAIL_AND_SPEED_IDEAS.md, idea 2). Ground tops are
+//! anything drawn. Ground tops are
 //! the +Y faces of smoothing ground materials; nearly all of them carry
 //! true-height corner offsets, so the mesher leaves each one 1x1.
 //!

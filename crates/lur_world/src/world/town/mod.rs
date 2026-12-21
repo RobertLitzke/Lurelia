@@ -19,6 +19,8 @@
 //! from all its sides; the fields go round the outside.
 
 pub mod country;
+pub mod cross;
+pub mod exits;
 pub mod extent;
 pub mod graph;
 pub mod grow;
@@ -53,6 +55,11 @@ pub trait Ground {
     /// Whether the water is settled: then wall towers keep off it too.
     fn settled(&self) -> bool {
         false
+    }
+    /// Water inland (a river, stream or lake), not the sea. Without a sea
+    /// of its own, `wet`.
+    fn inland(&self, p: Vec2) -> bool {
+        self.wet(p)
     }
 }
 
@@ -150,6 +157,14 @@ pub struct Spec {
     /// Roads already in the world (a line and its half-width): the fields
     /// hang off them too, and no wall crosses them.
     pub roads: Vec<(Vec<Vec2>, f32)>,
+    /// Plan 2: every way already laid, of any width (`route::Ways`: a line
+    /// and its half width), which the gates join; and each one's half
+    /// widths at its two ends, by the same index.
+    pub ways: Vec<(Vec<Vec2>, f32)>,
+    pub way_ends: Vec<Option<[f32; 2]>>,
+    /// Plan 2: road ends something else already holds (a bridge's
+    /// landing), which no gate joins.
+    pub held: Vec<Vec2>,
     /// Jetties off the quays (off where the world has its own wharves).
     pub jetties: bool,
     /// Fixed high streets (a line and its half-width), laid before anything
@@ -157,9 +172,12 @@ pub struct Spec {
     /// the town's own streets branch off them. They are not paved; the
     /// caller lays them (a race road through a town).
     pub streets: Vec<(Vec<Vec2>, f32)>,
-    /// Which generator: 1 the present one, 2 the one `notes/TOWNS_PLAN.md`
-    /// builds. From 2 the street graph is tidied by `tidy` and grids share
+    /// Which generator: 1 the present one, 2 its replacement
+    /// (docs/TOWNS.md). From 2 the street graph is tidied by `tidy` and grids share
     /// one frame.
+    /// Decks other towns have drawn (each with its ends' heights): a road
+    /// in that crosses within 20 m of one goes over it, not a deck of its own.
+    pub shared: Vec<(cross::Cross, [f32; 2])>,
     pub plan: u8,
 }
 
@@ -360,6 +378,16 @@ pub struct Plan {
     pub piers: Vec<(Vec2, Vec2)>,
     /// Driveways: from the kerb to a garage door.
     pub drives: Vec<(Vec2, Vec2)>,
+    /// On settled water, the crossings sited (`cross`): each deck's two
+    /// ends, which may stand back from the water's edge on a steep bank.
+    pub decks: Vec<(Vec2, Vec2)>,
+    /// Each deck's own way in `ways` (the deck from end to end, which the
+    /// streets off it stop at), by deck.
+    pub deck_way: Vec<usize>,
+    /// For each deck another town drew (`Spec::shared`), its ends' heights.
+    pub deck_fixed: Vec<Option<[f32; 2]>>,
+    /// Each deck's crossing as sited.
+    pub deck_cross: Vec<cross::Cross>,
     /// Footpaths from library houses' doors to the streets, door first.
     pub paths: Vec<Vec<Vec2>>,
     /// Turning circles at the ends of closes.
@@ -391,6 +419,11 @@ pub struct Plan {
     /// Plan 2: how the streets are drawn where they meet and change width
     /// (`junction.rs`); None on plan 1, which draws each way as it is.
     pub junctions: Option<junction::Layout>,
+    /// Plan 2: where each gate ended up (joined to a road already laid, or
+    /// as given), in the order of `Spec::gates`.
+    pub gates: Vec<Vec2>,
+    /// Plan 2: the gates that joined a road (`exits::snap_gate`).
+    pub meets: Vec<exits::Meet>,
 }
 
 /// Which of a kit's trees stands at a spot (`TownKit::trees`).
@@ -554,6 +587,265 @@ pub fn quarter_axis(turns: u8) -> Vec2 {
     Vec2::new(b.sin(), -b.cos())
 }
 
+/// Plan 2: a road in that leaves the town less than this far from its gate
+/// has no room for a stretch of its own outside: it is kept whole, metres.
+const NO_ROOM: f32 = 30.0;
+/// A road in's stretch outside the town comes into the town straight along
+/// the town's line for this many metres.
+const LEAD_IN: f32 = 12.0;
+
+/// Plan 2: the roads in (`mains`, gate first, as the town was laid out from
+/// them) with each one's stretch outside the town found again to its join.
+/// Inside the town, its outline (bounds, else radius) and its extent, each
+/// road is kept point for point. From where it last leaves the town:
+/// - a gate within `exits::GATE_JOIN` m of a way joins it (`exits::snap_gate`)
+///   and the stretch is found from the join (`grow::road_to`), riding the
+///   ways that go its way; a gate near the world's edge is carried to it;
+/// - a stretch that rides a way for `exits::RIDE_MIN` m or more starts where
+///   it last leaves it, on its side (`exits::ride`);
+/// - it leaves the join along the join's line, turns off round a join's
+///   radius where it must (`exits::turn_off`), and its bends are eased to a
+///   country road's (`exits::ease_bends`); its last `LEAD_IN` m run straight
+///   into the town's line, so the two meet with no kink.
+///
+/// A road in that leaves the town less than `NO_ROOM` m from its gate is
+/// kept whole: a way laid before the town meets it as it was laid, and the
+/// check after the chronicle reports how. Crossings sited
+/// on a stretch no longer used are dropped and the new stretches fitted to
+/// their own. Fills `plan.gates` and `plan.meets`. Returns the roads, and
+/// the gate ends of those fitted outside the town (not those kept whole),
+/// which the graph keeps.
+fn roads_out(spec: &Spec, ground: &dyn Ground, dist: &Districts, mains: &[Vec<Vec2>], water: Option<&cross::Water>, crosses: &mut Vec<cross::Cross>, plan: &mut Plan) -> (Vec<Vec<Vec2>>, Vec<Vec2>) {
+    use crate::world::route::{lead_line, JOIN_LEAD};
+    let c = dist.c;
+    // The town as laid out: inside its outline or its extent.
+    let outline = |p: Vec2| if spec.bounds.is_empty() { p.distance(c) < spec.radius } else { extent::in_poly(&spec.bounds, p) };
+    let town = |p: Vec2| outline(p) || dist.sd(p) <= 0.0;
+    let wet = |p: Vec2| ground.wet(p);
+    // Each gate's join: a way near it (not where the join or the lead off it
+    // is in the water, a wharf's end at the water's edge), else the world's
+    // edge near it.
+    let snaps: Vec<Option<exits::Snap>> = mains
+        .iter()
+        .map(|l| exits::snap_gate(l[0], c, &spec.ways, &spec.way_ends, &spec.held).filter(|s| !wet(s.at()) && !wet(s.at() + s.dir() * JOIN_LEAD)))
+        .collect();
+    // The ways a road in may ride: not a deck (a wharf, both its ends
+    // held), which no road runs along. By index, a deck left empty.
+    let rideable: Vec<(Vec<Vec2>, f32)> = spec
+        .ways
+        .iter()
+        .map(|(l, h)| {
+            let deck = l.len() >= 2 && [l[0], l[l.len() - 1]].iter().all(|e| spec.held.iter().any(|q| q.distance(*e) < 0.5));
+            (if deck { Vec::new() } else { l.clone() }, *h)
+        })
+        .collect();
+    // A gate on another way's carriageway is on the ways already: its road
+    // does not go off to join an end, but rides that way and leaves it.
+    let snaps: Vec<Option<exits::Snap>> = snaps
+        .iter()
+        .zip(mains)
+        .map(|(s, l)| s.filter(|s| !matches!(*s, exits::Snap::End { road, .. } if rideable.iter().enumerate().any(|(k, (w, h))| k != road && w.len() >= 2 && exits::nearest(w, l[0]).0 <= h + 1.0))))
+        .collect();
+    // The ways a stretch out follows, outside the town: not one a gate
+    // carries on from its end, which it would turn back along.
+    let carried: Vec<usize> = snaps.iter().filter_map(|s| if let Some(exits::Snap::End { road, .. }) = s { Some(*road) } else { None }).collect();
+    let mut follow: Vec<Vec<Vec2>> = Vec::new();
+    for (_, w) in rideable.iter().enumerate().filter(|(k, w)| !carried.contains(k) && w.0.len() >= 2) {
+        let mut piece: Vec<Vec2> = Vec::new();
+        for p in grow::resample(&w.0, 2.0) {
+            if town(p) {
+                if piece.len() >= 2 {
+                    follow.push(std::mem::take(&mut piece));
+                }
+                piece.clear();
+            } else {
+                piece.push(p);
+            }
+        }
+        if piece.len() >= 2 {
+            follow.push(piece);
+        }
+    }
+    // A side join where the way ends among others (a junction of ways, or
+    // one way laid in two pieces) has no side to be square to: the road
+    // leaves it along its own line, from the joint itself.
+    let at_joint = |s: exits::Snap, path: &[Vec2]| -> exits::Snap {
+        let exits::Snap::Side { at, half, road, .. } = s else { return s };
+        let l = &spec.ways[road].0;
+        let tip = [l[0], l[l.len() - 1]].into_iter().find(|t| t.distance(at) <= half + 1.0);
+        let h = exits::head(path, exits::TURN_REACH);
+        match (tip, h.last()) {
+            (Some(t), Some(&b)) if b.distance(t) > 1.0 => exits::Snap::Side { at: t, dir: (b - t).normalize_or_zero(), half, road },
+            _ => s,
+        }
+    };
+    let mut out = Vec::new();
+    let mut gates = Vec::new();
+    // The gate ends of the roads fitted outside the town: those are kept
+    // (no pruning takes them off). A road kept whole is pruned and tidied
+    // as it always was, so its town is laid out as if no way were there.
+    let mut kept = Vec::new();
+    // The stretches found again, for their crossings.
+    let mut outers: Vec<(usize, usize)> = Vec::new();
+    for (k, line) in mains.iter().enumerate() {
+        let gate = line[0];
+        let mut snap = snaps[k];
+        // A gate near the world's edge with no way to join carries its road
+        // on to the edge.
+        let to_edge = exits::to_edge(gate, ground.size()).filter(|&e| !wet(e));
+        // Where the road last leaves the town, going out: `x`, on the piece
+        // from `line[m - 1]` (outside) to `line[m]` (inside).
+        let m = line.iter().position(|&p| town(p)).unwrap_or(line.len() - 1);
+        let x = if m == 0 {
+            line[0]
+        } else {
+            let (mut a, mut b) = (0.0f32, 1.0f32);
+            for _ in 0..24 {
+                let h = (a + b) * 0.5;
+                if town(line[m - 1].lerp(line[m], h)) {
+                    b = h;
+                } else {
+                    a = h;
+                }
+            }
+            line[m - 1].lerp(line[m], b)
+        };
+        let room: f32 = if m == 0 { 0.0 } else { line[..m].windows(2).map(|w| w[0].distance(w[1])).sum::<f32>() + line[m - 1].distance(x) };
+        let mut new_line: Vec<Vec2>;
+        let mut left = None;
+        if room < NO_ROOM {
+            // A gate inside the outline or near it: the town's line is
+            // kept whole. Its exit is recorded as it is, and a way laid
+            // before the town meets it as it was laid.
+            // Where its end lies on a way laid before, the end is cut
+            // square and its pavements stop at that way's edge.
+            if let Some(s) = snap {
+                let (l, h) = &spec.ways[s.road()];
+                let d = exits::nearest(l, gate).0;
+                if d < h + 0.5 {
+                    plan.meets.push(exits::Meet { at: gate, half: *h, side: true, into: h - d + 0.5 });
+                }
+            }
+            snap = None;
+            new_line = line.clone();
+        } else {
+            // The stretch comes in straight along the town's line for its
+            // last `LEAD_IN` m, to `line[m]`, and the town's line runs on.
+            let inn = line[m];
+            let t_in = (inn - x).normalize_or_zero();
+            let a = x - t_in * LEAD_IN;
+            let held = LEAD_IN + x.distance(inn);
+            let follows: Vec<&[Vec2]> = follow.iter().map(|l| &l[..]).collect();
+            // The search ends on its cell nearest `a`: from there straight in.
+            let find = |from: Vec2| {
+                let mut found = grow::road_to(from, a, &follows, ground, spec.seed);
+                if found.len() >= 2 {
+                    found.pop();
+                }
+                found.extend([a, inn]);
+                grow::resample(&found, 2.0)
+            };
+            let mut outer = find(snap.map_or(to_edge.unwrap_or(gate), |s| s.at()));
+            // An end join the road would turn back from: found from the gate
+            // instead, to meet the way where it leaves it.
+            if snap.is_some_and(|s| matches!(s, exits::Snap::End { .. }) && exits::turns_back(s.dir(), &outer)) {
+                snap = None;
+                outer = find(to_edge.unwrap_or(gate));
+            }
+            // Riding a way: the road starts where it last leaves it, square
+            // on its side; the stretch on the way is not the town's.
+            let ride_to = outer.len().saturating_sub((held / 2.0) as usize + 1);
+            if !matches!(snap, Some(exits::Snap::End { .. })) {
+                if let Some((last, w)) = exits::ride(&outer[..ride_to], &rideable) {
+                    let (s, rest) = exits::side_join(&outer, last, w, &spec.ways[w].0, spec.ways[w].1);
+                    snap = Some(s);
+                    outer = rest;
+                }
+            }
+            snap = snap.map(|s| at_joint(s, &outer));
+            let edge = to_edge.filter(|_| snap.is_none());
+            if snap.is_none() && edge.is_none() {
+                // Nothing to join: the road found from the gate stays.
+                new_line = line.clone();
+            } else {
+                if let Some(sn) = snap {
+                    // Led off the join; where that bends tighter than a join
+                    // allows, turned off round a join's radius instead.
+                    let rest = &outer[1.min(outer.len() - 1)..];
+                    let led = lead_line(sn.at(), sn.dir(), rest, 30.0, 2.0);
+                    let near = grow::resample(&exits::head(&led, exits::JOIN_EASE), 1.0);
+                    let len: f32 = outer.windows(2).map(|w| w[0].distance(w[1])).sum();
+                    let turned = (exits::tightest(&near).0 < exits::JOIN_RADIUS * 0.9 && len > JOIN_LEAD * 3.0).then(|| exits::turn_off(sn.at(), sn.dir(), rest, JOIN_LEAD, exits::JOIN_RADIUS, &wet)).flatten();
+                    outer = turned.unwrap_or(led);
+                }
+                // The bends eased, up to the straight into the town.
+                let len: f32 = outer.windows(2).map(|w| w[0].distance(w[1])).sum();
+                let near_join = snap.is_some();
+                let r = |d: f32, end: usize| if near_join && end == 0 && d < exits::JOIN_EASE { exits::JOIN_RADIUS } else { exits::COUNTRY_RADIUS };
+                let hold = [if near_join { JOIN_LEAD.min(len * 0.25) } else { 0.0 }, held];
+                let (eased, l) = exits::ease_bends(&outer, &r, hold, &wet);
+                left = l;
+                new_line = grow::resample(&eased, 6.0);
+                if let Some(o) = new_line.last_mut() {
+                    *o = inn;
+                }
+                outers.push((k, new_line.len()));
+                new_line.extend_from_slice(&line[m + 1..]);
+            }
+        }
+        let start = new_line[0];
+        if let Some(s) = snap {
+            plan.meets.push(match s {
+                exits::Snap::End { at, half, .. } => exits::Meet { at, half, side: false, into: 0.0 },
+                exits::Snap::Side { at, half, .. } => exits::Meet { at, half, side: true, into: 0.0 },
+            });
+        }
+        if let Some((r, at, watered)) = left {
+            plan.notes.push(format!(
+                "the road in from {:.0},{:.0} keeps a bend of {r:.0} m radius at {:.0},{:.0}: {}",
+                start.x,
+                start.y,
+                at.x,
+                at.y,
+                if watered { "the water holds it" } else { "it is held at the join" }
+            ));
+        }
+        gates.push(start);
+        if room >= NO_ROOM {
+            kept.push(start);
+        }
+        // The roads found later gather onto this one outside the town.
+        follow.push(new_line.iter().copied().take_while(|&p| !town(p)).collect());
+        out.push(new_line);
+    }
+    plan.gates = gates;
+    // Crossings: those on a stretch no longer used go, and each stretch
+    // found again takes its own.
+    if let Some(w) = water {
+        let on = |l: &[Vec2], cr: &cross::Cross| exits::nearest(l, cr.a).0 < 2.0 && exits::nearest(l, cr.b).0 < 2.0;
+        crosses.retain(|cr| out.iter().any(|l| on(l, cr)));
+        if !outers.is_empty() {
+            let pieces: Vec<Vec<Vec2>> = outers.iter().map(|&(k, n)| out[k][..n].to_vec()).collect();
+            let shared: Vec<cross::Cross> = spec.shared.iter().map(|s| s.0).chain(crosses.iter().copied()).collect();
+            let (fitted, sited, notes) = cross::fit_mains(&pieces, w, ground, &shared);
+            for (&(k, n), f) in outers.iter().zip(fitted) {
+                if f[..] != out[k][..n] {
+                    let mut l = f;
+                    l.extend_from_slice(&out[k][n..]);
+                    out[k] = l;
+                }
+            }
+            for s in sited {
+                if !crosses.contains(&s) {
+                    crosses.push(s);
+                }
+            }
+            plan.notes_quiet.extend(notes);
+        }
+    }
+    (out, kept)
+}
+
 pub fn generate(spec: &Spec, ground: &dyn Ground) -> Plan {
     let mut rng = Rng::new(spec.seed);
     let mut c = dry_centre(spec, ground);
@@ -579,7 +871,35 @@ pub fn generate(spec: &Spec, ground: &dyn Ground) -> Plan {
             gates.push(c + Vec2::new(a.cos(), a.sin()) * (spec.radius + spec.fields + 40.0));
         }
     }
+    // Plan 2 lays the town out as if no other way existed: the roads in are
+    // found from the gates as given, fitted to their crossings, and the
+    // town's extent and districts come from those lines. Only then is each
+    // road in's stretch outside the town found again to where it joins the
+    // world's ways (`roads_out`), so a join never changes the town itself.
     let mains = grow::main_roads(c, &gates, ground, spec.seed);
+    // On settled water the crossings are sited first and the roads in are
+    // fitted to them (`cross`); nothing else crosses water.
+    let water = cross::on(ground).then(|| {
+        let reach = Vec2::splat(spec.radius * 2.4 + 80.0);
+        let (mut lo, mut hi) = (c - reach, c + reach);
+        for &q in &gates {
+            lo = lo.min(q - Vec2::splat(130.0));
+            hi = hi.max(q + Vec2::splat(130.0));
+        }
+        std::sync::Arc::new(cross::Water::new(ground, lo, hi))
+    });
+    g.water = water.clone();
+    let mut crosses: Vec<cross::Cross> = Vec::new();
+    let mains = match &water {
+        Some(w) => {
+            let shared: Vec<cross::Cross> = spec.shared.iter().map(|s| s.0).collect();
+            let (fitted, sited, notes) = cross::fit_mains(&mains, w, ground, &shared);
+            crosses = sited;
+            plan.notes_quiet.extend(notes);
+            fitted
+        }
+        None => mains,
+    };
     // The town strings out along its fixed streets as along its roads in.
     let ext = if spec.streets.is_empty() {
         extent::build(c, spec.radius, &mains, ground, spec.seed, spec.waterfront, spec.ribbon, &spec.bounds)
@@ -639,6 +959,8 @@ pub fn generate(spec: &Spec, ground: &dyn Ground) -> Plan {
         ext,
         mains: mains.iter().map(|l| l.iter().rev().copied().collect()).collect(),
     };
+    // Plan 2: each road in from where it leaves the town to its join.
+    let (mains, kept_ends) = if spec.plan >= 2 { roads_out(spec, ground, &dist, &mains, water.as_deref(), &mut crosses, &mut plan) } else { (mains, Vec::new()) };
 
     // Fixed streets first: everything after joins them or stops at them.
     for (line, _) in &spec.streets {
@@ -656,8 +978,12 @@ pub fn generate(spec: &Spec, ground: &dyn Ground) -> Plan {
         let line: Vec<Vec2> = line.iter().rev().copied().collect();
         let mut inside: Vec<Vec2> = Vec::new();
         let mut outside: Vec<Vec2> = Vec::new();
-        for &p in &line {
-            if dist.sd(p) <= 0.0 {
+        // On settled water a road fitted to its crossings can step out over
+        // the edge and back in; the country road then starts only where the
+        // road leaves the town for good, so it meets the high street.
+        let last_in = if water.is_some() { line.iter().rposition(|&p| dist.sd(p) <= 0.0) } else { None };
+        for (k, &p) in line.iter().enumerate() {
+            if dist.sd(p) <= 0.0 || last_in.is_some_and(|l| k <= l) {
                 inside.push(p);
             } else {
                 if outside.is_empty() {
@@ -701,6 +1027,15 @@ pub fn generate(spec: &Spec, ground: &dyn Ground) -> Plan {
             }
         }
     }
+    // Plan 2: the gate end of a road in fitted outside the town is meant
+    // (it meets a way, or the world's edge): no pruning of short stubs
+    // takes it off.
+    for gp in &kept_ends {
+        if let Some(n) = (0..g.nodes.len()).filter(|&n| g.nodes[n].distance(*gp) < 3.0).min_by(|&a, &b| g.nodes[a].distance(*gp).total_cmp(&g.nodes[b].distance(*gp))) {
+            g.ends.push(n as u32);
+            g.held_ends.push(n as u32);
+        }
+    }
 
     // The ring round the core: a big town's line of its old wall. A small
     // town's edge is its back lanes, not a ring road.
@@ -730,14 +1065,40 @@ pub fn generate(spec: &Spec, ground: &dyn Ground) -> Plan {
         plan.plazas.push(Square { c, u, r: dist.plaza * 1.25, w: dist.plaza * 0.7 });
     }
 
+    let mut loose: Vec<(Vec2, Vec2)> = Vec::new();
+    // On settled water the town takes more crossings of its own, so no
+    // quarter across the water hangs off one bridge; they are its streets
+    // over the water. Each takes the rank of the streets it joins; only a
+    // road in (fitted above) makes a crossing main.
+    if let Some(w) = &water {
+        let lo = dist.ext.lo;
+        let hi = lo + Vec2::new(dist.ext.w as f32, dist.ext.h as f32) * 4.0;
+        let cands = cross::candidates(w, ground, lo, hi, &|p| dist.at(p).is_some());
+        let more = cross::more(&dist, &cands, &crosses);
+        loose = cross::lay(&mut g, &dist, w, &more, rank::STREET);
+        plan.notes_quiet.push(format!("{} crossings sited ({} for the roads in)", crosses.len() + more.len(), crosses.len()));
+        let own_from = crosses.len();
+        crosses.extend(more);
+        // Each deck one segment from end to end, with the street straight
+        // off each end, fixed from here on.
+        plan.notes_quiet.extend(cross::seal(&mut g, &mut crosses, own_from));
+    }
     // A town on a river crosses it near the market: Bridge Street, from the
     // centre over the shortest crossing close by, unless a main road
     // already crosses near the middle.
-    if g.bridges.iter().all(|b| b.distance(c) > spec.radius * 0.45) {
-        if let Some(line) = grow::bridge_street(c, spec.radius, ground) {
-            g.insert_line(&line, rank::MAIN, 0, 10.0);
-            g.bridges.push(line[line.len() / 2]);
-            plan.notes_quiet.push("bridge street".into());
+    // On settled water it runs only to the bank: the town's crossings were
+    // sited above.
+    if g.bridges.iter().all(|b| b.distance(c) > spec.radius * 0.45) && (water.is_none() || g.locks.is_empty()) {
+        if let Some(mut line) = grow::bridge_street(c, spec.radius, ground) {
+            if let Some(w) = &water {
+                let k = line.iter().position(|&p| w.dist(p) < cross::KEEP_OFF).unwrap_or(line.len());
+                line.truncate(k);
+            }
+            if line.len() >= 2 {
+                g.insert_line(&line, rank::MAIN, 0, 10.0);
+                g.bridges.push(line[line.len() / 2]);
+                plan.notes_quiet.push("bridge street".into());
+            }
         }
     }
 
@@ -769,7 +1130,25 @@ pub fn generate(spec: &Spec, ground: &dyn Ground) -> Plan {
         let style = dist.style(d);
         grow::fill(&mut g, &dist, d, style, ground, spec, &mut rng);
     }
+    // A crossing's street that met none when it was laid meets the
+    // district's now.
+    if let Some(w) = &water {
+        // A district's street that met the street off a deck's end too near
+        // the way to the deck swings out to meet it.
+        cross::swing_leads(&mut g);
+        cross::tie_ends(&mut g, w, &loose, rank::STREET);
+        // A street stopped at a stream with one straight on past it
+        // carries on over it in a culvert.
+        let culverts = cross::culverts(&mut g, w, &mut crosses);
+        if culverts > 0 {
+            plan.notes_quiet.push(format!("{culverts} culverts where streets met streams"));
+        }
+    }
     g.prune(26.0);
+    // No street end or junction on the water's edge.
+    if let Some(w) = &water {
+        cross::keep_off(&mut g, w, &crosses, true);
+    }
     if spec.plan >= 2 {
         let canal_bridges = grow::bridge_canals(&mut g, ground);
         if canal_bridges > 0 {
@@ -790,6 +1169,67 @@ pub fn generate(spec: &Spec, ground: &dyn Ground) -> Plan {
         g.prune_outer(|p| dist.sd(p) > -0.15 * dist.radius, rank::COUNTRY);
     }
     g.hand_over(rank::MAIN, rank::COUNTRY, spec.plan >= 2);
+    // Tidying may have moved a junction back onto the water's edge. The
+    // crossings' streets were laid before the districts, which then met
+    // them where they could: in a town with crossings on settled water the
+    // junctions are made sound once more (on plan 1 too), and kept off the
+    // water after that.
+    if let Some(w) = &water {
+        // A crossing of the town's own leads somewhere at both ends, once
+        // every street is joined on, else it is not built. Plan 2's tidying
+        // already joins on or courts every street end.
+        cross::join_quays(&mut g, rank::QUAY);
+        cross::swing_leads(&mut g);
+        // Crossings that lead nowhere go first, so streets facing each
+        // other beside one still meet.
+        plan.notes_quiet.extend(cross::check(&mut g, rank::COUNTRY));
+        // Streets that face each other across a narrow water meet over it.
+        let (made, failed) = cross::facing(&mut g, w, &mut crosses);
+        if made > 0 {
+            plan.notes_quiet.push(format!("{made} crossings where streets faced each other"));
+        }
+        for f in failed {
+            plan.notes_quiet.push(format!("streets face each other across the water at {:.0},{:.0} with no crossing site", f.x, f.y));
+        }
+        plan.notes_quiet.extend(cross::check(&mut g, rank::COUNTRY));
+        cross::keep_off(&mut g, w, &crosses, spec.plan < 2);
+        if !g.locks.is_empty() {
+            cross::swing_leads(&mut g);
+            let kept = tidy::Kept::new(&g);
+            tidy::tidy_junctions(&mut g, ground, &kept);
+            if spec.plan < 2 {
+                g.prune(40.0);
+            }
+            cross::keep_off(&mut g, w, &crosses, false);
+            plan.notes_quiet.extend(cross::check(&mut g, rank::COUNTRY));
+        }
+        let moved = cross::lead_joins(&mut g, w);
+        if moved > 0 {
+            plan.notes_quiet.push(format!("{moved} streets moved to join at a crossing's lead"));
+        }
+        let stubs = cross::loose_stubs(&mut g);
+        if stubs > 0 {
+            plan.notes_quiet.push(format!("{stubs} crossing streets' stubs past a junction taken off"));
+        }
+        // No street left ending at a bank: each goes back to its junction.
+        let (joined, gone) = cross::bank_ends(&mut g, w, ground, rank::QUAY, rank::COUNTRY);
+        if joined + gone > 0 {
+            plan.notes_quiet.push(format!("streets ending at the water: {joined} joined on, {gone} taken off"));
+        }
+        // Each crossing as wide as the street it carries.
+        let style_of = |d: u8| if d == 255 { Style::Village } else { dist.styles.get(d as usize).copied().unwrap_or(Style::Village) };
+        let width = |r: u8, d: u8| {
+            let (half, walk) = if spec.wall && r == rank::RING { (2.4, 0.0) } else { widths(r, style_of(d)) };
+            2.0 * (half + walk)
+        };
+        let narrowed = cross::fit_width(&mut g, &width, rank::LANE);
+        if narrowed > 0 {
+            plan.notes_quiet.push(format!("{narrowed} crossings narrowed to the streets they carry"));
+        }
+    }
+    plan.decks = g.locks.iter().map(|l| (g.nodes[l.a as usize], g.nodes[l.b as usize])).collect();
+    plan.deck_cross = g.locks.iter().map(|l| l.cross).collect();
+    plan.deck_fixed = g.locks.iter().map(|l| spec.shared.iter().find(|s| s.0 == l.cross).map(|s| s.1)).collect();
     // A close ends in a turning circle. On plan 2 the closes are courts,
     // which `lots` widens.
     if spec.plan < 2 {
@@ -867,10 +1307,17 @@ pub fn generate(spec: &Spec, ground: &dyn Ground) -> Plan {
         // Inside a wall the ring is the lane behind it, not a boulevard.
         let (half, walk) = if spec.wall && r == rank::RING { (2.4, 0.0) } else { widths(r, style) };
         for pts in outside_fixed(pts) {
-            let wet = pts.iter().map(|&p| ground.wet(p)).collect();
+            // A sealed deck: its own way, over the water from end to end.
+            let deck = (pts.len() == 2).then(|| plan.decks.iter().position(|&(a, b)| (pts[0].distance(a) < 0.01 && pts[1].distance(b) < 0.01) || (pts[0].distance(b) < 0.01 && pts[1].distance(a) < 0.01))).flatten();
+            let wet = if deck.is_some() { vec![false; pts.len()] } else { pts.iter().map(|&p| ground.wet(p)).collect() };
+            if let Some(i) = deck {
+                plan.deck_way.resize(plan.decks.len(), usize::MAX);
+                plan.deck_way[i] = plan.ways.len();
+            }
             plan.ways.push(Way { pts, rank: r, style, half, walk, wet, drawn: true, fixed: false });
         }
     }
+    plan.deck_way.resize(plan.decks.len(), usize::MAX);
 
     // A town wall just outside the ring, broken where streets go through.
     if spec.wall && dist.r_core > 0.0 {
@@ -1149,8 +1596,12 @@ pub(crate) mod testkit {
             bounds: Vec::new(),
             farmland: Vec::new(),
             roads: Vec::new(),
+            ways: Vec::new(),
+            way_ends: Vec::new(),
+            held: Vec::new(),
             jetties: false,
             streets,
+            shared: Vec::new(),
             plan: 1,
         }
     }
@@ -1419,6 +1870,43 @@ mod tests {
         ("suburb_hill", 0xbea3f8925997aebb),
         ("walled_maze", 0x66130f2ce8562432),
     ];
+
+    /// Plan 2: a town is laid out as if no way stood outside it, then each
+    /// road in is fitted to its join outside. A way laid 20 m past the north
+    /// gate leaves every road inside the town where it was, and the north
+    /// road ends on that way's side, square to it.
+    #[test]
+    fn roads_in_are_fitted_outside_the_town_only() {
+        let v = Vec2::new;
+        let mut s = spec(Vec::new());
+        s.radius = 70.0;
+        s.seed = 11;
+        s.core = Style::Village;
+        s.core_frac = 0.3;
+        s.outer = vec![Style::Village];
+        s.gates = vec![v(256.0, 60.0), v(470.0, 300.0)];
+        s.plan = 2;
+        let land = Land { tilt: v(0.02, 0.01), ..Land::flat(512.0) };
+        let alone = generate(&s, &land);
+        let way = vec![v(100.0, 40.0), v(250.0, 41.0), v(420.0, 40.0)];
+        s.ways = vec![(way.clone(), 2.4)];
+        s.way_ends = vec![Some([2.4, 2.4])];
+        let joined = generate(&s, &land);
+        let inside = |p: &Plan| {
+            let mut pts: Vec<(i32, i32)> = p
+                .ways
+                .iter()
+                .filter(|w| w.rank == rank::MAIN || w.rank == rank::COUNTRY)
+                .flat_map(|w| w.pts.iter().filter(|q| q.distance(s.centre) < s.radius).map(|q| ((q.x * 100.0) as i32, (q.y * 100.0) as i32)))
+                .collect();
+            pts.sort();
+            pts
+        };
+        assert_eq!(inside(&alone), inside(&joined));
+        let ends: Vec<Vec2> = joined.ways.iter().filter(|w| w.rank == rank::COUNTRY || w.rank == rank::MAIN).flat_map(|w| [w.pts[0], w.pts[w.pts.len() - 1]]).collect();
+        let at = ends.iter().copied().min_by(|a, b| exits::nearest(&way, *a).0.total_cmp(&exits::nearest(&way, *b).0)).unwrap();
+        assert!((exits::nearest(&way, at).0 - 2.4).abs() < 1.0, "{at:?}");
+    }
 
     #[test]
     fn plan_one_is_unchanged() {

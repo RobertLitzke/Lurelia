@@ -1,0 +1,9 @@
+{
+  "name": "yellow_ipe_blossom",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Yellow ipe blossom, the grove's amber: warm ochre trumpets massed on the bare crown, always letting petals go (`rains`). Pure yellow turns lime under foliage shading, so the grove's yellows lean warm.",
+  "like": "blossom_leaves",
+  "texture": {"base": [238, 158, 26], "alt": [250, 186, 52], "calm": {"base": [238, 158, 26], "alt": [250, 186, 52]}},
+  "rains": "petal_fall"
+}

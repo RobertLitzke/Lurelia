@@ -222,6 +222,52 @@ fn land_tap(xz: vec2<f32>) -> f32 {
     return textureLoad(heightmap, vec2<i32>(p), 0).r;
 }
 
+// How much of the sun gets to `world` down a skylight or a shaft
+// (`g.openings`), 0 to 1: its ray toward the sun has to pass through both
+// the hole's mouth and its foot. Under the land, where the height field
+// stops the sun everywhere, this is what puts a patch of sun on a cave
+// floor.
+fn through_opening(world: vec3<f32>) -> f32 {
+    let sun = g.sun_dir.xyz;
+    if (sun.y < 0.05) {
+        return 0.0;
+    }
+    var lit = 0.0;
+    for (var i = 0; i < 8; i++) {
+        let o = g.openings[2 * i];
+        if (o.z <= 0.0) {
+            break;
+        }
+        let foot = g.openings[2 * i + 1].x;
+        let at_top = world.xz + sun.xz * ((o.w - world.y) / sun.y);
+        let at_foot = world.xz + sun.xz * ((max(foot, world.y) - world.y) / sun.y);
+        let a = 1.0 - smoothstep(o.z * 0.75, o.z, distance(at_top, o.xy));
+        let b = 1.0 - smoothstep(o.z * 0.75, o.z, distance(at_foot, o.xy));
+        lit = max(lit, a * b);
+    }
+    return lit;
+}
+
+// The daylight that comes down openings and lights the cave round their
+// foot, 0 to about 1, on a face turned `n`: near the foot of one the rock
+// takes some of the sky, most on the faces turned toward it.
+fn opening_glow(world: vec3<f32>, n: vec3<f32>) -> f32 {
+    var glow = 0.0;
+    for (var i = 0; i < 8; i++) {
+        let o = g.openings[2 * i];
+        if (o.z <= 0.0) {
+            break;
+        }
+        let foot = vec3<f32>(o.x, g.openings[2 * i + 1].x, o.y);
+        let to = foot - world;
+        let d = length(to);
+        let facing = max(dot(n, to / max(d, 1e-3)) * 0.6 + 0.4, 0.0);
+        let r = o.z * 1.2;
+        glow += facing * r * r / (r * r + d * d);
+    }
+    return min(glow, 1.0);
+}
+
 fn under_land(world: vec3<f32>) -> f32 {
     if (!SUNK_ON) {
         return 1.0;
@@ -229,6 +275,10 @@ fn under_land(world: vec3<f32>) -> f32 {
     // Above the land, which is almost every fragment: nothing more to do.
     var deep = ground_height(world.xz) - world.y;
     if (deep < 0.35) {
+        return 1.0;
+    }
+    let down = through_opening(world);
+    if (down > 0.99) {
         return 1.0;
     }
     // The EDIT page's platform is cut down into the land with the sky open
@@ -251,7 +301,7 @@ fn under_land(world: vec3<f32>) -> f32 {
             }
         }
     }
-    return 1.0 - smoothstep(0.35, 1.75, deep);
+    return max(1.0 - smoothstep(0.35, 1.75, deep), down);
 }
 
 // Everything that shades a point without being in a shadow map: the clouds
@@ -287,6 +337,21 @@ fn light(albedo: vec3<f32>, world: vec3<f32>, n: vec3<f32>, ao: f32, emissive: f
     // The per-voxel occlusion is metres across; the baked one is hundreds,
     // and is what sets a valley floor below the ridge it lies under.
     var ambient = hemi_ambient(n) * ao_amb * sky_openness(world);
+    // In a cave of a kind, the rock's own light (see `cave_share`).
+    let cv = cave_share(world);
+    if (cv > 0.0) {
+        ambient = mix(ambient, cave_fill(n, a), cv);
+    }
+    // Round the foot of a skylight the cave takes some of the sky's light
+    // and of the sun's off the floor it lands on.
+    if (g.openings[0].z > 0.0 && ground_height(world.xz) - world.y > 1.0) {
+        let glow = opening_glow(world, n);
+        if (glow > 0.0) {
+            let sky = hemi_ambient(vec3<f32>(0.0, 1.0, 0.0)) * 0.45;
+            let bounce = g.sun_color.rgb * g.sun_color.w * max(g.sun_dir.y, 0.0) * 0.06;
+            ambient += (sky + bounce) * glow * ao_amb;
+        }
+    }
     if (leafy) {
         // Light through the leaves when the camera looks toward the sun, as
         // the leaf cards have it (foliage.wgsl `sprite_light`): without it a
@@ -841,6 +906,53 @@ fn damp_ground(world: vec3<f32>, n: vec3<f32>, plant: bool, grassy: bool, floods
     return d;
 }
 
+// Moss painted flat over a material's faces (world/matlib.rs `moss`): x the
+// share of its faces under moss, yzw its colour. Patches lie thickest on
+// faces turned up, run down the sides in streaks (the noise is stretched
+// along the height), and thin out under overhangs. Each voxel takes a
+// little jitter so a patch reads as moss, not paint.
+//
+// Where on a wall follows world/moss.rs, which every other host of moss
+// reads: the share is scaled by the world's (g.moss.w), a side face leans
+// toward moss by how shaded its facing is over the year (g.moss.xy the
+// shadiest facing, g.moss.z the strength, as `moss::facing`), and a face
+// closed in from the sky (a cleft, the foot of a wall among towers) leans
+// toward it by up to 0.2, as an overhang does in `moss::lean`.
+// `face` is the voxel face's own axis, which the pattern is laid out by;
+// `n` is the way the surface really faces, which says how much moss it
+// takes. They differ on rounded bark. Laid out by `n`, whose direction
+// jitters from pixel to pixel a little, the streaks' coordinate (a dot
+// with the world position, hundreds of metres) jumped about and the moss
+// came out as speckle.
+fn moss_over(albedo: vec3<f32>, moss: vec4<f32>, world: vec3<f32>, face: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
+    let up = n.y;
+    // Across the face, so streaks run down a wall whichever way it faces.
+    let across = dot(world.xz, normalize(vec2<f32>(-face.z, face.x) + vec2<f32>(0.0001, 0.0)));
+    let side = 1.0 - abs(face.y);
+    let streak = vnoise2(vec2<f32>(across * 0.55, world.y * 0.09)) * 0.6 + vnoise2(vec2<f32>(across * 1.6, world.y * 0.35)) * 0.4;
+    let blot = vnoise2(world.xz * 0.35 + vec2<f32>(world.y * 0.21, 0.0)) * 0.6 + vnoise2(world.xz * 1.4 + vec2<f32>(0.0, world.y * 0.5)) * 0.4;
+    // A rounded surface (its facing off its face's axis) takes the blots
+    // alone, which don't depend on facing: streaks on its sideways faces
+    // and blots on its upward ones made a mosaic, triangle by triangle.
+    let rounded = dot(face, n) < 0.999;
+    let a = select(mix(blot, streak, side), blot, rounded);
+    let n_side = 1.0 - abs(up);
+    var facing = 0.0;
+    let across_len = length(n.xz);
+    if (across_len > 0.05) {
+        facing = g.moss.z * 0.5 * dot(n.xz / across_len, g.moss.xy) * n_side;
+    }
+    let shelter = 0.2 * (1.0 - sky_openness(world)) * n_side;
+    let bias = moss.x * g.moss.w + facing + shelter + 0.3 * max(up, 0.0) - 0.45 * max(-up, 0.0);
+    // And a softer edge there, so the small step in `bias` between two
+    // facets shades the patch rather than cutting it along the seam.
+    let soft = select(0.0, 0.12, rounded);
+    let cover = smoothstep(1.0 - bias - soft, 1.12 - bias + soft, a);
+    let fine = vnoise2(world.xz * 6.0 + vec2<f32>(world.y * 5.0, 0.0));
+    let col = moss.yzw * (0.75 + 0.5 * fine);
+    return mix(albedo, col, cover * 0.94);
+}
+
 // The surface wet (world/damp.rs, one number for the world) as it lies at
 // one place. While it rains everything is as wet as the world; after, what
 // holds the wet (`holds`: moss, peat), lies in the shade or in a closed-in
@@ -1097,12 +1209,26 @@ fn terrain_shade(in: TerrainOut) -> vec4<f32> {
     if (face == 2u && (m.w & M_UNDERSTORY) != 0u && UNDER_ON) {
         albedo = understory(albedo, in.world, max(length(dw_x), length(dw_y)));
     }
+    if ((m.w & M_FOLIAGE_FW) == 0u) {
+        let moss = mat_moss(mat);
+        if (moss.x > 0.0) {
+            // By the surface's own facing, not its voxel face's: on rounded
+            // bark the faces of a slope alternate between up and sideways,
+            // and moss chosen by those laid a buttress out in stair treads,
+            // moss on every tread and bare bark on every riser. A square
+            // wall's `n` is its face's anyway.
+            albedo = moss_over(albedo, moss, in.world, n0, n);
+        }
+    }
     var glow = f32((m.w >> M_GLOW_SHIFT) & 63u) * 0.1;
     if ((m.w & M_GLOW_SPECKS) != 0u) {
         // Points of light on plain rock: a sparse hashed grid in the world
         // (4 cm cells), so they show in the calm style too, which paints
         // broad colour instead of single texels. Only the points glow.
-        let cell = vec3<i32>(floor(in.world * 25.0));
+        // Sampled half a cell inside the rock: a face on a whole metre lies
+        // on a cell boundary, and there each pixel's rounding picked one cell
+        // or the next, so the specks flickered like z-fighting.
+        let cell = vec3<i32>(floor((in.world - n0 * 0.02) * 25.0));
         let h = hash3u(cell);
         let speck = select(0.0, 1.0, (h & 1023u) < 18u);
         let tone = 0.6 + 0.4 * f32((h >> 10u) & 255u) / 255.0;
@@ -1170,6 +1296,16 @@ fn terrain_shade(in: TerrainOut) -> vec4<f32> {
         srf.wet = dmp.wet;
         srf.rim = dmp.rim;
         srf.frost = dmp.rime;
+    }
+    // Cave rock is wet (library/caves/ `light.wet`): darker and glossier, in
+    // streaks down the walls, so the faint light there catches its ridges.
+    // Floors take less of it: wetting darkens a dark silt far more than a
+    // pale wall (`wet_dark`), and a black floor loses the room's shape.
+    let cave_wet = cave_share(in.world) * g.cave[2].y;
+    if (glow == 0.0 && cave_wet > 0.0) {
+        let streak = vnoise2(vec2<f32>(in.world.x + in.world.z, in.world.y * 0.15) * 0.9);
+        let low = mix(1.0, 0.4, smoothstep(0.3, 0.8, n_light.y));
+        srf.wet = max(srf.wet, cave_wet * low * mix(0.45, 1.0, streak));
     }
     // The swash of the surf running up the beach (world/surf.rs): a sheet of
     // water over the sand, and the sand it leaves dark behind it.
@@ -1295,6 +1431,11 @@ fn vs_entity_tri(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u3
     out.mat = max(q.w & 255u, PALETTE_BASE) - PALETTE_BASE + (q.y >> 16u);
     out.ao = f32((q.w >> 8u) & 255u) / 85.0;
     out.local = local - n0 * 0.5;
+    // A faceted animal's face (anim/facets.rs): one value of the colour
+    // noise for all of it, so the noise doesn't cut squares across a face.
+    if (((q.w >> 24u) & 1u) == 1u) {
+        out.local = vec3<f32>(f32(q.w >> 25u) * 2.0 + 0.5, 0.5, 0.5);
+    }
     out.inst = ii;
     return out;
 }
@@ -1334,6 +1475,140 @@ fn fs_entity_glass(in: EntityOut) -> @location(0) vec4<f32> {
     let v = normalize(g.cam_pos.xyz - in.world);
     let rim = 1.0 - abs(dot(normalize(in.normal), v));
     return vec4<f32>(entity_colour(in), clamp(a + 0.4 * rim * rim, 0.0, 1.0));
+}
+
+// ---- feather cards ----------------------------------------------------------
+// A faceted animal's feather cards (anim/facets.rs `pack_feathers`): flat
+// quads on a bone, cut to a feather's outline here rather than painted in a
+// texture, and drawn from both sides. Each corner's face bits hold its place
+// on the card (bit 0 across, bit 1 along) and the kind; its occlusion byte a
+// seed per card.
+
+struct FeatherOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) world: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) @interpolate(flat) mat: u32,
+    @location(3) uv: vec2<f32>,
+    // kind << 8 | seed
+    @location(4) @interpolate(flat) kind_seed: u32,
+    @location(5) @interpolate(flat) inst: u32,
+};
+
+@vertex
+fn vs_entity_feather(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> FeatherOut {
+    let q = equads[vi];
+    let inst = einst[ii];
+    let face = q.w >> 25u;
+    let corner = face & 3u;
+    let kind = face >> 2u;
+    let seed = (q.w >> 8u) & 255u;
+    let uv = vec2<f32>(f32(corner & 1u), f32(corner >> 1u));
+    let n0 = tri_normal(q);
+    // A slight sway, out of the card's plane, growing from nothing at the
+    // base to the tip: a couple of centimetres on fans, crests and hair, half
+    // that on the contour feathers lying on the body. Each card has its own
+    // phase. info.x is metres a model unit.
+    let ph = f32(seed) * 0.37;
+    let tt = g.cam_pos.w;
+    let amp = select(0.010, 0.022, kind != 0u) * uv.y / max(inst.info.x, 1e-4);
+    let local = tri_local(q) + n0 * amp * (sin(tt * 2.3 + ph) + 0.4 * sin(tt * 5.3 + ph * 1.7));
+    let world = entity_place(entity_local_seam(local, tri_seam(q), inst), inst);
+    var out: FeatherOut;
+    out.clip = g.view_proj * vec4<f32>(world, 1.0);
+    if (inst.shift.w > 0.5 && inst.shift.w < 1.5) {
+        out.clip = vec4<f32>(0.0, 0.0, -2.0, 1.0);
+    }
+    out.world = world;
+    out.normal = entity_normal(n0, inst);
+    out.mat = max(q.w & 255u, PALETTE_BASE) - PALETTE_BASE + (q.y >> 16u);
+    out.uv = uv;
+    out.kind_seed = kind << 8u | seed;
+    out.inst = ii;
+    return out;
+}
+
+// The feather's outline: how far out from the shaft (0 to 1 of the card's
+// half width) the vane reaches `t` of the way from base to tip.
+fn feather_half(kind: u32, t: f32) -> f32 {
+    let base = sqrt(clamp(t * select(4.0, 2.5, kind == 1u), 0.0, 1.0));
+    if (kind == 0u) {
+        // contour: broad, a round tip
+        return 0.95 * base * sqrt(clamp((1.0 - t) * 2.5, 0.0, 1.0));
+    }
+    if (kind == 1u) {
+        // fan: a long vane, narrow at the base, a rounded point
+        return 0.9 * base * pow(clamp((1.0 - t) * 1.8, 0.0, 1.0), 0.7);
+    }
+    // crest: a narrow spike
+    return 0.8 * sqrt(clamp(t * 6.0, 0.0, 1.0)) * pow(max(1.0 - t, 0.0), 0.8);
+}
+
+@fragment
+fn fs_entity_feather(in: FeatherOut) -> @location(0) vec4<f32> {
+    let kind = in.kind_seed >> 8u;
+    let seed = i32(in.kind_seed & 255u);
+    let x = in.uv.x * 2.0 - 1.0;
+    let t = in.uv.y;
+    var shade = mix(0.72, 1.0, smoothstep(0.0, 0.7, t));
+    var tint = vec3<f32>(1.0);
+    if (kind == 3u) {
+        // hair: five coarse strands a card, each its own length, waving a
+        // little more toward the tip; dark at the root, lightening to a
+        // ginger-brown at the ends (a woolly mammoth's guard hair)
+        // The strands draw together toward the tip in a lock.
+        let k0 = (x / (1.0 - 0.3 * t) * 0.5 + 0.5) * 5.0;
+        let h0 = hash3u(vec3<i32>(i32(floor(k0)), seed, 7));
+        let ph = f32((h0 >> 8u) & 255u) * 0.0246;
+        let k = k0 + 0.35 * t * sin(t * 9.0 + ph);
+        if (k < 0.0 || k >= 5.0) {
+            discard;
+        }
+        let h = hash3u(vec3<i32>(i32(floor(k)), seed, 7));
+        let sx = fract(k) * 2.0 - 1.0;
+        let len = 1.0 - 0.4 * f32(h & 255u) / 255.0;
+        let tl = t / len;
+        if (t > len || abs(sx) > 0.8 * pow(max(1.0 - tl, 0.0), 0.4)) {
+            discard;
+        }
+        shade = mix(0.6, 1.08, smoothstep(0.0, 0.85, tl)) * (0.86 + 0.24 * f32((h >> 16u) & 255u) / 255.0);
+        tint = mix(vec3<f32>(1.0), vec3<f32>(1.22, 1.02, 0.78), smoothstep(0.45, 1.0, tl));
+    } else {
+        // The barbs run out and up from the shaft; here and there a few
+        // split from the next, leaving a notch in the vane's edge.
+        let b = t - abs(x) * 0.3;
+        let h = hash3u(vec3<i32>(i32(floor(b * 10.0)), i32(sign(x)), seed));
+        var reach = feather_half(kind, t) * (0.93 + 0.07 * f32((h >> 16u) & 255u) / 255.0);
+        if (f32(h & 255u) / 255.0 > 0.72) {
+            reach *= 0.55 + 0.35 * f32((h >> 8u) & 255u) / 255.0;
+        }
+        if (abs(x) > reach) {
+            discard;
+        }
+        shade *= 0.93 + 0.07 * fract(b * 10.0);
+        if (kind != 0u && abs(x) < 0.07) {
+            shade *= 0.8;
+        }
+    }
+    let inst = einst[in.inst];
+    if (inst.fade.x > 0.0) {
+        let p = floor(in.clip.xy);
+        let ign = fract(52.9829189 * fract(0.06711056 * p.x + 0.00583715 * p.y));
+        if (ign < inst.fade.x) {
+            discard;
+        }
+    }
+    var e: EntityOut;
+    e.clip = in.clip;
+    e.world = in.world;
+    // lit from whichever side faces the eye
+    let n = normalize(in.normal);
+    e.normal = select(n, -n, dot(n, g.cam_pos.xyz - in.world) < 0.0);
+    e.mat = in.mat;
+    e.ao = 3.0;
+    e.local = vec3<f32>(f32(seed) * 2.0 + 0.5, 0.5, 0.5);
+    e.inst = in.inst;
+    return vec4<f32>(entity_colour(e) * shade * tint, 1.0);
 }
 
 fn entity_colour(in: EntityOut) -> vec3<f32> {
@@ -1780,6 +2055,74 @@ fn sea_cave(world: vec3<f32>, centre: f32) -> f32 {
     lo = min(lo, ground_height(world.xz - vec2<f32>(0.0, r)));
     return smoothstep(1.5, 4.0, lo - world.y);
 }
+
+// ---- caves (world/cave.rs, library/caves/) --------------------------------
+//
+// While the camera is in a cave of a kind, everything well under the land
+// takes that kind's light instead of the sky's: a fill of its own colour
+// that does not follow the hour, brighter on floors than on roofs, with
+// the creases deeper; and its own fog in place of the open air's haze.
+// `g.cave[0].w` is how far in the camera is, so the change comes on as it
+// walks in, and outside every cave nothing here runs.
+
+// How much of the cave's light a point under the land takes, 0 to 1.
+fn cave_share(world: vec3<f32>) -> f32 {
+    let c = g.cave[0].w;
+    if (c <= 0.0) {
+        return 0.0;
+    }
+    // A roof a metre or two under the grass is still the cave's: with a
+    // longer ramp a shallow tube's roof took the sky's light and haze.
+    return c * smoothstep(0.4, 1.2, ground_height(world.xz) - world.y);
+}
+
+// The cave's fill on a face turned `n`, with occlusion `a` (0 to 1).
+fn cave_fill(n: vec3<f32>, a: f32) -> vec3<f32> {
+    let lift = max(g.cave[2].x, 0.05);
+    let by_face = mix(1.0 / lift, lift, smoothstep(-0.6, 0.6, n.y));
+    let occl = mix(1.0 - clamp(g.cave[2].z, 0.0, 0.95), 1.0, a * a * (3.0 - 2.0 * a));
+    return g.cave[0].rgb * by_face * occl;
+}
+
+// The air between the camera and `world`: the open air's haze, or in a
+// cave its own fog over whatever lies under the land.
+fn haze_at(world: vec3<f32>) -> vec4<f32> {
+    let h = haze(world);
+    let k = cave_share(world);
+    if (k <= 0.0) {
+        return h;
+    }
+    let d = length(world - g.cam_pos.xyz);
+    var a = 1.0 - exp(-d * g.cave[1].w);
+    var rgb = g.cave[1].rgb;
+    // Shafts of sun down the skylights, in the cave's air: sun scattered
+    // toward the eye from each step of the way that the sun reaches.
+    if (g.openings[0].z > 0.0 && g.sun_dir.y > 0.05) {
+        let to = world - g.cam_pos.xyz;
+        let len = min(d, 48.0);
+        let dir = to / max(d, 1e-3);
+        let steps = 12;
+        let dl = len / f32(steps);
+        var lit = 0.0;
+        for (var i = 0; i < steps; i++) {
+            let p = g.cam_pos.xyz + dir * (dl * (f32(i) + 0.5));
+            if (ground_height(p.xz) - p.y > 0.5) {
+                lit += through_opening(p) * dl;
+            }
+        }
+        // Forward scatter: brighter looking toward the sun.
+        let toward = 0.6 + 0.8 * pow(max(dot(dir, g.sun_dir.xyz), 0.0), 4.0);
+        let shaft = g.sun_color.rgb * g.sun_color.w * lit * g.cave[1].w * SHAFT_GAIN * toward;
+        if (lit > 0.0) {
+            a = max(a, 0.02);
+            rgb += shaft / a;
+        }
+    }
+    return mix(h, vec4<f32>(rgb, a), k);
+}
+
+// How strongly the cave's air scatters a skylight's sun, over its fog.
+const SHAFT_GAIN: f32 = 6.0;
 
 fn ground_height(xz: vec2<f32>) -> f32 {
     let size = g.fog.w;

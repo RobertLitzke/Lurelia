@@ -123,6 +123,15 @@ pub(super) fn dot(img: &mut Img, p: [f32; 2], r: f32, col: [f32; 3]) {
     });
 }
 
+/// A dot half as tall as it is wide, `r` the half-width: round on a card
+/// stretched to twice its width (GLOW_STRANDS).
+fn oval(img: &mut Img, p: [f32; 2], r: f32, col: [f32; 3]) {
+    paint(img, p[0] - r - 1.0, p[1] - 0.5 * r - 1.0, p[0] + r + 1.0, p[1] + 0.5 * r + 1.0, |x, y| {
+        let d = ((x - p[0]).powi(2) + ((y - p[1]) * 2.0).powi(2)).sqrt();
+        Some(((r - d + 0.5).clamp(0.0, 1.0), col))
+    });
+}
+
 const GREY: [f32; 3] = [1.0, 1.0, 1.0];
 /// Side of the small layers' canvas.
 const S: f32 = SMALL as f32;
@@ -660,6 +669,25 @@ fn draw_layer(l: u32) -> Img {
                 }
             }
         }
+        layer::GLOW_STRANDS => {
+            // GLOW_THREADS for a card twice as tall as it is wide (sprites.rs
+            // "glowworm threads"): the card stretches the picture to twice
+            // its height, so the drops are painted half as tall as wide here
+            // and come out round. The strands run most of the way down.
+            for _ in 0..r.range(5.0, 7.99) as usize {
+                let x = S * r.range(0.2, 0.8);
+                let len = S * r.range(0.55, 0.96);
+                let top = S * 0.02;
+                let sway = r.range(-0.03, 0.03) * S;
+                blade(&mut img, [x, top], [x + sway * 0.5, top + len * 0.5], [x + sway, top + len], 1.8, 1.1, 0.6, 0.8, [0.12, 0.30, 0.55]);
+                let drops = r.range(7.0, 12.99) as usize;
+                for k in 0..drops {
+                    let t = (k as f32 + r.range(0.2, 0.8)) / drops as f32;
+                    let p = [x + sway * t * t, top + len * t];
+                    oval(&mut img, p, 1.3 + 1.6 * t, [0.12, 0.42, 1.0]);
+                }
+            }
+        }
         layer::WISTERIA => {
             // Two or three racemes hanging from the top of the card (this layer
             // keeps the camera's up, mesh/sprites.rs `upright`), each a tapering
@@ -930,6 +958,10 @@ pub const NAMES: [&str; layer::COUNT as usize] = [
     "succulents",
     "horsetail",
     "glow_moss",
+    "glass_shards",
+    "bamboo_litter",
+    "jungle_litter",
+    "glow_strands",
 ];
 
 fn sprite_dir() -> std::path::PathBuf {
@@ -1260,6 +1292,11 @@ const PREVIEW_TINT: [[f32; 3]; layer::COUNT as usize] = [
     [1.0, 1.0, 1.0],
     [1.0, 1.0, 1.0],
     [1.0, 1.0, 1.0],
+    [1.0, 1.0, 1.0],
+    [1.0, 1.0, 1.0],
+    [1.0, 1.0, 1.0],
+    [1.0, 1.0, 1.0],
+    // Glow-worm strands.
     [1.0, 1.0, 1.0],
 ];
 

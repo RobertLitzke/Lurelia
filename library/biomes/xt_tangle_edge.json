@@ -1,0 +1,11 @@
+{
+  "name": "xt_tangle_edge",
+  "version": 2,
+  "introduced_by": "xtabentun",
+  "notes": "Jokulgil's tangleweald comes up over the south edge in ragged tongues, so the border is no line. No larch: it reads as a conifer spire in tropical ground.",
+  "like": "jk_tangleweald",
+  "priority": 10,
+  "rules": {"region": "tangle_edge"},
+  "subsurface": "dirt",
+  "drop": {"plants": ["larch"]}
+}

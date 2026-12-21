@@ -377,8 +377,8 @@ fn read_head(file: &mut std::fs::File) -> Result<Head, &'static str> {
 macro_rules! cached_fields {
     ($m:ident) => {
         $m!(
-            f shapes placed doors placed_grid items item_keys pois areas signs lamps glows beacons vents biome_mats rock strata
-            strata_level seam_rock tubes towers bones growths when shown standing city ribbons circuits cloth roosts site realm_swaps realm_mist spawn
+            f shapes placed doors placed_grid items item_keys pois areas signs lamps glows beacons cave_lights cave_mouths vents biome_mats rock strata
+            strata_level seam_rock tubes caves towers bones growths when shown standing city ribbons circuits cloth roosts site realm_swaps realm_mist spawn
             spawn_yaw log warnings build_ms
         )
     };
@@ -884,7 +884,7 @@ mod tests {
     /// the list here, and every world's cache is rebuilt once.
     #[test]
     fn the_key_hashes_the_folders_a_build_reads() {
-        assert_eq!(lib_dirs(), ["biomes", "cities", "collectibles", "creatures", "habitats", "kits", "materials", "plants", "realms", "signs", "substances", "structures"]);
+        assert_eq!(lib_dirs(), ["biomes", "caves", "cities", "collectibles", "creatures", "habitats", "kits", "materials", "plants", "realms", "signs", "substances", "structures"]);
     }
 
     /// A world read back from its cache file is the world that was written:

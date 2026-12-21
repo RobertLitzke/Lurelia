@@ -1,0 +1,365 @@
+{
+  "name": "bone_isopod",
+  "version": 1,
+  "introduced_by": "ribshore",
+  "notes": "wade: A sea louse grown to a metre long and made of bleached bone: a skull-like head shield with two big amber-brown eyes and long jointed antennae, twelve back plates shaped like vertebrae with a raised ridge on each, a tapering tail ending in pointed uropods, and fourteen thin bone legs with dark claw tips. Scavenges the shore and the boneyard shallows in small groups, walking forward (not sideways like the bone crab), and flattens itself to the sand to rest. The rig has no plan (it walks as a quadruped): the legs are three bones a side, the front three legs (pair 1), the next two and the hind two (both pair 0, so that the key lying pose folds every leg up: it pitches pair 0 legs back and the rest forward).",
+  "voxel": 0.04,
+  "grid": [32, 32, 40],
+  "half_w": 0.3,
+  "height": 0.52,
+  "colors": {
+    "bone": [200, 180, 142],
+    "light": [226, 212, 180],
+    "under": [126, 106, 80],
+    "tip": [82, 62, 48],
+    "eye": [150, 96, 34]
+  },
+  "behaviour": {
+    "movement": "wade",
+    "walk_speed": 0.5,
+    "flee_speed": 2.0,
+    "wary": 6,
+    "flightiness": 0.8,
+    "flees_from": ["player"],
+    "group": {"size": [2, 5], "spacing": 1.6, "range": 8},
+    "active": "any",
+    "wind": 1,
+    "rain": 1
+  },
+  "ops": [
+    {"op": "ellipsoid", "centre": [16.0, 8.25, 19.75], "radius": [4.25, 2.75, 10.0], "mat": "under"},
+    {"op": "ellipsoid", "centre": [16.0, 8.94, 10.95], "radius": [4.5, 2.69, 0.75], "mat": "bone"},
+    {"op": "ellipsoid", "centre": [16.0, 11.5, 11.2], "radius": [0.6, 0.75, 0.62], "mat": "light"},
+    {"op": "ellipsoid", "centre": [16.0, 9.12, 13.38], "radius": [5.12, 2.93, 0.75], "mat": "light"},
+    {"op": "ellipsoid", "centre": [16.0, 11.93, 13.62], "radius": [0.6, 0.75, 0.62], "mat": "light"},
+    {"op": "ellipsoid", "centre": [16.0, 9.3, 15.22], "radius": [5.45, 3.15, 0.75], "mat": "bone"},
+    {"op": "ellipsoid", "centre": [16.0, 12.32, 15.48], "radius": [0.6, 0.75, 0.62], "mat": "light"},
+    {"op": "ellipsoid", "centre": [16.0, 9.35, 16.93], "radius": [5.62, 3.25, 0.75], "mat": "light"},
+    {"op": "ellipsoid", "centre": [16.0, 12.47, 17.18], "radius": [0.6, 0.75, 0.62], "mat": "light"},
+    {"op": "ellipsoid", "centre": [16.0, 9.25, 18.6], "radius": [5.7, 3.2, 0.75], "mat": "bone"},
+    {"op": "ellipsoid", "centre": [16.0, 12.32, 18.85], "radius": [0.6, 0.75, 0.62], "mat": "light"},
+    {"op": "ellipsoid", "centre": [16.0, 9.05, 20.3], "radius": [5.65, 3.1, 0.75], "mat": "light"},
+    {"op": "ellipsoid", "centre": [16.0, 12.03, 20.55], "radius": [0.6, 0.75, 0.62], "mat": "light"},
+    {"op": "ellipsoid", "centre": [16.0, 8.74, 22.0], "radius": [5.45, 2.94, 0.75], "mat": "bone"},
+    {"op": "ellipsoid", "centre": [16.0, 11.55, 22.25], "radius": [0.6, 0.75, 0.62], "mat": "light"},
+    {"op": "ellipsoid", "centre": [16.0, 8.34, 23.52], "radius": [5.12, 2.71, 0.75], "mat": "light"},
+    {"op": "ellipsoid", "centre": [16.0, 10.92, 23.77], "radius": [0.6, 0.75, 0.62], "mat": "light"},
+    {"op": "ellipsoid", "centre": [16.0, 7.92, 25.1], "radius": [4.7, 2.53, 0.75], "mat": "bone"},
+    {"op": "ellipsoid", "centre": [16.0, 10.33, 25.35], "radius": [0.6, 0.75, 0.62], "mat": "light"},
+    {"op": "ellipsoid", "centre": [16.0, 7.34, 26.65], "radius": [4.2, 2.19, 0.75], "mat": "light"},
+    {"op": "ellipsoid", "centre": [16.0, 9.4, 26.9], "radius": [0.6, 0.75, 0.62], "mat": "light"},
+    {"op": "ellipsoid", "centre": [16.0, 6.83, 27.88], "radius": [3.7, 1.93, 0.75], "mat": "bone"},
+    {"op": "ellipsoid", "centre": [16.0, 8.62, 28.12], "radius": [0.6, 0.75, 0.62], "mat": "light"},
+    {"op": "ellipsoid", "centre": [16.0, 6.22, 29.1], "radius": [3.15, 1.6, 0.75], "mat": "light"},
+    {"op": "ellipsoid", "centre": [16.0, 7.7, 29.35], "radius": [0.6, 0.75, 0.62], "mat": "light"},
+    {"op": "ellipsoid", "centre": [16.0, 5.75, 30.5], "radius": [2.25, 1.0, 1.5], "mat": "bone"},
+    {"op": "segment", "points": [[18.0, 5.12, 29.75], [19.25, 3.75, 33.0]], "radius": 0.6, "mat": "tip"},
+    {"op": "segment", "points": [[17.12, 4.88, 30.5], [17.7, 3.88, 33.62]], "radius": 0.6, "mat": "tip"},
+    {"op": "segment", "points": [[14.0, 5.12, 29.75], [12.75, 3.75, 33.0]], "radius": 0.6, "mat": "tip"},
+    {"op": "segment", "points": [[14.88, 4.88, 30.5], [14.3, 3.88, 33.62]], "radius": 0.6, "mat": "tip"},
+    {"op": "ellipsoid", "centre": [16.0, 7.75, 9.0], "radius": [3.0, 2.0, 2.0], "mat": "light", "part": "head"},
+    {"op": "ellipsoid", "centre": [18.25, 8.0, 8.38], "radius": [0.75, 0.75, 0.75], "mat": "eye", "part": "head"},
+    {"op": "segment", "points": [[17.12, 6.8, 7.38], [18.75, 6.8, 6.0]], "radius": 0.6, "mat": "bone", "part": "head"},
+    {"op": "segment", "points": [[18.75, 6.8, 6.0], [20.75, 6.0, 4.75]], "radius": 0.6, "mat": "bone", "part": "head"},
+    {"op": "segment", "points": [[20.75, 6.0, 4.75], [22.5, 4.5, 3.88]], "radius": 0.6, "mat": "bone", "part": "head"},
+    {"op": "segment", "points": [[22.5, 4.5, 3.88], [23.5, 3.75, 3.38]], "radius": 0.6, "mat": "bone", "part": "head"},
+    {"op": "segment", "points": [[16.75, 5.5, 8.0], [17.0, 4.25, 7.25]], "radius": 0.6, "mat": "tip", "part": "head"},
+    {"op": "ellipsoid", "centre": [13.75, 8.0, 8.38], "radius": [0.75, 0.75, 0.75], "mat": "eye", "part": "head"},
+    {"op": "segment", "points": [[14.88, 6.8, 7.38], [13.25, 6.8, 6.0]], "radius": 0.6, "mat": "bone", "part": "head"},
+    {"op": "segment", "points": [[13.25, 6.8, 6.0], [11.25, 6.0, 4.75]], "radius": 0.6, "mat": "bone", "part": "head"},
+    {"op": "segment", "points": [[11.25, 6.0, 4.75], [9.5, 4.5, 3.88]], "radius": 0.6, "mat": "bone", "part": "head"},
+    {"op": "segment", "points": [[9.5, 4.5, 3.88], [8.5, 3.75, 3.38]], "radius": 0.6, "mat": "bone", "part": "head"},
+    {"op": "segment", "points": [[15.25, 5.5, 8.0], [15.0, 4.25, 7.25]], "radius": 0.6, "mat": "tip", "part": "head"},
+    {
+      "op": "segment",
+      "points": [[18.5, 6.0, 10.75], [20.25, 5.0, 9.0]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_fr"
+    },
+    {
+      "op": "segment",
+      "points": [[20.25, 5.0, 9.0], [20.25, 2.75, 8.0]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_fr"
+    },
+    {
+      "op": "segment",
+      "points": [[20.25, 2.75, 8.0], [19.25, 1.5, 8.38]],
+      "radius": 0.6,
+      "mat": "tip",
+      "part": "leg_fr"
+    },
+    {
+      "op": "segment",
+      "points": [[19.5, 6.0, 12.75], [22.75, 5.0, 12.0]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_fr"
+    },
+    {
+      "op": "segment",
+      "points": [[22.75, 5.0, 12.0], [24.5, 2.25, 11.25]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_fr"
+    },
+    {
+      "op": "segment",
+      "points": [[24.5, 2.25, 11.25], [25.0, 0.0, 11.0]],
+      "radius": 0.6,
+      "mat": "tip",
+      "part": "leg_fr"
+    },
+    {
+      "op": "segment",
+      "points": [[19.75, 6.0, 15.0], [23.25, 5.0, 14.75]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_fr"
+    },
+    {
+      "op": "segment",
+      "points": [[23.25, 5.0, 14.75], [25.25, 2.25, 14.38]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_fr"
+    },
+    {
+      "op": "segment",
+      "points": [[25.25, 2.25, 14.38], [25.75, 0.0, 14.25]],
+      "radius": 0.6,
+      "mat": "tip",
+      "part": "leg_fr"
+    },
+    {
+      "op": "segment",
+      "points": [[13.5, 6.0, 10.75], [11.75, 5.0, 9.0]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_fl"
+    },
+    {
+      "op": "segment",
+      "points": [[11.75, 5.0, 9.0], [11.75, 2.75, 8.0]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_fl"
+    },
+    {
+      "op": "segment",
+      "points": [[11.75, 2.75, 8.0], [12.75, 1.5, 8.38]],
+      "radius": 0.6,
+      "mat": "tip",
+      "part": "leg_fl"
+    },
+    {
+      "op": "segment",
+      "points": [[12.5, 6.0, 12.75], [9.25, 5.0, 12.0]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_fl"
+    },
+    {
+      "op": "segment",
+      "points": [[9.25, 5.0, 12.0], [7.5, 2.25, 11.25]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_fl"
+    },
+    {"op": "segment", "points": [[7.5, 2.25, 11.25], [7.0, 0.0, 11.0]], "radius": 0.6, "mat": "tip", "part": "leg_fl"},
+    {
+      "op": "segment",
+      "points": [[12.25, 6.0, 15.0], [8.75, 5.0, 14.75]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_fl"
+    },
+    {
+      "op": "segment",
+      "points": [[8.75, 5.0, 14.75], [6.75, 2.25, 14.38]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_fl"
+    },
+    {
+      "op": "segment",
+      "points": [[6.75, 2.25, 14.38], [6.25, 0.0, 14.25]],
+      "radius": 0.6,
+      "mat": "tip",
+      "part": "leg_fl"
+    },
+    {
+      "op": "segment",
+      "points": [[19.75, 6.0, 17.25], [23.5, 5.0, 17.38]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_mr"
+    },
+    {
+      "op": "segment",
+      "points": [[23.5, 5.0, 17.38], [25.5, 2.25, 17.5]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_mr"
+    },
+    {
+      "op": "segment",
+      "points": [[25.5, 2.25, 17.5], [26.0, 0.0, 17.5]],
+      "radius": 0.6,
+      "mat": "tip",
+      "part": "leg_mr"
+    },
+    {
+      "op": "segment",
+      "points": [[19.75, 6.0, 19.5], [23.25, 5.0, 20.2]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_mr"
+    },
+    {
+      "op": "segment",
+      "points": [[23.25, 5.0, 20.2], [25.25, 2.25, 20.75]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_mr"
+    },
+    {
+      "op": "segment",
+      "points": [[25.25, 2.25, 20.75], [25.75, 0.0, 21.0]],
+      "radius": 0.6,
+      "mat": "tip",
+      "part": "leg_mr"
+    },
+    {
+      "op": "segment",
+      "points": [[12.25, 6.0, 17.25], [8.5, 5.0, 17.38]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_ml"
+    },
+    {
+      "op": "segment",
+      "points": [[8.5, 5.0, 17.38], [6.5, 2.25, 17.5]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_ml"
+    },
+    {"op": "segment", "points": [[6.5, 2.25, 17.5], [6.0, 0.0, 17.5]], "radius": 0.6, "mat": "tip", "part": "leg_ml"},
+    {
+      "op": "segment",
+      "points": [[12.25, 6.0, 19.5], [8.75, 5.0, 20.2]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_ml"
+    },
+    {
+      "op": "segment",
+      "points": [[8.75, 5.0, 20.2], [6.75, 2.25, 20.75]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_ml"
+    },
+    {
+      "op": "segment",
+      "points": [[6.75, 2.25, 20.75], [6.25, 0.0, 21.0]],
+      "radius": 0.6,
+      "mat": "tip",
+      "part": "leg_ml"
+    },
+    {
+      "op": "segment",
+      "points": [[19.75, 5.87, 21.75], [23.0, 4.88, 23.0]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_hr"
+    },
+    {
+      "op": "segment",
+      "points": [[23.0, 4.88, 23.0], [24.75, 2.12, 24.12]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_hr"
+    },
+    {
+      "op": "segment",
+      "points": [[24.75, 2.12, 24.12], [25.25, 0.0, 24.5]],
+      "radius": 0.6,
+      "mat": "tip",
+      "part": "leg_hr"
+    },
+    {
+      "op": "segment",
+      "points": [[19.25, 5.75, 24.0], [22.25, 4.75, 25.88]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_hr"
+    },
+    {
+      "op": "segment",
+      "points": [[22.25, 4.75, 25.88], [23.75, 2.0, 27.5]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_hr"
+    },
+    {
+      "op": "segment",
+      "points": [[23.75, 2.0, 27.5], [24.25, 0.0, 28.0]],
+      "radius": 0.6,
+      "mat": "tip",
+      "part": "leg_hr"
+    },
+    {
+      "op": "segment",
+      "points": [[12.25, 5.87, 21.75], [9.0, 4.88, 23.0]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_hl"
+    },
+    {
+      "op": "segment",
+      "points": [[9.0, 4.88, 23.0], [7.25, 2.12, 24.12]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_hl"
+    },
+    {
+      "op": "segment",
+      "points": [[7.25, 2.12, 24.12], [6.75, 0.0, 24.5]],
+      "radius": 0.6,
+      "mat": "tip",
+      "part": "leg_hl"
+    },
+    {
+      "op": "segment",
+      "points": [[12.75, 5.75, 24.0], [9.75, 4.75, 25.88]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_hl"
+    },
+    {
+      "op": "segment",
+      "points": [[9.75, 4.75, 25.88], [8.25, 2.0, 27.5]],
+      "radius": 0.6,
+      "mat": "bone",
+      "part": "leg_hl"
+    },
+    {"op": "segment", "points": [[8.25, 2.0, 27.5], [7.75, 0.0, 28.0]], "radius": 0.6, "mat": "tip", "part": "leg_hl"}
+  ],
+  "vary": {"size": 0.15, "shade": 0.08, "hue": 0.05},
+  "ages": {"juvenile": 0.45, "bones": "none"},
+  "rig": {
+    "feed_head": 0.3,
+    "bones": [
+      {"name": "body", "role": "root"},
+      {"name": "head", "role": "head", "parent": "body", "joint": [16.0, 7.5, 10.0]},
+      {"name": "leg_fl", "role": "leg", "parent": "body", "joint": [12.75, 6.0, 12.83], "side": "l", "pair": 1},
+      {"name": "leg_fr", "role": "leg", "parent": "body", "joint": [19.25, 6.0, 12.83], "side": "r", "pair": 1},
+      {"name": "leg_ml", "role": "leg", "parent": "body", "joint": [12.25, 6.0, 18.38], "side": "l", "pair": 0},
+      {"name": "leg_mr", "role": "leg", "parent": "body", "joint": [19.75, 6.0, 18.38], "side": "r", "pair": 0},
+      {"name": "leg_hl", "role": "leg", "parent": "body", "joint": [12.5, 5.81, 22.88], "side": "l", "pair": 0},
+      {"name": "leg_hr", "role": "leg", "parent": "body", "joint": [19.5, 5.81, 22.88], "side": "r", "pair": 0}
+    ]
+  }
+}

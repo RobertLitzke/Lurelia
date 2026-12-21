@@ -1,36 +1,33 @@
 {
   "name": "bamboo_forest",
-  "version": 2,
+  "version": 4,
   "introduced_by": "jadewater",
-  "notes": "Wetter ground east of the Old Wall: giant bamboo in dense patches over long green grass, among small broadleaf trees and ferns, misty.",
+  "notes": "Wetter ground east of the Old Wall: giant bamboo in dense patches over long green grass, among small broadleaf trees and ferns, misty. Pure bamboo over its own litter, no broadleaf trees, so it reads apart from the jungle. v4: fallen culms on heaps of their leaves. No tree_moss crusts: the bark and rock carry moss painted flat.",
   "habitat": "tropical_forest",
   "priority": 4,
   "rules": {"moist": [0.62, 1.0], "elev": [2.5, 20]},
-  "surface": "meadow_grass",
+  "surface": "bamboo_litter",
   "subsurface": "dirt",
   "soil": 0.5,
   "map_color": [150, 168, 70],
   "plants": [
     {
       "plant": "giant_bamboo",
-      "density": 0.03,
+      "density": 0.035,
       "placement": {"verb": "clustered", "params": {"size": 30, "min": 0.3, "max": 0.55}}
     },
     {
       "plant": "golden_bamboo",
-      "density": 0.012,
+      "density": 0.03,
       "placement": {"verb": "clustered", "params": {"size": 20, "min": 0.4, "max": 0.6}}
     },
-    {"plant": "alder", "density": 0.003, "placement": {"verb": "scatter", "params": {}}},
-    {"plant": "oak", "density": 0.002, "placement": {"verb": "scatter", "params": {}}},
-    {"plant": "hazel", "density": 0.008, "placement": {"verb": "scatter", "params": {}}},
     {
       "plant": "fern",
       "density": 0.09,
       "placement": {"verb": "clustered", "params": {"size": 16, "min": 0.25, "max": 0.5}}
-    },
-    {"plant": "tree_moss", "density": 0.3}
+    }
   ],
+  "features": [{"structure": "fallen_culms", "density": 0.0025, "placement": {"verb": "lone", "params": {"spacing": 9}}}],
   "creatures": [
     {"creature": "panda", "count": 8.8},
     {"creature": "deer", "count": 4.4},

@@ -194,5 +194,6 @@
       "radius": 1.0,
       "mat": "tent2"
     }
-  ]
+  ],
+  "rig": {"plan": "fish", "bones": [{"name": "body", "role": "root"}]}
 }

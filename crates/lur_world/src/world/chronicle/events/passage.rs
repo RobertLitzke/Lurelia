@@ -29,6 +29,10 @@ pub struct Passage {
     wander: f32,
     #[serde(default)]
     poi: Option<String>,
+    /// The cave kind (library/caves/): its shape, rock, formations, light
+    /// and animals. Left out, the tube is carved as a plain round bore.
+    #[serde(default)]
+    cave: Option<String>,
 }
 
 impl Process for Passage {
@@ -37,6 +41,7 @@ impl Process for Passage {
         let pts: Vec<Vec2> = cx.points(&self.path)?;
         let lining = self.lining.as_ref().map(|m| cx.mat(m)).transpose()?.unwrap_or(0);
         let wall = self.wall.as_ref().map(|m| cx.mat(m)).transpose()?.unwrap_or(0);
+        let cave = crate::world::cave::kind(cx, self.cave.as_deref())?;
         let line = if self.wander > 0.0 { densify(&pts, self.wander, seed) } else { pts.clone() };
         let y = cx.f.sea + self.height;
         let n = line.len();
@@ -58,7 +63,7 @@ impl Process for Passage {
             let k = ((s as f32 + 1.0) / (self.shafts as f32 + 1.0) * n as f32) as usize;
             let p = line[k.min(n - 1)];
             let top = cx.f.height(p.x, p.y) + 1.0;
-            shafts.push(Tube { a: Vec3::new(p.x, y, p.y), b: Vec3::new(p.x, top, p.y), r: self.radius * 0.6, lining: 0, wall: 0 });
+            shafts.push(Tube { a: Vec3::new(p.x, y, p.y), b: Vec3::new(p.x, top, p.y), r: self.radius * 0.6, lining: 0, wall: 0, cave });
         }
         // Lined only under a real roof: where the rock over the tunnel is
         // thinner than the lining, it would show on the open ground.
@@ -79,7 +84,7 @@ impl Process for Passage {
             let mid = (w[0] + w[1]) * 0.5;
             let roof = [w[0], w[1], mid, mid + side, mid - side].iter().map(|p| cx.f.height(p.x, p.y)).fold(f32::MAX, f32::min);
             let lined = if roof > y + self.radius * 1.2 + 2.5 { lining } else { 0 };
-            segs.push(Tube { a: Vec3::new(w[0].x, y, w[0].y), b: Vec3::new(w[1].x, y, w[1].y), r: self.radius, lining: lined, wall });
+            segs.push(Tube { a: Vec3::new(w[0].x, y, w[0].y), b: Vec3::new(w[1].x, y, w[1].y), r: self.radius, lining: lined, wall, cave });
         }
         let tubes = &mut cx.state.get::<Tubes>().0;
         tubes.extend(segs);

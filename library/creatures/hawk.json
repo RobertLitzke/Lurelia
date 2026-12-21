@@ -22,6 +22,29 @@
     "legs": [232, 196, 60],
     "talons": [30, 26, 24]
   },
+  "morphs": [
+    {"name": "light", "weight": 16, "notes": "The usual red-tail: brown above, pale below with a dark belly band."},
+    {
+      "name": "rufous",
+      "weight": 3,
+      "notes": "The intermediate morph: a rusty breast and belly, the band dark through it.",
+      "colors": {"belly": [186, 120, 78], "band": [110, 64, 40], "body": [96, 66, 44]}
+    },
+    {
+      "name": "dark",
+      "weight": 1,
+      "notes": "The dark morph: chocolate all over, the tail still red. Commonest in the west.",
+      "colors": {
+        "body": [54, 38, 28],
+        "belly": [66, 46, 32],
+        "band": [50, 34, 24],
+        "head": [50, 36, 26],
+        "brow": [40, 28, 20],
+        "wing": [58, 42, 30],
+        "wing_tip": [36, 26, 20]
+      }
+    }
+  ],
   "behaviour": {
     "displays": [{"kind": "sky_dance"}],
     "movement": "soar",

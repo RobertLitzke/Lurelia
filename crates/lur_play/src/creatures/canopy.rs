@@ -1028,6 +1028,8 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                     hide: false,
                     pivot: m.pivot,
                     scale: morph.map_or(1.0, |m| m.scale),
+                    lift: look.lift,
+                    feet: None,
                 };
                 l.step(rig, m.voxel, &inp);
                 l.tilt = c.tilt;

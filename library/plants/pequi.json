@@ -1,0 +1,21 @@
+{
+  "name": "pequi",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Pequi, the cerrado tree: low, 5 to 8 m, a crooked trunk with corky bark and kinked limbs under a sparse rounded crown, standing apart on red earth.",
+  "form": "branching",
+  "height": [5, 8],
+  "trunk_radius": [0.22, 0.32],
+  "crown_radius": [2.4, 3.4],
+  "bark": "bark",
+  "leaf": "leaves",
+  "curve": "kinked",
+  "canopy": "tufts",
+  "leader": 0.1,
+  "fill": 0.45,
+  "spread": 0.7,
+  "max_slope": 0.7,
+  "thin_limbs": 0.14,
+  "trunk_taper": 0.45,
+  "site": {"wet": [0.05, 0.5]}
+}

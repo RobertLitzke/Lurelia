@@ -45,8 +45,8 @@
   "default_biome": "hemlow_pasture",
   "seabed_biome": "seabed",
   "seasons": [
-    "summer",
     "spring",
+    "summer",
     "autumn",
     "winter"
   ],
@@ -61,7 +61,7 @@
   "start_weather": "sun",
   "weathering": 0.5,
   "moss": 1.2,
-  "start_season": "summer",
+  "start_season": "spring",
   "spawn": [
     225,
     97

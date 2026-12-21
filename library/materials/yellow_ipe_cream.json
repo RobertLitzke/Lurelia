@@ -1,0 +1,9 @@
+{
+  "name": "yellow_ipe_cream",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Yellow ipe blossom gone pale: cream-gold crowns among the amber ones, the highlights of the grove, always letting petals go (`rains`).",
+  "like": "blossom_leaves",
+  "texture": {"base": [250, 222, 140], "alt": [255, 236, 178], "calm": {"base": [250, 222, 140], "alt": [255, 236, 178]}},
+  "rains": "petal_fall"
+}

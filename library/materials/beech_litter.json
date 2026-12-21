@@ -1,0 +1,21 @@
+{
+  "name": "beech_litter",
+  "version": 1,
+  "introduced_by": "hemlow",
+  "notes": "The floor of a beech wood: brown leaf litter with moss, twigs and a few mushrooms, in place of grass, which grows thin under beeches and cost ~1.5 ms in tufts. From Forest Lab (2026-12-18).",
+  "smooth": true,
+  "scatter": [
+    {"sprite": "leaf_litter", "share": 0.75},
+    {"sprite": "moss", "share": 0.15},
+    {"sprite": "twigs", "share": 0.08},
+    {"sprite": "mushrooms", "share": 0.02}
+  ],
+  "texture": {
+    "pattern": "blotch",
+    "base": [78, 62, 42],
+    "alt": [60, 68, 40],
+    "scale": 3,
+    "contrast": 1.0,
+    "calm": {"base": [84, 68, 48], "alt": [66, 74, 46]}
+  }
+}

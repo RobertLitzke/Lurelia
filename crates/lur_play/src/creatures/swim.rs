@@ -189,6 +189,15 @@ pub fn back_pose(rig: &crate::anim::Rig, pose: &mut crate::anim::Pose, t: f32, w
     let ease = t * t * (3.0 - 2.0 * t);
     let mix = |v: &mut Vec3, to: Vec3| *v = v.lerp(to, ease);
     let n = pose.bones.len();
+    if let Some(bp) = &rig.back_pose {
+        // the body's own pose (a faceted otter's, from its mesh file)
+        mix(&mut pose.bones[0], Vec3::new(0.0, 0.0, PI + (wag * 0.13).sin() * 0.12));
+        for (i, to) in bp.iter().enumerate().take(n).skip(1) {
+            let sway = if rig.bones[i].role == Role::Tail { Vec3::new(0.0, (wag * 0.2).sin() * 0.1, 0.0) } else { Vec3::ZERO };
+            mix(&mut pose.bones[i], *to + sway);
+        }
+        return;
+    }
     for (i, b) in rig.bones.iter().enumerate().take(n) {
         let upper = crate::anim::motors::upper_leg(rig, i);
         let v = &mut pose.bones[i];
@@ -201,6 +210,72 @@ pub fn back_pose(rig: &crate::anim::Rig, pose: &mut crate::anim::Pose, t: f32, w
             Role::Leg if upper => mix(v, Vec3::new(-0.35, 0.0, 0.0)),
             Role::Tail => mix(v, Vec3::new(0.15, (wag * 0.2).sin() * 0.1, 0.0)),
             _ => {}
+        }
+    }
+}
+
+/// Whether a rig swims with its tail: a sprawler whose tail is a chain of two
+/// bones or more (a crocodile, a caiman, a marine iguana). Seals, sea lions,
+/// walruses and turtles are sprawlers too, with one tail bone, and paddle.
+pub fn tail_driven(rig: &crate::anim::Rig) -> bool {
+    rig.plan == Some(Plan::Sprawler) && rig.bones.iter().filter(|b| b.role == Role::Tail).count() >= 2
+}
+
+/// The tail and legs of a swimmer that isn't a ray, `wag` radians into its
+/// beat at `speed` m/s (`air` mid-leap). The root is left to the caller,
+/// except that a tail-driven swimmer's body swings a little against its tail.
+pub fn swim_pose(rig: &crate::anim::Rig, pose: &mut crate::anim::Pose, wag: f32, speed: f32, air: bool) {
+    if tail_driven(rig) {
+        // A crocodile sweeps its tail in a slow wave that runs back down it:
+        // each bone lags the one before it, the swing grows toward the tip
+        // and is shared down the chain, so the tip's sweep stays near the
+        // total rather than adding up joint by joint.
+        let total = if air { 0.3 } else { (0.5 + speed * 0.15).min(0.8) };
+        let n = rig.bones.iter().filter(|b| b.role == Role::Tail).count();
+        let sum = (n * (n + 1) / 2) as f32;
+        pose.bones[0].y -= 0.05 * wag.sin();
+        for (i, b) in rig.bones.iter().enumerate() {
+            if b.role == Role::Tail {
+                // How far down the tail this bone is (0 at the base).
+                let mut k = 0;
+                let mut q = b.parent;
+                while let Some(j) = q {
+                    if rig.bones[j].role != Role::Tail {
+                        break;
+                    }
+                    k += 1;
+                    q = rig.bones[j].parent;
+                }
+                let share = (k + 1) as f32 / sum;
+                pose.bones[i] = Vec3::new(0.0, total * share * (wag - k as f32).sin(), 0.0);
+            } else if b.role == Role::Leg && b.side != 0.0 && crate::anim::motors::upper_leg(rig, i) {
+                // Legs tucked back against the body, drifting a little: the
+                // fore legs folded back along the flanks, the hind legs
+                // trailing. Swung back (pitch), then in toward the tail (yaw).
+                let drift = 0.06 * (wag * 0.5 + b.pair as f32).sin();
+                pose.bones[i] = if b.pair == 0 {
+                    Vec3::new(-1.9 + drift, -b.side * 0.6, b.side * 0.2)
+                } else {
+                    Vec3::new(-1.6 + drift, -b.side * 0.9, 0.0)
+                };
+            }
+        }
+        return;
+    }
+    for (i, b) in rig.bones.iter().enumerate() {
+        if b.role == Role::Tail {
+            let amp = if air { 0.15 } else { 0.35 + speed * 0.1 };
+            pose.bones[i] = Vec3::new(0.0, wag.sin() * amp.min(0.6), 0.0);
+        } else if b.role == Role::Leg && b.side != 0.0 && crate::anim::motors::upper_leg(rig, i) {
+            // Flippers: the front pair beat slowly up and down
+            // and sweep back (a turtle's flight through water);
+            // the hind pair trail and steer.
+            let ph = wag * 0.3;
+            pose.bones[i] = if b.pair == 0 {
+                Vec3::new(0.0, -b.side * 0.35 * (ph + 1.2).sin(), -b.side * 0.6 * ph.sin())
+            } else {
+                Vec3::new(0.0, -b.side * 0.5, -b.side * 0.15 * (ph * 0.5).sin())
+            };
         }
     }
 }
@@ -357,13 +432,18 @@ pub fn update(cx: &mut super::movers::StepCtx) {
     let bed = |x: f32, z: f32| terrain.bed(x, z);
     // The water's surface: a river's where there is one, else the sea's,
     // with the tide and the swell on it (`Terrain::sea_at`).
-    let surf = |x: f32, z: f32| terrain.inland_water(x, z).map_or_else(|| terrain.sea_at(x, z), |w| w.0.max(sea));
-    let in_river = |x: f32, z: f32| terrain.inland_water(x, z).is_some_and(|w| w.0 > sea);
+    // A river's surface where the renderer draws one (`Terrain::river_top`):
+    // held under the fields' level instead, fish rode half out of the water
+    // where the drawn surface sits lower, and hung in the air over water the
+    // renderer leaves out. Wet ground with no drawn water counts as dry.
+    let inland = |x: f32, z: f32| terrain.inland_water(x, z).and_then(|_| terrain.river_top(x, z));
+    let surf = |x: f32, z: f32| inland(x, z).map_or_else(|| terrain.sea_at(x, z), |w| w.max(sea));
+    let in_river = |x: f32, z: f32| inland(x, z).is_some_and(|w| w > sea);
     // The surface at low water: what the depth that steers a swimmer is
     // measured against, so schools keep out of water the ebb leaves dry.
     // Measured against the sea now, a salmon or a manta over the flats when
     // the tide went out was left lying on the sand.
-    let low = |x: f32, z: f32| terrain.inland_water(x, z).map_or_else(|| terrain.sea_low(x, z), |w| w.0.max(sea));
+    let low = |x: f32, z: f32| inland(x, z).map_or_else(|| terrain.sea_low(x, z), |w| w.max(sea));
     // Beyond the world's edge counts as dry, so nothing swims off it. Under
     // a roof (a sea cave) the height field holds the land overhead, so the
     // depth is down to the floor under the surface there, and rock at the
@@ -723,8 +803,12 @@ pub fn update(cx: &mut super::movers::StepCtx) {
             // seal keeps most of itself under, back awash at most: kept only
             // under the surface by its belly, a walrus rode on top of the
             // water like a log.
-            let under = models[l.model].height * if big { 0.75 } else { 0.0 };
-            l.pos.y = l.pos.y.clamp(b + 0.1, (top - 0.12 - under).max(b + 0.1));
+            // A small fish keeps its whole body under, back and fins too; in
+            // water shallower than it is tall it settles into the bed, which
+            // hides it, rather than standing out of the water.
+            let under = models[l.model].height * if big { 0.75 } else { 1.0 };
+            let hi = top - 0.12 - under;
+            l.pos.y = l.pos.y.clamp((b + 0.1).min(hi), hi.max(b - under * 0.5));
             // The bed is the floor under the fish (`bed_under`), but the
             // rock beside it is not in that: a step into a solid voxel is
             // refused and the fish turns back the way it came. (One already
@@ -796,22 +880,9 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                 p.bones[0].x += pitch;
                 a.pose = p;
             } else {
-                for (i, b) in rig.bones.iter().enumerate() {
-                    if b.role == Role::Tail {
-                        let amp = if f.air { 0.15 } else { 0.35 + speed * 0.1 };
-                        a.pose.bones[i] = Vec3::new(0.0, f.wag.sin() * amp.min(0.6), 0.0);
-                    } else if b.role == Role::Leg && b.side != 0.0 && crate::anim::motors::upper_leg(rig, i) {
-                        // Flippers: the front pair beat slowly up and down
-                        // and sweep back (a turtle's flight through water);
-                        // the hind pair trail and steer.
-                        let ph = f.wag * 0.3;
-                        a.pose.bones[i] = if b.pair == 0 {
-                            Vec3::new(0.0, -b.side * 0.35 * (ph + 1.2).sin(), -b.side * 0.6 * ph.sin())
-                        } else {
-                            Vec3::new(0.0, -b.side * 0.5, -b.side * 0.15 * (ph * 0.5).sin())
-                        };
-                    }
-                }
+                // A tail-driven swimmer sweeps its tail at about half a fish's beat.
+                let beat = if tail_driven(rig) { f.wag * 0.55 } else { f.wag };
+                swim_pose(rig, &mut a.pose, beat, speed, f.air);
             }
             if sp.beh.back_float {
                 back_pose(rig, &mut a.pose, f.back, f.wag);

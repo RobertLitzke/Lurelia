@@ -24,6 +24,7 @@
     {"creature": "wolf", "count": 2.0},
     {"creature": "bear", "count": 0.6},
     {"creature": "ice_elk", "count": 2.2},
-    {"creature": "stoat", "count": 2}
+    {"creature": "stoat", "count": 2},
+    {"creature": "moose", "count": 0.6}
   ]
 }

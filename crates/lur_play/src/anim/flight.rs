@@ -297,11 +297,13 @@ impl Flight {
         };
         // Big, slow wings beat shallower (a heron's, an eagle's).
         let deep = (self.beat / 3.5).clamp(0.5, 1.0);
-        // Downstroke quicker than upstroke: a sine bent toward the bottom.
+        // The downstroke stops well short of straight down: at 1.15 of the
+        // stroke, inner wing and tip together hung a small bird's wings
+        // under its belly like paddles (2026-12-17).
         let s = (TAU * self.phase).sin();
-        let wave = if s < 0.0 { s * 1.15 } else { s * 0.9 };
+        let wave = if s < 0.0 { s * 0.8 } else { s * 0.9 };
         let tip_wave = (TAU * (self.phase - 0.12)).sin();
-        (amp * deep * wave * self.flapping + dihedral + 0.5 * self.flare, tip_amp * deep * tip_wave * self.flapping + 0.05)
+        (amp * deep * wave * self.flapping + dihedral + 0.5 * self.flare, tip_amp * deep * tip_wave * self.flapping * if tip_wave < 0.0 { 0.7 } else { 1.0 } + 0.05)
     }
 
     pub fn compose(&self, rig: &Rig, voxel: f32) -> Pose {
@@ -336,19 +338,23 @@ impl Flight {
                     let tuck = (f + bounding_fold).min(1.0);
                     let spread_up = if inner { inner_up } else { tip_up };
                     let spread_yaw = if inner { side * 0.4 * self.flare } else { 0.0 };
-                    let (fold_yaw, fold_up) = if self.shuts_up {
+                    let (fold_pitch, fold_yaw, fold_up) = if self.shuts_up {
                         // Straight up, leaning in just enough to meet over
                         // the back; opening, down to nearly flat. A tip
                         // stays in line with its inner wing.
-                        (0.0, if inner { SHUT_UP * (1.0 - self.open) + 0.12 * self.open } else { 0.0 })
+                        (0.0, 0.0, if inner { SHUT_UP * (1.0 - self.open) + 0.12 * self.open } else { 0.0 })
+                    } else if let Some(fold) = rig.wing_fold {
+                        // A faceted body's own fold (the eagle's, inside its body)
+                        let [pitch, yaw, up] = fold[if inner { 0 } else { 1 }];
+                        (pitch, side * yaw, up)
                     } else if inner {
-                        (-side * 1.45, -0.25)
+                        (0.0, -side * 1.45, -0.25)
                     } else {
-                        (-side * 2.8, 0.0)
+                        (0.0, -side * 2.8, 0.0)
                     };
                     let up = spread_up * (1.0 - tuck) + fold_up * tuck;
                     let yaw = spread_yaw * (1.0 - tuck) + fold_yaw * tuck;
-                    p.bones[i] = Vec3::new(0.0, yaw, side * up);
+                    p.bones[i] = Vec3::new(fold_pitch * tuck, yaw, side * up);
                 }
                 Role::Tail => {
                     p.bones[i].x = 0.5 * self.flare * open + 0.12 * (self.t * 3.0).sin() * f;
@@ -367,7 +373,7 @@ impl Flight {
                 }
                 Role::Head => {
                     p.bones[i].y = self.look.0;
-                    p.bones[i].x = self.look.1 - 0.9 * (self.peck * std::f32::consts::PI).sin() - 0.3 * self.pitch + tip + reach;
+                    p.bones[i].x = self.look.1 - 0.9 * (self.peck * std::f32::consts::PI).sin() - 0.3 * self.pitch + tip * rig.fly_head + reach;
                     p.bones[i].z = -self.bank * 0.5;
                 }
                 Role::Neck => p.bones[i].x = -reach / necks as f32,
@@ -375,6 +381,7 @@ impl Flight {
             }
         }
         p.bones[0].x = self.pitch - tip;
+        p.fold = f;
         // A waddle: the body rolls onto each foot in turn.
         p.bones[0].z = self.bank + 0.07 * self.walk * f * (TAU * self.stride).sin();
         // Perched: stand on the feet, which hang below the model's floor.

@@ -3,8 +3,8 @@
   "version": 1,
   "introduced_by": "race_mutators",
   "title": "LOW GRAVITY",
-  "notes": "A kart with every wheel off the ground, and not on a loop, corkscrew or wall ride, falls at air of its gravity: longer, higher flights off every lip. On the ground nothing changes, so grip, braking and the ribbons are as they always are. Raced only on the courses listed, each checked with bot races and the throttle held flat over its biggest jumps (notes/KART_COURSES.md); in a cup it is on for those courses and off for the rest. The arena's LOW GRAVITY is low_gravity.json.",
+  "notes": "A kart with every wheel off the ground, and not on a loop, corkscrew or wall ride, falls at air of its gravity: longer, higher flights off every lip. On the ground nothing changes, so grip, braking and the ribbons are as they always are. Raced only on the courses listed, each checked with bot races and the throttle held flat over its biggest jumps; in a cup it is on for those courses and off for the rest. Left out: Hemlow Lanes, not judged while its own put-back fault stands, and Kitehold Rock, which already has its own glide and wind for floating karts and put karts back in its wind with this on. Where a course lightens karts itself the lighter of the two holds. The arena's LOW GRAVITY is low_gravity.json.",
   "help": "Karts in the air fall slowly: big air off every jump.",
-  "hooks": {"kart_low_gravity": {"air": 0.6, "float_s": 1.6, "courses": ["bonebight_bay", "cinderhorn_falls", "gannet_harbor", "glassfall_crater", "jadewater_caves", "kaldvik_fjord", "kitehold_rock", "lowmouth_bayou", "peregrine", "ribstrand", "saltmirror_array", "thornpan_delta", "vermilion"]}},
+  "hooks": {"kart_low_gravity": {"air": 0.6, "float_s": 1.6, "courses": ["bonebight_bay", "cinderhorn_falls", "gannet_harbor", "glassfall_crater", "jadewater_caves", "kaldvik_fjord", "lowmouth_bayou", "peregrine", "ribstrand", "saltmirror_array", "thornpan_delta", "vermilion"]}},
   "games": ["race"]
 }

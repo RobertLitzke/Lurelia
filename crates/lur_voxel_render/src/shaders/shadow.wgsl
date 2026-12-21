@@ -1,5 +1,10 @@
 // Depth-only shadow pass, one cascade per draw.
 
+// The haze common.wgsl's fog reads: no cave air here (scene.wgsl has it).
+fn haze_at(world: vec3<f32>) -> vec4<f32> {
+    return haze(world);
+}
+
 @vertex
 fn vs_shadow_terrain(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> {
     let q = quads[vi / 4u];

@@ -77,7 +77,7 @@
     {"op": "ellipsoid", "centre": [26.2, 1.1, 27.7], "radius": [1.2, 1.1, 1.0], "mat": "nail", "part": "leg_hr"},
     {"op": "ellipsoid", "centre": [28, 1.1, 27.7], "radius": [1.2, 1.1, 1.0], "mat": "nail", "part": "leg_hr"},
     {"op": "ellipsoid", "centre": [29.8, 1.1, 27.7], "radius": [1.2, 1.1, 1.0], "mat": "nail", "part": "leg_hr"},
-    {"op": "ellipsoid", "centre": [24, 25, 16.5], "radius": [5.6, 5.6, 4.6], "mat": "coat", "part": "neck"},
+    {"op": "ellipsoid", "centre": [24, 25, 16.5], "radius": [5.6, 5.6, 4.6], "mat": "coat", "part": "head"},
     {"op": "ellipsoid", "centre": [24, 26, 12], "radius": [6.3, 6.6, 6.0], "mat": "coat", "part": "head"},
     {"op": "ellipsoid", "centre": [24, 30.2, 13.5], "radius": [4.8, 4.6, 5.0], "mat": "coat", "part": "head"},
     {"op": "ellipsoid", "centre": [24, 33.2, 14], "radius": [3.0, 1.8, 3.2], "mat": "mane", "part": "head"},
@@ -518,10 +518,10 @@
   "vary": {"size": 0.08, "shade": 0.08, "hue": 0.03},
   "rig": {
     "plan": "quadruped",
+    "feed_head": 0.3,
     "bones": [
       {"name": "body", "role": "root"},
-      {"name": "neck", "role": "neck", "parent": "body", "joint": [24, 24.5, 20]},
-      {"name": "head", "role": "head", "parent": "neck", "joint": [24, 25, 14.5]},
+      {"name": "head", "role": "head", "parent": "body", "joint": [24, 25, 19]},
       {"name": "ear_l", "role": "ear", "parent": "head", "joint": [19, 27, 16], "side": "l"},
       {"name": "ear_r", "role": "ear", "parent": "head", "joint": [29, 27, 16], "side": "r"},
       {"name": "trunk", "role": "tail", "parent": "head", "joint": [24, 13, 4.5]},

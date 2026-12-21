@@ -1,0 +1,18 @@
+{
+  "name": "xt_flood_silt",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Bare grey-brown silt where the flood sat longest, cracked a little, with flood-wrack twigs and a few pebbles and rushes.",
+  "smooth": true,
+  "sprites": "grass",
+  "scatter": [{"sprite": "twigs", "share": 0.06}, {"sprite": "pebbles", "share": 0.04}, {"sprite": "rushes", "share": 0.03}],
+  "texture": {
+    "pattern": "noise",
+    "base": [118, 104, 78],
+    "alt": [132, 118, 88],
+    "scale": 5,
+    "contrast": 0.6,
+    "calm": {"base": [122, 108, 80], "alt": [136, 122, 90]}
+  },
+  "grass": {"sparse": 0.0, "dense": 0.12, "short": 1.0}
+}

@@ -157,10 +157,41 @@ pub enum Chime {
     Deep,
 }
 
+/// Where a kart's boost came from, for its sound (`Kind::Kick`): one family
+/// of whooshes, each with a top of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kick {
+    /// A drift let go.
+    Drift,
+    /// A boost pad.
+    Pad,
+    /// The BOOST item.
+    Item,
+    /// A clean landing.
+    Landing,
+    /// A rocket start.
+    Rocket,
+    /// BOUNTY ON THE LEADER paid out.
+    Bounty,
+}
+
+impl Kick {
+    pub const ALL: [Kick; 6] = [Kick::Drift, Kick::Pad, Kick::Item, Kick::Landing, Kick::Rocket, Kick::Bounty];
+}
+
 /// Something that happened, for the effects bus.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind {
     Shot(Report),
+    /// A kart's tyres squealing through a drift: held while posted
+    /// (`Noise::key` says whose), its pitch a step up each tier.
+    Squeal,
+    /// The slipstream's wind on the player, held while posted: the open
+    /// rush (false) and the narrow whistle it tightens into (true), mixed
+    /// by how far it has charged.
+    Wind(bool),
+    /// A boost beginning, by where it came from.
+    Kick(Kick),
     /// A beam being held; posted every step it is held, and the voice runs
     /// until the posts stop (`Noise::key` says whose).
     Beam(Report),
@@ -222,11 +253,23 @@ pub enum Kind {
     Jump,
     /// Landing, by how fast the fall was, m/s.
     Land(f32),
+    /// Running into a tree trunk, by the speed into it, m/s.
+    Thunk(f32),
     /// A jump pad's launch and a teleporter's crossing.
     Pad,
     Teleport,
     /// The player coming back in a match.
     Respawn,
+    /// A fighter's spawn coming: the rising hum under the ring on the floor
+    /// (shooter/spawn.rs), posted from the spawn point, and the chord it
+    /// resolves into as the fighter appears there.
+    SpawnRise,
+    SpawnArrive,
+    /// A kart's wheels coming down after a flight, by how hard its springs
+    /// were struck, m/s.
+    Touchdown(f32),
+    /// A spent casing striking the floor, by how fast, m/s.
+    Clink(f32),
     /// A flag taken, lost, returned or brought home: ours (true) or theirs.
     FlagTaken(bool),
     FlagDropped,

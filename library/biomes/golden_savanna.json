@@ -1,6 +1,6 @@
 {
   "name": "golden_savanna",
-  "version": 2,
+  "version": 3,
   "introduced_by": "thornpan",
   "notes": "Open savanna: gold tussock grass on rolling sand, flat-topped acacias in loose stands, baobabs standing alone a hundred metres apart, and termite mounds. The country between the water and the pans.",
   "habitat": "parkland",
@@ -25,7 +25,11 @@
     {"plant": "rabbitbrush", "density": 0.03, "placement": {"verb": "scatter", "params": {}}}
   ],
   "features": [
-    {"structure": "termite_mound", "density": 0.0004, "placement": {"verb": "lone", "params": {"spacing": 40}}},
+    {"structure": "termite_mound", "density": 0.00012, "placement": {"verb": "lone", "params": {"spacing": 40}}},
+    {"structure": "termite_mound_b", "density": 0.0001, "placement": {"verb": "lone", "params": {"spacing": 40}}},
+    {"structure": "termite_cathedral", "density": 4.8e-05, "placement": {"verb": "lone", "params": {"spacing": 40}}},
+    {"structure": "termite_stump", "density": 5.2e-05, "placement": {"verb": "lone", "params": {"spacing": 40}}},
+    {"structure": "termite_knobs", "density": 8e-05, "placement": {"verb": "lone", "params": {"spacing": 40}}},
     {"structure": "granite_stack", "density": 6e-05, "placement": {"verb": "lone", "params": {"spacing": 90}}}
   ],
   "creatures": [
@@ -40,6 +44,7 @@
     {"creature": "bee", "count": 11},
     {"creature": "lion", "count": 4.4},
     {"creature": "elephant", "count": 4.4},
+    {"creature": "rhino", "count": 3.3},
     {"creature": "spotted_hyena", "count": 4.4},
     {"creature": "nightjar", "count": 2.2},
     {"creature": "tortoise", "count": 2.2}

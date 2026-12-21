@@ -16,6 +16,7 @@
 //! there.
 
 mod arms;
+mod behind;
 mod board;
 pub mod brain;
 mod course;
@@ -74,6 +75,12 @@ pub const MAX_KARTS: usize = MAX_RIVALS as usize + 1;
 const WRONG_AFTER: f32 = 1.0;
 /// Seconds a new place must hold before it is told of.
 const PLACE_HOLD: f32 = 0.5;
+/// A drift's squeal (`engines`) by tier, before the first and at each of
+/// three: how loud at a couple of metres, and its pitch, a whole tone up
+/// each tier. Its held voice's key is this plus the kart.
+const SQUEAL_GAIN: [f32; 4] = [0.4, 0.5, 0.58, 0.66];
+const SQUEAL_PITCH: [f32; 4] = [0.9, 1.0, 1.122, 1.26];
+const SQUEAL_KEY: u32 = 3000;
 /// Hull points a rival must have lost to drive out of its way for a wrench.
 const WRENCH_AT: f32 = 25.0;
 
@@ -97,9 +104,14 @@ struct Pilot {
     /// its shield's flare.
     speed: f32,
     tier: u32,
+    /// Which way their drift turns, 1 right, -1 left, 0 none.
+    drift_dir: f32,
     boosting: bool,
     kick_was: f32,
     turned_was: f32,
+    /// Their last landing's air time and the race clock at it, for a headless
+    /// stop (`--race-until landed:N`).
+    landed: (f32, f32),
     /// A bot driving their car (headless runs).
     autopilot: Option<Driver>,
     /// Their lap times so far, laps counted, and when the lap under way
@@ -165,9 +177,11 @@ impl Pilot {
             place_new: (0, 0.0),
             speed: 0.0,
             tier: 0,
+            drift_dir: 0.0,
             boosting: false,
             kick_was: 0.0,
             turned_was: 0.0,
+            landed: (0.0, f32::MIN),
             autopilot,
             times: Vec::new(),
             counted: 0,
@@ -391,6 +405,9 @@ pub struct Race {
     /// share of the slipstream's push it had as it left.
     draft: Vec<f32>,
     sling: Vec<(f32, f32)>,
+    /// The kart each kart is in the slipstream of this step, for the air
+    /// ribbons.
+    towing: Vec<Option<usize>>,
     /// The walk down the grid before the countdown (intro.rs): seconds into
     /// it, whether Space is held to skip it, and the kart on the screen.
     walk: Option<f32>,
@@ -711,6 +728,33 @@ impl Race {
             "card" => matches!(self.phase, Phase::Grid(t) if t < 2.5) && self.cup.as_ref().is_none_or(|c| !c.results.is_empty()),
             "me-out" => self.gone.iter().any(|g| g.k == 0 && self.clock - g.at > 2.0),
             "bounty" => self.wanted().is_some_and(|k| k != 0 && (6.0..30.0).contains(&gap(k))),
+            // The markers for karts behind (behind.rs): exactly one,
+            // "behind:N" at least N, "passing" one about to pass.
+            "behind" => self.clock > 4.0 && self.behind(0).len() == 1,
+            "passing" => self.clock > 4.0 && self.behind(0).iter().any(|m| m.passing),
+            // Seat 0's drift at "drift:N" or above, a slipstream charging
+            // past half ("draft"), its slingshot just fired, and a boost
+            // just begun: seat 0's ("boost"), or a rival's a little way
+            // ahead of it ("boost-rival").
+            "draft" => self.clock > 5.0 && self.draft_charge(0) > 0.6 && self.towing.first().copied().flatten().is_some(),
+            "slingshot" => self.sling.first().is_some_and(|s| s.0 > 0.0) && self.pilots[0].laps.finish.is_none(),
+            "boost" => self.pilots[0].boosting && self.pilots[0].kick_was > 0.6 && self.pilots[0].laps.finish.is_none(),
+            "boost-rival" => self.bots.iter().enumerate().any(|(i, b)| b.car.kick_t > 0.6 && !b.ghost && (4.0..25.0).contains(&gap(self.humans + i))),
+            // Seat 0 came down from N seconds or more of air, a moment ago:
+            // "landed:N:S" stops S seconds after (default 0.12).
+            _ if what.starts_with("landed:") => {
+                let mut it = what[7..].split(':').map(|s| s.parse::<f32>().ok());
+                let (n, s) = (it.next().flatten().unwrap_or(1.0), it.next().flatten().unwrap_or(0.12));
+                let (air, at) = self.pilots[0].landed;
+                let since = self.clock - at;
+                air >= n && since >= s && since < s + 0.1
+            }
+            _ if what.starts_with("behind:") => self.clock > 4.0 && what[7..].parse::<usize>().is_ok_and(|n| self.behind(0).len() >= n),
+            _ if what.starts_with("drift:") => what[6..].parse::<u32>().is_ok_and(|n| self.pilots[0].tier >= n),
+            // A rival a little way ahead of seat 0 drifting at tier N or above.
+            _ if what.starts_with("drift-rival:") => what[12..]
+                .parse::<u32>()
+                .is_ok_and(|n| self.bots.iter().enumerate().any(|(i, b)| !b.ghost && b.car.drift_tier() >= n && (3.0..20.0).contains(&gap(self.humans + i)))),
             _ => self.hooks.iter().any(|h| h.flag(self, what)),
         }
     }
@@ -897,6 +941,7 @@ impl Race {
             held_t: Vec::new(),
             draft: Vec::new(),
             sling: Vec::new(),
+            towing: Vec::new(),
             walk: None,
             skip_walk: false,
             walk_who: 0,
@@ -2164,6 +2209,9 @@ impl Race {
             if let Some(t) = self.tally.get_mut(k) {
                 t.pads += 1;
             }
+            if let Some(p) = self.pilots.get_mut(k) {
+                p.moments.push(Moment::Boost(crate::noises::Kick::Pad));
+            }
         }
     }
 
@@ -2223,6 +2271,7 @@ impl Race {
     fn watch(&mut self, w: &[Wheel]) {
         for (h, wh) in w.iter().enumerate() {
             let turned = self.harm.get(h).map_or(0.0, |hm| hm.turned);
+            let clock = self.clock;
             let p = &mut self.pilots[h];
             if let Some(c) = wh.ride.car() {
                 p.my_pos = Vec2::new(c.pos().x, c.pos().z);
@@ -2234,7 +2283,18 @@ impl Race {
                     // Let go rather than lost: it fired its boost.
                     p.moments.push(Moment::DriftBoost(p.tier));
                 }
+                // Came down clean, and the landing paid a boost.
+                if wh.ride.drive_events.clean_landing && c.kick_t > p.kick_was {
+                    p.moments.push(Moment::Boost(crate::noises::Kick::Landing));
+                }
+                // Any landing after a flight: the juice letters the air time
+                // and celebrates the clean ones (juice/race.rs `landed`).
+                if let Some(l) = wh.ride.drive_events.landed {
+                    p.moments.push(Moment::Landed { air: l.air, impact: l.impact, clean: l.clean, trick: l.tricks.name() });
+                    p.landed = (l.air, clock);
+                }
                 p.tier = tier;
+                p.drift_dir = c.drift.map_or(0.0, |d| d.dir.signum());
                 p.kick_was = c.kick_t;
                 p.boosting = c.kick_t > 0.0;
                 if turned > p.turned_was {
@@ -2289,6 +2349,28 @@ impl Race {
         for (h, wh) in w.iter().enumerate().skip(1) {
             if let Some(c) = wh.ride.car() {
                 crate::noises::emit(crate::noises::Noise::engine(c.pos(), c.rpm, (self.bots.len() + h) as u32));
+            }
+        }
+        // Tyres squealing through a drift, every kart's near anyone, a step
+        // higher each tier; gone the step the drift ends.
+        let squeal = |k: usize, c: &Vehicle| {
+            if c.drift.is_none() || c.grounded == 0 || !near(c.pos()) {
+                return;
+            }
+            let tier = c.drift_tier().min(3) as usize;
+            let mut n = crate::noises::Noise::at(crate::noises::Kind::Squeal, c.pos(), SQUEAL_GAIN[tier]);
+            n.key = SQUEAL_KEY + k as u32;
+            n.pitch = SQUEAL_PITCH[tier];
+            crate::noises::emit(n);
+        };
+        for (h, wh) in w.iter().enumerate() {
+            if let (Some(c), false) = (wh.ride.car(), self.pilots.get(h).is_none_or(|p| p.laps.finish.is_some())) {
+                squeal(h, c);
+            }
+        }
+        for (i, b) in self.bots.iter().enumerate() {
+            if !b.ghost && !b.home() {
+                squeal(self.humans + i, &b.car);
             }
         }
     }
@@ -2724,6 +2806,7 @@ impl Activity for Race {
     fn overlay(&self, seat: usize, player: &Player, out: &mut lur_scene::overlay::Overlay) {
         self.arms.combat.draw(player.eye(1.0), out);
         self.draw_lock(seat, player, out);
+        self.draw_draft(seat, out);
     }
 
     fn marks(&self, seat: usize, player: &Player) -> Vec<crate::modes::Mark> {
@@ -2767,6 +2850,10 @@ impl Activity for Race {
         if matches!(self.phase, Phase::Racing) {
             feel.draft = self.draft_charge(seat);
             feel.threat = self.threat(seat);
+            if let Some(p) = self.pilots.get(seat).filter(|p| p.drift_dir != 0.0 && p.laps.finish.is_none()) {
+                feel.drift = (p.tier.min(3) as f32 + 1.0) / 4.0;
+                feel.drift_dir = p.drift_dir;
+            }
         }
     }
 

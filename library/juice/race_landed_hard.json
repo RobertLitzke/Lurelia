@@ -1,0 +1,11 @@
+{
+  "name": "race_landed_hard",
+  "version": 1,
+  "introduced_by": "kart_landing",
+  "notes": "A bad landing after 0.9 s or more in the air that struck at 9 m/s or more: HARD LANDING in the alert lettering, small, the seconds under it, a deep dip and a jolt, a dull thump. Nothing celebrates it.",
+  "color": [170, 160, 150],
+  "say": {"size": 2.0, "hold_s": 0.9, "priority": 2, "expire_s": 0.6, "style": "race_alert"},
+  "view": {"dip": 0.16, "shake": 0.12, "roll_deg": 0.8, "attack": 0.02, "secs": 0.45},
+  "sound": {"chime": "thud", "gain": 0.7, "pitch": 0.8},
+  "rumble": 0.6
+}

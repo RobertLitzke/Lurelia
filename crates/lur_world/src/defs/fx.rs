@@ -100,6 +100,17 @@ pub struct FxDef {
     /// falling through it.
     #[serde(default)]
     pub settle: bool,
+    /// With `settle`: the share of its speed it keeps when it strikes the
+    /// ground hard enough, bouncing up again rather than lying there, and
+    /// tinkling as it does (`Fx::clinks`). 0 lies where it lands. A build
+    /// from before it lets it lie at once.
+    #[serde(default)]
+    pub bounce: f32,
+    /// The most of this kind alive at once; a new one past it takes the
+    /// oldest one's place. 0 for no cap of its own (`MAX_PARTICLES` still
+    /// holds).
+    #[serde(default)]
+    pub most: u32,
     /// A sideways swing as it falls, m/s: how a leaf comes down.
     #[serde(default)]
     pub flutter: f32,
@@ -121,4 +132,10 @@ pub struct FxDef {
     /// at the muzzle doesn't fill the view.
     #[serde(default = "near_fade")]
     pub near_fade: f32,
+    /// A `leaf` drawn as a sheet of cloth instead: a big rectangle that
+    /// rolls slowly about its middle and ripples in folds as it goes,
+    /// rather than an oval spinning fast (Los Almendros' rising sheets).
+    /// A key, not a shape, so builds from before it still draw a leaf.
+    #[serde(default)]
+    pub cloth: bool,
 }

@@ -1,0 +1,27 @@
+{
+  "name": "xt_cerrado_grass",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "The cerrado's ground: tussock grass gone gold in clumps, red earth showing between them, with pebbles of ironstone and dry twigs in the gaps.",
+  "like": "savanna_grass",
+  "smooth": true,
+  "sprites": "grass",
+  "scatter": [{"sprite": "straw", "share": 0.04}, {"sprite": "pebbles", "share": 0.04}, {"sprite": "twigs", "share": 0.03}],
+  "texture": {
+    "pattern": "blotch",
+    "base": [160, 140, 90],
+    "alt": [150, 104, 70],
+    "scale": 6,
+    "contrast": 1.0,
+    "calm": {"base": [172, 150, 100], "alt": [160, 112, 76]}
+  },
+  "top": {
+    "pattern": "blotch",
+    "base": [170, 148, 96],
+    "alt": [156, 110, 74],
+    "scale": 6,
+    "contrast": 1.0,
+    "calm": {"base": [180, 158, 106], "alt": [166, 118, 80]}
+  },
+  "grass": {"sparse": 0.0, "dense": 0.5, "short": 2.2}
+}

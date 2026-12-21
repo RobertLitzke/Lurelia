@@ -1,0 +1,22 @@
+{
+  "name": "aurora_eel_sea",
+  "version": 1,
+  "introduced_by": "kaldvik",
+  "notes": "school: The aurora eel in the sea: the same glowing eel swimming slowly through the dark of the fjord at night, alone or in pairs, well under the surface.",
+  "behaviour": {
+    "movement": "school",
+    "habit": "open",
+    "walk_speed": 0.9,
+    "flee_speed": 2.0,
+    "wary": 5,
+    "flightiness": 0.2,
+    "leap": 0,
+    "above_bed": [2.0, 12.0],
+    "shallows": 6,
+    "spawn_chance": 0.05,
+    "group": {"size": [1, 2], "spacing": 4.0, "range": 10},
+    "active": "nocturnal",
+    "off_hours": 0.0
+  },
+  "like": "aurora_eel"
+}

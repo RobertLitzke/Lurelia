@@ -52,13 +52,32 @@ pub struct Play {
     /// Its sound's pitch against the recipe's.
     pub pitch: f32,
     pub say: Option<Say>,
+    /// A sound of the game's own in place of the recipe's chime, at the
+    /// recipe's gain: a boost's kick by its source. The recipe's chime
+    /// stays for older builds, whose `Chime` has no such name.
+    pub noise: Option<crate::noises::Kind>,
 }
 
 impl Play {
     pub fn of(recipe: &'static str) -> Play {
-        Play { recipe, amount: 1.0, ink: None, at: None, side: 1.0, pitch: 1.0, say: None }
+        Play { recipe, amount: 1.0, ink: None, at: None, side: 1.0, pitch: 1.0, say: None, noise: None }
     }
 }
+
+/// The drift on the camera (`Juice::camera`): the shake at the top tier,
+/// and how far the eye slides to the outside of the turn, metres, with how
+/// fast it eases there and back, a second. Small: the chase must stay
+/// readable.
+const DRIFT_SHAKE: f32 = 0.035;
+const DRIFT_SLIDE_M: f32 = 0.28;
+const DRIFT_SLIDE_RATE: f32 = 2.5;
+/// The pad rumble a drift builds to at the top tier.
+const DRIFT_RUMBLE: f32 = 0.12;
+/// The slipstream's wind (`Juice::step`): how loud at full charge, how far
+/// its pitch rises, and its two held voices' keys.
+const WIND_GAIN: f32 = 0.32;
+const WIND_RISE: f32 = 0.35;
+const WIND_KEY: u32 = 3100;
 
 /// Decides what a game's moments and feel look like. One per way of playing.
 trait Director: Send {
@@ -125,6 +144,8 @@ const FOV_MOST: [f32; 2] = [-0.08, 0.14];
 const ROLL_MOST: f32 = 2.5;
 const SHAKE_MOST: f32 = 0.3;
 const FRINGE_MOST: f32 = 1.0;
+/// The most the eye drops for the recipes' `dip` together, metres.
+const DIP_MOST: f32 = 0.3;
 const TINT_MOST: f32 = 0.6;
 /// Edge flashes start at least this far apart, so there are never more than
 /// three in a second.
@@ -340,6 +361,10 @@ pub struct Juice {
     grip: f32,
     /// The slowing under way: the world's speed, and real seconds left.
     slow: Option<(f32, f32)>,
+    /// How far the eye has slid to the outside of a drift, metres to the
+    /// right, now and last step.
+    slide: f32,
+    prev_slide: f32,
 }
 
 impl Default for Juice {
@@ -368,6 +393,8 @@ impl Default for Juice {
             safe: 0.0,
             grip: 0.0,
             slow: None,
+            slide: 0.0,
+            prev_slide: 0.0,
         }
     }
 }
@@ -475,7 +502,8 @@ impl Juice {
         }
         let (Some(d), Some(i)) = (d, def) else { return };
         if let Some(s) = d.sound.as_ref().filter(|_| mix.sound > 0.0) {
-            let mut n = crate::noises::Noise::ear(crate::noises::Kind::Chime(s.chime), s.gain * p.amount * mix.sound);
+            let kind = p.noise.unwrap_or(crate::noises::Kind::Chime(s.chime));
+            let mut n = crate::noises::Noise::ear(kind, s.gain * p.amount * mix.sound);
             n.pitch = s.pitch * p.pitch;
             crate::noises::emit(n);
         }
@@ -507,6 +535,26 @@ impl Juice {
         self.t += dt;
         self.thump.1 += dt;
         self.ease(dt);
+        // A drift: the eye eases to the outside of the turn and back, and a
+        // small rumble builds with the tier.
+        self.prev_slide = self.slide;
+        let want = if feel.on_foot { 0.0 } else { -feel.drift_dir * DRIFT_SLIDE_M * feel.drift.clamp(0.0, 1.0) };
+        self.slide += (want - self.slide) * (1.0 - (-DRIFT_SLIDE_RATE * dt).exp());
+        if feel.drift > 0.0 {
+            self.rumble = self.rumble.max(DRIFT_RUMBLE * feel.drift.min(1.0) * mix.rumble);
+        }
+        // The slipstream's wind: the open rush gives way to the whistle as
+        // it charges, both rising. Held while posted, so it stops when the
+        // slipstream does.
+        if feel.draft > 0.0 && mix.sound > 0.0 && self.context == Context::Race {
+            let c = feel.draft.min(1.0);
+            for (tight, gain) in [(false, 1.0 - 0.8 * c), (true, c)] {
+                let mut n = crate::noises::Noise::ear(crate::noises::Kind::Wind(tight), WIND_GAIN * gain * mix.sound);
+                n.key = WIND_KEY + u32::from(tight);
+                n.pitch = 1.0 + WIND_RISE * c;
+                crate::noises::emit(n);
+            }
+        }
         let mut out = Vec::new();
         self.director.feel(&feel, dt, &mut out);
         for p in out {
@@ -634,7 +682,13 @@ impl Juice {
         c.fov_scale *= 1.0 + (eased - 1.0 + kick) * m;
 
         let right = c.fwd.cross(Vec3::Y).normalize_or(Vec3::X);
-        let shake = (self.feel.shake + self.sum(ahead, |d| d.view.as_ref().map(|v| (v.shake, v.attack, v.secs)))).min(SHAKE_MOST) * m;
+        // A drift's slide to the outside of the turn, between the steps.
+        if !self.feel.on_foot {
+            let slide = self.prev_slide + (self.slide - self.prev_slide) * alpha;
+            c.eye += right * slide * m;
+        }
+        let drift = DRIFT_SHAKE * self.feel.drift.clamp(0.0, 1.0);
+        let shake = (self.feel.shake + drift + self.sum(ahead, |d| d.view.as_ref().map(|v| (v.shake, v.attack, v.secs)))).min(SHAKE_MOST) * m;
         if !self.feel.on_foot && shake > 1e-4 {
             // Part way into the step, as everything drawn is: the clock
             // moves in 60 Hz steps, and a shake read off it stood still for
@@ -645,6 +699,12 @@ impl Juice {
             let turn = Quat::from_rotation_y(yaw) * Quat::from_axis_angle(right, pitch);
             c.fwd = turn * c.fwd;
             c.up = turn * c.up;
+        }
+
+        // A landing: the eye drops and comes back, along the view's own up.
+        let dip = self.sum(ahead, |d| d.view.as_ref().map(|v| (v.dip, v.attack, v.secs))).clamp(0.0, DIP_MOST);
+        if dip > 1e-4 {
+            c.eye -= c.up.normalize_or(Vec3::Y) * dip * m;
         }
 
         let roll: f32 = self.live.iter().filter_map(|l| self.defs[l.def].view.as_ref().map(|v| v.roll_deg * l.side * l.amount * envelope(l.age + ahead, v.attack, v.secs))).sum();

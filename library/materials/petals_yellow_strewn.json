@@ -1,0 +1,17 @@
+{
+  "name": "petals_yellow_strewn",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Grass strewn with fallen yellow ipe petals: the ring round the yellow grove, where the petals thin out into the plain.",
+  "smooth": true,
+  "sprites": "grass",
+  "texture": {
+    "pattern": "speckle",
+    "base": [104, 132, 56],
+    "alt": [236, 188, 46],
+    "scale": 6,
+    "contrast": 1.0,
+    "calm": {"base": [104, 132, 56], "alt": [236, 188, 46]}
+  },
+  "grass": {"sparse": 0.5, "dense": 0.85, "short": 1.0}
+}

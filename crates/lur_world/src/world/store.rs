@@ -21,7 +21,8 @@ pub enum Cell {
     Open,
     /// Vines and herb markers: nothing collides with them.
     Passable,
-    /// Leaves and needles: walkers stand on them, the bike brushes through.
+    /// Leaves and needles: the player stands on them; animals on foot
+    /// (`physics::hits_firm`) and the bike brush through.
     Foliage,
     /// Water drawn as voxels: a filled pool in an imported map. A swimmer
     /// passes through it (`physics::hits_wet`); everything else -- walkers,

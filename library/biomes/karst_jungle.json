@@ -1,8 +1,8 @@
 {
   "name": "karst_jungle",
-  "version": 3,
+  "version": 6,
   "introduced_by": "jadewater",
-  "notes": "The lowland between the Old Wall and the lagoon: banyans over oak and alder, ferns, vines on everything.",
+  "notes": "The lowland between the Old Wall and the lagoon: banyans over oak and alder, ferns, vines on everything. v4: no temperate oak, alder or hazel; sprawling banyans and figs in Jadewater's emerald and teal, more lianas, moss and fern under them. No tree_moss crusts: the bark and rock carry moss painted flat. v5: old stumps with roots over the floor, and mossy logs, so the floor has something standing proud of it. Forest Lab, promoted 2026-12-18: taller banyans in tiered crowns and more of them, a lone giant kapok, cecropia, heliconia, palms, cycads and elephant ears in the wet shade, ferns and bromeliads thick on the floor.",
   "habitat": "tropical_forest",
   "priority": 1,
   "rules": {},
@@ -13,43 +13,72 @@
   "plants": [
     {
       "plant": "banyan",
-      "density": 0.0016,
-      "placement": {"verb": "clustered", "params": {"size": 60, "min": 0.3, "max": 0.6}}
-    },
-    {
-      "plant": "oak",
       "density": 0.006,
-      "placement": {"verb": "clustered", "params": {"size": 40, "min": 0.35, "max": 0.6}}
+      "placement": {"verb": "clustered", "params": {"size": 60, "min": 0.3, "max": 0.8}},
+      "morph": {"emerald": 3, "teal": 1, "moss": 2}
     },
-    {"plant": "alder", "density": 0.003, "placement": {"verb": "scatter", "params": {}}},
-    {"plant": "hazel", "density": 0.008, "placement": {"verb": "scatter", "params": {}}},
     {
       "plant": "fern",
-      "density": 0.06,
-      "placement": {"verb": "clustered", "params": {"size": 18, "min": 0.3, "max": 0.55}}
+      "density": 0.5,
+      "placement": {"verb": "clustered", "params": {"size": 18, "min": 0.2, "max": 1.0}}
     },
     {
       "plant": "cliff_banyan",
       "density": 0.004,
-      "placement": {"verb": "gradient", "params": {"min": 1.2, "max": 4.0}, "field": "slope"}
+      "placement": {"verb": "gradient", "params": {"min": 1.2, "max": 4.0}, "field": "slope"},
+      "morph": {"emerald": 3, "teal": 1, "moss": 2}
     },
     {"plant": "hanging_vine", "density": 0.25, "placement": {"verb": "scatter", "params": {}}},
     {"plant": "wisteria", "density": 0.08, "placement": {"verb": "scatter", "params": {}}},
-    {"plant": "small_fig", "density": 0.004, "placement": {"verb": "scatter", "params": {}}},
+    {
+      "plant": "small_fig",
+      "density": 0.02,
+      "placement": {"verb": "clustered", "params": {"size": 12, "min": 0.2, "max": 1.0}},
+      "morph": {"emerald": 3, "teal": 1, "moss": 2}
+    },
     {
       "plant": "flowering_cherry",
       "density": 0.002,
       "placement": {"verb": "clustered", "params": {"size": 40, "min": 0.4, "max": 0.6}}
     },
     {"plant": "shelf_fungus", "density": 0.1},
-    {"plant": "tree_moss", "density": 0.4},
-    {"plant": "strangler_fig", "density": 0.0002, "placement": {"verb": "lone", "params": {"spacing": 30}}},
-    {"plant": "liana", "density": 0.15, "placement": {"verb": "scatter", "params": {}}}
+    {
+      "plant": "strangler_fig",
+      "density": 0.0004,
+      "placement": {"verb": "lone", "params": {"spacing": 30}},
+      "morph": {"emerald": 3, "teal": 1, "moss": 2}
+    },
+    {"plant": "liana", "density": 0.3, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "giant_kapok", "density": 0.0002, "placement": {"verb": "lone", "params": {"spacing": 70}}},
+    {"plant": "cecropia", "density": 0.01, "placement": {"verb": "scatter", "params": {}}},
+    {
+      "plant": "heliconia",
+      "density": 0.05,
+      "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.3, "max": 1.0}}
+    },
+    {
+      "plant": "buriti_palm",
+      "density": 0.003,
+      "placement": {"verb": "clustered", "params": {"size": 30, "min": 0.3, "max": 1.0}}
+    },
+    {
+      "plant": "cycad",
+      "density": 0.015,
+      "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.3, "max": 1.0}}
+    },
+    {
+      "plant": "elephant_ear",
+      "density": 0.12,
+      "placement": {"verb": "clustered", "params": {"size": 12, "min": 0.15, "max": 1.0}}
+    },
+    {"plant": "bromeliad", "density": 0.6, "placement": {"verb": "scatter", "params": {}}}
   ],
   "features": [
     {"structure": "shrine_ruin", "density": 0.0002, "placement": {"verb": "lone", "params": {"spacing": 110}}},
     {"structure": "stone_stupa", "density": 0.0004, "placement": {"verb": "lone", "params": {"spacing": 70}}},
-    {"structure": "stone_lantern", "density": 0.0003, "placement": {"verb": "scatter", "params": {}}}
+    {"structure": "stone_lantern", "density": 0.0003, "placement": {"verb": "scatter", "params": {}}},
+    {"structure": "jungle_stump", "density": 0.0012, "placement": {"verb": "lone", "params": {"spacing": 16}}},
+    {"structure": "mossy_log", "density": 0.0004, "placement": {"verb": "lone", "params": {"spacing": 40}}}
   ],
   "creatures": [
     {"creature": "boar", "count": 8.8},

@@ -1,7 +1,7 @@
 {
   "name": "maya_ballcourt",
   "version": 1,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "A Classic Maya ball court, two parallel sloped-bench platforms 28 m long and 7.5 m wide, with aprons rising to 3 m and ruined room walls to 4.8 m, facing across a 6 m alley that runs along Z; the alley is open at both ends. Each has a red-stucco apron, a ruined range room on top and a back stair; one carved ring still stands high on the west apron, the other has fallen into the alley, and three round markers lie in the floor.",
   "size": [104, 20, 116],
   "anchor": [52, 0, 58],

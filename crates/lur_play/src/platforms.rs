@@ -812,6 +812,23 @@ pub fn build(defs: &[PlatformDef], lib: &Library, colours: &mut Vec<[f32; 4]>, p
             built.push(Built { dims, model: out.len(), mat, drop: d.model_drop });
             let mut model = models::from_cells(&cells, VOXEL_M, half_w, wy as f32 * VOXEL_M);
             model.block = (models::FIXED_SLOTS + start) as u32;
+            if let Some(name) = &d.mesh {
+                match crate::anim::facets::load_prop(name) {
+                    Ok(Some(f)) => {
+                        let slots: Vec<u8> = f.colours.iter().map(|c| models::block_slot(colours, start, models::linear_colour(&c[..]))).collect();
+                        let pivot = model.pivot;
+                        let pack = |p: Option<&crate::anim::facets::Part>| p.map_or(Vec::new(), |p| crate::anim::facets::pack(p, glam::Vec3::ZERO, pivot, VOXEL_M, &slots));
+                        let (near, far) = (pack(f.near.get("body")), pack(f.far.get("body")));
+                        if near.is_empty() {
+                            problems.push(format!("{who}: mesh {name} has no body triangles"));
+                        } else {
+                            model.lod = Some(Box::new(models::Lods { near, far, faceted: true, ..Default::default() }));
+                        }
+                    }
+                    Ok(None) => problems.push(format!("{who}: no mesh library/meshes/props/{name}.json")),
+                    Err(e) => problems.push(format!("{who}: {e}")),
+                }
+            }
             out.push(model);
             continue;
         }
@@ -897,6 +914,7 @@ mod tests {
             glow: 0.0,
             model: None,
             model_drop: 0.0,
+            mesh: None,
             floats: false,
             absolute: false,
         };
@@ -934,6 +952,7 @@ mod tests {
             glow: 0.0,
             model: None,
             model_drop: 0.0,
+            mesh: None,
             floats: false,
             absolute: false,
         };
@@ -1312,6 +1331,7 @@ mod tests {
                 glow: 0.0,
                 model: None,
                 model_drop: 0.0,
+                mesh: None,
                 floats: false,
                 absolute: false,
             })
@@ -1419,6 +1439,7 @@ fn door_def(p: &crate::world::fields::Placed, s: &crate::world::shape::Shape, lo
         glow: 0.0,
         model: None,
         model_drop: 0.0,
+        mesh: None,
         floats: false,
         absolute: true,
     })

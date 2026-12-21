@@ -7,8 +7,6 @@ use super::*;
 pub(super) struct TreeFields {
     /// Tree voxels among the 3x3x3 around each voxel (0 to 27).
     pub(super) dens: Vec<u8>,
-    /// Ground anywhere in the 4x4x4 voxels around each lattice point.
-    pub(super) ground: Vec<bool>,
 }
 
 impl TreeFields {
@@ -31,29 +29,17 @@ impl TreeFields {
                 *d = if c >= 1 && c + 1 < dims[a] { src[i - strides[a]] + src[i] + src[i + strides[a]] } else { 0 };
             }
         }
-        // Separable 4-wide ORs: lattice point c covers voxels c-2 ..= c+1.
-        let mut ground = pooled(|p| &mut p.ground, 0, false);
-        ground.extend(v.iter().map(|&m| smooths(m)));
-        let mut gsrc = pooled(|p| &mut p.ground_tmp, PAD3, false);
-        for a in 0..3 {
-            gsrc.copy_from_slice(&ground);
-            for (i, g) in ground.iter_mut().enumerate() {
-                let c = coord(i, a);
-                *g = c >= 2 && c + 1 < dims[a] && (0..4).any(|o| gsrc[i + o * strides[a] - 2 * strides[a]]);
-            }
-        }
         POOL.with(|p| {
             let mut p = p.borrow_mut();
             p.dens_tmp = src;
-            p.ground_tmp = gsrc;
         });
-        Self { dens, ground }
+        Self { dens }
     }
 }
 
 /// Corner offset (x, y, z) in sixteenths of a voxel of the tree corner at padded
 /// lattice point (x, y, z), or None when the eight voxels around it are not all
-/// tree or air (or are all one of them), or ground lies within a voxel.
+/// tree or air (or are all one of them).
 pub(super) fn round_corner(v: &[Mat; PAD3], f: &mut Option<TreeFields>, x: isize, y: isize, z: isize) -> Option<[i32; 3]> {
     let mut solid = [[[false; 2]; 2]; 2];
     let mut count = 0;
@@ -88,16 +74,10 @@ pub(super) fn round_corner(v: &[Mat; PAD3], f: &mut Option<TreeFields>, x: isize
         return Some([0; 3]);
     }
     let f = f.get_or_insert_with(|| TreeFields::new(v));
-    // Ground in the 4x4x4 voxels around: stay square. The ground rules move a
-    // corner by which face asks, which is only safe beside other vertical
-    // moves; this keeps every corner next to a rounded one unmoved.
-    // Built things skip it: ground among their own eight voxels already kept
-    // the corner square (it doesn't round), and nearer than that no ground
-    // face shares the corner. Without this a wall on a slab one voxel thick
-    // kept its foot square and bevelled the row above, a row of teeth.
-    if !steps && f.ground[idx(x, y, z)] {
-        return None;
-    }
+    // Ground among the eight already returned above (it doesn't round), so
+    // bark right down to the soil rounds. A 4x4x4 window of ground once kept
+    // the bottom half metre of every trunk square, and a flared foot became
+    // a plinth of cubes; the mesh closure tests hold without it.
     let dens = |i: usize, j: usize, k: usize| f.dens[idx(x - 1 + i as isize, y - 1 + j as isize, z - 1 + k as isize)] as i32;
     // Each crossing edge contributes the point where the blurred density
     // (tree share of 27) passes the half-way level, kept on the edge's middle

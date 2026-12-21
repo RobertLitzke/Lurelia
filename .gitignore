@@ -19,8 +19,7 @@ __pycache__/
 # Design notes and working history, kept locally.
 /notes/
 
-# Tools that read other people's data, and what they produce
-# (third_party/README.md).
+# Tools that read other people's data, and what they produce.
 /third_party/
 # Arena map scripts; they finish through the git-ignored importer above.
 /tools/arena/
@@ -28,7 +27,7 @@ __pycache__/
 /library/structures/ut_*.json
 /worlds/ut_*/
 
-# Worlds and tools kept out of the published game (local/README.md): the city
+# Worlds and tools kept out of the published game: the city
 # worlds built from map data, their importer, the original noise island.
 /local/
 # Small test games on the shared crates (ARCHITECTURE.md), kept locally.
@@ -37,9 +36,11 @@ __pycache__/
 # Screenshots and previews are throwaway; the sprite art is content.
 *.png
 *.jpg
+*.jpeg
 !docs/*.png
 !library/sprites/*.png
 !worlds/*/pictures/*.png
+!worlds/*/card.png
 !worlds/*/schematic.png
 !library/kart_cards/*.png
 !library/logo/*.png

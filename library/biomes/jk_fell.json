@@ -28,7 +28,8 @@
     {"creature": "wallcreeper", "count": 2},
     {"creature": "bearded_vulture", "count": 1},
     {"creature": "snowfinch", "count": 6},
-    {"creature": "marmot", "count": 3}
+    {"creature": "marmot", "count": 3},
+    {"creature": "column_bear", "count": 0.6}
   ],
   "sound": {"wind": 1.35}
 }

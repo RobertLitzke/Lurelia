@@ -7,6 +7,11 @@
 // so its dent has to be deep to show at all: a dent in snow goes blue-grey, one in mud
 // dark, one in sand a soft shade with a raised rim.
 
+// The haze common.wgsl's fog reads: no cave air here (scene.wgsl has it).
+fn haze_at(world: vec3<f32>) -> vec4<f32> {
+    return haze(world);
+}
+
 struct GpuSign {
     a: vec4<f32>, // xyz on the drawn ground, w = length (m)
     b: vec4<f32>, // heading, wear 0..1, foot, bed

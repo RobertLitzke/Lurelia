@@ -1,0 +1,18 @@
+{
+  "name": "sacbe_overgrown",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "The top of an old Maya sacbe long given back to the forest: lime and rubble under a skin of grass, moss and leaf litter, a little paler and stonier than the floodplain round it, so the causeway reads as a low straight bank rather than a road.",
+  "smooth": true,
+  "sprites": "grass",
+  "scatter": [{"sprite": "moss", "share": 0.08}, {"sprite": "lichen", "share": 0.02}],
+  "texture": {
+    "pattern": "noise",
+    "base": [92, 124, 58],
+    "alt": [116, 128, 82],
+    "scale": 3,
+    "contrast": 0.9,
+    "calm": {"base": [96, 128, 60], "alt": [118, 130, 84]}
+  },
+  "grass": {"sparse": 0.6, "dense": 1.0, "short": 1.4}
+}

@@ -5,6 +5,7 @@
   "id": 25,
   "smooth": true,
   "sprites": "grass",
+  "scatter": [{"sprite": "glass_shards", "share": 0.05}],
   "texture": {
     "pattern": "noise",
     "base": [124, 130, 122],

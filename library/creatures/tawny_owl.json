@@ -18,6 +18,25 @@
     "eye": [40, 26, 20],
     "pupil": [8, 6, 6]
   },
+  "morphs": [
+    {"name": "rufous", "weight": 3, "notes": "The warm brown bird of western woods."},
+    {
+      "name": "grey",
+      "weight": 2,
+      "notes": "The grey morph: cold grey-brown where the other is rufous, commoner to the north and east.",
+      "colors": {
+        "body": [128, 118, 104],
+        "head": [120, 110, 96],
+        "wing": [110, 100, 88],
+        "tail": [104, 96, 84],
+        "tufts": [120, 110, 96],
+        "disc": [176, 168, 152],
+        "mottle": [96, 88, 78],
+        "bib": [200, 192, 178],
+        "legs": [170, 158, 138]
+      }
+    }
+  ],
   "behaviour": {
     "movement": "circle",
     "fly_height": 5,

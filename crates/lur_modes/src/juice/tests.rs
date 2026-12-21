@@ -57,6 +57,10 @@ fn every(c: Context) -> Vec<Moment> {
                     M::DriftTier(3),
                     M::DriftBoost(3),
                     M::Slipstream,
+                    M::Slingshot,
+                    M::Boost(crate::noises::Kick::Pad),
+                    M::Boost(crate::noises::Kick::Item),
+                    M::Boost(crate::noises::Kick::Landing),
                     place(4, 3),
                     place(3, 4),
                     place(2, 1),
@@ -101,6 +105,12 @@ fn every(c: Context) -> Vec<Moment> {
                     M::BountyPaid { rival: BLUE, mine: true },
                     M::BountyPaid { rival: BLUE, mine: false },
                     M::Float { secs: 2.2 },
+                    M::Landed { air: 0.6, impact: 2.0, clean: true, trick: None },
+                    M::Landed { air: 1.2, impact: 3.0, clean: true, trick: None },
+                    M::Landed { air: 2.0, impact: 3.5, clean: true, trick: None },
+                    M::Landed { air: 3.0, impact: 4.0, clean: true, trick: None },
+                    M::Landed { air: 2.0, impact: 9.0, clean: false, trick: None },
+                    M::Landed { air: 1.2, impact: 6.0, clean: false, trick: None },
                     M::Board(Reveal::Winner),
                     M::Board(Reveal::Row { place: 3, mine: true }),
                     M::Board(Reveal::Award { mine: false, n: 1 }),
@@ -141,6 +151,10 @@ fn every(c: Context) -> Vec<Moment> {
                     ArenaMoment::Reveal(Reveal::Rival { turned: true }),
                     ArenaMoment::Juggernaut { name: "KILN".into(), size: 1.16, grew: false, mine: false, ink: [0.9, 0.3, 0.5] },
                     ArenaMoment::Juggernaut { name: "KILN".into(), size: 1.24, grew: true, mine: true, ink: [0.9, 0.3, 0.5] },
+                    ArenaMoment::Ladder { name: "YOU".into(), gun: "MINIGUN".into(), rung: 2, of: 11, mine: true, down: false, ink: [1.0; 3] },
+                    ArenaMoment::Ladder { name: "YOU".into(), gun: "DIGGER".into(), rung: 11, of: 11, mine: true, down: false, ink: [1.0; 3] },
+                    ArenaMoment::Ladder { name: "KILN".into(), gun: "DIGGER".into(), rung: 11, of: 11, mine: false, down: false, ink: [0.9, 0.3, 0.5] },
+                    ArenaMoment::Ladder { name: "YOU".into(), gun: "SIDEARM".into(), rung: 9, of: 11, mine: true, down: true, ink: [1.0; 3] },
                 ]
                 .map(Moment::from),
             );
@@ -552,4 +566,44 @@ fn every_context_has_a_row() {
     for c in Context::ALL {
         assert_eq!(super::way(c).context, c, "{c:?} has no row in WAYS");
     }
+}
+
+/// Which landings are lettered, and how: a hop is only felt, a clean one
+/// celebrated bigger the longer it flew, a bad one small and plain or HARD
+/// LANDING; and HANG TIME keeps quiet just after a lettered landing, so one
+/// landing shows one line.
+#[test]
+fn which_landings_letter() {
+    let said = |air: f32, impact: f32, clean: bool| {
+        let p = race::landed(air, impact, clean, None);
+        (p.recipe, p.say.map(|s| s.text))
+    };
+    assert_eq!(said(0.6, 2.0, true), ("race_touchdown", None));
+    assert_eq!(said(0.8, 12.0, false), ("race_touchdown", None));
+    assert_eq!(said(1.2, 2.0, true), ("race_landed", Some("1.2 S AIR".into())));
+    assert_eq!(said(2.0, 3.0, true), ("race_landed_big", Some("BIG AIR".into())));
+    assert_eq!(said(3.1, 3.0, true), ("race_landed_huge", Some("HUGE AIR".into())));
+    assert_eq!(said(1.2, 6.0, false), ("race_landed_flat", Some("1.2 S AIR".into())));
+    assert_eq!(said(2.0, 10.0, false), ("race_landed_hard", Some("HARD LANDING".into())));
+    // Every landing thumps, the harder the bigger.
+    assert!(race::landed(0.6, 2.0, true, None).noise.is_some());
+    // An air trick is named a tier up, even off a short hop; never on a
+    // landing that wasn't clean.
+    let trick = |air: f32, clean: bool| {
+        let p = race::landed(air, 2.0, clean, Some("BARREL ROLL"));
+        (p.recipe, p.say.map(|s| s.text))
+    };
+    assert_eq!(trick(0.7, true), ("race_landed_big", Some("BARREL ROLL".into())));
+    assert_eq!(trick(2.0, true), ("race_landed_huge", Some("BARREL ROLL".into())));
+    assert_eq!(trick(1.2, false).1, Some("1.2 S AIR".into()));
+
+    let mut j = racing();
+    let mix = full();
+    j.take(vec![Moment::Race(RaceMoment::Landed { air: 2.0, impact: 3.0, clean: true, trick: None }), Moment::Race(RaceMoment::Float { secs: 2.0 })], &mix);
+    let mut seen = std::collections::BTreeSet::new();
+    for _ in 0..240 {
+        j.step(Feel::default(), &mix, DT);
+        seen.extend(j.words.showing(1.0).into_iter().flatten().map(String::from));
+    }
+    assert_eq!(seen.into_iter().collect::<Vec<_>>(), vec!["BIG AIR".to_string()], "one landing, one line");
 }

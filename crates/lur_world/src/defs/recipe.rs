@@ -102,7 +102,8 @@ pub struct TintDef {
 }
 
 /// The camera: the field of view widened by a share (negative narrows it),
-/// the view rolled, and a shake.
+/// the view rolled, a shake, and the eye dropped `dip` metres and brought
+/// back (a kart's landing). A build from before `dip` ignores it.
 #[derive(Deserialize, Debug, Clone)]
 pub struct ViewDef {
     #[serde(default)]
@@ -111,6 +112,8 @@ pub struct ViewDef {
     pub roll_deg: f32,
     #[serde(default)]
     pub shake: f32,
+    #[serde(default)]
+    pub dip: f32,
     pub secs: f32,
     #[serde(default = "attack")]
     pub attack: f32,

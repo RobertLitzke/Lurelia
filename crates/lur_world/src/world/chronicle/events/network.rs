@@ -4,7 +4,9 @@ use crate::world::chronicle::geom::crossing_points;
 use crate::world::chronicle::{EventCtx, Process};
 use crate::world::fields::Pos;
 use crate::world::route::{self, cost, ribbon::Ribbons};
-use glam::Vec2;
+use crate::world::town::exits::Exit;
+use crate::world::fields::Tube;
+use glam::{Vec2, Vec3};
 use serde::Deserialize;
 
 /// A set of places and the lines that join them, routed together: each link
@@ -34,6 +36,19 @@ pub struct Network {
     height: Option<f32>,
     #[serde(default = "default_wander")]
     wander: f32,
+    /// With a `height`: carve the links as cave passages of this kind
+    /// (library/caves/) instead of boring them with their kit, `radius` m
+    /// round, their floor at `height`. Where three or more links meet the
+    /// passage opens into a chamber half as wide again, its floor level
+    /// with theirs.
+    #[serde(default)]
+    cave: Option<String>,
+    #[serde(default = "default_radius")]
+    radius: f32,
+}
+
+fn default_radius() -> f32 {
+    2.5
 }
 
 fn default_wander() -> f32 {
@@ -90,6 +105,33 @@ impl Process for Network {
             }
             ends.push((at[&l.from], at[&l.to]));
         }
+        // Plan 2: a link's end inside a town starts from the town's exit
+        // nearest its other end, a node of its own there; the search runs
+        // from the lead point off the exit, and the line is carried back to
+        // the exit along the street's heading.
+        let mut names: Vec<[String; 2]> = self.links.iter().map(|l| [l.from.clone(), l.to.clone()]).collect();
+        let mut exits: Vec<[Option<Exit>; 2]> = vec![[None, None]; self.links.len()];
+        let mut exit_at: HashMap<String, Exit> = HashMap::default();
+        if self.height.is_none() {
+            for k in 0..self.links.len() {
+                let (a, b) = ends[k];
+                let (ex, _) = super::route::exit_ends(cx, a, b, &format!("network link {} to {}", self.links[k].from, self.links[k].to));
+                for (e, x) in ex.iter().enumerate() {
+                    let Some(x) = x else { continue };
+                    let name = format!("{} at the exit {:.0},{:.0}", names[k][e], x.at.x, x.at.y);
+                    at.insert(name.clone(), x.at);
+                    exit_at.insert(name.clone(), x.clone());
+                    names[k][e] = name;
+                    let lead = x.at + x.out * route::JOIN_LEAD;
+                    if e == 0 {
+                        ends[k].0 = lead;
+                    } else {
+                        ends[k].1 = lead;
+                    }
+                }
+                exits[k] = ex;
+            }
+        }
         // Resolve the kits, then lay the widest links first.
         let mut order: Vec<usize> = (0..self.links.len()).collect();
         let mut kits = Vec::new();
@@ -116,6 +158,8 @@ impl Process for Network {
             let found = if self.height.is_some() { Some(level_line(a, b, self.wander, cx.seed.wrapping_add(k as u32))) } else { route::find_line(&grid, a, b, &terms) };
             match found {
                 Some(line) => {
+                    let what = format!("network link {} to {}", self.links[k].from, self.links[k].to);
+                    let line = super::route::led_from_exits(cx, line, &exits[k], kit.half, &what);
                     // The ground it took: the next link would rather join it.
                     grid.take(&line, kit.half + 1.0);
                     lines[k] = Some(line);
@@ -128,12 +172,12 @@ impl Process for Network {
         }
         // How many links end at each node, and the widest of them.
         let mut deg: HashMap<String, (usize, f32, Mat)> = HashMap::default();
-        for (k, l) in self.links.iter().enumerate() {
+        for (k, l) in names.iter().enumerate() {
             if lines[k].is_none() {
                 continue;
             }
             let m = kits[k].map_or(0, |ki| cx.state.get::<Ribbons>().kits[ki].mat);
-            for n in [&l.from, &l.to] {
+            for n in [&l[0], &l[1]] {
                 let e = deg.entry(n.clone()).or_insert((0, 0.0, 0));
                 e.0 += 1;
                 if halves[k] > e.1 {
@@ -146,10 +190,10 @@ impl Process for Network {
         // not a junction: the two are laid as one line, rounded through the
         // node, so the grade runs on unbroken and no apron caps the corner.
         let through = |n: &String| -> bool {
-            if self.height.is_some() || deg.get(n).is_none_or(|d| d.0 != 2) {
+            if self.height.is_some() || deg.get(n).is_none_or(|d| d.0 != 2) || exit_at.contains_key(n) {
                 return false;
             }
-            let ks: Vec<usize> = (0..self.links.len()).filter(|&k| lines[k].is_some() && (&self.links[k].from == n || &self.links[k].to == n)).collect();
+            let ks: Vec<usize> = (0..self.links.len()).filter(|&k| lines[k].is_some() && (&names[k][0] == n || &names[k][1] == n)).collect();
             ks.len() == 2 && ks[0] != ks[1] && kits[ks[0]] == kits[ks[1]]
         };
         let bends: std::collections::HashSet<String> = deg.keys().filter(|n| through(n)).cloned().collect();
@@ -167,12 +211,12 @@ impl Process for Network {
                 continue;
             }
             let r = (half + 1.5).max(2.5);
-            for (k, l) in self.links.iter().enumerate() {
+            for (k, l) in names.iter().enumerate() {
                 let Some(line) = lines[k].as_mut() else { continue };
-                if l.from == n {
+                if l[0] == n {
                     trim_front(line, at[&n], r);
                 }
-                if l.to == n {
+                if l[1] == n {
                     line.reverse();
                     trim_front(line, at[&n], r);
                     line.reverse();
@@ -191,7 +235,7 @@ impl Process for Network {
             }
             used[k0] = true;
             let mut chain = lines[k0].clone().unwrap();
-            let (mut head, mut tail) = (self.links[k0].from.clone(), self.links[k0].to.clone());
+            let (mut head, mut tail) = (names[k0][0].clone(), names[k0][1].clone());
             // Grow at the tail, then at the head.
             for front in [false, true] {
                 loop {
@@ -199,10 +243,10 @@ impl Process for Network {
                     if !bends.contains(&n) {
                         break;
                     }
-                    let Some(k) = (0..self.links.len()).find(|&k| !used[k] && lines[k].is_some() && (self.links[k].from == n || self.links[k].to == n)) else { break };
+                    let Some(k) = (0..self.links.len()).find(|&k| !used[k] && lines[k].is_some() && (names[k][0] == n || names[k][1] == n)) else { break };
                     used[k] = true;
                     let mut next = lines[k].clone().unwrap();
-                    let other = if self.links[k].from == n { self.links[k].to.clone() } else { next.reverse(); self.links[k].from.clone() };
+                    let other = if names[k][0] == n { names[k][1].clone() } else { next.reverse(); names[k][0].clone() };
                     // `next` now runs from n to `other`.
                     if front {
                         next.reverse();
@@ -224,11 +268,60 @@ impl Process for Network {
         let mut total = 0.0;
         let mut spans = 0;
         let mut laid = 0;
+        let cave = match (self.height, &self.cave) {
+            (Some(_), Some(name)) => crate::world::cave::kind(cx, Some(name))?,
+            _ => 0,
+        };
+        if cave != 0 {
+            let floor = cx.f.sea + self.height.unwrap_or(0.0);
+            let lift = cx.state.get::<crate::world::cave::Caves>().0[cave as usize - 1].shape.floor;
+            let r = self.radius;
+            let mut tubes = Vec::new();
+            for (line, _) in &chains {
+                // Every 2 m or so along the line.
+                let mut pts = vec![line[0]];
+                for p in &line[1..] {
+                    if p.distance(*pts.last().unwrap()) >= 2.0 {
+                        pts.push(*p);
+                    }
+                }
+                if pts.last() != line.last() {
+                    pts.push(*line.last().unwrap());
+                }
+                for w in pts.windows(2) {
+                    total += w[0].distance(w[1]);
+                    let y = floor + lift * r;
+                    tubes.push(Tube { a: Vec3::new(w[0].x, y, w[0].y), b: Vec3::new(w[1].x, y, w[1].y), r, lining: 0, wall: 0, cave });
+                }
+                laid += 1;
+            }
+            let mut chambers = 0;
+            for (n, (count, _, _)) in &deg {
+                if *count >= 3 {
+                    chambers += 1;
+                    let p = at[n];
+                    let rr = r * 1.5;
+                    let y = floor + lift * rr;
+                    tubes.push(Tube { a: Vec3::new(p.x - 1.0, y, p.y), b: Vec3::new(p.x + 1.0, y, p.y), r: rr, lining: 0, wall: 0, cave });
+                }
+            }
+            cx.state.get::<super::lava_tube::Tubes>().0.extend(tubes);
+            return Ok(format!("{laid} cave passages, {total:.0} m, {chambers} chambers where three or more meet"));
+        }
         for (line, ki) in &chains {
             if line.len() < 2 {
                 continue;
             }
-            let l = if self.height.is_some() { route::lay_at(cx, line, *ki, self.smooth, self.height) } else { route::lay(cx, line, *ki, self.smooth) };
+            // An end at a town's exit starts at the street's height and width.
+            let start = |p: Vec2| exit_at.values().find(|x| x.at.distance(p) < 0.5).map(|x| x.half);
+            let starts = [start(line[0]), start(line[line.len() - 1])];
+            let l = if self.height.is_some() {
+                route::lay_at(cx, line, *ki, self.smooth, self.height)
+            } else if starts != [None, None] {
+                route::lay_from_exits(cx, line, *ki, self.smooth, starts)
+            } else {
+                route::lay(cx, line, *ki, self.smooth)
+            };
             total += l.length;
             spans += l.spans.len();
             laid += 1;

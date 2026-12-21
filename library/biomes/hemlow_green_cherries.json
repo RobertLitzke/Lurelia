@@ -1,0 +1,12 @@
+{
+  "name": "hemlow_green_cherries",
+  "version": 1,
+  "introduced_by": "hemlow",
+  "notes": "The Green in Hemlow: the village's own biome with more flowering cherries round the market cross (2026-12-19).",
+  "like": "hemlow_green",
+  "priority": 10,
+  "rules": {"region": "knap_green"},
+  "add": {
+    "plants": [{"plant": "flowering_cherry", "density": 0.004, "placement": {"verb": "lone", "params": {"spacing": 11}}}]
+  }
+}

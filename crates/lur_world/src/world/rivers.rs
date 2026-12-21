@@ -18,6 +18,13 @@ use crate::world::drawn::{RiverQuad, Spray};
 use glam::Vec2;
 use std::collections::HashSet;
 
+/// How far over the fields' level a river's surface is drawn, metres. Drawn
+/// at the level itself it sat low in its channel: the bank is cut to meet it
+/// within a few centimetres, and the ground there is drawn in quarter-voxel
+/// steps that stood above the water's edge (2026-12-18). Swimmers read
+/// the drawn surface (creatures/lands.rs `RiverTops`), so they keep under it.
+pub const RAISE: f32 = 0.10;
+
 /// How far round a splash the pool is churned white, metres (fs_water in
 /// scene.wgsl works it out the same way from the spray record).
 fn churn_reach(fall: &Fall) -> f32 {
@@ -69,8 +76,10 @@ pub fn buffers_at(f: &Fields, at: Vec2, sprays: usize) -> (Vec<RiverQuad>, Vec<R
 /// surface and over each side where nothing holds the water in.
 fn surface(f: &Fields) -> (Vec<RiverQuad>, Vec<RiverQuad>) {
     let n = f.n as i32;
-    let level = |i: u32| f.inland[&i].level;
-    let at_sea = |i: u32| level(i) <= f.sea + 0.02;
+    let at_sea = |i: u32| f.inland[&i].level <= f.sea + 0.02;
+    // Drawn a little over the fields' level (`RAISE`), except at the sea's.
+    let lift = |level: f32| if level <= f.sea + 0.02 { level } else { level + RAISE };
+    let level = |i: u32| lift(f.inland[&i].level);
     let chan = |i: u32| f.water[i as usize] == Water::Open;
     let mut drawn: HashSet<u32> = f.inland.iter().filter(|(i, w)| past_lip(&f.falls, f.centre(**i as usize), w.level) != Some(true)).map(|(i, _)| *i).collect();
     // The cell across side k of cell i (-x, +x, -z, +z); None past the map.
@@ -126,7 +135,7 @@ fn surface(f: &Fields) -> (Vec<RiverQuad>, Vec<RiverQuad>) {
             cells += 1.0;
             if drawn.contains(&(i as u32)) {
                 let w = &f.inland[&(i as u32)];
-                wet.push((w.level, w.flow[0], w.flow[1], w.ebb, chan(i as u32)));
+                wet.push((lift(w.level), w.flow[0], w.flow[1], w.ebb, chan(i as u32)));
             }
         }
         wet.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -255,7 +264,8 @@ fn fall_quads(f: &Fields) -> Vec<RiverQuad> {
         for w in s.cols.windows(2) {
             let ((u0, a), (u1, b)) = (&w[0], &w[1]);
             for r in 0..a.len().min(b.len()) - 1 {
-                let v = |p: &(glam::Vec3, f32)| [p.0.x, p.0.y, p.0.z, p.1];
+                // Raised with the river surfaces it joins (`RAISE`).
+                let v = |p: &(glam::Vec3, f32)| [p.0.x, p.0.y + RAISE, p.0.z, p.1];
                 out.push(RiverQuad {
                     at: v(&a[r]),
                     level: v(&b[r]),
@@ -349,8 +359,8 @@ mod tests {
         assert_eq!(steps.len(), 4, "one face per row");
         for s in &steps {
             assert!((s.at[0] - 8.04).abs() < 1e-3 && s.ebb[0] == 1.0);
-            assert!((s.at[1] - 9.97).abs() < 1e-3, "top at the upper surface: {}", s.at[1]);
-            assert!(s.bed[1] < 10.0 - drop, "bottom into the lower pool: {}", s.bed[1]);
+            assert!((s.at[1] - (9.97 + RAISE)).abs() < 1e-3, "top at the upper surface: {}", s.at[1]);
+            assert!(s.bed[1] < 10.0 - drop + RAISE, "bottom into the lower pool: {}", s.bed[1]);
         }
     }
 }

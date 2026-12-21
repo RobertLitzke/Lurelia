@@ -10,7 +10,8 @@
 //!
 //! After dark on a still evening a material that `sheds` lets its fx go the
 //! same way, from further off: Jokulgil's lantern seeds rising out of the
-//! arolla elders.
+//! arolla elders. A material that `rains` lets its fx go all day in every
+//! season: the petals of Xtabentun's groves, which never stop flowering.
 //!
 //! Further out, the wind shows on the land itself: snow smoking off the lee
 //! lip of a ridge when it blows (`spindrift`), and on a hot still day a dust
@@ -35,6 +36,10 @@ const BELOW: f32 = 8.0;
 const SHED_REACH: f32 = 45.0;
 /// Tries a second for shedding materials, at full dark and no wind.
 const SHED_RATE: f32 = 240.0;
+/// How far from the camera a raining crown may let something go, metres,
+/// and tries a second: enough that a grove stands in a steady fall.
+const RAIN_REACH: f32 = 24.0;
+const RAIN_RATE: f32 = 160.0;
 
 /// Tries a second in each season, before the wind has its say.
 fn rate(s: Season) -> f32 {
@@ -59,8 +64,12 @@ pub struct State {
     /// Whether any material reached sheds at all, so the pass costs nothing
     /// in every other world.
     any_sheds: bool,
+    /// What a material lets fall all day (`MaterialDef::rains`), by id.
+    rains: Vec<Option<String>>,
+    any_rains: bool,
     owed: f32,
     owed_shed: f32,
+    owed_rain: f32,
     owed_drift: f32,
     /// Dust devils on the go.
     devils: Vec<Devil>,
@@ -93,8 +102,11 @@ impl Default for State {
             blossom: vec![false; crate::world::material::IDS],
             sheds: vec![None; crate::world::material::IDS],
             any_sheds: false,
+            rains: vec![None; crate::world::material::IDS],
+            any_rains: false,
             owed: 0.0,
             owed_shed: 0.0,
+            owed_rain: 0.0,
             owed_drift: 0.0,
             devils: Vec::new(),
             plumes: Vec::new(),
@@ -136,23 +148,37 @@ impl State {
                     s.any_sheds = true;
                 }
             }
+            if let (Some(fx), Some(id)) = (m.rains.as_ref(), lib.material(&m.name)) {
+                if id != AIR {
+                    s.rains[id as usize] = Some(fx.clone());
+                    s.any_rains = true;
+                }
+            }
         }
         s
+    }
+
+    /// Whether `m` is some plant's blossom.
+    pub fn blossom(&self, m: crate::world::material::Mat) -> bool {
+        self.blossom[m as usize]
     }
 }
 
 /// One step of falling leaves round the eye. `wind` is the weather's
 /// multiplier (about 0 to 1.5); `dark` is how far into the evening it is, 0
 /// in daylight to 1 at full night; `heat` the weather's heat and `wet` how
-/// much rain is falling, 0 to 1.
+/// much rain is falling, 0 to 1. `water` gives the water surface over a
+/// spot, metres (`Game::water_at`): the sea is a plane, not voxels, so the
+/// store alone shows a seabed as dry ground.
 #[allow(clippy::too_many_arguments)]
-pub fn step(fx: &mut Fx, store: &Store, eye: Vec3, season: Season, wind: f32, dark: f32, heat: f32, wet: f32, dt: f32) {
+pub fn step(fx: &mut Fx, store: &Store, water: &dyn Fn(Vec3) -> f32, eye: Vec3, season: Season, wind: f32, dark: f32, heat: f32, wet: f32, dt: f32) {
     if !fx.on {
         return;
     }
     shed(fx, store, eye, wind, dark, dt);
+    rain(fx, store, eye, wind, dt);
     spindrift(fx, store, eye, wind, dt);
-    devils(fx, store, eye, wind, dark, heat, wet, dt);
+    devils(fx, store, water, eye, wind, dark, heat, wet, dt);
     let r = rate(season) * (0.5 + 0.5 * wind.clamp(0.0, 2.0));
     fx.ambient.owed += r * dt;
     // A frame that came late does not dump a pile of leaves at once.
@@ -225,6 +251,41 @@ fn shed(fx: &mut Fx, store: &Store, eye: Vec3, wind: f32, dark: f32, dt: f32) {
     }
 }
 
+/// What raining materials let fall, day and night in every season: each
+/// try picks a column within `RAIN_REACH` and looks down it for the first
+/// solid voxel; if that rains, its fx falls from just under it. A wind
+/// shakes more down.
+fn rain(fx: &mut Fx, store: &Store, eye: Vec3, wind: f32, dt: f32) {
+    if !fx.ambient.any_rains {
+        return;
+    }
+    let shake = 0.6 + 0.4 * wind.clamp(0.0, 2.0);
+    fx.ambient.owed_rain = (fx.ambient.owed_rain + RAIN_RATE * shake * dt).min(12.0);
+    while fx.ambient.owed_rain >= 1.0 {
+        fx.ambient.owed_rain -= 1.0;
+        let (a, d) = (fx.roll() * std::f32::consts::TAU, RAIN_REACH * fx.roll().sqrt());
+        let (x, z) = (eye.x + a.cos() * d, eye.z + a.sin() * d);
+        let (vx, vz) = ((x * 4.0).floor() as i32, (z * 4.0).floor() as i32);
+        let top = ((eye.y + ABOVE) * 4.0) as i32;
+        let bottom = ((eye.y - BELOW) * 4.0) as i32;
+        let mut vy = top;
+        while vy > bottom {
+            let Some(m) = store.get(vx, vy, vz) else {
+                vy -= 32;
+                continue;
+            };
+            if m == AIR {
+                vy -= 2;
+                continue;
+            }
+            if let Some(name) = fx.ambient.rains[m as usize].clone() {
+                fx.burst(&name, Vec3::new(x, vy as f32 / 4.0 - 0.1, z), Vec3::NEG_Y, m, 1.0);
+            }
+            break;
+        }
+    }
+}
+
 /// Where spindrift and dust devils are looked for: far enough off to be seen
 /// across the land, near enough to be streamed in at full detail.
 const FAR_NEAR: f32 = 30.0;
@@ -264,6 +325,11 @@ fn dusty(m: crate::world::material::Mat) -> bool {
         }),
         _ => false,
     }
+}
+
+/// Whether the ground at (x, top, z) lies under the sea, a lake or a river.
+fn under_water(water: &dyn Fn(Vec3) -> f32, x: f32, top: f32, z: f32) -> bool {
+    water(Vec3::new(x, top, z)) > top - 0.05
 }
 
 /// Snow smoking off the lip of a ridge: each try picks a spot well out from
@@ -368,7 +434,7 @@ const DEVIL_PUFFS: f32 = 32.0;
 /// wanders downwind lifting a column of the ground's own dust, and dies
 /// away. Not in rain, not after dark, not in a gale (which tears them up).
 #[allow(clippy::too_many_arguments)]
-fn devils(fx: &mut Fx, store: &Store, eye: Vec3, wind: f32, dark: f32, heat: f32, wet: f32, dt: f32) {
+fn devils(fx: &mut Fx, store: &Store, water: &dyn Fn(Vec3) -> f32, eye: Vec3, wind: f32, dark: f32, heat: f32, wet: f32, dt: f32) {
     let fair = (1.0 - dark * 4.0).clamp(0.0, 1.0) * (1.0 - wet * 8.0).clamp(0.0, 1.0) * (1.0 - ((wind - 1.1) / 0.3).clamp(0.0, 1.0));
     let chance = DEVIL_RATE * (0.35 + heat) * fair * dt;
     // When one is due, a few spots are tried for it, so a world with only a
@@ -381,7 +447,7 @@ fn devils(fx: &mut Fx, store: &Store, eye: Vec3, wind: f32, dark: f32, heat: f32
             let flat = [(5.0, 0.0), (-5.0, 0.0), (0.0, 5.0), (0.0, -5.0)].iter().all(|(ox, oz)| {
                 store.ground_vox(((x + ox) * 4.0).floor() as i32, ((z + oz) * 4.0).floor() as i32).is_some_and(|v| (v / 4.0 - top).abs() < 0.8)
             });
-            if flat && dusty(m) {
+            if flat && dusty(m) && !under_water(water, x, top, z) {
                 let life = 14.0 + 16.0 * fx.roll();
                 if trace() {
                     eprintln!("far wind: a dust devil at {x:.0},{top:.0},{z:.0} on {}", matlib::name(m).unwrap_or("?"));
@@ -404,7 +470,7 @@ fn devils(fx: &mut Fx, store: &Store, eye: Vec3, wind: f32, dark: f32, heat: f32
         let next = dv.at + dv.vel * dt;
         let Some((top, m)) = far_ground(store, next.x, next.z) else { return false };
         // Off the dry ground (onto grass, rock or water) it dies.
-        if !dusty(m) {
+        if !dusty(m) || under_water(water, next.x, top, next.z) {
             return false;
         }
         dv.at = Vec3::new(next.x, top, next.z);

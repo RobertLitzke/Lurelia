@@ -1,8 +1,8 @@
 {
   "name": "sau_fernwood",
-  "version": 1,
+  "version": 2,
   "introduced_by": "saurischia",
-  "notes": "The Fernwood, the high forest that fills the middle of Saurischia: monkey-puzzles standing over ginkgos and podocarps, tree ferns and cycads in the gaps, ferns underfoot. Raptors hunt it and stegosaurs browse its edges.",
+  "notes": "The Fernwood, the high forest that fills the middle of Saurischia: monkey-puzzles standing over ginkgos and podocarps, tree ferns and cycads in the gaps, ferns underfoot. Raptors hunt it and stegosaurs browse its edges. Forests taller (2026-12-18): canopy trees x2.42, to a closed crown cover like Kitehold's maple wood.",
   "habitat": "conifer_forest",
   "priority": 2,
   "rules": {},
@@ -14,22 +14,22 @@
   "plants": [
     {
       "plant": "araucaria",
-      "density": 0.0015,
+      "density": 0.00362,
       "placement": {"verb": "clustered", "params": {"size": 45, "min": 0.0, "max": 1.0, "spacing": 9}}
     },
     {
       "plant": "ginkgo",
-      "density": 0.004,
+      "density": 0.00966,
       "placement": {"verb": "clustered", "params": {"size": 26, "min": 0.0, "max": 1.0}}
     },
     {
       "plant": "dawn_redwood",
-      "density": 0.0007,
+      "density": 0.00169,
       "placement": {"verb": "clustered", "params": {"size": 30, "min": 0.4, "max": 1.0}}
     },
     {
       "plant": "giant_fir",
-      "density": 0.0005,
+      "density": 0.00121,
       "placement": {"verb": "clustered", "params": {"size": 50, "min": 0.3, "max": 1.0}}
     },
     {
@@ -62,9 +62,10 @@
     {"plant": "tree_moss", "density": 0.6},
     {
       "plant": "young_araucaria",
-      "density": 0.004,
+      "density": 0.00966,
       "placement": {"verb": "clustered", "params": {"size": 22, "min": 0.0, "max": 1.0}}
-    }
+    },
+    {"plant": "rock_moss", "density": 0.3}
   ],
   "features": [
     {"structure": "fallen_trunk", "density": 0.0004, "placement": {"verb": "scatter", "params": {}}},

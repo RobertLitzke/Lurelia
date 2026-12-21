@@ -12,6 +12,7 @@ pub use crate::world::chronicle::geom::seg_foot;
 use crate::world::chronicle::geom::cross_params;
 use glam::Vec2;
 
+
 /// Bucket size of the segment index, metres.
 const B: f32 = 24.0;
 
@@ -31,12 +32,27 @@ pub struct Graph {
     /// Nodes a layout means to be the end of a street (a close's turning
     /// circle); pruning leaves them.
     pub ends: Vec<u32>,
+    /// Plan 2: the roads in's ends where they meet a way or the world's
+    /// edge, which stay where they are even on a bank.
+    pub held_ends: Vec<u32>,
     /// The middle of every water crossing laid so far, so the next street
     /// to reach the river crosses it only if no bridge is near.
     pub bridges: Vec<Vec2>,
     /// Plan 2: the one bearing, spacing and origin every grid district of
     /// the town shares, set by the first grid laid.
     pub grid_frame: Option<super::grow::Frame>,
+    /// On settled water (`Ground::settled`), the water: a line's reach to
+    /// the next street (`insert_line`) never runs over it.
+    pub water: Option<std::sync::Arc<super::cross::Water>>,
+    /// On settled water, each sited crossing's deck and the street straight
+    /// off its ends (`cross::seal`): nothing moves their nodes, splits or
+    /// takes off their segments, or joins a street to a deck's end.
+    pub locks: Vec<super::cross::Lock>,
+    /// Of `ends`, those a crossing's street was left with when it met no
+    /// street (`cross::tie_ends`): kept till the districts are laid, then
+    /// taken off where they stick out a few metres past a junction
+    /// (`cross::loose_stubs`).
+    pub loose: Vec<u32>,
     grid: HashMap<(i32, i32), Vec<u32>>,
 }
 
@@ -88,8 +104,41 @@ impl Graph {
         out
     }
 
+    /// Whether segment k is a sealed deck or the street straight off one
+    /// of its ends (`locks`).
+    pub fn locked(&self, k: usize) -> bool {
+        self.locks.iter().any(|l| l.segs.contains(&k))
+    }
+
+    /// Whether segment k is a sealed deck itself (`locks`).
+    pub fn deck(&self, k: usize) -> bool {
+        self.locks.iter().any(|l| l.segs[1] == k)
+    }
+
+    /// Whether a line may pass under sealed deck k at x without meeting
+    /// it: the deck stands 3 m or more over the ground there.
+    fn under(&self, k: usize, x: Vec2) -> bool {
+        let Some(w) = &self.water else { return false };
+        self.locks.iter().find(|l| l.segs[1] == k).is_some_and(|l| l.headroom(w, x) >= 3.0)
+    }
+
+    /// Whether node n is one of a sealed crossing's four: a deck's end or
+    /// where the street off it may first turn or branch.
+    pub fn pinned(&self, n: u32) -> bool {
+        self.locks.iter().any(|l| [l.oa, l.a, l.b, l.ob].contains(&n))
+    }
+
+    /// Whether node n is a sealed deck's end, where nothing else may join.
+    pub fn sealed(&self, n: u32) -> bool {
+        self.locks.iter().any(|l| l.a == n || l.b == n)
+    }
+
     /// Move node n, keeping the index right for the segments that end there.
+    /// A pinned node stays where it is.
     pub fn move_node(&mut self, n: u32, p: Vec2) {
+        if self.pinned(n) {
+            return;
+        }
         let ks = self.segs_at(n);
         self.nodes[n as usize] = p;
         for k in ks {
@@ -123,7 +172,7 @@ impl Graph {
             let s = self.segs[k];
             for n in [s.a, s.b] {
                 let d = self.nodes[n as usize].distance(p);
-                if d < bd {
+                if d < bd && !self.sealed(n) {
                     bd = d;
                     best = Some(n);
                 }
@@ -137,7 +186,7 @@ impl Graph {
     }
 
     pub fn add_seg(&mut self, a: u32, b: u32, rank: u8, district: u8) -> Option<usize> {
-        if a == b {
+        if a == b || self.sealed(a) || self.sealed(b) {
             return None;
         }
         let (pa, pb) = (self.nodes[a as usize], self.nodes[b as usize]);
@@ -154,8 +203,20 @@ impl Graph {
     }
 
     /// Split segment k at p, returning the node there (an end, when p is
-    /// within a metre of one).
+    /// within a metre of one). A sealed deck or the street off its end is
+    /// not split: what meets it there meets it where it may first branch.
     pub fn split(&mut self, k: usize, p: Vec2) -> u32 {
+        if let Some(l) = self.locks.iter().find(|l| l.segs.contains(&k)) {
+            return if k == l.segs[0] {
+                l.oa
+            } else if k == l.segs[2] {
+                l.ob
+            } else if self.nodes[l.oa as usize].distance(p) <= self.nodes[l.ob as usize].distance(p) {
+                l.oa
+            } else {
+                l.ob
+            };
+        }
         let s = self.segs[k];
         let (a, b) = self.ends_of(k);
         if p.distance(a) < 1.0 {
@@ -230,10 +291,13 @@ impl Graph {
         }
         let reach = |g: &mut Graph, end: Vec2, back: Vec2| -> Option<u32> {
             let d = (end - back).normalize_or_zero();
+            let dry = |g: &Graph, x: Vec2| g.water.as_ref().is_none_or(|w| !w.crosses(end, x));
             if let Some(&(_, k, x)) = g.hits(end, end + d * extend, None).first() {
-                return Some(g.split(k, x));
+                if dry(g, x) && !g.locked(k) {
+                    return Some(g.split(k, x));
+                }
             }
-            g.node_near(end, (extend * 0.4).max(2.0))
+            g.node_near(end, (extend * 0.4).max(2.0)).filter(|&n| dry(g, g.nodes[n as usize]))
         };
         let start = reach(self, pts[0], pts[1]);
         let n = pts.len();
@@ -250,26 +314,92 @@ impl Graph {
             }
             None => self.node_at(pts[0], 1.5),
         };
+        // The nodes this line laid, each with the segment that led to it.
+        let mut trail: Vec<(u32, Option<usize>)> = vec![(cur, None)];
+        // After passing through the street off a deck's end: that node and
+        // the way from it to the deck.
+        let mut swing: Option<(Vec2, Vec2)> = None;
         for (i, &target) in pts.iter().enumerate().skip(1) {
             let last = i == n - 1;
+            if let Some((po, tow)) = swing {
+                if !last && (target - po).normalize_or_zero().dot(tow) > 0.5 {
+                    continue;
+                }
+                swing = None;
+            }
             for _ in 0..64 {
                 let p = self.nodes[cur as usize];
                 if p.distance(target) < 0.3 {
                     break;
                 }
-                let hit = self.hits(p, target, Some(cur)).first().copied();
+                let hit = self.hits(p, target, Some(cur)).into_iter().find(|&(_, k, x)| !self.under(k, x));
                 match hit {
+                    // A line that runs into a sealed deck with less than 3 m
+                    // under it, or the street off its end, goes through the
+                    // node where that street may first branch: from the
+                    // last node it laid that leaves that node 60 degrees or
+                    // more off the way to the deck (within 30 m back), and on
+                    // to the first point that does. One under a deck 3 m or
+                    // more over it passes under without meeting it.
+                    Some((_, k, x)) if self.locked(k) => {
+                        let l = *self.locks.iter().find(|l| l.segs.contains(&k)).unwrap();
+                        let side_a = if k == l.segs[0] {
+                            true
+                        } else if k == l.segs[2] {
+                            false
+                        } else {
+                            x.distance(self.nodes[l.a as usize]) <= x.distance(self.nodes[l.b as usize])
+                        };
+                        let (o, e) = if side_a { (l.oa, l.a) } else { (l.ob, l.b) };
+                        let po = self.nodes[o as usize];
+                        let tow = (self.nodes[e as usize] - po).normalize_or_zero();
+                        let open = |q: Vec2| q.distance(po) > 1.0 && (q - po).normalize_or_zero().dot(tow) <= 0.5;
+                        let mut walked = 0.0;
+                        while trail.len() > 1 && walked < 30.0 {
+                            let (nn, sk) = *trail.last().unwrap();
+                            let Some(sk) = sk else { break };
+                            if open(self.nodes[nn as usize]) || self.segs_at(nn).len() > 1 {
+                                break;
+                            }
+                            self.segs[sk].alive = false;
+                            trail.pop();
+                            walked += self.nodes[nn as usize].distance(self.nodes[trail.last().unwrap().0 as usize]);
+                        }
+                        cur = trail.last().unwrap().0;
+                        // Still too near the way to the deck: swing out to
+                        // a node square off the street there first.
+                        let wet = |g: &Graph, a: Vec2, b: Vec2| g.water.as_ref().is_some_and(|w| w.crosses(a, b));
+                        let side = Vec2::new(-tow.y, tow.x);
+                        let side = if (self.nodes[cur as usize] - po).dot(side) < 0.0 { -side } else { side };
+                        let pw = po + side * 8.0;
+                        if cur != o && !open(self.nodes[cur as usize]) && !wet(self, self.nodes[cur as usize], pw) && !wet(self, pw, po) {
+                            let w = self.add_node(pw);
+                            self.add_seg(cur, w, rank, district);
+                            cur = w;
+                        }
+                        if cur != o && !wet(self, self.nodes[cur as usize], po) {
+                            self.add_seg(cur, o, rank, district);
+                        }
+                        cur = o;
+                        trail = vec![(o, None)];
+                        swing = Some((po, tow));
+                        if !last && (target - po).normalize_or_zero().dot(tow) > 0.5 {
+                            break;
+                        }
+                    }
                     Some((_, k, x)) => {
                         let m = self.split(k, x);
                         if m == cur {
                             break;
                         }
-                        self.add_seg(cur, m, rank, district);
+                        let sk = self.add_seg(cur, m, rank, district);
+                        trail.push((m, sk));
                         cur = m;
                     }
                     None => {
                         let m = if last { self.node_at(target, 1.0) } else { self.add_node(target) };
-                        self.add_seg(cur, m, rank, district);
+                        let sk = self.add_seg(cur, m, rank, district);
+                        trail.push((m, sk));
                         cur = m;
                         break;
                     }
@@ -329,7 +459,9 @@ impl Graph {
                 let (mut at, mut via) = (n, adj[n][0]);
                 let mut len = 0.0;
                 loop {
-                    if chain.contains(&via) {
+                    // A sealed crossing leads somewhere, as a junction does
+                    // (`cross::check` takes off those that don't).
+                    if chain.contains(&via) || self.locked(via) {
                         break;
                     }
                     chain.push(via);
@@ -342,7 +474,7 @@ impl Graph {
                     }
                     via = adj[at].iter().copied().find(|&k| k != via).unwrap_or(via);
                 }
-                if len < min {
+                if len < min && !chain.is_empty() {
                     for k in chain {
                         self.segs[k].alive = false;
                     }
@@ -361,7 +493,11 @@ impl Graph {
         let adj = self.adjacency();
         let mut seen = vec![false; self.segs.len()];
         let mut out = Vec::new();
+        // A sealed deck is a way of its own: its streets stop at its ends.
         let passes = |n: usize, via: usize, rank: u8| -> Option<usize> {
+            if self.sealed(n as u32) {
+                return None;
+            }
             let l: Vec<usize> = adj[n].iter().copied().filter(|&k| k != via).collect();
             (l.len() == 1 && adj[n].len() == 2 && self.segs[l[0]].rank == rank).then(|| l[0])
         };
@@ -454,7 +590,7 @@ impl Graph {
             let mut killed = false;
             for k in 0..self.segs.len() {
                 let s = self.segs[k];
-                if !s.alive || s.rank == keep {
+                if !s.alive || s.rank == keep || self.locked(k) {
                     continue;
                 }
                 for n in [s.a, s.b] {

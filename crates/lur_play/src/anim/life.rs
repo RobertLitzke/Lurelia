@@ -160,6 +160,13 @@ pub struct Input<'a> {
     /// dragged through the world (trail.rs).
     pub pivot: Vec3,
     pub scale: f32,
+    /// How far the body is drawn above `pos` (creature Look::lift: the
+    /// drawn ground's slope and a step being eased through).
+    pub lift: f32,
+    /// The ground as it is drawn under (x, z), through any brush: where a
+    /// planted foot comes down (stride.rs). None for an animal whose feet
+    /// are not planted.
+    pub feet: Option<&'a dyn Fn(f32, f32) -> Option<f32>>,
 }
 
 #[derive(Clone, Debug)]
@@ -211,6 +218,9 @@ pub struct Life {
     /// The heading a step ago, and how fast it is turning, radians a second.
     last_yaw: Option<f32>,
     turn: f32,
+    /// Planted feet, for a rig with a `stride` block (stride.rs), found the
+    /// first step.
+    pub stride: Option<Box<super::stride::Stride>>,
     /// A cliff climber (library `climbs`): leans far further into a slope,
     /// keeps its legs under it rather than square to its back, and shortens
     /// its stride on steep ground.
@@ -256,6 +266,7 @@ impl Life {
             rigged: false,
             last_yaw: None,
             turn: 0.0,
+            stride: None,
             climbs: false,
         };
         l.seed = l.rand() * 10.0;
@@ -324,7 +335,10 @@ impl Life {
 
         // Stride.
         let leg_m = motors::hip(rig) * voxel;
-        let g = motors::gait_for(rig.plan, inp.speed, leg_m);
+        if !self.rigged && rig.stride.is_some() && inp.feet.is_some() {
+            self.stride = super::stride::Stride::new(rig, (self.seed * 1000.0) as u32).map(Box::new);
+        }
+        let g = if self.stride.is_some() { motors::gait_with_canter(inp.speed, leg_m) } else { motors::gait_for(rig.plan, inp.speed, leg_m) };
         if self.gait_w < 0.05 {
             self.gait = g;
             self.gait_mix = 1.0;
@@ -332,7 +346,8 @@ impl Life {
         // A climber on a steep face takes short, careful steps: a shorter
         // stride at a quicker cadence for the same speed.
         let stride = 1.0 - 0.45 * self.steep();
-        self.phase += inp.speed * dt / (self.gait.cycle_for(rig.plan) * leg_m * stride).max(0.05);
+        let cycle = if self.stride.is_some() { super::stride::cycle(self.gait) } else { self.gait.cycle_for(rig.plan) };
+        self.phase += inp.speed * dt / (cycle * leg_m * stride).max(0.05);
         if self.phase >= 1.0 {
             self.phase = self.phase.fract();
             if g != self.gait {
@@ -344,6 +359,10 @@ impl Life {
         self.gait_mix = (self.gait_mix + dt / 0.3).min(1.0);
         let moving = (inp.speed / 0.25).clamp(0.0, 1.0);
         self.gait_w += (moving - self.gait_w) * k(6.0);
+        if let Some(s) = self.stride.as_mut() {
+            let cycle_m = cycle * leg_m * stride;
+            s.step(rig, inp, voxel * inp.scale.max(0.05), self.phase, self.gait, cycle_m, self.gait_w, &mut self.rng);
+        }
         // Drinking: head down once it has stopped at the water. The muzzle
         // stops at the surface rather than at the bed, so an animal standing
         // in the shallows dips its mouth in instead of putting its whole head
@@ -466,8 +485,13 @@ impl Life {
         let up = 1.0 - self.level.min(1.0);
         // Short steps on a steep face swing the legs through less.
         let w = self.gait_w * up * self.supple * (1.0 - 0.4 * self.steep());
-        motors::gait(rig, &mut p, self.gait, self.phase, w * self.gait_mix, leg_m);
-        motors::gait(rig, &mut p, self.from_gait, self.phase, w * (1.0 - self.gait_mix), leg_m);
+        // Planted feet (stride.rs) take the legs on the ground.
+        let w = w * self.stride.as_ref().map_or(1.0, |s| 1.0 - s.grounded());
+        if w > 0.0 {
+            motors::gait(rig, &mut p, self.gait, self.phase, w * self.gait_mix, leg_m);
+            motors::gait(rig, &mut p, self.from_gait, self.phase, w * (1.0 - self.gait_mix), leg_m);
+        }
+        motors::crouch(rig, &mut p, self.graze_w * rig.feed_crouch, voxel);
         motors::graze(rig, &mut p, self.graze_w, self.t);
         motors::claws(rig, &mut p, self.t, self.gait_w * up, self.graze_w, self.alarm);
         let free = 1.0 - self.graze_w;
@@ -492,6 +516,9 @@ impl Life {
                     p.bones[i].x -= self.tilt * 0.75;
                 }
             }
+        }
+        if let Some(s) = &self.stride {
+            s.apply(rig, &mut p, up * self.supple.max(0.3), self.turn, self.graze_w, self.t, self.seed);
         }
         if rig.soft.is_some() {
             p.sag = super::flesh::sag(self.level);
@@ -588,7 +615,7 @@ mod tests {
                 wary: 10.0,
                 ground: &ground,
                 water: None,
-                hide: false, pivot: Vec3::ZERO, scale: 1.0,
+                hide: false, pivot: Vec3::ZERO, scale: 1.0, lift: 0.0, feet: None,
             };
             life.step(&rig, voxel, &inp);
             if (walking || fleeing) && life.level > 0.2 {
@@ -638,7 +665,7 @@ mod tests {
                         wary: 10.0,
                         ground: &ground,
                         water,
-                        hide: false, pivot: Vec3::ZERO, scale: 1.0,
+                        hide: false, pivot: Vec3::ZERO, scale: 1.0, lift: 0.0, feet: None,
                     },
                 );
             }

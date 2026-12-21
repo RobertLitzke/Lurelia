@@ -160,8 +160,10 @@ knobs! {
     Switch VOXEL_CROWN_TINT;
     /// Set how a sprite card's growing-in is spread over its fade (default 0.4; 1 is a straight ramp).
     Number VOXEL_GROW_CURVE;
-    /// Move moss on walls, towers and ledges to the side the sun reaches least, by this much (0.3 suggested; unset or 0 leaves it where it was).
+    /// How far moss moves round a host to the side the sun reaches least (world/moss.rs; default 0.3, 0 turns it off).
     Number LUR_MOSS_ASPECT;
+    /// Turf river and lake banks this much (0 to 1) whatever the world's `bank_turf` says, to try it on a world (gen/column.rs `bank_map`).
+    Number LUR_BANK_TURF;
     /// Let walkers read the live grid: noise and scent where a prey animal stands make it warier, a hungry hunter follows the smell of carrion, a browser keeps clear of a kill, and a bolting animal with a flee call is heard by any species.
     Flag LUR_LIVE_SENSES;
     /// Start displays on their own conditions (every member awake and fed, a free slot) anywhere within 150 m of the player, watched or not, with a small lean toward what the player is looking at; and let a cast with `from: related` take in kindred species.
@@ -198,6 +200,8 @@ knobs! {
     Switch VOXEL_PIPELINE_CACHE;
     /// Hold the frame rate to N a second while vsync is off, over the setting (0 for no cap).
     Number VOXEL_FPS_CAP;
+    /// Panic N seconds into play, to see the game recover to the title (main.rs `recover_from_panic`).
+    Number LUR_PANIC_AFTER;
     /// Keep every thread on the process heap, to measure what the split heaps save.
     Flag LURELIA_ONE_HEAP;
 
@@ -206,6 +210,8 @@ knobs! {
     Switch VOXEL_LEAF_BLOCKS;
     /// Turn off merging sloped ground tops that lie in one plane.
     Switch VOXEL_PLANE_MERGE;
+    /// Turn off leaving out bark faces buried two voxels deep in leaves.
+    Switch VOXEL_DEEP_LEAF_CULL;
     /// Leave out the fill tufts and long grass, to measure what they cost.
     Switch VOXEL_GRASS_FILL;
     /// Leave out the litter scattered on the ground.
@@ -476,6 +482,12 @@ knobs! {
     Text SPRITES_GUESS;
     /// Write the texture options export into this folder.
     Text TEXOPTS_OUT;
+    /// Run the stride test for this one animal.
+    Text STRIDE_ONLY;
+    /// Print each jumping joint and slipping foot in the stride test.
+    Flag STRIDE_TRACE;
+    /// Print each walker that misses its goal in the course test.
+    Flag COURSE_DEBUG;
     /// Rewrite the library's schema files instead of checking them.
     Flag WRITE_SCHEMA;
     /// Write every material as the game sees it to this file.

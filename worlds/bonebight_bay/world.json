@@ -107,7 +107,7 @@
         521.9,
         486.9
       ],
-      "up": 24.65,
+      "up": 25.04,
       "absolute": true,
       "size": [
         0.5,
@@ -117,7 +117,7 @@
       "path": [
         [
           0.0,
-          2.64,
+          0.97,
           0.0
         ]
       ],
@@ -130,7 +130,8 @@
       ],
       "glow": 0.35,
       "model": "drift_bell",
-      "model_drop": 2.0
+      "mesh": "drift_bell",
+      "model_drop": 1.95
     },
     {
       "name": "drift-bell 2",
@@ -138,7 +139,7 @@
         523.2,
         488.8
       ],
-      "up": 24.47,
+      "up": 24.93,
       "absolute": true,
       "size": [
         0.5,
@@ -148,7 +149,7 @@
       "path": [
         [
           0.0,
-          2.85,
+          1.01,
           0.0
         ]
       ],
@@ -161,7 +162,8 @@
       ],
       "glow": 0.35,
       "model": "drift_bell",
-      "model_drop": 2.0
+      "mesh": "drift_bell",
+      "model_drop": 1.95
     },
     {
       "name": "drift-bell 3",
@@ -169,7 +171,7 @@
         520.2,
         489.4
       ],
-      "up": 24.47,
+      "up": 24.93,
       "absolute": true,
       "size": [
         0.5,
@@ -179,7 +181,7 @@
       "path": [
         [
           0.0,
-          2.65,
+          0.97,
           0.0
         ]
       ],
@@ -192,7 +194,8 @@
       ],
       "glow": 0.35,
       "model": "drift_bell",
-      "model_drop": 2.0
+      "mesh": "drift_bell",
+      "model_drop": 1.95
     },
     {
       "name": "drift-bell 4",
@@ -200,7 +203,7 @@
         522.5,
         492.9
       ],
-      "up": 24.49,
+      "up": 24.94,
       "absolute": true,
       "size": [
         0.5,
@@ -210,7 +213,7 @@
       "path": [
         [
           0.0,
-          2.71,
+          0.98,
           0.0
         ]
       ],
@@ -223,7 +226,8 @@
       ],
       "glow": 0.35,
       "model": "drift_bell",
-      "model_drop": 2.0
+      "mesh": "drift_bell",
+      "model_drop": 1.95
     },
     {
       "name": "drift-bell 5",
@@ -231,7 +235,7 @@
         523.8,
         494.0
       ],
-      "up": 24.62,
+      "up": 25.02,
       "absolute": true,
       "size": [
         0.5,
@@ -241,7 +245,7 @@
       "path": [
         [
           0.0,
-          2.8,
+          1.0,
           0.0
         ]
       ],
@@ -254,7 +258,8 @@
       ],
       "glow": 0.35,
       "model": "drift_bell",
-      "model_drop": 2.0
+      "mesh": "drift_bell",
+      "model_drop": 1.95
     },
     {
       "name": "drift-bell 6",
@@ -262,7 +267,7 @@
         527.9,
         515.9
       ],
-      "up": 24.71,
+      "up": 25.07,
       "absolute": true,
       "size": [
         0.5,
@@ -272,7 +277,7 @@
       "path": [
         [
           0.0,
-          2.74,
+          0.99,
           0.0
         ]
       ],
@@ -285,7 +290,8 @@
       ],
       "glow": 0.35,
       "model": "drift_bell",
-      "model_drop": 2.0
+      "mesh": "drift_bell",
+      "model_drop": 1.95
     },
     {
       "name": "drift-bell 7",
@@ -293,7 +299,7 @@
         522.9,
         516.6
       ],
-      "up": 24.54,
+      "up": 24.97,
       "absolute": true,
       "size": [
         0.5,
@@ -303,7 +309,7 @@
       "path": [
         [
           0.0,
-          3.01,
+          1.04,
           0.0
         ]
       ],
@@ -316,7 +322,8 @@
       ],
       "glow": 0.35,
       "model": "drift_bell",
-      "model_drop": 2.0
+      "mesh": "drift_bell",
+      "model_drop": 1.95
     },
     {
       "name": "drift-bell 8",
@@ -324,7 +331,7 @@
         523.1,
         520.7
       ],
-      "up": 24.64,
+      "up": 25.03,
       "absolute": true,
       "size": [
         0.5,
@@ -334,7 +341,7 @@
       "path": [
         [
           0.0,
-          2.79,
+          1.0,
           0.0
         ]
       ],
@@ -347,7 +354,8 @@
       ],
       "glow": 0.35,
       "model": "drift_bell",
-      "model_drop": 2.0
+      "mesh": "drift_bell",
+      "model_drop": 1.95
     },
     {
       "name": "drift-bell 9",
@@ -355,7 +363,7 @@
         525.3,
         516.1
       ],
-      "up": 24.47,
+      "up": 24.93,
       "absolute": true,
       "size": [
         0.5,
@@ -365,7 +373,7 @@
       "path": [
         [
           0.0,
-          2.7,
+          0.98,
           0.0
         ]
       ],
@@ -378,7 +386,8 @@
       ],
       "glow": 0.35,
       "model": "drift_bell",
-      "model_drop": 2.0
+      "mesh": "drift_bell",
+      "model_drop": 1.95
     },
     {
       "name": "drift-bell 10",
@@ -386,7 +395,7 @@
         526.1,
         519.3
       ],
-      "up": 24.54,
+      "up": 24.97,
       "absolute": true,
       "size": [
         0.5,
@@ -396,7 +405,7 @@
       "path": [
         [
           0.0,
-          2.89,
+          1.02,
           0.0
         ]
       ],
@@ -409,7 +418,8 @@
       ],
       "glow": 0.35,
       "model": "drift_bell",
-      "model_drop": 2.0
+      "mesh": "drift_bell",
+      "model_drop": 1.95
     },
     {
       "name": "drift-bell 11",
@@ -417,7 +427,7 @@
         522.7,
         549.2
       ],
-      "up": 24.69,
+      "up": 25.06,
       "absolute": true,
       "size": [
         0.5,
@@ -427,7 +437,7 @@
       "path": [
         [
           0.0,
-          2.95,
+          1.03,
           0.0
         ]
       ],
@@ -440,7 +450,8 @@
       ],
       "glow": 0.35,
       "model": "drift_bell",
-      "model_drop": 2.0
+      "mesh": "drift_bell",
+      "model_drop": 1.95
     },
     {
       "name": "drift-bell 12",
@@ -448,7 +459,7 @@
         521.5,
         551.7
       ],
-      "up": 24.61,
+      "up": 25.01,
       "absolute": true,
       "size": [
         0.5,
@@ -458,7 +469,7 @@
       "path": [
         [
           0.0,
-          3.04,
+          1.05,
           0.0
         ]
       ],
@@ -471,7 +482,8 @@
       ],
       "glow": 0.35,
       "model": "drift_bell",
-      "model_drop": 2.0
+      "mesh": "drift_bell",
+      "model_drop": 1.95
     },
     {
       "name": "drift-bell 13",
@@ -479,7 +491,7 @@
         524.4,
         549.1
       ],
-      "up": 24.74,
+      "up": 25.09,
       "absolute": true,
       "size": [
         0.5,
@@ -489,7 +501,7 @@
       "path": [
         [
           0.0,
-          2.66,
+          0.97,
           0.0
         ]
       ],
@@ -502,7 +514,8 @@
       ],
       "glow": 0.35,
       "model": "drift_bell",
-      "model_drop": 2.0
+      "mesh": "drift_bell",
+      "model_drop": 1.95
     },
     {
       "name": "drift-bell 14",
@@ -510,7 +523,7 @@
         522.5,
         553.3
       ],
-      "up": 24.5,
+      "up": 24.95,
       "absolute": true,
       "size": [
         0.5,
@@ -520,7 +533,7 @@
       "path": [
         [
           0.0,
-          2.84,
+          1.01,
           0.0
         ]
       ],
@@ -533,7 +546,8 @@
       ],
       "glow": 0.35,
       "model": "drift_bell",
-      "model_drop": 2.0
+      "mesh": "drift_bell",
+      "model_drop": 1.95
     },
     {
       "name": "drift-bell 15",
@@ -541,7 +555,7 @@
         520.2,
         552.5
       ],
-      "up": 24.68,
+      "up": 25.06,
       "absolute": true,
       "size": [
         0.5,
@@ -551,7 +565,7 @@
       "path": [
         [
           0.0,
-          2.89,
+          1.02,
           0.0
         ]
       ],
@@ -564,7 +578,8 @@
       ],
       "glow": 0.35,
       "model": "drift_bell",
-      "model_drop": 2.0
+      "mesh": "drift_bell",
+      "model_drop": 1.95
     }
   ]
 }

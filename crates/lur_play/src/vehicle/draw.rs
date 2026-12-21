@@ -1440,6 +1440,35 @@ pub fn drawn_point(v: &Vehicle, alpha: f32, body: Vec3) -> Vec3 {
     anchor + (p - anchor) * KART_SIZE
 }
 
+/// How far a boost throws the driver back, radians at its strongest (a
+/// boost of `THROWN_FULL` seconds or more), how soon it peaks and how fast
+/// it settles back, seconds.
+const THROWN: f32 = 0.24;
+const THROWN_FULL: f32 = 1.2;
+const THROWN_PEAK_S: f32 = 0.07;
+const THROWN_SETTLE_S: f32 = 0.16;
+
+/// The driver's lean back `since` seconds after a boost of `secs` began.
+pub fn thrown_back(since: f32, secs: f32) -> f32 {
+    if since >= super::SURGE_DONE || secs <= 0.0 {
+        return 0.0;
+    }
+    let k = (secs / THROWN_FULL).clamp(0.35, 1.0);
+    let env = if since < THROWN_PEAK_S { since / THROWN_PEAK_S } else { (-(since - THROWN_PEAK_S) / THROWN_SETTLE_S).exp() };
+    THROWN * k * env
+}
+
+/// Where a kart's exhaust pipes end, its body frame (metres, before
+/// `KART_SIZE`), by design: the classic's V engine, the sleek one's low
+/// pipes and the heavy one's boxy engine.
+pub fn exhaust_points(design: usize) -> [Vec3; 2] {
+    match design % DESIGNS {
+        SLEEK => [Vec3::new(-0.3, 0.02, 1.12), Vec3::new(-0.3, 0.12, 1.12)],
+        HEAVY => [Vec3::new(-0.56, 0.22, 1.04), Vec3::new(-0.56, 0.34, 1.04)],
+        _ => [Vec3::new(-0.5, 0.18, 1.06), Vec3::new(-0.5, 0.32, 1.06)],
+    }
+}
+
 /// A kart's instances: body, wheels on their hubs (no arms or coilovers to
 /// show), steering wheel and driver in the kart's lower seat.
 #[allow(clippy::too_many_arguments)]
@@ -1456,6 +1485,10 @@ fn kart_instances(
 ) {
     let first = out.len();
     let (design, colour) = (design % DESIGNS, colour % KARTS);
+    // A landing sinks the body on its springs a moment (`Vehicle::squash`);
+    // the wheels stay on the ground. Not from its own seat.
+    let wheels_at = pos;
+    let pos = if hands { pos } else { pos - (rot * Vec3::Y) * (v.prev_squash + (v.squash - v.prev_squash) * alpha) };
     // The body as battered as the kart is.
     let body = match v.wear.min(WEAR_STAGES as u8) {
         0 => KART,
@@ -1473,7 +1506,7 @@ fn kart_instances(
     let steer = v.prev_steer + (v.steer - v.prev_steer) * alpha;
     for w in &v.wheels {
         let t = w.prev_t + (w.t - w.prev_t) * alpha;
-        let hub = pos + rot * w.mount - up * t;
+        let hub = wheels_at + rot * w.mount - up * t;
         let turn = if w.rear { 0.0 } else { steer };
         let roll = w.prev_roll + wrap(w.roll - w.prev_roll) * alpha;
         // The drawn tyre is bigger than the physics wheel: raise it so its
@@ -1491,13 +1524,22 @@ fn kart_instances(
         put(out, models, base + STEER, at, wheel_q, 0.0);
     }
     let shadow = if hands { crate::ride::SHADOW_ONLY } else { 0.0 };
+    // A boost beginning throws the driver back in the seat for a moment,
+    // turned about the pelvis.
+    let back = thrown_back(v.surge + alpha / 60.0, v.surge_k);
+    let (dpos, dshown) = if back > 0.0 {
+        let r = Quat::from_rotation_x(back);
+        (pos + shown * (super::seat::SEAT - r * super::seat::SEAT), shown * r)
+    } else {
+        (pos, shown)
+    };
     match (driver, rider) {
         (false, _) => {}
         // A bot's parts are smooth meshes, which draw whatever their shadow
         // flag says: from its own seat it is left out, shadow and all.
         (true, Some(_)) if hands => {}
-        (true, Some(r)) => r.instances(wheel, pos, shown, base + COUNT + crate::combat::viewmodel::COUNT, models, shadow, out),
-        (true, None) => put(out, models, base + KART_DRIVER + colour, pos, shown, shadow),
+        (true, Some(r)) => r.instances(wheel, dpos, dshown, base + COUNT + crate::combat::viewmodel::COUNT, models, shadow, out),
+        (true, None) => put(out, models, base + KART_DRIVER + colour, dpos, dshown, shadow),
     }
     // The lamps, lit as the lights are (lights.rs): the glow's gain is
     // carried less one.
@@ -1513,7 +1555,7 @@ fn kart_instances(
     // wheels' contact on average), so the tyres still meet the road.
     let n = v.wheels.len().max(1) as f32;
     let ground = v.wheels.iter().map(|w| w.mount.y - (w.prev_t + (w.t - w.prev_t) * alpha)).sum::<f32>() / n - v.spec.wheel_radius;
-    let anchor = pos + up * ground;
+    let anchor = wheels_at + up * ground;
     for (_, inst) in &mut out[first..] {
         let p = anchor + (Vec3::new(inst.pos_yaw[0], inst.pos_yaw[1], inst.pos_yaw[2]) - anchor) * KART_SIZE;
         inst.pos_yaw[0] = p.x;

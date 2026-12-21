@@ -100,7 +100,7 @@ pub struct Brain {
     /// of a locked rocket's way, whether it lunges forward for speed on a
     /// straight with nobody near, and how near the road's edge, metres, a
     /// kart must be for it to ram it that way (0: any kart alongside).
-    /// In the rounds of 2026-12-07 (notes/done/KART_TUNING.md) a lunge
+    /// In the rounds of 2026-12-07 a lunge
     /// gained about 12 m and won a third of a place a race, a dodge cost
     /// 16 to 26 m (the rocket hits anyway), and which karts it rammed (any,
     /// or within 4 or 7 m of the edge) made no difference beyond noise.
@@ -124,7 +124,7 @@ impl Default for Brain {
     /// `over_straight` and `shield_hold` 2, the brain scored as this one
     /// did (Peregrine 119 and 82 to its 107 over eleven races, Ribstrand
     /// 82 and 84 to its 86 over nine), so its items are as they were.
-    /// In the tuning rounds of 2026-12-06 (notes/done/KART_TUNING.md),
+    /// In the tuning rounds of 2026-12-06,
     /// keeping overdrive for a straight beat it by half a place a race on
     /// six courses, so it does that now, and it uses anything it has carried
     /// for 20 s (10 s threw items away and lost places).

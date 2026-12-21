@@ -1,7 +1,7 @@
 {
   "name": "heliconia_stem",
   "version": 1,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "Heliconia stalks and leaf stalks: smooth mid green, drawn as thin stems. Passable, so you push through a clump.",
   "smooth": false,
   "passable": true,

@@ -17,6 +17,8 @@
     {"creature": "lobster", "count": 3.3},
     {"creature": "gannet", "count": 4},
     {"creature": "razorbill", "count": 5},
-    {"creature": "salmon", "morph": "bright", "count": 4.4}
+    {"creature": "salmon", "morph": "bright", "count": 4.4},
+    {"creature": "aurora_eel", "count": 2.2},
+    {"creature": "aurora_eel_sea", "count": 2.2}
   ]
 }

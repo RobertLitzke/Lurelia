@@ -1,0 +1,20 @@
+{
+  "name": "casing",
+  "version": 1,
+  "introduced_by": "arena_firing",
+  "notes": "A spent brass casing thrown from the side of a gun that ejects them (combat/brass.rs): it tumbles out, falls, bounces once or twice and rings on the floor (Fx::clinks, Kind::Clink), and is gone in a few seconds. Capped by most, so a minigun's stream costs no more than this many.",
+  "shape": "chip",
+  "count": [1, 1],
+  "speed": [2.2, 3.4],
+  "cone_deg": 18,
+  "life": [2.2, 3.0],
+  "size": [0.022, 0.022],
+  "gravity": 9.8,
+  "drag": 0.4,
+  "settle": true,
+  "color": [214, 168, 72],
+  "glow": 0.0,
+  "near_fade": 0.12,
+  "bounce": 0.38,
+  "most": 48
+}

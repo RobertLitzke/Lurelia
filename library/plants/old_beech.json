@@ -1,0 +1,11 @@
+{
+  "name": "old_beech",
+  "version": 1,
+  "introduced_by": "hemlow",
+  "notes": "branching: A veteran beech, 32-40 m with a wide crown in tiers, standing alone among the younger beeches of the hollins. From Forest Lab (2026-12-18).",
+  "height": [32, 40],
+  "trunk_radius": [1.0, 1.3],
+  "crown_radius": [8.0, 10.0],
+  "like": "beech",
+  "tier": 0.6
+}

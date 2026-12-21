@@ -1,7 +1,7 @@
 {
   "name": "maya_sweat_bath",
   "version": 1,
-  "introduced_by": "jabiru",
+  "introduced_by": "xtabentun",
   "notes": "A corbel-vaulted stone sweat bath 6 x 5.5 m and 4.75 m to the vent, on a 8 x 8.5 m platform, with a 1.5 x 2.25 m doorway on local -Z, a bench along each side wall, a heated stone hearth at the back and a stoke-hole behind in a masonry firebox. It carves nothing.",
   "size": [32, 24, 40],
   "anchor": [16, 0, 21],

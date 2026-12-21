@@ -1,0 +1,98 @@
+{
+  "name": "xt_rainforest",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "Xtabentun's rainforest along the west edge and under Jokulgil's mountains: kapoks over figs and cecropias, tree ferns, heliconias and bromeliads, lianas and white morning glory; monkeys, sloths, quetzals and toucans, glasswings and morphos in the shade, owl butterflies and the white witch at dusk. Karst jungle is Jadewater's, with its own trees and Asian animals. Planted after Jadewater's karst jungle: banyans and figs in patches by colour, laurels in stands, a few great ceibas, the floor thick with ferns, aroids and heliconia.",
+  "habitat": "tropical_forest",
+  "priority": 9,
+  "rules": {"region": "rainforest"},
+  "surface": "jungle_floor",
+  "subsurface": "dirt",
+  "soil": 0.6,
+  "map_color": [44, 86, 48],
+  "plants": [
+    {
+      "plant": "banyan",
+      "density": 0.005,
+      "placement": {"verb": "clustered", "params": {"size": 60, "min": 0.3, "max": 0.8}},
+      "morph": {"emerald": 3, "teal": 1, "moss": 2}
+    },
+    {"plant": "xt_ceiba", "density": 0.0004, "placement": {"verb": "lone", "params": {"spacing": 40}}},
+    {
+      "plant": "strangler_fig",
+      "density": 0.004,
+      "placement": {"verb": "scatter", "params": {}},
+      "morph": {"emerald": 3, "teal": 1, "moss": 2}
+    },
+    {
+      "plant": "small_fig",
+      "density": 0.022,
+      "placement": {"verb": "clustered", "params": {"size": 12, "min": 0.15, "max": 1.0}},
+      "morph": {"emerald": 3, "teal": 1, "moss": 2}
+    },
+    {
+      "plant": "canopy_laurel",
+      "density": 0.012,
+      "placement": {"verb": "clustered", "params": {"size": 40, "min": 0.2, "max": 1.0}}
+    },
+    {"plant": "cecropia", "density": 0.008, "placement": {"verb": "scatter", "params": {}}},
+    {
+      "plant": "tree_fern",
+      "density": 0.012,
+      "placement": {"verb": "clustered", "params": {"size": 14, "min": 0.2, "max": 1.0}}
+    },
+    {
+      "plant": "buriti_palm",
+      "density": 0.003,
+      "placement": {"verb": "clustered", "params": {"size": 30, "min": 0.3, "max": 1.0}}
+    },
+    {
+      "plant": "cycad",
+      "density": 0.01,
+      "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.3, "max": 1.0}}
+    },
+    {
+      "plant": "heliconia",
+      "density": 0.05,
+      "placement": {"verb": "clustered", "params": {"size": 10, "min": 0.3, "max": 1.0}}
+    },
+    {
+      "plant": "elephant_ear",
+      "density": 0.12,
+      "placement": {"verb": "clustered", "params": {"size": 12, "min": 0.15, "max": 1.0}}
+    },
+    {
+      "plant": "fern",
+      "density": 0.4,
+      "placement": {"verb": "clustered", "params": {"size": 18, "min": 0.2, "max": 1.0}}
+    },
+    {"plant": "bromeliad", "density": 0.4, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "liana", "density": 0.3, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "hanging_vine", "density": 0.3, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "shelf_fungus", "density": 0.2, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "tree_moss", "density": 0.3, "placement": {"verb": "scatter", "params": {}}},
+    {"plant": "xtabentun_vine", "density": 0.08, "placement": {"verb": "scatter", "params": {}}}
+  ],
+  "features": [],
+  "creatures": [
+    {"creature": "spider_monkey", "count": 10},
+    {"creature": "howler_monkey", "count": 10},
+    {"creature": "sloth", "count": 4},
+    {"creature": "kinkajou", "count": 4},
+    {"creature": "toco_toucan", "count": 6},
+    {"creature": "quetzal", "count": 6},
+    {"creature": "tapir", "count": 3},
+    {"creature": "jaguar", "count": 0.4},
+    {"creature": "glasswing", "count": 72},
+    {"creature": "morpho", "count": 54},
+    {"creature": "owl_butterfly", "count": 30},
+    {"creature": "white_witch_moth", "count": 12},
+    {"creature": "frog", "count": 10},
+    {"creature": "firefly", "count": 30},
+    {"creature": "anaconda", "count": 1}
+  ],
+  "collectibles": [],
+  "sound": {"wind": 0.6, "leaves": 1.15},
+  "ruin": {"crumble": 0.5, "moss": 1.2, "overgrowth": 0.85},
+  "mist": 0.5
+}

@@ -1,16 +1,16 @@
 {
   "name": "giant_culm",
-  "version": 1,
+  "version": 2,
   "introduced_by": "jadewater",
-  "notes": "Giant bamboo: thick green-gold culms banded at the nodes.",
+  "notes": "Giant bamboo: thick green-gold culms banded at the nodes. v2: green-gold, warmer.",
   "id": 235,
   "smooth": false,
   "texture": {
     "pattern": "strata",
-    "base": [116, 136, 62],
-    "alt": [150, 150, 70],
+    "base": [150, 150, 62],
+    "alt": [178, 160, 76],
     "scale": 2,
     "contrast": 1.0,
-    "calm": {"base": [118, 136, 64], "alt": [146, 146, 72]}
+    "calm": {"base": [156, 156, 68], "alt": [184, 166, 82]}
   }
 }

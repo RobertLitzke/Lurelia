@@ -4,6 +4,139 @@
 //! part to stderr as a `GPUPROF` line. Reading the queries back stalls the
 //! CPU on the GPU every frame, so frame rates while profiling mean nothing;
 //! the per-part times are what to read.
+//!
+//! `FrameTimer` is the light one, for the stats panel: one span a frame,
+//! read back a few frames later without waiting.
+
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::Arc;
+
+/// Frames a `FrameTimer` can have in flight. A frame that finds none free
+/// goes untimed.
+const TIMER_SLOTS: usize = 4;
+/// Query resolves must land on 256-byte boundaries.
+const RESOLVE_STRIDE: u64 = wgpu::QUERY_RESOLVE_BUFFER_ALIGNMENT;
+/// Frames the average is over.
+const TIMER_FRAMES: usize = 120;
+const FREE: u8 = 0;
+const WRITTEN: u8 = 1;
+const MAPPING: u8 = 2;
+const READY: u8 = 3;
+
+/// The GPU time of each frame, from a timestamp at the start of the frame's
+/// command buffer and one at its end. The GPU starts the buffer when it
+/// gets to it, so time spent finishing the frame before isn't counted.
+/// Each frame writes into a free slot and asks for it to be mapped; later
+/// frames poll without blocking and take the slots that are ready, so
+/// unlike `GpuProf` it doesn't hold the CPU to the GPU.
+pub struct FrameTimer {
+    set: wgpu::QuerySet,
+    resolve: wgpu::Buffer,
+    reads: Vec<wgpu::Buffer>,
+    state: Vec<Arc<AtomicU8>>,
+    /// The slot this frame writes, from `begin` to `submitted`.
+    open: Option<usize>,
+    period_ns: f32,
+    recent: VecDeque<f32>,
+}
+
+impl FrameTimer {
+    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
+        let set = device.create_query_set(&wgpu::QuerySetDescriptor {
+            label: Some("frame timer"),
+            ty: wgpu::QueryType::Timestamp,
+            count: 2 * TIMER_SLOTS as u32,
+        });
+        let resolve = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("frame timer resolve"),
+            size: RESOLVE_STRIDE * TIMER_SLOTS as u64,
+            usage: wgpu::BufferUsages::QUERY_RESOLVE | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        });
+        let reads = (0..TIMER_SLOTS)
+            .map(|_| {
+                device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("frame timer read"),
+                    size: 16,
+                    usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                })
+            })
+            .collect();
+        Self {
+            set,
+            resolve,
+            reads,
+            state: (0..TIMER_SLOTS).map(|_| Arc::new(AtomicU8::new(FREE))).collect(),
+            open: None,
+            period_ns: queue.get_timestamp_period(),
+            recent: VecDeque::new(),
+        }
+    }
+
+    /// Take the frames that have come back. Call once a frame, before `begin`.
+    pub fn poll(&mut self, device: &wgpu::Device) {
+        let _ = device.poll(wgpu::PollType::Poll);
+        for (s, read) in self.reads.iter().enumerate() {
+            if self.state[s].load(Ordering::Acquire) != READY {
+                continue;
+            }
+            let t: [u64; 2] = bytemuck::pod_read_unaligned(&read.slice(..).get_mapped_range()[..16]);
+            read.unmap();
+            self.state[s].store(FREE, Ordering::Release);
+            let ms = t[1].saturating_sub(t[0]) as f64 * self.period_ns as f64 / 1e6;
+            // A bad pair (a reset clock, a lost frame) reads as zero or huge.
+            if ms > 0.0 && ms < 1000.0 {
+                self.recent.push_back(ms as f32);
+                while self.recent.len() > TIMER_FRAMES {
+                    self.recent.pop_front();
+                }
+            }
+        }
+    }
+
+    /// The first thing on the frame's encoder.
+    pub fn begin(&mut self, enc: &mut wgpu::CommandEncoder) {
+        if self.open.is_some() {
+            return;
+        }
+        if let Some(s) = self.state.iter().position(|st| st.load(Ordering::Acquire) == FREE) {
+            enc.write_timestamp(&self.set, 2 * s as u32);
+            self.state[s].store(WRITTEN, Ordering::Release);
+            self.open = Some(s);
+        }
+    }
+
+    /// The last thing on the frame's encoder.
+    pub fn end(&mut self, enc: &mut wgpu::CommandEncoder) {
+        if let Some(s) = self.open {
+            enc.write_timestamp(&self.set, 2 * s as u32 + 1);
+            let at = RESOLVE_STRIDE * s as u64;
+            enc.resolve_query_set(&self.set, 2 * s as u32..2 * s as u32 + 2, &self.resolve, at);
+            enc.copy_buffer_to_buffer(&self.resolve, at, &self.reads[s], 0, 16);
+        }
+    }
+
+    /// After the encoder is submitted: ask for the slot back.
+    pub fn submitted(&mut self) {
+        if let Some(s) = self.open.take() {
+            self.state[s].store(MAPPING, Ordering::Release);
+            let st = self.state[s].clone();
+            self.reads[s].slice(..).map_async(wgpu::MapMode::Read, move |r| st.store(if r.is_ok() { READY } else { FREE }, Ordering::Release));
+        }
+    }
+
+    /// Forget the frames so far, so stale times don't show when it is next on.
+    pub fn clear(&mut self) {
+        self.recent.clear();
+    }
+
+    /// The average GPU milliseconds of the last frames timed.
+    pub fn ms(&self) -> Option<f32> {
+        (!self.recent.is_empty()).then(|| self.recent.iter().sum::<f32>() / self.recent.len() as f32)
+    }
+}
 
 pub struct GpuProf {
     /// The points written each frame, in order; part i is the time from point

@@ -1,5 +1,4 @@
-//! Stairs laid out before they are drawn (strategy 11 of
-//! `notes/TOWNS_PLAN.md`). Where a stepped line climbs steeply enough it
+//! Stairs laid out before they are drawn. Where a stepped line climbs steeply enough it
 //! becomes a stair: straight flights of 6 to 14 risers of one going, a
 //! level landing at least 1.5 m long between two flights, at every bend and
 //! at each end, and the total rise met by the riser count. A route laid with
