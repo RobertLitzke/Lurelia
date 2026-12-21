@@ -64,7 +64,9 @@ fn built_at(world: &str) -> Option<SystemTime> {
 }
 
 /// Whether an arena's plan needs drawing: there is no `card.png` to show
-/// instead, and the plan is missing or older than the arena.
+/// instead, and the plan is missing or older than the arena. A minute's
+/// difference doesn't count: a clone writes every file at about the same
+/// time, in no useful order.
 pub fn plan_stale(world: &str) -> bool {
     let dir = crate::worldload::world_dir(world);
     if dir.join("card.png").is_file() {
@@ -73,7 +75,7 @@ pub fn plan_stale(world: &str) -> bool {
     let plan = std::fs::metadata(dir.join("schematic.png")).and_then(|m| m.modified()).ok();
     match (plan, built_at(world)) {
         (None, _) => true,
-        (Some(p), Some(b)) => p < b,
+        (Some(p), Some(b)) => p + std::time::Duration::from_secs(60) < b,
         (Some(_), None) => false,
     }
 }
