@@ -1,0 +1,14 @@
+{
+  "name": "bottom_trail",
+  "version": 1,
+  "introduced_by": "lowmouth",
+  "notes": "A trail 2 m wide through cane and bottomland, trodden by people and hogs, its edge wandering where the grass takes it back. It has no bridges: it goes down into the water and comes out again.",
+  "ground": "grade",
+  "width": 2.0,
+  "mat": "packed_dirt",
+  "shoulder": "packed_dirt",
+  "margin": 1.5,
+  "fray": 0.4,
+  "wades": true,
+  "tags": ["path"]
+}

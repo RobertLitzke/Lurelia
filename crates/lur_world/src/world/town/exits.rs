@@ -579,6 +579,8 @@ pub struct TownExits {
     /// Its roads in (main and country roads) as drawn, each with its half
     /// width.
     pub roads: Vec<(Vec<Vec2>, f32)>,
+    /// Built on walkways over the water, where a road may end at a landing.
+    pub stilts: bool,
 }
 
 impl TownExits {
@@ -839,6 +841,7 @@ mod tests {
             outline: outline(c, 200.0, 4.0, 72, &|p| p.distance(c) < 150.0),
             exits: vec![ex(500.0, 340.0, -Vec2::Y), ex(660.0, 500.0, Vec2::X), ex(340.0, 500.0, -Vec2::X)],
             own: Vec::new(),
+            stilts: false,
         };
         let all = Exits(vec![town]);
         // From the market to somewhere east: the east exit.

@@ -25,6 +25,10 @@ pub struct CaveDef {
     #[serde(default)]
     #[allow(dead_code)] // read by people
     pub notes: String,
+    /// The kind this one starts from (inherit.rs); already merged in.
+    #[serde(default)]
+    #[allow(dead_code)] // read by the catalogue and people
+    pub like: Option<String>,
     /// The cross-section and its roughness.
     #[serde(default)]
     pub shape: CaveShape,
@@ -37,10 +41,18 @@ pub struct CaveDef {
     /// The top of the floor: a skin a voxel or two deep (gravel, silt, ash).
     #[serde(default)]
     pub floor: Option<MatName>,
+    /// What covers the roof in patches where the event names no lining of
+    /// its own (glow-worms): all of a `passage`, a `cave_system`'s rooms.
+    #[serde(default)]
+    pub lining: Option<MatName>,
     /// What grows from the roof and the floor, generated as the hollow is
     /// carved (gen/cave.rs).
     #[serde(default)]
     pub formations: Vec<Formation>,
+    /// Built in repeating bays (a crypt, a catacomb): arches across it,
+    /// pillars where it is wide, niches in the walls.
+    #[serde(default)]
+    pub bays: Option<CaveBays>,
     #[serde(default)]
     pub light: CaveLight,
     /// What lives in it: wanted in place of the biome's lists while the
@@ -73,11 +85,14 @@ pub struct CaveShape {
     /// roof) the passage is narrower by `bench` (a share of its width).
     pub bench: f32,
     pub bench_at: f32,
+    /// Built rather than worn: the walls stand straight up to the centre
+    /// line and a vault springs from there. It ends in a flat wall.
+    pub vault: bool,
 }
 
 impl Default for CaveShape {
     fn default() -> Self {
-        CaveShape { wide: 1.0, tall: 1.0, floor: 0.55, tilt: 0.0, rough: 0.18, grain: 0.35, bench: 0.0, bench_at: 0.3 }
+        CaveShape { wide: 1.0, tall: 1.0, floor: 0.55, tilt: 0.0, rough: 0.18, grain: 0.35, bench: 0.0, bench_at: 0.3, vault: false }
     }
 }
 
@@ -99,6 +114,61 @@ impl Default for CavePacing {
     fn default() -> Self {
         CavePacing { squeeze: 1.0, swell: 1.0, every: 40.0, rooms: 0.0 }
     }
+}
+
+/// Masonry repeating along a passage, counted from where it begins, in
+/// place of what noise would put there (world/cave_bays.rs).
+#[derive(Deserialize, Clone, Debug)]
+pub struct CaveBays {
+    /// Metres from one arch to the next.
+    #[serde(default = "default_bay")]
+    pub every: f32,
+    /// The dressed stone of the arches, pillars and slabs.
+    pub mat: MatName,
+    /// How thick an arch is along the passage and how far it stands out of
+    /// the wall and vault, metres.
+    #[serde(default = "default_arch")]
+    pub arch: [f32; 2],
+    /// A pillar's radius, metres: two rows stand where the passage is over
+    /// `aisled` m wide. 0 for none.
+    #[serde(default = "default_pillar")]
+    pub pillar: f32,
+    #[serde(default = "default_aisled")]
+    pub aisled: f32,
+    /// Niches in each bay of both walls: how wide, tall and deep, metres,
+    /// and how many one over the other. 0 for none.
+    #[serde(default = "default_niche")]
+    pub niche: [f32; 3],
+    #[serde(default = "default_rows")]
+    pub rows: u32,
+    /// The share of the niches closed by a slab, and what lies in some of
+    /// the others.
+    #[serde(default = "default_closed")]
+    pub closed: f32,
+    #[serde(default)]
+    pub lies: Option<MatName>,
+}
+
+fn default_bay() -> f32 {
+    3.0
+}
+fn default_arch() -> [f32; 2] {
+    [0.5, 0.35]
+}
+fn default_pillar() -> f32 {
+    0.4
+}
+fn default_aisled() -> f32 {
+    5.5
+}
+fn default_niche() -> [f32; 3] {
+    [1.75, 0.75, 0.75]
+}
+fn default_rows() -> u32 {
+    2
+}
+fn default_closed() -> f32 {
+    0.35
 }
 
 /// What grows in a cave. Each kind is drawn by gen/cave.rs.

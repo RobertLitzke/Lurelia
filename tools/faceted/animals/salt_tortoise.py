@@ -42,7 +42,7 @@ REFS = base.REFS
 RANGES = base.RANGES
 TAGS = base.TAGS
 JOINTS = base.JOINTS
-FEED = base.FEED
+FEED = dict(base.FEED, feed_head=0.86)  # its neck is slung low already: at the tortoise's 1.3 the head went 1.4 m underground
 
 # The voxel salt tortoise lies low, its rim near the brine and its head
 # carried low and forward on a thick neck, where the tortoise's sheet stands
@@ -134,7 +134,9 @@ def leg(m, level, side, fore, rest=False):
     """The tortoise's leg with seven sides near (pillars this big want more
     than five) and its big front scales in two tones."""
     rows = base.FORE if fore else base.HIND
-    if level == 0:  # a row between the forearm and the ankle: the pillar's knee
+    if level:
+        rows = [rows[i] for i in base.FAR_LEG]
+    else:  # a row between the forearm and the elbow: the pillar's knee
         mid = tuple(0.5 * (a + b) for a, b in zip(rows[1], rows[2]))
         mid = mid[:3] + tuple(q * 1.04 for q in mid[3:])
         rows = rows[:2] + [mid] + rows[2:]
@@ -158,18 +160,19 @@ def leg(m, level, side, fore, rest=False):
         else:
             rings.append(place(p, u, v, pts))
     n = len(rows)
-    toe = path[-1][2] - 0.5 * rows[-1][4]
 
     def col(c, i, j):
         x, y, z = c
-        if i >= n - 2 and y < 0.06:
-            return base.CLAW if z < toe else base.FOOT
+        if i >= n - 2 or y < 0.05:
+            return base.FOOT
         if z < path[1][2] - 0.02 and y < low(0.34):
             return mix(base.SCALE_COL, base.SKIN, 0.5 + 0.5 * hash3(c * 21.0))
         return mix(base.SKIN_DARK, base.SKIN, smooth(0.15, 0.24, abs(x)))
 
     skin(m, rings, col, start=path[0] + UP * 0.01, end="flat", jitter=0.002 if level == 0 else 0.0, seed=3 + side,
          organic=0.8 * base.ORGANIC)
+    if level == 0:
+        base.claws(m, side, path[-2], rows[-2])
 
 
 HEAD_JOINT = (0.0, low(0.32), -0.46)

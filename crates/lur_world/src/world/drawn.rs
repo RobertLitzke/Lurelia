@@ -110,8 +110,10 @@ pub struct Instance {
     /// creature appearing or at the far edge of where it is kept
     /// (entities.rs `instances`). Above 0 it draws in the dissolving
     /// pipeline (scene.wgsl `fs_entity_fade`). `[1]`: chrome, 0 to 1, the
-    /// look of a kart in overdrive (scene.wgsl `entity_colour`). The rest is
-    /// unused.
+    /// look of a kart in overdrive (scene.wgsl `entity_colour`). `[2]`: how
+    /// much of a carcass's part has been eaten, 0 to 1 (entities.rs
+    /// `strip_flesh`), which also draws in the dissolving pipeline. The last
+    /// is unused.
     pub fade: [f32; 4],
 }
 

@@ -140,6 +140,7 @@
   ],
   "rig": {
     "plan": "quadruped",
+    "stride": {"nod": 0.06, "lift": 0.13},
     "feed_head": 0.0,
     "feed_crouch": 0.06,
     "bones": [

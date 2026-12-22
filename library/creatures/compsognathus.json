@@ -2,7 +2,7 @@
   "name": "compsognathus",
   "version": 2,
   "introduced_by": "dinosaurs",
-  "notes": "Compsognathus: a little dinosaur a metre long, most of it tail, and no higher than a hen; a long neck, a small head and a coat of short fuzz. Olive-grey with a dark stripe down the back, pale beneath. Runs about in small parties after lizards and anything else it can catch. Version 2 redraws it at 15 mm voxels from a few large overlapping shapes and capsule limbs.",
+  "notes": "Compsognathus: a little dinosaur a metre long, most of it tail, and no higher than a hen; a long neck, a small head and a coat of short fuzz. Olive-grey with a dark stripe down the back, pale beneath. Runs about in herds of a dozen to thirty, after lizards and anything else it can catch. Version 2 redraws it at 15 mm voxels from a few large overlapping shapes and capsule limbs.",
   "voxel": 0.015,
   "grid": [32, 32, 74],
   "half_w": 0.06,
@@ -25,11 +25,12 @@
     "movement": "skulk",
     "walk_speed": 1.0,
     "flee_speed": 6.0,
+    "pounce": 2.0,
     "wary": 8,
     "flightiness": 1.0,
     "flees_from": ["player", "velociraptor", "utahraptor"],
     "hunts": ["lizard"],
-    "group": {"size": [3, 10], "spacing": 0.9, "range": 8},
+    "group": {"size": [14, 32], "spacing": 0.9, "range": 14, "alignment": 1.0, "cohesion": 1.1},
     "voice": {
       "calls": [
         {
@@ -173,7 +174,8 @@
       {"name": "leg_l_low", "role": "leg", "parent": "leg_l", "joint": [12.669, 8.33, 26.571], "side": "l", "pair": 1},
       {"name": "leg_r", "role": "leg", "parent": "body", "joint": [18.777, 13.892, 29.348], "side": "r", "pair": 1},
       {"name": "leg_r_low", "role": "leg", "parent": "leg_r", "joint": [19.331, 8.33, 26.571], "side": "r", "pair": 1}
-    ]
+    ],
+    "stride": {"nod": 0.05, "lift": 0.18}
   },
   "vary": {"size": 0.1, "shade": 0.08},
   "realms": ["dinosaur"]

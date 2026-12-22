@@ -22,6 +22,7 @@ pub mod allowed;
 mod climb;
 mod drive;
 mod glide;
+pub mod foil;
 mod kayak;
 pub mod soar;
 
@@ -328,6 +329,8 @@ pub struct Ride {
     /// This stroke's push, -1 (left blade) to 1 (right blade).
     stroke: f32,
     aground: bool,
+    /// Up on the foil board instead of in the kayak (foil.rs).
+    foil: Option<foil::Foil>,
     /// When the aground note was last shown (`t`), so it comes back while
     /// you keep paddling at a bar you can't see.
     aground_said: f32,
@@ -491,7 +494,8 @@ fn air_g(vy: f32, float: f32) -> f32 {
 }
 
 impl Ride {
-    /// Paddle strokes taken in the kayak: the whole part counts strokes
+    /// Paddle strokes taken in the kayak, or puffs of spray off the foil's
+    /// mast (ride/foil.rs): the whole part counts them
     /// (fx/hooks.rs throws spray as each one ends).
     pub fn strokes(&self) -> f32 {
         self.paddle_t
@@ -604,7 +608,7 @@ impl Ride {
                 self.note = Some("ON FOOT".into());
             }
             Mode::Wing | Mode::Swing | Mode::Climb => self.note = Some("LAND FIRST".into()),
-            Mode::Kayak => self.note = Some("IN THE KAYAK: K TO GET OUT".into()),
+            Mode::Kayak => self.swap_foil(p),
             Mode::Drive => self.note = Some("DRIVING: U TO GET OUT".into()),
         }
     }
@@ -731,7 +735,11 @@ impl Ride {
                 true
             }
             Mode::Kayak => {
-                self.kayak(p, input, store, sea, dt);
+                if self.foil.is_some() {
+                    self.foil(p, input, store, sea, jump_edge, dt);
+                } else {
+                    self.kayak(p, input, store, sea, dt);
+                }
                 true
             }
             Mode::Drive => {
@@ -1295,6 +1303,7 @@ impl Ride {
             (Mode::Bike, false) => first + BIKE_ONLY,
             (Mode::Wing, true) => first + FLYER,
             (Mode::Climb | Mode::Swing, true) => first + CLIMBER,
+            (Mode::Kayak, whole) if self.foil.is_some() => first + if whole { FOIL_RIDER } else { FOIL_ONLY },
             (Mode::Kayak, true) => first + KAYAK_RIDER,
             (Mode::Kayak, false) => first + KAYAK_HULL,
             _ => return None,
@@ -1310,7 +1319,7 @@ impl Ride {
         if m == first + BIKE_ONLY {
             pos.y -= FP_DROP;
         }
-        if self.mode == Mode::Kayak {
+        if self.mode == Mode::Kayak && self.foil.is_none() {
             // The hull sits in the water a hand deep and rides the swell.
             let eye = lerp(self.prev_eye_y, self.eye_y);
             pos.y = eye - kayak::KAYAK_EYE - 0.12;
@@ -1346,7 +1355,9 @@ impl Ride {
     /// a hand on the rope. None in the chase camera or in screenshot mode.
     pub fn gear(&self, p: &Player, store: &Store, alpha: f32, first: usize, models: &[Model], out: &mut Vec<(usize, Instance)>) {
         if self.mode == Mode::Kayak {
-            self.paddle(p, alpha, first, models, out);
+            if self.foil.is_none() {
+                self.paddle(p, alpha, first, models, out);
+            }
             return;
         }
         if self.chase_on() || self.show_body {
@@ -1522,6 +1533,11 @@ impl Ride {
                 }
                 Some(line)
             }
+            Mode::Kayak if self.foil.is_some() => Some(match self.foil {
+                Some(f) if f.air > 0.25 => format!("FOIL   {kmh:.0} KM/H   AIR {:.1} S", f.air),
+                _ if self.aground => format!("FOIL   {kmh:.0} KM/H   AGROUND"),
+                _ => format!("FOIL   {kmh:.0} KM/H"),
+            }),
             Mode::Kayak => Some(if self.aground {
                 format!("KAYAK   {kmh:.0} KM/H   AGROUND")
             } else {
@@ -1584,6 +1600,8 @@ pub const KAYAK_HULL: usize = 10;
 pub const PADDLE: usize = 11;
 /// The kayak with nobody in it, moored.
 pub const KAYAK_EMPTY: usize = 12;
+pub const FOIL_RIDER: usize = 13;
+pub const FOIL_ONLY: usize = 14;
 /// Length of one rope segment model, metres.
 const ROPE_SEG: f32 = 0.5;
 
@@ -1827,6 +1845,14 @@ fn rope_seg(g: &mut Grid) {
     g.fill([15, 0, 15], [17, 32, 17], CORD);
 }
 
+fn foil_board(rider: bool) -> Model {
+    let mut k = Grid::new();
+    foil::foil_model(&mut k, rider);
+    let mut m = k.build(1.0 / 10.0, 0.4, 1.8);
+    foil::foil_pivot(&mut m);
+    m
+}
+
 /// The ride models, in the order of the constants above.
 pub fn models() -> Vec<Model> {
     let mut a = Grid::new();
@@ -1885,6 +1911,8 @@ pub fn models() -> Vec<Model> {
             kayak::kayak_model(&mut k, false);
             k.build(1.0 / 8.0, 0.4, 1.4)
         },
+        foil_board(true),
+        foil_board(false),
     ]
 }
 

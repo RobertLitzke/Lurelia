@@ -88,6 +88,8 @@ pub struct Args {
     pub voxel_creatures: bool,
     /// Faceted animals without their feather cards.
     pub no_feathers: bool,
+    /// People in the towns.
+    pub people: bool,
     pub show_help: bool,
     pub show_worlds: bool,
     /// (headless) draw a menu screen: title, settings, worlds, loading or pause.
@@ -134,6 +136,9 @@ pub struct Args {
     /// Seeds of the capture-the-flag bench (`tools::ctf`), seconds a match,
     /// and bots a side.
     pub ctf: Option<u32>,
+    /// Seeds of the team-deathmatch bench (`tools::tdm`), which reads the
+    /// three below too.
+    pub tdm: Option<u32>,
     pub ctf_seconds: Option<f32>,
     pub ctf_size: Option<u32>,
     pub ctf_skill: Option<String>,
@@ -181,6 +186,8 @@ pub struct Args {
     /// (src/sound/bake.rs), `secs` seconds of it.
     pub sound_bake: Option<PathBuf>,
     pub secs: f32,
+    /// Put the music in the bake too.
+    pub music: bool,
     /// Render animal calls alone into this folder (src/sound/bake.rs
     /// `calls`): a WAV heard from `call_m` metres and a spectrogram of each.
     pub call_bake: Option<PathBuf>,
@@ -382,6 +389,7 @@ into that world.
   --blocky              square voxel steps instead of slopes
   --voxel-creatures     creatures as voxels instead of smooth decimated meshes
   --no-feathers         faceted animals without their feather cards
+  --people              people in the towns (default: the saved setting, off at first)
   --bench               fly a fixed route and report frame times
   --bench-route field   walk a loop at eye height instead, round the spawn (or
                         --ground): in a field with animals, the work of playing
@@ -401,7 +409,7 @@ Headless (no window):
   --ground X,Z          stand on the ground at X,Z
   --look YAW,PITCH      degrees; yaw 0 looks north (-Z), 90 looks west
   --frames N            frames to render after loading (default 30)
-  --wait SECONDS        longest to wait for the view to load (default 30)
+  --wait SECONDS        longest to wait for the view to load (default 120)
   --screenshot FILE     write the last frame as PNG
   --screenshot-mode     (headless) also save the view through screenshot mode (F2) into screenshots/
   --stats FILE          write timing and streaming stats as JSON
@@ -499,13 +507,15 @@ Headless (no window):
   --duel-bots K         bots in each bench bout, all with the gun (default 2)
   --ctf N               capture the flag: the team brain against two controls,
                         N seeds with the sides swapped (no window)
-  --ctf-seconds S       how long each match lasts (default 300)
-  --ctf-size K          bots a side, 1 to 4 (default 3)
+  --tdm N               team deathmatch: a side with its squad brain against one
+                        without, over N seeds (takes --ctf-seconds, -size and -skill)
+  --ctf-seconds S       how long each match lasts (default 300, 180 for --tdm)
+  --ctf-size K          bots a side, 1 to 4, to 6 for --tdm (default 3)
   --ctf-skill NAME      the bots' difficulty (default average)
-  --ride bike|wing|launch|rope|climb|kayak|drive|park  (headless) ride for --ride-secs (default 4) before
+  --ride bike|wing|launch|rope|climb|kayak|foil|drive|park  (headless) ride for --ride-secs (default 4) before
                         the screenshot: the bike, gliding from --pos, a glide launched from
                         the ground, the rope thrown at the view, walking into a wall, or
-                        paddling the kayak from the nearest water
+                        paddling the kayak or riding the foil from the nearest water
   --camera              (headless) take the camera out with the viewfinder up
   --camera-out          (headless) take the camera out, viewfinder down
   --lens O,FOCUS,F,MM   (headless) frame (landscape, portrait, square), focus metres,
@@ -554,6 +564,7 @@ Sound (see GUIDE.md, \"Sound\"):
                         --look, --hour, --weather, --season) into FILE.wav, print
                         what made it and how loud it came out, then exit
   --secs N              with --sound-bake: seconds to render (default 20)
+  --music               with --sound-bake: the music that goes with it as well
   --call-bake DIR       render each animal call (src/sound/call.rs) into DIR:
                         NAME_SEED.wav heard from --call-m metres (default 10)
                         and NAME_SEED.png, a spectrogram of it dry; --calls
@@ -571,7 +582,7 @@ pub fn parse_args() -> Args {
         pos: None,
         ground: None,
         look: None,
-        wait: 30.0,
+        wait: 120.0,
         shadows: true,
         view: 128.0,
         view_set: false,
@@ -618,6 +629,7 @@ pub fn parse_args() -> Args {
         blocky: false,
         voxel_creatures: false,
         no_feathers: false,
+        people: false,
         show_help: false,
         show_worlds: false,
         show_menu: None,
@@ -637,6 +649,7 @@ pub fn parse_args() -> Args {
         league_weapon: None,
         duel: None,
         ctf: None,
+        tdm: None,
         ctf_seconds: None,
         ctf_size: None,
         ctf_skill: None,
@@ -663,6 +676,7 @@ pub fn parse_args() -> Args {
         catalog: None,
         sound_bake: None,
         secs: 20.0,
+        music: false,
         call_bake: None,
         calls: None,
         call_m: 10.0,
@@ -863,6 +877,7 @@ pub fn parse_args() -> Args {
             "--blocky" => a.blocky = true,
             "--voxel-creatures" => a.voxel_creatures = true,
             "--no-feathers" => a.no_feathers = true,
+            "--people" => a.people = true,
             "--world" => a.world = Some(val(&mut i)),
             // The launch screen's choice, for a run started from here: the
             // rest of its options keep their defaults.
@@ -943,6 +958,7 @@ pub fn parse_args() -> Args {
             "--league-weapon" => a.league_weapon = Some(val(&mut i)),
             "--duel" => a.duel = Some(count(&mut i)),
             "--ctf" => a.ctf = Some(count(&mut i)),
+            "--tdm" => a.tdm = Some(count(&mut i)),
             "--ctf-seconds" => a.ctf_seconds = Some(span(&mut i, 1.0, 36000.0)),
             "--ctf-size" => a.ctf_size = Some(count(&mut i)),
             "--ctf-skill" => a.ctf_skill = Some(val(&mut i)),
@@ -966,6 +982,7 @@ pub fn parse_args() -> Args {
             "--book" => a.book = Some(count(&mut i) as usize),
             "--catalog" => a.catalog = Some(val(&mut i).into()),
             "--sound-bake" => a.sound_bake = Some(val(&mut i).into()),
+            "--music" => a.music = true,
             "--secs" => a.secs = span(&mut i, 0.5, 600.0),
             "--call-bake" => a.call_bake = Some(val(&mut i).into()),
             "--calls" => a.calls = Some(val(&mut i)),

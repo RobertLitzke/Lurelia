@@ -32,5 +32,6 @@
     {"creature": "eagle", "count": 1},
     {"creature": "albatross", "count": 4}
   ],
-  "collectibles": []
+  "collectibles": [],
+  "far_cover": {"card": "heath"}
 }

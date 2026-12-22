@@ -19,6 +19,7 @@
       {"kind": "cache", "food": "acorn", "params": {"range": 30}}
     ],
     "movement": "circle",
+    "scavenges": true,
     "fly_height": 14,
     "walk_speed": 1.3,
     "flee_speed": 7.0,

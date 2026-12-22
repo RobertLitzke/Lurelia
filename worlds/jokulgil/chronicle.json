@@ -3028,14 +3028,22 @@
   },
   {
    "year": 1815,
-   "event": "place",
+   "event": "ribbon",
    "cause": "the footbridge slung across the ravine below the glacier, seated on both rims",
-   "structure": "rope_bridge_64",
-   "at": [
-    1308,
-    652
+   "kit": "rope_span",
+   "path": [
+    [
+     1308,
+     620
+    ],
+    [
+     1308,
+     684
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
+   "bridge": true,
+   "to_rock": 0.75,
    "poi": "the ravine bridge"
   },
   {
@@ -3094,22 +3102,41 @@
    "bearing": 280
   },
   {
+   "year": 1800,
+   "event": "road",
+   "cause": "the way down off the shelf to the ravine bridge",
+   "mat": "river_gravel",
+   "path": [
+    [
+     1294,
+     590
+    ],
+    [
+     1300,
+     600
+    ],
+    [
+     1308,
+     612
+    ]
+   ],
+   "width": 4,
+   "smooth": 16
+  },
+  {
    "year": 1810,
    "event": "town",
-   "cause": "JOKULGIL: the mining town on the flat at the foot of the ice, grown thick since the ore came good: painted timber houses packed along crooked lanes round the market, workshops and boat sheds out toward the shore, houses strung along the trails where they come in",
+   "plan": 2,
+   "cause": "JOKULGIL: the mining town on the shelf at the foot of the ice, two long rows of painted timber houses facing each other across gravel streets between the mine and the market, and an upper quarter strung along the trail where it comes down the hill",
    "name": "jokulgil",
    "at": [
-    1320,
-    490
+    1240,
+    575
    ],
-   "radius": 130,
-   "core": "maze",
-   "core_frac": 0.5,
+   "radius": 95,
+   "core": "village",
+   "core_frac": 0,
    "districts": [
-    "maze",
-    "village",
-    "maze",
-    "ribbon",
     "village"
    ],
    "gates": [
@@ -3118,61 +3145,69 @@
      420
     ],
     [
-     1300,
-     596
+     1292,
+     590
     ]
    ],
    "market": true,
-   "squares": 1,
+   "squares": 0,
    "churches": 0,
    "parks": 0,
    "jetties": false,
-   "waterfront": 0.4,
+   "waterfront": 0,
    "fields": 0,
-   "gaps": 1.0,
-   "gradient": true,
+   "gaps": 0.6,
+   "gradient": false,
    "paths": true,
-   "infill": 30,
+   "infill": 90,
    "bounds": [
     [
-     1245,
-     420
+     1176,
+     556
     ],
     [
-     1270,
-     360
-    ],
-    [
-     1330,
-     330
-    ],
-    [
-     1395,
-     345
-    ],
-    [
-     1430,
-     400
-    ],
-    [
-     1415,
-     480
-    ],
-    [
-     1400,
+     1200,
      540
     ],
     [
-     1380,
-     590
+     1232,
+     532
     ],
     [
-     1355,
-     614
+     1290,
+     532
     ],
     [
-     1320,
-     620
+     1296,
+     500
+    ],
+    [
+     1290,
+     470
+    ],
+    [
+     1310,
+     440
+    ],
+    [
+     1350,
+     440
+    ],
+    [
+     1362,
+     480
+    ],
+    [
+     1345,
+     520
+    ],
+    [
+     1322,
+     560
+    ],
+    [
+     1318,
+     612
     ],
     [
      1262,
@@ -3187,38 +3222,25 @@
      604
     ],
     [
-     1184,
-     575
-    ],
-    [
-     1190,
-     538
-    ],
-    [
-     1222,
-     505
+     1180,
+     585
     ]
    ],
    "houses": [
     "red_house",
+    "ochre_house",
+    "red_house",
     "white_house",
     "ochre_house",
-    "rorbu",
+    "stabbur",
     "red_house",
-    "sjohus",
-    "white_house",
-    "turf_house",
-    "ochre_house"
+    "ochre_house",
+    "sjohus"
    ],
    "landmarks": [
     {
-     "structure": "white_church",
-     "near": "anywhere",
-     "poi": "Jokulgil church"
-    },
-    {
      "structure": "landhandel",
-     "near": "anywhere",
+     "near": "market",
      "poi": "the store"
     },
     {
@@ -3230,8 +3252,13 @@
      "near": "market"
     },
     {
-     "structure": "lamp_post",
+     "structure": "well",
      "near": "market"
+    },
+    {
+     "structure": "white_church",
+     "near": "high",
+     "poi": "Jokulgil church"
     },
     {
      "structure": "kaldvik_smithy",
@@ -3239,68 +3266,50 @@
      "poi": "the forge"
     },
     {
-     "structure": "kaldvik_smithy",
-     "near": "edge"
-    },
-    {
      "structure": "kaldvik_school",
      "near": "anywhere"
     },
     {
-     "structure": "lamp_post",
-     "near": "square"
-    },
-    {
      "structure": "stockfish_rack",
-     "near": "edge"
-    },
-    {
-     "structure": "turf_house",
-     "near": "edge"
-    },
-    {
-     "structure": "lamp_post",
-     "near": "anywhere"
-    },
-    {
-     "structure": "lamp_post",
-     "near": "anywhere"
-    },
-    {
-     "structure": "lamp_post",
-     "near": "anywhere"
-    },
-    {
-     "structure": "lamp_post",
-     "near": "anywhere"
-    },
-    {
-     "structure": "lamp_post",
-     "near": "anywhere"
-    },
-    {
-     "structure": "lamp_post",
-     "near": "anywhere"
-    },
-    {
-     "structure": "lamp_post",
-     "near": "anywhere"
-    },
-    {
-     "structure": "lamp_post",
-     "near": "anywhere"
-    },
-    {
-     "structure": "lamp_post",
      "near": "edge"
     }
    ],
    "kit": "jokulgil",
-   "region": "jk_jokulgil"
+   "region": "jk_jokulgil",
+   "footprints": false,
+   "streets": [
+    {
+     "line": [
+      [
+       1190,
+       560
+      ],
+      [
+       1288,
+       560
+      ]
+     ],
+     "width": 6
+    },
+    {
+     "line": [
+      [
+       1194,
+       590
+      ],
+      [
+       1291,
+       590
+      ]
+     ],
+     "width": 6
+    }
+   ]
   },
   {
    "year": 1810,
    "event": "town",
+   "plan": 2,
    "cause": "DRIFTCAIRN: the trading town of blackhouses down in a fold of the machair, out of sight of Jokulgil, along the lanes where the trails meet",
    "name": "driftcairn",
    "at": [
@@ -3360,6 +3369,7 @@
   {
    "year": 1700,
    "event": "town",
+   "plan": 2,
    "cause": "TANGLEWEALD: the treefolk's town of monoliths in the forest, its stones round the Sap-Amber Archive, and the herders' log houses grown in between them along the old ways",
    "name": "tangleweald",
    "at": [

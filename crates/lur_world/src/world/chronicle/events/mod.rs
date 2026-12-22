@@ -5,6 +5,8 @@
 use super::Process;
 use serde::de::DeserializeOwned;
 
+mod town_dress;
+
 /// One event kind: its name in chronicle.json, how to read its fields, and
 /// the library entries it falls back on for fields an event leaves out
 /// (`Defaults`), which no file spells, so `worldload::reach` adds them.
@@ -69,6 +71,7 @@ registry! {
     region: Region,
     escarpment: Escarpment,
     lava_tube: LavaTube,
+    cave_system: CaveSystem,
     find: Find,
     passage: Passage,
     tower: TowerEvent,

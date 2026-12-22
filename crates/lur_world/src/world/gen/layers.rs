@@ -83,7 +83,7 @@ impl ColumnLayer for Tubes {
 /// a cave tube's widest room and the formations at its edge.
 fn tube_reach(w: &World, t: &fields::Tube) -> f32 {
     match crate::world::cave::of(&w.caves, t) {
-        Some(k) => k.reach(t.r) + crate::world::cave::GROW_REACH,
+        Some(k) => k.reach(t) + crate::world::cave::GROW_REACH,
         None => t.r * 1.2,
     }
 }

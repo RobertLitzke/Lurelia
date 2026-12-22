@@ -29,11 +29,14 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _raptor  # noqa: E402
 from kit import *  # noqa: E402,F401,F403
 
 NAME = "compsognathus"
 TITLE = "Compsognathus"
 GAME_CREATURE = "compsognathus"
+MAX_TRIS = (611, 368)  # (near, far) after export: no more than the model it replaced
 U = 5.5  # work units per traced metre
 REAL = 1.0 / U
 
@@ -80,7 +83,7 @@ CLAW = rgb(60, 46, 38)
 MOUTH = rgb(92, 58, 36)
 LID = rgb(150, 88, 40)
 EYE = rgb(22, 16, 12)
-ACCENTS = [LID, EYE, MOUTH, CLAW]
+ACCENTS = [EYE, MOUTH, CLAW]
 
 
 def mottle(c, base, k=1.0):
@@ -217,9 +220,9 @@ def tail(m, level):
 NECK = [(_u(*p), w * U, a * U, b * U) for p, w, a, b in [
     ((-0.250, 0.315), 0.034, 0.038, 0.038),  # deep in the chest, inside the body skin
     ((-0.285, 0.347), 0.034, 0.040, 0.040),
-    ((-0.310, 0.388), 0.028, 0.032, 0.031),
-    ((-0.326, 0.428), 0.027, 0.029, 0.028),
-    ((-0.340, 0.470), 0.025, 0.026, 0.024),  # inside the head's back
+    ((-0.308, 0.386), 0.030, 0.035, 0.034),
+    ((-0.322, 0.425), 0.029, 0.036, 0.034),
+    ((-0.345, 0.462), 0.027, 0.040, 0.034),  # inside the head's back
 ]]
 FAR_NECK = (0, 2, 4)
 
@@ -295,8 +298,14 @@ def neck(m, level):
     m.add(V, T, [np.clip(neck_colour(c) * (1 + tone * hash3(c * 3.3)), 0, 1) for c in (V[t].mean(0) for t in T)])
 
 
-HEAD_BACK = np.array(_u(0.0, 0.478, -0.330))
-HEAD_NOSE = np.array(_u(0.0, 0.452, -0.500))
+# The head is _raptor.py's in this sheet's proportions: slim, a low pointed snout, big
+# dark eyes. (0, 0, 0) of its pixels, by the snout's tip (column 1374, row 230), sits here.
+NOSE_AT = _u(0.0, 0.461, -0.500)
+HEAD_PX = U / 1098
+HEAD_PTS = _raptor.shaped(x=0.76, y=0.85, z=0.93, thin=0.76, eyes=1.30)
+HEAD_BACK = np.array(NOSE_AT) + np.array([0.0, 0.0, 168 * HEAD_PX])
+HEAD_NOSE = np.array(NOSE_AT)
+EYE_S, EYE_UP = 1 - 110 / 168, 36 * HEAD_PX  # for views.py
 
 
 def _head_at(s):
@@ -308,85 +317,10 @@ def head_at(s):
     return _head_at(s) - np.array([0.0, 0.0, Z0])
 
 
-def head_half(w, a, b, brow, jaw, level=0):
-    """Top, crown, brow, eye line, cheek, lower cheek, jaw, lower jaw, chin."""
-    pts = [(0, a), (0.45 * w, 0.95 * a), (brow * w, 0.66 * a), (w, 0.20 * a), (0.96 * w, -0.12 * b),
-           (jaw * w, -0.32 * b), (0.74 * jaw * w, -0.86 * b), (0.30 * w, -0.99 * b), (0, -b)]
-    return pts if level == 0 else [pts[i] for i in (0, 2, 3, 4, 6, 8)]
-
-
-HEAD = [(s, (w * U, a * U, b * U, br, j)) for s, (w, a, b, br, j) in [
-    # s: half-width, above the axis, below it, brow, jaw (metres). A broad skull at the
-    # big eyes, the long snout narrowing to a pointed nose
-    (0.00, (0.022, 0.020, 0.024, 0.90, 0.95)),  # inside the neck's end
-    (0.10, (0.034, 0.031, 0.038, 0.92, 0.80)),
-    (0.30, (0.038, 0.038, 0.036, 0.92, 0.74)),  # the eyes
-    (0.52, (0.030, 0.032, 0.025, 0.88, 0.80)),
-    (0.74, (0.022, 0.024, 0.016, 0.86, 0.92)),
-    (0.97, (0.010, 0.011, 0.007, 0.80, 0.92)),
-]]
-NEAR_HEAD = (0, 1, 2, 4, 5)
-FAR_HEAD = (0, 2, 5)
-EYE_S = 0.40
-EYE_UP = 0.011 * U  # the eye's height above the axis, for views.py
-
-
 def head(m, level):
-    rows = [HEAD[i] for i in (NEAR_HEAD if level == 0 else FAR_HEAD)]
-    path = [_head_at(s) for s, _ in rows]
-    fr = path_frames(path)
-    rings = [place(p, u, v, full_ring(head_half(*h, level=1))) for p, (t, u, v), (_, h) in zip(path, fr, rows)]
-    ss = [s for s, _ in rows]
-    k = len(rings[0])
-    pick = [0, 2, 3, 4, 6, 8]  # the six-point profile at both levels
-
-    def col(c, i, j):
-        s = ss[max(min(i, len(ss) - 1), 0)]
-        p = pick[min(j, k - j) if j else 0]
-        if p == 4 and 0.30 <= s:  # the lower face: the sheet's thin mouth line is too thin for a row
-            return mix(mix(FACE, PALE, 0.45), MOUTH, 0.18)
-        if p >= 5:
-            return PALE
-        if p == 4:
-            return mix(FACE, PALE, 0.55)
-        if (p == 0 and s <= 0.62) or (p <= 1 and s <= 0.22):  # the green line over the crown
-            return mix(GREEN, GREEN_DARK, 0.5 + 0.5 * hash3(np.asarray(c) * 2.7))
-        return mottle(c, FACE, 0.3)
-
-    skin(m, rings, col, start=_head_at(-0.05) + np.array([0, 0.02, 0.0]),
-         end=_head_at(1.005) + np.array([0, 0.01, 0]), jitter=0.0, seed=2, organic=0.6 * ORGANIC)
-
-    # Eyes: an almond under a brow, looking out and a little forward. The
-    # sheet's eye is large, a quarter of the head's depth.
-    HV, HT = m.V[-1], m.T[-1] - (m.nv - len(m.V[-1]))
-    t, u, v = path_frames([_head_at(EYE_S - 0.02), _head_at(EYE_S + 0.02)])[0]
-    n_lid = 8 if level == 0 else 4  # far: a dark diamond, no lid
-    for side in (-1, 1):
-        look = unit(u * side * 0.62 - t * 0.78 + v * 0.10)
-        c0 = _head_at(EYE_S) + v * EYE_UP
-        c, n = surface_hit(HV, HT, c0 + u * side * 2.0, -u * side)
-        o = unit(n * 0.5 + look * 0.5)
-        tt = unit(t - o * (t @ o))
-        vv = unit(np.cross(o, tt) * side)
-        if vv @ UP < 0:
-            vv = -vv
-        ring = []
-        for q in range(n_lid):
-            ang = 2 * math.pi * q / n_lid
-            x, y = math.cos(ang), math.sin(ang)
-            y *= 1.0 - 0.25 * max(0.0, x)
-            ring.append((x * 0.085, y * 0.064 - 0.004 * max(0.0, x)))
-        big = [(x * 1.40, y * 1.40) for x, y in ring]
-        if level:
-            inner = np.array([c + o * 0.004 + tt * x + vv * y for x, y in ring])
-            skin(m, [inner], lambda *_: EYE, end=c + o * 0.006)
-            continue
-        # near: an eight-point almond seated on the face, a low cone whose top
-        # faces are the lid (8 triangles seen; the back cone sinks into the head)
-        outer, rim, ball = seat_eye(HV, HT, c, o, tt, vv, ring, lift=0.006, sink=0.004, depth=0.0)
-        level_ = float((ball - c) @ o)
-        skin(m, [rim], lambda c_, i, j: LID if float((c_ - c) @ vv) > 0.012 else EYE, start=c - o * 0.03, end=c + o * (level_ + 0.005))
-    return t, u, v
+    cols = _raptor.colours(FACE, GREEN, PALE, rgb(120, 78, 40), mix(FACE, GREEN, 0.45), MOUTH, rgb(146, 92, 40), SOCKET=rgb(104, 68, 40),
+                           HOLLOW=mix(FACE, HIDE_DARK, 0.6))
+    _raptor.head(m, level, HEAD_PTS, cols, NOSE_AT, HEAD_PX, teeth=(0,) * 5, iris=(0.74, 0.46), cap=(166, 92))
 
 
 # ------------------------------------------------------------------ arms

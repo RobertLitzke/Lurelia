@@ -424,6 +424,9 @@ def main():
     # (pitch, yaw, roll), in place of swim.rs's pose by role (the otter)
     if getattr(mod, "BACK_POSE", None):
         out["back_pose"] = {b: [round(float(x), 4) for x in v] for b, v in mod.BACK_POSE.items()}
+    # MERGED: rig bones the mesh draws with their parent (the swordbill's bill)
+    if getattr(mod, "MERGED", None):
+        out["merged"] = list(mod.MERGED)
     if getattr(mod, "WING_FOLD", None):
         out["wing_fold"] = [[float(x) for x in f] for f in mod.WING_FOLD]
     # a module's glow(rgb) gives each colour a fourth value, as in a library
@@ -462,6 +465,9 @@ def main():
               + "; hidden " + ", ".join(tidy.drop_hidden(out, parents, rig_def))
               + "; far budget " + (", ".join(tidy.far_budget(out)) or "already met"))
         tidy.mirror_limbs(out)  # again: the hidden test and the budget can treat the two sides apart
+        print("over a bone: " + (", ".join(tidy.close_skips(out, parents)) or "none"))
+        if getattr(mod, "MAX_TRIS", None):
+            print("budget: " + (", ".join(tidy.fit_budget(out, mod.MAX_TRIS)) or "already met"))
         for name in ("near", "far"):
             print(name + ": " + ", ".join(f"{b} {len(p['c'])}" for b, p in out[name].items())
                   + f" ({sum(len(p['c']) for p in out[name].values())} triangles)")
@@ -518,6 +524,8 @@ def main():
         if not made.startswith(f"tools/faceted/export.py {a.animal}") and not a.force:
             raise SystemExit(f"{path} was made by `{made}`, not this module: --out elsewhere, or --force to replace it")
     # the animal's final size (sizes.json), so a size set there survives re-exports
+    from thicken import thicken
+    thicken(out)  # a bird's spread wings, given some depth
     from size import resize
     resize(out)
     os.makedirs(os.path.dirname(path), exist_ok=True)

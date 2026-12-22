@@ -325,7 +325,8 @@
       {"name": "leg_l_low", "role": "leg", "parent": "leg_l", "joint": [11.2, 13.0, 33.0], "side": "l", "pair": 1},
       {"name": "leg_r", "role": "leg", "parent": "body", "joint": [20.13, 21.67, 36.33], "side": "r", "pair": 1},
       {"name": "leg_r_low", "role": "leg", "parent": "leg_r", "joint": [20.8, 13.0, 33.0], "side": "r", "pair": 1}
-    ]
+    ],
+    "stride": {"nod": 0.03, "lift": 0.08}
   },
   "vary": {"size": 0.1, "shade": 0.06},
   "realms": ["dinosaur"]

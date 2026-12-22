@@ -162,16 +162,16 @@ animals is a child of another with `add` and `drop`
 A structure is a fixed block of voxels placed on a quarter turn. Anything
 that runs — a fence, a wall, a road, a bridge, a walkway, a passage — is a
 kit instead: it is drawn per voxel column along a polyline, so it takes any
-angle, any length and any height without a new file. `rope_bridge_24` through
-`rope_bridge_80` are eight files holding the same bridge at eight lengths;
-`rope_span` is one kit that is any length. If you find yourself writing
+angle, any length and any height without a new file. Jadewater's rope
+bridges were eight structures, the same bridge at eight lengths; `rope_span`
+is one kit that is any length. If you find yourself writing
 `thing_20`, `thing_30`, `thing_40`, you want a kit.
 
 `docs/ROUTES.md` has the field list and the events that lay a kit down.
 
 ## City kits
 
-A world that imports a city (`city.json`) names a kit in `library/cities/`
+A world that imports a city (`city.json`) names a kit in `library/cities/` (its `rooms`, `dress` and `folk`: docs/TOWNS.md)
 from its `city` event (`"kit": "faerie"`, else `modern`). The kit says what
 each part of a city is made of by its job -- `road`, `pavement`, `deck`,
 `rail`, `chimney`, `doors`, `plinths` -- rather than leaving those names in
@@ -207,8 +207,16 @@ optional:
   world's `lure_bearing`.
 - `"night_glow": true`: the glow is a lamp behind glass, lit only from dusk
   to dawn, the glass dark by day (Kaldvik's windows, fairy lights, lanterns).
+- `"lamp": {"dusk": 0.3, "until": 22.5}`: with `night_glow`, when that lamp is
+  lit: how dark it must be first (0 to 1) and the hour it goes out (21 to 26; left
+  out, dawn). The rooms behind generated windows use four (docs/TOWNS.md, Rooms).
 - `"glints": true`: single texels flash in the sun. Defaults to true when the
   name contains "glass".
+- `"moss": {"share": 0.3, "color": [84, 110, 46]}`: moss painted over its faces
+  in patches, thickest on the shaded side and scaled by the world's `moss`
+  (none where that is 0). The common barks and basalt have it.
+- `"pans": {"size": 9, "strength": 0.7}`: big ridged polygons, metres across,
+  over its top faces (Saltmirror's salt pan).
 - `"foliage": true`: the bike brushes through and a rope won't hold. Defaults
   to true for plant materials named like leaves, needles or fronds.
 - `"tint": "meadow" | "leaves" | "needles"`: broad colour fields across the

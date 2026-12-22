@@ -11,11 +11,20 @@
 use super::hud::Seen;
 use super::round::{Goal, Round};
 use super::rules::Rules;
-use crate::world::fields::{BotDef, ShooterDef};
+use super::Arena;
+use crate::brain::squad::{Squad, SquadCtx};
+use crate::brain::team::Member;
+use crate::player::Player;
+use crate::world::fields::{BotDef, ShooterDef, World};
+use crate::world::store::Store;
 use lur_ui::hud::Hud;
 
 /// Team deathmatch: two sides, and a side's kills between them win it.
-pub struct Teams;
+#[derive(Default)]
+pub struct Teams {
+    /// Each side's squad brain (`brain::squad`).
+    pub squads: [Squad; 2],
+}
 
 impl Rules for Teams {
     fn as_any(&self) -> &dyn std::any::Any {
@@ -36,6 +45,56 @@ impl Rules for Teams {
 
     fn hud_standing(&self, v: &Seen, hud: &mut Hud, w: f32, _h: f32, s: f32) {
         super::hud::team_board(v, hud, w, s, None);
+    }
+
+    fn reset(&mut self) {
+        for q in &mut self.squads {
+            q.reset();
+        }
+    }
+
+    /// Let each side's squad tell its bots what they are doing together.
+    fn plan(&mut self, a: &mut Arena, player: &mut Player, _store: &Store, _land: Option<&World>, dt: f32) {
+        a.orders.resize(a.bots.len(), None);
+        if a.nav.is_empty() || a.round.frozen() {
+            a.no_orders();
+            return;
+        }
+        let mut nodes = Vec::new();
+        for (team, squad) in self.squads.iter_mut().enumerate() {
+            let team = team as u8;
+            if !squad.due(dt) {
+                continue;
+            }
+            if nodes.is_empty() {
+                nodes.extend((0..a.nav.len() as u16).filter_map(|i| a.nav.at(i).map(|n| n.at)));
+            }
+            let (mut members, mut foes, mut sightings) = (Vec::new(), Vec::new(), Vec::new());
+            if !a.bench {
+                let up = a.me.alive();
+                match a.me.team {
+                    Some(t) if t == team => members.push(Member { who: 0, at: player.pos, alive: up, whole: a.me.health / a.me.full_health.max(1.0), bot: false }),
+                    _ => foes.push((0, up)),
+                }
+            }
+            for (i, b) in a.bots.iter().enumerate() {
+                let up = b.fighter.alive();
+                if b.fighter.team != Some(team) {
+                    foes.push((i + 1, up));
+                    continue;
+                }
+                members.push(Member { who: i + 1, at: b.pos(), alive: up, whole: b.whole(), bot: true });
+                if up {
+                    b.brain.sightings(&mut sightings);
+                }
+            }
+            let plan = squad.plan(&SquadCtx { now: a.now, members: &members, foes: &foes, nodes: &nodes }, &sightings);
+            for i in 0..a.bots.len() {
+                if a.bots[i].fighter.team == Some(team) {
+                    a.orders[i] = plan.iter().find(|(w, _)| *w == i + 1).map(|(_, o)| *o);
+                }
+            }
+        }
     }
 }
 

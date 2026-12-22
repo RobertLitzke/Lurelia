@@ -22,6 +22,7 @@ from kit import rgb  # noqa: E402
 NAME = "swordbill"
 TITLE = "Sword-billed hummingbird"
 GAME_CREATURE = "swordbill"
+MERGED = ["bill"]
 SCALE = 1.36
 K = SCALE / base.SCALE
 FLOOR = 0.0597 / SCALE  # the voxel swordbill's lowest voxel

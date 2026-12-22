@@ -1,6 +1,6 @@
 {
   "name": "xt_yellow_grove_edge",
-  "version": 1,
+  "version": 2,
   "introduced_by": "xtabentun",
   "notes": "The ring round the yellow grove: open grass strewn with petals, the grove's trees standing apart and thinning out into the plain.",
   "like": "xt_yellow_grove",
@@ -10,6 +10,6 @@
   "subsurface": "dirt",
   "fringe": 4,
   "map_color": [176, 178, 70],
-  "plants": [{"plant": "yellow_ipe", "density": 0.004, "placement": {"verb": "scatter", "params": {}}}],
+  "plants": [{"plant": "grove_yellow_ipe", "density": 0.0022, "placement": {"verb": "scatter", "params": {}}}],
   "creatures": [{"creature": "sulphur_butterfly", "count": 60}]
 }

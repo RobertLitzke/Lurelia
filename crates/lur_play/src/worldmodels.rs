@@ -39,6 +39,8 @@ pub struct Loaded {
     /// `platforms` and the models were built from, so whoever steps them
     /// has the same list.
     pub platform_defs: Vec<crate::platforms::PlatformDef>,
+    /// The townsfolk's looks (folk/looks.rs), their models in `models` too.
+    pub cast: crate::folk::looks::Cast,
 }
 
 /// Build a world by name (`worldload::build`) and everything in it. Errors
@@ -75,7 +77,15 @@ pub const MAP_PX: usize = 1024;
 fn tile_maps(name: &str, layout: &crate::world::tiles::Layout, worlds: &mut [World], far: &[Vec<crate::world::gen::Tree>], cache: &[Option<(std::path::PathBuf, u64)>]) -> Vec<Arc<Vec<u8>>> {
     let path = |i: usize| crate::world::cache::tile_path(&layout.tiles[i].world, name).with_extension("map.bin");
     let key = |i: usize| cache[i].as_ref().map_or(0, |(_, k)| k ^ (MAP_PX as u64).wrapping_mul(0xc2b2_ae3d_27d4_eb4f));
-    let mut out: Vec<Option<Vec<u8>>> = (0..worlds.len()).map(|i| cache[i].as_ref().and_then(|_| crate::world::cache::read_map(&path(i), key(i))).filter(|(px, _)| *px == MAP_PX).map(|(_, img)| img)).collect();
+    let mut out: Vec<Option<Vec<u8>>> = (0..worlds.len())
+        .map(|i| {
+            cache[i]
+                .as_ref()
+                .and_then(|_| crate::world::cache::read_map(&path(i), key(i)))
+                .filter(|(px, _)| *px == MAP_PX)
+                .map(|(_, img)| img)
+        })
+        .collect();
     let lent: Vec<bool> = worlds
         .iter_mut()
         .enumerate()
@@ -222,6 +232,11 @@ fn finish(name: &str, world: Arc<World>, used: std::collections::HashSet<String>
     let (mut models, species, items, mut colours, mut problems) = creatures_using(&world, used);
     // The platforms' models go after the creatures', with their palette
     // blocks after the creatures' blocks.
+    // Between them, the townsfolk's: each look a dressed copy of its body.
+    let cast = {
+        let at: Vec<&World> = atlas.as_ref().map_or_else(|| vec![&*world], |a| a.tiles.iter().map(|(w, _)| &**w).collect());
+        crate::folk::looks::Cast::build(&at, &mut models, &mut colours, &mut problems)
+    };
     let platform_models = models.len();
     // The world's own platforms, and then a plate for every door the
     // chronicle put on the land (`platforms::doors_in`): until now a door
@@ -257,6 +272,7 @@ fn finish(name: &str, world: Arc<World>, used: std::collections::HashSet<String>
         platforms,
         platform_models,
         platform_defs,
+        cast,
     })
 }
 
@@ -279,6 +295,10 @@ pub fn used_entries(world: &World) -> std::collections::HashSet<String> {
             used.extend(def.creatures.iter().map(|c| c.creature.clone()));
             used.extend(def.collectibles.iter().map(|c| c.item.clone()));
         }
+    }
+    // The people and animals of its towns (folk/).
+    for t in &world.towns {
+        used.extend(crate::folk::looks::entries(&t.folk));
     }
     // The VG_SPAWN dev hook (creatures/spawn.rs) may name a creature no biome
     // here lists, to look at it before any world has it.
@@ -332,6 +352,7 @@ pub fn creatures_using(world: &World, used: std::collections::HashSet<String>) -
     // the first part's model, the rig's bone names, the mesh, and its
     // colours' slots.
     let mut faceted_parts: Vec<(usize, Vec<String>, crate::anim::facets::Faceted, Vec<u8>, f32)> = Vec::new();
+    let mut bone_parts: Vec<(usize, Vec<String>, crate::anim::carrion::Skeleton, [u8; 2], f32)> = Vec::new();
     // Creatures first, then collectibles, one model each.
     struct Src<'a> {
         name: &'a str,
@@ -407,7 +428,9 @@ pub fn creatures_using(world: &World, used: std::collections::HashSet<String>) -
         } else {
             None
         };
-        let facet_slots: Vec<u8> = faceted.as_ref().map_or(Vec::new(), |f| f.colours.iter().map(|rgb| models::block_slot(&mut colours, start, models::linear_colour(&rgb[..]))).collect());
+        let facet_slots: Vec<u8> = faceted.as_ref().map_or(Vec::new(), |f| {
+            f.colours.iter().map(|rgb| models::block_slot(&mut colours, start, models::linear_colour(&rgb[..]))).collect()
+        });
         let named = colours.len();
         let (bone_slot, bone_dark_slot) = if c.bones {
             (
@@ -445,8 +468,8 @@ pub fn creatures_using(world: &World, used: std::collections::HashSet<String>) -
             // derived from the same voxels (anim/bones.rs).
             // A skeleton nobody could read is no skeleton: a thin creature
             // can be tall and still come out with a dozen voxels of bone.
-            let skeleton = c
-                .bones
+            // A faceted animal's comes from its mesh (anim/carrion.rs).
+            let skeleton = (c.bones && faceted.is_none())
                 .then(|| crate::anim::bones::skeletonise(&sliced, bone_slot, bone_dark_slot, c.voxel, c.half_w, c.height))
                 .and_then(|(cells, parts)| {
                     let n = crate::anim::bones::voxels(&cells);
@@ -460,8 +483,12 @@ pub fn creatures_using(world: &World, used: std::collections::HashSet<String>) -
                     }
                 });
             let mut rig = base.clone();
+            let mut bones_after: Vec<Model> = Vec::new();
             if let Some(f) = &faceted {
                 crate::anim::facets::bind(f, &mut rig, c.voxel, dims.pivot(), &mut problems);
+                // What others keep clear of is the body that is drawn.
+                let reach = crate::creatures::crowd::hull_reach(&rig, dims.pivot().z, c.voxel, c.half_w);
+                model.reach = crate::creatures::crowd::trunk_reach(reach, &rig, dims.pivot().z, c.voxel, c.half_w);
             }
             let first = srcs.len() + parts_out.len();
             rig.offset_models(first);
@@ -479,7 +506,21 @@ pub fn creatures_using(world: &World, used: std::collections::HashSet<String>) -
             // A blocky creature's parts keep their voxels (and the coarse
             // far mesh), with no smooth body baked over them.
             if !c.blocky && faceted.is_none() {
-                model.lod = Some(Box::new(models::Lods { body: Some(body), ..Default::default() }));
+                model.lod = Some(Box::new(models::Lods {
+                    body: Some(body),
+                    ..Default::default()
+                }));
+            }
+            // The skeleton a faceted animal leaves, built from its triangles
+            // on the same joints; its parts go straight after the animal's.
+            if let Some(f) = faceted.as_ref().filter(|_| c.bones) {
+                let sk = crate::anim::carrion::Skeleton::of(f, &rig);
+                let mut srig = sk.rig(&rig, c.voxel, dims.pivot());
+                srig.offset_models(sliced.parts.len());
+                bones_after = sliced.parts.iter().map(|m| crate::anim::facets::twin(m, None)).collect();
+                bones_after.iter_mut().for_each(|m| m.block = block);
+                bone_parts.push((first + sliced.parts.len(), rig.bones.iter().map(|b| b.name.clone()).collect(), sk, [bone_slot, bone_dark_slot], c.voxel));
+                model.skeleton = Some(srig);
             }
             if let Some(f) = faceted {
                 faceted_parts.push((first, rig.bones.iter().map(|b| b.name.clone()).collect(), f, facet_slots, c.voxel));
@@ -491,6 +532,7 @@ pub fn creatures_using(world: &World, used: std::collections::HashSet<String>) -
                 }
                 m
             }));
+            parts_out.append(&mut bones_after);
             model.rig = Some(rig);
             if let Some((hulls, parts)) = skeleton {
                 let mut srig = base;
@@ -518,73 +560,11 @@ pub fn creatures_using(world: &World, used: std::collections::HashSet<String>) -
     // use (docs/CREATURES.md "Model resolution and decimation").
     let t0 = std::time::Instant::now();
     models::bake_all(&mut models_out);
-    // A faceted animal's parts draw its triangles; a bone the file has none
-    // for draws nothing, since its voxels sit where the old joint was.
     for (first, bones, f, slots, voxel) in &faceted_parts {
-        for (b, name) in bones.iter().enumerate() {
-            let Some(m) = models_out.get_mut(first + b) else { continue };
-            let joint = f.joints.get(name).map_or(glam::Vec3::ZERO, |j| glam::Vec3::from(*j));
-            let pivot = m.pivot;
-            let pack = |p: Option<&crate::anim::facets::Part>| p.map_or(Vec::new(), |p| crate::anim::facets::pack(p, joint, pivot, *voxel, slots));
-            let (near, far) = (pack(f.near.get(name)), pack(f.far.get(name)));
-            if near.is_empty() {
-                m.mesh.quads.clear();
-            }
-            let l = m.lod.get_or_insert_with(Default::default);
-            l.coarse = Default::default();
-            l.near = near;
-            l.far = far;
-            l.faceted = true;
-            // Its feather cards: a model of its own on the same joint and
-            // instance, drawn by the feather pipeline (render `cards`).
-            if let Some(cards) = f.feathers.as_ref().and_then(|x| x.get(name)).filter(|c| !c.is_empty() && !m.mesh.quads.is_empty()) {
-                let near = crate::anim::facets::pack_feathers(cards, f.near.get(name), joint, m.pivot, *voxel, slots);
-                let twin = Model {
-                    mesh: m.mesh.clone(),
-                    voxel: m.voxel,
-                    pivot: m.pivot,
-                    half_w: m.half_w,
-                    height: m.height,
-                    reach: m.reach,
-                    rig: None,
-                    skeleton: None,
-                    block: m.block,
-                    lod: Some(Box::new(models::Lods { near, faceted: true, cards: true, ..Default::default() })),
-                };
-                models_out.push(twin);
-                let k = models_out.len() - 1;
-                if let Some(l) = models_out[first + b].lod.as_mut() {
-                    l.feathers = Some(k - (first + b));
-                }
-            }
-            let Some(m) = models_out.get_mut(first + b) else { continue };
-            // A wing's folded twin: a model of its own on the same joint,
-            // drawn instead of the wing as it folds (anim/mod.rs).
-            let Some(fold) = f.folded.as_ref().filter(|x| x.near.contains_key(name)) else { continue };
-            let (fnear, ffar) = (pack(fold.near.get(name)), pack(fold.far.get(name)));
-            let twin = Model {
-                mesh: m.mesh.clone(),
-                voxel: m.voxel,
-                pivot: m.pivot,
-                half_w: m.half_w,
-                height: m.height,
-                reach: m.reach,
-                rig: None,
-                skeleton: None,
-                block: m.block,
-                lod: Some(Box::new(models::Lods { near: fnear, far: ffar, faceted: true, ..Default::default() })),
-            };
-            if twin.mesh.quads.is_empty() {
-                // push_parts_at skips a part with no quads; the twin's own
-                // triangles are what it draws
-                continue;
-            }
-            models_out.push(twin);
-            let k = models_out.len() - 1;
-            if let Some(l) = models_out[first + b].lod.as_mut() {
-                l.folded = Some(k - (first + b));
-            }
-        }
+        crate::anim::facets::dress(&mut models_out, *first, bones, f, slots, *voxel);
+    }
+    for (first, bones, sk, slots, voxel) in &bone_parts {
+        sk.dress(&mut models_out, *first, bones, slots, *voxel);
     }
     if lur_base::knob::LOD_TIMES.is_set() {
         eprintln!("creature levels of detail baked in {:.0} ms", t0.elapsed().as_secs_f64() * 1000.0);

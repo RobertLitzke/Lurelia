@@ -23,15 +23,15 @@ const CADENCE: f32 = 1.5;
 /// Water needed under the hull, metres.
 pub(super) const DRAFT: f32 = 0.18;
 /// From the seat to the bow and to the stern, metres.
-const BOW: f32 = 1.55;
-const STERN: f32 = 1.45;
+pub(super) const BOW: f32 = 1.55;
+pub(super) const STERN: f32 = 1.45;
 /// Height over the water the paddler's head needs clear.
 const HEADROOM: f32 = 1.05;
 
 /// The bed under (x, z), searching down from just over the water. Water
 /// deeper than the search (40 m) reads as 40 m deep: launching a kayak
 /// offshore, from a swim, used to fail at 8 m.
-fn bed(store: &Store, x: f32, z: f32, level: f32) -> Option<f32> {
+pub(super) fn bed(store: &Store, x: f32, z: f32, level: f32) -> Option<f32> {
     top_below(store, x, z, level + 0.6, 40.0)
         .or(Some(level - 40.0))
         .filter(|_| store.loaded((x * 4.0).floor() as i32, (level * 4.0).floor() as i32, (z * 4.0).floor() as i32))
@@ -105,6 +105,7 @@ impl Ride {
                     }
                 }
                 self.mode = Mode::Foot;
+                self.foil = None;
                 p.body.vel = dir_of(self.heading) * self.speed * 0.3;
                 match best {
                     Some((_, q)) => {
@@ -129,6 +130,7 @@ impl Ride {
     /// Into the kayak at `at` (on the water), facing `heading`.
     fn board(&mut self, p: &mut Player, at: Vec3, heading: f32) {
         self.mode = Mode::Kayak;
+        self.foil = None;
         self.rope_out = false;
         p.pos = at;
         p.swimming = false;
@@ -142,7 +144,7 @@ impl Ride {
             self.eye_y = p.eye(1.0).y;
             self.prev_eye_y = self.eye_y;
         }
-        self.note = Some("KAYAK   W PADDLE  SHIFT SPRINT  S BACK  A D TURN  K GET OUT  V CAMERA".into());
+        self.note = Some("KAYAK   W PADDLE  SHIFT SPRINT  S BACK  A D TURN  X FOIL  K GET OUT  V CAMERA".into());
     }
 
     /// One step paddling. `level` is the water surface at the boat.

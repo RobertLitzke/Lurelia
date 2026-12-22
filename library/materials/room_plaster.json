@@ -1,0 +1,15 @@
+{
+  "name": "room_plaster",
+  "version": 1,
+  "introduced_by": "city",
+  "notes": "Plaster in a room behind a window where nobody lights a lamp: dim, day and night. Generated buildings draw it behind their glass (docs/TOWNS.md, Rooms).",
+  "smooth": false,
+  "texture": {
+    "pattern": "noise",
+    "base": [104, 94, 82],
+    "alt": [96, 86, 74],
+    "scale": 4,
+    "contrast": 0.6,
+    "calm": {"base": [110, 100, 88], "alt": [102, 92, 80]}
+  }
+}

@@ -19,6 +19,8 @@ pub fn draw(l: u32, n: usize) -> Img {
         layer::TUFT_LONG => long_grass(&mut img, &mut r, n as f32),
         layer::RABBITBRUSH => rabbitbrush(&mut img, &mut r, n as f32),
         layer::TUFT_PATCH => grass_patch(&mut img, &mut r, n as f32),
+        layer::HEATH_PATCH => heath_patch(&mut img, &mut r, n as f32),
+        layer::SCRUB_PATCH => scrub_patch(&mut img, &mut r, n as f32),
         layer::HUCKLEBERRY => bush(&mut img, &mut r, n as f32, false),
         layer::THIMBLEBERRY => bush(&mut img, &mut r, n as f32, true),
         layer::AGAVE_STALK => agave_stalk(&mut img, &mut r, n as f32, false),
@@ -401,6 +403,51 @@ fn grass_patch(img: &mut Img, r: &mut Rng, s: f32) {
         let back = if i < n / 2 { 0.8 } else { 1.0 };
         let sh = r.range(0.86, 1.0) * back;
         blade(img, to(x0, -0.005), to(ctrl.0, ctrl.1), to(tipx, tipy), s * 0.012, s * 0.003, 0.45 * sh, sh, warm);
+    }
+}
+
+/// A dome of small leaves for the far cover cards, its foot on the card's
+/// bottom edge at `x` metres: `w` and `h` metres across and high on a card
+/// `aspect` as wide as tall and one high. Leaves crowd to a ragged outline,
+/// pale along the top and dark at the foot, with darker holes between sprigs.
+fn dome(img: &mut Img, r: &mut Rng, s: f32, aspect: f32, x: f32, w: f32, h: f32, tone: f32) {
+    let warm = [1.0, 1.0, 0.95];
+    let n = (900.0 * w * h).max(60.0) as usize;
+    for i in 0..n {
+        // From the back (dark, filling) to the front (sprigs that catch light).
+        let front = i as f32 / n as f32;
+        let a = r.range(0.0, PI);
+        let k = r.f().sqrt() * (0.92 + 0.16 * (a * 5.0 + x * 9.0).sin());
+        let (px, py) = (x + a.cos() * k * w * 0.5, a.sin() * k * h);
+        // Dark only at the very foot: from afar the card has to sit in the
+        // ground's own tone, and a dark base draws a stroke under each one.
+        let lit = 0.62 + 0.38 * (py / h * 1.8).clamp(0.0, 1.0);
+        let sh = tone * lit * (0.82 + 0.18 * front) * r.range(0.85, 1.08);
+        let at = [s * 0.5 + px * s / aspect, s * (1.0 - py)];
+        // Drawn squeezed sideways by the card's aspect, so a leaf turned
+        // across is shorter in the drawing.
+        let ang = -FRAC_PI_2 + a.cos() * -0.9 + r.range(-0.7, 0.7);
+        leaf(img, at, ang, s * 0.040, s * 0.017, sh, warm);
+    }
+}
+
+/// Heath from afar (mesh/sprites.rs HEATH_PATCH): low cushions of heather or
+/// bilberry run together along the card, the top edge a row of soft humps
+/// and no blades standing out of it. Grey, tinted by the biome's far cover.
+fn heath_patch(img: &mut Img, r: &mut Rng, s: f32) {
+    const ASPECT: f32 = 1.6;
+    for (x, w, h, tone) in [(-0.38, 0.75, 0.66, 0.82), (0.36, 0.8, 0.74, 0.84), (-0.02, 0.9, 0.92, 0.88), (-0.5, 0.55, 0.42, 0.95), (0.52, 0.52, 0.46, 0.94), (0.2, 0.6, 0.52, 1.0), (-0.2, 0.62, 0.56, 1.0)] {
+        let h = h * r.range(0.92, 1.08);
+        dome(img, r, s, ASPECT, x, w, h, tone);
+    }
+}
+
+/// Scrub from afar (SCRUB_PATCH): one rounded bush and a smaller one beside
+/// it, standing apart from the next card's, so bare ground shows between.
+fn scrub_patch(img: &mut Img, r: &mut Rng, s: f32) {
+    const ASPECT: f32 = 1.3;
+    for (x, w, h, tone) in [(-0.12, 0.98, 0.94, 0.82), (0.36, 0.55, 0.5, 0.88), (-0.26, 0.6, 0.62, 0.98), (0.08, 0.55, 0.7, 1.0)] {
+        dome(img, r, s, ASPECT, x, w, h, tone);
     }
 }
 

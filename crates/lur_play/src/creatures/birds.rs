@@ -63,6 +63,7 @@ pub fn animate(world: &mut hecs::World, species: &[Species], dt: f32, models: &[
         let _ = world.insert_one(e, a);
     }
     // Flocks coming down: their members flare near the landing spot.
+    let eating: Vec<hecs::Entity> = world.query::<(hecs::Entity, &Flock)>().iter().filter(|(_, f)| f.mode == Mode::Perch && f.meal.is_some()).map(|(e, _)| e).collect();
     let landing: HashMap<hecs::Entity, Vec3> = world.query::<(hecs::Entity, &Flock)>().iter().filter(|(_, f)| f.mode == Mode::Land).map(|(e, f)| (e, f.goal)).collect();
     for (look, anim, fl, flit, gull, (pad, cl), (run, hum, show)) in world.query_mut::<(
         &Look,
@@ -80,6 +81,16 @@ pub fn animate(world: &mut hecs::World, species: &[Species], dt: f32, models: &[
         let Some(rig) = models[look.model].rig.as_ref() else {
             continue;
         };
+        // Down at a carcass, it tears at it.
+        if run.is_none() {
+            if let Some(f) = anim.flight.as_mut() {
+                const AT_A_KILL: (f32, f32) = (0.3, 0.8);
+                let at_it = gull.is_some_and(|g| g.eating()) || fl.is_some_and(|f| eating.contains(&f.flock));
+                if at_it || f.peck_every == AT_A_KILL {
+                    f.peck_every = if at_it { AT_A_KILL } else { (1.5, 4.0) };
+                }
+            }
+        }
         let vel = (look.pos - look.prev_pos) / dt.max(1e-4);
         let (perched, near_goal) = match (fl, flit, pad, cl) {
             // In a display: perched when it says sit.

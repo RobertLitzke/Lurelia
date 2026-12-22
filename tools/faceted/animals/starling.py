@@ -44,6 +44,7 @@ FLY_TIP = 0.42  # the rig's 0.3 and 0.12 more, so it flies a little nose-down
 # The user (2026-12-17): flying bodies and heads read too upward and the wings thin.
 FEED = {"fly_tip": FLY_TIP, "fly_head": 0.1}
 SPAN_K = 1.0
+PERCH = None  # a form that stands otherwise puts a _form.Perch here (nightjar.py)
 CHORD_K = 1.2  # the chord grown back from the leading edge (2026-12-17: wings a little thin)
 # The game stands a perched bird on its rig's `floor` (anim/flight.rs: the
 # root drops by the lowest voxel's height), and the voxel starling's feet are
@@ -508,6 +509,8 @@ def build_folded(level=0, grounded=False):
         m.tag = nm
         folded_wing(m, level, side, bm)
     V, T, C = m.arrays()
+    if PERCH is not None:
+        V = PERCH.move(V, m.tags, folded=True)
     if not grounded:
         V = V + np.array([0.0, FLOOR, 0.0])
     return V * SCALE, T, C, list(m.tags)
@@ -602,6 +605,8 @@ def build(level=0, head_turn=0.0, rest=False, wings="spread", grounded=False):
         RANGES[name] = (a, m.nv)
     V, T, C = m.arrays()
     TAGS[:] = m.tags
+    if PERCH is not None:
+        V = PERCH.move(V, TAGS)
     JOINTS.clear()
     JOINTS.update({b: np.array(j) * SCALE for b, _, j, _ in BONES})
     if wings == "folded":

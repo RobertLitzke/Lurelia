@@ -1,0 +1,25 @@
+{
+  "name": "grove_yellow_ipe",
+  "version": 1,
+  "introduced_by": "xtabentun",
+  "notes": "A yellow ipe of Xtabentun's yellow grove, always in full bloom: gold, amber or cream from tree to tree. A tall forest ipe, 18 to 27 m, the match of `grove_pink_ipe`; `yellow_ipe` is the smaller tree of the open plain. No site block, so the world's fill adds no other tree to the grove.",
+  "height": [18, 27],
+  "trunk_radius": [0.42, 0.58],
+  "buttress": 0.35,
+  "crown_radius": [6.0, 8.5],
+  "bark": "bark",
+  "leaf": "yellow_ipe_gold",
+  "morphs": [
+    {"name": "gold", "weight": 3, "colors": {"leaf": "yellow_ipe_gold"}},
+    {"name": "amber", "weight": 3, "colors": {"leaf": "yellow_ipe_blossom"}},
+    {"name": "cream", "weight": 1, "colors": {"leaf": "yellow_ipe_cream"}}
+  ],
+  "canopy": "lobes",
+  "fill": 0.35,
+  "spread": 1.0,
+  "dome": 0.15,
+  "like": "pink_ipe",
+  "site": null,
+  "autumn": "yellow_ipe_gold",
+  "tier": 0.45
+}

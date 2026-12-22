@@ -1,0 +1,10 @@
+{
+  "name": "turf_cut_wide",
+  "version": 1,
+  "introduced_by": "windbarrow",
+  "notes": "A stroke of a hill figure 2.6 m wide, cut through the turf to the chalk and flush with it.",
+  "ground": "follow",
+  "width": 0.0,
+  "rails": [{"side": "centre", "out": 0.0, "from": -0.6, "to": 0.0, "thick": 2.6, "mat": "chalk_white"}],
+  "tags": ["figure"]
+}

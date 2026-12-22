@@ -517,7 +517,7 @@ impl State {
         }
         match c.mood {
             Mood::Flee => State::Fleeing,
-            Mood::Chase | Mood::Feed | Mood::Eat => State::Hunting,
+            Mood::Chase | Mood::Feed | Mood::Eat | Mood::Stalk => State::Hunting,
             _ if c.alarm > 0.2 => State::Alert,
             _ => State::Calm,
         }

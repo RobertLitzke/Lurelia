@@ -1,0 +1,31 @@
+{
+  "name": "stone_causeway",
+  "version": 1,
+  "introduced_by": "saurischia",
+  "notes": "A long stone bridge in the Charles Bridge manner: a 7 m paved deck between coped parapets, on half-ellipse arches about 13.5 m wide, with a pier every 16 m or so whose rounded cutwaters stand 11 m across, and a pair of saints on plinths over every pier. Lay it with a `ribbon` at a `height`; the bays close up or stretch so a whole number fits.",
+  "ground": "deck",
+  "width": 7.0,
+  "mat": "city_flags",
+  "lift": 6.0,
+  "max_span": 400.0,
+  "deck": {"thick": 0.75, "mat": "city_flags"},
+  "rails": [
+    {"side": "both", "out": 0.0, "from": -0.5, "to": 1.25, "thick": 0.5, "mat": "fieldstone"},
+    {"side": "both", "out": -0.25, "from": 1.25, "to": 1.5, "thick": 1.0, "mat": "carved_limestone"}
+  ],
+  "square": true,
+  "arches": {
+    "every": 16.0,
+    "pier": 2.5,
+    "rise": 4.25,
+    "crown": 1.5,
+    "nose": 2.0,
+    "mat": "fieldstone",
+    "ring": "carved_limestone"
+  },
+  "stands": [
+    {"structure": "causeway_saint_crested", "side": "right", "out": 0.5, "every": 16.0},
+    {"structure": "causeway_saint_horned", "side": "left", "out": 0.5, "every": 16.0}
+  ],
+  "tags": ["bridge"]
+}

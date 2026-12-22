@@ -1,6 +1,6 @@
 {
   "name": "xt_pink_grove_strays",
-  "version": 1,
+  "version": 2,
   "introduced_by": "xtabentun",
   "notes": "The cerrado round the pink grove, with a stray pink ipe here and there well out from it.",
   "like": "xt_cerrado",
@@ -9,6 +9,6 @@
   "subsurface": "dirt",
   "creatures": [],
   "add": {
-    "plants": [{"plant": "grove_pink_ipe", "density": 0.0008, "placement": {"verb": "lone", "params": {"spacing": 22}}}]
+    "plants": [{"plant": "grove_pink_ipe", "density": 0.0005, "placement": {"verb": "lone", "params": {"spacing": 22}}}]
   }
 }

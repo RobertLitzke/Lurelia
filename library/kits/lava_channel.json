@@ -1,0 +1,10 @@
+{
+  "name": "lava_channel",
+  "version": 1,
+  "introduced_by": "saurischia",
+  "notes": "Lava running in a channel at the bottom of a cooled flow, 2.25 m wide.",
+  "ground": "follow",
+  "width": 0.0,
+  "rails": [{"side": "centre", "out": 0.0, "from": -0.6, "to": 0.0, "thick": 2.25, "mat": "lava_glow"}],
+  "tags": ["lava"]
+}

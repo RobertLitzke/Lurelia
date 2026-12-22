@@ -1,0 +1,21 @@
+{
+  "name": "lane_bridge",
+  "version": 1,
+  "introduced_by": "routing engine",
+  "notes": "A farm bridge: 3.5 m of loose planks on timber beams, posts and two rails each side, on oak piles every 5 m or so, between walls of fieldstone at the banks. What a dirt lane or a cattle track is carried over a stream on.",
+  "ground": "deck",
+  "width": 3.5,
+  "mat": "weathered_planks",
+  "lift": 0.0,
+  "max_span": 40.0,
+  "deck": {"thick": 0.5, "mat": "weathered_planks", "under": "timber_frame"},
+  "rails": [
+    {"side": "both", "out": 0.0, "from": 0.4, "to": 0.65, "thick": 0.25, "mat": "timber_frame"},
+    {"side": "both", "out": 0.0, "from": 0.9, "to": 1.15, "thick": 0.25, "mat": "timber_frame"}
+  ],
+  "posts": [{"side": "both", "out": 0.0, "every": 2.0, "size": [0.25, 1.65, 0.25], "base": -0.5, "mat": "timber_frame"}],
+  "piers": {"every": 5.0, "radius": 0.4, "mat": "timber_frame", "min_drop": 0.75},
+  "square": true,
+  "abutment": "fieldstone",
+  "tags": ["bridge"]
+}

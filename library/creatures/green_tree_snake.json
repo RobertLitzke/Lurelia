@@ -13,6 +13,5 @@
     "flightiness": 1.1
   },
   "like": "gopher_snake",
-  "scale": 0.78,
-  "extra_ops": [{"op": "recolour", "at": [13, 2, 3], "until": [19, 6, 33], "from": "dark", "to": "skin"}]
+  "scale": 0.78
 }

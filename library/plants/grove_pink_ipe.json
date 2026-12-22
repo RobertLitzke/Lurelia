@@ -1,8 +1,12 @@
 {
   "name": "grove_pink_ipe",
-  "version": 1,
+  "version": 2,
   "introduced_by": "xtabentun",
-  "notes": "A pink ipe of Xtabentun's pink grove, always in full bloom and always dropping it: magenta, shell pink or near crimson from tree to tree.",
+  "notes": "A pink ipe of Xtabentun's pink grove, always in full bloom and always dropping it: magenta, shell pink or near crimson from tree to tree. v2: a tall forest ipe, 18 to 27 m, where v1 stood no higher than the ipes of the plain; no site block, so the world's fill adds no other tree to the grove.",
+  "height": [18, 27],
+  "trunk_radius": [0.42, 0.58],
+  "buttress": 0.35,
+  "crown_radius": [6.0, 8.5],
   "leaf": "grove_ipe_blossom",
   "morphs": [
     {"name": "bloom", "weight": 3, "colors": {"leaf": "grove_ipe_blossom"}},
@@ -14,6 +18,7 @@
   "spread": 1.0,
   "dome": 0.15,
   "like": "pink_ipe",
+  "site": null,
   "autumn": "grove_ipe_blossom",
   "tier": 0.45
 }

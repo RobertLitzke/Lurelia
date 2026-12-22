@@ -20,6 +20,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import _whitetail as wt  # noqa: E402
 import deer as base  # noqa: E402
 from _form import swapped  # noqa: E402
 from kit import UP, mix, rgb, skin, smooth, surface_hit, unit  # noqa: E402
@@ -31,7 +32,7 @@ K = 1.1824 * 1.05
 SCALE = base.SCALE * K
 HEAD_FOCUS = tuple(np.array(base.HEAD_FOCUS) * K)
 REFS = base.REFS
-EYE_S, HEAD_BACK, HEAD_NOSE, head_at, SHAPE = base.EYE_S, base.HEAD_BACK, base.HEAD_NOSE, base.head_at, base.SHAPE
+HEAD_BACK, HEAD_NOSE, head_at, SHAPE = base.HEAD_BACK, base.HEAD_NOSE, base.head_at, base.SHAPE
 
 COLOURS = dict(
     COAT=rgb(118, 106, 72),
@@ -53,6 +54,7 @@ COLOURS = dict(
     EAR_IN=rgb(196, 176, 140),
     EAR_RIM=rgb(70, 62, 44),
 )
+EYE_RING = rgb(186, 166, 126)
 MOSS = rgb(74, 116, 50)
 MOSS_LIGHT = rgb(98, 140, 62)
 MOSS_DARK = rgb(56, 92, 40)
@@ -128,7 +130,8 @@ def swaps(mod, colours, with_antlers, tufts_body, tufts_neck, band=0.15):
         if level == 0:
             tufts(m, tufts_neck, 0.8)
 
-    out = dict(colours, body_colour=body_colour, body=body, neck=neck)
+    head = wt.coat(mod.head, colours["MANE"], colours["MUZZLE"], EYE_RING)
+    out = dict(colours, body_colour=body_colour, body=body, neck=neck, head=head)
     if not with_antlers:
         out.pop("ANT_BASE"), out.pop("ANT_MID"), out.pop("ANT_TIP")
     return out

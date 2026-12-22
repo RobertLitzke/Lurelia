@@ -86,9 +86,16 @@ pub fn takes(n: f32, share: f32, lean: f32) -> bool {
     share > 0.0 && n + lean > 1.0 - share
 }
 
+/// `scale` for the moss painted over a material: the same from half an
+/// ordinary place's moss up, running out to nothing in a world with none, so
+/// a bark shared with a desert is bare there.
+pub fn painted(amount: f32) -> f32 {
+    scale(amount) * (amount * 2.0).clamp(0.0, 1.0)
+}
+
 /// The painted moss's uniform (scene.wgsl `g.moss`): xy the shadiest
-/// facing (x, z), z `aspect()`, w `scale` of the world's own moss.
+/// facing (x, z), z `aspect()`, w `painted` of the world's own moss.
 pub fn uniform(w: &World) -> [f32; 4] {
     let a = crate::sunpath::facing_angle(super::site::sun_by_facing(w).shadiest());
-    [a.cos(), a.sin(), aspect(), scale(w.def.moss)]
+    [a.cos(), a.sin(), aspect(), painted(w.def.moss)]
 }

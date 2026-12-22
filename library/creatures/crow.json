@@ -8,6 +8,7 @@
   "behaviour": {
     "displays": [{"kind": "tumble"}, {"kind": "cache", "food": "acorn"}],
     "movement": "circle",
+    "scavenges": true,
     "fly_height": 7,
     "walk_speed": 1.2,
     "flee_speed": 6.0,

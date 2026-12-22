@@ -135,7 +135,7 @@ impl Process for SignEvent {
         // The board stands clear of whatever holds it up.
         let r = b.to_radians();
         let board = front + glam::Vec2::new(r.sin(), -r.cos()) * (sd.thickness * 0.5 + sd.offset_m);
-        cx.signs.push(Sign { at: Vec3::new(board.x, y, board.y), bearing: b, style: si, text: text.clone() });
+        cx.signs.push(Sign { at: Vec3::new(board.x, y, board.y), bearing: b, style: si, text: text.clone(), arm: 0.0 });
         let moved = if wet_note.is_empty() && p.distance(asked) > 0.1 { format!(" (moved {:.0} m off a building)", p.distance(asked)) } else { String::new() };
         Ok(format!("sign \"{}\" at {:.0},{:.0} facing {b:.0} deg{moved}{wet_note}", text.join(" / "), p.x, p.y))
     }

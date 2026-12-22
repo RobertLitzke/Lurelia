@@ -84,6 +84,8 @@ pub struct Entities {
     pub live: crate::world::live::Live,
     /// Where each prey herd is going and why (creatures/roam.rs).
     pub roam: crate::creatures::roam::Roam,
+    /// What each pack is about at its quarry or its kill (creatures/pack.rs).
+    pub packs: crate::creatures::pack::Packs,
     /// Every prey herd in the world, drawn or not (creatures/roster.rs):
     /// one roster for each tile of an atlas, in the tiles' order.
     pub rosters: Vec<Roster>,
@@ -146,6 +148,7 @@ impl Entities {
             plants: Default::default(),
             live: Default::default(),
             roam: Default::default(),
+            packs: Default::default(),
             rosters: Vec::new(),
             hour: crate::world::clock::START,
             sky: Default::default(),
@@ -355,6 +358,20 @@ impl Entities {
         census::critter_count(&self.world)
     }
 
+    /// The marks that are not footfalls (creatures/trail.rs): the trails of
+    /// herds that passed near `player` out of sight, and the grass pressed flat
+    /// under animals lying down now.
+    pub fn lay_trails(&mut self, models: &[Model], player: Vec3, soft: f32, store: &Store, marks: &mut crate::creatures::sign::Marks) -> bool {
+        let more = self.roam.lay_trails(&self.species, models, player, soft, store, marks);
+        for (look, body, anim) in self.world.query::<(&crate::creatures::Look, &crate::physics::Body, &crate::anim::Anim)>().iter() {
+            if anim.life.as_ref().is_some_and(|l| l.act == crate::anim::life::Act::Lie) && (look.pos - player).length() < crate::creatures::trail::LAY_M {
+                let ground = crate::creatures::sign::ground_at(store, look.pos);
+                marks.bed(look.pos, look.yaw, body.height, ground, 0.0);
+            }
+        }
+        more
+    }
+
     pub fn update(&mut self, dt: f32, store: &Store, gen: &Generator, threat: &crate::creatures::startle::Threat, slopes: bool, models: &[Model]) {
         let player = threat.pos;
         self.player = player;
@@ -423,6 +440,8 @@ impl Entities {
         // The movers run in the table's order (creatures/movers.rs). What
         // is not a mover keeps its place between them by name below.
         let mut rows = MOVERS.iter();
+        // Packs first: what each hunter is to do is there for its step.
+        crate::creatures::pack::update(&mut self.packs, &mut cx);
         step_through(&mut rows, "walk", &mut cx);
         lur_base::trace::end("c.walk", tr);
         let tr = lur_base::trace::start();
@@ -454,6 +473,7 @@ impl Entities {
         // Bodies on the ground still settling, tugged at by what eats them,
         // or turning to bones (creatures/carcass.rs).
         crate::creatures::carcass::update(cx.world, models, &terrain, dt, self.clock);
+        crate::creatures::carcass::marks(cx.world, species, cx.steps);
         if !self.roosts.is_empty() {
             crate::creatures::roost::release(cx.world, species, &self.roosts, &mut self.roost_runs, self.hour, dt, player, &mut self.rng);
         }
@@ -618,7 +638,7 @@ impl Entities {
     pub fn instances(&self, alpha: f32, models: &[Model], ground: &dyn Fn(f32, f32) -> Option<f32>, seen: &dyn Fn(Vec3, f32) -> bool, scratch: &mut Scratch, out: &mut Vec<(usize, Instance)>) {
         out.clear();
         let Scratch { pose, fk, chain } = scratch;
-        for (e, look, anim, morph, cr, age, appear, (show, tossed)) in self
+        for (e, look, anim, morph, cr, age, appear, (show, tossed, carcass)) in self
             .world
             .query::<(
                 hecs::Entity,
@@ -628,7 +648,7 @@ impl Entities {
                 Option<&crate::creatures::Creature>,
                 Option<&crate::creatures::age::Age>,
                 Option<&spawn::Appear>,
-                (Option<&crate::creatures::display::Show>, Option<&crate::creatures::tossed::Tossed>),
+                (Option<&crate::creatures::display::Show>, Option<&crate::creatures::tossed::Tossed>, Option<&crate::creatures::carcass::Carcass>),
             )>()
             .iter()
         {
@@ -701,7 +721,17 @@ impl Entities {
                 }
                 // Bones are their own colours: no coat, no tint.
                 let (tint, shift) = if skeleton.is_some() { ([1.0; 3], [0.0; 3]) } else { (tint, shift) };
+                // A big carcass part eaten: its bones, in what is left of it.
+                let eaten = carcass.filter(|c| c.big && skeleton.is_none()).map_or(0.0, |c| lur_base::knob::VG_EATEN.or(c.eaten()));
+                let inside = m.skeleton.as_ref().filter(|s| eaten > 0.02 && s.bones.len() == rig.bones.len());
+                if let Some(s) = inside {
+                    crate::anim::push_parts(s, pose, models, m.voxel, scale, head, m.pivot, at, yaw, [1.0; 4], [0.0; 3], fk, out);
+                }
+                let flesh = out.len();
                 crate::anim::push_parts(rig, pose, models, m.voxel, scale, head, m.pivot, at, yaw, [tint[0], tint[1], tint[2], flash], shift, fk, out);
+                if inside.is_some() {
+                    strip_flesh(rig, eaten, flesh, out);
+                }
                 if fade < 1.0 {
                     out[first..].iter_mut().for_each(|(_, i)| i.shift[3] = -fade);
                 }
@@ -735,6 +765,32 @@ impl Entities {
                 crate::creatures::tossed::turned(&mut out[first..], by, middle);
             }
         }
+    }
+}
+
+/// Take off the flesh of a carcass (`out[from..]`, its parts) that is
+/// `eaten`, 0 to 1: the trunk first, the legs and neck after it, the head
+/// last and never all of it. The shader drops each part's faces by the share
+/// of it that has gone (scene.wgsl `fs_entity_fade`).
+fn strip_flesh(rig: &crate::anim::Rig, eaten: f32, from: usize, out: &mut Vec<(usize, Instance)>) {
+    use crate::anim::Role;
+    let mut k = from;
+    while k < out.len() {
+        let role = rig.bones.iter().find(|b| b.model == out[k].0).map_or(Role::Root, |b| b.role);
+        let (a, b) = match role {
+            Role::Leg | Role::Arm | Role::Wing => (0.3, 1.0),
+            Role::Neck => (0.35, 1.0),
+            Role::Head | Role::Jaw | Role::Ear => (0.6, 1.4),
+            Role::Tail => (0.45, 1.1),
+            _ => (0.0, 0.75),
+        };
+        let gone = ((eaten - a) / (b - a)).clamp(0.0, 1.0);
+        if gone >= 0.99 {
+            out.remove(k);
+            continue;
+        }
+        out[k].1.fade[2] = gone;
+        k += 1;
     }
 }
 

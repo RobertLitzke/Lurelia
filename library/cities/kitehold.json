@@ -49,5 +49,57 @@
     "garden": "dry_stone_wall",
     "hedge": "hedgerow",
     "shacks": ["field_bothy", "field_shed"]
+  },
+  "dress": {
+    "fronts": {"stoops": 0.3, "mats": 0.6, "lanterns": 0.45, "mail": 0.0, "pots": 0.15, "ivied": 0.0},
+    "clutter": {"house": ["street_bench"]},
+    "cluttered": 0.4,
+    "yard": ["washing_line"],
+    "yards": 0.45,
+    "centre": ["notice_board"],
+    "stalls": [],
+    "lamp": "spirit_lantern",
+    "lamp_gap": 30,
+    "cafes": ["inn_table"],
+    "board": "cafe_board",
+    "cafe_names": ["Tea|& Barley", "The High|Teahouse"]
+  },
+  "folk": {
+    "per_house": 1.5,
+    "most": 110,
+    "bodies": {"man": 3, "woman": 3, "child": 1.6, "elder": 1, "elder_woman": 1},
+    "wears": {
+      "man": [
+        ["hair_long", "tails"],
+        ["hair_short", "beard", "shawl"],
+        ["hair_parted", "moustache", "tails"],
+        ["hair_short", "hat_knit"]
+      ],
+      "woman": [
+        ["hair_braids", "skirt_long", "shawl"],
+        ["hair_bun", "skirt_long", "basket"],
+        ["hair_long", "hat_knit", "skirt_long"],
+        ["hat_scarf", "skirt_long"]
+      ],
+      "child": [["hair_long"], ["hair_braids", "skirt_mid"], ["hair_parted", "hat_knit"]],
+      "elder": [["hair_bald", "beard", "tails", "cane"], ["hair_short", "hat_knit", "beard", "shawl"]],
+      "elder_woman": [["hair_braids", "skirt_long", "shawl"], ["hat_scarf", "skirt_long", "cane"]]
+    },
+    "colours": {
+      "skin": [[217, 164, 126], [184, 122, 82], [142, 90, 60], [107, 65, 41], [224, 176, 140], [166, 110, 72]],
+      "hair": [[30, 25, 23], [43, 33, 28], [58, 42, 32], [36, 28, 26], [92, 58, 34], [122, 84, 52]],
+      "coat": [[63, 95, 120], [138, 74, 52], [176, 138, 74], [86, 96, 72], [201, 191, 168], [84, 72, 94]],
+      "vest": [[176, 138, 74], [63, 95, 120], [122, 66, 56]],
+      "shirt": [[234, 223, 196], [216, 211, 196], [196, 160, 90]],
+      "trim": [[216, 180, 90], [234, 223, 196], [122, 59, 52]],
+      "trousers": [[74, 70, 64], [92, 76, 60], [58, 67, 78]],
+      "skirt": [[138, 74, 52], [63, 95, 120], [176, 138, 74], [90, 74, 102]],
+      "apron": [[234, 223, 196], [201, 191, 168], [168, 88, 62]],
+      "boot": [[58, 42, 32], [74, 52, 38], [44, 40, 38]],
+      "hat": [[138, 74, 52], [63, 95, 120], [201, 191, 168]],
+      "band": [[216, 180, 90], [44, 38, 34]],
+      "shawl": [[196, 112, 62], [63, 95, 120], [216, 180, 90], [126, 122, 86]]
+    },
+    "animals": {"town_dog": 2, "town_dog_tan": 2, "town_cat": 3, "town_cat_ginger": 2, "town_hen": 12, "town_cock": 2}
   }
 }

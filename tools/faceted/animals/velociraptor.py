@@ -29,6 +29,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import _raptor  # noqa: E402
 import utahraptor as base  # noqa: E402
 from _form import swapped  # noqa: E402
 from kit import mix, rgb, unit  # noqa: E402
@@ -36,6 +37,7 @@ from kit import mix, rgb, unit  # noqa: E402
 NAME = "velociraptor"
 TITLE = "Velociraptor"
 GAME_CREATURE = "velociraptor"
+MAX_TRIS = (923, 509)  # (near, far) after export: no more than the model it replaced
 SCALE = 0.335  # the utahraptor's traced metres to the voxel velociraptor's length
 Z0 = base.Z0
 REFS = {}
@@ -75,37 +77,33 @@ EYE = rgb(22, 16, 12)  # black, as the skill asks (the entry's amber read as goo
 LID = mix(HEADC, DARK, 0.6)
 COLOURS = dict(
     HIDE=COAT, HIDE_LIGHT=mix(COAT, BELLY, 0.45), HIDE_DARK=mix(COAT, DARK, 0.95),
-    MANTLE=mix(RUFF, DARK, 0.35), MANTLE_DARK=mix(RUFF, DARK, 0.6), CREST=mix(HEADC, DARK, 0.45),
+    MANTLE=mix(RUFF, DARK, 0.60), MANTLE_DARK=mix(RUFF, DARK, 0.85), CREST=mix(HEADC, DARK, 0.75),
     CREAM=BELLY, FEATHER_TIP=TIP, PALE=mix(BELLY, COAT, 0.45), FACE=HEADC, MASK=mix(HEADC, DARK, 0.4),
     LEG=mix(COAT, SCALEC, 0.5), SHIN=SCALEC, SHIN_FAR=mix(SCALEC, DARK, 0.3), FOOT=mix(SCALEC, BELLY, 0.15),
     CLAW=CLAW, MOUTH=MOUTH, LID=LID, EYE=EYE,
 )
-ACCENTS = [LID, EYE, CLAW]
+ACCENTS = [EYE, CLAW]
 
 # ------------------------------------------------------------------ shape, in the utahraptor's frame
 SLIM = 0.82
 BODY = [(z, t, b, w * SLIM, k) for z, t, b, w, k in base.BODY]
 TAIL = [(z, t, b, w * 0.85) for z, t, b, w in base.TAIL]
 NECK = [  # less upright than the utahraptor's, carrying the head low and forward
-    ((-1.30, 1.90), 0.20, 0.24, 0.26),
-    ((-1.58, 2.00), 0.175, 0.19, 0.24),
-    ((-1.80, 2.13), 0.155, 0.18, 0.19),
-    ((-2.00, 2.28), 0.14, 0.155, 0.155),
-    ((-2.13, 2.40), 0.125, 0.125, 0.125),  # inside the head's back
+    ((-1.30, 1.90), 0.21, 0.26, 0.28),
+    ((-1.58, 2.00), 0.19, 0.22, 0.25),
+    ((-1.80, 2.13), 0.17, 0.21, 0.21),
+    ((-1.99, 2.28), 0.155, 0.20, 0.20),
+    ((-2.17, 2.41), 0.145, 0.21, 0.19),  # inside the head's back
 ]
+# a long, low skull narrowing to a long snout
+HEAD_PTS = _raptor.shaped(x=0.80, y=0.80, snout=1.32, thin=0.78, eyes=1.08)
+HEAD_AXIS = (0.0, 0.16, 1.12)
 HEAD_BACK = np.array([0.0, 2.42, -2.13])
-HEAD_NOSE = np.array([0.0, 2.26, -3.25])
-HEAD = [  # a long, low skull narrowing to a long snout (s: half-width, above, below, brow, jaw)
-    (0.00, (0.125, 0.15, 0.17, 0.92, 0.95)),
-    (0.12, (0.215, 0.22, 0.24, 0.96, 0.94)),
-    (0.32, (0.225, 0.255, 0.22, 0.98, 0.90)),  # the eyes
-    (0.52, (0.150, 0.20, 0.17, 0.94, 0.92)),
-    (0.74, (0.115, 0.150, 0.135, 0.90, 0.90)),
-    (0.90, (0.092, 0.120, 0.110, 0.86, 0.92)),
-    (0.98, (0.065, 0.070, 0.055, 0.80, 0.92)),
-]
-EYE_S = 0.31
-EYE_UP = 0.15
+HEAD_NOSE = HEAD_BACK - unit(np.array(HEAD_AXIS)) * 180 * base.HEAD_PX
+NOSE_AT = tuple(HEAD_NOSE)
+HEAD_KW = dict(teeth=(2, 2, 2, 1, 0), cap=(248, 112))
+EYE_S = base.EYE_S
+EYE_UP = base.EYE_UP * 0.80
 ARM = [(x * 0.85, z, y, w * 0.85, d * 0.85) for x, z, y, w, d in base.ARM]
 HIND = [(x * 0.86, z, y, w * k, f * k, b * k) for (x, z, y, w, f, b), k in
         zip(base.HIND, (0.82, 0.82, 0.85, 0.88, 0.9, 0.9, 0.9, 0.9))]
@@ -132,7 +130,8 @@ BONES = [(b, p, j, L * SCALE) for b, p, j, L in BONES]
 # at the nibble's top (feed_head + 0.08). No crouch, as the utahraptor.
 FEED = {"feed_head": -0.22, "feed_crouch": 0.0}
 
-SHAPE = dict(BODY=BODY, TAIL=TAIL, NECK=NECK, HEAD_BACK=HEAD_BACK, HEAD_NOSE=HEAD_NOSE, HEAD=HEAD, EYE_S=EYE_S,
+SHAPE = dict(BODY=BODY, TAIL=TAIL, NECK=NECK, HEAD_BACK=HEAD_BACK, HEAD_NOSE=HEAD_NOSE, NOSE_AT=NOSE_AT, HEAD_AXIS=HEAD_AXIS, HEAD_PTS=HEAD_PTS,
+             HEAD_KW=HEAD_KW, IRIS=rgb(206, 150, 52), SNOUT_TIP=mix(HEADC, SCALEC, 0.6), HEAD_OVER=dict(SOCKET=mix(DARK, HEADC, 0.15)), EYE_S=EYE_S,
              EYE_UP=EYE_UP, ARM=ARM, HIND=HIND, BONES=BONES)
 NAMES = dict(COLOURS, **SHAPE)
 

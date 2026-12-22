@@ -35,6 +35,7 @@
   "vary": {"size": 0.07, "shade": 0.1, "hue": 0.04},
   "rig": {
     "plan": "quadruped",
+    "stride": {"nod": 0.085},
     "feed_head": 0.0,
     "bones": [
       {"name": "body", "role": "root"},

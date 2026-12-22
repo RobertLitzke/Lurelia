@@ -105,6 +105,10 @@ pub struct Skeleton {
     /// carries a `colony`.
     #[serde(default = "default_hang_share")]
     hang_share: f32,
+    /// Ribcage only: the same for four spots, a little higher, on each rib's
+    /// inner face, over the lane.
+    #[serde(default)]
+    inside_share: f32,
     /// Ribcage only: take only the ground round each rib's root, not the
     /// whole stretch under its bow, so a town can build under the ribs
     /// where they arch high overhead (Bonebight).

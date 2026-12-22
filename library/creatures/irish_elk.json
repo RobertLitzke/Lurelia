@@ -10,6 +10,7 @@
     "rump": [170, 124, 86],
     "leg": [176, 150, 116]
   },
+  "forms": {"female": "irish_elk_female", "juvenile": "irish_elk_juvenile"},
   "behaviour": {
     "walk_speed": 1.2,
     "flee_speed": 8.0,

@@ -4,9 +4,17 @@
   "introduced_by": "bonebight",
   "notes": "Bonebight: houses and workshops of silver-weathered cedar shingle on footings of cut titan bone, a few roofs patched with new red shingle, lanes of trodden sand and shell, a market square of bone-grit gravel. Meant for a town that stands its own shingled houses, bone sheds and boat sheds among the footprint houses.",
   "like": "old_town",
-  "glass": "window_dark",
+  "glass": "window_old",
   "deck": "bone_block",
   "deck_top": "packed_dirt",
+  "look": {
+    "gables": 0.45,
+    "pitch": [0.8, 1.1],
+    "shutters": ["weathered_planks", "trim_dark"],
+    "shuttered": 0.35,
+    "dormers": 0.25,
+    "chimneys": 0.7
+  },
   "town": {
     "walls": {
       "maze": ["cedar_shingle_silver", "cedar_shingle_silver", "weathered_planks"],
@@ -48,5 +56,74 @@
     "church": "cedar_shingle_silver",
     "trees": ["shore_pine"],
     "court": ["tree", "bb_vertebra_well"]
+  },
+  "dress": {
+    "fronts": {"stoops": 0.35, "mats": 0.45, "lanterns": 0.5, "mail": 0.35, "pots": 0.3, "ivied": 0.08},
+    "clutter": {
+      "inn": ["street_barrels", "street_bench", "inn_table"],
+      "smithy": ["street_woodpile", "street_trough", "street_handcart"],
+      "warehouse": ["street_net_rack", "street_crates", "street_barrels"],
+      "shop": ["street_crates", "street_barrels"],
+      "merchant": ["street_bench"],
+      "row_house": ["street_bench", "street_woodpile"],
+      "cottage": ["street_woodpile", "street_bench"],
+      "house": ["street_bench", "street_woodpile"],
+      "barn": ["street_handcart", "street_woodpile"]
+    },
+    "cluttered": 0.4,
+    "yard": ["washing_line", "kitchen_garden"],
+    "yards": 0.45,
+    "centre": ["bb_vertebra_well", "well"],
+    "stalls": ["stall_green", "stall_red"],
+    "lamp": "lamp_post",
+    "lamp_gap": 28,
+    "cafes": ["inn_table"],
+    "hanging": "shop_cream_hanging",
+    "fascia": "shop_cream_fascia",
+    "board": "cafe_board",
+    "shop_names": ["Sailmaker", "Cooper", "Ship Stores", "Rope & Tar", "Scrimshaw", "Oilskins", "Net Loft", "Carver"],
+    "cafe_names": ["The Rib", "The Jawbone", "The Last Cask"],
+    "boxes": 0.2,
+    "box_mat": "weathered_planks",
+    "flowers": ["geranium_flowers"]
+  },
+  "folk": {
+    "per_house": 1.3,
+    "most": 110,
+    "bodies": {"man": 3, "woman": 3, "child": 1.6, "elder": 1, "elder_woman": 1},
+    "wears": {
+      "man": [
+        ["hair_short", "hat_souwester", "beard"],
+        ["hair_short", "hat_knit", "beard"],
+        ["hair_parted"],
+        ["hair_short", "hat_flat_cap", "moustache"],
+        ["hair_long", "beard", "hat_knit"]
+      ],
+      "woman": [
+        ["hair_bun", "skirt_long"],
+        ["hair_long", "hat_knit", "skirt_mid"],
+        ["hair_braids", "skirt_long", "shawl", "basket"],
+        ["hair_long"]
+      ],
+      "child": [["hair_parted", "hat_knit"], ["hair_braids", "skirt_mid"], ["hair_short"]],
+      "elder": [["hair_bald", "beard", "cane"], ["hair_short", "hat_knit", "beard"]],
+      "elder_woman": [["hair_bun", "skirt_long", "shawl"], ["hair_braids", "skirt_long", "cane"]]
+    },
+    "colours": {
+      "skin": [[217, 164, 126], [184, 122, 82], [142, 90, 60], [107, 65, 41], [224, 176, 140], [166, 110, 72]],
+      "hair": [[194, 160, 98], [169, 124, 70], [122, 84, 52], [211, 182, 120], [140, 74, 40], [92, 58, 34]],
+      "coat": [[154, 166, 168], [181, 82, 60], [224, 217, 198], [79, 100, 112], [110, 90, 72], [200, 160, 96]],
+      "vest": [[47, 66, 86], [122, 116, 102], [154, 68, 56]],
+      "shirt": [[232, 228, 216], [201, 210, 214], [47, 66, 86], [218, 208, 184]],
+      "trim": [[232, 228, 216], [43, 48, 54]],
+      "trousers": [[58, 67, 78], [76, 72, 64], [92, 84, 68], [47, 58, 70]],
+      "skirt": [[79, 100, 112], [181, 82, 60], [140, 132, 120], [106, 122, 106]],
+      "apron": [[228, 222, 207], [201, 210, 214]],
+      "boot": [[58, 58, 56], [43, 42, 42], [74, 58, 42], [192, 154, 58]],
+      "hat": [[224, 217, 198], [181, 82, 60], [79, 100, 112], [140, 132, 120]],
+      "band": [[43, 48, 54], [181, 82, 60]],
+      "shawl": [[79, 100, 112], [154, 79, 62], [183, 174, 152]]
+    },
+    "animals": {"town_dog": 3, "town_dog_tan": 2, "town_cat": 4, "town_cat_ginger": 2, "town_hen": 8, "town_cock": 1}
   }
 }

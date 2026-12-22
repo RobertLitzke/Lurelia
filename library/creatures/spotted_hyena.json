@@ -9,6 +9,7 @@
     "flee_speed": 7.0,
     "wary": 18,
     "flightiness": 0.4,
+    "pounce": 0,
     "hunts": ["zebra", "wildebeest", "warthog", "lechwe"],
     "spawn_chance": 0.12,
     "group": {"size": [2, 5], "spacing": 3.0, "range": 16, "alignment": 0.7, "cohesion": 1.1},

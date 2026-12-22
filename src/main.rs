@@ -29,7 +29,7 @@ mod worldmenu;
 // Short names for the shared crates' modules, so `crate::util` still works.
 use lur_base::{pacing, sunpath, trace, util};
 use lur_modes::{cup, juice, mission, modes, race, shooter};
-use lur_play::{anim, brain, combat, creatures, entities, fx, models, physics, platforms, player, portals, ride, rig, vehicle, weapon_kit, world_parts, worldmodels};
+use lur_play::{anim, brain, combat, creatures, entities, folk, fx, models, physics, platforms, player, portals, ride, rig, vehicle, weapon_kit, world_parts, worldmodels};
 use lur_ui::{form, widgets};
 use lur_voxel_render::render;
 use lur_world::{inherit, library, mesh, noises, stream, variety, world, worldload};
@@ -142,6 +142,10 @@ fn main() {
     }
     if args.duel.is_some() {
         tools::duel::run(&args);
+        return;
+    }
+    if args.tdm.is_some() {
+        tools::tdm::run(&args);
         return;
     }
     if args.ctf.is_some() {
@@ -281,6 +285,7 @@ pub(crate) fn new_game(args: &Args) -> Result<Game, String> {
             _ => juice::Settings::default(),
         },
         kill_camera: true,
+        townspeople: args.people,
     };
     // A headless run starts fresh, unless --load-game asks it to read the
     // --save folder (to test saves, with --save-game: tools/headless.rs).
@@ -455,6 +460,8 @@ struct Running {
     sound: sound::Sound,
     ear: sound::bed::Ear,
     watch: sound::watch::Watch,
+    /// What the music makes of the game (src/sound/mood.rs).
+    feel: sound::mood::Feel,
     /// The sound readout (F9): every number the ambience is made of.
     hearing: bool,
     /// The MISSIONS screen's page and the kart adventure's run (src/missions).
@@ -774,8 +781,8 @@ impl Running {
                 self.surface.configure(&self.gpu.device, &self.config);
             }
             Setting::View | Setting::Msaa | Setting::FpsCap => {}
-            Setting::Sound | Setting::Volume | Setting::Ambience | Setting::Effects | Setting::Wildlife | Setting::Music => self.sound.set_levels(p.sound),
-            Setting::Style | Setting::Shadows | Setting::Slopes | Setting::Creatures | Setting::Feathers | Setting::Stats | Setting::Juice(_) | Setting::JuiceLevel(_) | Setting::DamageNumbers | Setting::SlowMotion | Setting::KillCamera => {
+            Setting::Sound | Setting::Volume | Setting::Ambience | Setting::Effects | Setting::Wildlife | Setting::MusicOn | Setting::Music => self.sound.set_levels(p.sound),
+            Setting::Style | Setting::Shadows | Setting::Slopes | Setting::Feathers | Setting::Stats | Setting::Juice(_) | Setting::JuiceLevel(_) | Setting::DamageNumbers | Setting::SlowMotion | Setting::KillCamera | Setting::Townspeople => {
                 if let Some(g) = &mut self.game {
                     let resmooth = g.settings.slopes != p.settings.slopes;
                     g.settings = p.settings;
@@ -854,6 +861,7 @@ impl Running {
         a.blocky = !self.prefs.settings.slopes;
         a.voxel_creatures = !self.prefs.settings.smooth_creatures;
         a.no_feathers = !self.prefs.settings.feathers;
+        a.people = self.prefs.settings.townspeople;
         a.drive_chase = Some(self.prefs.settings.drive_chase);
         a.view = self.prefs.view;
         let job = std::thread::Builder::new().name("load world".into()).spawn(move || new_game(&a).inspect(|_| render::horizon::wait())).expect("load thread");
@@ -3269,6 +3277,9 @@ impl Running {
                 let noises = sound::take_noises();
                 if duck >= 1.0 {
                     self.sound.play(&noises, eye, [fwd.x, fwd.z]);
+                    if self.sound.musical() {
+                        self.feel.hear(&noises, eye);
+                    }
                 }
                 let mut heard = self.ear.hear(g, dt);
                 if let Some(car) = g.ride.car() {
@@ -3278,17 +3289,29 @@ impl Running {
                     heard.motor_load = car.load;
                     heard.scrub = car.wheels.iter().filter(|w| w.down).map(|w| (w.slide / 6.0 + w.spin * 0.4).min(1.0)).fold(0.0, f32::max);
                 }
+                if self.sound.musical() && duck >= 1.0 {
+                    self.feel.read(g, &self.ear.why, &heard, dt);
+                }
                 (heard, [fwd.x, fwd.z])
             }
             _ => {
                 self.ear.reset();
+                self.feel = sound::mood::Feel::default();
                 sound::take_noises();
                 (sound::Heard::default(), [0.0, -1.0])
             }
         };
         let loud = self.game.as_ref().map_or(1.0, |g| g.loudness());
         let mirror = self.game.as_ref().is_some_and(|g| g.mirrored());
-        self.sound.update(heard, facing, duck * loud, mirror);
+        // The music goes on under a menu, softer over a world, and stops with
+        // everything else when the window is not the one being used.
+        let score = match (self.focused, in_world) {
+            (false, _) => 0.0,
+            (_, false) => 1.0,
+            _ => (0.45 + 0.55 * duck) * loud,
+        };
+        let mood = self.feel.mood;
+        self.sound.update(sound::Cue { heard, facing, duck: duck * loud, mirror, mood, score, ..sound::Cue::default() });
         if self.hearing && in_world {
             let s = (h / 1080.0).max(0.6) * 15.0;
             let mut y = h * 0.18;
@@ -3301,8 +3324,8 @@ impl Running {
             } else {
                 "SOUND OFF".to_string()
             };
-            self.hud.rect(w - s * 34.0, y - s * 1.2, s * 33.0, s * 1.5 * 11.0 + s, [0.0, 0.0, 0.0, 0.55]);
-            for line in std::iter::once(head).chain(self.ear.lines(&heard)) {
+            self.hud.rect(w - s * 34.0, y - s * 1.2, s * 33.0, s * 1.5 * 12.0 + s, [0.0, 0.0, 0.0, 0.55]);
+            for line in std::iter::once(head).chain(self.ear.lines(&heard)).chain([self.feel.line(self.sound.musical())]) {
                 self.hud.text(w - s * 33.0, y, s, ink, &line);
                 y += s * 1.5;
             }
@@ -3423,6 +3446,9 @@ impl ApplicationHandler for App {
         }
         if a.no_feathers {
             prefs.settings.feathers = false;
+        }
+        if a.people {
+            prefs.settings.townspeople = true;
         }
         if a.vsync {
             prefs.vsync = true;
@@ -3546,6 +3572,7 @@ impl ApplicationHandler for App {
             sound,
             ear: sound::bed::Ear::default(),
             watch: sound::watch::Watch::default(),
+            feel: sound::mood::Feel::default(),
             hearing: false,
             missions: missions::Ui::default(),
         };

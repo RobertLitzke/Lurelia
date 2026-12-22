@@ -30,11 +30,14 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _raptor  # noqa: E402
 from kit import *  # noqa: E402,F401,F403
 
 NAME = "utahraptor"
 TITLE = "Utahraptor"
 GAME_CREATURE = "utahraptor"
+MAX_TRIS = (907, 511)  # (near, far) after export: no more than the model it replaced
 # The voxel model is centred on its bounding box, its hips 0.68 m ahead of
 # the middle; the trace's hips are 0.30 m ahead, so build() moves the model
 # forward by Z0.
@@ -60,8 +63,8 @@ ORGANIC = 1.0
 HIDE = rgb(204, 98, 52)
 HIDE_LIGHT = rgb(226, 136, 72)
 HIDE_DARK = rgb(164, 54, 32)
-MANTLE = rgb(112, 76, 64)
-MANTLE_DARK = rgb(88, 62, 56)
+MANTLE = rgb(98, 70, 62)
+MANTLE_DARK = rgb(76, 56, 52)
 CREST = rgb(84, 58, 50)
 CREAM = rgb(226, 188, 132)
 FEATHER_TIP = rgb(232, 204, 152)
@@ -76,7 +79,7 @@ CLAW = rgb(52, 42, 40)
 MOUTH = rgb(92, 44, 34)
 LID = rgb(120, 46, 36)
 EYE = rgb(22, 16, 12)
-ACCENTS = [LID, EYE, CLAW]
+ACCENTS = [EYE, CLAW]
 
 
 def mottle(c, base, k=1.0):
@@ -144,7 +147,7 @@ def body_colour(c, *_):
         return mix(PALE, CREAM, 0.6)
     # the mantle: over the shoulders and back down to a third of the depth,
     # narrowing to a dorsal band along the tail, ending at the fan
-    reach = float(np.interp(z, [-1.6, -1.0, -0.3, 0.3, 1.0, 1.8, 2.3], [0.42, 0.36, 0.30, 0.26, 0.24, 0.20, 0.0]))
+    reach = float(np.interp(z, [-1.6, -1.0, -0.3, 0.3, 1.0, 1.8, 2.3], [0.32, 0.27, 0.20, 0.20, 0.20, 0.18, 0.0]))
     if t < reach:
         return mix(MANTLE, MANTLE_DARK, 0.5 + 0.5 * hash3(np.asarray(c) * 2.7))
     return base
@@ -174,11 +177,11 @@ def tail(m, level):
 # (z, y), then half-width, the crest side and the throat side, square to the
 # path. A thick neck, rising steeply.
 NECK = [
-    ((-1.30, 1.90), 0.24, 0.28, 0.30),  # deep in the chest
-    ((-1.57, 2.02), 0.21, 0.22, 0.28),  # the throat's front from the side mask, square to the path
-    ((-1.72, 2.22), 0.185, 0.22, 0.23),
-    ((-1.86, 2.45), 0.17, 0.18, 0.18),
-    ((-1.97, 2.62), 0.155, 0.15, 0.15),  # inside the head's back
+    ((-1.30, 1.90), 0.26, 0.30, 0.32),  # deep in the chest
+    ((-1.55, 2.03), 0.23, 0.25, 0.30),  # the throat's front from the side mask, square to the path
+    ((-1.70, 2.23), 0.21, 0.25, 0.26),
+    ((-1.83, 2.43), 0.20, 0.25, 0.25),
+    ((-2.02, 2.55), 0.18, 0.27, 0.24),  # inside the head's back
 ]
 NEAR_NECK = (0, 1, 2, 3, 4)
 FAR_NECK = (0, 2, 4)
@@ -230,8 +233,26 @@ def neck(m, level):
          jitter=0.006 if level == 0 else 0.0, seed=1, organic=ORGANIC)
 
 
-HEAD_BACK = np.array([0.0, 2.62, -2.00])
-HEAD_NOSE = np.array([0.0, 2.50, -2.98])
+# The head is _raptor.py's, point for point the sheet's: (0, 0, 0) of its pixels, by
+# the snout's tip, sits here, at the side panel's scale.
+NOSE_AT = (0.0, 2.539, -3.0)
+HEAD_PX = 6.0 / 1106
+HEAD_AXIS = (0.0, 0.0, 1.0)
+HEAD_PTS = _raptor.P
+HEAD_KW = dict(teeth=(2, 2, 2, 1, 0), cap=(248, 116))
+HEAD_OVER = {}
+IRIS = rgb(226, 190, 80)
+SNOUT_TIP = rgb(168, 108, 80)  # the bare grey-pink snout
+
+
+def _head_ends():
+    nose = np.array(NOSE_AT)
+    return nose + unit(np.array(HEAD_AXIS)) * 180 * HEAD_PX, nose
+
+
+HEAD_BACK, HEAD_NOSE = _head_ends()
+EYE_S, EYE_UP = 1 - 118 / 180, 43 * HEAD_PX  # for views.py
+
 
 def _head_at(s):
     return HEAD_BACK + (HEAD_NOSE - HEAD_BACK) * s
@@ -242,86 +263,9 @@ def head_at(s):
     return _head_at(s) - np.array([0.0, 0.0, Z0])
 
 
-def head_half(w, a, b, brow, jaw, level=0):
-    """Top, crown, brow, eye line, cheek, lower cheek, jaw, lower jaw, chin. The crown is
-    flat out to the brow ridges (the front panel's boxy skull), not domed."""
-    pts = [(0, a), (0.62 * w, 0.97 * a), (brow * w, 0.66 * a), (w, 0.20 * a), (0.96 * w, -0.12 * b),
-           (jaw * w, -0.32 * b), (0.74 * jaw * w, -0.86 * b), (0.30 * w, -0.99 * b), (0, -b)]
-    return pts if level == 0 else [pts[i] for i in (0, 2, 3, 4, 6, 8)]
-
-
-HEAD = [  # s: half-width, above the axis, below it, brow, jaw. A long, deep raptor's head:
-    # broad over the jaw muscles and eyes, a tall nasal ridge, the snout narrowing to a blunt
-    # end. Heights from the side mask's columns, square to the axis.
-    (0.00, (0.15, 0.18, 0.20, 0.92, 0.95)),  # inside the neck's end
-    (0.12, (0.26, 0.27, 0.29, 0.96, 0.94)),
-    (0.35, (0.28, 0.33, 0.27, 0.98, 0.90)),  # the eyes, under brow ridges on a flat crown
-    (0.55, (0.21, 0.30, 0.22, 0.94, 0.92)),  # the brow-to-nose line runs straight
-    (0.76, (0.165, 0.24, 0.20, 0.90, 0.90)),
-    (0.90, (0.13, 0.18, 0.16, 0.86, 0.92)),
-    (0.98, (0.085, 0.09, 0.07, 0.80, 0.92)),
-]
-NEAR_HEAD = (0, 1, 2, 3, 4, 5, 6)
-FAR_HEAD = (0, 2, 4, 6)
-EYE_S = 0.36
-EYE_UP = 0.18  # the eye's height above the axis, for views.py
-
-
 def head(m, level):
-    rows = [HEAD[i] for i in (NEAR_HEAD if level == 0 else FAR_HEAD)]
-    path = [_head_at(s) for s, _ in rows]
-    fr = path_frames(path)
-    rings = [place(p, u, v, full_ring(head_half(*h, level=level))) for p, (t, u, v), (_, h) in zip(path, fr, rows)]
-    ss = [s for s, _ in rows]
-    k = len(rings[0])
-    pick = list(range(9)) if level == 0 else [0, 2, 3, 4, 6, 8]
-
-    def col(c, i, j):
-        s = ss[max(min(i, len(ss) - 1), 0)]
-        p = pick[min(j, k - j) if j else 0]
-        if p == 4 and s >= 0.25:  # the mouth line along the jaw
-            return mix(MOUTH, FACE, 0.3)
-        if p >= 5:
-            return CREAM
-        if p == 4:
-            return mix(FACE, CREAM, 0.5)
-        if p <= 1 and s <= 0.30:  # the crest's dark patch on the crown
-            return CREST
-        if p in (2, 3) and 0.15 <= s <= 0.55:  # the dark red mask round the eye
-            return MASK
-        return mottle(c, FACE, 0.3)
-
-    skin(m, rings, col, start=_head_at(-0.05) + np.array([0, 0.02, 0.0]),
-         end=_head_at(1.005) + np.array([0, 0.01, 0]), jitter=0.0, seed=2, organic=0.6 * ORGANIC)
-
-    # Eyes: a ten-point almond seated on the face under the brow, looking out
-    # and forward as a predator's do, a low cone whose top faces are the lid.
-    HV, HT = m.V[-1], m.T[-1] - (m.nv - len(m.V[-1]))
-    t, u, v = path_frames([_head_at(EYE_S - 0.02), _head_at(EYE_S + 0.02)])[0]
-    n_lid = 10 if level == 0 else 4  # far: a dark diamond, no lid
-    for side in (-1, 1):
-        look = unit(u * side * 0.62 - t * 0.78 + v * 0.10)
-        c0 = _head_at(EYE_S) + v * EYE_UP
-        c, n = surface_hit(HV, HT, c0 + u * side * 2.0, -u * side)
-        o = unit(n * 0.7 + look * 0.3)
-        tt = unit(t - o * (t @ o))
-        vv = unit(np.cross(o, tt) * side)
-        if vv @ UP < 0:
-            vv = -vv
-        ring = []
-        for q in range(n_lid):
-            ang = 2 * math.pi * q / n_lid
-            x, y = math.cos(ang), math.sin(ang)
-            y *= 1.0 - 0.25 * max(0.0, x)
-            ring.append((x * 0.085, y * 0.062 - 0.006 * max(0.0, x)))
-        if level:
-            inner = np.array([c + o * 0.004 + tt * x + vv * y for x, y in ring])
-            skin(m, [inner], lambda *_: EYE, end=c + o * 0.006)
-            continue
-        outer, rim, ball = seat_eye(HV, HT, c, o, tt, vv, ring, lift=0.006, sink=0.004, depth=0.0)
-        level_ = float((ball - c) @ o)
-        skin(m, [rim], lambda c_, i, j: LID if float((c_ - c) @ vv) > 0.020 else EYE, start=c - o * 0.03, end=c + o * (level_ + 0.002))
-    return t, u, v
+    cols = _raptor.colours(FACE, CREST, CREAM, MASK, SNOUT_TIP, MOUTH, IRIS, **HEAD_OVER)
+    _raptor.head(m, level, HEAD_PTS, cols, NOSE_AT, HEAD_PX, HEAD_AXIS, **HEAD_KW)
 
 
 # ------------------------------------------------------------------ arms
@@ -330,9 +274,9 @@ def head(m, level):
 # x, z, y, half-width, half-depth along the arm's path.
 ARM = [
     (0.30, -1.42, 1.74, 0.15, 0.16),  # inside the shoulder
-    (0.41, -1.31, 1.38, 0.115, 0.125),  # elbow
-    (0.42, -1.50, 1.21, 0.095, 0.105),  # forearm
-    (0.41, -1.66, 1.06, 0.075, 0.080),  # wrist
+    (0.41, -1.31, 1.38, 0.130, 0.145),  # elbow
+    (0.42, -1.50, 1.21, 0.110, 0.125),  # forearm
+    (0.41, -1.66, 1.06, 0.085, 0.092),  # wrist
     (0.40, -1.69, 0.92, 0.080, 0.060),  # the hand
 ]
 NEAR_ARM = (0, 1, 2, 3, 4)

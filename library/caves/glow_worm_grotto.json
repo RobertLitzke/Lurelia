@@ -1,0 +1,77 @@
+{
+  "name": "glow_worm_grotto",
+  "version": 1,
+  "introduced_by": "hemlow",
+  "like": "limestone_cave",
+  "notes": "A limestone cave whose rooms are roofed with glow-worms: wide and low, so the lights hang close overhead, with less dripstone than a plain limestone cave to leave the roof to them. About a third of the open shade's light, and cool: the roof is what you see by in the rooms, and a lantern in the passages between them.",
+  "shape": {
+    "wide": 1.15,
+    "tall": 1.0,
+    "floor": 0.55,
+    "tilt": 0.12,
+    "rough": 0.2,
+    "grain": 0.3
+  },
+  "lining": "glowworm_ceiling",
+  "formations": [
+    {
+      "form": "drip",
+      "mat": "flowstone",
+      "spacing": 4.0,
+      "chance": 0.35,
+      "length": [
+        0.5,
+        2.2
+      ],
+      "radius": [
+        0.2,
+        0.55
+      ],
+      "stand": 0.55,
+      "walk": 0.5,
+      "headroom": 2.3
+    },
+    {
+      "form": "boulder",
+      "mat": "cave_limestone",
+      "spacing": 8,
+      "chance": 0.25,
+      "length": [
+        0.7,
+        1.8
+      ],
+      "walk": 0.6
+    }
+  ],
+  "light": {
+    "fill": [
+      128,
+      160,
+      176
+    ],
+    "level": 0.32,
+    "floor_lift": 1.7,
+    "fog": [
+      16,
+      26,
+      32
+    ],
+    "fog_density": 0.014,
+    "wet": 0.6,
+    "exposure": 2.0
+  },
+  "creatures": [
+    {
+      "creature": "bat",
+      "count": 6
+    },
+    {
+      "creature": "toad",
+      "count": 2
+    },
+    {
+      "creature": "alpine_salamander",
+      "count": 2
+    }
+  ]
+}

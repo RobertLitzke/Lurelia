@@ -200,6 +200,8 @@ knobs! {
     Switch VOXEL_PIPELINE_CACHE;
     /// Hold the frame rate to N a second while vsync is off, over the setting (0 for no cap).
     Number VOXEL_FPS_CAP;
+    /// (headless) with --screenshot, save each of the last N frames too, as FILE_00.png on, to look for flicker.
+    Number LUR_FILM;
     /// Panic N seconds into play, to see the game recover to the title (main.rs `recover_from_panic`).
     Number LUR_PANIC_AFTER;
     /// Keep every thread on the process heap, to measure what the split heaps save.
@@ -310,6 +312,8 @@ knobs! {
     Text VG_HERD_REACH;
     /// Print every herd's and pack's decisions.
     Flag VG_ROAM_LOG;
+    /// Draw every big carcass this much eaten, 0 to 1, and print how each lies.
+    Number VG_EATEN;
     /// Lay one kill site 20 m east of the player a few seconds in.
     Flag VG_KILL_SITE;
     /// Set how close a hunter has to get to take its prey, and print each kill.
@@ -340,6 +344,11 @@ knobs! {
     Text VG_ZOO;
     /// Print where each zoo pen is, to aim a headless camera.
     Flag VG_ZOO_LOG;
+    /// Leave the towns empty, to time a frame without their people.
+    Flag VG_NO_FOLK;
+    /// Print where a town's people and animals are and what they are doing,
+    /// every ten seconds.
+    Flag VG_FOLK_LOG;
     /// Lay a short trail of each kind of footprint ahead of the player.
     Flag VG_MARKS;
     /// Scale the jolt of the view at a big animal's footfall (0 turns it off).

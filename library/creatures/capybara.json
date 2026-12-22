@@ -66,6 +66,7 @@
       {"name": "leg_fr", "role": "leg", "parent": "body", "joint": [18.8, 9.0, 18.4], "side": "r", "pair": 0},
       {"name": "leg_hl", "role": "leg", "parent": "body", "joint": [13.2, 9.0, 32.4], "side": "l", "pair": 1},
       {"name": "leg_hr", "role": "leg", "parent": "body", "joint": [18.8, 9.0, 32.4], "side": "r", "pair": 1}
-    ]
+    ],
+    "stride": {"nod": 0.03, "lift": 0.1}
   }
 }

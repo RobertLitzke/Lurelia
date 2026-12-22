@@ -24,6 +24,9 @@ const F_BEAR: u32 = 2u;
 const F_BIRD: u32 = 3u;
 const F_BOOT: u32 = 4u;
 const F_TYRE: u32 = 5u;
+const F_DUNG: u32 = 6u;
+const F_DRAG: u32 = 7u;
+const F_FEATHER: u32 = 8u;
 
 const SIGN_FADE_NEAR: f32 = 30.0;
 const SIGN_FADE_FAR: f32 = 45.0;
@@ -124,6 +127,26 @@ fn foot_shape(q: vec2<f32>, foot: u32, soft: f32, grow: f32) -> f32 {
         }
         return m;
     }
+    if (foot == F_DUNG) {
+        // A handful of pellets.
+        var m = 0.0;
+        for (var i = 0; i < 9; i++) {
+            let a = f32(i) * 2.4;
+            let r = 0.13 * sqrt(f32(i));
+            m = max(m, blob(q, vec2<f32>(sin(a), cos(a)) * r, vec2<f32>(0.075, 0.095) * k, soft));
+        }
+        return m;
+    }
+    if (foot == F_DRAG) {
+        // A smear with ragged sides, streaked along its length.
+        let edge = 0.26 + 0.05 * sin(q.y * 23.0) + 0.04 * sin(q.y * 9.0 + 1.0);
+        let band = 1.0 - smoothstep(edge * k - 0.1, edge * k + 0.05, abs(q.x));
+        let ends = 1.0 - smoothstep(0.46, 0.54, abs(q.y));
+        return band * ends * (0.7 + 0.3 * sin(q.x * 45.0 + sin(q.y * 6.0)));
+    }
+    if (foot == F_FEATHER) {
+        return blob(q, vec2<f32>(0.0, 0.05), vec2<f32>(0.16, 0.45) * k, soft);
+    }
     // The boot: heel and sole, with lugs across the sole.
     var m = max(blob(q, vec2<f32>(0.0, -0.3), vec2<f32>(0.15, 0.17) * k, soft), blob(q, vec2<f32>(0.0, 0.12), vec2<f32>(0.19, 0.33) * k, soft));
     if (grow == 0.0) {
@@ -157,11 +180,20 @@ fn fs_sign(in: SignOut) -> @location(0) vec4<f32> {
         dent = vec3<f32>(0.58, 0.53, 0.48);
         lip = 1.08;
     }
+    if (foot == F_DUNG) {
+        // It lies on the ground rather than in it: dark, with no lip.
+        dent = vec3<f32>(0.26, 0.2, 0.14);
+        lip = 1.0;
+    } else if (foot == F_FEATHER) {
+        // Paler than what it lies on, with a dark quill down the middle.
+        dent = mix(vec3<f32>(0.5), vec3<f32>(1.9, 1.85, 1.75), smoothstep(0.015, 0.04, abs(in.q.x)));
+        lip = 1.0;
+    }
     let fresh = pow(1.0 - wear, 0.7);
     // Deepest in the middle of each pad and toe, shallower toward the edge,
     // so it reads as a dent rather than a stamp.
     let core = foot_shape(in.q, foot, soft, -0.35);
-    let floor = mix(min(dent * 1.3, vec3<f32>(1.0)), dent, core);
+    let floor = mix(select(min(dent * 1.3, vec3<f32>(1.0)), dent, foot >= F_DUNG), dent, core);
     var mult = mix(vec3<f32>(1.0), floor, m * fresh) * mix(1.0, lip, rim * fresh);
     // Fade with distance and into the fog, so a far print is not a dark dot
     // laid over the haze.

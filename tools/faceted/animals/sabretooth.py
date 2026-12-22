@@ -18,6 +18,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *  # noqa: E402,F401,F403
+import _cat  # noqa: E402
 import lion as base  # noqa: E402
 
 NAME = "sabretooth"
@@ -128,25 +129,14 @@ def neck(m, level):
     skin(m, rings, col, start="flat", end=NECK_END, jitter=0.004 if level == 0 else 0.0, seed=1, organic=ORGANIC)
 
 
-HEAD_BACK = np.array([0.0, 1.16, -0.78])
-HEAD_NOSE = np.array([0.0, 1.07, -1.17])
-EYE_S = 0.48
-HEAD = [  # s: half-width, above the axis, below it, brow, jaw, flat top. Heights from the side
-    # outline square to the axis; widths the skull's, narrower than the front panel,
-    # whose outline at the eyes is the cheek ruffs (painted on in build())
-    (0.00, (0.115, 0.165, 0.160, 0.92, 1.00, 0.85)),
-    (0.15, (0.145, 0.205, 0.200, 0.94, 1.04, 0.85)),
-    (0.30, (0.158, 0.210, 0.210, 0.96, 1.04, 0.85)),   # the cheeks
-    (0.40, (0.152, 0.200, 0.215, 1.00, 1.02, 0.85)),
-    (0.48, (0.142, 0.185, 0.200, 1.06, 0.88, 0.86)),   # the brow over the eyes
-    (0.62, (0.118, 0.140, 0.170, 0.98, 0.82, 0.62)),   # the stop
-    (0.74, (0.108, 0.105, 0.130, 0.94, 0.80, 0.55)),   # the whisker pads
-    (0.85, (0.096, 0.080, 0.092, 0.92, 0.82, 0.55)),
-    (0.93, (0.080, 0.055, 0.075, 0.90, 0.90, 0.58)),
-    (1.00, (0.052, 0.030, 0.040, 0.90, 0.85, 0.60)),
-]
-EAR_BASE = np.array([0.140, 1.32, -0.80])
-EAR_TIP = np.array([0.190, 1.395, -0.775])
+# _cat.py's head in the sheet's proportions: tall and long, with wide pale ruffs
+NOSE_AT = (0.0, 1.075, -1.18)
+HEAD_PX = 0.00239
+HEAD_PTS = _cat.shaped(x=1.10, y=1.26, z=1.26, down=1.16, muzzle=(1.06, 1.0, 4, 0), ruff=1.12)
+EAR_PTS = _cat.ear_shaped(x=1.10, y=1.26, z=1.26, wide=1.0, tall=0.72)
+EAR_BASE = _cat.ear_root(EAR_PTS, NOSE_AT, HEAD_PX)
+HEAD_BACK, HEAD_NOSE, EYE_S, EYE_UP = _cat.axis(NOSE_AT, HEAD_PX)
+HEAD_OVER = dict(CHEEK=CREAM, JAW=CREAM)
 
 
 def sabres(m, level):
@@ -177,9 +167,8 @@ def body_colour(c, *_):
 
 
 base_body_colour = base.body_colour
-SWAP = dict(BODY=BODY, FORE=FORE, HIND=HIND, TAIL=TAIL, TAIL_TIP=TAIL_TIP, HEAD_BACK=HEAD_BACK,
-            HEAD_NOSE=HEAD_NOSE, HEAD=HEAD, EYE_S=EYE_S, EYE_SIZE=(0.042, 0.018), EAR_BASE=EAR_BASE,
-            EAR_TIP=EAR_TIP, SCALE=SCALE, **COLOURS)
+SWAP = dict(BODY=BODY, FORE=FORE, HIND=HIND, TAIL=TAIL, TAIL_TIP=TAIL_TIP, NOSE_AT=NOSE_AT,
+            HEAD_PX=HEAD_PX, HEAD_PTS=HEAD_PTS, EAR_PTS=EAR_PTS, HEAD_OVER=HEAD_OVER, SCALE=SCALE, **COLOURS)
 
 RANGES = {}
 TAGS = []
@@ -232,14 +221,6 @@ def build(level=0, head_turn=18.0, rest=False):
             fn(m, level, *args)
             RANGES[name] = (a, m.nv)
         V, T, C = m.arrays()
-        C = C.copy()
-        h0, h1 = RANGES["head"]
-        for q, tri in enumerate(T):
-            if h0 <= tri[0] < h1:
-                c = V[tri].mean(0)
-                # pale cheek ruffs behind and below the eyes, down to the jaw
-                if abs(c[0]) > 0.08 and -0.97 < c[2] < -0.76 and 0.95 < c[1] < 1.17:
-                    C[q] = mix(CREAM, C[q], 0.15)
         if head_turn:
             V = base.turn_head(V, RANGES["neck"][0], RANGES["head"][0], RANGES["ear_r"][1], head_turn)
     finally:

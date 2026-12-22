@@ -6,9 +6,8 @@ yellow (230,196,70) and a bigger abdomen (an ellipsoid 2.75 voxels round over th
 bee's 2.2), the thorax's front and the abdomen's tail recoloured dark. So the
 same head, wings and legs, a rounder body with its points pushed alternately out
 and in and a stronger jitter for the fur, and bands as whole rings of facets: a
-dark front to the thorax, a yellow collar, a dark band, a yellow band and a dark
-tail. The voxel bumblebee's yellow covers the bee's middle stripes; the dark band
-here is the bee's, kept so it reads as a bumblebee and not a yellow bee.
+dark front to the thorax, a broad yellow middle and a dark tail, as the voxel one's
+recolours paint it (an earlier build kept the bee's dark band across the yellow).
 """
 import os
 import sys
@@ -51,8 +50,8 @@ SWAP = dict(
         (20.2, 5.45, 2.0, 1.95),
     ],
     BODY_END=(0.0, 5.35, 21.4),
-    BANDS=["DARK", "GOLD", "DARK", "GOLD", "DARK", "DARK"],
-    BANDS_FAR=["DARK", "GOLD", "DARK", "DARK", "DARK"],
+    BANDS=["DARK", "GOLD", "GOLD", "GOLD", "DARK", "DARK"],
+    BANDS_FAR=["DARK", "GOLD", "GOLD", "DARK", "DARK"],
 )
 ACCENTS = [base.EYE]
 

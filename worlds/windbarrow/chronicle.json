@@ -900,927 +900,326 @@
   },
   {
    "year": -4180,
-   "event": "path",
+   "event": "ribbon",
    "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     4.0,
-     0.0
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     4.4,
-     2.0
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     4.4,
-     2.0
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     3.8,
-     4.2
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     3.8,
-     4.2
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     2.0,
-     6.2
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     2.0,
-     6.2
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -0.8,
-     7.3
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -0.8,
-     7.3
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -4.2,
-     7.1
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -4.2,
-     7.1
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -7.4,
-     5.3
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -7.4,
-     5.3
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -9.7,
-     2.0
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -9.7,
-     2.0
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -10.5,
-     -2.3
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -10.5,
-     -2.3
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -9.3,
-     -6.9
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -9.3,
-     -6.9
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -6.1,
-     -10.9
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -6.1,
-     -10.9
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -1.2,
-     -13.3
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -1.2,
-     -13.3
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     4.6,
-     -13.4
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     4.6,
-     -13.4
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     10.2,
-     -11.0
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     10.2,
-     -11.0
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     14.6,
-     -6.2
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     14.6,
-     -6.2
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     16.7,
-     0.3
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     16.7,
-     0.3
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     15.9,
-     7.4
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     15.9,
-     7.4
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     12.0,
-     13.9
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     12.0,
-     13.9
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     5.6,
-     18.4
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     5.6,
-     18.4
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -2.5,
-     19.9
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -2.5,
-     19.9
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -10.9,
-     17.9
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -10.9,
-     17.9
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -17.9,
-     12.4
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -17.9,
-     12.4
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -22.2,
-     4.2
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -22.2,
-     4.2
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -22.8,
-     -5.5
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -22.8,
-     -5.5
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -19.3,
-     -14.8
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -19.3,
-     -14.8
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -12.0,
-     -22.1
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -12.0,
-     -22.1
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -2.0,
-     -25.9
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -2.0,
-     -25.9
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     9.1,
-     -25.3
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     9.1,
-     -25.3
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     19.2,
-     -20.0
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     19.2,
-     -20.0
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     26.4,
-     -10.8
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     26.4,
-     -10.8
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     29.4,
-     1.0
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     29.4,
-     1.0
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     27.2,
-     13.3
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     27.2,
-     13.3
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     20.0,
-     23.8
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     20.0,
-     23.8
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     8.7,
-     30.7
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     8.7,
-     30.7
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -4.7,
-     32.5
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -4.7,
-     32.5
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -17.9,
-     28.4
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -17.9,
-     28.4
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -28.7,
-     19.1
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -28.7,
-     19.1
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -34.8,
-     5.9
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -34.8,
-     5.9
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -35.0,
-     -9.0
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -35.0,
-     -9.0
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -29.0,
-     -23.0
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -29.0,
-     -23.0
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -17.4,
-     -33.6
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -17.4,
-     -33.6
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     -2.3,
-     -38.6
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     -2.3,
-     -38.6
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     14.0,
-     -37.0
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     14.0,
-     -37.0
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     28.5,
-     -28.7
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -4180,
-   "event": "path",
-   "cause": "the turf maze on the southern downs, cut through the grass to the chalk",
-   "from": {
-    "from": "maze",
-    "by": [
-     28.5,
-     -28.7
-    ]
-   },
-   "to": {
-    "from": "maze",
-    "by": [
-     38.5,
-     -14.9
-    ]
-   },
-   "width": 1.3,
-   "mat": "chalk_white"
+   "path": [
+    {
+     "from": "maze",
+     "by": [
+      4.0,
+      0.0
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      4.4,
+      2.0
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      3.8,
+      4.2
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      2.0,
+      6.2
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -0.8,
+      7.3
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -4.2,
+      7.1
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -7.4,
+      5.3
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -9.7,
+      2.0
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -10.5,
+      -2.3
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -9.3,
+      -6.9
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -6.1,
+      -10.9
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -1.2,
+      -13.3
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      4.6,
+      -13.4
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      10.2,
+      -11.0
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      14.6,
+      -6.2
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      16.7,
+      0.3
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      15.9,
+      7.4
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      12.0,
+      13.9
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      5.6,
+      18.4
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -2.5,
+      19.9
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -10.9,
+      17.9
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -17.9,
+      12.4
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -22.2,
+      4.2
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -22.8,
+      -5.5
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -19.3,
+      -14.8
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -12.0,
+      -22.1
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -2.0,
+      -25.9
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      9.1,
+      -25.3
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      19.2,
+      -20.0
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      26.4,
+      -10.8
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      29.4,
+      1.0
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      27.2,
+      13.3
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      20.0,
+      23.8
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      8.7,
+      30.7
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -4.7,
+      32.5
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -17.9,
+      28.4
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -28.7,
+      19.1
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -34.8,
+      5.9
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -35.0,
+      -9.0
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -29.0,
+      -23.0
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -17.4,
+      -33.6
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      -2.3,
+      -38.6
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      14.0,
+      -37.0
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      28.5,
+      -28.7
+     ]
+    },
+    {
+     "from": "maze",
+     "by": [
+      38.5,
+      -14.9
+     ]
+    }
+   ],
+   "kit": "turf_cut"
   },
   {
    "year": -4179,
@@ -2818,360 +2217,218 @@
   },
   {
    "year": -420,
-   "event": "path",
+   "event": "ribbon",
    "cause": "the White Horse: cut through the turf to the chalk by the first people of Durn, a hundred paces long, and scoured clean every seventh summer since",
-   "from": {
-    "from": "horsehill",
-    "by": [
-     -40,
-     -52
-    ]
-   },
-   "to": {
-    "from": "horsehill",
-    "by": [
-     -18,
-     -46
-    ]
-   },
-   "width": 2.6,
-   "mat": "chalk_white"
+   "path": [
+    {
+     "from": "horsehill",
+     "by": [
+      -67,
+      -54
+     ]
+    },
+    {
+     "from": "horsehill",
+     "by": [
+      -58,
+      -58
+     ]
+    },
+    {
+     "from": "horsehill",
+     "by": [
+      -40,
+      -52
+     ]
+    },
+    {
+     "from": "horsehill",
+     "by": [
+      -18,
+      -46
+     ]
+    },
+    {
+     "from": "horsehill",
+     "by": [
+      8,
+      -48
+     ]
+    },
+    {
+     "from": "horsehill",
+     "by": [
+      30,
+      -54
+     ]
+    },
+    {
+     "from": "horsehill",
+     "by": [
+      40,
+      -42
+     ]
+    },
+    {
+     "from": "horsehill",
+     "by": [
+      52,
+      -38
+     ]
+    },
+    {
+     "from": "horsehill",
+     "by": [
+      60,
+      -42
+     ]
+    }
+   ],
+   "curve": true,
+   "kit": "turf_cut_wide"
   },
   {
    "year": -420,
-   "event": "path",
-   "cause": "the White Horse: cut through the turf to the chalk by the first people of Durn, a hundred paces long, and scoured clean every seventh summer since",
-   "from": {
-    "from": "horsehill",
-    "by": [
-     -18,
-     -46
-    ]
-   },
-   "to": {
-    "from": "horsehill",
-    "by": [
-     8,
-     -48
-    ]
-   },
-   "width": 2.6,
-   "mat": "chalk_white"
+   "event": "ribbon",
+   "cause": "the White Horse: the jaw",
+   "path": [
+    {
+     "from": "horsehill",
+     "by": [
+      52,
+      -38
+     ]
+    },
+    {
+     "from": "horsehill",
+     "by": [
+      58,
+      -33
+     ]
+    }
+   ],
+   "curve": false,
+   "kit": "turf_cut_wide"
   },
   {
    "year": -420,
-   "event": "path",
-   "cause": "the White Horse: cut through the turf to the chalk by the first people of Durn, a hundred paces long, and scoured clean every seventh summer since",
-   "from": {
-    "from": "horsehill",
-    "by": [
-     8,
-     -48
-    ]
-   },
-   "to": {
-    "from": "horsehill",
-    "by": [
-     30,
-     -54
-    ]
-   },
-   "width": 2.6,
-   "mat": "chalk_white"
+   "event": "ribbon",
+   "cause": "the White Horse: a foreleg",
+   "path": [
+    {
+     "from": "horsehill",
+     "by": [
+      22,
+      -52
+     ]
+    },
+    {
+     "from": "horsehill",
+     "by": [
+      30,
+      -68
+     ]
+    },
+    {
+     "from": "horsehill",
+     "by": [
+      44,
+      -74
+     ]
+    }
+   ],
+   "curve": false,
+   "kit": "turf_cut_wide"
   },
   {
    "year": -420,
-   "event": "path",
-   "cause": "the White Horse: cut through the turf to the chalk by the first people of Durn, a hundred paces long, and scoured clean every seventh summer since",
-   "from": {
-    "from": "horsehill",
-    "by": [
-     30,
-     -54
-    ]
-   },
-   "to": {
-    "from": "horsehill",
-    "by": [
-     40,
-     -42
-    ]
-   },
-   "width": 2.6,
-   "mat": "chalk_white"
+   "event": "ribbon",
+   "cause": "the White Horse: a foreleg",
+   "path": [
+    {
+     "from": "horsehill",
+     "by": [
+      12,
+      -50
+     ]
+    },
+    {
+     "from": "horsehill",
+     "by": [
+      10,
+      -70
+     ]
+    },
+    {
+     "from": "horsehill",
+     "by": [
+      18,
+      -80
+     ]
+    }
+   ],
+   "curve": false,
+   "kit": "turf_cut_wide"
   },
   {
    "year": -420,
-   "event": "path",
-   "cause": "the White Horse: cut through the turf to the chalk by the first people of Durn, a hundred paces long, and scoured clean every seventh summer since",
-   "from": {
-    "from": "horsehill",
-    "by": [
-     40,
-     -42
-    ]
-   },
-   "to": {
-    "from": "horsehill",
-    "by": [
-     52,
-     -38
-    ]
-   },
-   "width": 2.6,
-   "mat": "chalk_white"
+   "event": "ribbon",
+   "cause": "the White Horse: a hind leg",
+   "path": [
+    {
+     "from": "horsehill",
+     "by": [
+      -22,
+      -48
+     ]
+    },
+    {
+     "from": "horsehill",
+     "by": [
+      -28,
+      -66
+     ]
+    },
+    {
+     "from": "horsehill",
+     "by": [
+      -18,
+      -78
+     ]
+    }
+   ],
+   "curve": false,
+   "kit": "turf_cut_wide"
   },
   {
    "year": -420,
-   "event": "path",
-   "cause": "the White Horse: cut through the turf to the chalk by the first people of Durn, a hundred paces long, and scoured clean every seventh summer since",
-   "from": {
-    "from": "horsehill",
-    "by": [
-     52,
-     -38
-    ]
-   },
-   "to": {
-    "from": "horsehill",
-    "by": [
-     60,
-     -42
-    ]
-   },
-   "width": 2.6,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -420,
-   "event": "path",
-   "cause": "the White Horse: cut through the turf to the chalk by the first people of Durn, a hundred paces long, and scoured clean every seventh summer since",
-   "from": {
-    "from": "horsehill",
-    "by": [
-     52,
-     -38
-    ]
-   },
-   "to": {
-    "from": "horsehill",
-    "by": [
-     58,
-     -33
-    ]
-   },
-   "width": 2.6,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -420,
-   "event": "path",
-   "cause": "the White Horse: cut through the turf to the chalk by the first people of Durn, a hundred paces long, and scoured clean every seventh summer since",
-   "from": {
-    "from": "horsehill",
-    "by": [
-     -40,
-     -52
-    ]
-   },
-   "to": {
-    "from": "horsehill",
-    "by": [
-     -58,
-     -58
-    ]
-   },
-   "width": 2.6,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -420,
-   "event": "path",
-   "cause": "the White Horse: cut through the turf to the chalk by the first people of Durn, a hundred paces long, and scoured clean every seventh summer since",
-   "from": {
-    "from": "horsehill",
-    "by": [
-     -58,
-     -58
-    ]
-   },
-   "to": {
-    "from": "horsehill",
-    "by": [
-     -67,
-     -54
-    ]
-   },
-   "width": 2.6,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -420,
-   "event": "path",
-   "cause": "the White Horse: cut through the turf to the chalk by the first people of Durn, a hundred paces long, and scoured clean every seventh summer since",
-   "from": {
-    "from": "horsehill",
-    "by": [
-     22,
-     -52
-    ]
-   },
-   "to": {
-    "from": "horsehill",
-    "by": [
-     30,
-     -68
-    ]
-   },
-   "width": 2.6,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -420,
-   "event": "path",
-   "cause": "the White Horse: cut through the turf to the chalk by the first people of Durn, a hundred paces long, and scoured clean every seventh summer since",
-   "from": {
-    "from": "horsehill",
-    "by": [
-     30,
-     -68
-    ]
-   },
-   "to": {
-    "from": "horsehill",
-    "by": [
-     44,
-     -74
-    ]
-   },
-   "width": 2.6,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -420,
-   "event": "path",
-   "cause": "the White Horse: cut through the turf to the chalk by the first people of Durn, a hundred paces long, and scoured clean every seventh summer since",
-   "from": {
-    "from": "horsehill",
-    "by": [
-     12,
-     -50
-    ]
-   },
-   "to": {
-    "from": "horsehill",
-    "by": [
-     10,
-     -70
-    ]
-   },
-   "width": 2.6,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -420,
-   "event": "path",
-   "cause": "the White Horse: cut through the turf to the chalk by the first people of Durn, a hundred paces long, and scoured clean every seventh summer since",
-   "from": {
-    "from": "horsehill",
-    "by": [
-     10,
-     -70
-    ]
-   },
-   "to": {
-    "from": "horsehill",
-    "by": [
-     18,
-     -80
-    ]
-   },
-   "width": 2.6,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -420,
-   "event": "path",
-   "cause": "the White Horse: cut through the turf to the chalk by the first people of Durn, a hundred paces long, and scoured clean every seventh summer since",
-   "from": {
-    "from": "horsehill",
-    "by": [
-     -22,
-     -48
-    ]
-   },
-   "to": {
-    "from": "horsehill",
-    "by": [
-     -28,
-     -66
-    ]
-   },
-   "width": 2.6,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -420,
-   "event": "path",
-   "cause": "the White Horse: cut through the turf to the chalk by the first people of Durn, a hundred paces long, and scoured clean every seventh summer since",
-   "from": {
-    "from": "horsehill",
-    "by": [
-     -28,
-     -66
-    ]
-   },
-   "to": {
-    "from": "horsehill",
-    "by": [
-     -18,
-     -78
-    ]
-   },
-   "width": 2.6,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -420,
-   "event": "path",
-   "cause": "the White Horse: cut through the turf to the chalk by the first people of Durn, a hundred paces long, and scoured clean every seventh summer since",
-   "from": {
-    "from": "horsehill",
-    "by": [
-     -32,
-     -50
-    ]
-   },
-   "to": {
-    "from": "horsehill",
-    "by": [
-     -46,
-     -66
-    ]
-   },
-   "width": 2.6,
-   "mat": "chalk_white"
-  },
-  {
-   "year": -420,
-   "event": "path",
-   "cause": "the White Horse: cut through the turf to the chalk by the first people of Durn, a hundred paces long, and scoured clean every seventh summer since",
-   "from": {
-    "from": "horsehill",
-    "by": [
-     -46,
-     -66
-    ]
-   },
-   "to": {
-    "from": "horsehill",
-    "by": [
-     -44,
-     -78
-    ]
-   },
-   "width": 2.6,
-   "mat": "chalk_white"
+   "event": "ribbon",
+   "cause": "the White Horse: a hind leg",
+   "path": [
+    {
+     "from": "horsehill",
+     "by": [
+      -32,
+      -50
+     ]
+    },
+    {
+     "from": "horsehill",
+     "by": [
+      -46,
+      -66
+     ]
+    },
+    {
+     "from": "horsehill",
+     "by": [
+      -44,
+      -78
+     ]
+    }
+   ],
+   "curve": false,
+   "kit": "turf_cut_wide"
   },
   {
    "year": -419,

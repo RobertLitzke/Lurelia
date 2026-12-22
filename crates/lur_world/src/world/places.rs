@@ -102,6 +102,11 @@ pub struct Sign {
     pub style: usize,
     /// One string a line, top to bottom.
     pub text: Vec<String>,
+    /// For a board hung out from a wall: metres from the board's centre to
+    /// the wall, off the reader's left-hand end. A bracket runs that far
+    /// over the board. 0 for none.
+    #[serde(default)]
+    pub arm: f32,
 }
 
 /// Past this far away a sign's board is not drawn at all.
@@ -155,6 +160,23 @@ impl Sign {
             out.flat(self.at - v * hh, u * hw, n * t, edge);
             out.flat(self.at + u * hw, n * t, v * hh, edge);
             out.flat(self.at - u * hw, n * t, v * hh, edge);
+            // The bracket it hangs from, and the two straps.
+            if self.arm != 0.0 {
+                let mut bar = |c: Vec3, a: Vec3, b: Vec3, n: Vec3| {
+                    out.flat(c + n, a, b, edge);
+                    out.flat(c - n, -a, b, edge);
+                    out.flat(c + b, a, n, edge);
+                    out.flat(c - b, a, n, edge);
+                    out.flat(c + a, n, b, edge);
+                    out.flat(c - a, n, b, edge);
+                };
+                let r = 0.025;
+                let (from, to) = (-self.arm, hw);
+                bar(self.at + v * (hh + 0.14) + u * (from + to) * 0.5, u * (to - from) * 0.5, v * r, n * r);
+                for s in [-0.7, 0.7] {
+                    bar(self.at + v * (hh + 0.07) + u * hw * s, u * 0.012, v * 0.07, n * 0.012);
+                }
+            }
             // A painted border, a hair in front of each face.
             if style.border_m > 0.0 {
                 let b = style.border_m;
@@ -448,6 +470,7 @@ mod tests {
             bearing: 0.0,
             style: 0,
             text: vec!["FREMONT AVE".into()],
+            arm: 0.0,
         };
         let mut p = Plates::default();
         sign.draw(&style, Vec3::new(10.0, 3.0, 4.0), &mut p);

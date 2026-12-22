@@ -212,13 +212,15 @@ pub fn shape(f: &mut Fields, rec: &LakeRec, owner: &mut HashMap<u32, f32>, water
             f.surface[i] = if rec.bank != 0 && s > edge { rec.bank } else { rec.bed };
         } else {
             let bank = level - 0.05 + bank_rise(rec.bank_slope, out);
-            // A river channel running out of the lake keeps its bed (no lip
-            // across it); a steep shore keeps its rock past the waterline.
+            // A steep shore keeps its rock past the waterline. A river
+            // channel through the shore is cut down with the bank round it (a
+            // bed left standing over a lake that has dropped is a wall across
+            // the river's mouth), but gets no lip across it.
             let channel = f.water[i] == Water::Open;
-            if !occupied && !channel {
+            if !occupied {
                 if f.h[i] > bank && (!rec.steep || out < 1.0) {
                     f.h[i] = bank;
-                } else if f.h[i] <= bank && out < super::river::MARGIN && level > sea + 0.02 {
+                } else if !channel && f.h[i] <= bank && out < super::river::MARGIN && level > sea + 0.02 {
                     // A low lip where the land falls away below the water.
                     f.h[i] = f.h[i].max(bank.min(level + 0.15));
                 }
@@ -240,3 +242,55 @@ pub fn shape(f: &mut Fields, rec: &LakeRec, owner: &mut HashMap<u32, f32>, water
 }
 
 impl crate::world::chronicle::EventState for Lakes {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A channel cut across the shore while the lake stood higher is lowered
+    /// with the bank when the lake drops, so no wall is left across the
+    /// river's mouth; a channel already under the bank keeps its bed.
+    #[test]
+    fn a_dropped_lake_cuts_its_river_mouths() {
+        for (bed, wall) in [(27.0f32, true), (19.0, false)] {
+            let mut f = Fields::new(128.0, 0.0);
+            f.h.fill(30.0);
+            // The land south of the lake lies at 20 m: the lake stands there.
+            // The channel comes in from the north.
+            for i in 0..f.h.len() {
+                let p = f.centre(i);
+                if p.y > 80.0 {
+                    f.h[i] = 20.0;
+                }
+                if (p.x - 64.0).abs() < 3.0 && p.y < 56.0 {
+                    f.h[i] = bed;
+                    f.water[i] = Water::Open;
+                }
+            }
+            let rec = LakeRec {
+                centre: Vec2::new(64.0, 64.0),
+                radius: 14.0,
+                depth: 3.0,
+                bed: 1,
+                bank: 2,
+                ragged: 0.0,
+                stretch: 1.0,
+                axis: Vec2::X,
+                seed: 3,
+                steep: false,
+                keep_islands: false,
+                bank_slope: None,
+                level: None,
+            };
+            let level = shape(&mut f, &rec, &mut HashMap::default(), true, None);
+            assert!((level - 19.7).abs() < 0.1, "water at {level}");
+            for d in 1..8 {
+                let i = f.idx(64.0, 64.0 - 14.0 - d as f32);
+                let (_, out) = reach(&rec, f.centre(i));
+                let bank = level - 0.05 + bank_rise(None, out);
+                assert!(f.h[i] <= bank + 1e-3, "{d} m out the bed stands at {}, over the bank at {bank}", f.h[i]);
+                assert!(wall || f.h[i] == bed, "a bed under the bank moved to {}", f.h[i]);
+            }
+        }
+    }
+}

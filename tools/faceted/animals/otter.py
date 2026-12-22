@@ -376,14 +376,14 @@ FEED = {"feed_head": 1.35, "feed_crouch": 0.0}
 # body's frame, which is upside down once rolled. So the legs, hanging, point
 # at the sky; + pitch swings a leg toward the head and lowers the head into
 # the water, - pitch raises it. The head lifts to look along the chest, the
-# fore paws fold onto the chest, the hind feet stand up bent and splayed, the
-# tail trails flat.
+# fore paws fold onto the chest, the hind legs lie back beside the tail, a
+# little splayed with the feet up, and the tail trails flat.
 BACK_POSE = {
     "head": (-0.95, 0.0, 0.0),
     "leg_fl": (0.60, 0.0, 0.35),
     "leg_fr": (0.60, 0.0, -0.35),
-    "leg_hl": (0.70, 0.0, -0.20),
-    "leg_hr": (0.70, 0.0, 0.20),
+    "leg_hl": (-0.95, 0.0, -0.22),
+    "leg_hr": (-0.95, 0.0, 0.22),
     "tail": (-0.65, 0.0, 0.0),
 }
 

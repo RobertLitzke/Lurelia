@@ -11,7 +11,9 @@
 //! footfall as a `Step`) and by the player, and worn away by the weather:
 //! rain blurs a print in mud, new snow fills one in snow, wind smooths sand,
 //! and trampled grass springs back over a few hours. How worn a print is is
-//! how old it reads, which is most of what tracking is. render/signs.rs
+//! how old it reads, which is most of what tracking is. Droppings, beds,
+//! drag marks and feathers are marks too (creatures/trail.rs and carcass.rs in
+//! lur_play lay them), and prints can be laid already worn (`lay_worn`). render/signs.rs
 //! draws the prints; the trampled patches bend the grass (foliage.wgsl).
 
 use crate::world::material::Mat;
@@ -147,6 +149,13 @@ pub enum Foot {
     Boot,
     /// A stretch of a car's tyre track, laid end to end (ride/drive.rs).
     Tyre,
+    /// Not a foot: droppings.
+    Dung,
+    /// A stretch of ground scuffed by a body dragged over it, laid end to
+    /// end.
+    Drag,
+    /// A feather, where a bird was killed.
+    Feather,
 }
 
 const HOOVED: [&str; 35] = [
@@ -241,6 +250,9 @@ impl Foot {
             Foot::Bird => 0.1,
             Foot::Boot => return 0.29,
             Foot::Tyre => return 0.6,
+            Foot::Dung => return (height * 0.13).clamp(0.06, 0.4),
+            Foot::Drag => return 0.7,
+            Foot::Feather => return 0.09,
         };
         (height * k).clamp(0.035, 0.32)
     }
@@ -253,6 +265,9 @@ impl Foot {
             Foot::Bird => 3,
             Foot::Boot => 4,
             Foot::Tyre => 5,
+            Foot::Dung => 6,
+            Foot::Drag => 7,
+            Foot::Feather => 8,
         }
     }
 }
@@ -316,6 +331,18 @@ pub fn ground_at(store: &Store, pos: Vec3) -> Mat {
     crate::world::ground::ground_under(store, pos)
 }
 
+/// How much a mark wears in an hour of dry, still weather.
+fn still_wear(kind: Kind, bed: Bed) -> f32 {
+    match (kind, bed) {
+        (Kind::Trampled, _) => 0.16,
+        (Kind::Print(Foot::Dung), _) => 0.02,
+        (_, Bed::Snow) => 0.04,
+        (_, Bed::Mud) => 0.03,
+        (_, Bed::Sand) => 0.08,
+        (_, Bed::Earth) => 0.05,
+    }
+}
+
 impl Marks {
     fn push(&mut self, s: Sign) {
         if self.signs.len() < MAX_MARKS {
@@ -330,32 +357,74 @@ impl Marks {
     /// Lay what `step` leaves on ground of material `ground`, with the
     /// ground `soft` (world/damp.rs).
     pub fn lay(&mut self, step: &Step, ground: Mat, soft: f32) {
+        self.lay_worn(step, ground, soft, 0.0);
+    }
+
+    /// The same for a step taken `hours` of game clock ago, worn as dry, still
+    /// weather would have left it. True if the ground kept anything of it.
+    pub fn lay_worn(&mut self, step: &Step, ground: Mat, soft: f32, hours: f32) -> bool {
         let t = tread_of(ground);
-        if t.prints(soft) {
+        let laid = self.signs.len();
+        let was = self.version;
+        // Droppings, scuffs and feathers lie on any dry ground.
+        let on_top = matches!(step.foot, Foot::Dung | Foot::Drag | Foot::Feather) && ground != AIR && !matlib::has(ground, flag::WATER);
+        let worn = |k: Kind| (still_wear(k, t.bed) * hours).max(0.0);
+        if worn(if t.prints(soft) || on_top { Kind::Print(step.foot) } else { Kind::Trampled }) >= 1.0 {
+            return false;
+        }
+        if on_top || t.prints(soft) {
             self.push(Sign {
                 pos: step.pos,
                 yaw: step.yaw,
                 kind: Kind::Print(step.foot),
                 bed: t.bed,
                 size: step.foot.size(step.height),
-                wear: 0.0,
+                wear: worn(Kind::Print(step.foot)),
             });
         } else if t.takes == Takes::Bends && step.height >= TRAMPLES {
-            self.trample(step);
+            self.trample(step, worn(Kind::Trampled));
         }
+        self.version != was || self.signs.len() != laid
+    }
+
+    /// The hollow an animal `height` metres tall leaves in the grass where it
+    /// lay, `hours` ago. True if the ground kept it.
+    pub fn bed(&mut self, pos: Vec3, yaw: f32, height: f32, ground: Mat, hours: f32) -> bool {
+        let wear = still_wear(Kind::Trampled, Bed::Earth) * 0.6 * hours;
+        if tread_of(ground).takes != Takes::Bends || height < TRAMPLES || wear >= 1.0 {
+            return false;
+        }
+        let size = (0.35 + 0.4 * height).min(2.2);
+        if let Some(s) = self.signs.iter_mut().find(|s| s.kind == Kind::Trampled && (s.pos - pos).length_squared() < size * size * 0.25) {
+            if s.wear > wear + 0.02 || s.size < size {
+                s.wear = s.wear.min(wear);
+                s.size = s.size.max(size);
+                self.version += 1;
+            }
+            return true;
+        }
+        self.push(Sign {
+            pos,
+            yaw,
+            kind: Kind::Trampled,
+            bed: Bed::Earth,
+            size,
+            wear,
+        });
+        true
     }
 
     /// Press the grass flat where `step` came down. A fresh patch close to
     /// another is folded into it rather than laid again, so a herd walking
     /// one line through a meadow leaves a trail rather than a thousand
     /// overlapping patches.
-    fn trample(&mut self, step: &Step) {
+    fn trample(&mut self, step: &Step, wear: f32) {
         let r = 0.25 + 0.3 * step.height.min(2.5);
         let close = r * 0.8;
         let start = self.signs.len().saturating_sub(256);
         for s in self.signs[start..].iter_mut().rev() {
             if s.kind == Kind::Trampled && (s.pos - step.pos).length_squared() < close * close {
-                s.wear = 0.0;
+                s.wear = s.wear.min(wear);
                 s.size = s.size.max(r);
                 return;
             }
@@ -366,7 +435,7 @@ impl Marks {
             kind: Kind::Trampled,
             bed: Bed::Earth,
             size: r,
-            wear: 0.0,
+            wear,
         });
     }
 
@@ -381,13 +450,16 @@ impl Marks {
         let windy = (sky.wind - 1.0).max(0.0);
         let before = self.signs.len();
         for s in &mut self.signs {
-            let rate = match (s.kind, s.bed) {
-                (Kind::Trampled, _) => 0.16,
-                (_, Bed::Snow) => 0.04 + 1.5 * sky.snow + 0.25 * sky.heat + 0.3 * sky.rain,
-                (_, Bed::Mud) => 0.03 + 0.5 * sky.rain,
-                (_, Bed::Sand) => 0.08 + 0.6 * windy + 0.7 * sky.rain,
-                (_, Bed::Earth) => 0.05 + 0.8 * sky.rain,
+            let weather = match (s.kind, s.bed) {
+                (Kind::Trampled, _) => 0.0,
+                (Kind::Print(Foot::Feather), _) => 0.3 * windy + 0.2 * sky.rain,
+                (Kind::Print(Foot::Dung), _) => 0.1 * sky.rain + 0.5 * sky.snow,
+                (_, Bed::Snow) => 1.5 * sky.snow + 0.25 * sky.heat + 0.3 * sky.rain,
+                (_, Bed::Mud) => 0.5 * sky.rain,
+                (_, Bed::Sand) => 0.6 * windy + 0.7 * sky.rain,
+                (_, Bed::Earth) => 0.8 * sky.rain,
             };
+            let rate = still_wear(s.kind, s.bed) + weather;
             s.wear += rate * hours;
         }
         let gone = self.signs.iter().any(|s| s.wear >= 1.0);
@@ -490,7 +562,7 @@ mod tests {
                 foot: Foot::Hoof,
                 height: 1.4,
                 weight: 0.0,
-            });
+            }, 0.0);
         }
         assert!(m.signs.len() <= 5, "{} patches", m.signs.len());
     }

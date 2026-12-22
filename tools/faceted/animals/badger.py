@@ -301,7 +301,7 @@ def head(m, level):
 EAR_BASE = np.array([0.062, 0.368, -0.258])
 
 
-EAR_TIP = np.array([0.080, 0.412, -0.250])
+EAR_TIP = np.array([0.084, 0.424, -0.252])
 
 
 def ear(m, level, side):
@@ -315,7 +315,7 @@ def ear(m, level, side):
     across = unit(np.cross(axis, face))
     L = np.linalg.norm(tip - base)
     # the root runs narrow and deep into the skull, so the ear stays attached when the head turns
-    rows = [(-0.45, 0.012, 0.007), (0.40, 0.030, 0.010), (0.90, 0.016, 0.006)]
+    rows = [(-0.45, 0.014, 0.008), (0.35, 0.031, 0.011), (0.80, 0.025, 0.008)]
     rings = []
     for s, w, th in rows:
         c = base + axis * L * s
@@ -337,30 +337,30 @@ def ear(m, level, side):
 
 FORE = [
     (0.070, -0.140, 0.300, 0.045, 0.050, 0.050),  # top of the shoulder blade, inside the body
-    (0.088, -0.150, 0.220, 0.054, 0.058, 0.056),  # shoulder mass
-    (0.090, -0.154, 0.150, 0.048, 0.048, 0.044),  # elbow
-    (0.086, -0.152, 0.090, 0.042, 0.040, 0.036),  # forearm
-    (0.082, -0.156, 0.035, 0.038, 0.034, 0.034),  # wrist
-    (0.082, -0.168, 0.014, 0.040, 0.060, 0.034),  # paw, the long claws in front
-    (0.082, -0.170, 0.0, 0.040, 0.070, 0.034),    # sole: claw tips at z -0.240
+    (0.094, -0.148, 0.222, 0.062, 0.074, 0.066),  # shoulder mass
+    (0.100, -0.134, 0.148, 0.050, 0.054, 0.054),  # elbow, back under the body
+    (0.092, -0.152, 0.072, 0.033, 0.035, 0.034),  # wrist
+    (0.092, -0.172, 0.026, 0.039, 0.048, 0.036),  # the broad paw
+    (0.092, -0.178, 0.0, 0.040, 0.054, 0.038),    # sole
 ]
 
 
 HIND = [
     (0.072, 0.200, 0.300, 0.052, 0.060, 0.060),   # hip, inside the body
-    (0.092, 0.210, 0.220, 0.060, 0.068, 0.064),   # haunch and thigh
-    (0.092, 0.215, 0.150, 0.050, 0.054, 0.050),   # stifle
-    (0.088, 0.226, 0.080, 0.044, 0.042, 0.045),   # shin
-    (0.086, 0.236, 0.034, 0.040, 0.036, 0.036),   # ankle
-    (0.086, 0.226, 0.012, 0.042, 0.054, 0.040),   # the foot
-    (0.086, 0.226, 0.0, 0.042, 0.056, 0.040),     # sole: toes at 0.170
+    (0.098, 0.196, 0.215, 0.068, 0.084, 0.078),   # haunch and thigh
+    (0.106, 0.180, 0.138, 0.052, 0.058, 0.060),   # stifle, forward
+    (0.098, 0.226, 0.074, 0.032, 0.034, 0.034),   # hock, back
+    (0.096, 0.212, 0.024, 0.038, 0.050, 0.036),   # the foot
+    (0.096, 0.206, 0.0, 0.039, 0.052, 0.040),     # sole
 ]
+FAR_LEG = (0, 1, 2, 3, 5)
+CLAWS = (-0.50, -0.17, 0.17, 0.50)  # each claw's place across the paw's front, a share of its width
 
 
 def leg(m, level, side, fore, rest=False):
     rows = FORE if fore else HIND
-    keep = (0, 1, 3, 5, 6) if level == 0 else (0, 2, 5, 6)
-    rows = [rows[i] for i in keep]
+    if level:
+        rows = [rows[i] for i in FAR_LEG]
     # the far fore stands back of the near one, the far hind forward, as in the painting
     stride, top = ((0.0, 1.0) if side < 0 else (0.07, 0.30)) if fore else ((0.0, 1.0) if side < 0 else (-0.07, 0.30))
     if rest:  # standing square, for the game's rig
@@ -381,16 +381,26 @@ def leg(m, level, side, fore, rest=False):
             ring = place(p, u, v, pts)
         rings.append(ring)
     n = len(rows)
-    claw = 0.55 if fore else 0.75  # the fore claws are long, the hind short
 
     def col(c, i, j):
         if i >= n - 2:
-            # the claws: pale facets on the front of the paw
-            return CLAW if c[2] < path[-1][2] - claw * rows[-1][4] and c[1] < 0.010 else PAW
-        return mix(LEG, body_colour(np.array([c[0], max(c[1], 0.2), c[2]])), smooth(0.22, 0.30, c[1]))
+            return PAW
+        # the coat hangs over the shoulder and haunch in points
+        hem = 0.205 + 0.03 * hash3(c * 31.0)
+        return body_colour(np.array([c[0], max(c[1], 0.21), max(c[2], -0.14)])) if c[1] > hem else LEG
 
     skin(m, rings, col, start=path[0] + UP * 0.003, end="flat", jitter=0.0015 if level == 0 else 0.0, seed=3 + side,
          organic=0.8 * ORGANIC)
+    if level:
+        return
+    # the claws, pale: long digging ones on the fore paw, short behind
+    _, _, _, w, f, _ = rows[-2]
+    long_ = 0.034 if fore else 0.020
+    for a in CLAWS:
+        root = path[-2] + np.array([a * 1.5 * w, -0.006, -f * (0.86 - 0.5 * a * a)])
+        tri = [root + np.array([0.0, 0.009, 0.0]), root + np.array([0.0075, -0.008, 0.0]), root + np.array([-0.0075, -0.008, 0.0])]
+        skin(m, [np.array(tri)], lambda *_: CLAW, start=root + np.array([0.0, 0.0, 0.014]),
+             end=root + np.array([0.0, -0.017, -long_]))
 
 
 TAIL = [  # centre line, from inside the rump back and down to the tip, and the half-depth

@@ -378,7 +378,7 @@ macro_rules! cached_fields {
     ($m:ident) => {
         $m!(
             f shapes placed doors placed_grid items item_keys pois areas signs lamps glows beacons cave_lights cave_mouths vents biome_mats rock strata
-            strata_level seam_rock tubes caves towers bones growths when shown standing city ribbons circuits cloth roosts site realm_swaps realm_mist spawn
+            strata_level seam_rock tubes caves towers bones growths when shown standing city towns ribbons circuits cloth roosts site realm_swaps realm_mist spawn
             spawn_yaw log warnings build_ms
         )
     };

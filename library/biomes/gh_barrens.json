@@ -24,5 +24,6 @@
     {"creature": "crow", "count": 2},
     {"creature": "annas_hummingbird", "count": 2}
   ],
-  "collectibles": []
+  "collectibles": [],
+  "far_cover": {"card": "heath"}
 }

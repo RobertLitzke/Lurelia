@@ -213,6 +213,7 @@
       {"name": "leg_hl", "role": "leg", "parent": "body", "joint": [12.466, 14.134, 41.601], "side": "l", "pair": 1},
       {"name": "leg_hr", "role": "leg", "parent": "body", "joint": [19.534, 14.134, 41.601], "side": "r", "pair": 1},
       {"name": "tail", "role": "tail", "parent": "body", "joint": [16.883, 21.201, 46.901]}
-    ]
+    ],
+    "stride": {"nod": 0.035, "lift": 0.12}
   }
 }

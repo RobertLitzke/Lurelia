@@ -1,0 +1,9 @@
+{
+  "name": "town_dog_tan",
+  "version": 1,
+  "introduced_by": "base",
+  "notes": "townlife: The other town dog, sandy with a pale belly and a dark muzzle.",
+  "colors": {"coyote": [190, 146, 94], "rabbit_light": [224, 204, 168], "back": [168, 122, 76]},
+  "like": "town_dog",
+  "scale": 1.09
+}

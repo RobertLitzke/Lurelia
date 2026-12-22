@@ -108,6 +108,68 @@
       ],
       "type": "object"
     },
+    "FarCard": {
+      "oneOf": [
+        {
+          "const": "heath",
+          "description": "Low cushions run together: heather, bilberry, fynbos.",
+          "type": "string"
+        },
+        {
+          "const": "scrub",
+          "description": "Rounded bushes standing apart: sagebrush, rabbitbrush.",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "description": "Nothing, on ground that would otherwise carry grass.",
+          "type": "string"
+        }
+      ]
+    },
+    "FarCover": {
+      "additionalProperties": false,
+      "description": "A biome's `far_cover`: the card that stands on its ground past about 30 m,\nwhere the plants themselves have thinned out or are a pixel or two high\n(GUIDE.md, \"The far cover\").",
+      "properties": {
+        "card": {
+          "$ref": "#/$defs/FarCard"
+        },
+        "height": {
+          "default": null,
+          "description": "How tall a card stands at full detail, metres. Heath is 0.6 and scrub\n1.0 if left out.",
+          "format": "float",
+          "maximum": 3.0,
+          "minimum": 0.2,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "share": {
+          "default": null,
+          "description": "The share of the metre cells that hold a card, 0 to 1. Heath is 0.9\nand scrub 0.2 if left out.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tint": {
+          "default": null,
+          "description": "The material whose colour the cards take, usually the leaf of what\ngrows here (`heather`, `sage`); the ground's own if left out.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "card"
+      ],
+      "type": "object"
+    },
     "FeatureUse": {
       "properties": {
         "density": {
@@ -477,6 +539,17 @@
     "drop": {
       "description": "With `like`: names to take out of the parent's lists, by list: {\"features\": [\"granite_stack\"]}.",
       "type": "object"
+    },
+    "far_cover": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FarCover"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What covers this ground seen from far off, where grass is not what\ngrows on it (`FarCover`). Left out, grassy grounds carry a card of\ngrass and other grounds nothing."
     },
     "features": {
       "items": {

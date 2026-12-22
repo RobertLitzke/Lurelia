@@ -109,7 +109,8 @@ TOP_Z = [-0.52, -0.46, -0.42, -0.38, -0.34, -0.28, -0.22, -0.17, -0.10, 0.0, 0.0
 TOP_Y = [0.565, 0.585, 0.60, 0.63, 0.66, 0.69, 0.73, 0.752, 0.756, 0.762, 0.76, 0.742, 0.719, 0.704,
          0.674, 0.637, 0.60, 0.565, 0.51, 0.445, 0.44]
 LIFT = 0.028  # how far a scute's centre stands off the dome
-INNER = 0.60  # near level: a costal's inner ring, this share of the way from its centre to its seams
+INNER = 0.70  # near level: a scute's plate, this share of the way from its centre to its seams
+SEAM_K = 0.62  # the growth ring round the plate, this much of the scute's colour
 
 # The vertebral scutes' strip, right side, front to back (x, z): the
 # corners between scutes (b) and the scutes' lateral points (m) where the
@@ -266,7 +267,7 @@ def carapace(m, level):
                         T.extend([(c, ins[k], ins[q]), (ins[k], poly[k], poly[q]), (ins[k], poly[q], ins[q])])
                     else:
                         T.extend([(c, ins[k], ins[q]), (ins[k], poly[k], ins[q]), (poly[k], poly[q], ins[q])])
-                    C.extend([col, col, col])
+                    C.extend([col, col * SEAM_K, col * SEAM_K])
                 return
             for k in range(k_):
                 T.append((c, poly[k], poly[(k + 1) % k_]))
@@ -294,7 +295,7 @@ def carapace(m, level):
         [sr[b4], sr[m5], tip_r, sl[m5], sl[b4]],
     ]
     for k, poly in enumerate(vertebrals):
-        poly_fan(poly, scute_tone(20 + k), LIFT * 0.45)  # lower: higher, they spiked the ridge
+        poly_fan(poly, scute_tone(20 + k), LIFT * 0.45, inner=True)  # lower: higher, they spiked the ridge
     # the marginals, alternating a little in tone, and under the rim
     for j in range(n):
         q = (j + 1) % n
@@ -432,22 +433,31 @@ def neck_head(m, level):
 
 FORE = [
     (0.190, -0.380, 0.470, 0.080, 0.090, 0.090),  # inside the shell
-    (0.245, -0.405, 0.320, 0.105, 0.125, 0.115),  # under the rim: the big scaly forearm
-    (0.275, -0.420, 0.110, 0.095, 0.110, 0.095),
-    (0.285, -0.445, 0.0, 0.100, 0.105, 0.080),    # the sole, toes forward
+    (0.262, -0.405, 0.330, 0.118, 0.130, 0.120),  # under the rim: the big scaly forearm
+    (0.300, -0.415, 0.195, 0.108, 0.118, 0.106),  # the elbow, bowed out
+    (0.292, -0.425, 0.080, 0.080, 0.084, 0.080),  # the wrist
+    (0.294, -0.445, 0.022, 0.100, 0.108, 0.086),  # the foot, spreading
+    (0.294, -0.445, 0.0, 0.096, 0.100, 0.082),    # the sole
 ]
 HIND = [
     (0.190, 0.300, 0.430, 0.080, 0.080, 0.080),
-    (0.245, 0.310, 0.280, 0.105, 0.110, 0.110),   # the thigh under the rim
-    (0.270, 0.305, 0.090, 0.088, 0.090, 0.090),
-    (0.280, 0.290, 0.0, 0.092, 0.100, 0.082),
+    (0.252, 0.292, 0.290, 0.120, 0.135, 0.118),   # the thigh under the rim
+    (0.282, 0.305, 0.170, 0.098, 0.106, 0.104),
+    (0.276, 0.328, 0.072, 0.074, 0.076, 0.078),   # the ankle
+    (0.280, 0.312, 0.022, 0.092, 0.106, 0.076),
+    (0.280, 0.312, 0.0, 0.088, 0.098, 0.072),
 ]
+FAR_LEG = (0, 1, 2, 3, 5)
+CLAWS = (-0.62, -0.20, 0.22, 0.64)  # each claw's place round the foot's front, radians off straight ahead
+CLAW_LEN = 0.052
 FORE_STRIDE = 0.05   # the far fore stands this far back of the near one (side panel)
 HIND_STRIDE = 0.16   # and the far hind this far forward of the near one
 
 
 def leg(m, level, side, fore, rest=False):
     rows = FORE if fore else HIND
+    if level:
+        rows = [rows[i] for i in FAR_LEG]
     if rest:
         shift = 0.0
     elif fore:
@@ -470,12 +480,11 @@ def leg(m, level, side, fore, rest=False):
             ring = place(p, u, v, pts)
         rings.append(ring)
     n = len(rows)
-    toe = path[-1][2] - 0.5 * rows[-1][4]
 
     def col(c, i, j):
         x, y, z = c
-        if i >= n - 2 and y < 0.06:
-            return CLAW if z < toe else FOOT
+        if i >= n - 2 or y < 0.05:
+            return FOOT
         if fore and z < path[1][2] - 0.02 and y < 0.34:
             # the big scales down the fore leg's front, in two tones
             return mix(SCALE_COL, SKIN, 0.5 + 0.5 * hash3(c * 21.0))
@@ -483,6 +492,20 @@ def leg(m, level, side, fore, rest=False):
 
     skin(m, rings, col, start=path[0] + UP * 0.01, end="flat", jitter=0.002 if level == 0 else 0.0, seed=3 + side,
          organic=0.8 * ORGANIC)
+    if level:
+        return
+    claws(m, side, path[-2], rows[-2])
+
+
+def claws(m, side, foot, row):
+    """Blunt claws round the front of a foot: its row and that row's point on the path."""
+    _, _, _, w, f, _ = row
+    for a in CLAWS:
+        d = np.array([math.sin(a) * side, 0.0, -math.cos(a)])
+        across = np.array([d[2], 0.0, -d[0]])
+        root = foot + np.array([d[0] * w, 0.0, d[2] * f]) * 0.80
+        tri = [root + UP * 0.016, root + across * 0.021 - UP * 0.021, root - across * 0.021 - UP * 0.021]
+        skin(m, [np.array(tri)], lambda *_: CLAW, start=root - d * 0.03, end=root + d * CLAW_LEN - UP * 0.019)
 
 
 TAIL = [((0.0, 0.300, 0.400), 0.050), ((0.0, 0.285, 0.475), 0.034), ((0.0, 0.255, 0.548), 0.0)]

@@ -1,0 +1,10 @@
+{
+  "name": "turf_cut",
+  "version": 1,
+  "introduced_by": "windbarrow",
+  "notes": "A turf maze's path: the grass cut away to the chalk along one line 1.3 m wide, flush with the ground. chalk_figure is the same at 4 m.",
+  "ground": "follow",
+  "width": 0.0,
+  "rails": [{"side": "centre", "out": 0.0, "from": -0.6, "to": 0.0, "thick": 1.3, "mat": "chalk_white"}],
+  "tags": ["figure"]
+}

@@ -785,16 +785,38 @@ fn surface_froth(p: vec2<f32>, t: f32) -> f32 {
     return smoothstep(lo, lo + 0.07, line) * smoothstep(0.42, 0.72, fleck * 0.65 + fine * 0.35);
 }
 
-fn water_glints(p: vec2<f32>, t: f32, view: vec3<f32>, n: vec3<f32>, cell: f32) -> f32 {
+// The smallest cell a glint has to itself, in metres.
+const GLINT_CELL: f32 = 0.18;
+
+// The glints of one size of cell, in metres.
+fn glint_cells(p: vec2<f32>, t: f32, view: vec3<f32>, n: vec3<f32>, cell: f32) -> f32 {
     let c = floor(p / cell);
     let ci = vec2<i32>(c);
-    let phase = f32(hash3u(vec3<i32>(ci.x, ci.y, 3)) & 255u) / 255.0;
-    let h = hash3u(vec3<i32>(ci.x, ci.y, i32(floor(t * 4.0 + phase))));
+    let clock = t * 4.0 + f32(hash3u(vec3<i32>(ci.x, ci.y, 3)) & 255u) / 255.0;
+    let h = hash3u(vec3<i32>(ci.x, ci.y, i32(floor(clock))));
     let j = vec2<f32>(f32(h & 1023u), f32((h >> 10u) & 1023u)) / 1023.0 - 0.5;
     let facet = normalize(n + vec3<f32>(j.x, 0.0, j.y) * 0.6);
     let s = pow(max(dot(reflect(view, facet), g.sun_dir.xyz), 0.0), 1200.0);
     let spot = smoothstep(0.32, 0.05, length(fract(p / cell) - 0.5));
-    return s * spot;
+    // Each comes up and dies away over its quarter second.
+    let on = fract(clock);
+    return s * spot * smoothstep(0.0, 0.2, on) * smoothstep(1.0, 0.8, on);
+}
+
+// Glints for a pixel that wants cells `cell` metres across. The cells come in
+// doublings of the smallest, and a pixel mixes the two either side of its
+// own: with a size of its own for every pixel, neighbours looked up cells
+// that had nothing to do with each other, and away from the camera the glint
+// broke up into noise that swam like two surfaces fighting for one depth.
+fn water_glints(p: vec2<f32>, t: f32, view: vec3<f32>, n: vec3<f32>, cell: f32) -> f32 {
+    // A facet leans 23 degrees at the most, so further from the sun than
+    // twice that nothing glints.
+    if (dot(reflect(view, n), g.sun_dir.xyz) < 0.55) {
+        return 0.0;
+    }
+    let level = max(log2(cell / GLINT_CELL), 0.0);
+    let size = GLINT_CELL * exp2(floor(level));
+    return mix(glint_cells(p, t, view, n, size), glint_cells(p, t, view, n, size * 2.0), fract(level));
 }
 
 fn face_axes(face: u32) -> mat2x3<f32> {
@@ -906,6 +928,53 @@ fn damp_ground(world: vec3<f32>, n: vec3<f32>, plant: bool, grassy: bool, floods
     return d;
 }
 
+// Big polygons over a ground's top faces (the material's `pans`): cells of a
+// jittered grid, bent a little so no side is ruled, each its own shade, with
+// a raised pale ridge along their sides and a line of shade beside it.
+// `foot` is the pixel's size on the ground: a ridge thinner than a pixel
+// spreads over it at the same total strength, so the net fades out with
+// distance and doesn't crawl. The cells' own shades carry on past that.
+const PAN_RIDGE: f32 = 0.16;
+fn pans_over(albedo: vec3<f32>, pans: vec2<f32>, world: vec3<f32>, foot: f32) -> vec3<f32> {
+    let bend = vec2<f32>(vnoise2(world.xz * 0.31), vnoise2(world.zx * 0.31 + vec2<f32>(37.0, 11.0))) - 0.5;
+    let p = world.xz / pans.x + bend * (1.6 / pans.x);
+    let c = floor(p);
+    var d1 = 1e9;
+    var d2 = 1e9;
+    var p1 = vec2<f32>(0.0);
+    var p2 = vec2<f32>(0.0);
+    var tone = 0.0;
+    for (var i = 0; i < 9; i = i + 1) {
+        let q = c + vec2<f32>(f32(i % 3 - 1), f32(i / 3 - 1));
+        let h = hash3u(vec3<i32>(i32(q.x), i32(q.y), 733));
+        let at = q + 0.1 + 0.8 * vec2<f32>(f32(h & 255u), f32((h >> 8u) & 255u)) / 255.0;
+        let d = dot(at - p, at - p);
+        if (d < d1) {
+            d2 = d1;
+            p2 = p1;
+            d1 = d;
+            p1 = at;
+            tone = f32((h >> 16u) & 255u) / 255.0 - 0.5;
+        } else if (d < d2) {
+            d2 = d;
+            p2 = at;
+        }
+    }
+    // Metres to the nearest side, along the line between the two centres.
+    let off = (d2 - d1) * 0.5 / max(length(p2 - p1), 1e-3) * pans.x;
+    // Some sides stand high, others are barely there.
+    let high = 0.35 + 0.65 * vnoise2(world.xz * 0.14 + vec2<f32>(5.0, 91.0));
+    let w = max(PAN_RIDGE, foot);
+    let ridge = (1.0 - smoothstep(0.0, w, off)) * (PAN_RIDGE / w);
+    let shade = (1.0 - smoothstep(w, w * 3.0, off)) * (PAN_RIDGE / w);
+    // Pale ground is nearly at full brightness in the sun, so the plates are
+    // taken down and the ridges left: broad damp fields tens of metres
+    // across, each cell its own shade, and the shaded side of the ridges.
+    let damp = smoothstep(0.35, 0.8, vnoise2(world.xz * 0.021) * 0.65 + vnoise2(world.xz * 0.075 + vec2<f32>(13.0, 57.0)) * 0.35);
+    let down = pans.y * (0.42 * damp + 0.30 * (tone + 0.5) + 0.45 * high * shade) * (1.0 - high * ridge);
+    return albedo * (1.0 - down * vec3<f32>(0.92, 1.0, 1.06));
+}
+
 // Moss painted flat over a material's faces (world/matlib.rs `moss`): x the
 // share of its faces under moss, yzw its colour. Patches lie thickest on
 // faces turned up, run down the sides in streaks (the noise is stretched
@@ -943,7 +1012,10 @@ fn moss_over(albedo: vec3<f32>, moss: vec4<f32>, world: vec3<f32>, face: vec3<f3
         facing = g.moss.z * 0.5 * dot(n.xz / across_len, g.moss.xy) * n_side;
     }
     let shelter = 0.2 * (1.0 - sky_openness(world)) * n_side;
-    let bias = moss.x * g.moss.w + facing + shelter + 0.3 * max(up, 0.0) - 0.45 * max(-up, 0.0);
+    // A world with little or no moss (g.moss.w small) takes the leans less
+    // too, down to nothing painted at all where it has none.
+    let some = min(g.moss.w * 1.34, 1.0);
+    let bias = moss.x * g.moss.w + some * (facing + shelter + 0.3 * max(up, 0.0)) - 0.45 * max(-up, 0.0);
     // And a softer edge there, so the small step in `bias` between two
     // facets shades the patch rather than cutting it along the seam.
     let soft = select(0.0, 0.12, rounded);
@@ -1027,8 +1099,18 @@ fn fs_terrain(in: TerrainOut) -> @location(0) vec4<f32> {
     return terrain_shade(in);
 }
 
-// The chunks in a level swap's cross-fade, drawn on their own: a discard
-// anywhere in fs_terrain cost every terrain pixel its early depth test.
+// How far a lamp is lit now (`LampDef::bits`): the low three bits are how dark
+// it must be first, in sevenths, the high three when it goes out, in steps of
+// 0.75 h from 21:00, 7 for one that burns till dawn.
+fn lamp_lit(b: u32) -> f32 {
+    let dusk = f32(b & 7u) / 7.0;
+    // A lamp with no hours of its own comes up slowly, as every one did.
+    let on = smoothstep(dusk, dusk + select(0.05, 0.5, b == 56u), g.air_sun.w);
+    let hour = g.lamps.w + select(0.0, 24.0, g.lamps.w < 12.0);
+    let out = f32(b >> 3u);
+    return select(on, 0.0, out < 7.0 && hour >= 21.0 + 0.75 * out);
+}
+
 // Window glass (`flag::SEE_THROUGH`): the face shaded as any other, laid
 // over what is behind it thinly face on and more thickly at a glancing
 // angle, the way a pane turns to a mirror edge on.
@@ -1050,6 +1132,8 @@ fn fs_terrain_glass(in: TerrainOut) -> @location(0) vec4<f32> {
     return vec4<f32>(col, clamp(0.3 + 0.6 * fres, 0.0, 0.92));
 }
 
+// The chunks in a level swap's cross-fade, drawn on their own: a discard
+// anywhere in fs_terrain cost every terrain pixel its early depth test.
 @fragment
 fn fs_terrain_fade(in: TerrainOut) -> @location(0) vec4<f32> {
     if (fade_cut(in.patch_fade.w, in.clip.xy)) {
@@ -1209,6 +1293,12 @@ fn terrain_shade(in: TerrainOut) -> vec4<f32> {
     if (face == 2u && (m.w & M_UNDERSTORY) != 0u && UNDER_ON) {
         albedo = understory(albedo, in.world, max(length(dw_x), length(dw_y)));
     }
+    if (face == 2u) {
+        let pans = mat_pans(mat);
+        if (pans.x > 0.0) {
+            albedo = pans_over(albedo, pans, in.world, max(length(dw_x), length(dw_y)));
+        }
+    }
     if ((m.w & M_FOLIAGE_FW) == 0u) {
         let moss = mat_moss(mat);
         if (moss.x > 0.0) {
@@ -1237,7 +1327,7 @@ fn terrain_shade(in: TerrainOut) -> vec4<f32> {
     }
     if ((m.w & M_NIGHT_GLOW) != 0u) {
         // Lamplight behind glass: lit from dusk, dark glass by day.
-        let lit = smoothstep(0.0, 0.5, g.air_sun.w);
+        let lit = lamp_lit((m.w >> M_LAMP_SHIFT) & 63u);
         glow *= lit;
         albedo *= mix(0.3, 1.0, lit);
     }
@@ -1371,6 +1461,8 @@ struct EntityOut {
     @location(3) ao: f32,
     @location(4) local: vec3<f32>,
     @location(5) @interpolate(flat) inst: u32,
+    // How long this face stays on a carcass being eaten, 0 to 1.
+    @location(6) @interpolate(flat) keeps: f32,
 };
 
 fn entity_transform(q: vec4<u32>, k: u32, qv: QuadVert, inst: EntityInst) -> mat2x3<f32> {
@@ -1384,6 +1476,20 @@ fn entity_normal(n0: vec3<f32>, inst: EntityInst) -> vec3<f32> {
     let sn = sin(inst.pos_yaw.w);
     let n = qrot(inst.rot, n0);
     return vec3<f32>(n.x * c + n.z * sn, n.y, -n.x * sn + n.z * c);
+}
+
+// The same for a vertex `w` of the way to following the parent bone, as
+// `entity_local_seam` places it: the shading turns across a bent joint with
+// the skin, where a wing changed shade all at once at the wrist.
+fn entity_normal_seam(n0: vec3<f32>, w: f32, inst: EntityInst) -> vec3<f32> {
+    let n = entity_normal(n0, inst);
+    if (w <= 0.0) {
+        return n;
+    }
+    var up = inst;
+    up.rot = vec4<f32>(inst.glow.yzw, sqrt(max(1.0 - dot(inst.glow.yzw, inst.glow.yzw), 0.0)));
+    let m = mix(n, entity_normal(n0, up), w);
+    return m / max(length(m), 1e-4);
 }
 
 @vertex
@@ -1407,6 +1513,9 @@ fn vs_entity(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -
     out.mat = max(qv.mat, PALETTE_BASE) - PALETTE_BASE + (q.y >> 16u);
     out.ao = qv.ao;
     out.local = qv.local - qv.normal * 0.5;
+    if (inst.fade.z > 0.0) {
+        out.keeps = vnoise2(qv.local.xz * 0.25 + vec2<f32>(qv.local.y * 0.17, 3.1));
+    }
     out.inst = ii;
     return out;
 }
@@ -1427,7 +1536,7 @@ fn vs_entity_tri(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u3
         out.clip = vec4<f32>(0.0, 0.0, -2.0, 1.0);
     }
     out.world = world;
-    out.normal = entity_normal(n0, inst);
+    out.normal = entity_normal_seam(n0, tri_seam(q), inst);
     out.mat = max(q.w & 255u, PALETTE_BASE) - PALETTE_BASE + (q.y >> 16u);
     out.ao = f32((q.w >> 8u) & 255u) / 85.0;
     out.local = local - n0 * 0.5;
@@ -1435,6 +1544,11 @@ fn vs_entity_tri(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u3
     // noise for all of it, so the noise doesn't cut squares across a face.
     if (((q.w >> 24u) & 1u) == 1u) {
         out.local = vec3<f32>(f32(q.w >> 25u) * 2.0 + 0.5, 0.5, 0.5);
+    }
+    // Patches of neighbouring faces go together, ragged at the edges.
+    if (inst.fade.z > 0.0) {
+        let patch_of = vnoise2(local.xz * 0.16 + vec2<f32>(local.y * 0.11, 7.3 - local.y * 0.07));
+        out.keeps = clamp((patch_of - 0.5) * 1.3 + 0.5, 0.0, 1.0) * 0.8 + 0.2 * f32(q.w >> 25u) / 127.0;
     }
     out.inst = ii;
     return out;
@@ -1453,14 +1567,30 @@ fn fs_entity(in: EntityOut) -> @location(0) vec4<f32> {
 // under -99.5, the opacity below -100; defs::linear_colour) is always drawn
 // here, and those colours drop the same noise's share of their pixels: a
 // screen door, so the background shows through and depth stays right.
+// fade.z of a carcass has been eaten (entities.rs `strip_flesh`): its faces go
+// a patch at a time, raw round the edge, and the inside of what is left of the
+// far side shows through.
 @fragment
-fn fs_entity_fade(in: EntityOut) -> @location(0) vec4<f32> {
+fn fs_entity_fade(in: EntityOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let eaten = einst[in.inst].fade.z;
+    if ((!front && eaten <= 0.0) || (eaten > 0.0 && in.keeps < eaten)) {
+        discard;
+    }
     let p = floor(in.clip.xy);
     let ign = fract(52.9829189 * fract(0.06711056 * p.x + 0.00583715 * p.y));
     let pw = palette[in.mat].w;
     let opacity = select(1.0, clamp(-100.0 - pw, 0.0, 1.0), pw <= -99.5);
     if (ign < 1.0 - (1.0 - einst[in.inst].fade.x) * opacity) {
         discard;
+    }
+    if (eaten > 0.0) {
+        var e = in;
+        e.normal = select(-in.normal, in.normal, front);
+        let c = entity_colour(e);
+        let raw = select(1.0, 0.85 * (1.0 - smoothstep(0.03, 0.22, in.keeps - eaten)), front);
+        let lum = dot(c, vec3<f32>(0.3, 0.6, 0.1));
+        let meat = (0.5 * lum + 0.06) * vec3<f32>(1.5, 0.22, 0.17) * select(0.6, 1.0, front);
+        return vec4<f32>(mix(c, meat, raw), 1.0);
     }
     return vec4<f32>(entity_colour(in), 1.0);
 }
@@ -1520,7 +1650,7 @@ fn vs_entity_feather(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii
         out.clip = vec4<f32>(0.0, 0.0, -2.0, 1.0);
     }
     out.world = world;
-    out.normal = entity_normal(n0, inst);
+    out.normal = entity_normal_seam(n0, tri_seam(q), inst);
     out.mat = max(q.w & 255u, PALETTE_BASE) - PALETTE_BASE + (q.y >> 16u);
     out.uv = uv;
     out.kind_seed = kind << 8u | seed;
@@ -1969,11 +2099,11 @@ struct Spray {
 
 @vertex
 fn vs_river(@builtin(vertex_index) vi: u32) -> WaterOut {
-    let q = rivers[vi / 6u];
-    var order = array<u32, 6>(0u, 1u, 2u, 0u, 2u, 3u);
+    // Drawn indexed, four corners a cell (Renderer::draw_quads).
+    let q = rivers[vi / 4u];
     var dx = array<f32, 4>(0.0, 1.0, 1.0, 0.0);
     var dz = array<f32, 4>(0.0, 0.0, 1.0, 1.0);
-    let c = order[vi % 6u];
+    let c = vi % 4u;
     // Near the sea a river falls with the tide (world/tide.rs).
     let level = q.level[c] - river_fall(q.level[c], q.ebb[c]);
     let world = vec3<f32>(q.at.x + dx[c], level - 0.03, q.at.y + dz[c]);
@@ -2012,9 +2142,9 @@ fn vs_water(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) ->
         // the camera, fine near it and coarse toward the horizon (a cubic in
         // the grid coordinate), lifted by the swell. Its middle sits on whole
         // metres so it does not crawl over the waves as the camera moves.
+        // Drawn indexed (`sea_index` in render/mod.rs), one vertex a grid point.
         let cells = SEA_GRID - 1u;
-        let cell = vi / 6u;
-        let gp = vec2<f32>(f32(cell % cells), f32(cell / cells)) + c * 0.5 + 0.5;
+        let gp = vec2<f32>(f32(vi % SEA_GRID), f32(vi / SEA_GRID));
         let u = gp / f32(cells) * 2.0 - 1.0;
         let a = 0.025;
         xz = floor(g.cam_pos.xz) + r * (a * u + (1.0 - a) * u * u * u);
@@ -2267,8 +2397,10 @@ fn fs_water(in: WaterOut, @builtin(front_facing) front: bool) -> @location(0) ve
     let sgrad = select(vec2<f32>(0.0), vec2<f32>(dyz.y * ds.x - dxz.y * ds.y, dxz.x * ds.y - dyz.x * ds.x) / det, abs(det) > 1e-10);
     let seaward = select(vec2<f32>(0.0), normalize(sgrad), dot(sgrad, sgrad) > 1e-8);
     let calm = g.style.x > 0.5;
-    var n = wave_normal(in.world.xz, t, footprint);
-    if (river) {
+    var n = vec3<f32>(0.0, 1.0, 0.0);
+    if (!river) {
+        n = wave_normal(in.world.xz, t, footprint);
+    } else {
         // Ripples carried by the current: two copies of the pattern slide
         // downstream half a cycle apart, each faded out as it resets.
         let flow = in.river.yz;
@@ -2422,7 +2554,7 @@ fn fs_water(in: WaterOut, @builtin(front_facing) front: bool) -> @location(0) ve
     var col = mix(body, refl, fres) + spec;
     // No glints on the thin film where the plane runs just over low shore
     // land: only where there is real water under them.
-    let glint = water_glints(in.world.xz, t, view, n, max(0.18, footprint * 2.0)) * smoothstep(0.08, 0.35, depth) * (1.0 - cave);
+    let glint = water_glints(in.world.xz, t, view, n, footprint * 2.0) * smoothstep(0.08, 0.35, depth) * (1.0 - cave);
     col += g.sun_color.rgb * g.sun_color.w * glint * 14.0 * sun_sh;
     // Clear enough to see fish a couple of metres down; rivers clearer still.
     var alpha = clamp(1.0 - exp(-depth * select(select(0.75, 0.5, river), 2.6, still)), 0.0, 1.0);
@@ -2506,9 +2638,8 @@ struct FallOut {
 
 @vertex
 fn vs_fall(@builtin(vertex_index) vi: u32) -> FallOut {
-    let q = rivers[vi / 6u];
-    var order = array<u32, 6>(0u, 1u, 2u, 0u, 2u, 3u);
-    let c = order[vi % 6u];
+    let q = rivers[vi / 4u];
+    let c = vi % 4u;
     var p = q.at;
     if (c == 1u) {
         p = q.level;

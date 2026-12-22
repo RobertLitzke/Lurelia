@@ -29,5 +29,6 @@
     {"creature": "rock_hyrax", "count": 6.6},
     {"creature": "desert_toad", "count": 2.2},
     {"creature": "bee", "count": 6.6}
-  ]
+  ],
+  "far_cover": {"card": "heath"}
 }

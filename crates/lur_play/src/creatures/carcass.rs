@@ -25,6 +25,11 @@ use glam::{Quat, Vec3};
 
 /// Seconds of eating on a carcass, per metre of the animal's height.
 const MEAT_PER_M: f32 = 60.0;
+/// Seconds of eating on a big one (pack.rs `large`): about ten minutes of one
+/// wolf on an elk, three quarters of an hour of one raptor on a hadrosaur,
+/// which a pack eating in turns gets through in three and ten.
+const BIG_MEAT: f32 = 90.0;
+const BIG_MEAT_POW: f32 = 1.6;
 /// How hard an eater pulls on what it is eating, metres a second.
 const TUG: f32 = 1.4;
 /// Seconds between tugs, on average.
@@ -35,17 +40,84 @@ pub struct Carcass {
     pub meat: f32,
     /// The middle of the body, world metres: where an eater heads for.
     pub at: Vec3,
+    /// What was on it to begin with.
+    pub full: f32,
+    /// An elk or up: eaten where it lies, by the pack together (pack.rs),
+    /// and drawn coming down to its bones as it is.
+    pub big: bool,
     /// Gone to bones and lying as a skeleton.
     pub bones: bool,
+    /// Where it was killed, until the marks of that are down (`marks`).
+    pub struck: Option<Vec3>,
 }
 
 impl Carcass {
     /// A fresh one, of an animal `height` metres tall, lying at `at`.
     pub fn fresh(height: f32, at: Vec3) -> Self {
+        let meat = (height * MEAT_PER_M).clamp(8.0, 400.0);
         Carcass {
-            meat: (height * MEAT_PER_M).clamp(8.0, 400.0),
+            meat,
+            full: meat,
+            big: false,
             at,
             bones: false,
+            struck: Some(at),
+        }
+    }
+
+    /// A fresh one of this model, drawn at `scale`.
+    pub fn of(m: &Model, scale: f32, at: Vec3) -> Self {
+        let mut c = Carcass::fresh(m.height, at);
+        if super::pack::large(m, scale) {
+            c.big = true;
+            c.full = BIG_MEAT * ((m.reach[1] - m.reach[0]) * scale).powf(BIG_MEAT_POW);
+            c.meat = c.full;
+        }
+        c
+    }
+
+    /// How much of it has been eaten, 0 to 1.
+    pub fn eaten(&self) -> f32 {
+        (1.0 - self.meat / self.full.max(1e-3)).clamp(0.0, 1.0)
+    }
+}
+
+/// What a kill leaves on the ground: a scuffed line from where it was made to
+/// where the body was let lie, and a scatter of feathers if it was a bird.
+pub fn marks(world: &mut hecs::World, species: &[super::Species], steps: &mut Vec<super::sign::Step>) {
+    use super::sign::{Foot, Step};
+    for (c, look, who) in world.query_mut::<(&mut Carcass, &Look, &super::Creature)>().without::<&super::carry::Carried>() {
+        let Some(from) = c.struck.take() else { continue };
+        let Some(sp) = species.get(who.species) else { continue };
+        let to = look.pos;
+        let d = Vec3::new(to.x - from.x, 0.0, to.z - from.z);
+        let far = d.length();
+        // Flown off with and let fall: nothing was dragged.
+        let flown = far > 10.0;
+        let dir = if far > 0.3 { d / far } else { Vec3::new(look.yaw.sin(), 0.0, look.yaw.cos()) };
+        let yaw = (-dir.x).atan2(-dir.z);
+        let len = Foot::Drag.size(1.0);
+        for k in 0..if flown { 0 } else { ((far / len) as usize).clamp(2, 14) } {
+            let at = to - dir * len * (k as f32 + 0.5);
+            steps.push(Step {
+                pos: at,
+                yaw,
+                foot: Foot::Drag,
+                height: 1.0,
+                weight: 0.0,
+            });
+        }
+        if sp.beh.fly_height > 0.0 || Foot::of(&sp.name, false) == Foot::Bird {
+            for k in 0..9 {
+                let (a, r) = (k as f32 * 2.4, 0.15 + 0.09 * k as f32);
+                steps.push(Step {
+                    pos: to + Vec3::new(a.sin() * r, 0.0, a.cos() * r),
+                    yaw: a * 1.7,
+                    foot: Foot::Feather,
+                    height: 1.0,
+                    weight: 0.0,
+                });
+            }
         }
     }
 }
@@ -163,6 +235,41 @@ pub fn update(world: &mut hecs::World, models: &[Model], terrain: &Terrain, dt: 
         anim.limp = Some(Box::new(limp));
         anim.show_limp(rig);
         anim.prev = anim.pose.clone();
+    }
+}
+
+/// How fast a bird eats, beside a predator.
+const BIRD_BITE: f32 = 0.12;
+
+/// The nearest carcass a scavenging bird at `from` could come down to within
+/// `reach` metres, and a place on the ground beside it: one lying in the open
+/// that nothing is carrying. `own` (any number of its own) says which side of
+/// it, so several share one.
+pub fn table(near: &super::near::Nearby, terrain: &Terrain, from: Vec3, reach: f32, own: u32, found: &mut Vec<u32>) -> Option<(hecs::Entity, Vec3)> {
+    let mut best: Option<(f32, hecs::Entity, Vec3)> = None;
+    for &(at, (_, e, held)) in near.carcasses.near(from, reach, found) {
+        let d = Vec3::new(at.x - from.x, 0.0, at.z - from.z).length();
+        if held || d > reach || best.is_some_and(|b| d >= b.0) || terrain.wet(at.x, at.z) {
+            continue;
+        }
+        let r = own as f32 * 2.4;
+        let (x, z) = (at.x + r.sin() * 0.9, at.z + r.cos() * 0.9);
+        // Under trees or a roof it is not seen from the air.
+        let Some(top) = terrain.surface(x, z).filter(|y| (*y - at.y).abs() < 1.2) else { continue };
+        best = Some((d, e, Vec3::new(x, top, z)));
+    }
+    best.map(|(_, e, p)| (e, p))
+}
+
+/// Whether carcass `e` still has something on it for a bird.
+pub fn has_meat(near: &super::near::Nearby, e: hecs::Entity) -> bool {
+    near.carcasses.all().iter().any(|c| c.1 .1 == e && !c.1 .2)
+}
+
+/// Every scavenging bird that is down beside a carcass takes its bites.
+pub fn pecks(world: &mut hecs::World, models: &[Model], at: &[(hecs::Entity, Vec3)], dt: f32, now: f32) {
+    for &(e, from) in at {
+        bite(world, models, e, from, dt * BIRD_BITE, now, 1.0);
     }
 }
 

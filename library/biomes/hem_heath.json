@@ -42,5 +42,6 @@
     {"creature": "peregrine", "count": 1},
     {"creature": "nightjar", "count": 3.3}
   ],
-  "collectibles": []
+  "collectibles": [],
+  "far_cover": {"card": "heath", "tint": "heather", "share": 0.6}
 }

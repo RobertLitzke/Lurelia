@@ -1,0 +1,17 @@
+{
+  "name": "shop_oxblood_fascia",
+  "version": 1,
+  "introduced_by": "towns",
+  "notes": "Oxblood paint and cream lettering: the name along the band over a shopfront. `centre_m` is above the shop's floor.",
+  "board": [3.0, 0.56],
+  "centre_m": 3.8,
+  "offset_m": 0.16,
+  "thickness": 0.1,
+  "face": [112, 34, 30],
+  "edge": [226, 206, 164],
+  "ink": [240, 226, 194],
+  "cap_m": 0.24,
+  "border_m": 0.05,
+  "letters": "italic",
+  "two_sided": false
+}

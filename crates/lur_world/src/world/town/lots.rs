@@ -714,6 +714,7 @@ fn frontage(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, way:
                         seed: (rng.f() * 4e9) as u32,
                         ridge: Some(n),
                         tone: rng.f().to_bits(),
+                        form: None,
                     });
                 }
             }
@@ -748,6 +749,7 @@ fn frontage(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, way:
             seed: (rng.f() * 4e9) as u32,
             ridge: None,
             tone: rng.f().to_bits(),
+            form: None,
         });
         plan.stats.built += 1;
         s += wdt;
@@ -809,6 +811,7 @@ fn church(plan: &mut Plan, r: &mut Raster, dist: &Districts, pc: Vec2, pr: f32, 
                     seed: (rng.f() * 4e9) as u32,
                     ridge: None,
                     tone: rng.f().to_bits(),
+                    form: None,
                 });
                 return true;
             }
@@ -879,6 +882,7 @@ fn towers(plan: &mut Plan, r: &mut Raster, dist: &Districts, ground: &dyn Ground
                 seed: (rng.f() * 4e9) as u32,
                 ridge: None,
                 tone: rng.f().to_bits(),
+                form: None,
             });
         }
     }
@@ -966,6 +970,52 @@ fn tidy(poly: Vec<Vec2>) -> Vec<Vec2> {
         }
         p.remove(worst.0);
     }
+}
+
+/// Corners taken off, the least first, until `most` are left: the straight
+/// walls of a corner building.
+fn few_corners(mut p: Vec<Vec2>, most: usize) -> Vec<Vec2> {
+    while p.len() > most {
+        let n = p.len();
+        let off = |k: usize| seg_foot(p[(k + n - 1) % n], p[(k + 1) % n], p[k]).0;
+        let k = (0..n).min_by(|&a, &b| off(a).total_cmp(&off(b))).unwrap();
+        p.remove(k);
+    }
+    p
+}
+
+/// Plan 2: a plot's outline between two cuts across its street, `near` to
+/// `near + depth` m from the kerb. Neighbours share the cut between them, so
+/// their side walls are one line even round a bend. None where less than
+/// `least` m deep of it is the plot's own ground.
+#[allow(clippy::too_many_arguments)]
+fn strip_quad(r: &Raster, way: &Way, owner: u32, s0: f32, s1: f32, near: f32, depth: f32, least: f32) -> Option<[Vec2; 4]> {
+    let len: f32 = way.pts.windows(2).map(|s| s[0].distance(s[1])).sum();
+    let (s0, s1) = (s0.max(0.0), s1.min(len));
+    if s1 - s0 < THIN - 0.5 {
+        return None;
+    }
+    let side = if owner % 2 == 1 { 1.0 } else { -1.0 };
+    let cut = |s: f32| {
+        let t = (point_at(&way.pts, (s - 2.5).max(0.0)).1 + point_at(&way.pts, (s + 2.5).min(len)).1).normalize_or_zero();
+        (point_at(&way.pts, s).0, Vec2::new(-t.y, t.x) * side)
+    };
+    let ((p0, n0), (p1, n1)) = (cut(s0), cut(s1));
+    let o = way.half + way.walk + near;
+    let mut d = depth;
+    while d >= least {
+        let q = [p0 + n0 * o, p1 + n1 * o, p1 + n1 * (o + d), p0 + n0 * (o + d)];
+        if min_width(&q) >= THIN {
+            if let Some(cells) = quad_cells(r, &q) {
+                let bad = cells.iter().filter(|&&i| r.used[i] != FREE || r.owner[i] != owner).count();
+                if !cells.is_empty() && bad * 25 <= cells.len() {
+                    return Some(q);
+                }
+            }
+        }
+        d -= 0.75;
+    }
+    None
 }
 
 fn area(poly: &[Vec2]) -> f32 {
@@ -1159,7 +1209,19 @@ fn perimeter(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, gro
         let round = poly.len() > 8;
         // A hull that wraps round a court's widening reaches over it.
         let on_court = |poly: &[Vec2]| spec.plan >= 2 && over_court(&plan.courts, poly);
-        if (fill < 0.82 && !spec.irregular) || fill < 0.72 || round || on_court(&poly) {
+        // Plan 2: a plot in a row is a straight-sided strip, and a corner
+        // building has five walls at most.
+        let strip = if spec.plan >= 2 && !corner.contains(&key) {
+            let list = &cuts[(key.0 / 2) as usize][(key.0 % 2) as usize];
+            let (c0, c1) = (list[key.1 as usize], list.get(key.1 as usize + 1).copied().unwrap_or(f32::MAX));
+            let deep = depth_of.get(&key).copied().unwrap_or(10.0);
+            strip_quad(r, way, key.0, c0 + spec.gaps * 0.5, c1 - spec.gaps * 0.5, 0.3, deep, 6.0).filter(|q| !on_court(q))
+        } else {
+            None
+        };
+        if let Some(q) = strip {
+            poly = q.to_vec();
+        } else if (fill < 0.82 && !spec.irregular) || fill < 0.72 || round || on_court(&poly) {
             // Square to the street: the cells' extent along and across it,
             // shrunk from whichever end is emptiest until it is nearly full.
             let mean = cells.iter().map(|&i| r.along[i]).sum::<f32>() / cells.len() as f32;
@@ -1205,6 +1267,14 @@ fn perimeter(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, gro
                 poly = vec![at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)];
             }
         }
+        if spec.plan >= 2 {
+            // Four where that keeps nearly all of it, so its roof is a plain one.
+            poly = few_corners(poly, 5);
+            let four = few_corners(poly.clone(), 4);
+            if area(&four) > area(&poly) * 0.84 && min_width(&four) >= THIN {
+                poly = four;
+            }
+        }
         if poly.len() < 3 || area(&poly) < 22.0 {
             continue;
         }
@@ -1231,6 +1301,11 @@ fn perimeter(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, gro
             .unwrap_or(0);
         for &i in cells {
             r.used[i] = BUILT;
+        }
+        if let Some(own) = strip.and_then(|q| quad_cells(r, &q)) {
+            for i in own {
+                r.used[i] = BUILT;
+            }
         }
         // A row keeps near one height: plots in threes share a roll.
         let h = crate::world::noise::hash32(key.0.wrapping_mul(0x9e37_79b9) ^ (key.1 / 3) ^ spec.seed);
@@ -1298,6 +1373,7 @@ fn perimeter(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, gro
             ridge,
             // Most take their street's tone.
             tone: if rng.f() < 0.85 { crate::world::noise::hash32(key.0 / 2 ^ spec.seed) } else { rng.f().to_bits() },
+            form: None,
         });
         plan.stats.built += 1;
     }
@@ -1311,7 +1387,18 @@ fn perimeter(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, gro
         }
         let p0 = r.centre(cells[0]);
         let Some((style, _)) = dense_cell(dist, r, p0) else { continue };
-        let poly = cell_hull(r, &cells);
+        let poly = if spec.plan >= 2 {
+            // A straight-sided workshop at the end of the yard.
+            let list = &cuts[(key.0 / 2) as usize][(key.0 % 2) as usize];
+            let (c0, c1) = (list[key.1 as usize], list.get(key.1 as usize + 1).copied().unwrap_or(f32::MAX));
+            let near = depth_of.get(&key).copied().unwrap_or(10.0) + 4.5;
+            match strip_quad(r, &plan.ways[(key.0 / 2) as usize], key.0, c0 + 0.3, c1 - 0.3, near, 6.0, 4.5) {
+                Some(q) => q.to_vec(),
+                None => continue,
+            }
+        } else {
+            cell_hull(r, &cells)
+        };
         if poly.len() < 3 || area(&poly) < 18.0 || (cells.len() as f32) < area(&poly) * 0.75 || (spec.plan >= 2 && (min_width(&poly) < THIN || over_court(&plan.courts, &poly))) {
             continue;
         }
@@ -1328,6 +1415,7 @@ fn perimeter(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, gro
             seed: (rng.f() * 4e9) as u32,
             ridge: None,
             tone: crate::world::noise::hash32(key.0 / 2 ^ spec.seed),
+            form: (spec.plan >= 2).then_some(super::massing::Form { ty: super::massing::Type::Shed, role: super::massing::Role::Main, house: 0 }),
         });
     }
 }
@@ -2076,6 +2164,7 @@ fn ring_plot(plan: &mut Plan, r: &mut Raster, dist: &Districts, spec: &Spec, gro
         // A terrace's ridge runs along its front.
         ridge: (!detached).then_some(t),
         tone: rng.f().to_bits(),
+        form: None,
     });
     plan.stats.built += 1;
     Some(quad[0])

@@ -132,6 +132,8 @@ impl Process for FieldsEvent {
                 door: 0,
                 ridge: b.ridge.map(|v| [v.x, v.y]),
                 eave: None,
+                make: None,
+                shutters: None,
             });
         }
         let oak = tk.tree_list().pop().unwrap_or_default();

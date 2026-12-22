@@ -19,6 +19,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import _whitetail as wt  # noqa: E402
 import deer as base  # noqa: E402
 from _form import swapped  # noqa: E402
 from kit import UP, place, poly, rgb, skin, surface_hit, transport, unit  # noqa: E402
@@ -55,6 +56,7 @@ COLOURS = dict(
     EAR_IN=rgb(232, 212, 208),
     EAR_RIM=rgb(204, 198, 190),
 )
+EYE_RING = rgb(206, 198, 194)
 ACCENTS = [COLOURS["NOSE"], COLOURS["NOSE_PAD"], HORN]
 
 # in the deer's traced (cow-elk) metres, before SCALE: 0.45 m in game
@@ -89,7 +91,8 @@ def horn(m, level, side):
 
 def build(level=0, head_turn=22.0, antlers=True, shape=None, rest=False):
     """deer.build, white, with the horn in place of the antlers; put back afterwards."""
-    return swapped(base, dict(COLOURS, antler=horn), base.build, level, head_turn, antlers, shape, rest)
+    head = wt.coat(base.head, COLOURS["COAT_TOP"], COLOURS["FACE"], EYE_RING)
+    return swapped(base, dict(COLOURS, antler=horn, head=head), base.build, level, head_turn, antlers, shape, rest)
 
 
 if __name__ == "__main__":

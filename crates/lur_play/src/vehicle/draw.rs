@@ -64,11 +64,14 @@ pub const ATV_WHEEL: usize = ATV + 1;
 pub const ATV_ARM: usize = ATV + 2;
 pub const ATV_BARS: usize = ATV + 3;
 pub const ATV_BARS_HANDS: usize = ATV + 4;
+/// Its rider from the waist down, which stays on the seat, and from the
+/// waist up, which leans (`Vehicle::rider_lean`).
 pub const ATV_RIDER: usize = ATV + 5;
+pub const ATV_RIDER_UP: usize = ATV + 6;
 /// The karts' head and tail lamps, shared by every colour, a pair per
 /// design (head then tail): drawn with the body and glowing as the lights
 /// are on (`lights::head_glow`, `tail_glow`).
-pub const KART_LAMPS: usize = ATV_RIDER + 1;
+pub const KART_LAMPS: usize = ATV_RIDER_UP + 1;
 /// Each kart's body as seen from its own seat (first person), per design
 /// and colour: a low nose and no stripes, so the road ahead shows over it.
 pub const KART_FP: usize = KART_LAMPS + 2 * DESIGNS;
@@ -987,19 +990,28 @@ fn atv_bars(g: &mut Grid, hands: bool) {
 /// The ATV's rider, astride the seat, knees out, boots on the footboards,
 /// hands on the grips: amber helmet with a dark visor, jacket and trousers
 /// in the ATV's block, dark boots and gloves.
-fn atv_rider(g: &mut Grid) {
-    let bars = ATV_BARS_AT;
+fn atv_rider_legs(g: &mut Grid) {
     for side in [-1.0f32, 1.0] {
         g.rod(ar(side * 0.11, 0.42, 0.2), ar(side * 0.26, 0.46, -0.14), 2.3, TROUSERS);
         g.rod(ar(side * 0.26, 0.46, -0.14), ar(side * 0.32, -0.02, -0.04), 1.9, TROUSERS);
         g.ellipsoid(ar(side * 0.32, -0.06, -0.08), [1.7, 1.6, 2.8], BOOT);
+    }
+    // Hips on the seat.
+    g.ellipsoid(ar(0.0, 0.44, 0.22), [3.6, 2.2, 3.0], TROUSERS);
+}
+
+/// The rider's waist, which the upper half turns about.
+const ATV_WAIST: Vec3 = Vec3::new(0.0, 0.46, 0.22);
+
+fn atv_rider_torso(g: &mut Grid) {
+    let bars = ATV_BARS_AT;
+    for side in [-1.0f32, 1.0] {
         let hand = [side * ATV_GRIP, bars.y + 0.07, bars.z + 0.07];
         g.rod(ar(side * 0.19, 0.86, 0.1), ar(side * 0.3, 0.7, -0.1), 1.6, JACKET);
         g.rod(ar(side * 0.3, 0.7, -0.1), ar(hand[0], hand[1], hand[2]), 1.4, JACKET);
         g.ellipsoid(ar(hand[0], hand[1], hand[2]), [1.4, 1.4, 1.5], BOOT);
     }
-    // Hips on the seat and the torso leaning a little forward.
-    g.ellipsoid(ar(0.0, 0.44, 0.22), [3.6, 2.2, 3.0], TROUSERS);
+    // The torso leaning a little forward.
     g.rod(ar(0.0, 0.46, 0.22), ar(0.0, 0.84, 0.1), 3.6, JACKET);
     g.ellipsoid(ar(0.0, 0.82, 0.1), [4.4, 2.6, 2.8], JACKET);
     // Helmet, visor and chin bar.
@@ -1185,9 +1197,15 @@ pub fn models(spec: &Spec, palette: &mut Vec<[f32; 4]>) -> Vec<Model> {
         out.push(m);
     }
     let mut g = Grid::new();
-    atv_rider(&mut g);
+    atv_rider_legs(&mut g);
     let mut m = g.build(RV, 0.4, 1.3);
     at(&mut m, ar(0.0, 0.0, 0.0));
+    m.block = block;
+    out.push(m);
+    let mut g = Grid::new();
+    atv_rider_torso(&mut g);
+    let mut m = g.build(RV, 0.4, 1.3);
+    at(&mut m, ar(ATV_WAIST.x, ATV_WAIST.y, ATV_WAIST.z));
     m.block = block;
     out.push(m);
     // The karts' lamps, in a block with the lamp glass in it.
@@ -1600,7 +1618,13 @@ fn atv_instances(v: &Vehicle, alpha: f32, base: usize, models: &[Model], (driver
         put(out, models, base + ATV_BARS, at, bars_q, 0.0);
     }
     if driver {
-        put(out, models, base + ATV_RIDER, pos, shown, if hands { crate::ride::SHADOW_ONLY } else { 0.0 });
+        let cast = if hands { crate::ride::SHADOW_ONLY } else { 0.0 };
+        put(out, models, base + ATV_RIDER, pos, shown, cast);
+        // The upper body into the turn, back under power and in the air,
+        // forward under the brakes, with the hips sliding a little to match.
+        let (roll, pitch) = v.rider_lean(alpha);
+        let at = pos + shown * (ATV_WAIST + Vec3::new(-roll * 0.2, 0.0, 0.0));
+        put(out, models, base + ATV_RIDER_UP, at, shown * Quat::from_rotation_z(roll) * Quat::from_rotation_x(pitch), cast);
     }
 }
 

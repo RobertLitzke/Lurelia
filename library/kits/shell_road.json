@@ -1,0 +1,15 @@
+{
+  "name": "shell_road",
+  "version": 1,
+  "introduced_by": "lowmouth",
+  "notes": "A bayou parish road: 4 m of crushed oyster shell over mud, crossing water on lane_bridge.",
+  "ground": "grade",
+  "width": 4.0,
+  "mat": "oyster_shell",
+  "shoulder": "packed_dirt",
+  "margin": 2.0,
+  "span": "lane_bridge",
+  "over_water": 1.0,
+  "ford": 0.3,
+  "tags": ["road"]
+}

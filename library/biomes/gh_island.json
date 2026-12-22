@@ -38,5 +38,6 @@
     {"creature": "gannet", "count": 8},
     {"creature": "razorbill", "count": 10}
   ],
-  "collectibles": []
+  "collectibles": [],
+  "far_cover": {"card": "heath"}
 }

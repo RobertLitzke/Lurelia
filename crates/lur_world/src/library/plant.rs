@@ -181,13 +181,20 @@ pub struct PlantDef {
     /// it still read the plants that use it.
     #[serde(default)]
     pub tier: Option<f32>,
-    /// Form "branching": 0 to 1, how crooked the limbs are. Each first limb
-    /// takes its own curve, climb and heading instead of all sharing the
-    /// plant's `curve`, and limbs and forks break to new angles at some
-    /// joints: an old ceiba's or kapok's limbs going up and out every which
-    /// way. Default 0, every limb alike.
+    /// Form "branching": grow the crown from its leaves inward. So many
+    /// clumps of leaf (least and most) are laid over a broad uneven dome the
+    /// plant's `crown_radius` wide, then limbs grow out to them, parting and
+    /// thinning by what each carries: a full canopy, open underneath, for a
+    /// giant whose few huge lobes would stand apart (a ceiba). `bole` and
+    /// `limb` still count; `curve`, `canopy`, `fill`, `spread`, `dome`,
+    /// `leader` and `tier` do not.
     #[serde(default)]
-    pub crook: Option<f32>,
+    pub boughs: Option<[f32; 2]>,
+    /// Vines this tree always carries, wherever it grows, besides any the
+    /// biome hangs on it by chance: a ceiba's lianas. A young tree carries
+    /// fewer.
+    #[serde(default)]
+    pub vines: Vec<VineLoad>,
     /// Form "branching": 0 to 1, how much of the trunk carries on up through
     /// the crown as a leader instead of being spent in the lowest fork. 0 is
     /// an oak's open vase, 1 a cottonwood's single spar (default 0.35).
@@ -291,6 +298,19 @@ pub struct PlantDef {
     #[serde(default)]
     #[allow(dead_code)] // read by tools/libfmt.py and people
     pub notes: String,
+}
+
+/// One vine a tree carries (`PlantDef::vines`).
+#[derive(Deserialize, Clone, Debug, PartialEq, schemars::JsonSchema)]
+pub struct VineLoad {
+    /// A plant of form "vine". Its `height` is how long the strands are.
+    pub plant: String,
+    /// Strands on a grown tree, [lo, hi]: half from the limbs, half from the
+    /// edge of the crown.
+    pub strands: [f32; 2],
+    /// Loops slung from limb to limb, [lo, hi].
+    #[serde(default)]
+    pub loops: [f32; 2],
 }
 
 /// A palm's crown (plant `palm`). Every field has a default.

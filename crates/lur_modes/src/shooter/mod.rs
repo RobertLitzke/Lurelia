@@ -504,6 +504,14 @@ impl Shooter {
         self.rules.as_any_mut().downcast_mut()
     }
 
+    /// Have side `team` of a team deathmatch play without its squad brain
+    /// (`brain::squad`), for the bench.
+    pub fn no_squad(&mut self, team: u8) {
+        if let Some(t) = self.rules.as_any_mut().downcast_mut::<teams::Teams>() {
+            t.squads[team as usize].off = true;
+        }
+    }
+
     /// Run side `team` by another coach (`brain::team::Coach`), for the CTF
     /// bench's controls.
     pub fn coach(&mut self, team: u8, coach: brain::team::Coach) {
@@ -819,6 +827,18 @@ impl Arena {
 
     pub fn alive(&self) -> bool {
         self.me.alive()
+    }
+
+    /// Whether the match is over, and if so whether the player won it, on
+    /// their own or with their side. A draw is not a win.
+    pub fn ended(&self) -> Option<bool> {
+        let r = &self.round;
+        r.frozen().then(|| r.won_by_me() || r.winning_side().is_some_and(|t| self.sides().first() == Some(&Some(t))))
+    }
+
+    /// Seconds left of a match with a clock.
+    pub fn time_left(&self) -> Option<f32> {
+        self.round.left()
     }
 
     /// The nav graph, for the headless tools.

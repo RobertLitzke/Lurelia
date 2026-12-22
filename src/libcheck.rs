@@ -183,6 +183,11 @@ impl Check for PlantDef {
                     out.push(format!("plant {}: a vine or crust grows on its host; a site block does nothing", p.name));
                 }
             }
+            for v in &p.vines {
+                if !lib.plant(&v.plant).is_some_and(|i| lib.plants[i].form == crate::world::flora::Form::Vine) {
+                    out.push(format!("plant {}: vines names {}, which is not a plant of form \"vine\"", p.name, v.plant));
+                }
+            }
             for a in p.affords.iter().filter(|a| !crate::creatures::affordance::AFFORDANCES.contains(&a.as_str())) {
                 out.push(format!("plant {}: unknown affordance {a}", p.name));
             }
@@ -339,6 +344,17 @@ impl Check for crate::world::city::Kit {
                     out.push(format!("city kit {}: no material or plant called {n}", k.name));
                 }
             }
+            let d = &k.dress;
+            for n in d.lamp.iter().chain(&d.cafes) {
+                if lib.structure(n).is_none() {
+                    out.push(format!("city kit {}: no structure called {n}", k.name));
+                }
+            }
+            for n in [&d.fascia, &d.hanging, &d.board].into_iter().flatten() {
+                if lib.sign_style(n).is_none() {
+                    out.push(format!("city kit {}: no sign style called {n}", k.name));
+                }
+            }
             // The walls, fences and hedges of its towns are route kits.
             for n in k.town.route_kits() {
                 if !lib.kits.iter().any(|r| &r.name == n) {
@@ -434,6 +450,9 @@ impl Check for BiomeDef {
             mat(lib, &b.subsurface, &what, out);
             if let Some(r) = &b.rock {
                 mat(lib, r, &what, out);
+            }
+            if let Some(t) = b.far_cover.as_ref().and_then(|c| c.tint.as_ref()) {
+                mat(lib, t, &format!("{what} far_cover"), out);
             }
             if let Some(s) = b.soil.filter(|s| !(0.0..=1.0).contains(s)) {
                 out.push(format!("{what}: soil {s} must be 0 to 1"));

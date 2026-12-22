@@ -50,5 +50,53 @@
     "hedge": "hedgerow",
     "shacks": [],
     "steps": "temple_stone"
+  },
+  "dress": {
+    "fronts": {
+      "stoops": 0.4,
+      "mats": 0.35,
+      "lanterns": 0.6,
+      "mail": 0.0,
+      "pots": 0.45,
+      "ivied": 0.1,
+      "lantern_mat": "lantern_film",
+      "plants": ["fern", "hedge_leaves"]
+    },
+    "clutter": {"house": ["street_bench"]},
+    "cluttered": 0.4,
+    "yard": ["washing_line"],
+    "yards": 0.45,
+    "centre": ["stone_lantern"],
+    "stalls": [],
+    "lamp": "stone_lantern",
+    "lamp_gap": 26
+  },
+  "folk": {
+    "per_house": 1.4,
+    "most": 40,
+    "bodies": {"man": 3, "woman": 3, "child": 1, "elder": 1.2, "elder_woman": 1.2},
+    "wears": {
+      "man": [["hair_short", "tails"], ["hair_parted", "tails", "shawl"], ["hair_short", "tails", "beard"]],
+      "woman": [["hair_bun", "skirt_long"], ["hair_bun", "skirt_long", "shawl"], ["hair_braids", "skirt_long", "basket"]],
+      "child": [["hair_short"], ["hair_braids", "skirt_mid"]],
+      "elder": [["hair_bald", "beard", "tails", "cane"], ["hair_bald", "tails", "shawl"]],
+      "elder_woman": [["hair_bun", "skirt_long", "shawl"], ["hair_bun", "skirt_long", "cane"]]
+    },
+    "colours": {
+      "skin": [[217, 164, 126], [184, 122, 82], [142, 90, 60], [107, 65, 41], [224, 176, 140], [166, 110, 72]],
+      "hair": [[30, 25, 23], [43, 33, 28], [58, 42, 32], [36, 28, 26]],
+      "coat": [[62, 122, 104], [200, 103, 78], [216, 205, 180], [74, 106, 114], [126, 138, 90]],
+      "vest": [[216, 205, 180], [47, 90, 80]],
+      "shirt": [[239, 232, 214], [221, 228, 218]],
+      "trim": [[216, 180, 90], [200, 103, 78], [239, 232, 214]],
+      "trousers": [[74, 82, 72], [92, 84, 68], [58, 74, 74]],
+      "skirt": [[62, 122, 104], [184, 84, 62], [106, 122, 114], [216, 205, 180]],
+      "apron": [[239, 232, 214], [200, 103, 78]],
+      "boot": [[58, 42, 32], [84, 64, 46]],
+      "hat": [[200, 180, 138]],
+      "band": [[200, 103, 78], [47, 90, 80]],
+      "shawl": [[216, 180, 90], [200, 103, 78], [62, 122, 104]]
+    },
+    "animals": {"town_cat": 4, "town_cat_ginger": 2, "town_hen": 4, "town_cock": 1}
   }
 }

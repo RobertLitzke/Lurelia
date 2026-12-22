@@ -962,6 +962,8 @@ pub const NAMES: [&str; layer::COUNT as usize] = [
     "bamboo_litter",
     "jungle_litter",
     "glow_strands",
+    "heath_patch",
+    "scrub_patch",
 ];
 
 fn sprite_dir() -> std::path::PathBuf {
@@ -1216,6 +1218,60 @@ fn layer_mips(l: u32) -> Vec<Vec<u8>> {
     mips
 }
 
+/// The smallest mip `card_fit` allows for (16 pixels a side).
+const FIT_MIPS: usize = 5;
+
+/// The part of a layer's card its art fills, as a shape with a level foot and
+/// top: where its left and right sides stand at the foot and at the top, as
+/// shares of the card's width, then how high the top is. The shader draws
+/// that much of a standing card and no more, since most of the cost of grass
+/// is the empty part of the cards in front of one another.
+pub(super) fn card_fit(mips: &[Vec<Vec<u8>>], l: usize) -> [f32; 8] {
+    // The outline: (height, clear space on the left, clear space on the right)
+    // at both edges of every row with anything in it.
+    let mut rows: Vec<(f32, f32, f32)> = Vec::new();
+    for (m, level) in mips.iter().enumerate().take(FIT_MIPS) {
+        let n = SIZE >> m;
+        for (y, row) in level[l].chunks_exact(n * 4).enumerate() {
+            let set = |x: &usize| row[x * 4 + 3] > 5;
+            if let (Some(a), Some(b)) = ((0..n).find(set), (0..n).rev().find(set)) {
+                let (a, b) = (a as f32 / n as f32, 1.0 - (b + 1) as f32 / n as f32);
+                rows.push((1.0 - y as f32 / n as f32, a, b));
+                rows.push((1.0 - (y + 1) as f32 / n as f32, a, b));
+            }
+        }
+    }
+    let top = rows.iter().fold(0.0f32, |t, r| t.max(r.0));
+    if top <= 0.0 {
+        return [0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0];
+    }
+    // The straight side that cuts most off and leaves every row whole: for
+    // each place at the top, as far in at the foot as the rows allow.
+    let side = |clear: fn(&(f32, f32, f32)) -> f32| {
+        let mut best = (0.0f32, 0.0f32);
+        for i in 0..=48 {
+            let at_top = i as f32 / 96.0;
+            let mut foot = 0.5f32;
+            for r in &rows {
+                let s = r.0 / top;
+                if s > 0.999 {
+                    if at_top > clear(r) {
+                        foot = -1.0;
+                    }
+                } else {
+                    foot = foot.min((clear(r) - at_top * s) / (1.0 - s));
+                }
+            }
+            if foot >= 0.0 && foot + at_top > best.0 + best.1 {
+                best = (foot, at_top);
+            }
+        }
+        best
+    };
+    let (a, b) = (side(|r| r.1), side(|r| r.2));
+    [a.0, 1.0 - b.0, a.1, 1.0 - b.1, top, 0.0, 0.0, 0.0]
+}
+
 /// The colour each tinted layer is multiplied by in the previews: about what
 /// the calm style's grass, leaves and pine give in the game (the shader also
 /// scales tinted sprites by 1.3). Flowers are untinted.
@@ -1298,6 +1354,9 @@ const PREVIEW_TINT: [[f32; 3]; layer::COUNT as usize] = [
     [1.0, 1.0, 1.0],
     // Glow-worm strands.
     [1.0, 1.0, 1.0],
+    // Heath and scrub from afar.
+    [0.30, 0.24, 0.22],
+    [0.45, 0.48, 0.38],
 ];
 
 #[cfg(test)]
@@ -1380,6 +1439,27 @@ mod tests {
             assert!(c0 > 0.03, "layer {l} covers {c0}");
             let c3 = opaque(3);
             assert!(c3 > c0 * 0.7, "layer {l}: mip 3 covers {c3}, full size {c0}");
+        }
+    }
+
+    /// Nothing a layer shows lies outside the part of its card that is drawn.
+    #[test]
+    fn card_fits_hold_the_art() {
+        let mips = build();
+        for l in 0..layer::COUNT as usize {
+            let f = card_fit(&mips, l);
+            assert!(f[0] >= 0.0 && f[1] <= 1.0 && f[2] >= 0.0 && f[3] <= 1.0 && f[4] <= 1.0, "{} {f:?}", NAMES[l]);
+            for (m, level) in mips.iter().enumerate().take(FIT_MIPS) {
+                let n = SIZE >> m;
+                for (i, p) in level[l].chunks_exact(4).enumerate().filter(|(_, p)| p[3] > 5) {
+                    let (x, y) = ((i % n) as f32, (i / n) as f32);
+                    for (cx, cy) in [(x, y), (x + 1.0, y), (x, y + 1.0), (x + 1.0, y + 1.0)] {
+                        let (u, s) = (cx / n as f32, (1.0 - cy / n as f32) / f[4]);
+                        let (left, right) = (f[0] + (f[2] - f[0]) * s, f[1] + (f[3] - f[1]) * s);
+                        assert!(s < 1.001 && u > left - 1e-3 && u < right + 1e-3, "{} mip {m} texel {x} {y} (alpha {}) is cut off", NAMES[l], p[3]);
+                    }
+                }
+            }
         }
     }
 

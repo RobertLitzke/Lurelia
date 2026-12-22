@@ -5,8 +5,8 @@ voxel model, which it matches in size (the tables are in that model's voxels,
 A head that is nearly all eye (a five-sided bipyramid as wide as the voxel eyes,
 its upper and side facets eye-coloured), a green thorax (a bipyramid), a long
 thin abdomen of three-sided rings, pinched at each dark segment band, and four
-long thin lens wings held flat out. The voxel dragonfly's four legs are left
-out: folded under the thorax they don't read at this budget.
+long thin lens wings held flat out, and six thin legs bunched forward under the
+thorax (near level only; the voxel model has four).
 
 Like the bee (bee.py), library dragonfly.json has a one-bone rig added for the
 mesh (insects.rs moves a dragonfly along a path with no animation), and every
@@ -22,7 +22,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from kit import *  # noqa: E402,F401,F403
-from bee import lens, ring  # noqa: E402
+from bee import lens, ring, tetra  # noqa: E402
 
 NAME = "dragonfly"
 TITLE = "Blue darner dragonfly"
@@ -133,6 +133,22 @@ def wings(m, level):
             lens(m, r, WING_TH * VOX, lambda c, i, j: WING if i < 0 else WING_UNDER)
 
 
+# Root and tip of the right legs, bunched forward as a dragonfly carries them. The
+# voxel ones reach down to y 1.2 from x 13.4 to 18.6.
+LEGS = [((0.8, 3.7, 13.2), (1.9, 1.3, 11.3)),
+        ((0.9, 3.6, 14.1), (2.5, 1.0, 13.2)),
+        ((0.9, 3.6, 15.0), (2.6, 1.0, 15.9))]
+LEG_W = 0.62
+
+
+def legs(m, level):
+    if level:
+        return
+    for root, tip in LEGS:
+        for side in (1, -1):
+            tetra(m, vox((side * root[0], root[1], root[2])), vox((side * tip[0], tip[1], tip[2])), LEG_W * VOX, DARK)
+
+
 # ------------------------------------------------------------------ rig
 BONES = [("body", None, tuple(vox((0.0, 4.5, 14.2))), 0.0)]
 HEAD_FOCUS = tuple(vox((0.0, 4.7, 12.0)))   # after SCALE: forms scale it
@@ -141,7 +157,7 @@ RANGES = {}
 TAGS = []
 JOINTS = {}
 
-PARTS = [("head", head), ("thorax", thorax), ("abdomen", abdomen), ("wings", wings)]
+PARTS = [("head", head), ("thorax", thorax), ("abdomen", abdomen), ("wings", wings), ("legs", legs)]
 
 
 def build(level=0, head_turn=0.0, rest=False):

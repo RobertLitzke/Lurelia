@@ -7,6 +7,15 @@
   "deck": "cotswold_stone",
   "deck_top": "stone_tiles",
   "rail": "cotswold_stone",
+  "look": {
+    "gables": 0.35,
+    "pitch": [0.7, 1.0],
+    "shutters": ["siding_teal", "siding_rust", "siding_sage"],
+    "shuttered": 0.4,
+    "dormers": 0.3,
+    "jetties": 0.3,
+    "chimneys": 0.8
+  },
   "town": {
     "walls": {
       "maze": ["stucco_tan", "siding_cream", "cotswold_stone", "stucco_tan", "white_siding", "timber_frame"],
@@ -62,5 +71,106 @@
     "garden": "garden_hedge",
     "hedge": "hedgerow",
     "court": ["tree", "well", "market_cross"]
+  },
+  "dress": {
+    "fronts": {"stoops": 0.35, "mats": 0.5, "lanterns": 0.5, "mail": 0.5, "pots": 0.5, "ivied": 0.18},
+    "clutter": {
+      "inn": ["street_barrels", "street_bench", "inn_table"],
+      "smithy": ["street_woodpile", "street_trough", "street_handcart"],
+      "warehouse": ["street_crates", "street_barrels", "street_handcart"],
+      "shop": ["street_crates", "street_barrels"],
+      "merchant": ["street_bench"],
+      "row_house": ["street_bench", "street_woodpile"],
+      "cottage": ["street_woodpile", "street_bench"],
+      "house": ["street_bench", "street_woodpile"],
+      "barn": ["street_handcart", "street_woodpile"]
+    },
+    "cluttered": 0.4,
+    "yard": ["washing_line", "kitchen_garden", "street_woodpile", "kitchen_garden"],
+    "yards": 0.45,
+    "centre": ["town_fountain", "well", "market_cross"],
+    "stalls": ["stall_red", "stall_green"],
+    "lamp": "lamp_post",
+    "lamp_gap": 24,
+    "cafes": ["cafe_parasol", "cafe_bistro"],
+    "cafe_cloth": ["kite_cloth_red", "kite_cloth_green", "kite_cloth_saffron", "kite_cloth_white"],
+    "fascia": "shop_green_fascia",
+    "hanging": "shop_oxblood_hanging",
+    "board": "cafe_board",
+    "shop_names": [
+      "Boulangerie",
+      "Bookseller",
+      "Apothecary",
+      "Ironmonger",
+      "Wine & Oil",
+      "The Cutler",
+      "Cheesemonger",
+      "Tailor",
+      "Lace & Linen",
+      "Clockmaker",
+      "Butcher",
+      "Bootmaker",
+      "Fine Papers",
+      "Candles",
+      "Hat Maker",
+      "Spices",
+      "Violins",
+      "Maps|& Globes",
+      "The Gilder",
+      "Seeds|& Bulbs"
+    ],
+    "cafe_names": [
+      "Cafe Triton",
+      "The Fountain",
+      "The Old Bell",
+      "Cafe Aurora",
+      "The Blue Cup",
+      "Two Pigeons",
+      "The Magpie",
+      "Cafe Orsay"
+    ],
+    "boxes": 0.45,
+    "box_mat": "door_wood",
+    "flowers": ["geranium_flowers", "rose_flowers", "hyacinth_flower"]
+  },
+  "folk": {
+    "per_house": 1.2,
+    "most": 160,
+    "bodies": {"man": 3, "woman": 3, "child": 1.6, "elder": 1, "elder_woman": 1},
+    "wears": {
+      "man": [
+        ["hair_short", "hat_flat_cap"],
+        ["hair_parted", "moustache"],
+        ["hair_short", "hat_felt", "beard"],
+        ["hair_long", "beard"],
+        ["hair_short"]
+      ],
+      "woman": [
+        ["hair_bun", "skirt_long"],
+        ["hair_long", "skirt_mid"],
+        ["hair_bun", "hat_straw", "skirt_long", "basket"],
+        ["hair_braids", "skirt_long", "shawl"],
+        ["hair_long", "skirt_long", "hat_felt"]
+      ],
+      "child": [["hair_parted"], ["hair_braids", "skirt_mid"], ["hair_short", "hat_flat_cap"]],
+      "elder": [["hair_bald", "beard", "cane"], ["hair_short", "hat_flat_cap", "moustache"]],
+      "elder_woman": [["hair_bun", "skirt_long", "shawl"], ["hat_scarf", "skirt_long", "basket"]]
+    },
+    "colours": {
+      "skin": [[227, 181, 146], [217, 164, 126], [232, 191, 160], [201, 143, 104], [184, 122, 82], [142, 90, 60]],
+      "hair": [[74, 52, 38], [43, 33, 28], [122, 84, 52], [169, 124, 70], [92, 58, 34], [140, 74, 40]],
+      "coat": [[63, 84, 104], [110, 74, 56], [86, 96, 72], [122, 59, 52], [138, 122, 92], [57, 66, 78], [162, 129, 78]],
+      "vest": [[138, 107, 66], [76, 90, 82], [122, 66, 56], [90, 100, 120]],
+      "shirt": [[233, 226, 210], [216, 211, 196], [201, 210, 214], [234, 223, 196]],
+      "trim": [[216, 205, 180], [74, 59, 48], [183, 168, 136]],
+      "trousers": [[74, 70, 64], [92, 76, 60], [58, 67, 78], [107, 97, 82]],
+      "skirt": [[107, 63, 58], [63, 84, 104], [110, 106, 72], [138, 90, 60], [84, 72, 94], [160, 88, 62]],
+      "apron": [[228, 222, 207], [214, 205, 184], [185, 194, 196]],
+      "boot": [[58, 42, 32], [74, 52, 38], [44, 40, 38]],
+      "hat": [[74, 64, 56], [107, 90, 68], [47, 52, 56]],
+      "band": [[44, 38, 34], [122, 59, 52], [63, 84, 104]],
+      "shawl": [[154, 79, 62], [79, 100, 112], [126, 122, 86], [176, 138, 82]]
+    },
+    "animals": {"town_dog": 3, "town_dog_tan": 2, "town_cat": 5, "town_cat_ginger": 3, "town_hen": 12, "town_cock": 2}
   }
 }

@@ -112,6 +112,7 @@ fn prelude() -> String {
         format!("const L_GLOW_STRANDS: u32 = {}u;", crate::mesh::sprites::layer::GLOW_STRANDS),
         format!("const L_GLOW_MOSS: u32 = {}u;", crate::mesh::sprites::layer::GLOW_MOSS),
         format!("const M_GLOW_SHIFT: u32 = {}u;", flag::GLOW_SHIFT),
+        format!("const M_LAMP_SHIFT: u32 = {}u;", flag::HURT_SHIFT),
         // The packed quad's fields (mesh/quad.rs).
         format!("const Q_Y_SHIFT: u32 = {}u;", quad::Y_SHIFT),
         format!("const Q_Z_SHIFT: u32 = {}u;", quad::Z_SHIFT),

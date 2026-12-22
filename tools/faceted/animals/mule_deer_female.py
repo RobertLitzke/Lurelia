@@ -25,8 +25,7 @@ K = 1.08
 SCALE = base.SCALE * K
 HEAD_FOCUS = tuple(np.array(base.HEAD_FOCUS) * K)
 REFS = base.REFS
-# for views.py's eye.png
-EYE_S, HEAD_BACK, HEAD_NOSE, head_at, SHAPE = base.EYE_S, base.HEAD_BACK, base.HEAD_NOSE, base.head_at, base.SHAPE
+HEAD_BACK, HEAD_NOSE, head_at, SHAPE = base.HEAD_BACK, base.HEAD_NOSE, base.head_at, base.SHAPE
 BONES = [(b, p, j, L * K) for b, p, j, L in base.BONES]  # blends are game metres
 RANGES = base.RANGES
 TAGS = base.TAGS
@@ -35,7 +34,7 @@ FEED = dict(base.FEED)
 ACCENTS = mule_deer.ACCENTS
 
 TAIL_PATH = [(0, 1.80, 0.98), (0, 1.76, 1.10), (0, 1.64, 1.15), (0, 1.52, 1.155)]
-SWAP = mule_deer.swaps(base, mule_deer.COLOURS, ear_base=(-0.02, 0.14, 0.14), ear_len=0.58, ear_w=0.17,
+SWAP = mule_deer.swaps(base, mule_deer.COLOURS, ear_base=(0.165, 2.47, -1.17), ear_len=0.58, ear_w=0.165,
                        rump=(0.86, 1.88, 1.42), tail_path=TAIL_PATH, with_antlers=False)
 
 

@@ -125,10 +125,11 @@ pub fn table(plan: Option<super::Plan>, overrides: &HashMap<String, ActDef>, rou
     };
     for (name, d) in overrides {
         let Some(a) = Act::parse(name) else { continue };
-        e[a as usize] = Entry {
-            time: d.time,
-            next: d.next.iter().filter_map(|(n, w)| Act::parse(n).map(|a| (a, *w))).collect(),
-        };
+        // In one fixed order: the library's map has none, and the same roll
+        // picked a different activity in every run.
+        let mut next: Vec<(Act, f32)> = d.next.iter().filter_map(|(n, w)| Act::parse(n).map(|a| (a, *w))).collect();
+        next.sort_by_key(|(a, _)| *a as usize);
+        e[a as usize] = Entry { time: d.time, next };
     }
     let has_sit = e.iter().any(|r| r.next.iter().any(|(a, w)| *a == Act::Sit && *w > 0.0));
     Table { entries: e, has_sit }
@@ -210,6 +211,10 @@ pub struct Life {
     /// the first time it lies down, since settling a limp body is not something
     /// to do every frame.
     side_pose: Option<Pose>,
+    /// The body that pose is being worked out from, a few steps a tick.
+    letting_down: Option<Box<super::limp::Limp>>,
+    /// How far over onto its side it is let go, 0 to 1, once there is a pose.
+    over: f32,
     /// A long tail dragged behind and a long neck that browses (trail.rs),
     /// found the first step.
     tail: Option<Box<super::trail::Tail>>,
@@ -218,6 +223,9 @@ pub struct Life {
     /// The heading a step ago, and how fast it is turning, radians a second.
     last_yaw: Option<f32>,
     turn: f32,
+    /// Leaning (roll, pitch) for `motors::weight`, and the speed a step ago.
+    lean: (f32, f32),
+    speed: f32,
     /// Planted feet, for a rig with a `stride` block (stride.rs), found the
     /// first step.
     pub stride: Option<Box<super::stride::Stride>>,
@@ -261,11 +269,15 @@ impl Life {
             on_side: false,
             side: 1.0,
             side_pose: None,
+            letting_down: None,
+            over: 0.0,
             tail: None,
             neck: None,
             rigged: false,
             last_yaw: None,
             turn: 0.0,
+            lean: (0.0, 0.0),
+            speed: 0.0,
             stride: None,
             climbs: false,
         };
@@ -338,7 +350,7 @@ impl Life {
         if !self.rigged && rig.stride.is_some() && inp.feet.is_some() {
             self.stride = super::stride::Stride::new(rig, (self.seed * 1000.0) as u32).map(Box::new);
         }
-        let g = if self.stride.is_some() { motors::gait_with_canter(inp.speed, leg_m) } else { motors::gait_for(rig.plan, inp.speed, leg_m) };
+        let g = self.stride.as_ref().map_or_else(|| motors::gait_for(rig.plan, inp.speed, leg_m), |s| s.gait_at(inp.speed, leg_m));
         if self.gait_w < 0.05 {
             self.gait = g;
             self.gait_mix = 1.0;
@@ -346,7 +358,7 @@ impl Life {
         // A climber on a steep face takes short, careful steps: a shorter
         // stride at a quicker cadence for the same speed.
         let stride = 1.0 - 0.45 * self.steep();
-        let cycle = if self.stride.is_some() { super::stride::cycle(self.gait) } else { self.gait.cycle_for(rig.plan) };
+        let cycle = self.stride.as_ref().map_or_else(|| self.gait.cycle_for(rig.plan), |s| s.cycle(self.gait));
         self.phase += inp.speed * dt / (cycle * leg_m * stride).max(0.05);
         if self.phase >= 1.0 {
             self.phase = self.phase.fract();
@@ -362,7 +374,14 @@ impl Life {
         if let Some(s) = self.stride.as_mut() {
             let cycle_m = cycle * leg_m * stride;
             s.step(rig, inp, voxel * inp.scale.max(0.05), self.phase, self.gait, cycle_m, self.gait_w, &mut self.rng);
+        } else {
+            let accel = (inp.speed - self.speed) / dt.max(1e-4);
+            let on = if inp.on_ground { 1.0 } else { 0.0 };
+            let (roll, pitch) = ((self.turn * inp.speed * 0.045).clamp(-0.1, 0.1) * on, (-accel * 0.012).clamp(-0.05, 0.05) * on);
+            self.lean.0 += (roll - self.lean.0) * k(6.0);
+            self.lean.1 += (pitch - self.lean.1) * k(4.0);
         }
+        self.speed = inp.speed;
         // Drinking: head down once it has stopped at the water. The muzzle
         // stops at the surface rather than at the bed, so an animal standing
         // in the shallows dips its mouth in instead of putting its whole head
@@ -440,9 +459,19 @@ impl Life {
         self.tilt += (tilt_want - self.tilt) * k(5.0);
 
         // Lying on its side is a limp body let down onto the ground, worked
-        // out the first time this one lies down and kept.
-        if self.on_side && self.level > 1.0 && self.side_pose.is_none() {
-            self.side_pose = Some(super::limp::on_side(rig, voxel, inp.pivot, self.side, (self.seed * 1000.0) as u32 | 1));
+        // out the first time this one lies down and kept. All at once it is
+        // a 15 to 35 ms hitch for a fox, so it is spread over the second it
+        // takes to lie down; one already lying rolls over when it is done.
+        if self.on_side && self.level > 0.0 && self.side_pose.is_none() {
+            let (side, seed) = (self.side, (self.seed * 1000.0) as u32 | 1);
+            let l = self.letting_down.get_or_insert_with(|| Box::new(super::limp::let_down(rig, voxel, inp.pivot, side, seed)));
+            if l.run(8) {
+                self.side_pose = Some(l.pose(rig));
+                self.letting_down = None;
+            }
+        }
+        if self.side_pose.is_some() {
+            self.over = (self.over + dt / 0.8).min(1.0);
         }
 
         // A long tail and neck bending out of line (trail.rs).
@@ -519,6 +548,9 @@ impl Life {
         }
         if let Some(s) = &self.stride {
             s.apply(rig, &mut p, up * self.supple.max(0.3), self.turn, self.graze_w, self.t, self.seed);
+        } else if matches!(rig.plan, Some(super::Plan::Quadruped | super::Plan::Hopper | super::Plan::Sprawler)) {
+            let w = up * self.supple;
+            motors::weight(&mut p, (self.lean.0 * w, self.lean.1 * w), self.t, self.seed, 1.0 - (1.0 - self.gait_w) * w, leg_m);
         }
         if rig.soft.is_some() {
             p.sag = super::flesh::sag(self.level);
@@ -527,7 +559,7 @@ impl Life {
         motors::retract(rig, &mut p, self.hide, leg_m);
         // All the way down, an animal that sleeps on its side is over.
         if let Some(side) = self.side_pose.as_ref() {
-            let t = (self.level - 1.0).clamp(0.0, 1.0);
+            let t = (self.level - 1.0).clamp(0.0, 1.0) * self.over * self.over * (3.0 - 2.0 * self.over);
             if t > 0.0 {
                 return p.lerp(side, t);
             }
@@ -570,6 +602,17 @@ mod tests {
             for r in [Routine::Graze, Routine::Hop, Routine::Skulk, Routine::Still] {
                 assert_eq!(table(plan, &HashMap::new(), r).entries.len(), ACTS.len());
             }
+        }
+    }
+
+    #[test]
+    fn a_rigs_own_activities_come_out_in_one_order() {
+        let next: HashMap<String, f32> = ["lie", "look", "walk", "graze", "stand"].iter().map(|n| (n.to_string(), 1.0)).collect();
+        let row = |next: HashMap<String, f32>| table(None, &HashMap::from([("stand".to_string(), ActDef { time: [1.0, 2.0], next })]), Routine::Still).entry(Act::Stand).next.clone();
+        let first = row(next.clone());
+        // Each new map hashes its keys its own way.
+        for _ in 0..20 {
+            assert_eq!(row(next.iter().map(|(k, v)| (k.clone(), *v)).collect()), first);
         }
     }
 

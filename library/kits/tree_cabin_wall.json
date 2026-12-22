@@ -1,0 +1,13 @@
+{
+  "name": "tree_cabin_wall",
+  "version": 1,
+  "introduced_by": "hemlow",
+  "notes": "The end wall of a `tree_cabin`, laid out from the trunk.",
+  "ground": "deck",
+  "width": 0.0,
+  "lift": 0.0,
+  "max_span": 0.0,
+  "deck": {"thick": 0.25, "mat": "temple_cedar"},
+  "rails": [{"side": "centre", "out": 0.0, "from": 0.0, "to": 2.5, "thick": 0.35, "mat": "temple_cedar"}],
+  "tags": ["house", "treehouse"]
+}

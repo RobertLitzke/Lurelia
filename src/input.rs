@@ -555,6 +555,8 @@ pub const HELP: &[HelpBox] = &[
         rows: &[
             acts(&[Action::Kayak], "GET IN AT THE WATER, GET OUT", ModeId::Kayak),
             keys("K IN DEEP WATER", "OVER THE SIDE; K BESIDE IT TO CLIMB BACK IN", Some(ModeId::Kayak)),
+            acts(&[Action::Bike], "SWAP IT FOR THE FOIL BOARD, AND BACK", ModeId::Kayak),
+            keys("SPACE ON THE FOIL", "HOP, ONCE IT IS UP", Some(ModeId::Kayak)),
         ],
     },
     HelpBox {

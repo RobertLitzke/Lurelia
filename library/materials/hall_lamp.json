@@ -1,0 +1,16 @@
+{
+  "name": "hall_lamp",
+  "version": 1,
+  "introduced_by": "city",
+  "notes": "The lamps and hearth of a room that can be gone into (an inn, a smithy, a church), lit at every hour. The light they throw is `city::hall_lights`.",
+  "smooth": false,
+  "glow": 1.8,
+  "texture": {
+    "pattern": "flat",
+    "base": [255, 206, 132],
+    "alt": [255, 184, 96],
+    "scale": 4,
+    "contrast": 0.3,
+    "calm": {"base": [255, 214, 142], "alt": [255, 192, 104]}
+  }
+}

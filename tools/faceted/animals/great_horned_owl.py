@@ -19,7 +19,7 @@ the neck is the body's top.
 - Its colours are named after the library entry's materials (BODY, HEAD,
   WING, TAIL, LEGS, TALONS, DISC, RING, EYE, PUPIL, TUFTS, BIB, MOTTLE, BARS,
   BEAK): the barn and tawny owls (barn_owl.py, tawny_owl.py) are this module
-  with those swapped, TUFTED off and, for the barn owl, HEART on.
+  with those swapped, TUFTED off, and a FACE, bill and breast MARKS of their own.
 
 Traced at 0.56 m bill tip to tail tip on the perched side view (0.59 m to the
 crown, 0.63 m to the tufts); the flying top view at that body length gives a
@@ -65,26 +65,33 @@ REFS = {
 }
 
 # The library entry's materials, coloured after the sheet.
-BODY = rgb(176, 144, 108)    # the buff breast and belly
-HEAD = rgb(116, 94, 74)      # crown, nape and back
-WING = rgb(112, 88, 66)      # coverts
-TAIL = rgb(110, 84, 62)
-LEGS = rgb(206, 170, 128)    # feathered legs and toes
+BODY = rgb(196, 152, 104)    # the warm buff breast and belly
+HEAD = rgb(108, 82, 62)      # crown, nape and back
+WING = rgb(110, 82, 60)      # coverts
+TAIL = rgb(118, 86, 60)
+LEGS = rgb(214, 180, 136)    # feathered legs and toes
 TALONS = rgb(36, 31, 28)
-DISC = rgb(194, 140, 88)     # the tawny facial disc
-RING = rgb(44, 34, 28)       # its thin dark rim
-EYE = rgb(236, 186, 42)
-PUPIL = rgb(12, 10, 10)
-TUFTS = rgb(62, 48, 38)
-BIB = rgb(232, 222, 202)     # the white throat
-MOTTLE = rgb(140, 112, 84)   # the breast's broken barring, a shade darker
-BARS = rgb(62, 46, 36)       # the bars across the flight feathers and tail
+DISC = rgb(202, 128, 66)     # the tawny facial disc
+RING = rgb(36, 27, 23)       # its thin dark rim
+EYE = rgb(246, 194, 36)
+PUPIL = rgb(10, 9, 9)
+TUFTS = rgb(52, 40, 34)
+BIB = rgb(240, 232, 214)     # the white throat, brows and whiskers
+MOTTLE = rgb(96, 66, 46)     # the breast's bars and blotches
+BARS = rgb(62, 45, 35)       # the bars across the flight feathers and tail
 FEATHER_BODY = 0.35          # how much of BODY lightens the upper flight feathers (a hook for forms)
-BEAK = rgb(70, 66, 64)
-ACCENTS = [EYE, PUPIL, TALONS, RING, BEAK]
+BEAK = rgb(74, 74, 78)
+BROW = BIB                   # the line from the bill up to the tufts
+WHISKER = BIB                # beside the bill
+LID = RING                   # the skin round the eye
+CHIN = BIB                   # the face's lower edge, from spoke CHIN_FROM on
+CHIN_FROM = 8
+BRIDGE = None                # the top of the bridge; None: the crown's colour runs down to the bill
+GLINT = rgb(250, 250, 246)   # the catchlight on the pupil
+ACCENTS = [EYE, PUPIL, TALONS, RING, BEAK, GLINT]
+
 TUFTED = True   # the barn and tawny owls have none
-HEART = False   # the barn owl's heart-shaped face: a rim dipping to the bill
-EYE_R = 0.026   # the eye's radius
+MARKS = "bars"  # the breast: "bars" (horned), "streaks" (tawny) or "specks" (barn)
 
 
 def shade(c, k):
@@ -98,14 +105,14 @@ def shade(c, k):
 # and the half-width from the front panel less the folded wings. This is the
 # round perched body; the flying one is SLEEK of it.
 BODY_ROWS = [  # z, y, up, down, half-width
-    (-0.080, 0.470, 0.098, 0.120, 0.092),
-    (-0.078, 0.430, 0.130, 0.128, 0.122),
-    (-0.070, 0.385, 0.162, 0.138, 0.142),
-    (-0.055, 0.335, 0.184, 0.136, 0.152),
-    (-0.035, 0.285, 0.190, 0.132, 0.156),
-    (0.020, 0.190, 0.160, 0.102, 0.142),
-    (0.044, 0.150, 0.128, 0.092, 0.126),
-    (0.062, 0.112, 0.088, 0.072, 0.096),
+    (-0.067, 0.470, 0.074, 0.058, 0.080),
+    (-0.069, 0.422, 0.128, 0.104, 0.114),
+    (-0.068, 0.381, 0.163, 0.128, 0.130),
+    (-0.055, 0.335, 0.182, 0.136, 0.142),
+    (-0.035, 0.285, 0.188, 0.132, 0.145),
+    (0.020, 0.190, 0.160, 0.102, 0.134),
+    (0.044, 0.150, 0.128, 0.092, 0.120),
+    (0.062, 0.112, 0.088, 0.072, 0.092),
 ]
 SLEEK = (0.74, 0.72)  # half-width, depth: the flying sheet's body against the fluffed perched one
 
@@ -122,14 +129,20 @@ def spine_z(y):
 
 
 def breast_colour(c):
-    """The front: the white bib under the face, then buff barred with short
-    broken dashes of MOTTLE."""
-    y = c[1]
-    if y > 0.372 + 0.018 * hash3(c * 41.0) and abs(c[0]) < 0.075:
-        return mix(BIB, BODY, 0.15 * (1 + hash3(c * 29.0)))
-    if hash3(c * 53.0) > 0.15 or math.floor(y / 0.028) % 2 == 0 and hash3(c * 31.0) > -0.3:
-        return mix(MOTTLE, BODY, 0.25 * (1 + hash3(c * 17.0)))
-    return mix(BODY, BIB, 0.12 * (1 + hash3(c * 13.0)))
+    """The front's ground colour: the white bib tapering down the middle to a
+    cream belly, buff either side. The marks over it are breast_marks()."""
+    y, ax = c[1], abs(c[0])
+    if MARKS == "specks":
+        return mix(BODY, BIB, 0.5 * (1 + hash3(c * 13.0)))
+    if MARKS == "streaks":
+        return mix(BODY, BIB, 0.42 + 0.35 * smooth(0.10, 0.02, ax) + 0.08 * hash3(c * 13.0))
+    if y > 0.412:  # the brown collar between the white chin and the bib
+        return mix(HEAD, BODY, 0.45 + 0.2 * hash3(c * 29.0))
+    bib = 0.012 + 0.066 * smooth(0.30, 0.42, y)
+    if ax < bib and y > 0.29:
+        return mix(BIB, BODY, 0.06 * (1 + hash3(c * 29.0)))
+    cream = 0.5 * smooth(0.085, 0.02, ax) + 0.12 * (1 + hash3(c * 13.0))
+    return mix(BODY, BIB, cream)
 
 
 def back_colour(c):
@@ -144,7 +157,7 @@ def body_colour(c, i, j):
         return back_colour(c)
     side = abs(c[0]) > 0.11 and back > -0.03
     if side:  # the flanks, toward the back: darker buff
-        return mix(breast_colour(c), HEAD, 0.35)
+        return mix(breast_colour(c), HEAD, 0.25)
     return breast_colour(c)
 
 
@@ -157,150 +170,332 @@ def body(m, level, round_=False):
         rows = [(z, y, up * (1 + (kd - 1) * f), dn * (1 + (kd - 1) * f), w * (1 + (kw - 1) * f))
                 for (z, y, up, dn, w), f in zip(rows, g)]
     path = [np.array([0.0, y, z]) for z, y, *_ in rows]
-    fr = path_frames(path)
+    # the spine is upright, so which way is "up" the frame goes by the back (+z):
+    # path_frames' own test turned rings front to back where the spine leans forward
+    fr = [(t, u, v) if v[2] > 0 else (t, -u, -v) for t, u, v in path_frames(path, flip_up=False)]
     rings = [place(p, u, v, full_ring(body_half(up, dn, w, level))) for p, (t, u, v), (_, _, up, dn, w) in zip(path, fr, rows)]
+    # slid here, not by skin's organic=, which also merges rows and dented the chest
+    if level == 0:
+        rings = slide_rings([fit_ring(r) for r in rings], 0.5 * ORGANIC, 1)
     skin(m, rings, body_colour, start=path[0] - fr[0][0] * 0.03, end=path[-1] + fr[-1][0] * 0.035,
-         jitter=0.003 if level == 0 else 0.0, seed=1, organic=ORGANIC)
+         jitter=0.002 if level == 0 else 0.0, seed=1)
+    breast_marks(m, level, (m.V[-1], m.T[-1] - (m.nv - len(m.V[-1]))), round_)
+
+
+def add_open(m, V, T, C):
+    """Open pieces lying on another part, wound already (Model.add turns a
+    part by its volume, which means nothing for these)."""
+    m.V.append(np.asarray(V, float))
+    m.T.append(np.asarray(T, int) + m.nv)
+    m.C.extend(C)
+    m.tags.extend([m.tag] * len(V))
+    m.nv += len(V)
+
+
+MARK_LIFT = 0.005
+
+
+def mark_list(round_):
+    """Each mark on the breast: angle round from the front (degrees), height,
+    outline in metres (across, up), colour. Right side only; mirrored."""
+    out = []
+    if MARKS == "bars":
+        for ph, y, w, h in ((28, 0.386, 0.028, 0.042), (48, 0.378, 0.028, 0.040),
+                            (21, 0.345, 0.026, 0.038), (39, 0.337, 0.028, 0.040)):
+            out.append((ph, y, [(0, h / 2), (w / 2, h * 0.1), (0, -h / 2), (-w / 2, h * 0.1)], shade(MOTTLE, 0.85)))
+        for ph in (12, 33, 54):  # the brown collar between the white chin and the bib
+            out.append((ph, 0.411 + 0.0004 * ph, [(-0.021, 0.008), (0.021, 0.008), (0.004, -0.007)], shade(MOTTLE, 0.9)))
+        for r in range(7 if round_ else 6):
+            y = 0.298 - 0.0245 * r
+            for q in range(3):
+                ph = 14 + 19 * q + (7 if r % 2 else 0)
+                w = 0.036 - 0.003 * q
+                out.append((ph, y, [(-w / 2, 0.007), (w / 2, 0.007), (0, -0.008)], MOTTLE))
+    elif MARKS == "streaks":
+        for r in range(6 if round_ else 5):
+            y = 0.392 - 0.043 * r
+            for q in range(3 if r else 2):
+                ph = (8 if r % 2 else 19) + 21 * q
+                h = 0.046
+                out.append((ph, y, [(0, h / 2), (0.0065, 0.004), (0, -h / 2), (-0.0065, 0.004)], MOTTLE))
+    else:
+        for ph, y in ((22, 0.330), (44, 0.352), (36, 0.290), (58, 0.306), (20, 0.250), (50, 0.246), (36, 0.212)):
+            s_ = 0.0065
+            out.append((ph, y, [(0, s_), (s_, 0), (0, -s_), (-s_, 0)], MOTTLE))
+    return out
+
+
+def breast_marks(m, level, mesh, round_):
+    """The breast's pattern: thin flat marks laid on the body's faces, so it
+    keeps its rows whatever the facets under it do. The far level has none
+    but the horned owl's and tawny's, every other one."""
+    BV, BT = mesh
+    V, T, C = [], [], []
+    marks = mark_list(round_)
+    if level:
+        marks = [] if MARKS == "specks" else marks[::3]
+    kw = 1.0 if round_ else SLEEK[0]
+    for ph, y, shape, col in marks:
+        for side in (-1, 1):
+            pts = []
+            for dx, dy in shape:
+                a = math.radians(ph) + dx / (0.135 * kw)
+                d = np.array([side * math.sin(a), 0.0, -math.cos(a)])
+                o = np.array([0.0, y + dy, spine_z(y + dy)])
+                p, n = surface_hit(BV, BT, o + d * 0.5, -d)
+                if p is None:
+                    break
+                pts.append(p + n * MARK_LIFT)
+            if len(pts) < len(shape):
+                continue
+            k = len(V)
+            V += pts
+            out = np.array([side * math.sin(math.radians(ph)), 0.0, -math.cos(math.radians(ph))])
+            for q in range(1, len(pts) - 1):
+                t = (k, k + q, k + q + 1)
+                nn = np.cross(pts[q] - pts[0], pts[q + 1] - pts[0])
+                T.append(t if nn @ out > 0 else (t[0], t[2], t[1]))
+                C.append(col)
+    if T:
+        add_open(m, V, T, C)
 
 
 # ---------------------------------------------------------------- head
-# A round head wider than it is deep, on a level axis from the nape to the
-# facial disc, whose front is a shallow dish rimmed in RING.
-HEAD_BACK = np.array([0.0, 0.502, 0.012])
-HEAD_NOSE = np.array([0.0, 0.505, -0.200])  # the disc's rim
-
-
-def head_at(s):
-    return HEAD_BACK + (HEAD_NOSE - HEAD_BACK) * s
-
-
-def head_half(w, a, b, brow, level=0):
-    """Crown, the brow, cheek, jaw, chin."""
-    pts = [(0, a), (0.56 * w, 0.93 * a), (brow * w, 0.58 * a), (w, 0.10 * a), (0.96 * w, -0.36 * b),
-           (0.76 * w, -0.74 * b), (0.38 * w, -0.95 * b), (0, -b)]
-    return pts if level == 0 else [pts[i] for i in (0, 2, 3, 5, 7)]
-
-
-HEAD_ROWS = [  # s along the head: half-width, above the axis, below it, brow
-    (0.00, (0.070, 0.052, 0.062, 0.90)),
-    (0.18, (0.104, 0.080, 0.086, 0.92)),
-    (0.40, (0.120, 0.091, 0.094, 0.95)),
-    (0.62, (0.122, 0.091, 0.094, 0.97)),
-    (1.00, (0.104, 0.074, 0.082, 0.98)),
+# One closed mesh of explicit points: the face (two dished discs round the
+# eyes, the brows between them, the bridge the bill grows from, the chin) and
+# a cranium lofted back from the face's outer edge, sharing its points, so the
+# two can't part. Right half given, x mirrored. The face wraps round the head:
+# its outer edge lies 0.11 m behind the bridge.
+#
+# Round each eye twelve spokes run from the lid out over the dish to the edge
+# of the disc: spoke 0 at the bill's root, up over the brow (1-3), round the
+# outside (4-8), and back under (9-10) to beside the bill (11).
+FACE = dict(
+    eye=(0.053, 0.510, -0.160),   # the eye's centre
+    look=(0.40, 0.0, -1.0),       # and where it faces
+    lid=0.0285, iris=0.0245, pupil=0.0125,  # radii
+    lid_top=(0.0185, 0.40),       # the brow cuts the eye's top: height over the centre, slope up outward
+    dish=0.008,                   # how deep the disc is hollowed between lid and edge
+    # the disc's edge, spoke by spoke
+    edge=[(0.012, 0.508, -0.198), (0.027, 0.527, -0.193), (0.045, 0.542, -0.178), (0.071, 0.557, -0.147),
+          (0.095, 0.553, -0.114), (0.110, 0.532, -0.096), (0.115, 0.505, -0.090), (0.109, 0.478, -0.096),
+          (0.093, 0.459, -0.114), (0.066, 0.449, -0.142), (0.037, 0.456, -0.170), (0.012, 0.478, -0.194)],
+    # the band outside it (the brow, the dark rim, the chin), spokes 1-10
+    band=[None, (0.018, 0.540, -0.203), (0.038, 0.559, -0.188), (0.066, 0.575, -0.156), (0.100, 0.566, -0.110),
+          (0.120, 0.538, -0.086), (0.126, 0.505, -0.080), (0.120, 0.472, -0.086), (0.102, 0.447, -0.104),
+          (0.071, 0.433, -0.132), (0.036, 0.428, -0.166), None],
+    # the midline: chin, under the bill, the bill's root, forehead, crown's front
+    mid=[(0.422, -0.184), (0.470, -0.200), (0.508, -0.207), (0.533, -0.209), (0.560, -0.202), (0.584, -0.178)],
+)
+# The cranium's girth by z: half-width, above and below HEAD_Y.
+HEAD_Y = 0.503
+SKULL = [  # z, half-width, above, below
+    (-0.110, 0.130, 0.093, 0.084),
+    (-0.063, 0.134, 0.090, 0.090),
+    (-0.017, 0.124, 0.068, 0.092),
+    (0.010, 0.096, 0.038, 0.084),
 ]
-DISH = 0.016  # how far the middle of the disc sits behind its rim
-EYE_AT = (0.060, 0.528)  # x, y on the disc
+SKULL_BACK = (0.478, 0.026)  # y, z: the nape
 
 
-def disc_parts(c):
-    """Where a face of the head lies: 'disc', 'ring' (its rim), 'bib' or
-    'head'. The disc wraps round the front of the head to a rim a little
-    ahead of the head's middle, as the side view paints it; the crown comes
-    down between the eyes in a V. The barn owl's (HEART) V reaches down to
-    the bill, so the rim draws a heart."""
-    ax, dy, z = abs(c[0]), c[1] - HEAD_NOSE[1], c[2]
-    z_rim = -0.112 - 3.5 * dy * dy
-    v_top = (0.004 + 0.55 * ax) if HEART else (0.036 + 0.60 * ax)
-    if dy < -0.058 and ax < 0.065 and z < -0.12:
-        return "bib"
-    if z < z_rim and dy < v_top:
-        return "disc"
-    if z < z_rim + 0.016 and dy < v_top:
-        return "ring"
-    if z < z_rim and dy < v_top + 0.016:
-        return "brow"
-    return "head"
+def face_colour(part, k, c):
+    """`part` is where on the face a triangle lies, k its spoke."""
+    n = hash3(c * 37.0)
+    if part == "lid":
+        return LID
+    if part in ("inner", "disc"):
+        if k in (10, 11):
+            return mix(WHISKER, DISC, 0.10 * (1 + n))
+        if k in (0, 1) or (k == 2 and part == "inner"):  # the hollow between eye and brow
+            return mix(WHISKER, RING, 0.22 if k else 0.12)
+        return mix(DISC, BIB, 0.10 * (1 + n)) if part == "inner" else shade(DISC, 0.92 + 0.10 * n)
+    if part == "band":
+        if k < 3:
+            return BROW
+        return RING if k < CHIN_FROM else mix(CHIN, DISC, 0.06 * (1 + n))
+    if part == "bridge":
+        return mix(WHISKER, DISC, 0.15)
+    if part == "root" and BRIDGE is not None:
+        return BRIDGE
+    if part == "chin":
+        return WHISKER
+    return crown_colour(c)
 
 
-def head_colour(c, i, j):
-    part = disc_parts(c)
-    if part == "bib":
-        return mix(BIB, DISC, 0.12 * (1 + hash3(c * 29.0)))
-    if part == "ring":
-        return RING
-    if part == "brow":  # the pale edge of the crown's V over the eyes
-        return mix(DISC, BIB, 0.45) if not HEART else RING
-    if part == "disc":
-        ax, dy = abs(c[0]), c[1] - EYE_AT[1]
-        if not HEART and (ax < 0.026 and dy > -0.02 or dy < -0.030 and ax < 0.050):
-            return mix(DISC, BIB, 0.5)  # pale brows between the eyes and whiskers beside the bill
-        return mix(DISC, shade(DISC, 0.9), 0.5 * (1 + hash3(c * 23.0)))
-    tone = 0.5 + 0.25 * hash3(c * 37.0)
-    return mix(HEAD, mix(HEAD, BODY, 0.45), tone)
+def crown_colour(c):
+    """Dark flecked crown, warmer mottled sides."""
+    n = hash3(c * 43.0)
+    if c[1] > 0.548:
+        return mix(HEAD, TUFTS, 0.55) if n > 0.0 else mix(HEAD, BODY, 0.22)
+    return mix(HEAD, BODY, 0.55) if n > -0.2 else mix(HEAD, TUFTS, 0.15)
 
 
 def head(m, level):
-    rows = HEAD_ROWS if level == 0 else [HEAD_ROWS[i] for i in (0, 2, 4)]
-    path = [head_at(s) for s, _ in rows]
-    fr = path_frames(path)
-    rings = [place(p, u, v, full_ring(head_half(*h, level=level))) for p, (t, u, v), (_, h) in zip(path, fr, rows)]
-    # the dish: a ring inside the rim, set back, then the middle set back further
-    t, u, v = fr[-1]
-    rim = rings[-1]
-    mid = path[-1]
-    rings.append(np.array([mid + (p - mid) * 0.58 - t * (DISH * 0.6) for p in rim]))
-    end = mid - t * DISH
-    skin(m, rings, head_colour, start=head_at(-0.12), end=end, jitter=0.001 if level == 0 else 0.0,
-         seed=2, organic=0.6 * ORGANIC)
-    HV, HT = m.V[-1], m.T[-1] - (m.nv - len(m.V[-1]))
+    F = FACE
+    V, T, C = [], [], []
 
-    # Eyes: big and round, looking forward out of the disc, a little apart
-    n_lid = 6 if level == 0 else 5
-    for side in (-1, 1):
-        o = unit(np.array([side * 0.26, 0.04, -1.0]))
-        c0 = np.array([side * EYE_AT[0], EYE_AT[1], HEAD_NOSE[2] - 0.2])
-        c, _ = surface_hit(HV, HT, c0, np.array([0.0, 0.0, 1.0]))
-        vv = unit(UP - o * (UP @ o))
-        tt = unit(np.cross(vv, o))
-        ring = [(math.cos(2 * math.pi * q / n_lid) * EYE_R, math.sin(2 * math.pi * q / n_lid) * EYE_R * 0.96) for q in range(n_lid)]
-        outer, lid, _ = seat_eye(HV, HT, c, o, tt, vv, ring, lift=0.0015, sink=0.001)
-        mid_ = lid.mean(0)
-        iris = mid_ + (lid - mid_) * 0.90
-        skin(m, [outer, lid, iris], lambda *_: RING, start="flat", end="flat")
-        skin(m, [iris], lambda *_: EYE, end=mid_ + o * 0.0025)
-        pupil = mid_ + (iris - mid_) * 0.50 + o * 0.0022
-        skin(m, [pupil], lambda *_: PUPIL, start="flat", end=mid_ + o * 0.0042)
-    return fr[-1]
+    def pt(p):
+        V.append(np.asarray(p, float))
+        return len(V) - 1
+
+    core = np.array([0.0, HEAD_Y, -0.045])
+
+    def tri(a, b, c, part, k=0, out=None):
+        if len({a, b, c}) < 3:
+            return
+        P = [V[a], V[b], V[c]]
+        cen = sum(P) / 3
+        n = np.cross(P[1] - P[0], P[2] - P[0])
+        T.append((a, b, c) if n @ (cen - core if out is None else out) > 0 else (a, c, b))
+        col = part if isinstance(part, np.ndarray) else face_colour(part, k, cen)
+        tone = 0.0 if isinstance(part, np.ndarray) else 0.045 * hash3(cen * 3.3)
+        C.append(np.clip(col * (1 + tone), 0, 1))
+
+    spokes = list(range(12)) if level == 0 else [0, 1, 2, 4, 6, 8, 10, 11]
+    ns = len(spokes)
+    mid = [pt((0.0, y, z)) for y, z in F["mid"]]
+    halves = []
+    for side in (1, -1):
+        mir = np.array([side, 1.0, 1.0])
+        o = unit(np.array(F["look"]) * mir)
+        lat = unit(X * side - o * (X[0] * side * o[0]))
+        up = unit(UP - o * (UP @ o))
+        eye = np.array(F["eye"]) * mir
+        h0, sl = F["lid_top"]
+
+        def ring(r, lift, n=ns, clip=True):
+            pts = []
+            for q in range(n):
+                th = math.pi - math.radians(30 * spokes[q]) if n == ns else math.pi - 2 * math.pi * q / n
+                x_, y_ = r * math.cos(th), r * math.sin(th)
+                if clip:
+                    y_ = min(y_, h0 * r / F["lid"] + sl * x_)
+                pts.append(eye + lat * x_ + up * y_ + o * lift)
+            return pts
+
+        S3 = ring(F["lid"], 0.0)
+        edge = [np.array(F["edge"][k]) * mir for k in spokes]
+        S = [pt(p) for p in S3]
+        B = [pt(p) for p in edge]
+        band = {k: pt(np.array(F["band"][k]) * mir) for k in spokes if F["band"][k] is not None}
+        # the dish
+        if level == 0:
+            M = [pt(a * 0.52 + b * 0.48 - o * F["dish"] * (0.25 if k in (0, 11) else 1.0)) for a, b, k in zip(S3, edge, spokes)]
+            rows = [(S, M, "inner"), (M, B, "disc")]
+        else:
+            rows = [(S, B, "disc")]
+        for a, b, part in rows:
+            for q in range(ns):
+                r_ = (q + 1) % ns
+                k = spokes[q]
+                if q % 2:
+                    tri(a[q], a[r_], b[r_], part, k), tri(a[q], b[r_], b[q], part, k)
+                else:
+                    tri(a[q], a[r_], b[q], part, k), tri(a[r_], b[r_], b[q], part, k)
+        # the eye, set back inside its lid
+        I = [pt(p) for p in ring(F["iris"], -0.0025)]
+        np_ = 8 if level == 0 else 6
+        P3 = ring(F["pupil"], -0.0008, np_, clip=False)
+        for q in range(ns):
+            r_ = (q + 1) % ns
+            tri(S[q], S[r_], I[q], "lid", 0, o), tri(S[r_], I[r_], I[q], "lid", 0, o)
+        cen = pt(eye - o * 0.0008)
+        for q in range(ns):  # the iris runs on under the pupil
+            tri(I[q], I[(q + 1) % ns], cen, EYE, 0, o)
+        P = [pt(p + o * 0.0016) for p in P3]
+        for q in range(1, np_ - 1):
+            tri(P[0], P[q], P[q + 1], PUPIL, 0, o)
+        if level == 0:
+            g = F["pupil"]
+            a, b, c = (pt(eye + X * x_ * g + up * y_ * g + o * 0.0022) for x_, y_ in ((-0.62, 0.30), (-0.05, 0.72), (-0.02, 0.18)))
+            tri(a, b, c, GLINT, 0, o)
+        # the band outside the disc
+        Bk = dict(zip(spokes, B))
+        ks = [k for k in spokes if k in band]
+        for a, b in zip(ks[:-1], ks[1:]):
+            tri(Bk[a], Bk[b], band[b], "band", a), tri(Bk[a], band[b], band[a], "band", a)
+        # chin, bridge, forehead, to the midline
+        tri(mid[0], mid[1], Bk[10], "chin"), tri(mid[0], Bk[10], band[10], "band", 11), tri(mid[1], Bk[11], Bk[10], "chin")
+        tri(mid[1], mid[2], Bk[11], "bridge"), tri(Bk[11], mid[2], Bk[0], "bridge")
+        tri(mid[2], mid[3], Bk[0], "root"), tri(Bk[0], mid[3], Bk[1], "root"), tri(Bk[1], mid[3], band[1], "brow")
+        tri(band[1], mid[3], mid[4], "crown"), tri(band[1], mid[4], band[2], "crown"), tri(band[2], mid[4], mid[5], "crown")
+        halves.append([band[k] for k in ks[1:]])
+    # the cranium, back from the face's outer edge
+    loop = [mid[5]] + halves[0] + [mid[0]] + halves[1][::-1]
+    zs = [r[0] for r in SKULL]
+    prev = loop
+    for f, zt in ((0.50, -0.045), (0.95, -0.012), (1.0, 0.010)) if level == 0 else ((0.6, -0.030), (1.0, 0.008)):
+        nxt = []
+        for i in loop:
+            p = V[i]
+            z = p[2] + (zt - p[2]) * f
+            w, a, b = (float(np.interp(z, zs, [r[q] for r in SKULL])) for q in (1, 2, 3))
+            th = math.atan2(p[0] / w, (p[1] - HEAD_Y) / (a if p[1] > HEAD_Y else b))
+            sx, sy = math.sin(th), math.cos(th)
+            nxt.append(pt((w * math.copysign(abs(sx) ** 0.85, sx) if abs(p[0]) > 1e-9 else 0.0,
+                           HEAD_Y + (a if sy > 0 else b) * math.copysign(abs(sy) ** 0.85, sy), z)))
+        n = len(loop)
+        for q in range(n):
+            r_ = (q + 1) % n
+            if (min(q, n - 1 - q) % 2 == 0) != (q >= n / 2):
+                tri(prev[q], prev[r_], nxt[r_], "skull"), tri(prev[q], nxt[r_], nxt[q], "skull")
+            else:
+                tri(prev[q], prev[r_], nxt[q], "skull"), tri(prev[r_], nxt[r_], nxt[q], "skull")
+        prev = nxt
+    back = pt((0.0, *SKULL_BACK))
+    for q in range(len(prev)):
+        tri(prev[q], prev[(q + 1) % len(prev)], back, "skull")
+    m.add(V, T, C)
 
 
-# The short hooked bill, from inside the disc down to the hook.
+# The bill: grows out of the bridge between the discs, a keel down its front,
+# and hooks over at the tip.
 BEAK_PATH = [  # z, y, half-width, half-depth
-    (-0.172, 0.498, 0.015, 0.018),
-    (-0.196, 0.492, 0.013, 0.016),
-    (-0.210, 0.481, 0.010, 0.012),
-    (-0.218, 0.468, 0.006, 0.008),
+    (-0.196, 0.516, 0.004, 0.008),
+    (-0.204, 0.496, 0.011, 0.013),
+    (-0.211, 0.470, 0.0125, 0.015),
+    (-0.213, 0.448, 0.0085, 0.011),
 ]
-BEAK_HOOK = np.array([0.0, 0.452, -0.218])
+BEAK_HOOK = np.array([0.0, 0.424, -0.212])
 
 
 def beak(m, level):
-    rows = BEAK_PATH if level == 0 else [BEAK_PATH[i] for i in (0, 2, 3)]
-    path = [np.array([0.0, y, z]) for z, y, _, _ in rows]
-    fr = path_frames(path, flip_up=False)
-    rings = [place(p, u, v, poly(4 if level else 5, w, d, math.pi / 2)) for p, (t, u, v), (_, _, w, d) in zip(path, fr, rows)]
-    skin(m, rings, lambda c, i, j: mix(BEAK, shade(BEAK, 0.7), 0.3 * i), start="flat", end=BEAK_HOOK)
+    rows = BEAK_PATH if level == 0 else [BEAK_PATH[i] for i in (0, 2)]
+    rings = [np.array([(0.0, y, z - d), (w, y, z - 0.1 * d), (0.0, y, z + d), (-w, y, z - 0.1 * d)]) for z, y, w, d in rows]
+    skin(m, rings, lambda c, i, j: mix(shade(BEAK, 1.25), shade(BEAK, 0.6), 0.33 * max(i, 0)), start="flat", end=BEAK_HOOK)
 
 
-# The ear tufts: a flattened plume from each top corner of the head, angled
-# out, up and a little forward.
-TUFT = [  # x, y, z, half-width (across the plume), half-thickness
-    (0.050, 0.556, -0.090, 0.030, 0.011),
-    (0.078, 0.590, -0.104, 0.028, 0.009),
-    (0.102, 0.614, -0.116, 0.018, 0.006),
+# The ear tufts: from the end of each brow, up, out and back; a dark plume
+# with a tawny inner edge, and a shorter tawny one in front of it.
+TUFT = [  # base, tip (right side), half-width, half-thickness, tawny
+    ((0.080, 0.553, -0.118), (0.139, 0.636, -0.070), 0.021, 0.008, False),
+    ((0.064, 0.562, -0.130), (0.116, 0.634, -0.092), 0.014, 0.007, True),
 ]
-TUFT_TIP = (0.128, 0.638, -0.128)
 
 
 def tufts(m, level):
     if not TUFTED:
         return
-    rows = TUFT if level == 0 else [TUFT[0], TUFT[2]]
     for side in (-1, 1):
-        path = [np.array([x * side, y, z]) for x, y, z, _, _ in rows]
-        fr = path_frames(path, lateral=np.array([0.0, 0.0, 1.0]), flip_up=False)
-        rings = [place(p, u, v, poly(4, w, d)) for p, (t, u, v), (_, _, _, w, d) in zip(path, fr, rows)]
-        tip = np.array([TUFT_TIP[0] * side, TUFT_TIP[1], TUFT_TIP[2]])
-        skin(m, rings, lambda c, i, j: mix(TUFTS, HEAD, 0.25 if j % 2 else 0.0), start="flat", end=tip)
+        mir = np.array([side, 1.0, 1.0])
+        for base, tip, w, th, tawny in TUFT if level == 0 else TUFT[:1]:
+            b, t = np.array(base) * mir, np.array(tip) * mir
+            d = unit(t - b)
+            fwd = np.array([0.25 * side, 0.1, -1.0])
+            nrm = unit(fwd - d * (fwd @ d))
+            wd = unit(np.cross(nrm, d)) * side  # toward the outside
+            if wd[0] * side < 0:
+                wd = -wd
+            rings = [np.array([p + wd * w * k, p + nrm * th, p - wd * w * k, p - nrm * th])
+                     for p, k in ((b, 0.75), (b + (t - b) * 0.42, 1.0))]
+
+            def col(c, i, j, b=b, d=d, wd=wd, nrm=nrm, tawny=tawny):
+                q = c - b
+                if tawny:
+                    return mix(DISC, BIB, 0.25) if q @ nrm > 0 else mix(TUFTS, DISC, 0.4)
+                return mix(DISC, TUFTS, 0.35) if q @ wd < 0 and q @ nrm > 0 else TUFTS
+
+            skin(m, rings, col, start="flat", end=t)
 
 
 # ---------------------------------------------------------------- tail
@@ -443,17 +638,15 @@ def wing(m, level, side):
 # round body. Past the body the primaries hang free, narrowing to FOLD_TIP.
 FOLD_BEND = np.array([-0.080, 0.410])  # z, y: the wing's front, where the wrist folds
 FOLD_TIP = np.array([0.034, 0.100, 0.330])  # x, y, z
-FOLD_S = [0.0, 0.10, 0.22, 0.36, 0.50, 0.64, 0.78, 0.90, 1.0]
-LIFT = 0.010
-THICK = 0.008
-
-
+FOLD_S = [0.02, 0.10, 0.22, 0.36, 0.50, 0.64, 0.78, 0.90, 1.0]
+LIFT = 0.021   # the wing stands this far off the flank, so its edge shows from the front
+THICK = 0.016
 def fold_width(s):
     """The folded wing's extent across its long axis at s (0 the bend, 1 the
     tip): toward the back (+) and toward the belly (-), metres, from the
     side view."""
-    hi = float(np.interp(s, [0.0, 0.15, 0.4, 0.7, 0.9, 1.0], [0.040, 0.100, 0.120, 0.080, 0.036, 0.0]))
-    lo = float(np.interp(s, [0.0, 0.15, 0.4, 0.7, 0.9, 1.0], [0.020, 0.060, 0.060, 0.040, 0.020, 0.0]))
+    hi = float(np.interp(s, [0.0, 0.10, 0.2, 0.45, 0.7, 0.9, 1.0], [0.020, 0.080, 0.112, 0.112, 0.080, 0.036, 0.0]))
+    lo = float(np.interp(s, [0.0, 0.05, 0.2, 0.37, 0.5, 0.7, 0.9, 1.0], [0.066, 0.092, 0.110, 0.108, 0.085, 0.050, 0.024, 0.0]))
     return hi, lo
 
 
@@ -469,6 +662,7 @@ def folded_wing(m, level, side, body_mesh):
     if across[1] < 0:
         across = -across
     outer_rings, inner_rings = [], []
+    lift = LIFT if level == 0 else LIFT + 0.008  # the coarse body bulges further between its rows
     last_x = None
     for s in rows[:-1]:
         hi, lo = fold_width(s)
@@ -483,10 +677,9 @@ def folded_wing(m, level, side, body_mesh):
                 o.append(np.array([0.0, y, z]))
                 i_.append(np.array([0.0, y, z]))
                 continue
-            nrm = -nrm
             xs.append(1)
-            o.append(p + nrm * LIFT)
-            i_.append(p + nrm * (LIFT - THICK))
+            o.append(p + nrm * lift)
+            i_.append(p + nrm * (lift - THICK))
         # where the body has fallen away behind, the shell hangs free: carry
         # the x of the last ring that lay on the body in toward the tip
         for q in range(n):
@@ -508,12 +701,21 @@ def folded_wing(m, level, side, body_mesh):
         if j >= n - 1 and j != k - 1:  # the inner face
             return shade(WING, 0.8)
         f = (i + 0.5) / nr
+        if j in (0, k - 1) and f < 0.6:  # the lower edge: long dark feathers
+            return mix(WING, BARS, 0.7)
         if f > 0.55:  # the primaries, barred
-            return mix(BARS, WING, 0.3) if i % 2 == 0 else mix(WING, BODY, 0.3)
-        tone = 0.5 + 0.3 * math.sin(math.floor((c[2] * 0.8 - c[1] * 0.6) / 0.035) * 2.4) + 0.2 * hash3(c * 13.0)
-        return mix(WING, mix(WING, BODY, 0.45), tone)
+            return mix(BARS, WING, 0.25) if i % 2 == 0 else mix(WING, BODY, 0.35)
+        # the coverts, in rows: a dark face and a pale one to each feather
+        return mix(WING, BARS, 0.35) if hash3(c * 31.0) < 0.1 else mix(WING, BODY, 0.38 if (i + j) % 2 else 0.12)
 
     skin(m, rings, col, start=front, end=tip, organic=0.0)
+    # the inner face against the body is never seen; it shows only past the rump
+    at = m.nv - len(m.V[-1])
+    seen = [not all(v - at < 5 * k and (v - at) % k >= n for v in t) for t in m.T[-1]] if level == 0 else None
+    if seen:
+        nt = len(m.T[-1])
+        m.C[-nt:] = [c for c, s in zip(m.C[-nt:], seen) if s]
+        m.T[-1] = m.T[-1][np.array(seen)]
 
 
 def build_folded(level=0):
@@ -536,11 +738,11 @@ def build_folded(level=0):
 # Short legs feathered to the toes, from inside the belly; three toes forward,
 # one back, each with a dark curved talon.
 HIP = np.array([0.050, 0.165, 0.000])
-LEG_ROWS = [  # x, y, z, radius
-    (0.050, 0.165, 0.000, 0.040),
-    (0.056, 0.100, -0.012, 0.036),
-    (0.060, 0.050, -0.022, 0.028),
-    (0.062, 0.022, -0.026, 0.020),
+LEG_ROWS = [  # x, y, z, radius: loose thigh feathers narrowing to the toes
+    (0.052, 0.170, -0.004, 0.060),
+    (0.057, 0.108, -0.014, 0.052),
+    (0.061, 0.056, -0.022, 0.030),
+    (0.063, 0.022, -0.026, 0.021),
 ]
 TOES = [(-0.40, 0.074), (0.0, 0.086), (0.42, 0.070), (math.pi, 0.050)]
 
@@ -552,7 +754,7 @@ def leg(m, level, side):
     n = 5 if level == 0 else 4
     rings = [place(p, u, v, poly(n, r, r * 1.08, 0.3)) for p, (t, u, v), (_, _, _, r) in zip(path, fr, rows)]
     foot = path[-1]
-    skin(m, rings, lambda c, i, j: mix(LEGS, BODY, 0.2 + 0.2 * hash3(c * 19.0)), start=path[0] + UP * 0.02,
+    skin(m, rings, lambda c, i, j: mix(LEGS, BODY, 0.75 * smooth(0.05, 0.13, c[1]) + 0.12 * (1 + hash3(c * 19.0))), start=path[0] + UP * 0.02,
          end=foot - UP * 0.012, organic=0.0)
     for ang, ln in TOES if level == 0 else TOES[:3]:
         a = ang * side

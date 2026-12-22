@@ -18,6 +18,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import _cat  # noqa: E402
 import cougar as base  # noqa: E402
 from _form import swapped  # noqa: E402
 from kit import hash3, mix, rgb, smooth  # noqa: E402
@@ -51,7 +52,7 @@ COLOURS = dict(  # the entry's coat 218,128,44, belly and muzzle 240,236,228
 )
 STRIPE = rgb(36, 28, 24)  # the entry's stripe colour
 WHITE = COLOURS["CHIN"]
-ACCENTS = [base.NOSE, base.DARK, STRIPE, base.LID, base.EYE, base.IRIS]  # WHITE is the chin's colour, already in the coat
+ACCENTS = [base.NOSE, base.DARK, STRIPE, base.EYE]  # WHITE is the chin's colour, already in the coat
 
 BODY = [(z, top, bot - 0.008, w * 1.05, k) for z, top, bot, w, k in base.BODY]
 FORE = [(x * 1.02, z, y, w * 1.06, f * 1.06, b * 1.06) for x, z, y, w, f, b in base.FORE]
@@ -70,23 +71,21 @@ def tail_colour(c, *_):
     return STRIPE if any(a <= f < b for a, b in RINGS) else base.COAT
 
 
-def face_colour(s, f, level):
-    """The cougar's face (cougar.face_colour, f the profile's span from the top) with a tiger's
-    white cheeks, eye spots and jaw."""
-    if f >= 5 and s >= 0.30:
-        return WHITE  # the white jaw, chin and lower lip
-    if f in (3, 4) and s >= 0.30:
-        return WHITE  # the white cheeks and whisker pads
-    return mix(base.FACE, base.BROW, 0.5 * (f <= 1) * smooth(0.75, 0.55, s))
-
+HEAD_PTS = _cat.shaped(x=1.04, y=0.98, z=1.0, down=1.10, muzzle=(1.06, 1.06, 2, 0), ruff=1.16)  # deep white ruffs
+EAR_PTS = _cat.ear_shaped(x=1.02, y=0.98, wide=0.95, tall=0.84)
+HEAD_OVER = dict(SPOT=WHITE, UNDER=WHITE, CHEEK=WHITE, JAW=WHITE, PADS=WHITE, EAR_IN=WHITE)
 
 BODY_STRIPES = [(-0.36, 95), (-0.27, 105), (-0.18, 90), (-0.09, 110), (0.0, 95), (0.09, 112), (0.18, 98),
                 (0.27, 112), (0.36, 104), (0.44, 92)]  # (z over the spine, how far down the flank, degrees)
 NECK_STRIPES = [(-0.47, 80), (-0.55, 72), (-0.62, 62)]
 LEG_BARS = {True: (0.36, 0.25, 0.15), False: (0.42, 0.32, 0.22, 0.12)}
-HEAD_MARKS = [(0.0, 0.20, 0.016), (0.0, 0.32, 0.014), (0.045, 0.26, 0.011), (-0.045, 0.26, 0.011)]  # (x, s, length): the crown
-CHEEK_MARKS = [(0.20, 0.0), (0.30, -0.4)]  # (s, height below the axis as a share of b)
-
+# the face's stripes in the sheet's pixels: (points, half-width), pointed at both ends.
+# From the front, (x, y): a mark up the middle of the brow and bars arching over each eye.
+BROW_STRIPES = [([(0, 66), (0, 84), (0, 101)], 2.2), ([(9, 73), (22, 80), (38, 80)], 2.4), ([(7, 87), (22, 94), (40, 92)], 2.6),
+                ([(10, 101), (24, 106), (38, 104)], 2.4)]
+# From the side, (z, y): from the eye's corner back, and down round the cheek and ruff.
+CHEEK_STRIPES = [([(90, 56), (106, 58), (122, 50)], 3.4), ([(104, 40), (116, 18), (112, -8)], 4.2), ([(130, 58), (143, 22), (134, -14)], 4.8),
+                 ([(152, 76), (162, 44), (158, 8)], 4.6)]
 
 def band(PV, PT, z0, yc, deg, w, i):
     """One stripe over the spine at z0, round to `deg` from the top on each side."""
@@ -103,7 +102,7 @@ def band(PV, PT, z0, yc, deg, w, i):
 
 
 def marks(m, level, name, args, rest):
-    PV, PT = base.part_mesh(m, 2 if name == "head" else 1)
+    PV, PT = base.part_mesh(m)
     pieces = []
     if name == "body":
         for i, (z, deg) in enumerate(BODY_STRIPES):
@@ -115,17 +114,18 @@ def marks(m, level, name, args, rest):
             yc = np.interp(z, zs, [(r[1] + r[2]) / 2 for r in base.NECK][::-1])
             pieces.append(band(PV, PT, z, yc, deg, 0.017, i + 3))
     elif name == "head":
-        casts = []
-        for x, s, L in HEAD_MARKS:
-            p = base.head_at(s)
-            casts.append(((x, p[1] + 0.4, p[2]), (0, -1.0, 0), L, 0.006, 0.0, 0, STRIPE))
-        if level == 0:
-            for s, k in CHEEK_MARKS:
-                p = base.head_at(s)
-                b = np.interp(s, [r[0] for r in base.HEAD], [r[1][2] for r in base.HEAD])
-                for side in (-1, 1):
-                    casts.append(((0.5 * side, p[1] + k * b, p[2]), (-side, 0, 0), 0.022, 0.006, 1.2, 0, STRIPE))  # one angle both sides is the mirror
-        pieces.append(base.spot_shapes(PV, PT, casts))
+        at, k = np.array(base.NOSE_AT), base.HEAD_PX
+        for side in (-1, 1):
+            for pts, w in BROW_STRIPES:
+                if pts[0][0] == 0 and side < 0:
+                    continue  # the middle one, once
+                along = (0.0, 1.0, 0.0) if pts[0][0] else (1.0, 0.0, 0.0)
+                casts = [(at + np.array([x * side, y + 40, -120]) * k, (0.0, -0.25, 1.0)) for x, y in pts]
+                pieces.append(base.stripe(PV, PT, casts, (0, w * k, 0), along, STRIPE))
+            for pts, w in CHEEK_STRIPES:
+                casts = [(at + np.array([220 * side, y, z]) * k, (-side, 0.0, 0.0)) for z, y in pts]
+                along = (0.0, 1.0, 0.0) if abs(pts[2][1] - pts[0][1]) < 20 else (0.0, 0.0, 1.0)
+                pieces.append(base.stripe(PV, PT, casts, (0, w * k, 0), along, STRIPE))
     elif name.startswith(("fore", "hind")):
         side, fore = args[0], args[1]
         path, rows = base.leg_path(side, fore, rest, level)
@@ -141,7 +141,7 @@ def marks(m, level, name, args, rest):
 
 
 SWAP = dict(COLOURS, SCALE=SCALE, BONES=BONES, BODY=BODY, FORE=FORE, HIND=HIND, TAIL=TAIL, TAIL_FAR=TAIL_FAR,
-            TAIL_TIP=TIP, tail_colour=tail_colour, face_colour=face_colour, MARKS=marks)
+            TAIL_TIP=TIP, tail_colour=tail_colour, HEAD_PTS=HEAD_PTS, EAR_PTS=EAR_PTS, HEAD_OVER=HEAD_OVER, MARKS=marks)
 
 
 def build(level=0, head_turn=18.0, rest=False):

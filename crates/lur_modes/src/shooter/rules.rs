@@ -266,7 +266,7 @@ pub fn for_def(def: &ShooterDef) -> Box<dyn Rules> {
     let game: Box<dyn Rules> = if def.ctf.is_some() {
         Box::new(super::ctf::Ctf::default())
     } else if super::teams::active(def) {
-        Box::new(super::teams::Teams)
+        Box::new(super::teams::Teams::default())
     } else {
         Box::new(Deathmatch)
     };

@@ -171,6 +171,11 @@ pub struct BiomeDef {
     /// either (a shore, a lava field, a paved square).
     #[serde(default = "default_fringe")]
     pub fringe: f32,
+    /// What covers this ground seen from far off, where grass is not what
+    /// grows on it (`FarCover`). Left out, grassy grounds carry a card of
+    /// grass and other grounds nothing.
+    #[serde(default)]
+    pub far_cover: Option<FarCover>,
     #[serde(default)]
     pub plants: Vec<PlantUse>,
     #[serde(default)]
@@ -211,6 +216,40 @@ pub struct BiomeDef {
     #[serde(default)]
     #[allow(dead_code)] // read by tools/libfmt.py and people
     pub notes: String,
+}
+
+/// A biome's `far_cover`: the card that stands on its ground past about 30 m,
+/// where the plants themselves have thinned out or are a pixel or two high
+/// (GUIDE.md, "The far cover").
+#[derive(Deserialize, Clone, Debug, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FarCover {
+    pub card: FarCard,
+    /// The material whose colour the cards take, usually the leaf of what
+    /// grows here (`heather`, `sage`); the ground's own if left out.
+    #[serde(default)]
+    pub tint: Option<String>,
+    /// How tall a card stands at full detail, metres. Heath is 0.6 and scrub
+    /// 1.0 if left out.
+    #[serde(default)]
+    #[schemars(range(min = 0.2, max = 3.0))]
+    pub height: Option<f32>,
+    /// The share of the metre cells that hold a card, 0 to 1. Heath is 0.9
+    /// and scrub 0.2 if left out.
+    #[serde(default)]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub share: Option<f32>,
+}
+
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum FarCard {
+    /// Low cushions run together: heather, bilberry, fynbos.
+    Heath,
+    /// Rounded bushes standing apart: sagebrush, rabbitbrush.
+    Scrub,
+    /// Nothing, on ground that would otherwise carry grass.
+    None,
 }
 
 /// A biome's `sound` block. Every field is optional; what is left out comes

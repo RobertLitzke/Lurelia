@@ -140,6 +140,11 @@ pub struct Behaviour {
     /// Creature names this one chases.
     #[serde(default)]
     pub hunts: Vec<String>,
+    /// Walkers that hunt: how far it can leap onto its prey, metres
+    /// (creatures/pounce.rs). About three of its own lengths for a small
+    /// raptor or a fox. 0 (the default) runs its prey down on its feet.
+    #[serde(default)]
+    pub pounce: f32,
     /// Walkers: crosses rivers too deep to wade by swimming (head up,
     /// carried by the current) instead of turning back at the water.
     #[serde(default)]
@@ -153,8 +158,9 @@ pub struct Behaviour {
     /// Flying height above the ground or sea, metres (circle, flutter, flock, soar).
     #[serde(default)]
     pub fly_height: f32,
-    /// Circlers: cruising speed in the air, metres a second. Unset, the
-    /// movement's own (6 to 9 for `circle`): right for a gull, slow for a
+    /// Cruising speed in the air, metres a second, for circlers and for
+    /// walkers that take wing when startled. Unset, the movement's own (6 to
+    /// 9 for `circle`, 6.5 for a walker): right for a gull, slow for a
     /// cormorant, which flies low and fast on whirring wings.
     #[serde(default)]
     pub fly_speed: Option<f32>,
@@ -188,6 +194,16 @@ pub struct Behaviour {
     /// long. Over shallows or land it waits.
     #[serde(default)]
     pub plunge: bool,
+    /// Seconds between breaths for a `school` swimmer that has lungs (a
+    /// river dolphin, a seal, a sea turtle): it comes up, shows its back and
+    /// blows, and goes down again. 0 for a fish.
+    #[serde(default)]
+    pub breath_s: f32,
+    /// A bird that comes down to a carcass lying in the open and eats at it
+    /// (`soar`: vultures and condors; `circle`: crows and ravens), until it
+    /// is picked clean or something puts it up.
+    #[serde(default)]
+    pub scavenges: bool,
     /// Radians the body is tipped nose-down while swimming (an `in_water`
     /// block): an animal modelled sitting up on the beach (a walrus propped
     /// on its foreflippers) lies level in the water. 0: as modelled.

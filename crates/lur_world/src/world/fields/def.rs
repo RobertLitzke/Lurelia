@@ -18,6 +18,34 @@ pub struct ZooDef {
     pub only: Vec<String>,
 }
 
+/// The dressing of a world's turfed river and lake banks (`bank_dress`).
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(deny_unknown_fields)]
+pub struct BankDress {
+    /// The plants set on the bank face, beyond what the biome there grows.
+    /// They stand on ground too steep for them elsewhere.
+    #[serde(default)]
+    pub plants: Vec<BankPlant>,
+    /// The material of the loose stone at the foot of a steep bank.
+    #[serde(default)]
+    pub foot: Option<String>,
+    /// How much of the foot it covers, 0 to 1; 0.4 if left out.
+    #[serde(default)]
+    pub foot_share: Option<f32>,
+}
+
+/// One plant of a `BankDress`.
+#[derive(Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct BankPlant {
+    pub plant: String,
+    /// Plants per square metre inside its patches, which cover about half
+    /// the bank.
+    pub density: f32,
+    /// How far above the water it grows, metres, lowest and highest.
+    pub rise: [f32; 2],
+}
+
 /// A world's own settings file (`worlds/<name>/world.json`).
 #[derive(Deserialize, Clone, Debug)]
 pub struct WorldDef {
@@ -87,6 +115,11 @@ pub struct WorldDef {
     /// canyon or a chalk stream should.
     #[serde(default)]
     pub bank_turf: f32,
+    /// What grows on those turfed banks and lies at their foot (flora.rs
+    /// `dress_banks`, gen/column.rs `bank_material`). Read only where
+    /// `bank_turf` is over 0.
+    #[serde(default)]
+    pub bank_dress: Option<BankDress>,
     /// Materials the mesher draws with bevelled edges in this world only, as
     /// if their library entry said `"facet": true`: every corner is placed by
     /// surface nets, so square edges get a chamfer and a one-voxel step (a

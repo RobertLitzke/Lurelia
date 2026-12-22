@@ -59,10 +59,14 @@ pub struct MatTable {
     /// How long it holds the wet after rain, 1 for ordinary ground
     /// (`MaterialDef::holds`).
     holds: Vec<f32>,
+    /// Its big polygons (`MaterialDef::pans`), packed for the shader: size
+    /// in quarter metres, then strength in 255ths; 0 for none.
+    pans: Vec<u32>,
     /// Moss over its faces (`MaterialDef::moss`), packed for the shader:
     /// share in hundredths in the low byte, sRGB colour in the three above
     /// (0 for none).
     moss: Vec<u32>,
+    lamp: Vec<u8>,
     /// Bare rock and volcanic ground to the site fields, as declared or by
     /// name (world/named.rs).
     rock: Vec<bool>,
@@ -498,7 +502,9 @@ pub fn install(lib: &Library) {
         scatter: vec![&[]; IDS],
         surface: vec![None; IDS],
         holds: vec![1.0; IDS],
-        moss: vec![0; IDS],
+        pans: vec![0; IDS],
+        moss: (0..IDS).map(|i| BUILTIN_MOSS.iter().find(|(m, _)| *m as usize == i).map_or(0, |&(_, s)| pack_moss(s, [84, 110, 46]))).collect(),
+        lamp: vec![NO_LAMP; IDS],
         rock: (0..IDS).map(|i| builtin_name(i).is_some_and(super::named::rock)).collect(),
         volcanic: (0..IDS).map(|i| builtin_name(i).is_some_and(super::named::volcanic)).collect(),
         tread: vec![None; IDS],
@@ -561,11 +567,11 @@ pub fn install(lib: &Library) {
         }
         t.surface[i] = m.surface;
         t.holds[i] = m.holds.unwrap_or(1.0).clamp(0.0, 3.9);
-        t.moss[i] = m.moss.as_ref().map_or(0, |d| {
-            let share = (d.share.clamp(0.0, 1.0) * 100.0).round() as u32;
-            let [r, g, b] = d.color.unwrap_or([88, 112, 46]);
-            if share == 0 { 0 } else { share | (r as u32) << 8 | (g as u32) << 16 | (b as u32) << 24 }
+        t.lamp[i] = m.lamp.map_or(NO_LAMP, |l| l.bits() as u8);
+        t.pans[i] = m.pans.as_ref().map_or(0, |p| {
+            (p.size.clamp(1.0, 60.0) * 4.0).round() as u32 | ((p.strength.unwrap_or(0.5).clamp(0.0, 1.0) * 255.0).round() as u32) << 8
         });
+        t.moss[i] = m.moss.as_ref().map_or(0, |d| pack_moss(d.share, d.color.unwrap_or([88, 112, 46])));
         t.rock[i] = m.rock.unwrap_or_else(|| super::named::rock(&m.name));
         t.volcanic[i] = m.volcanic.unwrap_or_else(|| super::named::volcanic(&m.name));
         t.tread[i] = m.tread.as_deref().filter(|c| super::named::TREADS.contains(c)).map(|c| -> &'static str { Box::leak(c.to_string().into_boxed_str()) });
@@ -963,6 +969,35 @@ pub fn tread(m: Mat) -> Option<&'static str> {
 /// `MatTable::moss`), 0 for none.
 pub fn moss(m: Mat) -> u32 {
     tab().and_then(|t| t.moss.get(m as usize).copied()).unwrap_or(0)
+}
+
+/// A `night_glow` that burns from dusk to dawn (`LampDef::bits`).
+const NO_LAMP: u8 = 7 << 3;
+
+/// When the lamp behind material `m` is lit, as `LampDef::bits`.
+pub fn lamp(m: Mat) -> u32 {
+    tab().and_then(|t| t.lamp.get(m as usize).copied()).unwrap_or(NO_LAMP) as u32
+}
+
+/// The painted moss (`MaterialDef::moss`) of the built-in materials, which
+/// have no file to say it: ordinary bark and dark cliff rock. Plain stone has
+/// none, since hundreds of buildings are made of it.
+const BUILTIN_MOSS: [(Mat, f32); 2] = [(crate::world::material::BARK, 0.3), (crate::world::material::STONE_DARK, 0.26)];
+
+/// A painted moss as the shader reads it (`MatTable::moss`).
+fn pack_moss(share: f32, [r, g, b]: [u8; 3]) -> u32 {
+    let share = (share.clamp(0.0, 1.0) * 100.0).round() as u32;
+    if share == 0 {
+        0
+    } else {
+        share | (r as u32) << 8 | (g as u32) << 16 | (b as u32) << 24
+    }
+}
+
+/// Material `m`'s big polygons as the shader reads them (see
+/// `MatTable::pans`), 0 for none.
+pub fn pans(m: Mat) -> u32 {
+    tab().and_then(|t| t.pans.get(m as usize).copied()).unwrap_or(0)
 }
 
 /// How long material `m` holds the wet after rain, 1 for ordinary ground

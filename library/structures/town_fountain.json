@@ -1,0 +1,20 @@
+{
+  "name": "town_fountain",
+  "version": 1,
+  "introduced_by": "towns",
+  "notes": "A round stone fountain 4 m across: a low basin of water, a pillar and an upper bowl. For the middle of a square.",
+  "size": [16, 13, 16],
+  "anchor": [8, 0, 8],
+  "foundation": 2,
+  "level": true,
+  "tags": ["town", "street"],
+  "slots": {"stone": "cotswold_stone", "water": "river_water"},
+  "ops": [
+    {"op": "cylinder", "base": [8, 0, 8], "radius": 7.6, "height": 3, "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [8, 2, 8], "radius": 6.4, "height": 1, "mat": "water", "part": "stone"},
+    {"op": "cylinder", "base": [8, 2, 8], "radius": 1.6, "height": 9, "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [8, 7, 8], "radius": 3.5, "height": 1, "mat": "stone", "part": "stone"},
+    {"op": "cylinder", "base": [8, 8, 8], "radius": 2.6, "height": 1, "mat": "water", "part": "stone"},
+    {"op": "cylinder", "base": [8, 8, 8], "radius": 1.0, "height": 5, "mat": "stone", "part": "stone"}
+  ]
+}

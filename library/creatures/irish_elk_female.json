@@ -1,0 +1,15 @@
+{
+  "name": "irish_elk_female",
+  "version": 1,
+  "introduced_by": "windbarrow",
+  "notes": "The Irish elk's female form (irish_elk `forms`): a hind, smaller than the stag, without antlers or throat mane, her neck slim and her coat an even fawn-brown. Only its model is used; it spawns as an irish_elk. The mesh file draws her; without it the voxels keep the stag's antlers.",
+  "colors": {
+    "coat": [150, 110, 76],
+    "belly": [182, 144, 106],
+    "mane": [140, 102, 72],
+    "rump": [196, 168, 132],
+    "leg": [176, 150, 116]
+  },
+  "like": "irish_elk",
+  "scale": 0.88
+}

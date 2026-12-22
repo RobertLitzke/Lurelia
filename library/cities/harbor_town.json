@@ -4,6 +4,14 @@
   "introduced_by": "gannet",
   "notes": "A generated New England harbour town: clapboard in white, grey and cream under slate and shingle, gravel lanes and asphalt streets, stone walls round every field (no hedges), picket-and-rail garden fences. Gannet Harbor and Shad Landing.",
   "like": "modern",
+  "look": {
+    "gables": 0.4,
+    "pitch": [0.75, 1.05],
+    "shutters": ["siding_teal", "trim_dark", "siding_sage"],
+    "shuttered": 0.55,
+    "dormers": 0.35,
+    "chimneys": 0.8
+  },
   "town": {
     "walls": {
       "grid": ["white_siding", "white_siding", "siding_grey", "siding_cream", "brick_brown"],
@@ -43,5 +51,110 @@
     "garden": "garden_fence",
     "hedge": "fieldstone_wall",
     "court": ["tree", "well", "lamp_post"]
+  },
+  "dress": {
+    "fronts": {
+      "stoops": 0.4,
+      "mats": 0.5,
+      "lanterns": 0.55,
+      "mail": 0.5,
+      "pots": 0.35,
+      "ivied": 0.1,
+      "plants": ["geranium_flowers", "hedge_leaves", "fern"]
+    },
+    "clutter": {
+      "inn": ["street_barrels", "street_bench", "inn_table"],
+      "smithy": ["street_woodpile", "street_trough", "street_handcart"],
+      "warehouse": ["street_net_rack", "street_crates", "street_barrels"],
+      "shop": ["street_crates", "street_barrels"],
+      "merchant": ["street_bench"],
+      "row_house": ["street_bench", "street_woodpile"],
+      "cottage": ["street_woodpile", "street_bench"],
+      "house": ["street_net_rack", "street_bench", "street_woodpile"],
+      "barn": ["street_handcart", "street_woodpile"]
+    },
+    "cluttered": 0.4,
+    "yard": ["washing_line", "kitchen_garden", "street_woodpile", "kitchen_garden"],
+    "yards": 0.45,
+    "centre": ["well", "notice_board"],
+    "stalls": ["stall_green", "stall_red"],
+    "lamp": "lamp_post",
+    "lamp_gap": 24,
+    "cafes": ["cafe_bistro", "cafe_parasol"],
+    "cafe_cloth": ["kite_cloth_white", "kite_cloth_indigo", "kite_cloth_red"],
+    "fascia": "shop_cream_fascia",
+    "hanging": "shop_cream_hanging",
+    "board": "cafe_board",
+    "shop_names": [
+      "The Bakery",
+      "Harbor Books",
+      "Dry Goods",
+      "Chandlery",
+      "Apothecary",
+      "Fish & Oysters",
+      "Hardware",
+      "Hats & Gloves",
+      "Lamp Oil",
+      "Boots|& Shoes",
+      "Post Office",
+      "Provisions",
+      "Tea & Spice",
+      "The Print Shop",
+      "Nets & Twine",
+      "Clocks|Mended",
+      "Toys",
+      "Cheese|& Butter"
+    ],
+    "cafe_names": ["The Gannet", "Chowder House", "The Slack Tide", "Coffee & Pie", "The Lantern", "Blue Door Cafe"],
+    "boxes": 0.45,
+    "box_mat": "trim_white",
+    "flowers": ["geranium_flowers", "rose_flowers", "hyacinth_flower"]
+  },
+  "folk": {
+    "per_house": 1.2,
+    "most": 120,
+    "bodies": {"man": 3, "woman": 3, "child": 1.6, "elder": 1, "elder_woman": 1},
+    "wears": {
+      "man": [
+        ["hair_short", "hat_souwester", "beard"],
+        ["hair_short", "hat_knit", "beard"],
+        ["hair_parted"],
+        ["hair_short", "hat_flat_cap", "moustache"],
+        ["hair_long", "beard", "hat_knit"]
+      ],
+      "woman": [
+        ["hair_bun", "skirt_long"],
+        ["hair_long", "hat_knit", "skirt_mid"],
+        ["hair_braids", "skirt_long", "shawl", "basket"],
+        ["hair_long"]
+      ],
+      "child": [["hair_parted", "hat_knit"], ["hair_braids", "skirt_mid"], ["hair_short"]],
+      "elder": [["hair_bald", "beard", "cane"], ["hair_short", "hat_knit", "beard"]],
+      "elder_woman": [["hair_bun", "skirt_long", "shawl"], ["hair_braids", "skirt_long", "cane"]]
+    },
+    "colours": {
+      "skin": [
+        [227, 181, 146],
+        [217, 164, 126],
+        [232, 191, 160],
+        [201, 143, 104],
+        [184, 122, 82],
+        [142, 90, 60],
+        [107, 65, 41]
+      ],
+      "hair": [[194, 160, 98], [169, 124, 70], [122, 84, 52], [211, 182, 120], [140, 74, 40], [92, 58, 34]],
+      "coat": [[208, 160, 60], [47, 66, 86], [181, 82, 60], [80, 98, 106], [224, 217, 198], [60, 78, 68]],
+      "vest": [[47, 66, 86], [122, 116, 102], [154, 68, 56]],
+      "shirt": [[232, 228, 216], [201, 210, 214], [47, 66, 86], [218, 208, 184]],
+      "trim": [[232, 228, 216], [43, 48, 54]],
+      "trousers": [[58, 67, 78], [76, 72, 64], [92, 84, 68], [47, 58, 70]],
+      "skirt": [[63, 84, 104], [122, 59, 52], [92, 98, 80], [68, 80, 106]],
+      "apron": [[228, 222, 207], [201, 210, 214]],
+      "boot": [[58, 58, 56], [43, 42, 42], [74, 58, 42], [192, 154, 58]],
+      "hat": [[208, 160, 60], [47, 66, 86], [168, 69, 58], [224, 217, 198]],
+      "band": [[43, 48, 54], [181, 82, 60]],
+      "shawl": [[79, 100, 112], [154, 79, 62], [183, 174, 152]]
+    },
+    "animals": {"town_dog": 3, "town_dog_tan": 2, "town_cat": 4, "town_cat_ginger": 2, "town_hen": 8, "town_cock": 1}
   }
 }

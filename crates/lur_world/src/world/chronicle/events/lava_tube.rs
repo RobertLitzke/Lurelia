@@ -85,6 +85,7 @@ impl Process for LavaTube {
         let lining = self.lining.as_ref().map(|m| cx.mat(m)).transpose()?.unwrap_or(0);
         let cave = crate::world::cave::kind(cx, self.cave.as_deref())?;
         let rise = crate::world::cave::rise_per_m(cx, cave);
+        let laid = crate::world::cave::built(cx, cave);
         let (seed, cause) = (cx.seed, cx.cause);
         let pts: Vec<Vec2> = cx.points(&self.path)?;
         if pts.len() < 2 {
@@ -162,18 +163,20 @@ impl Process for LavaTube {
             centres.push(Vec3::new(p.x, y, p.y));
             radii.push(r);
         }
+        let mut along = 0.0;
         let tubes = &mut cx.state.get::<Tubes>().0;
         for k in 0..n - 1 {
             let frac = k as f32 / (n - 1) as f32;
             let lined = lining != 0 && frac >= self.lined[0] && frac <= self.lined[1];
-            tubes.push(Tube { a: centres[k], b: centres[k + 1], r: (radii[k] + radii[k + 1]) * 0.5, lining: if lined { lining } else { 0 }, wall, cave });
+            tubes.push(Tube { a: centres[k], b: centres[k + 1], r: (radii[k] + radii[k + 1]) * 0.5, lining: if lined { lining } else { 0 }, wall, cave, laid, along });
+            along += line[k].distance(line[k + 1]);
         }
         // Skylights: shafts where the roof fell in.
         for s in 0..self.skylights {
             let k = (((s as f32 + 1.0) / (self.skylights as f32 + 1.0) * n as f32) as usize).min(n - 1);
             let c = centres[k];
             let top = f.height(c.x, c.z) + 1.0;
-            tubes.push(Tube { a: c, b: Vec3::new(c.x, top, c.z), r: radii[k].min(self.radius) * 0.75, lining: 0, wall, cave });
+            tubes.push(Tube { a: c, b: Vec3::new(c.x, top, c.z), r: radii[k].min(self.radius) * 0.75, lining: 0, wall, cave, laid: false, along: 0.0 });
             cx.pois.push(Poi { name: "skylight into a lava tube".into(), pos: Vec2::new(c.x, c.z), cause });
         }
         if open_a {

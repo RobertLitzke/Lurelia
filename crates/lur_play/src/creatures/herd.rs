@@ -114,7 +114,7 @@ pub fn update(world: &mut hecs::World, species: &[Species], models: &[crate::mod
         }
         // Running, hunting, or in a display (creatures/display): the herd
         // doesn't steer it.
-        if matches!(crit.mood, Mood::Flee | Mood::Chase | Mood::Feed | Mood::Eat) || show.is_some() {
+        if crit.mood.busy() || crit.held || show.is_some() {
             continue;
         }
         let spacing = grp.spacing.max(0.5);

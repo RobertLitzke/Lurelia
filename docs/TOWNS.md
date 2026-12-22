@@ -237,6 +237,151 @@ its own `court`.
 `steps` names the stone for the treads of a plan 2 stepped lane (below);
 left out, the lane's own surface.
 
+### Rooms
+
+Behind every window of a generated building is a shallow furnished room, 1.5 m
+deep (2.25 m behind a shopfront), one or two window bays wide. The rest of the
+building is solid (`city.rs` `room_voxel`). A home may have curtains, a blind,
+a table, a shelf, a bed or a picture; a shop has a display in the window and
+stocked shelves. Levels coarser than 0.25 m draw only the room's back wall
+straight behind the glass, so windows keep their colour and light far off.
+
+About two rooms in three are lit after dark. Their walls are one of four lamp
+materials, each with its own time to come on and go out (the material key
+`lamp`: `dusk` 0 to 1, `until` an hour from 21 to 26), so a street lights up
+and goes to bed window by window.
+
+A city kit may change the materials with `rooms`: `wall` (an unlit room),
+`lamps` (four, earliest to bed first), `floors`, `wood`, `cloth` and `goods`
+(six). Left out, each has a default. A kit whose `glass` is not `see_through`
+(`window_dark`) hides its rooms and shows no light; `window_old` is the same
+dull pane made clear.
+
+### Building types and walk-in rooms
+
+On plan 2 each plot has a type (`town/massing.rs`): cottage, row house, shop,
+merchant, inn, smithy, warehouse, house, barn, shed, church, belfry or wall
+tower, from its district, its place and its size. A type decides the building's
+parts (a wing, a lean-to, a cross-wing, a church's tower and chancel) and its
+front (`dwelling.rs`). The city kit's `look` sets the style: `gables`, `pitch`,
+`shutters`, `shuttered`, `dormers`, `jetties`, `parapets` and `chimneys`. The
+gazetteer gives a place to stand to see one of each type.
+
+Inns, smithies, churches and bell towers have one real room on the ground
+floor and a door that stands open (`city.rs` `hall_voxel`): a bar, a hearth
+and tables; a forge, an anvil and a bench; pews and an altar; a winding stair
+to the bell. Their lamps (`rooms.hall_lamp`) burn at every hour.
+
+E does something in a town while the camera is away (`src/game/town.rs`): the
+notice board opens the logbook, an innkeeper takes a find for word of where
+the nearest other one lies, and the shop nearest the notice board gives a roll
+of film for two finds.
+
+### Street furniture
+
+`dress` in a city kit puts lamps, cafes, shop signs and window boxes on its
+towns (`events/town_dress.rs`). A kit inherits the whole `dress` of the kit it
+is `like`; one of its own replaces it whole, and `{}` leaves the town bare.
+Towns with `walkways` get none.
+
+- `lamp`, `lamp_gap`: a structure and the metres between two along a street.
+  They stand at the kerb, and at the corners of a square.
+- `cafes`, `cafe_cloth`: table structures and the materials for their `cloth`
+  slot. A cafe is up to three tables by a shopfront; every square without one
+  gets one. Never use a `door_*` material in a table: it becomes a sliding door.
+- `fascia`, `hanging`, `board`: sign styles for the name over a shopfront, a
+  board on a bracket, and the slate by the tables.
+- `shop_names`, `cafe_names`: dealt out in turn; `|` starts a new line.
+- `boxes`, `box_mat`, `flowers`: the share of houses with window boxes, what
+  the boxes are made of, and the flowers, one kind to a house.
+
+
+The rest of `dress` applies on plan 2 only:
+
+- `clutter`, `cluttered`: structures put against the front of each type of
+  building (by `Type::key`: `cottage`, `row_house`, `shop`, `inn`, `smithy`
+  and so on), and the share of buildings that have any.
+- `yard`, `yards`: structures for the yard behind a house, and the share
+  with one.
+- `centre`, `stalls`: what stands in the middle of a square, and the market's
+  stalls: three to five in a ring on the first square, never within 4 m of a
+  front door.
+- `fronts`: the small things on a house's front (`city.rs` `fit_fronts`):
+  `stoops`, `mats`, `lanterns`, `mail`, `pots` and `ivied` are the share of
+  houses with each (0 for none), and `step_mats`, `mat_mats`, `lantern_mat`,
+  `bracket`, `mail_mats`, `pot_mats`, `plants` and `ivy_mat` what they are
+  made of. Left out, a kit has a little of everything. The lanterns throw
+  light after dark. A lantern and a mailbox go on clear wall only, so a house
+  whose windows crowd its door has none.
+
+Every plan 2 town gets a `notice_board`, in the kit's `centre` or else at the
+edge of the first square or by a door.
+
+The town's line in the build log ends with the counts.
+
+A paved square owns its ground: the streets into it are cut square at its
+edge, so no rounded street end or pavement ring shows on it. Its lots still
+face the streets on paper that cross it.
+
+## Town life
+
+A town whose kit has a `folk` block has people in it, with dogs, cats and hens,
+while you explore. A race or a match has the streets to itself.
+
+The people are off by default: TOWNSPEOPLE in SETTINGS (`Settings::townspeople`)
+or `--people` on the command line brings them out, with no reload, and
+the church bell strikes the hours only while they are on. The animals, the smithy
+and the chimney smoke are there either way.
+
+When the town is built it records where people can go (`town/life.rs`,
+`World::towns`): the middle of each street and its width, the squares, each door
+with what the building is, cafe seats, stalls, chimneys, the church tower and the
+smithy. In a plan 2 town the building's type says what it is. In an older town
+its style does, and a library building's name (`use_of`). A `village` event
+records the same if its `folk` names a city kit.
+
+```json
+"folk": {
+  "per_house": 1.2, "most": 160,
+  "bodies": {"man": 3, "woman": 3, "child": 1.6, "elder": 1, "elder_woman": 1},
+  "wears": {"man": [["hair_short", "hat_flat_cap"], ["hair_long", "beard"]]},
+  "colours": {"coat": [[63, 84, 104], [110, 74, 56]]},
+  "animals": {"town_dog": 3, "town_cat": 5, "town_hen": 12, "town_cock": 2}
+}
+```
+
+- `per_house` is people for each house door, up to `most` in the town.
+- `bodies` weighs the five shapes.
+- `wears` lists outfits for each shape, by the part names in
+  `library/meshes/town_<shape>.json` under `extras`.
+- `colours` lists sRGB colours to draw from for `skin`, `hair`, `coat`, `trim`,
+  `vest`, `shirt`, `trousers`, `boot`, `skirt`, `apron`, `hat`, `band` and `shawl`.
+- `animals` is how many of each creature a town of forty doors has. A bigger town
+  has more. The names must contain `dog`, `cat`, `hen` or `cock`.
+
+A kit inherits the whole block from the kit it is `like`. `{}` empties the town, and
+so does an `abandon` event that names it.
+
+Each person has a home door and a day (`lur_play/src/folk/day.rs`), worked out from
+the town, the date and the clock: out after dawn, then shops, church, a knot of
+talkers on a square, a cafe seat, a stall or the quay, and home by dusk, leaving in time to walk it. A few stay
+out by the inn. One in seven stays in. Everyone within 120 m of you is where their
+day has them, and the nearest 40 are simulated and drawn (`folk/mod.rs`). They keep
+to the right, step round each other and out of the way of a car, wait for a seat to
+come free, stop to talk, and look at you when you are close. `Folk::scare` sends
+them running to a door facing away from the noise. Nothing calls it yet, because
+there are no guns or explosions while exploring.
+
+The people are meshes made by `tools/faceted/folk.py`. A kit gets about 14 looks
+(`folk/looks.rs`), and many people share each one.
+
+The church bell strikes the hours from 6 to 22. A smithy's hammer, talk near
+groups, dogs, hens and the cock are heard near by. Up to 14 chimneys within 130 m
+smoke, mostly in the morning and evening and more in the cold.
+
+`VG_FOLK_LOG=1` prints where everybody is every ten seconds. `VG_NO_FOLK=1` leaves
+out the animals, sounds and smoke as well, to time a frame without them.
+
 ## The event
 
 ```json
@@ -247,7 +392,8 @@ left out, the lane's own surface.
  "squares": 1, "landmarks": [{"structure": "market_cross", "near": "market"}]}
 ```
 
-Other keys: `bounds`, an outline the town stays inside (the ground an older
+Other keys: `known_for`, structures the town is known for, each in the
+smallest square it fits (plan 2); `bounds`, an outline the town stays inside (the ground an older
 settlement held); `jetties` (default true), false where the world has its
 own wharves; `waterfront` and `ribbon` (0 to 1, default 1), how hard the town
 is drawn to water and how far it strings out along the roads in; `gaps`,
@@ -255,7 +401,8 @@ metres between the houses of the closed blocks and at least this between
 library houses; `gradient` (default true),
 plots thinning toward the edge except along the roads in; `irregular`
 (default true), corner buildings filling odd corners; `plan` (default 1),
-which generator grows the town: 2 is the newer one
+which generator grows the town. The explore worlds' towns are all on 2, but
+for Lowmouth's stilt town; the kart worlds are on 1. Use 2 for a new town
 (see below).
 
 ### Plan 2
@@ -483,7 +630,9 @@ away. The road joined to it leaves the deck straight along its axis for 6 m
 before it curves away to meet the road square. A bridge set on its banks
 (no `height`) is reported by `--validate` when an end is left more than 5 m
 off the ground, or when it is more than 20 degrees off square to the water
-under it (not over a gorge 10 m or more deep).
+under it (not over a gorge 10 m or more deep). A `ribbon` with
+`"bridge": true` (docs/ROUTES.md) gets the same landings and is measured the
+same way, and can cross at any angle.
 
 `streets` lays fixed high streets before anything else grows, for a road the
 town didn't make, such as a race road through it:
@@ -735,7 +884,7 @@ An end that meets another deck (half a bridge, or a chain's next bay)
 or stands in the water (a chain's inner end) is not measured; a placed
 bridge's ends are judged open or not from the final water 0.5 to 2.5 m off.
 A placed bridge's ends face away from each other along its deck line: the
-structure's anchor is not its middle (bridge_bay's is at the pier end), so
+structure's anchor need not be its middle, so
 the tips `place.rs` gives can face the wrong way. An end that leads into a
 lava tube or `passage` tunnel, or onto a placed structure's floor at the
 deck's height with 1.75 m of air over it (a gate tower's arch), is a way

@@ -125,7 +125,6 @@ pub enum Setting {
     Style,
     Shadows,
     Slopes,
-    Creatures,
     Feathers,
     Msaa,
     View,
@@ -137,6 +136,7 @@ pub enum Setting {
     Ambience,
     Effects,
     Wildlife,
+    MusicOn,
     Music,
     /// Juice as a whole for one way of playing, and one kind of effect
     /// (juice/).
@@ -146,6 +146,8 @@ pub enum Setting {
     SlowMotion,
     /// The arena's replay of the player's death through the killer's eyes.
     KillCamera,
+    /// People in the towns while exploring.
+    Townspeople,
 }
 
 /// What a menu line does when chosen.
@@ -509,7 +511,6 @@ pub fn settings_items(p: &Prefs, in_world: bool, msaa_now: u32) -> Vec<Item> {
         set("STYLE", Setting::Style, soften(&p.settings.style.name().to_uppercase())),
         set("SHADOWS", Setting::Shadows, on(p.settings.shadows)),
         set("SLOPED GROUND", Setting::Slopes, on(p.settings.slopes)),
-        set("CREATURES", Setting::Creatures, if p.settings.smooth_creatures { "Smooth" } else { "Voxel" }.to_string()),
         set("FEATHERS", Setting::Feathers, on(p.settings.feathers)),
         set("ANTIALIASING", Setting::Msaa, msaa_label(p.msaa, msaa_now)),
         set("VIEW DISTANCE", Setting::View, view),
@@ -517,13 +518,15 @@ pub fn settings_items(p: &Prefs, in_world: bool, msaa_now: u32) -> Vec<Item> {
         set("FRAME CAP", Setting::FpsCap, fps_cap_label(p.fps_cap, p.vsync)),
         set("PERFORMANCE STATS", Setting::Stats, on(p.settings.show_stats)),
         set("KILL CAMERA", Setting::KillCamera, on(p.settings.kill_camera)),
+        set("TOWNSPEOPLE", Setting::Townspeople, on(p.settings.townspeople)),
         Item::new("JUICE", Choice::Juice),
         set("SOUND", Setting::Sound, on(p.sound.on)),
         set("VOLUME", Setting::Volume, p.sound.volume.to_string()),
         set("AMBIENCE", Setting::Ambience, p.sound.ambience.to_string()),
         set("EFFECTS", Setting::Effects, p.sound.effects.to_string()),
         set("WILDLIFE", Setting::Wildlife, p.sound.wildlife.to_string()),
-        set("MUSIC", Setting::Music, p.sound.music.to_string()),
+        set("MUSIC", Setting::MusicOn, on(p.sound.music_on)),
+        set("MUSIC LEVEL", Setting::Music, p.sound.music.to_string()),
         Item::new("BACK", Choice::Back),
     ]
 }
@@ -558,7 +561,6 @@ pub fn step(p: &mut Prefs, s: Setting, dir: i32) {
         Setting::Style => p.settings.style = p.settings.style.next(),
         Setting::Shadows => p.settings.shadows = !p.settings.shadows,
         Setting::Slopes => p.settings.slopes = !p.settings.slopes,
-        Setting::Creatures => p.settings.smooth_creatures = !p.settings.smooth_creatures,
         Setting::Feathers => p.settings.feathers = !p.settings.feathers,
         Setting::Msaa => {
             let n = SAMPLES.len() as i32;
@@ -582,12 +584,14 @@ pub fn step(p: &mut Prefs, s: Setting, dir: i32) {
         Setting::Ambience => p.sound.ambience = tens(p.sound.ambience, dir),
         Setting::Effects => p.sound.effects = tens(p.sound.effects, dir),
         Setting::Wildlife => p.sound.wildlife = tens(p.sound.wildlife, dir),
+        Setting::MusicOn => p.sound.music_on = !p.sound.music_on,
         Setting::Music => p.sound.music = tens(p.sound.music, dir),
         Setting::Juice(c) => p.settings.juice.toggle(c),
         Setting::JuiceLevel(c) => p.settings.juice.step(c, dir),
         Setting::DamageNumbers => p.settings.juice.damage_numbers = !p.settings.juice.damage_numbers,
         Setting::SlowMotion => p.settings.juice.slow_motion = !p.settings.juice.slow_motion,
         Setting::KillCamera => p.settings.kill_camera = !p.settings.kill_camera,
+        Setting::Townspeople => p.settings.townspeople = !p.settings.townspeople,
         Setting::View => {
             let n = VIEWS.len() as i32;
             let at = VIEWS.iter().position(|v| (*v - p.view).abs() < 1.0).unwrap_or(2) as i32;

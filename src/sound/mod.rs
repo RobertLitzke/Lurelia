@@ -8,7 +8,9 @@
 //!
 //! The mix is four buses -- ambience, effects (the guns, the player's own
 //! noises), wildlife (the animals' calls, call.rs) and music -- each with
-//! its own level in the settings, through one master.
+//! its own level in the settings, through one master. The music is made up
+//! as it plays too (`lur_audio::score`), out of what `mood.rs` makes of the
+//! game, and is off until it is asked for.
 //!
 //! Two rules hold for everything that runs in the audio callback: nothing
 //! allocates, locks or blocks there (the moment's numbers cross over through
@@ -19,6 +21,7 @@ pub mod bake;
 pub mod bed;
 pub mod call;
 pub mod fx;
+pub mod mood;
 pub mod voice;
 pub mod watch;
 
@@ -26,6 +29,7 @@ pub use crate::noises::{emit, listen, take_noises, Chime, Cry, Ground, Kind, Noi
 
 use fx::{Fx, Shot};
 use lur_audio::dsp::{Glide, OnePole, Room, Wander};
+use lur_audio::score::{Mood, Score};
 pub use lur_audio::{dsp, BLOCK};
 use lur_audio::{limit, place, Device, Player, Synth};
 use serde::{Deserialize, Serialize};
@@ -114,6 +118,9 @@ pub struct Levels {
     /// The animals' calls: low by default, so they add to a place without
     /// taking it over.
     pub wildlife: u8,
+    /// Whether there is music, which is a switch of its own: settings files
+    /// from before there was any already hold a level for it.
+    pub music_on: bool,
     pub music: u8,
 }
 
@@ -125,6 +132,7 @@ impl Default for Levels {
             ambience: 100,
             effects: 100,
             wildlife: 60,
+            music_on: false,
             music: 60,
         }
     }
@@ -136,7 +144,6 @@ pub enum Bus {
     Ambience,
     Effects,
     Wildlife,
-    #[allow(dead_code)] // the score, when there is one
     Music,
 }
 
@@ -151,7 +158,8 @@ impl Levels {
             Bus::Ambience => self.ambience,
             Bus::Effects => self.effects,
             Bus::Wildlife => self.wildlife,
-            Bus::Music => self.music,
+            Bus::Music if self.music_on => self.music,
+            Bus::Music => 0,
         };
         let c = |v: u8| (v.min(100) as f32 / 100.0).powi(2);
         c(self.volume) * c(bus)
@@ -167,6 +175,10 @@ pub struct Cue {
     pub facing: [f32; 2],
     pub levels: Levels,
     pub duck: f32,
+    /// What the music is to be like, and how much of it to let through,
+    /// which is not the ambience's `duck`: the menus have music too.
+    pub mood: Mood,
+    pub score: f32,
     /// The world drawn mirrored (a race's MIRROR): what is heard on the
     /// left comes from the right, as it is seen there. The game's own
     /// sounds (the UI) stay where they are.
@@ -181,6 +193,8 @@ impl Default for Cue {
             levels: Levels::default(),
             mirror: false,
             duck: 0.0,
+            mood: Mood::default(),
+            score: 0.0,
         }
     }
 }
@@ -201,6 +215,11 @@ const EFFECTS_LEVEL: f32 = 0.45;
 /// ten metres off peaks about -26 dBFS, a few dB over a breezy wood's bed
 /// so the calls stand out of the grass and leaves.
 const WILDLIFE_LEVEL: f32 = 0.95;
+
+/// How loud the music is at full strength, before the levels. The score is
+/// -20 to -25 dBFS by itself, so at the default levels a calm piece lies a
+/// little over the ambience and well under a gun.
+const MUSIC_LEVEL: f32 = 0.9;
 
 /// A call heard: what, from whom, how far and which way (a compass bearing,
 /// radians, 0 north), about how loud at its peak (dBFS at the current
@@ -290,6 +309,7 @@ struct Glides {
     ambience: Glide,
     effects: Glide,
     wildlife: Glide,
+    music: Glide,
     motor: Glide,
     motor_hz: Glide,
     motor_load: Glide,
@@ -328,6 +348,7 @@ impl Glides {
             ambience: g(0.6),
             effects: Glide::new(0.0, 0.05, br),
             wildlife: g(0.6),
+            music: g(0.4),
             motor: g(0.15),
             motor_hz: Glide::new(30.0, 0.06, br),
             motor_load: g(0.08),
@@ -376,8 +397,14 @@ impl Glides {
         self.ambience.to = c.levels.gain(Bus::Ambience) * c.duck.clamp(0.0, 1.0);
         self.effects.to = c.levels.gain(Bus::Effects) * c.duck.clamp(0.0, 1.0);
         self.wildlife.to = c.levels.gain(Bus::Wildlife) * c.duck.clamp(0.0, 1.0);
+        self.music.to = c.levels.gain(Bus::Music) * c.score.clamp(0.0, 1.0);
     }
 }
+
+/// The next score's seed, so two sittings do not hear the same pieces. The
+/// window moves it off zero by the clock (`Sound::new`); a bake does not, and
+/// comes out the same each time.
+static SEED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
 
 /// The mixer and the block it is handing out. It knows nothing about a
 /// device; `bake.rs` drives it into a file.
@@ -405,6 +432,7 @@ pub struct Mixer {
     /// are heard over a menu, which is where everything else goes quiet.
     menu: Fx,
     calls: call::Calls,
+    score: Score,
     muffle: [[OnePole; 2]; 2],
 }
 
@@ -433,6 +461,7 @@ impl Synth for Mixer {
             fx: Fx::new(),
             menu: Fx::new(),
             calls: call::Calls::new(),
+            score: Score::new(sr, SEED.fetch_add(0x9e37, std::sync::atomic::Ordering::Relaxed)),
             muffle: Default::default(),
         }
     }
@@ -492,6 +521,7 @@ impl Synth for Mixer {
         let amb = g.ambience.step();
         let eff = g.effects.step();
         let wild = g.wildlife.step();
+        let music = [g.music.v, g.music.step()];
         *left = [0.0; BLOCK];
         *right = [0.0; BLOCK];
         let mut m = Mix { l: left, r: right, sr: self.sr };
@@ -528,6 +558,15 @@ impl Synth for Mixer {
             fl[i] += ml[i] * MOTOR_LEVEL;
             fr[i] += mr[i] * MOTOR_LEVEL;
         }
+        // Nothing at all is worked out while the music is off, and it keeps
+        // its place while it is only turned down (the window out of focus).
+        let (mut sl, mut sr_) = ([0.0f32; BLOCK], [0.0f32; BLOCK]);
+        if music != [0.0; 2] {
+            self.score.set(self.cue.mood);
+            self.score.block(&mut sl, &mut sr_, music.map(|m| m * MUSIC_LEVEL));
+        } else if !self.cue.levels.music_on {
+            self.score.stop();
+        }
         let amb = AMBIENCE_LEVEL * amb;
         let eff = EFFECTS_LEVEL * eff;
         let wild = WILDLIFE_LEVEL * wild;
@@ -547,8 +586,8 @@ impl Synth for Mixer {
             if self.cue.mirror {
                 std::mem::swap(&mut l, &mut r);
             }
-            left[i] = limit(l + ul[i] * ui);
-            right[i] = limit(r + ur[i] * ui);
+            left[i] = limit(l + sl[i] + ul[i] * ui);
+            right[i] = limit(r + sr_[i] + ur[i] * ui);
         }
     }
 }
@@ -565,6 +604,8 @@ impl Sound {
     /// Open the default output device, or leave the game silent when there
     /// is none (`lur_audio::Device`).
     pub fn new(levels: Levels) -> Sound {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_millis() as u32);
+        SEED.store(now | 1, std::sync::atomic::Ordering::Relaxed);
         let device = Device::new(Cue { levels, ..Cue::default() }, levels.on);
         listen();
         Sound {
@@ -606,15 +647,10 @@ impl Sound {
         }
     }
 
-    /// Hand over this frame's moment.
-    pub fn update(&mut self, heard: Heard, facing: [f32; 2], duck: f32, mirror: bool) {
-        self.device.update(Cue {
-            heard,
-            facing,
-            levels: self.levels,
-            duck,
-            mirror,
-        });
+    /// Hand over this frame's moment, but for the levels, which are the
+    /// settings'.
+    pub fn update(&mut self, cue: Cue) {
+        self.device.update(Cue { levels: self.levels, ..cue });
     }
 
     /// The settings changed. Off lets go of the device; on takes it back.
@@ -626,6 +662,12 @@ impl Sound {
 
     pub fn playing(&self) -> bool {
         self.device.playing()
+    }
+
+    /// Whether there is music to be made: the settings ask for it and there
+    /// is something to play it on.
+    pub fn musical(&self) -> bool {
+        self.playing() && self.levels.gain(Bus::Music) > 0.0
     }
 
     /// The device's name and its sample rate.
@@ -667,6 +709,7 @@ mod tests {
             },
             duck: 1.0,
             mirror: false,
+            ..Cue::default()
         }
     }
 
@@ -1210,5 +1253,61 @@ mod tests {
         assert!((l.gain(Bus::Ambience) - 0.49).abs() < 1e-3);
         assert_eq!(Levels { on: false, ..l }.gain(Bus::Ambience), 0.0);
         assert_eq!(Levels { volume: 0, ..l }.gain(Bus::Ambience), 0.0);
+    }
+
+    /// There is no music until it is asked for, whatever level an older
+    /// settings file holds for it, and none is worked out.
+    #[test]
+    fn music_is_off_until_asked_for() {
+        let old: Levels = serde_json::from_str(r#"{"on":true,"volume":100,"music":100}"#).unwrap();
+        assert_eq!(old.gain(Bus::Music), 0.0);
+        let cue = Cue {
+            levels: old,
+            score: 1.0,
+            mood: Mood {
+                scene: lur_audio::score::Scene::Fight,
+                energy: 1.0,
+                ..Mood::default()
+            },
+            ..Cue::default()
+        };
+        assert!(render(cue, 6.0).iter().all(|x| *x == 0.0));
+        let on = render(
+            Cue {
+                levels: Levels { music_on: true, ..old },
+                ..cue
+            },
+            6.0,
+        );
+        assert!(db(rms(&on)) > -35.0, "{}", db(rms(&on)));
+    }
+
+    /// The loudest music under a round at the ear leaves the mix short of
+    /// its ceiling.
+    #[test]
+    fn music_leaves_room_for_the_guns() {
+        let levels = Levels {
+            volume: 100,
+            music: 100,
+            music_on: true,
+            ..Levels::default()
+        };
+        let mood = Mood {
+            scene: lur_audio::score::Scene::Fight,
+            energy: 1.0,
+            tension: 0.5,
+            ..Mood::default()
+        };
+        let x = render(
+            Cue {
+                levels,
+                score: 1.0,
+                mood,
+                ..Cue::default()
+            },
+            20.0,
+        );
+        let peak = x.iter().fold(0.0f32, |a, x| a.max(x.abs()));
+        assert!(db(peak) < -2.0, "{}", db(peak));
     }
 }

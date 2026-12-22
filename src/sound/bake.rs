@@ -95,10 +95,12 @@ pub fn run(args: &Args) {
     }
     let mut ear = Ear::default();
     let mut watch = Watch::default();
+    let mut feel = super::mood::Feel::default();
     let mut engine = Engine::new(RATE as f32);
     let levels = Levels {
         on: true,
         volume: 100,
+        music_on: args.music,
         ..Levels::default()
     };
     super::listen();
@@ -122,7 +124,9 @@ pub fn run(args: &Args) {
         let (eye, fwd) = game.listener();
         let facing = [fwd.x, fwd.z];
         watch.look(&game, step, eye);
-        for n in super::take_noises() {
+        let noises = super::take_noises();
+        feel.hear(&noises, eye);
+        for n in noises {
             if let super::Kind::Call { cry, seed, who, .. } = n.kind {
                 if calls.insert((n.key, seed)) {
                     let sp = if (who as usize) < game.ents.species.len() {
@@ -143,7 +147,8 @@ pub fn run(args: &Args) {
             }
         }
         heard = ear.hear(&game, step);
-        engine.set(Cue { heard, facing, levels, duck: 1.0, mirror: false });
+        feel.read(&game, &ear.why, &heard, step);
+        engine.set(Cue { heard, facing, levels, duck: 1.0, mood: feel.mood, score: 1.0, mirror: false });
         engine.fill(chunk, 2);
     }
     let (eye, _) = game.listener();
@@ -151,6 +156,7 @@ pub fn run(args: &Args) {
     for line in ear.lines(&heard) {
         println!("  {line}");
     }
+    println!("  {}", feel.line(args.music));
     // The first two seconds are the glides arriving from silence.
     let settle = (2 * RATE as usize * 2).min(out.len() / 2);
     let (rms, peak) = measure(&out[settle..]);
@@ -430,6 +436,10 @@ mod tests {
             ("clink_hard".into(), render(Kind::Clink(5.0), 0.35, None, |_| 1.0, 0)),
             ("thunk_soft".into(), render(Kind::Thunk(4.0), 0.35, None, |_| 1.0, 0)),
             ("thunk_hard".into(), render(Kind::Thunk(12.0), 0.8, None, |_| 1.0, 0)),
+            ("bell".into(), render(Kind::Bell, 0.8, None, |_| 1.0, 0)),
+            ("anvil".into(), render(Kind::Anvil, 0.5, None, |_| 1.0, 0)),
+            ("murmur_low".into(), render(Kind::Murmur(0), 0.4, None, |_| 1.0, 0)),
+            ("murmur_high".into(), render(Kind::Murmur(3), 0.4, None, |_| 1.0, 0)),
         ];
         for (name, s) in &baked {
             let (rms, peak) = measure(s);

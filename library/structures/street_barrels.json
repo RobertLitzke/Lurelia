@@ -1,0 +1,23 @@
+{
+  "name": "street_barrels",
+  "version": 1,
+  "introduced_by": "towns",
+  "notes": "Three casks by a wall, one standing on two, for an inn or a warehouse: 2 m by 1 m. The front faces local -Z.",
+  "size": [8, 8, 4],
+  "anchor": [4, 0, 2],
+  "foundation": 2,
+  "level": false,
+  "tags": ["town", "street"],
+  "slots": {"cask": "oak_post", "hoop": "trim_dark", "lid": "maple_planks"},
+  "ops": [
+    {"op": "cylinder", "base": [2, 0, 2], "radius": 1.5, "height": 4, "mat": "cask", "part": "timber"},
+    {"op": "cylinder", "base": [2, 1, 2], "radius": 1.8, "height": 1, "mat": "hoop", "part": "timber"},
+    {"op": "cylinder", "base": [2, 3, 2], "radius": 1.5, "height": 1, "mat": "lid", "part": "timber"},
+    {"op": "cylinder", "base": [6, 0, 2], "radius": 1.5, "height": 4, "mat": "cask", "part": "timber"},
+    {"op": "cylinder", "base": [6, 1, 2], "radius": 1.8, "height": 1, "mat": "hoop", "part": "timber"},
+    {"op": "cylinder", "base": [6, 3, 2], "radius": 1.5, "height": 1, "mat": "lid", "part": "timber"},
+    {"op": "cylinder", "base": [4, 4, 2], "radius": 1.5, "height": 4, "mat": "cask", "part": "timber"},
+    {"op": "cylinder", "base": [4, 5, 2], "radius": 1.8, "height": 1, "mat": "hoop", "part": "timber"},
+    {"op": "cylinder", "base": [4, 7, 2], "radius": 1.5, "height": 1, "mat": "lid", "part": "timber"}
+  ]
+}

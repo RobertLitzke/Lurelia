@@ -19,6 +19,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import _cat  # noqa: E402
 import cougar as base  # noqa: E402
 from _form import swapped  # noqa: E402
 from kit import hash3, mix, rgb, smooth  # noqa: E402
@@ -34,7 +35,7 @@ TAGS = base.TAGS
 JOINTS = base.JOINTS
 FEED = base.FEED
 head_at, EYE_S, HEAD_BACK, HEAD_NOSE = base.head_at, base.EYE_S, base.HEAD_BACK, base.HEAD_NOSE  # views.py
-EYE_UP = base.EYE_UP * 1.08
+EYE_UP = base.EYE_UP * 1.24
 
 COLOURS = dict(  # the entry's coat 196,166,122: paler and greyer than the mother's
     COAT=rgb(204, 170, 126),
@@ -47,13 +48,13 @@ COLOURS = dict(  # the entry's coat 196,166,122: paler and greyer than the mothe
     TUFT=rgb(70, 52, 36),
 )
 SPOT = rgb(96, 70, 46)  # the entry's spot colour
-ACCENTS = [base.NOSE, base.DARK, COLOURS["TUFT"], SPOT, base.LID, base.EYE, base.IRIS]
+ACCENTS = [base.NOSE, base.DARK, COLOURS["TUFT"], SPOT, base.EYE]
 
-# a kitten's head: rounder and a tenth bigger, with bigger round eyes and ears
-HEAD = [(s, (w * 1.10, a * 1.08, b * 1.04, br, jw, top)) for s, (w, a, b, br, jw, top) in base.HEAD]
-EAR_BASE = base.EAR_BASE * np.array([1.10, 1.0, 1.0]) + np.array([0.0, 0.010, 0.0])
-EAR_TIP = base.EAR_TIP * np.array([1.12, 1.0, 1.0]) + np.array([0.0, 0.022, 0.0])
-EYE_SIZE = (0.036, 0.023)
+# a kitten's head: rounder and bigger, a short muzzle, big round eyes and ears
+HEAD_PTS = _cat.shaped(x=1.10, y=1.24, z=1.02, down=1.02, muzzle=(0.96, 0.95, -7, 0), eyes=1.28)
+EAR_PTS = _cat.ear_shaped(x=1.10, y=1.24, z=1.02, wide=1.15, tall=1.05)
+EAR_BASE = _cat.ear_root(EAR_PTS, base.NOSE_AT, base.HEAD_PX)
+HEAD_OVER = dict(IRIS=rgb(120, 136, 140))  # a kitten's blue-grey eyes
 BONES = [{"ear_l": ("ear_l", "head", tuple(EAR_BASE * np.array([-1.0, 1.0, 1.0])), 0.02),
           "ear_r": ("ear_r", "head", tuple(EAR_BASE), 0.02)}.get(b[0], b) for b in base.BONES]
 
@@ -99,8 +100,7 @@ def marks(m, level, name, args, rest):
         base.add_pieces(m, [base.spot_shapes(PV, PT, casts)])
 
 
-SWAP = dict(COLOURS, SCALE=SCALE, BONES=BONES, HEAD=HEAD, EAR_BASE=EAR_BASE, EAR_TIP=EAR_TIP, EAR_W=1.2, EYE_SIZE=EYE_SIZE,
-            EYE_X=base.EYE_X * 1.10, EYE_UP=base.EYE_UP * 1.08,  # with the bigger head
+SWAP = dict(COLOURS, SCALE=SCALE, BONES=BONES, HEAD_PTS=HEAD_PTS, EAR_PTS=EAR_PTS, HEAD_OVER=HEAD_OVER, EYE_KW=dict(at=(0.05, 0.05), iris=0.80, pupil=0.50),
             TAIL=TAIL, TAIL_FAR=TAIL_FAR, TAIL_TIP=TIP, tail_colour=tail_colour, MARKS=marks)
 
 

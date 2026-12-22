@@ -685,6 +685,52 @@ fn recipe(k: Kind) -> Recipe {
         // pitch and a bandpassed ring where a trunk sounds, with a tick of
         // bark on the front. Softer and higher than a landing.
         Thunk(_) => r(&[tone(150.0, 110.0, 0.04, 0.8, 0.07), band(480.0, 3.5, 0.6, 0.05), low(320.0, 0.5, 0.04), band(2300.0, 1.5, 0.15, 0.01)], 0.3),
+        // A bronze bell: the hum, prime, minor third, fifth and octave a
+        // founder tunes to, the high ones gone first, under the clapper's
+        // knock. The hum outlasts the rest.
+        Bell => r(
+            &[
+                slow(tone(147.0, 147.0, 0.0, 0.34, 2.6), 0.006),
+                tone(294.0, 294.0, 0.0, 0.30, 1.5),
+                tone(349.6, 349.6, 0.0, 0.30, 1.2),
+                tone(441.0, 441.0, 0.0, 0.14, 0.8),
+                tone(590.0, 590.0, 0.0, 0.34, 0.9),
+                tone(884.0, 884.0, 0.0, 0.12, 0.35),
+                tone(1190.0, 1190.0, 0.0, 0.08, 0.2),
+                band(1500.0, 1.2, 0.35, 0.012),
+            ],
+            0.7,
+        ),
+        // Hammer on hot iron: a dull blow and the anvil's ring over it.
+        Anvil => r(
+            &[
+                low(700.0, 0.7, 0.02),
+                tone(1240.0, 1235.0, 0.0, 0.22, 0.16),
+                tone(2790.0, 2780.0, 0.0, 0.26, 0.24),
+                tone(4310.0, 4300.0, 0.0, 0.12, 0.12),
+                band(3600.0, 1.5, 0.35, 0.008),
+            ],
+            0.4,
+        ),
+        // Talk across a street: syllables on two voices, with a vowel over
+        // each and no words to make out. Three shapes for each voice.
+        Murmur(k) => {
+            let f = if k % 2 == 0 { 118.0 } else { 196.0 };
+            let v = [470.0, 620.0, 380.0][(k / 2 % 3) as usize];
+            let say = |at: f32, up: f32, form: f32, amp: f32| later(Layer { filt: Filt::Bp, cut: [form, form * 0.9], q: 1.6, ..slow(from(tone(f * up, f * up * 0.88, 0.18, amp, 0.075), Src::Saw), 0.045) }, at);
+            let gap = 0.17 + 0.02 * (k % 3) as f32;
+            r(
+                &[
+                    say(0.0, 1.05, v, 0.9),
+                    say(gap, 1.18, v * 1.5, 0.8),
+                    say(gap * 2.1, 1.0, v * 0.8, 0.9),
+                    say(gap * 3.3, 1.12, v * 1.3, 0.7),
+                    say(gap * 4.1, 0.92, v, 0.8),
+                    say(gap * 5.6, 0.86, v * 0.9, 0.6),
+                ],
+                0.5,
+            )
+        }
         Pad => r(&[tone(110.0, 420.0, 0.15, 0.8, 0.25), swept(slow(band(600.0, 1.5, 0.6, 0.25), 0.02), 2400.0, 0.2)], 0.5),
         Teleport => r(
             &[from(tone(300.0, 1400.0, 0.2, 0.4, 0.35), Src::Saw), swept(slow(band(1500.0, 2.0, 0.6, 0.3), 0.05), 5000.0, 0.25)],
@@ -787,6 +833,9 @@ pub fn place(n: &Noise, eye: Vec3, facing: [f32; 2], pitch: f32) -> Option<Shot>
                 // metres, a fifth of that at two kilometres.
                 Kind::Thunder(_) => 400.0,
                 Kind::Call { .. } => 2.0,
+                // Across the town and the fields about it.
+                Kind::Bell => 45.0,
+                Kind::Anvil => 5.0,
                 _ => 2.5,
             };
             let mut att = near / d.max(near);

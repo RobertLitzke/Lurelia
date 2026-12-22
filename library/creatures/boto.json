@@ -17,6 +17,7 @@
   },
   "behaviour": {
     "movement": "school",
+    "breath_s": 35,
     "walk_speed": 1.3,
     "flee_speed": 3.6,
     "wary": 8,

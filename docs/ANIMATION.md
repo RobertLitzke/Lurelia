@@ -210,8 +210,9 @@ role.
 
 ### Stride
 
-A four-legged rig with two-bone legs can plant its feet (`crates/lur_play/src/anim/stride.rs`).
-The deer, elk, coyote, bison and horse do, and anything `like` them. The rig opts in:
+A rig with two or four legs can plant its feet (`crates/lur_play/src/anim/stride.rs`): about 145
+animals do, counting those `like` one with a stride. A leg is two bones, two with a foot kept flat below them
+(the pterosaurs), or one bone. The rig opts in:
 
 ```json
 "stride": { "nod": 0.085, "lift": 0.12 }
@@ -220,6 +221,10 @@ The deer, elk, coyote, bison and horse do, and anything `like` them. The rig opt
 `nod` is how far the head dips as each forefoot lands at a walk, in radians (default 0.07; the
 coyote uses 0.025, a dog's head barely nods). `lift` is how high a foot is lifted at a walk, a
 share of the hip height (default 0.12; the bison uses 0.09). `{}` takes both defaults.
+
+Planted feet cost about 5 us an animal a step more than the sine gait, nearly all of it finding the
+ground: it is looked up only for a foot that is in the air, and past `walk::FEET_M` (25 m and 15 m
+more per metre of height) as the voxel rather than the drawn slope.
 
 - Each foot is set down on the ground as it is drawn (under any brush, on the drawn slope) and
   stays there in the world while the body passes over it. The leg reaches it by two-bone IK
@@ -233,22 +238,32 @@ share of the hip height (default 0.12; the bison uses 0.09). `{}` takes both def
 - A rig's leg is straight at rest and has no shoulder blade or pelvis to lend it reach, so the
   body is let down a little (3.5% of the hip height standing, 7 to 11% moving) and a foot is
   only set down where 97.5% of the straight leg reaches. A foot left further behind than that
-  is lifted whatever the gait says. Strides are shorter than the sine gait's (`stride::cycle`).
+  is lifted whatever the gait says, and however many others are up. Strides are shorter than the sine gait's (`stride::cycle`).
 - The body answers the feet: it rises and falls with the gait, the head nods with the
   forefeet, the hips roll over the hind foot that carries them at a walk, the body leans into
   a turn and sits back when slowing, and the neck takes back half the body's pitch so the
   head stays steadier than the body under it. Pitching never lifts a hip above where its foot
   was reckoned to be reached from.
+- On two legs (the raptors, tyrannosaurus, gallimimus, rhea) the feet alternate, the gaits are a
+  walk, a jog and a run (`motors::gait_for`, biped), and running the body bounds between steps.
+- A one-bone leg (badgers, boars, otters, marmots) can only be aimed at its foot. Its strides are
+  shorter, its body rocks and leans less, and rises over a leg that slants at rest (an otter's);
+  at a gallop its feet still dip into the ground a little.
+- Hoppers and sprawlers keep the motors' gait, but lean into turns and sway standing
+  (`motors::weight`). Birds on foot bob their heads at each step, shift their weight and flick
+  their tails (flight.rs).
 - Standing, a foot left out from under its hip by a stop or a turn on the spot steps back, the
   furthest out first and at most two at once; turning, it is set down ahead of the turn. Every
   5 to 14 s one foot shifts a little, the weight sways slowly, and grazing it sniffs.
+- At a change of gait the feet's shares of the cycle ease from one gait's to the next, so the
+  body does not jump, and a step takes longer the longer the leg.
 - Off the ground (swimming, falling) the feet are let go over 0.15 s and the sine gait moves
   the legs; on landing they are set down afresh. The pose page in the editor walks on the
   spot, so it keeps the sine gait.
 
-`stride::tests` walks each of the five through every gait, a stop and a turn on the spot, on
+`stride::tests` walks every animal with a stride through every gait, a stop and a turn on the spot, on
 the faceted rigs the game draws, and checks that a planted foot is drawn within 5% of the hip
-height of where it was set and that no joint jumps.
+height of where it was set (10% on one-bone legs) and that no joint jumps.
 
 ### Activities
 
@@ -351,35 +366,33 @@ from the position change.
 ### Pterosaurs
 
 The quetzalcoatlus and the pteranodon are modelled standing, plan `quadruped`, and open their
-wings only in flight. Each side has three bones:
+wings only in flight. Each side has:
 
-- `leg_fl` (`leg`, pair 0): the forelimb from shoulder to hand, with the inner membrane as a
-  sheet behind it. On the ground it walks as a front leg.
-- `wing_l` (`wing`, child of the forelimb, hinged low on it): the wing finger, folded up and
-  back along the side, with the part of the outer membrane that lies between it and the arm.
-- `panel_l` (`wing`, child of the finger, same hinge): the rest of the outer membrane, stored
-  behind the folded finger inside the inner membrane's outline, which fans out behind the
-  finger in flight.
+- `leg_fl` and `leg_fl_low` (`leg`, pair 0): the arm, bent at the elbow, from the shoulder to
+  the hand. On the ground it walks as a front leg.
+- `wing_l` (`wing`, child of the forearm, hinged at the knuckle): the wing finger with its membrane.
+- `panel_l` (`wing`, child of the finger, same hinge): the membrane behind the arm. It hangs on
+  the finger so it folds away with it, and turns back by as much as the finger turns, so in the
+  air it keeps with the forearm.
+- `leg_hl`, `leg_hl_low` and `foot_hl`: the hind leg, with a foot that lies flat on the ground and
+  trails in flight.
 
-Every bone that moves in flight has a `spread` angle: the forelimb rolls out level, the finger
-pitches down past the hand into line with it and swept back a little, the panel pitches on
-round behind it, and the neck, head, body and hind legs take their flight attitude. In the
-air `Flight::compose_spread` (flight.rs) eases each bone from rest to its spread angle as the
-wings open, beats the forelimb's roll on top as a bird's inner wing, flexes the finger as a
-tip, and lets the panel ride on the finger. Landing eases everything back to rest, which is
-the standing pose, so there is no separate fold. `fold_wings` leaves bones with `spread` alone.
+Every bone that moves in flight has a `spread` angle. `Flight::compose_spread` (flight.rs) turns
+each bone from rest to it as the wings open. `spread_arms` does the arms: the whole arm beats
+from the shoulder, the finger flexes as a tip and folds back a little on the way up. The body
+heaves against the beat (`Flight::heave`, the birds' too), more the slower the wings.
 
-The membrane geometry is laid out as the wing is in flight (one planform tapering from the
-inner membrane's width at the hand to the finger tip) and folded back to rest by each piece's
-spread angle, so the pieces meet without gaps when open. The layers sit one voxel apart across
-the side of the body, so the open wing is stepped by a voxel or two. A voxel of membrane that
-falls inside another bone's op (a thigh) moves with that bone and leaves a hole in flight.
-The panels are `loose` (Smooth parts above): sandwiched between the finger's membrane and the
-inner membrane at rest, joined into one surface they had no faces of their own and showed as
-slits in the open wing.
+Folded, the wing is a mesh of its own: a slim pleated blade up the flank from the wrist, the mesh
+file's `folded` twin of the wing bone. The spread finger and panel shrink into the knuckle as
+it grows, as a bird's do (`Pose::fold`). The `spread` angles in the library are worked out by the
+model's module: run `tools/faceted/animals/pteranodon.py` or `quetzalcoatlus.py` and it lists any
+that differ. `tools/faceted/posed.py` `spread_pose` poses them as the engine does. The displays'
+`wings` (a stretch) rears a pterosaur up on its hind legs, since it stands on its wings.
 
-A walker with wings and a `fly_height` takes off when it bolts (`Air` in walk.rs), so the
-quetzalcoatlus (`graze`) runs a few steps' worth of alarm and flies 25 to 50 m. The pteranodon
+A walker with wings and a `fly_height` takes off when it bolts (`Air` in walk.rs). It flies at the
+species' `fly_speed` (6.5 m/s if it names none), speeds up over the first fifth and slows over the
+last third, and banks round to a spot 25 to 50 m off, further for a faster flier: the
+quetzalcoatlus (`graze`, 16 m/s) goes 90 to 180 m. The pteranodon
 (`glide`) flies all the time as a `Flyer` and stands when it comes down on high ground.
 `creatures::birds::animate` and the `moves` sheet treat a rig with `spread` bones as winged.
 
@@ -391,32 +404,24 @@ it), and `crates/lur_play/src/anim/spine.rs` poses the whole body along a path: 
 point per bone, head first.
 
 ```
-mover (creatures/snake.rs)  ->  Spine (a path)  ->  pose_along  ->  one instance per part
- leads the head                 the body follows     bone angles
+mover (creatures/snake.rs)  ->  Track (a path)  ->  pose_serpent  ->  one instance per part
+ leads the head                  the body on it       bone angles
 ```
 
-- `Spine::lead` moves the head and pulls every point behind it back to its own
-  distance from the one ahead, so the body follows the head's track.
-- `Spine::settle` eases each point onto the ground under it, which is what
-  puts a snake over a rock rather than through it, and `tighten` takes the
-  stretch that leaves back out.
-- `pose_along` turns the path into bone angles: each bone's rotation is the
-  one that turns its rest direction onto the step from its own point to the
-  next, converted into the parent's frame. The chain is anchored at the head,
-  so the head lands exactly where the mover put it.
-- `add_wave` lays a travelling sine down the joints — radians per joint, not
-  metres sideways. Offsetting the path itself by anything near a bone's own
-  length folds it back on itself wherever the path is already curved (a snake
-  crawling out of its own coil), and a folded path throws the parts about.
-  The phase runs backwards as the snake advances, so the wave stands still on
-  the ground and the body slides through it.
-- `coil`, `drape` and `settled` (limp.rs) are paths and poses of their
-  own: a ring that rises as it goes round with the head lifted over it, a
-  body lying along a branch with its front curving off and hanging, and a
-  limp body for a snake that has let go of one.
-- `JOINT_RATE` holds every joint to 6 radians a second. A path can ask for
-  more than a body can give — a hairpin travelling down the length as a coil
-  unwinds — and the lag that costs reads as weight.
+- `Track` is where the head has been. Each point of the body lies on it at its own distance
+  behind the head (`body`), so the body goes exactly where the head went: a crawl's curves,
+  drawn by the mover swinging the head's heading in a sine, stand still on the ground while the
+  body slides through them. How far they swing comes from how long the body is for its girth.
+- A coil is a track that winds inward (`coiled`), and `stack` lifts one loop over another where
+  they cross. A snake over a rock, up a trunk or along a branch is the same code with the head
+  led somewhere else.
+- `raise` lifts the neck off the track in an S, for a warning or a look round.
+- `pose_serpent` turns the points into bone angles, each bone laid on the step from its own
+  point to the next, with the head turned part of the way to where it is looking.
+- `settled` (limp.rs) is the limp body of a snake that has let go of a branch.
+- `Spine`, where each point is dragged by the one ahead, is the older follower. The octopus's
+  arms and the trailing limbs below still use it, with `JOINT_RATE` holding every joint to 6
+  radians a second.
 
 ### Long necks and tails
 

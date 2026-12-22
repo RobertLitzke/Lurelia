@@ -23,6 +23,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import _whitetail as wt  # noqa: E402
 import deer as base  # noqa: E402
 from _form import swapped  # noqa: E402
 from kit import UP, catmull, mix, path_frames, place, poly, rgb, skin, smooth, transport  # noqa: E402
@@ -34,7 +35,7 @@ K = 1.1824 * 0.95
 SCALE = base.SCALE * K
 HEAD_FOCUS = tuple(np.array(base.HEAD_FOCUS) * K)
 REFS = base.REFS
-EYE_S, HEAD_BACK, HEAD_NOSE, head_at, SHAPE = base.EYE_S, base.HEAD_BACK, base.HEAD_NOSE, base.head_at, base.SHAPE
+HEAD_BACK, HEAD_NOSE, head_at, SHAPE = base.HEAD_BACK, base.HEAD_NOSE, base.head_at, base.SHAPE
 
 COLOURS = dict(
     COAT=rgb(176, 118, 68),
@@ -54,6 +55,7 @@ COLOURS = dict(
     EAR_RIM=rgb(60, 42, 30),
 )
 LEG_BLACK = rgb(34, 28, 25)
+EYE_RING = rgb(232, 214, 186)
 HORN = rgb(70, 58, 46)
 HORN_RIDGE = rgb(52, 43, 35)
 HORN_TIP = rgb(196, 182, 156)
@@ -122,7 +124,8 @@ def swaps(mod, colours, with_horns, tail_root, black_top=0.86):
 
         skin(m, rings, col, start="flat", end=path[-1] + fr[-1][0] * 0.06, organic=base.ORGANIC)
 
-    out = dict(colours, BODY=body_rows, HIND=hind, body_colour=body_colour, body=body, leg=leg, tail=tail)
+    head = wt.coat(mod.head, colours["MANE"], colours["MUZZLE"], EYE_RING)
+    out = dict(colours, head=head, BODY=body_rows, HIND=hind, body_colour=body_colour, body=body, leg=leg, tail=tail)
     if with_horns:
         out["antler"] = horn
     return out

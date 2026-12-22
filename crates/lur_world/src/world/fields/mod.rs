@@ -59,6 +59,43 @@ pub struct BiomeMats {
     /// How far this biome's ground reaches across its edges, metres (0: a
     /// hard edge, and no other biome reaches into it either).
     pub fringe: f32,
+    /// The biome's `far_cover`, if it has one.
+    pub far: Option<FarCard>,
+}
+
+/// The card a biome's ground carries from afar in place of grass
+/// (`library::FarCover`, drawn by mesh/sprites.rs).
+#[derive(Clone, Copy, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
+pub struct FarCard {
+    /// The ground it stands on, the biome's surface: not a path or a rock
+    /// in it.
+    pub ground: Mat,
+    /// The sprite layer, or None where nothing stands.
+    pub layer: Option<u8>,
+    pub tint: Mat,
+    /// Metres tall at full detail.
+    pub height: f32,
+    pub share: f32,
+}
+
+impl FarCard {
+    /// `def` on ground `ground`, its tint looked up by `mat`.
+    pub fn new(def: &crate::library::FarCover, ground: Mat, mat: impl Fn(&str) -> Option<Mat>) -> FarCard {
+        use crate::library::FarCard as Card;
+        use crate::mesh::sprites::layer;
+        let (l, height, share) = match def.card {
+            Card::Heath => (Some(layer::HEATH_PATCH as u8), 0.6, 0.9),
+            Card::Scrub => (Some(layer::SCRUB_PATCH as u8), 1.0, 0.2),
+            Card::None => (None, 0.0, 0.0),
+        };
+        FarCard {
+            ground,
+            layer: l,
+            tint: def.tint.as_deref().and_then(mat).unwrap_or(ground),
+            height: def.height.unwrap_or(height),
+            share: def.share.unwrap_or(share),
+        }
+    }
 }
 
 /// A loaded, built world: its settings, the library, the fields and the lists
@@ -138,6 +175,8 @@ pub struct World {
     pub standing: Vec<Option<Vec<u64>>>,
     /// Buildings, decks and piers imported from map data (city worlds).
     pub city: super::city::City,
+    /// The towns as their people know them (events `town`, `village`).
+    pub towns: Vec<super::town::life::TownLife>,
     /// Routed lines and what is built along them (world/route).
     pub ribbons: super::route::ribbon::Ribbons,
     /// Racing circuits (event `circuit`): their centrelines, for a race.

@@ -1,0 +1,8 @@
+{
+  "name": "room_lamp_evening",
+  "version": 1,
+  "introduced_by": "city",
+  "notes": "Plaster in a room behind a window, lit through the evening: dim by day, lamplit after dark. Generated buildings draw it behind their glass (docs/TOWNS.md, Rooms).",
+  "like": "room_lamp_early",
+  "lamp": {"dusk": 0.3, "until": 22.5}
+}

@@ -527,7 +527,7 @@ impl Roster {
                 continue;
             }
             // Picked over by the pack: what is left of the meat.
-            let mut c = super::carcass::Carcass::fresh(m.height, pos);
+            let mut c = super::carcass::Carcass::of(&models[m.model], m.morph.as_ref().map_or(1.0, |v| v.scale), pos);
             c.meat *= 0.3;
             let _ = world.insert_one(e, c);
             k.ent = Some(e);

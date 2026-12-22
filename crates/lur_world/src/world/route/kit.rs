@@ -120,14 +120,56 @@ pub struct KitDef {
     pub posts: Vec<PostDef>,
     #[serde(default)]
     pub piers: Option<PierDef>,
+    /// A graded road's rails and posts stand only where the land beside it
+    /// falls this far below the road within 8 m of its edge, metres: a
+    /// guard rail along a drop, and an open verge on the flat. Left out,
+    /// they run the whole way.
+    #[serde(default)]
+    pub guard_drop: Option<f32>,
     #[serde(default)]
     pub braces: Vec<BraceDef>,
     /// How far the deck sags at mid-span, metres (rope bridges).
     #[serde(default)]
     pub sag: f32,
+    /// The sag as a share of the span, when that is more than `sag`: a long
+    /// rope bridge hangs deeper than a short one.
+    #[serde(default)]
+    pub sag_rate: f32,
+    /// Cut the line's two ends square across it. Left out, each end is
+    /// rounded off, reaching up to the kit's own reach past its last point.
+    #[serde(default)]
+    pub square: bool,
+    /// The stone a bridge of this kit has under and beside its ends, where
+    /// a bank is built up to meet it; the world's own stone if left out.
+    #[serde(default)]
+    pub abutment: Option<String>,
+    /// A piece of another kit stood across the line at each end: a rope
+    /// bridge's gate, a causeway's pair of pylons.
+    #[serde(default)]
+    pub ends: Option<EndDef>,
     /// The kit for stretches that leave the ground; none keeps this one.
     #[serde(default)]
     pub span: Option<String>,
+    /// A graded road's bridges over water: where the line crosses a river or
+    /// a lake of any depth it is carried straight from bank to bank on the
+    /// `span` kit, the deck no lower than the banks and its underside at
+    /// least this far over the water, metres. Left out, the road stops at
+    /// one bank and goes on at the other: a ford.
+    #[serde(default)]
+    pub over_water: Option<f32>,
+    /// With `over_water`: water no deeper than this is still a ford, metres.
+    #[serde(default)]
+    pub ford: f32,
+    /// A trail that goes down into water and comes out on the far side:
+    /// nothing is graded, filled or decked in between.
+    #[serde(default)]
+    pub wades: bool,
+    /// A stone bridge's arches and piers under the deck.
+    #[serde(default)]
+    pub arches: Option<ArchDef>,
+    /// Structures stood along the line (statues over a bridge's piers).
+    #[serde(default)]
+    pub stands: Vec<StandDef>,
     /// Air carved above the surface, metres: a tunnel's headroom.
     #[serde(default)]
     pub clear: f32,
@@ -165,6 +207,65 @@ pub struct DeckDef {
     /// The rest of the slab; the top material when left out.
     #[serde(default)]
     pub under: Option<String>,
+    /// [board, gap] in metres: the top row laid as separate boards across
+    /// the line with the `under` showing between them. Give the deck a
+    /// `thick` of at least 0.5, so there is an under to show.
+    #[serde(default)]
+    pub boards: Option<[f32; 2]>,
+}
+
+/// Masonry arches under a deck: a pier every bay, down to the ground, a
+/// half-ellipse between each two, and the wall over it up to the deck. The
+/// bays are stretched or closed up so a whole number fits the line, and
+/// posts and stands with the same `every` go with them.
+#[derive(Deserialize, Clone, Debug, schemars::JsonSchema)]
+pub struct ArchDef {
+    /// Pier to pier, middle to middle, metres. A line starts and ends in
+    /// the middle of a pier.
+    pub every: f32,
+    /// A pier's thickness along the line, metres.
+    pub pier: f32,
+    /// From where the arch springs up to its top, metres.
+    pub rise: f32,
+    /// From the top of the arch up to the deck's surface, metres.
+    pub crown: f32,
+    /// How far a pier's rounded cutwater stands out past the deck's edge.
+    #[serde(default)]
+    pub nose: f32,
+    pub mat: String,
+    /// The ring of stones round each arch, standing out of the wall by a
+    /// voxel or two.
+    pub ring: String,
+}
+
+/// A structure stood on or beside the line, over and over.
+#[derive(Deserialize, Clone, Debug, schemars::JsonSchema)]
+pub struct StandDef {
+    pub structure: String,
+    /// left or right.
+    #[serde(default = "left")]
+    pub side: String,
+    /// Metres outward from the surface edge to its anchor.
+    #[serde(default)]
+    pub out: f32,
+    pub every: f32,
+    /// Height of its anchor over the surface, metres.
+    #[serde(default)]
+    pub up: f32,
+}
+
+/// What stands at each end of a line.
+#[derive(Deserialize, Clone, Debug, schemars::JsonSchema)]
+pub struct EndDef {
+    /// The kit it is drawn with; its rails are what stand across the line.
+    pub kit: String,
+    /// How much of the line it takes up, metres.
+    #[serde(default = "half_m")]
+    pub long: f32,
+    /// How far in from the line's end it starts, metres. A line trimmed to a
+    /// rock face (`to_rock`) counts this from the face.
+    #[serde(default)]
+    pub inset: f32,
 }
 
 /// A member running the whole length: a guard rail, a kerb, a rope.
@@ -243,6 +344,12 @@ pub struct PierDef {
 fn eighty() -> f32 {
     80.0
 }
+fn left() -> String {
+    "left".into()
+}
+fn half_m() -> f32 {
+    0.5
+}
 fn quarter() -> f32 {
     0.25
 }
@@ -299,6 +406,69 @@ pub struct Piers {
     pub min_drop: f32,
 }
 
+/// `ArchDef`, its materials resolved.
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Arches {
+    pub every: f32,
+    pub pier: f32,
+    pub rise: f32,
+    pub crown: f32,
+    pub nose: f32,
+    pub mat: Mat,
+    pub ring: Mat,
+}
+
+/// How deep under its deck an arched bridge's piers may go, metres.
+const PIER_DEEP: f32 = 30.0;
+
+impl Arches {
+    /// The stone `up` m over the surface (negative: under it), `a` m out
+    /// from the middle of a deck `half` m wide each side and `s` m along.
+    fn voxel(&self, half: f32, a: f32, up: f32, s: f32) -> Option<Mat> {
+        if up > 0.0 {
+            return None;
+        }
+        // From the nearest pier's middle.
+        let u = s.rem_euclid(self.every);
+        let u = u.min(self.every - u);
+        let p = self.pier * 0.5;
+        if u <= p {
+            // The pier, a metre wider than the wall each side, and the
+            // cutwater rounding out of it, drawn in toward its cap.
+            if a <= half + 1.0 && up < -0.5 {
+                return Some(self.mat);
+            }
+            let head = ((-self.crown - up) / self.rise).clamp(0.0, 1.0).sqrt();
+            let round = (1.0 - (u / p) * (u / p)).max(0.0).sqrt();
+            return (a <= half + 1.0 + (self.nose - 1.0).max(0.0) * round * head && up < -self.crown).then_some(self.mat);
+        }
+        let w = self.every * 0.5 - p;
+        let x = self.every * 0.5 - u;
+        let spring = -self.crown - self.rise;
+        let top = |grow: f32| {
+            let q = x / (w + grow);
+            if q >= 1.0 { f32::MIN } else { spring + (self.rise + grow) * (1.0 - q * q).sqrt() }
+        };
+        if up < spring || up < top(0.0) {
+            return None;
+        }
+        if up < top(0.5) {
+            return (a <= half + 0.5).then_some(self.ring);
+        }
+        (a <= half).then_some(self.mat)
+    }
+}
+
+/// `StandDef`, its structure found.
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Stand {
+    pub def: usize,
+    pub left: bool,
+    pub out: f32,
+    pub every: f32,
+    pub up: f32,
+}
+
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Walk {
     pub width: f32,
@@ -333,13 +503,30 @@ pub struct Kit {
     pub deck_thick: f32,
     pub deck_mat: Mat,
     pub deck_under: Mat,
+    /// The deck's boards and the gaps between them, metres (0: one slab).
+    pub boards: [f32; 2],
     pub rails: Vec<Rail>,
     pub posts: Vec<Post>,
     pub braces: Vec<Brace>,
     pub piers: Option<Piers>,
     pub sag: f32,
+    pub sag_rate: f32,
+    /// The line's two ends are cut square across it.
+    pub square: bool,
+    /// What faces the banks at a bridge's ends (0: stone).
+    pub abutment: Mat,
+    /// What stands at each end: a kit's index, how long and how far in.
+    pub ends: Option<(usize, f32, f32)>,
     /// Index into the world's kit list for airborne stretches.
     pub span: Option<usize>,
+    /// Bridges over water, and the clearance under them (`KitDef::over_water`).
+    pub over_water: Option<f32>,
+    pub ford: f32,
+    pub wades: bool,
+    /// `KitDef::guard_drop`, and the kit without its rails and posts.
+    pub guard: Option<(f32, usize)>,
+    pub arches: Option<Arches>,
+    pub stands: Vec<Stand>,
     pub clear: f32,
     pub lift: f32,
     pub max_span: f32,
@@ -355,6 +542,7 @@ impl Kit {
     /// Resolve a kit file's names. Unknown materials are reported and skipped.
     pub fn build(def: &KitDef, lib: &Library, warn: &mut dyn FnMut(String)) -> Kit {
         let mut missing: Vec<String> = Vec::new();
+        let mut missing_stands: Vec<String> = Vec::new();
         let mut mat = |n: &str| -> Mat {
             lib.material(n).unwrap_or_else(|| {
                 missing.push(n.to_string());
@@ -428,9 +616,29 @@ impl Kit {
             min_drop: p.min_drop,
         });
         let lining = if def.ground == "bore" { def.shoulder.as_deref().map_or(0, &mut mat) } else { 0 };
+        let abutment = def.abutment.as_deref().map_or(0, &mut mat);
+        let arches = def.arches.as_ref().map(|a| Arches {
+            every: a.every.max(2.0),
+            pier: a.pier.max(0.5),
+            rise: a.rise.max(0.25),
+            crown: a.crown.max(0.5),
+            nose: a.nose,
+            mat: mat(&a.mat),
+            ring: mat(&a.ring),
+        });
+        let mut stands = Vec::new();
+        for s in &def.stands {
+            match lib.structures.iter().position(|d| d.name == s.structure) {
+                Some(d) => stands.push(Stand { def: d, left: s.side != "right", out: s.out, every: s.every.max(1.0), up: s.up }),
+                None => missing_stands.push(s.structure.clone()),
+            }
+        }
         drop(mat);
         for n in missing {
             warn(format!("kit {}: unknown material {n}", def.name));
+        }
+        for n in missing_stands {
+            warn(format!("kit {}: unknown structure {n}", def.name));
         }
         let ground = match def.ground.as_str() {
             "deck" => Ground::Deck,
@@ -459,6 +667,10 @@ impl Kit {
             reach = reach.max(p.radius);
         }
         let mut drop = deck_thick;
+        if let Some(a) = &arches {
+            reach = reach.max(half + 1.0 + a.nose);
+            drop = PIER_DEEP;
+        }
         for b in &braces {
             reach = reach.max(b.from[0].abs().max(b.to[0].abs()) + b.thick);
             rise = rise.max(b.from[1].max(b.to[1]) + b.thick);
@@ -479,12 +691,23 @@ impl Kit {
             deck_thick,
             deck_mat,
             deck_under,
+            boards: def.deck.as_ref().and_then(|d| d.boards).map_or([0.0; 2], |b| [b[0].max(0.25), b[1].max(0.0)]),
             rails,
             posts,
             braces,
             piers,
             sag: def.sag,
+            sag_rate: def.sag_rate,
+            square: def.square,
+            abutment,
+            ends: None,
             span: None,
+            over_water: def.over_water,
+            ford: def.ford,
+            wades: def.wades,
+            guard: None,
+            arches,
+            stands,
             clear: def.clear,
             lift: def.lift,
             max_span: def.max_span,
@@ -492,6 +715,23 @@ impl Kit {
             rise,
             drop,
         }
+    }
+
+    /// This kit with its arches, and what repeats with them, closed up or
+    /// stretched so a whole number of bays fits a line `length` m long.
+    pub fn fitted(&self, length: f32) -> Kit {
+        let mut k = self.clone();
+        if let Some(a) = k.arches.as_mut() {
+            let bay = a.every;
+            let every = length / (length / bay).round().max(1.0);
+            a.every = every;
+            for e in k.posts.iter_mut().map(|p| &mut p.every).chain(k.stands.iter_mut().map(|s| &mut s.every)) {
+                if (*e - bay).abs() < 0.01 {
+                    *e = every;
+                }
+            }
+        }
+        k
     }
 
     /// A stair cut into rock (Jokulgil's carved steps) or a kit with
@@ -526,7 +766,14 @@ impl Kit {
         // The deck slab. Graded land already holds the surface, so only a
         // flying stretch fills it in.
         if decked && a <= self.half && up <= 0.0 && up > -self.deck_thick {
-            return Some(if up > -0.3 { self.deck_mat } else { self.deck_under });
+            let gap = self.boards[1] > 0.0 && s.rem_euclid(self.boards[0] + self.boards[1]) >= self.boards[0];
+            if up > -0.25 && gap {
+                return None;
+            }
+            return Some(if up > if gap { -0.25 } else { -0.3 } { self.deck_mat } else { self.deck_under });
+        }
+        if let Some(m) = self.arches.filter(|_| decked).and_then(|r| r.voxel(self.half, a, up, s)) {
+            return Some(m);
         }
         // Pavements and their kerb.
         if let Some(w) = self.walk {

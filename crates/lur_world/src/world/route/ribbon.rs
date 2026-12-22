@@ -29,6 +29,11 @@ pub struct Seg {
     /// A level segment is a landing; a sloping one is a flight of as many
     /// risers as its rise holds, each going an even share of its length.
     pub stair: bool,
+    /// Cut off along a line across its start and its end, instead of rounded
+    /// off by the kit's reach: the way the cut faces, along the line (zero:
+    /// not cut). At a joint both pieces share one cut, half way round the
+    /// bend, so neither draws its posts on into the other.
+    pub cut: [Vec2; 2],
 }
 
 /// A support under a deck.
@@ -122,6 +127,12 @@ impl Ribbons {
             hi = hi.max(s.a.y.max(s.b.y) + kit.rise + kit.clear + 1.0);
         }
         (lo, hi, follow)
+    }
+
+    /// Do two segments belong to one line, laid end to end?
+    fn one_line(&self, a: u32, b: u32) -> bool {
+        let (lo, hi) = (a.min(b) as usize, a.max(b) as usize);
+        self.segs[lo..=hi].windows(2).all(|w| w[0].kit == w[1].kit && w[1].s0 > w[0].s0 && w[0].b.distance_squared(w[1].a) < 1e-4)
     }
 
     /// Is the point on or beside a ribbon? Plants and features keep clear.
@@ -266,6 +277,26 @@ fn stair_column(kit: &Kit, s: &Seg, along: f32, across: f32, s_m: f32, g: f32, v
     any
 }
 
+/// Is `p` on the deck of another line of segment `me`'s kit, at its level?
+/// Where walks join, the rail along one leaves a way through onto the other.
+/// Only abreast of the other line, not past its end, so a rail on the far
+/// side of a junction stands.
+fn on_joining_deck(r: &Ribbons, near: &[(u32, &Seg)], me: usize, p: Vec2, y: f32) -> bool {
+    let (id, s) = near[me];
+    near.iter().any(|&(other, q)| {
+        if other == id || q.kit != s.kit || !q.decked || r.one_line(id, other) {
+            return false;
+        }
+        let (a, b) = (Vec2::new(q.a.x, q.a.z), Vec2::new(q.b.x, q.b.z));
+        let along = b - a;
+        let t = (p - a).dot(along) / along.length_squared().max(1e-6);
+        (0.0..=1.0).contains(&t) && p.distance(a + along * t) < r.kits[q.kit as usize].half && (q.a.y + (q.b.y - q.a.y) * t - y).abs() < JOIN_STEP
+    })
+}
+
+/// How far apart in height two walks may be and still join, metres.
+const JOIN_STEP: f32 = 1.0;
+
 /// Draw the listed ribbons into a padded chunk. `ground` gives the generated
 /// land height of a padded column, for the kits that follow it.
 #[allow(clippy::too_many_arguments)]
@@ -282,6 +313,13 @@ pub fn draw(r: &Ribbons, list: &[u32], v: &mut [Mat], o: Vec3, vsize: f32, pad: 
             let (below, above) = if s.stair { (STAIR_FILL + 1.0, STAIR_CLEAR.max(kit.clear)) } else { (kit.drop, kit.clear) };
             kit.ground == Ground::Follow || (s.a.y.min(s.b.y) - below - 1.0 < y1 && s.a.y.max(s.b.y) + kit.rise + above + 1.0 > y0)
         })
+        .collect();
+    // The walks with rails, for the ways through where they join.
+    let railed: Vec<(u32, &Seg)> = list
+        .iter()
+        .filter(|&&id| id & PIER_BIT == 0)
+        .map(|&id| (id, &r.segs[(id & ID_MASK) as usize]))
+        .filter(|(_, s)| s.decked && !s.stair && r.kits[s.kit as usize].half > 0.0 && (!r.kits[s.kit as usize].rails.is_empty() || !r.kits[s.kit as usize].posts.is_empty()))
         .collect();
     let piers: Vec<&Pier> = list
         .iter()
@@ -327,18 +365,32 @@ pub fn draw(r: &Ribbons, list: &[u32], v: &mut [Mat], o: Vec3, vsize: f32, pad: 
                 }
                 // Signed offset across the line, positive to its left.
                 let dir = (b - a).normalize_or_zero();
+                if (p - a).dot(s.cut[0]) < 0.0 || (p - b).dot(s.cut[1]) > 0.0 {
+                    continue;
+                }
                 let across = (p - (a + (b - a) * t)).dot(Vec2::new(dir.y, -dir.x));
                 let s_m = s.s0 + t * a.distance(b);
                 let base = if kit.ground == Ground::Follow { g } else { s.a.y + (s.b.y - s.a.y) * t };
-                let (lo, hi) = (base - kit.drop - vsize, base + kit.rise + kit.clear + vsize);
+                // The land a road was graded into is gone (a flood cut it
+                // back): its rails and posts went with it.
+                if kit.ground == Ground::Grade && !s.decked && g < base - crate::world::chronicle::geom::GAP {
+                    continue;
+                }
+                let (mut lo, hi) = (base - kit.drop - vsize, base + kit.rise + kit.clear + vsize);
+                if kit.arches.is_some() {
+                    // Piers stand a little into the ground and no deeper.
+                    lo = lo.max(g - 1.5);
+                }
                 let py0 = (((lo - o.y) / vsize).floor().max(0.0)) as usize;
                 let py1 = (((hi - o.y) / vsize).ceil().clamp(0.0, pady as f32)) as usize;
                 // A bored passage only exists inside rock: outside it, where
                 // the line leaves the hill, it writes nothing at all.
                 let bore = kit.ground == Ground::Bore;
+                let joins = across.abs() >= kit.half && railed.iter().position(|(_, q)| std::ptr::eq(*q, *s)).is_some_and(|me| on_joining_deck(r, &railed, me, p, base));
                 for py in py0..py1 {
                     let up = o.y + (py as f32 + 0.5) * vsize - base;
                     match kit.voxel(across, up, s_m, s.decked) {
+                        Some(_) if joins && up > 0.0 => {}
                         Some(m) => {
                             let i = idx(px, py, pz);
                             if bore && v[i] == AIR {
@@ -377,5 +429,50 @@ impl crate::world::chronicle::EventState for Ribbons {
         let mut r = self;
         r.index();
         w.ribbons = r;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A walk 20 m long with a rail each side, and a second one that joins
+    /// it from the left at its middle.
+    fn walks() -> Ribbons {
+        let lib = crate::fixture::library();
+        let rail = |side: &str| serde_json::json!({"side": side, "out": 0.0, "from": 0.75, "to": 1.0, "thick": 0.25, "mat": "fix_bark"});
+        let def = serde_json::from_value(serde_json::json!({
+            "name": "fix_walk", "ground": "deck", "width": 1.5, "mat": "fix_rock", "lift": 1.75,
+            "deck": {"thick": 0.25, "mat": "fix_rock"}, "rails": [rail("left"), rail("right")]
+        }))
+        .unwrap();
+        let kit = Kit::build(&def, lib, &mut |w| panic!("{w}"));
+        let seg = |a: Vec3, b: Vec3, s0: f32| Seg { a, b, kit: 0, s0, decked: true, stair: false, cut: [Vec2::ZERO; 2] };
+        let v = |x: f32, z: f32| Vec3::new(x, 4.0, z);
+        let mut r = Ribbons { kits: vec![kit], segs: vec![seg(v(2.0, 8.0), v(7.0, 8.0), 0.0), seg(v(7.0, 8.0), v(14.0, 8.0), 5.0), seg(v(8.0, 14.0), v(8.0, 8.0), 0.0)], ..Ribbons::default() };
+        r.index();
+        r
+    }
+
+    /// The rail is open where the other walk joins, whole on the far side
+    /// and away from the join, and the joining walk's own rails stop there.
+    #[test]
+    fn rails_open_where_walks_join() {
+        let r = walks();
+        let (pad, vs) = (64usize, 0.25f32);
+        let idx = |x: usize, y: usize, z: usize| x + pad * (z + pad * y);
+        let mut v = vec![AIR; pad * pad * pad];
+        let list = r.near(0.0, 0.0, 16.0, 16.0);
+        draw(&r, &list, &mut v, Vec3::ZERO, vs, pad, pad, idx, |_, _| 0.0);
+        let half = r.kits[0].half;
+        let rail = |x: f32, z: f32| v[idx((x / vs) as usize, ((4.0 + 0.875) / vs) as usize, (z / vs) as usize)] != AIR;
+        let edge = half + 0.1;
+        assert!(!rail(8.0, 8.0 + edge), "a rail runs across the join");
+        assert!(rail(8.0, 8.0 - edge), "the far side has lost its rail");
+        assert!(rail(4.0, 8.0 + edge) && rail(4.0, 8.0 - edge), "the rail away from the join is gone");
+        assert!(rail(8.0 + edge, 12.0) && rail(8.0 - edge, 12.0), "the joining walk has lost its rails");
+        assert!(!rail(8.0 + edge, 8.0) && !rail(8.0 - edge, 8.0), "the joining walk's rails run on over the other");
+        // A bend in one line takes nothing off its own rails.
+        assert!(rail(7.0, 8.0 - edge) && rail(6.5, 8.0 + edge));
     }
 }

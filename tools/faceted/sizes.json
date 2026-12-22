@@ -46,6 +46,8 @@
  "marbled_murrelet": 0.9421,
  "monkey": 1.0625,
  "moose": 1.15,
+ "moose_female": 1.035,
+ "moose_juvenile": 1.035,
  "mossback_deer": 0.9236,
  "mule_deer": 0.9218,
  "mule_deer_female": 0.954,

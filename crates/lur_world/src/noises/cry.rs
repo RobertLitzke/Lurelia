@@ -137,6 +137,10 @@ cries! {
     Clash, "clash", 100.0, 1.0, clash;
     /// A rabbit stamping a hind foot.
     Thump, "thump", 75.0, 0.64, thump;
+    /// A cock crowing.
+    Crow, "crow", 95.0, 0.7, crow;
+    /// A hen talking to herself as she feeds.
+    Cluck, "cluck", 68.0, 0.8, cluck;
 }
 
 impl Cry {
@@ -1779,15 +1783,75 @@ fn clash(p: &mut Pattern, b: &Build, r: &mut Rng) {
     }
 }
 
+fn crow(p: &mut Pattern, b: &Build, r: &mut Rng) {
+    // Cock-a-doodle-doo: two short, one up, and the long one falling away.
+    let f = r.range(560.0, 680.0);
+    let mut t = 0.0;
+    for (k, dur, amp) in [([0.80, 0.95, 0.90], 0.15, 0.7), ([1.05, 1.20, 1.05], 0.14, 0.8), ([1.15, 1.50, 1.30], 0.28, 1.0), ([1.25, 1.42, 0.72], r.range(0.75, 1.1), 0.95)] {
+        let dur = dur * b.tk;
+        p.push(Syl {
+            src: Src::Rough,
+            at: t,
+            dur,
+            hz: b.hz(k.map(|x| x * f)),
+            mid: 0.3,
+            attack: 0.03,
+            release: 0.08,
+            amp,
+            form: b.form([1100.0, 2100.0, 3300.0]),
+            form_end: b.form([850.0, 1700.0, 3000.0]),
+            fgain: [1.0, 0.8, 0.4],
+            fq: 3.5,
+            bright: 0.7,
+            breath: 0.15,
+            jitter: 0.02,
+            rough: 0.3,
+            ..Syl::default()
+        });
+        t += dur + 0.05 * b.tk;
+    }
+}
+
+fn cluck(p: &mut Pattern, b: &Build, r: &mut Rng) {
+    let n = 2 + r.next() % 4;
+    let f = r.range(420.0, 540.0);
+    let mut t = 0.0;
+    for i in 0..n {
+        // The last is sometimes drawn out and up.
+        let long = i + 1 == n && r.unit() < 0.3;
+        let dur = if long { r.range(0.2, 0.32) } else { r.range(0.05, 0.08) } * b.tk;
+        p.push(Syl {
+            src: Src::Rough,
+            at: t,
+            dur,
+            hz: b.hz(if long { [f, f * 1.1, f * 1.5] } else { [f * 1.1, f, f * 0.75] }),
+            mid: 0.4,
+            attack: 0.006,
+            release: 0.03,
+            amp: r.range(0.6, 1.0),
+            form: b.form([900.0, 1700.0, 2900.0]),
+            form_end: b.form([800.0, 1500.0, 2700.0]),
+            fgain: [1.0, 0.7, 0.3],
+            fq: 4.0,
+            bright: 0.6,
+            breath: 0.2,
+            jitter: 0.03,
+            rough: 0.3,
+            ..Syl::default()
+        });
+        t += dur + r.range(0.14, 0.4) * b.tk;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     /// The calls library entries name, in table order. A call's place in
     /// the table seeds its pattern, so a new one goes at the end, here too.
-    const NAMES: [&str; 40] = [
+    const NAMES: [&str; 42] = [
         "song", "caw", "hoot", "howl", "yip", "bugle", "moo", "neigh", "trumpet", "rumble", "roar", "chirp", "snort", "bark", "bleat", "grunt", "honk", "quack", "screech", "gull", "pipe", "chatter",
-        "drum", "rattle", "croak", "trill", "hiss", "bellow", "buzz", "growl", "scream", "whoop", "bray", "blow", "moan", "groan", "flap", "splash", "clash", "thump",
+        "drum", "rattle", "croak", "trill", "hiss", "bellow", "buzz", "growl", "scream", "whoop", "bray", "blow", "moan", "groan", "flap", "splash", "clash", "thump", "crow", "cluck",
     ];
 
     #[test]

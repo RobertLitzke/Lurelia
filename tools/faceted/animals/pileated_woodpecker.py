@@ -517,8 +517,10 @@ def leg(m, level, side):
         fr2 = path_frames([p0, p1], lateral=np.array([0.0, 0.0, 1.0]))
         r = 0.0034
         rr = [place(p, u, v, poly(3, q, q, math.pi / 2)) for p, (t, u, v), q in zip((p0, p1), fr2, (r, r * 0.7))]
-        skin(m, rr, lambda c, i, j: LEGS, start="flat", end=None)
-        skin(m, [rr[-1]], lambda *_: CLAW, end=tipp)
+        # Both closed: Model.add tells an open shell's outside by its place about the
+        # origin, and got two toes inside out, which export.py then dropped as unseen.
+        skin(m, rr, lambda c, i, j: LEGS, start="flat", end="flat")
+        skin(m, [rr[-1]], lambda *_: CLAW, start="flat", end=tipp)
 
 
 # ---------------------------------------------------------------- wings (L)

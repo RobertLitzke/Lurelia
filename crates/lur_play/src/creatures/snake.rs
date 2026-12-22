@@ -1,21 +1,23 @@
 //! Snakes: the `slither`, `climb` and `swim` movements, one mover for the
 //! three habits (`Habit` in locomotion.rs).
 //!
-//! A snake has no legs to swing and no physics body. What it has is a path
-//! (`anim/spine.rs`): the mover leads the head and the body follows where the
-//! head has been, let down onto whatever it is crossing. That is the whole
-//! trick — a snake over a boulder, up a trunk and along a branch are the same
-//! code with the head led somewhere else.
+//! A snake has no legs to swing and no physics body. What it has is a track
+//! (`anim/spine.rs`): the mover leads the head and the body lies exactly where
+//! the head has been. The head is led along a meander, so the curves of the
+//! crawl stand still on the ground and the body slides through them.
 //!
-//! - ground: crawls, lies coiled, basks stretched out, and a species that
-//!   `warns` holds its ground with its head up and its tail buzzing instead
-//!   of leaving.
-//! - tree: crawls to a trunk, climbs it in a slow spiral, drapes along a
-//!   branch with the front of its body hanging off and swaying, and lets go
-//!   and falls, limp, when someone comes right underneath.
-//! - water: swims at the surface with its head out and a long wave down its
-//!   body, ducks under when startled, and hauls out on the bank to lie in
-//!   the sun.
+//! - ground: crawls, lies where it stopped with its curves still in it, or
+//!   winds itself inward into a coil and later pours out over its own loops.
+//!   A species that `warns` winds up fast, raises its neck in an S, buzzes
+//!   its tail held upright, and strikes short if you come within reach.
+//! - tree: crawls to a trunk, winds up round it, slides out along a branch
+//!   until the front of it hangs off the end and sways, and lets go and
+//!   falls, limp, when someone comes right underneath.
+//! - water: swims at the surface with its head out, ducks under when
+//!   startled, and hauls out on the bank to lie in the sun.
+//!
+//! How much a body meanders comes from how long it is for its girth, so a
+//! slug and a millipede on this mover go straight.
 
 use super::age::{Age, Stage};
 use super::locomotion::Habit;
@@ -23,24 +25,27 @@ use super::plants::Flora;
 use super::startle::{self, Nerve};
 use super::terrain::{voxel_ground, water_voxel, Terrain};
 use super::{Creature, Look, Species};
-use crate::anim::spine::{self, Chain, Spine, Wave};
+use crate::anim::spine::{self, Chain, Raise, Track};
 use crate::anim::Anim;
 use crate::models::Model;
 use crate::world::noise::{hash32, Rng};
 use glam::Vec3;
 use std::f32::consts::{PI, TAU};
 
-/// How far the body is held off whatever it lies on, metres.
-const LIFT: f32 = 0.04;
-/// How fast the body is let down onto the ground it crosses, per second.
-const SETTLE: f32 = 9.0;
-/// How far under the surface a swimming snake carries its backbone, metres:
-/// enough that the water parts over its back and only the top of it shows.
-const AWASH: f32 = 0.05;
-/// How fast a snake can swing its head round, radians a second. A snake turns
-/// its whole length through where its head went, so it cannot pivot: without
-/// this, a snake that found a cliff in front of it turned about in one step.
-const TURN: f32 = 3.0;
+/// How far under the surface a swimming snake carries its backbone, in body
+/// radii: the top of its back shows.
+const AWASH: f32 = 0.35;
+/// How far the crawl's heading swings either side of the way it is going,
+/// radians, for a long thin body. A crawl drawn by turning the heading in a
+/// sine is the curve a river's meanders and a snake's tracks both make.
+const SWING: f32 = 0.95;
+/// How steeply the backbone climbs or drops as it crosses a step: metres up
+/// for each metre along.
+const SLOPE: f32 = 1.4;
+/// How far apart the kept places of a track are, in body radii.
+const STEP: f32 = 0.5;
+/// Seconds a strike takes to land, and to draw back.
+const STRIKE: [f32; 2] = [0.10, 0.55];
 
 /// A tree a snake can climb: trunk and crown.
 #[derive(Clone, Copy, Debug)]
@@ -60,7 +65,8 @@ pub enum Mode {
     /// On a trunk, `h` metres up on the side facing `angle`, bound for `to`
     /// metres where it will lie along a branch.
     Climb { tree: Tree, h: f32, angle: f32, to: f32, up: bool },
-    /// Draped along a branch of `tree` at height `h` facing `angle`.
+    /// Out along a branch of `tree` at height `h` facing `angle`, with the
+    /// front of it hanging off the end.
     Drape { tree: Tree, h: f32, angle: f32 },
     /// Let go of the branch: falling, limp.
     Fall { vy: f32 },
@@ -71,57 +77,79 @@ pub enum Mode {
 
 pub struct Serpent {
     pub habit: Habit,
-    pub spine: Spine,
     pub chain: Chain,
+    /// Where the head has been.
+    pub track: Track,
+    /// The joints as they lie, head first: on the track, loops stacked and
+    /// the neck raised.
+    pub pts: Vec<Vec3>,
     pub mode: Mode,
     /// The heading it wants.
     pub heading: f32,
-    /// The heading it is actually on, which swings round to the wanted one at
-    /// `TURN` at most.
+    /// The way it is going, which swings round to `heading`.
     pub face: f32,
+    /// The way the head points along the track this instant.
+    dir: f32,
     pub timer: f32,
-    /// How far the head is through its own side-to-side weave, in cycles.
-    pub weave: f32,
+    /// How far through its meander it is, radians.
+    swing: f32,
+    /// The speed it has got up to, metres a second.
+    speed: f32,
+    /// How far out along a branch the head is, metres.
+    out: f32,
     /// 0 stretched out, 1 wound up in a coil.
     pub coiled: f32,
-    /// How much of the travelling wave is in the body now: it comes in and
-    /// goes out over about a second, since a body cannot snap into a wave.
-    pub wave_w: f32,
     /// 0 quiet, 1 the tail buzzing hard.
     pub rattle: f32,
     /// Alarm built up from the player pressing on it (creatures/startle.rs).
     pub alarm: f32,
     /// 0 not bothered, 1 head up and watching the player.
     pub watch: f32,
+    /// Seconds since it last struck.
+    struck: f32,
+    /// The neck as it is held now, on its way to how it is wanted.
+    neck: Raise,
+    /// How far the face is kept to the way it is going, 0 to 1.
+    keen: f32,
     /// Seconds in this skin, for sways and buzzes.
     pub t: f32,
     pub rng: Rng,
     /// Which way it last turned aside, so it follows a wall rather than
-    /// dithering at it.
+    /// dithering at it; also the way round it coils and climbs.
     pub side: f32,
+    /// Which place on the track is next to be let down onto the ground.
+    check: usize,
 }
 
 impl Serpent {
-    fn new(habit: Habit, chain: Chain, spine: Spine, mode: Mode, heading: f32, seed: u32) -> Self {
+    fn new(habit: Habit, chain: Chain, track: Track, mode: Mode, heading: f32, seed: u32) -> Self {
         let mut rng = Rng::walker(seed | 1);
         let side = if seed & 1 == 0 { 1.0 } else { -1.0 };
+        let coiled = matches!(mode, Mode::Rest { coiled: true }) as u32 as f32;
         Serpent {
             habit,
-            spine,
             chain,
+            track,
+            pts: Vec::new(),
             mode,
             heading,
             face: heading,
+            dir: heading,
             timer: 1.0 + rng.unit() * 4.0,
-            weave: rng.unit(),
-            coiled: 0.0,
-            wave_w: 0.0,
+            swing: rng.unit() * TAU,
+            speed: 0.0,
+            out: 0.0,
+            coiled,
             rattle: 0.0,
             alarm: 0.0,
             watch: 0.0,
+            struck: 100.0,
+            neck: Raise { heading, ..Raise::default() },
+            keen: 0.0,
             t: rng.unit() * 10.0,
             rng,
             side,
+            check: 0,
         }
     }
 
@@ -137,6 +165,7 @@ impl Serpent {
     /// What it is doing, for the headless stats.
     pub fn doing(&self) -> &'static str {
         match self.mode {
+            Mode::Rest { coiled: true } if self.coiled < 1.0 => "coiling",
             Mode::Rest { coiled: true } => "coiled",
             Mode::Rest { .. } => "basking",
             Mode::Crawl => "crawling",
@@ -146,6 +175,35 @@ impl Serpent {
             Mode::Swim { .. } => "swimming",
         }
     }
+
+    /// Turn the head toward `want` no tighter than the body bends in `ds`
+    /// metres, and take it that far on. Returns where it is over the ground.
+    fn steer(&mut self, want: f32, ds: f32, r: f32) -> Vec3 {
+        let most = ds / (1.6 * r);
+        self.dir += crate::util::wrap_angle(want - self.dir).clamp(-most, most);
+        self.track.head() + Vec3::new(self.dir.sin(), 0.0, self.dir.cos()) * ds
+    }
+
+    /// How far a strike is thrown, 0 to 1.
+    fn thrown(&self) -> f32 {
+        let [out, back] = STRIKE;
+        if self.struck < out {
+            self.struck / out
+        } else {
+            (1.0 - (self.struck - out) / back).clamp(0.0, 1.0).powi(2)
+        }
+    }
+}
+
+/// The radius of a serpent's body in metres at its middle: its backbone lies
+/// that far over the ground.
+pub fn radius(rig: &crate::anim::Rig, vox: f32) -> f32 {
+    (rig.bones[rig.bones.len() / 2].joint.y * vox).max(0.004)
+}
+
+/// How far a body meanders, 0 to 1: long thin ones do, a slug does not.
+fn meander(len: f32, r: f32) -> f32 {
+    ((len / r - 16.0) / 12.0).clamp(0.0, 1.0)
 }
 
 /// A tree worth climbing within `rmax` of `at`: tall enough to hold a snake
@@ -183,13 +241,58 @@ fn on_trunk(tree: &Tree, h: f32, angle: f32, body: f32) -> Vec3 {
     tree.base + Vec3::new(angle.sin() * r, h, angle.cos() * r)
 }
 
-/// The branch a draped snake lies on: where the body crosses it, and which
-/// way the branch runs back toward the trunk.
-fn branch(tree: &Tree, h: f32, angle: f32) -> (Vec3, Vec3) {
-    let out = Vec3::new(angle.sin(), 0.0, angle.cos());
-    let anchor = tree.base + out * (tree.crown * 0.3).clamp(tree.trunk + 0.1, tree.crown.max(0.3)) + Vec3::Y * h;
-    (anchor, -out)
+/// How far out along the branch a draped snake's body lies before it hangs.
+fn reach(tree: &Tree) -> f32 {
+    (tree.crown * 0.3).clamp(tree.trunk + 0.1, tree.crown.max(0.3))
 }
+
+/// Where the head is `s` metres out along the branch from the trunk: along it
+/// to where it ends, then over the end in a hook until it hangs `fall` more.
+fn on_branch(tree: &Tree, h: f32, angle: f32, r: f32, s: f32, fall: f32) -> Vec3 {
+    let out = Vec3::new(angle.sin(), 0.0, angle.cos());
+    let from = on_trunk(tree, h, angle, r);
+    let along = (reach(tree) - Vec3::new(from.x - tree.base.x, 0.0, from.z - tree.base.z).length()).max(0.1);
+    let at = from + out * s.min(along);
+    if s <= along {
+        return at;
+    }
+    // The heading turns from level to near straight down over the first half
+    // of the hanging part: the arc of a circle, then its tangent.
+    let (over, bend, most) = (s - along, fall * 0.5, 1.3f32);
+    let rad = bend / most;
+    let a = (over / rad).min(most);
+    let rest = (over - bend).max(0.0);
+    at + out * (rad * a.sin() + rest * a.cos()) - Vec3::Y * (rad * (1.0 - a.cos()) + rest * a.sin())
+}
+
+/// How far out the head of a snake that has settled on its branch is.
+fn hung(tree: &Tree, h: f32, angle: f32, r: f32, fall: f32) -> f32 {
+    let from = on_trunk(tree, h, angle, r);
+    (reach(tree) - Vec3::new(from.x - tree.base.x, 0.0, from.z - tree.base.z).length()).max(0.1) + fall
+}
+
+/// The track of a snake that has been on its branch a while: hanging, back
+/// along the branch, and wound down the trunk.
+pub fn draped(tree: &Tree, h: f32, angle: f32, r: f32, len: f32, side: f32) -> Track {
+    let step = r * STEP;
+    let (mut pts, mut s) = (Vec::new(), hung(tree, h, angle, r, len * HANG));
+    while s > 0.0 {
+        pts.push(on_branch(tree, h, angle, r, s, len * HANG));
+        s -= step;
+    }
+    let (mut h, mut a) = (h, angle);
+    while h > 0.0 && (pts.len() as f32) * step < len * 1.2 {
+        pts.push(on_trunk(tree, h, a, r));
+        h -= step * WIND.sin();
+        a -= side * step * WIND.cos() / (tree.trunk + r);
+    }
+    Track::along(pts)
+}
+
+/// How much of a draped snake hangs, as a share of its length.
+const HANG: f32 = 0.3;
+/// How steeply a snake winds up a trunk, radians over level.
+const WIND: f32 = 0.9;
 
 /// How high up a snake lies in a tree, for a roll of 0 to 1.
 fn drape_height(tree: &Tree, roll: f32) -> f32 {
@@ -225,18 +328,19 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, habit: Habit, mode
         let (x, z) = (at.x + a.sin() * r, at.z + a.cos() * r);
         let vox = m.voxel;
         let len = ch.length(vox);
+        let r_body = radius(rig, vox);
         let heading = rng.unit() * TAU;
         let seed = hash32(rng.state ^ 0x5ba4e ^ k.wrapping_mul(0x9e37));
         let spot = match habit {
-            Habit::Water => water_level(terrain, x, z).map(|level| (Vec3::new(x, level - AWASH, z), Mode::Swim { dive: 0.0 })),
+            Habit::Water => water_level(terrain, x, z).map(|level| (Vec3::new(x, level - AWASH * r_body, z), Mode::Swim { dive: 0.0 })),
             // Climbers are mostly already up a tree when you meet them.
             Habit::Tree if rng.unit() < 0.65 => pick_tree(flora, Vec3::new(x, 0.0, z), 0.0, 18.0, None, &mut rng).map(|tree| {
                 let h = drape_height(&tree, rng.unit());
                 let angle = rng.unit() * TAU;
-                (branch(&tree, h, angle).0, Mode::Drape { tree, h, angle })
+                (on_trunk(&tree, h, angle, r_body), Mode::Drape { tree, h, angle })
             }),
             _ => match voxel_ground(terrain.store, x, z, terrain.store.top_m()) {
-                Some((gy, mat)) if gy > terrain.sea + 0.3 && !water_voxel(mat) => Some((Vec3::new(x, gy + LIFT, z), Mode::Rest { coiled: rng.unit() < 0.5 })),
+                Some((gy, mat)) if gy > terrain.sea + 0.3 && !water_voxel(mat) => Some((Vec3::new(x, gy + r_body, z), Mode::Rest { coiled: rng.unit() < 0.5 })),
                 _ => None,
             },
         };
@@ -245,17 +349,19 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, habit: Habit, mode
         if stage == Stage::Dead {
             continue;
         }
-        let mut spine = Spine::straight(&ch, vox, head, heading);
-        match mode {
-            Mode::Drape { tree, h, angle } => {
-                let (anchor, along) = branch(&tree, h, angle);
-                spine.pts = spine::drape(&ch, vox, anchor, along, ch.n() / 3, 0.0);
-            }
-            Mode::Rest { coiled: true } => spine.pts = spine::coil(&ch, vox, head, heading, len * 0.1),
-            _ => {}
+        let side = if seed & 1 == 0 { 1.0 } else { -1.0 };
+        let track = match mode {
+            Mode::Drape { tree, h, angle } => draped(&tree, h, angle, r_body, len, side),
+            Mode::Rest { coiled: true } => spine::coiled(len, r_body, head, heading, side),
+            _ => crawled(head, heading, len, r_body, side, 0.0),
+        };
+        let mut serp = Serpent::new(habit, ch.clone(), track, mode, heading, seed);
+        if let Mode::Drape { tree, h, angle } = mode {
+            serp.out = hung(&tree, h, angle, r_body, len * HANG);
+            serp.timer = 20.0 + serp.rng.unit() * 60.0;
         }
-        let serp = Serpent::new(habit, ch.clone(), spine, mode, heading, seed);
-        let pos = serp.spine.head();
+        serp.track.body(&serp.chain, vox, &mut serp.pts);
+        let pos = serp.pts[0];
         world.spawn((
             serp,
             Creature::of(s),
@@ -266,6 +372,21 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, habit: Habit, mode
         placed += 1;
     }
     placed > 0
+}
+
+/// The track of a snake that crawled to `head`, going `heading`, `phase`
+/// radians through its meander.
+pub fn crawled(head: Vec3, heading: f32, len: f32, r: f32, side: f32, phase: f32) -> Track {
+    let (step, swing) = (r * STEP, SWING * meander(len, r));
+    let (mut p, mut s) = (head, 0.0);
+    let mut pts = vec![p];
+    while s < len * 1.1 {
+        let a = heading + swing * (phase - side * TAU * s / (len * 0.5)).sin();
+        p -= Vec3::new(a.sin(), 0.0, a.cos()) * step;
+        pts.push(p);
+        s += step;
+    }
+    Track::along(pts)
 }
 
 /// Step every snake.
@@ -291,7 +412,13 @@ pub fn update(cx: &mut super::movers::StepCtx) {
         let pace = morph.map_or(1.0, |x| x.speed);
         let vox = m.voxel * scale;
         let len = serp.chain.length(vox);
+        let r = radius(rig, vox);
+        let step = r * STEP;
+        if serp.pts.len() != serp.chain.n() {
+            serp.track.body(&serp.chain, vox, &mut serp.pts);
+        }
         serp.t += dt;
+        serp.struck += dt;
         serp.timer -= dt;
         stats.snake_steps += 1;
         stats.snakes_in_trees += serp.in_tree() as u32;
@@ -314,10 +441,10 @@ pub fn update(cx: &mut super::movers::StepCtx) {
         let to_player = Vec3::new(threat.pos.x - look.pos.x, 0.0, threat.pos.z - look.pos.z);
         let away = (-to_player).normalize_or_zero();
 
-        let mut speed = 0.0;
+        let mut want = 0.0;
         // Matched on a copy of the mode, so an arm can set the next one.
         match serp.mode {
-            Mode::Rest { coiled } => {
+            Mode::Rest { .. } => {
                 if bolts && !warns {
                     serp.mode = Mode::Crawl;
                     serp.heading = away.x.atan2(away.z) + serp.rng.signed() * 0.4;
@@ -332,16 +459,17 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                         serp.timer = 4.0 + serp.rng.unit() * 14.0;
                     }
                 }
-                let want = if coiled || serp.rattle > 0.3 { 1.0 } else { 0.0 };
-                serp.coiled += (want - serp.coiled) * k(1.6);
+                // Anything it warns, it warns from a coil.
+                if let (Mode::Rest { coiled }, true) = (&mut serp.mode, serp.rattle > 0.3) {
+                    *coiled = true;
+                }
             }
             Mode::Crawl => {
-                speed = if serp.alarm > 0.0 || bolts { fast } else { slow };
+                want = if serp.alarm > 0.0 || bolts { fast } else { slow };
                 if bolts {
                     serp.heading = away.x.atan2(away.z) + serp.rng.signed() * 0.4;
                     serp.timer = serp.timer.max(2.5);
                 }
-                serp.coiled += (0.0 - serp.coiled) * k(3.0);
                 if serp.timer <= 0.0 {
                     let tree = if serp.habit == Habit::Tree {
                         pick_tree(flora, look.pos, 0.0, 16.0, None, &mut serp.rng)
@@ -353,7 +481,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                         (Some(tree), _) => {
                             let foot = Vec3::new(tree.base.x - look.pos.x, 0.0, tree.base.z - look.pos.z);
                             if foot.length() < tree.trunk + 0.8 {
-                                let angle = foot.x.atan2(foot.z);
+                                let angle = (-foot.x).atan2(-foot.z);
                                 let to = drape_height(&tree, serp.rng.unit());
                                 serp.mode = Mode::Climb { tree, h: 0.0, angle, to, up: true };
                                 serp.timer = 40.0;
@@ -366,10 +494,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                         (None, Habit::Water) => {
                             serp.timer = 4.0 + serp.rng.unit() * 4.0;
                             match water_level(terrain, look.pos.x, look.pos.z) {
-                                Some(level) => {
-                                    serp.mode = Mode::Swim { dive: 0.0 };
-                                    serp.spine.pts[0].y = level - AWASH;
-                                }
+                                Some(_) => serp.mode = Mode::Swim { dive: 0.0 },
                                 None => serp.heading = toward_water(terrain, look.pos, serp.heading),
                             }
                         }
@@ -381,31 +506,41 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                 }
             }
             Mode::Climb { tree, mut h, mut angle, to, up } => {
-                let climb = slow * 0.7;
-                h += if up { climb * dt } else { -climb * dt * 1.4 };
-                angle += serp.side * 0.5 * dt;
-                if up && h >= to {
-                    serp.mode = Mode::Drape { tree, h, angle };
-                    serp.timer = 20.0 + serp.rng.unit() * 60.0;
-                } else if !up && h <= 0.05 {
-                    serp.mode = Mode::Crawl;
-                    serp.timer = 4.0 + serp.rng.unit() * 6.0;
+                let ds = slow * 0.7 * dt * if up { 1.0 } else { 1.4 };
+                // Onto the trunk first, from the ground or back off a branch.
+                let from = if up { 0.0 } else { serp.out };
+                if from > 0.0 {
+                    serp.out -= ds;
+                    let at = on_branch(&tree, h, angle, r, serp.out.max(0.0), len * HANG) + Vec3::Y * 2.2 * r;
+                    chase(&mut serp.track, at, ds * 1.5, step);
                 } else {
-                    serp.mode = Mode::Climb { tree, h, angle, to, up };
+                    let at = on_trunk(&tree, h.max(0.0), angle, r);
+                    if chase(&mut serp.track, at, ds * 1.5, step) {
+                        h += ds * WIND.sin() * if up { 1.0 } else { -1.0 };
+                        angle += serp.side * ds * WIND.cos() / (tree.trunk + r);
+                    }
+                    if up && h >= to {
+                        serp.mode = Mode::Drape { tree, h, angle };
+                        serp.out = 0.0;
+                        serp.timer = 20.0 + serp.rng.unit() * 60.0;
+                    } else if !up && h <= 0.05 {
+                        serp.mode = Mode::Crawl;
+                        serp.dir = angle;
+                        serp.face = angle;
+                        serp.heading = angle;
+                        serp.timer = 4.0 + serp.rng.unit() * 6.0;
+                    } else {
+                        serp.mode = Mode::Climb { tree, h, angle, to, up };
+                    }
                 }
-                let head = on_trunk(&tree, h.max(0.0), angle, len * 0.04);
-                serp.spine.lead(&serp.chain, vox, head);
-                serp.spine.phase -= climb * dt / (len * 0.6);
-                look.pos = head;
             }
             Mode::Drape { tree, h, angle } => {
-                // Lying along the branch, swaying, with its head hanging off.
-                let (anchor, along) = branch(&tree, h, angle);
-                let sway = (serp.t * 0.55).sin() * len * 0.035;
-                let path = spine::drape(&serp.chain, vox, anchor, along, serp.chain.n() / 3, sway);
-                serp.spine.ease(&path, k(2.5));
-                serp.spine.tighten(&serp.chain, vox);
-                look.pos = serp.spine.head();
+                // Out along the branch until the front of it hangs off.
+                let far = hung(&tree, h, angle, r, len * HANG);
+                if serp.out < far {
+                    serp.out = (serp.out + slow * 0.6 * dt).min(far);
+                    serp.track.lead(on_branch(&tree, h, angle, r, serp.out, len * HANG), step);
+                }
                 // Someone right underneath: it lets go and drops.
                 let close = startle::reach(&nerve, threat, look.pos, 2.5);
                 if (bolts || to_player.length() < close * 0.4) && h > 0.8 {
@@ -424,21 +559,26 @@ pub fn update(cx: &mut super::movers::StepCtx) {
             }
             Mode::Fall { vy } => {
                 let vy = vy - 24.0 * dt;
-                let mut head = serp.spine.head() + Vec3::Y * vy * dt;
+                let mut head = look.pos + Vec3::Y * vy * dt;
                 match voxel_ground(terrain.store, head.x, head.z, head.y + 1.0) {
-                    Some((g, _)) if head.y <= g + LIFT => {
-                        head.y = g + LIFT;
-                        serp.spine = Spine::straight(&serp.chain, vox, head, serp.heading);
+                    Some((g, _)) if head.y <= g + r => {
+                        head.y = g + r;
+                        // It lies as it landed: the body where the fall had
+                        // thrown it, let down onto the ground.
+                        let mut lay = spine::joints(rig, &anim.pose, vox, m.pivot, head, 0.0);
+                        for p in &mut lay {
+                            p.y = voxel_ground(terrain.store, p.x, p.z, head.y + 1.0).map_or(head.y, |g| g.0 + r);
+                        }
+                        let ahead = lay[0] - lay[1];
+                        serp.dir = ahead.x.atan2(ahead.z);
+                        serp.face = serp.dir;
+                        serp.track = Track::along(lay);
                         serp.mode = Mode::Crawl;
+                        serp.speed = 0.0;
                         serp.timer = 3.0 + serp.rng.unit() * 4.0;
                         anim.limp = None;
                     }
                     _ => {
-                        // Limp all the way down: the body trails from the head.
-                        let shift = head - serp.spine.head();
-                        for p in &mut serp.spine.pts {
-                            *p += shift;
-                        }
                         serp.mode = Mode::Fall { vy };
                         // The head falls faster than anything let go
                         // would, so in its frame the body is pushed up
@@ -446,10 +586,10 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                         anim.step_limp(rig, dt, &|_| -1.0e4, Vec3::new(serp.side * 2.0, 24.0, 0.0));
                     }
                 }
-                look.pos = serp.spine.head();
+                look.pos = head;
             }
             Mode::Swim { dive } => {
-                speed = if serp.alarm > 0.0 || bolts { fast } else { slow } * 0.9;
+                want = if serp.alarm > 0.0 || bolts { fast } else { slow } * 0.9;
                 let mut dive = (dive - dt).max(0.0);
                 if bolts {
                     serp.heading = away.x.atan2(away.z) + serp.rng.signed() * 0.3;
@@ -464,7 +604,6 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                         serp.mode = Mode::Crawl;
                         serp.heading = away_from_water(terrain, look.pos, serp.heading);
                         serp.timer = 5.0 + serp.rng.unit() * 5.0;
-                        serp.coiled = 0.0;
                     }
                 }
                 if let Mode::Swim { .. } = serp.mode {
@@ -473,109 +612,213 @@ pub fn update(cx: &mut super::movers::StepCtx) {
             }
         }
 
-        // Crawling and swimming: lead the head, weaving as it goes.
+        // Crawling and swimming: lead the head along its meander. It gets up
+        // to speed and slows down, since a body that long cannot start at once.
         let in_water = matches!(serp.mode, Mode::Swim { .. });
-        if speed > 0.0 {
-            let wavelen = len * 0.6;
-            serp.weave += speed * dt / wavelen;
-            let weave = (TAU * serp.weave).sin() * if in_water { 0.45 } else { 0.3 };
+        serp.speed += (want - serp.speed) * k(if want > serp.speed { 4.0 } else { 6.0 });
+        let coiling = matches!(serp.mode, Mode::Rest { coiled: true });
+        if !coiling {
+            serp.coiled = 0.0;
+        }
+        let ahead = |p: Vec3, a: f32| Vec3::new(p.x + a.sin() * 4.0 * r, p.y, p.z + a.cos() * 4.0 * r);
+        if want > 0.0 {
+            let bend = SWING * meander(len, r) * if in_water { 0.8 } else { 1.0 };
+            // The way round is longer than the way along.
+            let ds = serp.speed * dt / (1.0 - 0.25 * bend * bend);
+            serp.swing = (serp.swing + TAU * ds / (len * 0.5)) % TAU;
             if !in_water {
-                serp.heading = clear_heading(terrain, look.pos, serp.face, speed, &mut serp.side);
+                serp.heading = clear_heading(terrain, look.pos, serp.heading, serp.speed, &mut serp.side);
             }
-            let turn = crate::util::wrap_angle(serp.heading - serp.face);
-            serp.face += turn.clamp(-TURN * dt, TURN * dt);
-            let a = serp.face + weave;
-            let mut head = serp.spine.head() + Vec3::new(a.sin(), 0.0, a.cos()) * speed * dt;
+            // The way it is going swings round over about a body length.
+            let turn = 2.5 * ds / len.min(2.0) + 0.4 * dt;
+            serp.face += crate::util::wrap_angle(serp.heading - serp.face).clamp(-turn, turn);
+            let mut head = serp.steer(serp.face + bend * serp.swing.sin(), ds, r);
             match (in_water, water_level(terrain, head.x, head.z)) {
                 (true, Some(level)) => {
-                    let dive = if let Mode::Swim { dive } = serp.mode { dive } else { 0.0 };
+                    let under = matches!(serp.mode, Mode::Swim { dive } if dive > 0.0);
+                    let y = level - AWASH * r - if under { len * 0.12 } else { 0.0 };
+                    head.y += (y - head.y).clamp(-SLOPE * ds, SLOPE * ds);
+                    serp.track.lead(head, step);
                     let current = terrain.current(head.x, head.z);
-                    head.x += current.x * dt;
-                    head.z += current.y * dt;
-                    head.y = level - AWASH - if dive > 0.0 { len * 0.08 } else { 0.0 };
+                    serp.track.shift(Vec3::new(current.x, 0.0, current.y) * dt);
                 }
                 // Out of water: turn back toward it and stay put this step.
                 (true, None) => {
                     serp.heading = toward_water(terrain, look.pos, serp.heading + PI);
-                    head = serp.spine.head();
+                    serp.face = serp.heading;
                 }
                 _ => {
-                    if let Some((g, _)) = voxel_ground(terrain.store, head.x, head.z, head.y + 0.6) {
-                        head.y = g + LIFT;
-                    }
+                    head.y = over(terrain, head, ahead(head, serp.dir), r, ds);
+                    serp.track.lead(head, step);
                 }
             }
-            serp.spine.lead(&serp.chain, vox, head);
-            // The wave stands still on the ground while the body slides
-            // through it, which is what lateral undulation is.
-            serp.spine.phase -= speed * dt / wavelen;
-            look.pos = serp.spine.head();
             stats.moving += 1;
-        } else if matches!(serp.mode, Mode::Rest { .. }) {
-            // Winding up into a coil, or lying out along the ground.
-            if serp.coiled > 0.01 {
-                let centre = serp.spine.pts[serp.chain.n() / 2];
-                let yaw = if serp.watch > 0.3 { to_player.x.atan2(to_player.z) } else { serp.heading };
-                let rise = len * (0.08 + 0.06 * serp.rattle);
-                let mut target = spine::coil(&serp.chain, vox, centre, yaw, rise);
-                if serp.coiled < 0.99 {
-                    for (t, p) in target.iter_mut().zip(&serp.spine.pts) {
-                        *t = p.lerp(*t, serp.coiled);
-                    }
+        } else if coiling && serp.coiled < 1.0 {
+            // Winding up: the head leads round and in, and the body follows
+            // it onto the coil, all of it by the time the head is in the
+            // middle.
+            let pace = if warns && serp.watch > 0.2 { fast } else { slow * 0.8 };
+            let ds = pace * dt;
+            let left = len * (1.0 - serp.coiled);
+            let turn = serp.side * ds / spine::coil_radius(left, r);
+            let mut head = serp.steer(serp.dir + turn, ds, r);
+            let y = over(terrain, head, ahead(head, serp.dir), r, ds);
+            // No room to coil here: a wall, a drop or the water's edge.
+            let level = voxel_ground(terrain.store, head.x, head.z, head.y + 0.6).is_some_and(|(g, mat)| (g + r - head.y).abs() < 0.3 && !water_voxel(mat));
+            if level {
+                head.y = y;
+                serp.track.lead(head, step);
+                serp.coiled = (serp.coiled + ds / len).min(1.0);
+            } else if warns && serp.watch > 0.2 {
+                serp.coiled = 1.0;
+            } else {
+                serp.mode = Mode::Rest { coiled: false };
+            }
+        }
+        serp.track.trim(len * 1.15);
+
+        // Let down onto the ground as it changes under it, a place at a time:
+        // someone digs, or the tide of a river drops.
+        if !serp.in_tree() && !matches!(serp.mode, Mode::Fall { .. }) && !serp.track.is_empty() {
+            serp.check = (serp.check + 1) % serp.track.len();
+            let i = serp.check;
+            if let Some(p) = serp.track.point_mut(i) {
+                let y = if in_water {
+                    water_level(terrain, p.x, p.z).map(|l| l - AWASH * r)
+                } else {
+                    voxel_ground(terrain.store, p.x, p.z, p.y + 0.6).map(|g| g.0 + r)
+                };
+                if let Some(y) = y.filter(|y| in_water && i > 0 || (y - p.y).abs() > 0.4) {
+                    p.y += (y - p.y) * 0.5;
                 }
-                serp.spine.ease(&target, k(3.0));
-                serp.spine.tighten(&serp.chain, vox);
             }
-            look.pos = serp.spine.head();
         }
 
-        // The body let down onto the ground it lies over, which is what puts
-        // a snake across a rock rather than through it.
-        if !in_water && !serp.in_tree() && !matches!(serp.mode, Mode::Fall { .. }) {
-            let from = look.pos.y + 1.2;
-            serp.spine
-                .settle(&|x, z| voxel_ground(terrain.store, x, z, from).map(|g| g.0), LIFT, k(if speed > 0.0 { SETTLE } else { 4.0 }));
-            serp.spine.tighten(&serp.chain, vox);
-        } else if in_water {
-            let level = water_level(terrain, look.pos.x, look.pos.z).unwrap_or(look.pos.y);
-            for p in &mut serp.spine.pts {
-                p.y += (level - AWASH - p.y) * k(6.0);
-            }
-            serp.spine.tighten(&serp.chain, vox);
-        }
-        // The tail buzz: a fast, small shake of the last joint.
-        if serp.rattle > 0.02 {
-            let n = serp.spine.pts.len();
-            let d = serp.spine.pts[n - 1] - serp.spine.pts[n - 2];
-            let perp = Vec3::new(d.z, 0.0, -d.x).normalize_or_zero();
-            serp.spine.pts[n - 1] += perp * (serp.t * 70.0).sin() * len * 0.02 * serp.rattle + Vec3::Y * len * 0.05 * serp.rattle;
-        }
-
-        // The pose: the body drawn along its path. Every heading is in the
-        // path, so the drawn yaw stays 0 and nothing fights the interpolation
-        // between fixed steps.
-        serp.wave_w += ((speed > 0.0) as u32 as f32 - serp.wave_w) * k(2.5);
         if !matches!(serp.mode, Mode::Fall { .. }) {
-            let amp = if in_water { 0.8 } else { 0.6 };
-            let w = Wave {
-                amp: amp * serp.wave_w * (1.0 - serp.coiled),
-                lambda: len * 0.6,
-                phase: serp.spine.phase,
-            };
+            serp.lay(vox, r, len, to_player, warns, show, dt);
             look.yaw = 0.0;
-            let mut pose = serp.spine.pose(rig, &serp.chain, vox, m.pivot, look.pos, 0.0, &w);
+            look.pos = serp.pts[0];
+            // The face keeps to the way it is going while the neck swings.
+            let going = Vec3::new(serp.face.sin(), 0.0, serp.face.cos());
+            serp.keen += (if want > 0.0 { 0.55 } else { 0.0 } - serp.keen) * k(4.0);
+            let mut pose = spine::pose_serpent(rig, &serp.chain, vox, m.pivot, look.pos, &serp.pts, going, serp.keen, Some((&anim.pose, 14.0 * dt)));
             spine::continue_from(&mut pose, &anim.pose);
-            spine::ease_joints(&mut pose, &anim.pose, dt);
             anim.prev = std::mem::replace(&mut anim.pose, pose);
             if anim.prev.bones.len() != anim.pose.bones.len() {
                 anim.prev = anim.pose.clone();
             }
             if let Some(s) = show {
-                let o = super::display::Overlay { tuck: 0.0, ..s.out.pose };
+                // The coil and the raised head are in the body already.
+                let o = super::display::Overlay {
+                    tuck: 0.0,
+                    head: s.out.pose.head.min(0.0),
+                    turn: 0.0,
+                    ..s.out.pose
+                };
                 super::display::apply(rig, &mut anim.pose, &o, vox);
             }
         }
     }
+}
+
+impl Serpent {
+    /// Lay the body: on its track, over its own loops, and with the front of
+    /// it raised or hanging and the tail buzzing as its mood has it.
+    #[allow(clippy::too_many_arguments)]
+    fn lay(&mut self, vox: f32, r: f32, len: f32, to_player: Vec3, warns: bool, show: Option<&super::display::Show>, dt: f32) {
+        let n = self.chain.n();
+        let mut pts = std::mem::take(&mut self.pts);
+        self.track.body(&self.chain, vox, &mut pts);
+        match self.mode {
+            Mode::Drape { .. } => {
+                // The hanging part swings, more toward the head.
+                let hang = (n as f32 * HANG) as usize;
+                let side = (pts[0] - pts[hang.min(n - 1)]).cross(Vec3::Y).normalize_or_zero();
+                let sway = 0.16 * (self.t * 0.9).sin() + 0.06 * (self.t * 2.1).sin();
+                bend(&mut pts, &self.chain, vox, 0..hang, |t, d| d + side * sway * t);
+            }
+            Mode::Climb { .. } => {}
+            _ => spine::stack(&mut pts, &self.chain, vox, r),
+        }
+        let danced = show.map_or(0.0, |s| s.out.pose.head.clamp(0.0, 1.0));
+        let (up, heading, bend) = if !self.resting() {
+            (0.0, self.dir, 0.0)
+        } else if danced > 0.0 {
+            (danced, self.dir + show.map_or(0.0, |s| s.out.pose.turn) * 1.6, 0.35)
+        } else if self.watch > 0.05 {
+            (self.watch * if warns { 1.0 } else { 0.35 }, to_player.x.atan2(to_player.z), if warns { 1.15 } else { 0.2 })
+        } else {
+            // Now and then a look round.
+            let look = (self.t * 0.23).sin();
+            (0.35 * ((look - 0.55) / 0.45).clamp(0.0, 1.0), self.dir + 0.6 * (self.t * 0.5).sin(), 0.0)
+        };
+        // A strike: short, and only from a coil at something in reach.
+        if warns && self.resting() && self.coiled >= 1.0 && self.rattle > 0.6 && self.neck.up > 0.7 && to_player.length() < len * 0.9 && self.struck > 3.5 {
+            self.struck = 0.0;
+        }
+        // The neck takes a moment to come up, go down and turn.
+        let k = 1.0 - (-dt * 5.0).exp();
+        self.neck.up += (up - self.neck.up) * k;
+        self.neck.bend += (bend - self.neck.bend) * k;
+        self.neck.heading += crate::util::wrap_angle(heading - self.neck.heading).clamp(-4.0 * dt, 4.0 * dt);
+        self.neck.strike = self.thrown();
+        self.neck.joints = (n as f32 * 0.34) as usize;
+        if !self.in_tree() {
+            spine::raise(&mut pts, &self.chain, vox, &self.neck);
+        }
+        // The tail buzz: held up off the coil and shaken fast and small.
+        if self.rattle > 0.02 {
+            let tail = pts[n - 1] - pts[n - 2];
+            let across = Vec3::new(tail.z, 0.0, -tail.x).normalize_or_zero();
+            let shake = (self.t * 70.0).sin() * 0.35;
+            for i in n.saturating_sub(4)..n {
+                let t = (i + 4 - n + 1) as f32 / 4.0;
+                let d = (pts[i] - pts[i - 1]).normalize_or(Vec3::Z);
+                let d = (d + (Vec3::Y * 1.6 + across * shake) * t * self.rattle).normalize_or(d);
+                // The joint and all behind it swing with it.
+                let was = pts[i];
+                pts[i] = pts[i - 1] + d * self.chain.seg(i - 1, vox);
+                let by = pts[i] - was;
+                for p in &mut pts[i + 1..] {
+                    *p += by;
+                }
+            }
+        }
+        self.pts = pts;
+    }
+}
+
+/// Re-lay joints `at` from the back forward, each step's direction passed
+/// through `f` with how near the head it is (0 to 1).
+fn bend(pts: &mut [Vec3], ch: &Chain, vox: f32, at: std::ops::Range<usize>, f: impl Fn(f32, Vec3) -> Vec3) {
+    let n = at.len().max(1) as f32;
+    let was: Vec<Vec3> = at.clone().map(|i| (pts[i] - pts[i + 1]).normalize_or(Vec3::Z)).collect();
+    for i in at.clone().rev() {
+        let t = (at.end - i) as f32 / n;
+        let d = f(t, was[i - at.start]).normalize_or(Vec3::Z);
+        pts[i] = pts[i + 1] + d * ch.seg(i, vox);
+    }
+}
+
+/// Take the head toward `at`, no further than `most`. True once it is there.
+fn chase(track: &mut Track, at: Vec3, most: f32, step: f32) -> bool {
+    let to = at - track.head();
+    let there = to.length() <= most;
+    let head = if there { at } else { track.head() + to.normalize() * most };
+    track.lead(head, step);
+    there
+}
+
+/// How high the backbone is as the head crosses the ground at `head`: it
+/// starts up a step a little before it gets there and slopes off one.
+fn over(terrain: &Terrain, head: Vec3, ahead: Vec3, r: f32, ds: f32) -> f32 {
+    let g = |p: Vec3| voxel_ground(terrain.store, p.x, p.z, head.y + 0.6).map(|g| g.0);
+    let top = match (g(head), g(ahead)) {
+        (Some(a), Some(b)) if (b - a).abs() < 0.6 => a.max(b),
+        (Some(a), _) => a,
+        _ => return head.y,
+    };
+    head.y + (top + r - head.y).clamp(-SLOPE * ds, SLOPE * ds)
 }
 
 /// A heading that doesn't take the snake into a wall, a drop or water: the
@@ -705,16 +948,23 @@ mod tests {
         let whole = crate::world::shape::compile_slots(&c.ops, c.grid, &resolve).1;
         let s = crate::anim::slice::slice(c.rig.as_ref().expect("rig"), &c.ops, &whole, crate::anim::slice::Dims(c.grid), &|n| resolve(n).is_some(), c.voxel, c.half_w, c.height);
         let mut m = crate::models::from_cells(&whole, c.voxel, c.half_w, c.height);
-        m.rig = Some(s.rig);
+        let mut rig = s.rig;
+        // Its joints are its mesh's, as in the game.
+        let mesh = crate::anim::facets::load(name).expect("mesh loads").expect("a mesh");
+        let mut problems = Vec::new();
+        crate::anim::facets::bind(&mesh, &mut rig, c.voxel, m.pivot, &mut problems);
+        assert!(problems.is_empty(), "{problems:?}");
+        m.rig = Some(rig);
         m
     }
 
     fn put(world: &mut hecs::World, model: &Model, mode: Mode, head: Vec3, seed: u32) -> (hecs::Entity, Chain) {
         let rig = model.rig.as_ref().unwrap();
         let ch = spine::chain(rig);
-        let spine = Spine::straight(&ch, model.voxel, head, 0.0);
+        let head = if matches!(mode, Mode::Drape { .. }) { head } else { head + Vec3::Y * radius(rig, model.voxel) };
+        let track = crawled(head, 0.0, ch.length(model.voxel), radius(rig, model.voxel), 1.0, 0.0);
         let e = world.spawn((
-            Serpent::new(Habit::Ground, ch.clone(), spine, mode, 0.0, seed),
+            Serpent::new(Habit::Ground, ch.clone(), track, mode, 0.0, seed),
             Creature::of(0),
             Look::new(0, head, 0.0),
             Anim::hold(crate::anim::Pose::rest(rig.bones.len())),
@@ -746,15 +996,15 @@ mod tests {
         for step in 0..steps {
             update(&mut bench.cx(&mut world, std::slice::from_ref(&sp), &models, &terrain, &threat, dt, 0.0));
             let serp = world.get::<&Serpent>(e).unwrap();
-            for i in 1..serp.spine.pts.len() {
-                let d = (serp.spine.pts[i] - serp.spine.pts[i - 1]).length();
+            for i in 1..serp.pts.len() {
+                let d = (serp.pts[i] - serp.pts[i - 1]).length();
                 assert!((d - ch.seg(i - 1, models[0].voxel)).abs() < 1e-3, "the body came apart: segment {i} is {d} m");
             }
             // On the ground: every point within a head height of the
             // surface under it (a raised head and a coil are the only lift).
-            for (i, p) in serp.spine.pts.iter().enumerate() {
+            for (i, p) in serp.pts.iter().enumerate() {
                 let (g, _) = voxel_ground(&store, p.x, p.z, p.y + 1.0).unwrap_or_else(|| panic!("point {i} left the test ground at {p:?}"));
-                assert!((p.y - g).abs() < 0.25, "point {i} is {:.2} m off the ground at step {step}", p.y - g);
+                assert!((p.y - g).abs() < 0.35, "point {i} is {:.2} m off the ground at step {step}", p.y - g);
             }
             moved += !matches!(serp.mode, Mode::Rest { .. }) as u32;
             let anim = world.get::<&Anim>(e).unwrap();
@@ -771,8 +1021,9 @@ mod tests {
         }
         assert!(moved > steps / 20, "it hardly moved: {moved} of {steps} steps");
         assert!(moved < steps * 9 / 10, "it never rested: {moved} of {steps} steps");
-        // Nothing turns faster than a body can (anim/spine.rs JOINT_RATE).
-        assert!(worst <= crate::anim::spine::JOINT_RATE * dt + 1e-3, "a joint jumped {worst:.3} rad in one step: {where_worst}");
+        // The angles are Euler and may be large on a raised neck, but no
+        // joint may flick over between two steps.
+        assert!(worst < 0.6, "a joint jumped {worst:.3} rad in one step: {where_worst}");
     }
 
     /// Standing over a rattlesnake makes it coil and buzz rather than leave.
@@ -846,7 +1097,7 @@ mod tests {
             top: 6.0,
             crown: 1.6,
         };
-        let (anchor, _) = branch(&tree, 3.5, 0.0);
+        let anchor = on_branch(&tree, 3.5, 0.0, 0.03, 0.9, 0.4);
         let (e, _) = put(&mut world, &models[0], Mode::Drape { tree, h: 3.5, angle: 0.0 }, anchor, 5);
         let threat = Threat::new(anchor.with_y(GROUND), Vec3::new(0.0, 0.0, -0.4), crate::ride::Mode::Foot);
         let dt = 1.0 / 30.0;
@@ -864,7 +1115,7 @@ mod tests {
         assert!(limp, "it fell without going limp");
         let serp = world.get::<&Serpent>(e).unwrap();
         assert!(matches!(serp.mode, Mode::Crawl | Mode::Rest { .. }), "it never landed: {:?}", serp.mode);
-        assert!((serp.spine.head().y - GROUND).abs() < 0.3, "it landed {:.2} m off the ground", serp.spine.head().y - GROUND);
+        assert!((serp.track.head().y - GROUND).abs() < 0.3, "it landed {:.2} m off the ground", serp.track.head().y - GROUND);
         assert!(world.get::<&Anim>(e).unwrap().limp.is_none(), "it is still limp after landing");
     }
 

@@ -15,6 +15,5 @@
     "voice": {"calls": [{"cry": "hiss", "on": "warn", "size": 0.5}]}
   },
   "like": "rattlesnake",
-  "scale": 0.56,
-  "extra_ops": [{"op": "box", "from": [14, 1, 32], "to": [19, 5, 38], "mat": "air", "part": "tail"}]
+  "scale": 0.56
 }

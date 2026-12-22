@@ -369,7 +369,7 @@ pub fn metrics(plan: &Plan, ground: &dyn Ground) -> Metrics {
     };
     m.discs = m.discs_at.len();
     m.hulls = plan.buildings.iter().filter(|b| corners(&b.poly) > 6).count();
-    m.thin = plan.buildings.iter().filter(|b| min_width(&b.poly) < THIN).count();
+    m.thin = plan.buildings.iter().filter(|b| b.form.is_none_or(|f| f.role == super::massing::Role::Main && f.ty != super::massing::Type::Belfry)).filter(|b| min_width(&b.poly) < THIN).count();
     m.bare_courts = plan.courts.iter().filter(|c| !c.piece && !c.closed).count();
     m.widenings = plan.courts.iter().map(|c| (c.c, c.r, c.piece, c.closed)).collect();
     if let Some(lay) = &plan.junctions {

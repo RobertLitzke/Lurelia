@@ -421,59 +421,57 @@ fn moves(rig: &Rig, voxel: f32, pivot: Vec3, verb: &Verb, beh: &crate::library::
     [lower, upper]
 }
 
-/// Snakes: a crawl at four phases of its wave below (plus a turn), and the
-/// shapes a snake holds above — stretched out, coiled, coiled with its head
-/// up and buzzing, up a trunk, and draped along a branch with its head
-/// hanging off it. Every one is a path the mover could put it on
-/// (`anim/spine.rs`), posed through the same code as the game.
+/// Snakes: a crawl at four points along its meander below, and the shapes a
+/// snake holds above: stretched out, coiled, coiled and warning, striking,
+/// up a trunk and hanging off a branch. Every one is a track the mover could
+/// have left (`creatures/snake.rs`), posed through the same code as the game.
 fn serpent_moves(rig: &Rig, voxel: f32, pivot: Vec3) -> [Vec<(String, Pose)>; 2] {
-    use crate::anim::spine::{self, Wave};
+    use crate::anim::spine::{self, Raise, Track};
+    use crate::creatures::snake;
+    use std::f32::consts::{PI, TAU};
     let ch = spine::chain(rig);
-    let len = ch.length(voxel);
-    // The paths are built about the origin; the sheet draws them wherever the
-    // column is, which is what the mover does with the creature's position.
-    let along = |pts: &[Vec3]| spine::pose_along(rig, &ch, voxel, pivot, Vec3::ZERO, 0.0, pts);
-    let run = |bend: f32| -> Vec<Vec3> {
-        let mut pts = vec![Vec3::ZERO];
-        for i in 0..ch.n() - 1 {
-            let a = bend * i as f32;
-            pts.push(pts[i] + Vec3::new(a.sin(), 0.0, a.cos()) * ch.seg(i, voxel));
+    let (len, r) = (ch.length(voxel), snake::radius(rig, voxel));
+    let on = Vec3::Y * r;
+    let lay = |t: &Track, raise: Option<Raise>| {
+        let mut pts = Vec::new();
+        t.body(&ch, voxel, &mut pts);
+        spine::stack(&mut pts, &ch, voxel, r);
+        if let Some(w) = raise {
+            spine::raise(&mut pts, &ch, voxel, &w);
         }
-        pts
-    };
-    let straight = run(0.0);
-    let waved = |pts: &[Vec3], amp: f32, ph: f32| {
-        let mut p = along(pts);
-        spine::add_wave(&mut p, &ch, voxel, &Wave { amp, lambda: len * 0.6, phase: ph });
-        p
+        spine::pose_serpent(rig, &ch, voxel, pivot, Vec3::ZERO, &pts, Vec3::ZERO, 0.0, None)
     };
     let mut lower: Vec<(String, Pose)> = (0..4)
         .map(|k| {
             let ph = k as f32 * 0.25;
-            (format!("crawl {ph}"), waved(&straight, 0.6, ph))
+            (format!("crawl {ph}"), lay(&snake::crawled(on, PI, len, r, 1.0, ph * TAU), None))
         })
         .collect();
-    lower.push(("turning".to_string(), waved(&run(0.12), 0.6, 0.3)));
-    lower.push(("swimming".to_string(), waved(&straight, 0.8, 0.15)));
-    let trunk: Vec<Vec3> = {
-        // Up a trunk in a slow spiral, head at the top.
-        let r = len * 0.06 + 0.15;
+    let coil = spine::coiled(len, r, on, PI, 1.0);
+    let warn = |strike: f32| Raise {
+        up: 1.0,
+        heading: PI,
+        bend: 1.15,
+        strike,
+        joints: ch.n() * 34 / 100,
+    };
+    lower.push(("coiled".to_string(), lay(&coil, None)));
+    lower.push(("limp".to_string(), crate::anim::limp::settled(rig, voxel, pivot, 5)));
+    let tree = snake::Tree {
+        base: Vec3::new(0.0, 0.0, len * 0.5),
+        trunk: len * 0.1,
+        crown: len,
+        top: len * 2.0,
+    };
+    let at = |t: &Track| {
         let mut pts = Vec::new();
-        for i in 0..ch.n() {
-            let a = 0.35 * i as f32;
-            let s: f32 = (0..i).map(|k| ch.seg(k, voxel)).sum();
-            pts.push(Vec3::new(a.sin() * r, -s * 0.93, a.cos() * r));
-        }
-        pts
+        t.body(&ch, voxel, &mut pts);
+        spine::pose_serpent(rig, &ch, voxel, pivot, Vec3::ZERO, &pts, Vec3::ZERO, 0.0, None)
     };
     let upper = vec![
-        ("stretched out".to_string(), along(&straight)),
-        ("coiled".to_string(), along(&spine::coil(&ch, voxel, Vec3::ZERO, 0.0, len * 0.08))),
-        ("coiled, head up".to_string(), along(&spine::coil(&ch, voxel, Vec3::ZERO, 0.0, len * 0.16))),
-        ("climbing".to_string(), along(&trunk)),
-        ("draped".to_string(), along(&spine::drape(&ch, voxel, Vec3::ZERO, Vec3::Z, ch.n() / 3, 0.0))),
-        ("draped, swaying".to_string(), along(&spine::drape(&ch, voxel, Vec3::ZERO, Vec3::Z, ch.n() / 3, len * 0.035))),
-        ("limp".to_string(), crate::anim::limp::settled(rig, voxel, pivot, 5)),
+        ("coiled, warning".to_string(), lay(&coil, Some(warn(0.0)))),
+        ("striking".to_string(), lay(&coil, Some(warn(1.0)))),
+        ("draped".to_string(), at(&snake::draped(&tree, len * 0.6, PI, r, len, 1.0))),
     ];
     [lower, upper]
 }

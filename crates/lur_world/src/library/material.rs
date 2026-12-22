@@ -36,6 +36,29 @@ crate::util::named! {
     }
 }
 
+/// When a `night_glow` lamp is lit.
+#[derive(Deserialize, Clone, Copy, Debug, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LampDef {
+    /// How dark it must be before it is lit: 0 at the first dusk, 1 at full night.
+    #[serde(default)]
+    pub dusk: f32,
+    /// The hour it goes out, 21 to 25.5 (half past one in the morning), to the
+    /// nearest three quarters; left out, dawn.
+    #[serde(default)]
+    pub until: Option<f32>,
+}
+
+impl LampDef {
+    /// Six bits for the shader (scene.wgsl `lamp_lit`): sevenths of dusk, then
+    /// the hour it goes out in steps of 0.75 from 21, 7 for never.
+    pub fn bits(&self) -> u32 {
+        let dusk = (self.dusk.clamp(0.0, 1.0) * 7.0).round() as u32;
+        let until = self.until.map_or(7, |h| ((h - 21.0) / 0.75).round().clamp(0.0, 6.0) as u32);
+        dusk | until << 3
+    }
+}
+
 #[derive(Deserialize, Clone, Debug, schemars::JsonSchema)]
 pub struct Recipe {
     /// Texture pattern verb.
@@ -237,6 +260,11 @@ pub struct MaterialDef {
     /// Its `glow` is a lamp behind it: dark by day, lit from dusk to dawn.
     #[serde(default)]
     pub night_glow: bool,
+    /// With `night_glow`: when that lamp is lit, so a street's windows come
+    /// on one by one through dusk and go out one by one. Left out, it burns
+    /// from dusk to dawn.
+    #[serde(default)]
+    pub lamp: Option<LampDef>,
     /// An fx (`library/fx/`) that comes off this material on still evenings
     /// and through the night, wherever a plant or structure wears it near
     /// the camera: the arolla elders' lantern cones let go lantern seeds
@@ -336,6 +364,13 @@ pub struct MaterialDef {
     /// moss from its olive green.
     #[serde(default)]
     pub moss: Option<MossDef>,
+    /// A net of raised ridges over its top faces, metres across, on top of
+    /// its own texture: the pressure ridges of a salt pan, the big polygons
+    /// of a dry lake. The texture repeats every metre, so a crack pattern
+    /// alone is one tone to the horizon (scene.wgsl `pans_over`).
+    /// `{"size": 9}`, with `strength` 0 to 1 (0.5) for how plain it is.
+    #[serde(default)]
+    pub pans: Option<PansDef>,
     /// Grows the grass understory on its top faces (scene.wgsl
     /// `understory`). Default: the name says grass (world/named.rs).
     #[serde(default)]
@@ -404,6 +439,18 @@ pub struct MossDef {
     /// The moss's colour (sRGB); default an olive moss green.
     #[serde(default)]
     pub color: Option<[u8; 3]>,
+}
+
+/// Ridges that divide a ground into big polygons (`pans`).
+#[derive(Deserialize, Clone, Debug, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PansDef {
+    /// How far across one polygon is, metres (1 to 60).
+    pub size: f32,
+    /// How plain the ridges and the difference in tone between polygons
+    /// are, 0 to 1; 0.5 if left out.
+    #[serde(default)]
+    pub strength: Option<f32>,
 }
 
 /// The light a glowing material throws on its surroundings (`casts`).

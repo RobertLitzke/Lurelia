@@ -25,7 +25,9 @@ pub mod extent;
 pub mod graph;
 pub mod grow;
 pub mod junction;
+pub mod life;
 pub mod lots;
+pub mod massing;
 pub mod metrics;
 pub mod sketch;
 pub mod tidy;
@@ -216,11 +218,13 @@ pub struct Features {
     /// Plan 2: what may stand in the middle of a court, picked per court
     /// (empty: a tree).
     pub court: Vec<Centre>,
+    /// Plan 2: the share of houses that stand gable to the street.
+    pub gables: f32,
 }
 
 impl Default for Features {
     fn default() -> Self {
-        Features { market: true, squares: 0, churches: 1, parks: 0, alleys: true, yards: true, landmarks: Vec::new(), houses: Vec::new(), infill: 0, paths: false, footprints: true, court: Vec::new() }
+        Features { market: true, squares: 0, churches: 1, parks: 0, alleys: true, yards: true, landmarks: Vec::new(), houses: Vec::new(), infill: 0, paths: false, footprints: true, court: Vec::new(), gables: 0.2 }
     }
 }
 
@@ -328,6 +332,8 @@ pub struct Building {
     /// Picks the building's materials. Neighbours along a street mostly
     /// share one, so a row reads as a row and not as confetti.
     pub tone: u32,
+    /// Plan 2: what it is and which of its masses (`massing`).
+    pub form: Option<massing::Form>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -346,7 +352,7 @@ pub enum Edge {
 
 /// A paved open place: a rectangle `r` m either way along `u` and `w` m
 /// either way across it.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Square {
     pub c: Vec2,
     pub u: Vec2,
@@ -1325,6 +1331,9 @@ pub fn generate(spec: &Spec, ground: &dyn Ground) -> Plan {
     }
 
     lots::build(&mut plan, &dist, spec, ground, &mut rng);
+    if spec.plan >= 2 {
+        massing::compose(&mut plan, spec, spec.features.gables);
+    }
     if spec.fields > 0.0 {
         country::fields(&mut plan, &dist, spec, ground);
     }

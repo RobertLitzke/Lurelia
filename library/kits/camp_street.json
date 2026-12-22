@@ -1,0 +1,13 @@
+{
+  "name": "camp_street",
+  "version": 1,
+  "introduced_by": "redrock",
+  "notes": "The main street of a mining camp: 9 m of beaten dirt, wide enough to turn a freight team, its edge worn into the desert either side.",
+  "ground": "grade",
+  "width": 9.0,
+  "mat": "path_dirt",
+  "shoulder": "path_dirt",
+  "margin": 3.0,
+  "fray": 0.4,
+  "tags": ["road"]
+}

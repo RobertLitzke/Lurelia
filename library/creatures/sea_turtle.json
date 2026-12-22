@@ -24,6 +24,7 @@
   },
   "in_water": {
     "movement": "school",
+    "breath_s": 90,
     "walk_speed": 0.9,
     "flee_speed": 2.2,
     "wary": 5,

@@ -1189,6 +1189,17 @@ fn debug() -> bool {
 /// size in metres, scaled to the individual.
 pub fn apply(rig: &Rig, pose: &mut Pose, o: &Overlay, voxel: f32) {
     use crate::anim::motors::upper_leg;
+    // A pterosaur stands on its wings: to open them it rears up on its hind
+    // legs.
+    let mut o = *o;
+    let arms = if rig.spreads() { o.wings.clamp(0.0, 1.0) } else { 0.0 };
+    if arms > 0.0 {
+        o.rear += 0.35 * arms;
+        o.plant = o.plant.max(1.0);
+        crate::anim::flight::spread_arms(rig, pose, arms, (0.2, 0.1), 0.0, 0.0);
+    }
+    // Opening wings come out of their folded twins (anim/mod.rs).
+    pose.fold *= 1.0 - o.wings.clamp(0.0, 1.0);
     // A body with its own pose on its back (the faceted otter) takes it as
     // the overlay rolls it over, all of it on its back, none belly down.
     if let Some(bp) = rig.back_pose.as_ref().filter(|_| o.roll != 0.0) {
@@ -1250,7 +1261,7 @@ pub fn apply(rig: &Rig, pose: &mut Pose, o: &Overlay, voxel: f32) {
                 pose.bones[i].z += b.side * o.arms;
                 pose.bones[i].x -= o.raise + if b.side > 0.0 { o.wave } else { 0.0 };
             }
-            Role::Wing if o.wings > 0.0 => {
+            Role::Wing if o.wings > 0.0 && arms == 0.0 => {
                 // Inner bones raised into a V, tips held out flat: the open
                 // wings of a crane's dance. The mover's fold is eased out.
                 let inner = b.parent.is_none_or(|q| rig.bones[q].role != Role::Wing);

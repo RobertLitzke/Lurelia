@@ -2,7 +2,7 @@
   "name": "deepway_footbridge",
   "version": 1,
   "introduced_by": "hemlow_lanes",
-  "notes": "The parish footbridge over the Deepway: 48 m along local X and 3 m wide, a 2 m deck of grey weathered planks with gaps between the boards, sagging 1.25 m at mid-span, slung from two oak stringers, plank hand rails 1.1 m up on oak hangers every 2 m, and an oak post-and-rail frame at each end. Base rim: place at the gap's middle, bearing 0 for east-west, 90 for north-south; each end should rest 3-6 m onto the bank. Copied from rope_bridge_48 in Hemlow's timber.",
+  "notes": "The parish footbridge over the Deepway: 48 m along local X and 3 m wide, a 2 m deck of grey weathered planks with gaps between the boards, sagging 1.25 m at mid-span, slung from two oak stringers, plank hand rails 1.1 m up on oak hangers every 2 m, and an oak post-and-rail frame at each end. Base rim: place at the gap's middle, bearing 0 for east-west, 90 for north-south; each end should rest 3-6 m onto the bank. Copied from Jadewater's old 48 m rope bridge in Hemlow's timber.",
   "size": [192, 21, 12],
   "anchor": [96, 7, 6],
   "foundation": 0,

@@ -1,12 +1,14 @@
 {
   "name": "lantern_way",
-  "version": 1,
+  "version": 2,
   "introduced_by": "jadewater",
-  "notes": "The Lantern Way in Jadewater: the Order's road from the pillar town down to the temple, 3.5 m of the temple's pale dressed stone, graded through the jungle, with mossy flags at the shoulders.",
+  "notes": "The Lantern Way in Jadewater: the Order's road from the pillar town down to the temple, 3.5 m of the temple's pale dressed stone, graded through the jungle, with mossy flags at the shoulders. Crosses water on lantern_bridge.",
   "ground": "grade",
   "width": 3.5,
   "mat": "temple_stone",
   "shoulder": "moss_flagstone",
   "margin": 1.5,
+  "span": "lantern_bridge",
+  "over_water": 1.0,
   "tags": ["path"]
 }

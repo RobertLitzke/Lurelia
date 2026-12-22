@@ -15,7 +15,7 @@
     "flee_speed": 8.5,
     "wary": 20,
     "flightiness": 0.45,
-    "hunts": ["deer", "elk", "mule_deer", "rabbit", "jackrabbit", "przewalski_horse", "saiga"],
+    "hunts": ["deer", "elk", "mule_deer", "rabbit", "jackrabbit", "przewalski_horse", "saiga", "bison"],
     "spawn_chance": 0.1,
     "swims": true,
     "group": {"size": [2, 6], "spacing": 2.6, "range": 16, "alignment": 1.0, "cohesion": 1.2},

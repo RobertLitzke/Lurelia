@@ -1,6 +1,6 @@
 {
   "name": "xt_yellow_grove",
-  "version": 1,
+  "version": 2,
   "introduced_by": "xtabentun",
   "notes": "The yellow grove on a cordilheira in the north Pantanal: yellow ipe always in flower and always dropping it, the ground buried in petals, dark trunks, nothing else growing, and the thickest cloud of sulphur butterflies in the country.",
   "habitat": "broadleaf_forest",
@@ -11,7 +11,7 @@
   "fringe": 2,
   "soil": 0.6,
   "map_color": [236, 196, 40],
-  "plants": [{"plant": "yellow_ipe", "density": 0.03, "placement": {"verb": "scatter", "params": {}}}],
+  "plants": [{"plant": "grove_yellow_ipe", "density": 0.011, "placement": {"verb": "scatter", "params": {}}}],
   "features": [],
   "creatures": [{"creature": "sulphur_butterfly", "count": 180}],
   "collectibles": []

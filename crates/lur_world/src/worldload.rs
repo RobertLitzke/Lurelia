@@ -401,6 +401,10 @@ pub fn reach(lib_dir: &std::path::Path, files: &WorldFiles, lib: &Library) -> st
         // A city kit's roles have defaults its file may leave out.
         if let Some(kit) = lib.city_kit(&n) {
             todo.extend(kit.names().cloned());
+            // The structures and signs of its streets, which it may have
+            // from the kit it is `like`.
+            let d = &kit.dress;
+            todo.extend(d.lamp.iter().chain(&d.cafes).chain([&d.fascia, &d.hanging, &d.board].into_iter().flatten()).cloned());
         }
         // Only this world's own biomes, as they are after `like`. Any other
         // name that happens to be a biome's (a town called Harlow) reaches

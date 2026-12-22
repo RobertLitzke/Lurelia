@@ -12,5 +12,6 @@
     "contrast": 0.55,
     "calm": {"base": [210, 208, 202], "alt": [230, 229, 225]}
   },
+  "pans": {"size": 9, "strength": 0.7},
   "floods": true
 }

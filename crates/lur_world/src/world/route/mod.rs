@@ -3,6 +3,7 @@
 //! - `kit.rs` — a cross-section and what repeats along it, from `library/kits`.
 //! - `ribbon.rs` — a 3D polyline plus a kit, drawn per voxel column.
 //! - `cost.rs` — finding a line across the land.
+//! - `over.rs` — where a road leaves the land: bridges over water.
 //! - `plan.rs` — settlement layouts laid out on a network.
 //!
 //! The chronicle events `ribbon`, `route`, `network` and `village` are the
@@ -10,21 +11,19 @@
 
 pub mod cost;
 pub mod kit;
+pub mod over;
 pub mod plan;
 pub mod ribbon;
 pub mod stair;
 
 use crate::world::fields::Water;
 use crate::world::material::Mat;
-use crate::world::chronicle::geom::{grade_strip, seg_foot_e6, smoothed_ground, Strip};
+use crate::world::chronicle::geom::{grade_strip, grade_strip_except, seg_foot_e6, smoothed_ground, Strip, GAP};
 use crate::world::chronicle::EventCtx;
 use crate::world::fields::Fields;
 use glam::{Vec2, Vec3};
 use kit::{Ground, Kit};
 use ribbon::{Pier, Ribbons, Seg};
-
-/// Ground more than this far under the grade line is a gap the route spans.
-const GAP: f32 = 3.0;
 
 /// A stair's end within this many metres of a road, a street, a deck or
 /// another path takes its height from it (`end_height`).
@@ -41,6 +40,10 @@ pub const HIGH_DECK: f32 = 6.0;
 #[derive(Default)]
 pub struct Kits(pub Vec<(String, usize)>);
 
+/// The kits being resolved now, outermost first.
+#[derive(Default)]
+struct Resolving(Vec<String>);
+
 /// Resolve a kit by name into the world's ribbon store, returning its index.
 /// Its `span` kit is resolved with it, so a route can hand over mid-line.
 pub fn kit_index(cx: &mut EventCtx, name: &str) -> Option<usize> {
@@ -51,20 +54,37 @@ pub fn kit_index(cx: &mut EventCtx, name: &str) -> Option<usize> {
         cx.warnings.push(format!("unknown kit {name}"));
         return None;
     };
+    // Kits that name each other by `span` or `ends` would never finish.
+    if cx.state.get::<Resolving>().0.iter().any(|n| n == name) {
+        cx.warnings.push(format!("kit {name} leads back to itself by `span` or `ends`"));
+        return None;
+    }
+    cx.state.get::<Resolving>().0.push(name.to_string());
     let mut warnings = Vec::new();
     let mut k = Kit::build(&def, cx.lib, &mut |w| warnings.push(w));
     cx.warnings.extend(warnings);
-    // Resolve the span kit first: it lands at a lower index, and a kit never
-    // names itself as its own span (that would not terminate).
+    // Resolve the span kit first: it lands at a lower index.
     let span = match &def.span {
         Some(s) if s != name => kit_index(cx, s),
         _ => None,
     };
     k.span = span;
+    if let Some(drop) = def.guard_drop.filter(|_| k.ground == Ground::Grade) {
+        let mut open = k.clone();
+        open.rails.clear();
+        open.posts.clear();
+        let r = cx.state.get::<Ribbons>();
+        r.kits.push(open);
+        k.guard = Some((drop, r.kits.len() - 1));
+    }
+    if let Some(e) = def.ends.as_ref().filter(|e| e.kit != name) {
+        k.ends = kit_index(cx, &e.kit).map(|ix| (ix, e.long.max(0.25), e.inset));
+    }
     let r = cx.state.get::<Ribbons>();
     r.kits.push(k);
     let ix = r.kits.len() - 1;
     cx.state.get::<Kits>().0.push((name.to_string(), ix));
+    cx.state.get::<Resolving>().0.pop();
     Some(ix)
 }
 
@@ -206,7 +226,230 @@ pub struct Laid {
 /// it follow the land.
 pub fn lay_at(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, at: Option<f32>) -> Laid {
     let heights = at.map(|h| vec![cx.f.sea + h; line.len()]);
-    lay_inner(cx, line, kit_ix, smooth, heights)
+    lay_inner(cx, line, kit_ix, smooth, heights, Held::default())
+}
+
+/// A level line at `y` m (absolute) from inside one cliff or rock tower to
+/// inside another, trimmed to where the two faces look at each other: each
+/// end is left `bear` m into the rock behind its face at the height of the
+/// deck and of a person on it. None when there is no open run between.
+pub fn between_rock(cx: &mut EventCtx, line: &[Vec2], y: f32, bear: f32) -> Option<Vec<Vec2>> {
+    let mut pts = vec![line[0]];
+    for w in line.windows(2) {
+        let n = (w[0].distance(w[1]) / 0.5).ceil().max(1.0) as usize;
+        pts.extend((1..=n).map(|j| w[0].lerp(w[1], j as f32 / n as f32)));
+    }
+    let towers = std::mem::take(&mut cx.state.get::<crate::world::chronicle::Towers>().0);
+    let f = &cx.f;
+    // A tower raises the height field to its top, whatever it does lower
+    // down: under it, its own volume and the ground it stands on say.
+    let rock = |p: Vec2| {
+        let ground = towers.iter().filter_map(|t| t.under_at(p.x, p.y)).fold(f.height(p.x, p.y), f32::min);
+        ground >= y - 0.5 || towers.iter().any(|t| [-0.75, 1.0].iter().any(|dy| t.inside(Vec3::new(p.x, y + dy, p.y))))
+    };
+    let hard: Vec<bool> = pts.iter().map(|&p| rock(p)).collect();
+    cx.state.get::<crate::world::chronicle::Towers>().0 = towers;
+    // The longest open run is the gap; its two sides are the faces.
+    let (mut best, mut k) = ((0usize, 0usize), 0);
+    while k < hard.len() {
+        let a = k;
+        while k < hard.len() && !hard[k] {
+            k += 1;
+        }
+        if k - a > best.1 - best.0 {
+            best = (a, k);
+        }
+        k += 1;
+    }
+    let (a, b) = best;
+    if b - a < 2 {
+        return None;
+    }
+    let back = (bear / 0.5).ceil() as usize;
+    Some(pts[a.saturating_sub(back)..(b + back).min(pts.len())].to_vec())
+}
+
+/// Hold stretches of a line at given heights: `base` is its surface point by
+/// point (absolute), the line's points any distance apart. What `road`,
+/// `route` and `ribbon` do with `level`.
+pub fn hold_level(cx: &mut EventCtx, line: &[Vec2], base: &mut [f32], level: &[Level]) -> Result<(), String> {
+    let mut along = vec![0.0f32; line.len()];
+    for k in 1..line.len() {
+        along[k] = along[k - 1] + line[k - 1].distance(line[k]);
+    }
+    for lv in level {
+        let at = cx.pos(&lv.at)?;
+        let y = cx.f.sea + lv.height;
+        let Some(k0) = (0..line.len()).min_by(|&a, &b| line[a].distance_squared(at).total_cmp(&line[b].distance_squared(at))) else {
+            continue;
+        };
+        let half = lv.length * 0.5;
+        for (h, a) in base.iter_mut().zip(&along) {
+            let s = (a - along[k0]).abs();
+            if s <= half {
+                *h = y;
+            } else if s < half + lv.ease {
+                let t = crate::world::noise::smoothstep(0.0, 1.0, (s - half) / lv.ease);
+                *h = y + (*h - y) * t;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// `length` m of a line centred on its point nearest `at`, its surface
+/// `height` m above the sea, easing back to the line's own grade over
+/// `ease` m beyond each end: a deck the road must meet at both ends.
+#[derive(serde::Deserialize, Debug, Clone)]
+pub struct Level {
+    pub at: crate::world::fields::Pos,
+    pub length: f32,
+    pub height: f32,
+    #[serde(default = "default_ease")]
+    pub ease: f32,
+    /// A bridge placed by another event carries this stretch: the road is
+    /// graded up to it and draws nothing of its own there.
+    #[serde(default)]
+    pub open: bool,
+}
+
+/// What `lay_inner` is told about a line beyond its heights.
+#[derive(Clone, Default)]
+pub struct Held {
+    /// A deck's ends are not carried on to the land (`lay_bridge` does it).
+    pub alone: bool,
+    /// Points on a deck whatever the ground under them (`over::graded`);
+    /// empty: none.
+    pub deck: Vec<bool>,
+    /// Points where something else carries the line (`Level::open`).
+    pub open: Vec<bool>,
+}
+
+fn default_ease() -> f32 {
+    40.0
+}
+
+/// A line's points about a metre apart, as a graded line is laid.
+pub fn by_metre(line: &[Vec2]) -> Vec<Vec2> {
+    let mut pts = vec![line[0]];
+    for w in line.windows(2) {
+        let n = w[0].distance(w[1]).ceil().max(1.0) as usize;
+        pts.extend((1..=n).map(|j| w[0].lerp(w[1], j as f32 / n as f32)));
+    }
+    pts
+}
+
+/// Lay a graded line that follows the land except where `level` holds it.
+pub fn lay_level(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, level: &[Level]) -> Result<Laid, String> {
+    let kit = cx.state.get::<Ribbons>().kits[kit_ix].clone();
+    let mut keep = Vec::new();
+    for lv in level.iter().filter(|l| l.open) {
+        keep.push((cx.pos(&lv.at)?, lv.length * 0.5));
+    }
+    let mut g = grade_of(cx, &by_metre(line), &kit, smooth, &keep);
+    hold_level(cx, &g.line, &mut g.base, level)?;
+    let open = g.line.iter().map(|p| keep.iter().any(|&(at, r)| p.distance(at) <= r)).collect();
+    Ok(lay_inner(cx, &g.line, kit_ix, 0.0, Some(g.base), Held { deck: g.deck, open, alone: false }))
+}
+
+/// A graded kit's line and grade over the land and the water
+/// (`over::graded`); within the circles `keep` something else carries it.
+fn grade_of(cx: &mut EventCtx, line: &[Vec2], kit: &Kit, smooth: f32, keep: &[(Vec2, f32)]) -> over::Graded {
+    let slab = kit.span.map_or(kit.deck_thick, |k| cx.state.get::<Ribbons>().kits[k].deck_thick);
+    let over = kit.over_water.map(|clear| over::Over { clear, slab, ford: kit.ford, max_span: kit.max_span, keep: keep.to_vec() });
+    over::graded(&cx.f, line, smooth, over, kit.half)
+}
+
+/// The most a bridge's lower bank is built up to meet its deck, metres.
+/// Past this the higher bank is cut for the rest.
+pub const SEAT_FILL: f32 = 3.5;
+
+/// The deck height for a bridge set on its banks, from the ground off each
+/// tip: level with the higher bank, so that end is never sunk in a cutting,
+/// and the lower bank gets a walled approach. Where the banks differ by more
+/// than `SEAT_FILL` the deck stands that far over the lower one.
+pub fn seat_height(ground: &[f32]) -> f32 {
+    let hi = ground.iter().copied().fold(f32::MIN, f32::max);
+    let lo = ground.iter().copied().fold(f32::MAX, f32::min);
+    hi.min(lo + SEAT_FILL)
+}
+
+/// The ground just off a deck's `tip`: the mean height over the 0.5 to 3 m
+/// beyond it toward `out`, across `half` m each side, of cells that are not
+/// water. None if all are.
+pub fn ground_off(f: &Fields, tip: Vec2, out: Vec2, half: f32) -> Option<f32> {
+    let side = Vec2::new(-out.y, out.x);
+    let (mut sum, mut n) = (0.0, 0);
+    for s in [0.5, 1.5, 2.5, 3.0] {
+        for j in -2..=2 {
+            let p = tip + out * s + side * (half * j as f32 / 2.0);
+            if !wet(f, f.idx(p.x, p.y)) {
+                sum += f.height(p.x, p.y);
+                n += 1;
+            }
+        }
+    }
+    (n > 0).then(|| sum / n as f32)
+}
+
+/// Lay a deck kit's line as a bridge from bank to bank, level at `y` m
+/// (absolute; None: seated on its banks, `seat_height`). At each end the
+/// bank is graded to the deck over a short ramp, surfaced like the road that
+/// is carried on to it and walled with the kit's `abutment` stone, as a
+/// placed bridge's is. With `bear` the line is first trimmed to the open run
+/// between the two banks at the deck's height (`between_rock`). Returns the
+/// deck's height, and warns where an end is left over a drop.
+pub fn lay_bridge(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, y: Option<f32>, bear: Option<f32>) -> (Laid, f32) {
+    let kit = cx.state.get::<Ribbons>().kits[kit_ix].clone();
+    let n = line.len();
+    let out = |l: &[Vec2], e: usize| if e == 0 { (l[0] - l[1]).normalize_or_zero() } else { (l[l.len() - 1] - l[l.len() - 2]).normalize_or_zero() };
+    let y = y.unwrap_or_else(|| {
+        let gs: Vec<f32> = (0..2).filter_map(|e| ground_off(&cx.f, line[if e == 0 { 0 } else { n - 1 }], out(line, e), kit.half)).collect();
+        if gs.is_empty() { cx.f.sea + kit.lift } else { seat_height(&gs) }
+    });
+    let mut trimmed = None;
+    if let Some(b) = bear {
+        trimmed = between_rock(cx, line, y, b);
+        if trimmed.is_none() {
+            cx.warnings.push(format!("bridge {} at {:.0},{:.0}: no gap between rock at {:.0} m", kit.name, line[0].x, line[0].y, y - cx.f.sea));
+        }
+    }
+    let line = trimmed.as_deref().unwrap_or(line);
+    // The banks before the deck, which marks the ground under its ends taken.
+    let n = line.len();
+    let mut banks = Vec::new();
+    for e in 0..2 {
+        let (tip, out) = (line[if e == 0 { 0 } else { n - 1 }], out(line, e));
+        let g = ground_off(&cx.f, tip, out, kit.half);
+        let made = if g.is_some_and(|g| (g - y).abs() <= 5.0) { landing(cx, tip, out, y, kit.half, true) } else { None };
+        banks.push((g, made));
+    }
+    let laid = lay_inner(cx, line, kit_ix, 0.0, Some(vec![y; line.len()]), Held { alone: true, ..Held::default() });
+    let length = laid.length;
+    let mut audit = Vec::new();
+    for (e, (g, landing)) in banks.into_iter().enumerate() {
+        let (tip, out) = (line[if e == 0 { 0 } else { n - 1 }], out(line, e));
+        audit.push(crate::world::crossing::PlacedEnd { at: tip, out, top: y, open: false, held: false, road: None });
+        cx.state.get::<BridgeHeads>().0.push(BridgeHead { tip, out, half: kit.half });
+        let Some(g) = g else {
+            audit[e].open = true;
+            cx.warnings.push(format!("bridge {} at {:.0},{:.0}: an end stands in the water", kit.name, tip.x, tip.y));
+            continue;
+        };
+        let Some(landing) = landing else {
+            cx.warnings.push(format!("bridge {} at {:.0},{:.0}: an end is left {:.1} m off the ground", kit.name, tip.x, tip.y, y - g));
+            continue;
+        };
+        cx.state.get::<crate::world::crossing::Crossings>().joined = None;
+        let joined = join_road(cx, tip, out, y);
+        audit[e].held = true;
+        audit[e].road = cx.state.get::<crate::world::crossing::Crossings>().joined.take();
+        let surface = joined.map_or(kit.mat, |j| j.1);
+        let face = if kit.abutment != 0 { kit.abutment } else { crate::world::material::STONE };
+        face_landing(cx, &landing, surface, face, length * 0.5);
+    }
+    crate::world::crossing::placed(cx, &kit.name, kit.half, audit);
+    (laid, y)
 }
 
 /// Lay a line whose surface height is given point by point, metres above
@@ -215,10 +458,10 @@ pub fn lay_at(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, at: 
 /// make sense here; a graded kit would cut the land to the heights given.
 pub fn lay_heights(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, heights: Vec<f32>) -> Laid {
     assert_eq!(line.len(), heights.len());
-    lay_inner(cx, line, kit_ix, 0.0, Some(heights))
+    lay_inner(cx, line, kit_ix, 0.0, Some(heights), Held::default())
 }
 
-fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heights: Option<Vec<f32>>) -> Laid {
+fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heights: Option<Vec<f32>>, mut held: Held) -> Laid {
     if line.len() < 2 {
         return Laid {
             length: 0.0,
@@ -227,7 +470,35 @@ fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heigh
             piers: 0,
         };
     }
-    let kit = cx.state.get::<Ribbons>().kits[kit_ix].clone();
+    let mut kit = cx.state.get::<Ribbons>().kits[kit_ix].clone();
+    if kit.wades && heights.is_none() {
+        // Each dry stretch on its own.
+        let line = by_metre(line);
+        let sea = cx.f.sea;
+        let dry: Vec<bool> = line.iter().map(|p| cx.f.height(p.x, p.y) > sea + 0.1 && !wet(&cx.f, cx.f.idx(p.x, p.y))).collect();
+        if dry.contains(&false) {
+            let mut all = Laid { length: 0.0, segs: 0, spans: Vec::new(), piers: 0 };
+            for (a, b) in runs(&dry) {
+                if b < a + 3 {
+                    continue;
+                }
+                let l = lay_inner(cx, &line[a..=b], kit_ix, smooth, None, Held::default());
+                all.length += l.length;
+                all.segs += l.segs;
+                all.spans.extend(l.spans);
+                all.piers += l.piers;
+            }
+            return all;
+        }
+    }
+    let mut kit_ix = kit_ix;
+    if kit.arches.is_some() {
+        // Whole bays: this line gets a kit of its own.
+        kit = kit.fitted(line.windows(2).map(|w| w[0].distance(w[1])).sum());
+        let r = cx.state.get::<Ribbons>();
+        r.kits.push(kit.clone());
+        kit_ix = r.kits.len() - 1;
+    }
     // A graded strip is cut and painted by each cell's nearest line point,
     // so points further apart than its width leave a row of discs: fill in
     // a straight line given by a few far-apart points (`curve: false`).
@@ -235,17 +506,27 @@ fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heigh
     let (line, heights) = if kit.ground == Ground::Grade && line.windows(2).any(|w| w[0].distance(w[1]) > 1.0) {
         let mut pts = vec![line[0]];
         let mut hs = heights.as_ref().map(|h| vec![h[0]]);
+        // A point put in is on a deck when both its neighbours are.
+        let put = |v: &mut Vec<bool>, was: &[bool], k: usize, last: bool| {
+            if !was.is_empty() {
+                v.push(was[k] && (last || was[k - 1]));
+            }
+        };
+        let mut flags = Held { alone: held.alone, deck: held.deck.first().copied().into_iter().collect(), open: held.open.first().copied().into_iter().collect() };
         for k in 1..line.len() {
             let n = line[k - 1].distance(line[k]).ceil().max(1.0) as usize;
             for j in 1..=n {
                 let t = j as f32 / n as f32;
                 pts.push(line[k - 1].lerp(line[k], t));
+                put(&mut flags.deck, &held.deck, k, j == n);
+                put(&mut flags.open, &held.open, k, j == n);
                 if let (Some(hs), Some(h)) = (hs.as_mut(), heights.as_ref()) {
                     hs.push(h[k - 1] + (h[k] - h[k - 1]) * t);
                 }
             }
         }
         dense = pts;
+        held = flags;
         (&dense[..], hs)
     } else {
         (line, heights)
@@ -257,12 +538,22 @@ fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heigh
     if kit.ground == Ground::Grade && kit.steps > 0.0 {
         return lay_stair(cx, line, kit_ix, &kit, heights);
     }
+    // On the land and over the water: the line may be bent to a bridge.
+    let graded;
+    let (line, heights) = if kit.ground == Ground::Grade && heights.is_none() {
+        graded = grade_of(cx, line, &kit, smooth, &[]);
+        held.deck = graded.deck;
+        (&graded.line[..], Some(graded.base))
+    } else {
+        (line, heights)
+    };
+    let on_deck = |k: usize| held.deck.get(k).copied().unwrap_or(false);
+    let open = |k: usize| held.open.get(k).copied().unwrap_or(false);
     let length: f32 = line.windows(2).map(|w| w[0].distance(w[1])).sum();
     // The height the surface runs at, point by point.
     let base: Vec<f32> = match (heights, kit.ground) {
         (Some(h), _) => h,
         _ => match kit.ground {
-            Ground::Grade => smoothed_ground(&cx.f, line, smooth, false),
             Ground::Deck => {
                 let sea = cx.f.sea;
                 smoothed_ground(&cx.f, line, smooth.min(24.0), false).iter().map(|h| h.max(sea) + kit.lift).collect()
@@ -273,7 +564,8 @@ fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heigh
     // Where the land falls away from the line: those stretches fly.
     let airborne: Vec<bool> = match kit.ground {
         Ground::Bore | Ground::None | Ground::Follow if at => vec![false; line.len()],
-        Ground::Grade => line.iter().enumerate().map(|(k, p)| cx.f.height(p.x, p.y) < base[k] - GAP).collect(),
+        // A deck's last point is on the bank: the piece before it flies.
+        Ground::Grade => line.iter().enumerate().map(|(k, p)| !open(k) && (cx.f.height(p.x, p.y) < base[k] - GAP || (on_deck(k) && on_deck(k + 1)))).collect(),
         Ground::Deck => line.iter().enumerate().map(|(k, p)| cx.f.height(p.x, p.y) < base[k] - 0.5).collect(),
         _ => vec![false; line.len()],
     };
@@ -286,7 +578,7 @@ fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heigh
         let heads = cx.state.get::<BridgeHeads>().0.clone();
         line.iter().map(|p| cx.f.height(p.x, p.y) < sea + 0.3 || cx.f.open_water(cx.f.idx(p.x, p.y)) || heads.iter().any(|h| h.covers(*p))).collect()
     } else {
-        vec![false; line.len()]
+        (0..line.len()).map(open).collect()
     };
     let mut spans = Vec::new();
     if kit.ground == Ground::Grade {
@@ -299,7 +591,12 @@ fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heigh
             steps: kit.steps,
             fray: kit.fray,
         };
-        spans = grade_strip(cx, line, &base, &off, &[], &strip);
+        // Nothing is graded under a deck, but for the bank at each end.
+        let under: Vec<bool> = (0..held.deck.len()).map(|k| on_deck(k) && k > 0 && on_deck(k - 1) && on_deck(k + 1)).collect();
+        spans = grade_strip_except(cx, line, &base, &off, &[], &strip, &under);
+        for &(a, b) in &runs(&held.deck) {
+            bank_wall(cx, line, &base, (a, b), &kit);
+        }
     } else if kit.ground == Ground::Deck || kit.ground == Ground::Follow {
         // Nothing is cut, but the ground under a deck or a fence is still
         // taken: plants and later events keep off it. Not under a high
@@ -313,8 +610,14 @@ fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heigh
         take(&mut cx.f, line, &low, kit.reach);
     }
     // Sag an airborne run toward its middle, so a rope bridge hangs.
-    let base = sagged(&base, &airborne, kit.sag);
-    let segs = emit(cx, line, &base, &airborne, &skip, kit_ix, &kit, false, 0.0);
+    let base = sagged(line, &base, &airborne, kit.sag, kit.sag_rate);
+    let mut segs = emit(cx, line, &base, &airborne, &skip, kit_ix, &kit, false, 0.0);
+    if let Some((ix, long, inset)) = kit.ends {
+        segs += stand_ends(cx, line, &base, ix, long, inset);
+    }
+    if !kit.stands.is_empty() {
+        stand_along(cx, line, &base, &kit);
+    }
     let pier_from = cx.state.get::<Ribbons>().piers.len();
     let piers = piers(cx, line, &base, &airborne, &kit);
     if kit.ground == Ground::Grade {
@@ -324,12 +627,18 @@ fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heigh
     // ends on land meets it: the ground under the deck where it is on land
     // is cut or filled to the deck, a ramp graded off its end, and the
     // nearest road or street carried on to it.
-    if kit.ground == Ground::Deck && at && line.len() >= 2 {
+    if !held.alone && kit.ground == Ground::Deck && at && line.len() >= 2 {
         let n = line.len();
+        let was: Vec<f32> = line.iter().map(|p| cx.f.height(p.x, p.y)).collect();
         for (end, step) in [(0usize, 1isize), (n - 1, -1isize)] {
             let top = base[end];
             let ground = |cx: &EventCtx, k: usize| cx.f.height(line[k].x, line[k].y);
             if ground(cx, end) < top - 0.5 {
+                continue;
+            }
+            // Deep inside a cliff or a rock tower (a bridge between two
+            // tunnels): the rock stays as it is.
+            if ground(cx, end) > top + 5.0 {
                 continue;
             }
             let mut k = end;
@@ -345,7 +654,9 @@ fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heigh
                     }
                 });
                 let next = k as isize + step;
-                if next < 0 || next >= n as isize || ground(cx, next as usize) < base[next as usize] - 0.5 {
+                // Out over a drop the deck flies: the ground there as it was
+                // before the deck's own fill reached under the next point.
+                if next < 0 || next >= n as isize || ground(cx, next as usize) < base[next as usize] - 0.5 || was[next as usize] < base[next as usize] - GAP {
                     break;
                 }
                 k = next as usize;
@@ -357,10 +668,13 @@ fn lay_inner(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f32, heigh
             }
         }
     }
-    if kit.half > 0.8 && kit.ground != Ground::Bore {
+    // A long stone bridge is a building to what comes after it: no field
+    // hangs off it and no town's road is drawn to its side.
+    let bridge = kit.arches.is_some();
+    if kit.half > 0.8 && kit.ground != Ground::Bore && !bridge {
         cx.state.get::<RoadLines>().0.push((line.to_vec(), kit.half));
     }
-    if matches!(kit.ground, Ground::Grade | Ground::Deck) {
+    if matches!(kit.ground, Ground::Grade | Ground::Deck) && !bridge {
         // A deck (a wharf, a boardwalk): no town's road in joins its end.
         cx.state.get::<Ways>().push(Way { deck: kit.ground == Ground::Deck, ..Way::new(line.to_vec(), kit.half) });
     }
@@ -892,10 +1206,12 @@ pub fn lay_from_exits(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f
     }
     // A point a metre, as `lay_inner` would make it, so the heights given
     // match the line it grades.
-    let mut pts = vec![line[0]];
-    for w in line.windows(2) {
-        let n = w[0].distance(w[1]).ceil().max(1.0) as usize;
-        pts.extend((1..=n).map(|j| w[0].lerp(w[1], j as f32 / n as f32)));
+    let mut pts = by_metre(line);
+    let mut deck = Vec::new();
+    let mut graded = Vec::new();
+    if kit.steps <= 0.0 {
+        let g = grade_of(cx, &pts, &kit, smooth, &[]);
+        (pts, graded, deck) = (g.line, g.base, g.deck);
     }
     let n = pts.len();
     let mut along = vec![0.0f32; n];
@@ -906,7 +1222,7 @@ pub fn lay_from_exits(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f
     // A stair holds its own ends to the street (`lay_stair`); its apron
     // takes the heights it was laid at.
     let laid_stair = (kit.steps > 0.0).then(|| lay(cx, &pts, kit_ix, smooth));
-    let mut base = if laid_stair.is_some() { pts.iter().map(|p| cx.f.height(p.x, p.y)).collect() } else { smoothed_ground(&cx.f, &pts, smooth, false) };
+    let mut base = if laid_stair.is_some() { pts.iter().map(|p| cx.f.height(p.x, p.y)).collect() } else { graded };
     for (e, half) in ends.iter().enumerate() {
         if half.is_none() || laid_stair.is_some() {
             continue;
@@ -918,7 +1234,7 @@ pub fn lay_from_exits(cx: &mut EventCtx, line: &[Vec2], kit_ix: usize, smooth: f
     }
     let laid = match laid_stair {
         Some(l) => l,
-        None => lay_inner(cx, &pts, kit_ix, smooth, Some(base.clone())),
+        None => lay_inner(cx, &pts, kit_ix, smooth, Some(base.clone()), Held { deck, ..Held::default() }),
     };
     let mut info = [kit.half; 2];
     for (e, half) in ends.iter().enumerate() {
@@ -1186,7 +1502,7 @@ pub fn emit_pieces(cx: &mut EventCtx, pieces: &[stair::Piece], kit_ix: usize, ki
         match run[0].kind {
             Kind::Flight(_) => {
                 let p = &run[0];
-                cx.state.get::<Ribbons>().segs.push(Seg { a: Vec3::new(p.a.x, p.ya, p.a.y), b: Vec3::new(p.b.x, p.yb, p.b.y), kit: kit_ix as u16, s0, decked: false, stair: true });
+                cx.state.get::<Ribbons>().segs.push(Seg { a: Vec3::new(p.a.x, p.ya, p.a.y), b: Vec3::new(p.b.x, p.yb, p.b.y), kit: kit_ix as u16, s0, decked: false, stair: true, cut: [Vec2::ZERO; 2] });
                 segs += 1;
             }
             Kind::Ramp if !ramps => {}
@@ -1207,10 +1523,119 @@ pub fn emit_pieces(cx: &mut EventCtx, pieces: &[stair::Piece], kit_ix: usize, ki
     segs
 }
 
-/// Drop each airborne run toward its middle by up to `sag` m.
-fn sagged(base: &[f32], airborne: &[bool], sag: f32) -> Vec<f32> {
+/// A piece of kit `ix`, `long` m of the line, `inset` m in from each end:
+/// what a kit's `ends` stands there, level at the line's height.
+fn stand_ends(cx: &mut EventCtx, line: &[Vec2], base: &[f32], ix: usize, long: f32, inset: f32) -> usize {
+    let n = line.len();
+    let len: f32 = line.windows(2).map(|w| w[0].distance(w[1])).sum();
+    // Not on a line so short that the two would stand face to face.
+    if len < 2.0 * (inset + long) + 4.0 {
+        return 0;
+    }
+    let mut put = 0;
+    for e in 0..2 {
+        let at = |s: f32| -> (Vec2, f32) {
+            let mut left = s;
+            for j in 1..n {
+                let (a, b) = if e == 0 { (j - 1, j) } else { (n - j, n - 1 - j) };
+                let d = line[a].distance(line[b]);
+                if left <= d && d > 0.0 {
+                    let t = left / d;
+                    return (line[a].lerp(line[b], t), base[a] + (base[b] - base[a]) * t);
+                }
+                left -= d;
+            }
+            if e == 0 { (line[n - 1], base[n - 1]) } else { (line[0], base[0]) }
+        };
+        let ((a, y), (b, _)) = (at(inset), at(inset + long));
+        let d = (b - a).normalize_or_zero();
+        cx.state.get::<Ribbons>().segs.push(Seg { a: Vec3::new(a.x, y, a.y), b: Vec3::new(b.x, y, b.y), kit: ix as u16, s0: 0.0, decked: true, stair: false, cut: [d; 2] });
+        put += 1;
+    }
+    put
+}
+
+/// The stretches of a line that are marked, as (first, last) points.
+fn runs(on: &[bool]) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut k = 0;
+    while k < on.len() {
+        let a = k;
+        while k < on.len() && on[k] {
+            k += 1;
+        }
+        if k > a {
+            out.push((a, k - 1));
+        }
+        k += 1;
+    }
+    out
+}
+
+/// Face the two banks under a bridge a graded road is carried on (points
+/// `a` to `b` of its line) with the span kit's `abutment` stone, and keep
+/// later walls and fences off its ends.
+fn bank_wall(cx: &mut EventCtx, line: &[Vec2], base: &[f32], (a, b): (usize, usize), kit: &Kit) {
+    let (half, abutment, slab) = {
+        let r = cx.state.get::<Ribbons>();
+        let k = kit.span.map_or(kit, |k| &r.kits[k]);
+        (k.half, k.abutment, k.deck_thick)
+    };
+    let len = line[a].distance(line[b]);
+    // A bank that stands higher than the deck is cut away under and beside
+    // it, sloping back up over 3 m.
+    let under = base[a] - slab - 0.3;
+    for &p in &line[a + 1..b] {
+        crate::world::chronicle::geom::each_near(&mut cx.f, p, half + 4.0, |f, i, d, _| {
+            let most = under + (d - half - 1.0).max(0.0) * 1.2;
+            // Not the road's own surface at the deck's two ends.
+            if f.h[i] > most && !wet(f, i) && f.water[i] != Water::Path {
+                f.h[i] = most.max(f.bank_floor(i).min(f.h[i]));
+            }
+        });
+    }
+    for (tip, other, top) in [(line[a], line[b], base[a]), (line[b], line[a], base[b])] {
+        let out = (tip - other).normalize_or_zero();
+        cx.state.get::<BridgeHeads>().0.push(BridgeHead { tip, out, half });
+        let face = if abutment != 0 { abutment } else { crate::world::material::STONE };
+        let l = Landing { tip, out, half, ramp: 0.0, top, was: Vec::new() };
+        face_landing(cx, &l, kit.mat, face, len * 0.5);
+    }
+}
+
+/// Stand a kit's structures along the line at the height of its surface,
+/// each facing across it to the other side.
+fn stand_along(cx: &mut EventCtx, line: &[Vec2], base: &[f32], kit: &Kit) {
+    let seed = cx.seed;
+    for (n, st) in kit.stands.iter().enumerate() {
+        let mut next = 0.0f32;
+        let mut s = 0.0f32;
+        for k in 1..line.len() {
+            let d = line[k - 1].distance(line[k]);
+            // The last one is due at the very end of the line.
+            while d > 0.0 && next <= s + d + 0.05 {
+                let t = ((next - s) / d).clamp(0.0, 1.0);
+                let dir = (line[k] - line[k - 1]) / d;
+                let side = Vec2::new(dir.y, -dir.x) * if st.left { 1.0 } else { -1.0 };
+                let p = line[k - 1].lerp(line[k], t) + side * (kit.half + st.out);
+                let y = base[k - 1] + (base[k] - base[k - 1]) * t + st.up;
+                let bearing = (-side.x).atan2(side.y).to_degrees();
+                let seed = crate::world::noise::hash32(seed ^ (n as u32) << 20 ^ next.to_bits());
+                if let Some(i) = cx.place_on(st.def, p, bearing, &Default::default(), 0.0, seed, Some(y)) {
+                    cx.placed[i].origin[1] = (y * 4.0).round() as i32 - cx.lib.structures[st.def].anchor[1];
+                }
+                next += st.every;
+            }
+            s += d;
+        }
+    }
+}
+
+/// Drop each airborne run toward its middle by up to `sag` m, or
+/// by `rate` of the run's length if that is more.
+fn sagged(line: &[Vec2], base: &[f32], airborne: &[bool], sag: f32, rate: f32) -> Vec<f32> {
     let mut out = base.to_vec();
-    if sag <= 0.0 {
+    if sag <= 0.0 && rate <= 0.0 {
         return out;
     }
     let mut k = 0;
@@ -1224,6 +1649,7 @@ fn sagged(base: &[f32], airborne: &[bool], sag: f32) -> Vec<f32> {
             k += 1;
         }
         let n = (k - a) as f32;
+        let sag = sag.max(rate * line[a].distance(line[k - 1]));
         for (j, h) in out[a..k].iter_mut().enumerate() {
             let t = (j as f32 + 0.5) / n;
             *h -= sag * (4.0 * t * (1.0 - t));
@@ -1239,6 +1665,9 @@ fn sagged(base: &[f32], airborne: &[bool], sag: f32) -> Vec<f32> {
 fn emit(cx: &mut EventCtx, line: &[Vec2], base: &[f32], airborne: &[bool], skip: &[bool], kit_ix: usize, kit: &Kit, stair: bool, s_start: f32) -> usize {
     let span_ix = kit.span.unwrap_or(kit_ix);
     let decked_kit = |fly: bool| if fly { span_ix } else { kit_ix };
+    // A deck that hangs with its span is followed closely, or its curve
+    // comes out as a few straight pieces.
+    let rise = if kit.sag_rate > 0.0 { 0.06 } else { 0.3 };
     let mut out: Vec<Seg> = Vec::new();
     let mut s0 = s_start;
     let mut a = 0usize;
@@ -1261,7 +1690,7 @@ fn emit(cx: &mut EventCtx, line: &[Vec2], base: &[f32], airborne: &[bool], skip:
             let (ya, yb) = (base[a], base[n]);
             let ok = (a..=n).all(|j| {
                 let (d, _, t) = seg_foot_e6(pa, pb, line[j]);
-                d < 0.3 && (base[j] - (ya + (yb - ya) * t)).abs() < 0.3
+                d < 0.3 && (base[j] - (ya + (yb - ya) * t)).abs() < rise
             });
             if !ok {
                 break;
@@ -1278,44 +1707,104 @@ fn emit(cx: &mut EventCtx, line: &[Vec2], base: &[f32], airborne: &[bool], skip:
             // graded line lets the land be the surface.
             decked: fly || kit.ground != Ground::Grade,
             stair,
+            cut: [Vec2::ZERO; 2],
         });
         s0 += len;
         a = k;
         k = a + 1;
+    }
+    if kit.square {
+        // The ends square across the line, the joints along the bisector.
+        let dir = |s: &Seg| Vec2::new(s.b.x - s.a.x, s.b.z - s.a.z).normalize_or_zero();
+        let n = out.len();
+        for j in 0..n {
+            let d = dir(&out[j]);
+            if j == 0 || out[j - 1].b != out[j].a {
+                out[j].cut[0] = d;
+            }
+            if j + 1 == n || out[j + 1].a != out[j].b {
+                out[j].cut[1] = d;
+            } else {
+                let e = dir(&out[j + 1]);
+                // A bend sharper than a right angle is left rounded.
+                let m = if d.dot(e) > 0.0 { (d + e).normalize_or_zero() } else { Vec2::ZERO };
+                out[j].cut[1] = m;
+                out[j + 1].cut[0] = m;
+            }
+        }
+    }
+    if let Some((drop, bare)) = kit.guard {
+        // Guarded where there is a drop beside it, and one piece further.
+        let f = &cx.f;
+        let steep: Vec<bool> = out
+            .iter()
+            .map(|s| {
+                let (a, b) = (Vec2::new(s.a.x, s.a.z), Vec2::new(s.b.x, s.b.z));
+                let d = (b - a).normalize_or_zero();
+                let side = Vec2::new(-d.y, d.x);
+                let n = (a.distance(b) / 2.0).ceil().max(1.0) as usize;
+                s.decked || (0..=n).any(|j| {
+                    let t = j as f32 / n as f32;
+                    let (p, y) = (a.lerp(b, t), s.a.y + (s.b.y - s.a.y) * t);
+                    [2.0, 4.0, 6.0, 8.0].iter().any(|o| [side, -side].iter().any(|v| {
+                        let q = p + *v * (kit.half + o);
+                        f.height(q.x, q.y) < y - drop
+                    }))
+                })
+            })
+            .collect();
+        for (j, s) in out.iter_mut().enumerate() {
+            if !steep[j.saturating_sub(1)..(j + 2).min(steep.len())].contains(&true) {
+                s.kit = bare as u16;
+            }
+        }
     }
     let n = out.len();
     cx.state.get::<Ribbons>().segs.extend(out);
     n
 }
 
-/// Supports under the stretches that stand clear of the ground.
+/// Supports under the stretches that stand clear of the ground: the kit's
+/// own every so many metres, or those of its span kit, shared out evenly
+/// along each span with none at its ends.
 fn piers(cx: &mut EventCtx, line: &[Vec2], base: &[f32], airborne: &[bool], kit: &Kit) -> usize {
-    let Some(p) = kit.piers else { return 0 };
     let mut out = Vec::new();
-    let mut since = p.every;
-    let mut walked = 0.0f32;
-    for k in 0..line.len() {
-        if k > 0 {
-            let d = line[k - 1].distance(line[k]);
-            walked += d;
-            since += d;
+    if let Some(p) = kit.piers {
+        let mut since = p.every;
+        for k in 0..line.len() {
+            if k > 0 {
+                since += line[k - 1].distance(line[k]);
+            }
+            if !airborne[k] || since < p.every {
+                continue;
+            }
+            if base[k] - cx.f.height(line[k].x, line[k].y) < p.min_drop {
+                continue;
+            }
+            out.push(Pier { at: line[k], r: p.radius, top: base[k] - kit.drop, mat: p.mat });
+            since = 0.0;
         }
-        if !airborne[k] || since < p.every {
-            continue;
+    } else if let Some((p, drop)) = kit.span.and_then(|k| {
+        let span = &cx.state.get::<Ribbons>().kits[k];
+        span.piers.map(|p| (p, span.drop))
+    }) {
+        for (a, e) in runs(airborne) {
+            let b = (e + 1).min(line.len() - 1);
+            let len: f32 = line[a..=b].windows(2).map(|w| w[0].distance(w[1])).sum();
+            let bays = (len / p.every).ceil().max(1.0);
+            let (mut s, mut next) = (0.0, len / bays);
+            for k in a + 1..=b {
+                s += line[k - 1].distance(line[k]);
+                if s < next || next > len - 1.0 {
+                    continue;
+                }
+                next += len / bays;
+                if base[k] - cx.f.height(line[k].x, line[k].y) >= p.min_drop {
+                    out.push(Pier { at: line[k], r: p.radius, top: base[k] - drop, mat: p.mat });
+                }
+            }
         }
-        let g = cx.f.height(line[k].x, line[k].y);
-        if base[k] - g < p.min_drop {
-            continue;
-        }
-        out.push(Pier {
-            at: line[k],
-            r: p.radius,
-            top: base[k] - kit.drop,
-            mat: p.mat,
-        });
-        since = 0.0;
     }
-    let _ = walked;
     let n = out.len();
     cx.state.get::<Ribbons>().piers.extend(out);
     n
@@ -1404,6 +1893,7 @@ pub fn junction_fit(cx: &mut EventCtx, at: Vec2, r: f32, mat: Mat, ends: &[Vec2]
 }
 
 impl crate::world::chronicle::EventState for Kits {}
+impl crate::world::chronicle::EventState for Resolving {}
 
 impl crate::world::chronicle::EventState for BridgeHeads {}
 

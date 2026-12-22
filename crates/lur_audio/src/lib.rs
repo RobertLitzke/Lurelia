@@ -8,6 +8,7 @@
 
 mod device;
 pub mod dsp;
+pub mod score;
 
 pub use device::Device;
 

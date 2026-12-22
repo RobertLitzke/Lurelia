@@ -69,7 +69,7 @@ MUZZLE = rgb(62, 58, 55)        # the muzzle, a touch lighter than the face
 EAR = rgb(48, 44, 40)
 TAIL_COL = rgb(164, 158, 148)
 LID = rgb(26, 22, 20)
-EYE = rgb(62, 34, 20)           # the sheet paints the eyes amber-brown in the black face
+EYE = rgb(150, 84, 34)          # the sheet paints the eyes amber-brown in the black face; darker, they vanished in it
 ACCENTS = [FACE, HAND, LID, EYE]
 
 
@@ -158,8 +158,8 @@ def head_half(w, a, b, brow, jaw, ruff=0.0, level=0):
 # a short muzzle.
 HEAD_PX = [  # s, (half-width, above, below, brow, jaw, ruff, crest) in px
     (-0.04, (42, 50, 56, 0.96, 0.86, 3, 0)),
-    (0.40, (54, 72, 64, 1.00, 0.92, 11, 20)),   # the crest of fur on the crown, its peak
-    (0.57, (50, 62, 58, 1.00, 0.92, 11, 10)),   # the ruff's rim round the face, the crest sloping to the brow
+    (0.40, (54, 72, 64, 1.00, 0.92, 11, 8)),    # the crown, its peak; the tufts make the crest
+    (0.57, (50, 62, 58, 1.00, 0.92, 11, 4)),   # the ruff's rim round the face, the crest sloping to the brow
     (0.68, (36, 56, 50, 1.04, 0.92, 0, 0)),    # the face plane, stepped in from the ruff
     (0.80, (31, 44, 46, 1.06, 0.90, 0, 0)),    # brow and eyes
     (0.92, (23, 28, 36, 0.96, 0.88, 0, 0)),    # muzzle
@@ -203,12 +203,14 @@ def head(m, level):
          seed=2, organic=0.6 * ORGANIC)
     HV, HT = m.V[-1], m.T[-1] - (m.nv - len(m.V[-1]))
     eyes(m, level, HV, HT, head_at, EYE_S, EYE_UP, EYE_W, LID, EYE, fwd=0.8, out=EYE_OUT, front=True)
+    if level == 0:
+        tufts(m, level, HV, HT)
 
 
 EYE_S = 0.72
 EYE_UP = 33 * K  # the eye above the head axis (33 px)
 EYE_OUT = 0.021  # the eyes' centres either side of the midline (front panel: a quarter of the ruff's width)
-EYE_W = 0.0095
+EYE_W = 0.0125
 
 
 def eyes(m, level, HV, HT, at, s_eye, up, size, lid_col, eye_col, fwd=0.6, out=0.0, front=False):
@@ -243,8 +245,8 @@ def eyes(m, level, HV, HT, at, s_eye, up, size, lid_col, eye_col, fwd=0.6, out=0
         skin(m, [lid], lambda *_: eye_col, end=mid + o * 0.0016)
 
 
-EAR_BASE = np.array([0.056, Y(84), Z(146)])
-EAR_TIP = np.array([0.078, Y(64), Z(150)])
+EAR_BASE = np.array([0.070, Y(98), Z(138)])
+EAR_TIP = np.array([0.104, Y(66), Z(142)])
 
 
 def round_ear(m, level, side, base, tip, size, col_in, col_back, face_out=0.8):
@@ -271,8 +273,31 @@ def round_ear(m, level, side, base, tip, size, col_in, col_back, face_out=0.8):
     skin(m, rings, col, start="flat", end=tip)
 
 
+# The mane: tufts of fur round the face, each a wedge standing off the ruff and
+# swept back. Angle from straight up (radians, one side; the first is the crest's,
+# on the midline), length, half-width.
+TUFTS = [(0.0, 0.026, 0.018), (0.55, 0.024, 0.018), (1.05, 0.016, 0.015), (1.95, 0.030, 0.017), (2.35, 0.036, 0.017),
+         (2.75, 0.038, 0.016)]
+TUFT_S = 0.50
+
+
+def tufts(m, level, HV, HT):
+    t, u, v = path_frames([head_at(TUFT_S - 0.02), head_at(TUFT_S + 0.02)])[0]
+    for k, (a, ln, w) in enumerate(TUFTS):
+        for side in ((1,) if a == 0.0 else (-1, 1)):
+            out = u * side * math.sin(a) + v * math.cos(a)
+            c, _ = surface_hit(HV, HT, head_at(TUFT_S) + out * 0.3, -out)
+            if c is None:
+                continue
+            across = unit(np.cross(out, t))
+            root = c - out * 0.010
+            tri = np.array([root + t * 0.012, root + across * w - t * 0.012, root - across * w - t * 0.012])
+            skin(m, [tri], lambda *_: RUFF if k % 2 else mix(RUFF, COAT_TOP, 0.5), start=root - out * 0.008,
+                 end=c + out * ln - t * 0.6 * ln)
+
+
 def ear(m, level, side):
-    round_ear(m, level, side, EAR_BASE, EAR_TIP, 0.026, EAR, EAR, face_out=1.0)
+    round_ear(m, level, side, EAR_BASE, EAR_TIP, 0.024, EAR, mix(EAR, SHADE, 0.5), face_out=0.5)
 
 
 # ------------------------------------------------------------------ legs

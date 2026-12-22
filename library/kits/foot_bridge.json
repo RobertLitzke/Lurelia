@@ -1,0 +1,18 @@
+{
+  "name": "foot_bridge",
+  "version": 1,
+  "introduced_by": "routing engine",
+  "notes": "A plank footbridge 1.5 m wide with a handrail down one side, on timber piles every 4 m or so: how a trail crosses a stream.",
+  "ground": "deck",
+  "width": 1.5,
+  "mat": "weathered_planks",
+  "lift": 0.0,
+  "max_span": 24.0,
+  "deck": {"thick": 0.25, "mat": "weathered_planks"},
+  "rails": [{"side": "left", "out": 0.0, "from": 0.75, "to": 1.0, "thick": 0.25, "mat": "timber_frame"}],
+  "posts": [{"side": "left", "out": 0.0, "every": 2.0, "size": [0.25, 1.0, 0.25], "mat": "timber_frame"}],
+  "piers": {"every": 4.0, "radius": 0.3, "mat": "timber_frame", "min_drop": 0.5},
+  "square": true,
+  "abutment": "fieldstone",
+  "tags": ["bridge"]
+}

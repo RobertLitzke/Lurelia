@@ -412,8 +412,8 @@ pub fn farmsteads(roads: &[(Vec<Vec2>, f32)], ok: &dyn Fn(Vec2) -> bool, seed: u
                 let house = rect(house_c, 5.5, 3.8);
                 let barn = rect(barn_c, 9.0, 5.0);
                 if fits(&house) && fits(&barn) && at.iter().all(|q| q.distance(house_c) > 150.0) {
-                    out.push(Building { poly: house, front: 0, kind: Kind::House, roof: Roof::Gable, floors: 2, style: super::Style::Village, seed: rng.f().to_bits(), ridge: Some(t), tone: rng.f().to_bits() });
-                    out.push(Building { poly: barn, front: 0, kind: Kind::Barn, roof: Roof::Gable, floors: 1, style: super::Style::Village, seed: rng.f().to_bits(), ridge: Some(t), tone: rng.f().to_bits() });
+                    out.push(Building { poly: house, front: 0, kind: Kind::House, roof: Roof::Gable, floors: 2, style: super::Style::Village, seed: rng.f().to_bits(), ridge: Some(t), tone: rng.f().to_bits(), form: None });
+                    out.push(Building { poly: barn, front: 0, kind: Kind::Barn, roof: Roof::Gable, floors: 1, style: super::Style::Village, seed: rng.f().to_bits(), ridge: Some(t), tone: rng.f().to_bits(), form: None });
                     at.push(house_c);
                     at.push(barn_c);
                 }

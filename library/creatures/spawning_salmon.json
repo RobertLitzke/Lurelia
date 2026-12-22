@@ -3,16 +3,7 @@
   "version": 1,
   "introduced_by": "bonebight",
   "notes": "Salmon on the spawning run up the delta's clear channel: crimson flanks and olive-green heads, holding in knee-deep water over the cobbles.",
-  "morphs": [
-    {"name": "bright", "weight": 1, "notes": "Fresh run from the sea: steel-blue back, bright silver sides."},
-    {
-      "name": "run",
-      "weight": 2,
-      "shades": 2,
-      "notes": "Spawning colour, deep in the run: dark olive-bronze back, coppery red flanks.",
-      "colors": {"herring": [[60, 48, 34], [72, 54, 38]], "silver": [[150, 76, 54], [168, 90, 60]]}
-    }
-  ],
+  "colors": {"herring": [66, 51, 36], "silver": [159, 83, 57]},
   "behaviour": {
     "displays": [{"kind": "bait_ball"}, {"kind": "leap"}],
     "walk_speed": 0.9,

@@ -75,6 +75,7 @@
   "vary": {"size": 0.1, "shade": 0.06, "hue": 0.02},
   "rig": {
     "plan": "quadruped",
+    "stride": {"nod": 0.02, "lift": 0.08},
     "bones": [
       {"name": "body", "role": "root"},
       {"name": "neck", "role": "neck", "parent": "body", "joint": [16, 11.3, 14.5]},

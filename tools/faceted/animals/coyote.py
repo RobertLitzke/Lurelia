@@ -1,15 +1,11 @@
 """Coyote, traced from refs/coyote_sheet.jpg (the user's four-view sheet).
 
-Started from the cow elk (cow_elk.py): same structure (body rings, neck
-slices, head rows, traced leg tables), the tables traced from the side and top
-panels at 1.05 m nose to rump. A canid instead of a deer: a long narrow muzzle
-with a nose pad, big upright ears, slim legs on paws with claws, and a bushy
-tail hanging behind the hocks.
-
-No longer the game's coyote (2026-12-13): library/meshes/coyote.json is
-another model's coyote-v3 (refs/coyote-v3.json) with larger eyes and a
-smoother coat, made by retouch.py; export.py won't overwrite it without
---force. This module stays the canid template the wolves came from.
+Body, neck, legs and tail are traced from the side and top panels at 1.05 m nose
+to rump. The face and ears are read point by point off the side and front
+panels (2026-12-21): upright slices with a flat crown, the skull narrowing
+through a stop to a long muzzle, a dark band back from each eye over pale cheeks, and
+tall broad ears, dark in the hollow. The near level is kept at about the 874
+triangles of the mesh it replaced in the game (refs/coyote-v3.json).
 """
 import math
 import os
@@ -18,6 +14,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import kit  # noqa: E402
 from kit import *  # noqa: E402,F401,F403
 
 NAME = "coyote"
@@ -41,17 +38,22 @@ REFS = {
 
 
 COAT = rgb(168, 124, 84)       # tawny sides
-COAT_TOP = rgb(156, 132, 110)  # grizzled grey-brown back
-SADDLE = rgb(104, 90, 80)      # the dark patches over the back and the top of the tail
+COAT_TOP = rgb(160, 128, 96)  # grizzled grey-brown back
+SADDLE = rgb(74, 61, 52)      # the dark patches over the back and the top of the tail
 CREAM = rgb(218, 200, 168)     # throat, chest, belly, cheeks, inside the ears
 FACE = rgb(176, 150, 124)      # forehead and crown, greyish
 MUZZLE = rgb(206, 148, 92)     # the bridge of the muzzle, orange-tan
+COAT_DARK = rgb(128, 90, 62)
 LEG = rgb(176, 126, 80)
 PAW = rgb(204, 166, 120)
 NOSE = rgb(28, 24, 22)
 TAIL_TIP = rgb(42, 36, 30)
 LID = rgb(40, 32, 28)
 EYE = rgb(14, 12, 11)
+CROWN = rgb(150, 126, 106)     # the forehead, grey-brown
+BAND = rgb(104, 86, 74)        # back from the eye
+EAR_DARK = rgb(66, 48, 38)     # deep in the ear
+EAR_BACK = rgb(182, 126, 78)
 ACCENTS = [NOSE, TAIL_TIP, LID, EYE]  # export.py keeps these exact, out of the coat's k-means
 
 
@@ -84,19 +86,29 @@ def section(top, bot, w, keel, level):
     return [(0, top), (0.80 * w, top - 0.12 * d), (w, top - 0.45 * d), (keel * w, top - 0.86 * d), (0, bot)]
 
 
+def patch(c, scale, seed=0.0):
+    """-1 to 1, the same for a whole patch of coat about 1 / `scale` metres across."""
+    return hash3(np.floor(np.array([abs(c[0]), c[1], c[2]]) * scale) * 1.7 + seed)
+
+
 def body_colour(c, *_):
     y, z = c[1], c[2]
-    col = mix(CREAM, COAT, smooth(0.34, 0.44, y))  # pale belly
-    col = mix(col, COAT_TOP, smooth(0.53, 0.62, y))
+    col = mix(CREAM, COAT, smooth(0.35, 0.43, y))  # pale belly
+    col = mix(col, COAT_TOP, 0.7 * smooth(0.52, 0.60, y))
+    # the grizzle: tawny broken by darker and paler patches, as the sheet's
+    p = patch(c, 11.0)
+    col = mix(col, COAT_DARK, 0.45 * max(0.0, p)) if p > 0 else mix(col, CREAM, 0.30 * -p)
     # the saddle: dark over the back from behind the shoulder to the loin
-    sad = smooth(0.50, 0.60, y) * smooth(-0.24, -0.12, z) * smooth(0.24, 0.10, z)
-    col = mix(col, SADDLE, 0.9 * sad)
+    sad = smooth(0.50, 0.57, y) * smooth(-0.22, -0.13, z) * smooth(0.27, 0.15, z)
+    col = mix(col, SADDLE, (0.62 + 0.38 * patch(c, 14.0, 5.0)) * sad)
+    # a pale edge in front of it, over the shoulders
+    col = mix(col, CREAM, 0.55 * smooth(0.50, 0.57, y) * smooth(-0.30, -0.24, z) * smooth(-0.17, -0.21, z))
     # the chest front is cream
     return mix(col, CREAM, smooth(-0.28, -0.36, z) * smooth(0.58, 0.48, y))
 
 
 def body(m, level):
-    rows = BODY if level == 0 else [BODY[i] for i in (0, 1, 3, 5, 7, 9, 11)]
+    rows = [BODY[i] for i in ((0, 1, 2, 4, 5, 6, 7, 8, 10, 11) if level == 0 else (0, 2, 4, 6, 8, 11))]
     rings = [np.array([(x, y, z) for x, y in full_ring(section(top, bot, w, k, level))]) for z, top, bot, w, k in rows]
     skin(m, rings, body_colour, start=(0, 0.47, -0.39), end=(0, 0.50, 0.38), jitter=0.0025 if level == 0 else 0.002,
          organic=ORGANIC)
@@ -106,12 +118,12 @@ def body(m, level):
 
 
 NECK = [  # z, crest, throat, half-width: vertical slices traced from the side view; a thick ruff
-    (-0.22, 0.66, 0.37, 0.11),
+    (-0.21, 0.645, 0.37, 0.095),
     (-0.29, 0.70, 0.37, 0.115),
     (-0.35, 0.745, 0.39, 0.11),
     (-0.40, 0.78, 0.44, 0.10),
-    (-0.44, 0.79, 0.51, 0.092),
-    (-0.47, 0.785, 0.565, 0.085),
+    (-0.44, 0.775, 0.51, 0.092),
+    (-0.455, 0.765, 0.565, 0.085),
 ]
 
 
@@ -121,7 +133,7 @@ def neck_half(a, w, b):
 
 def neck(m, level):
     rings = []
-    for i, (z, top, bot, w) in enumerate(NECK):
+    for i, (z, top, bot, w) in enumerate([NECK[q] for q in ((0, 1, 2, 3, 5) if level == 0 else (0, 2, 5))]):
         a = (top - bot) / 2
         c = (top + bot) / 2
         half = neck_half(a, w, a)
@@ -140,169 +152,110 @@ def neck(m, level):
         # grey-tan ruff over the top and sides, a cream band down the throat
         hi, lo = np.interp(c[2], zs, crest), np.interp(c[2], zs, throat)
         f = (c[1] - lo) / max(hi - lo, 1e-6)
-        col = mix(CREAM, mix(COAT, COAT_TOP, 0.55), smooth(0.16, 0.30, f))
-        return mix(col, SADDLE, 0.35 * smooth(0.66, 0.76, c[1]))
+        col = mix(CREAM, mix(COAT, COAT_TOP, 0.45), smooth(0.20, 0.42, f))
+        p = patch(c, 12.0, 2.0)
+        col = mix(col, COAT_DARK, 0.6 * p) if p > 0 else mix(col, CREAM, 0.4 * -p)
+        return mix(col, SADDLE, 0.35 * smooth(0.70, 0.78, c[1]))
 
     skin(m, rings, col, start="flat", end=(0, 0.69, -0.49), jitter=0.008 if level == 0 else 0.003, seed=1,
          organic=ORGANIC)
 
 
-HEAD_BACK = np.array([0.0, 0.69, -0.42])
-
-
-HEAD_NOSE = np.array([0.0, 0.625, -0.665])
-
-
-def head_at(s):
-    return HEAD_BACK + (HEAD_NOSE - HEAD_BACK) * s
-
-
-def head_half(w, a, b, brow, jaw, level=0):
-    """Top, bridge, brow, upper side (eye line), cheek, lower cheek, jaw, lower jaw, chin.
-    brow pushes the brow ridge out over the eye; jaw widens the jaw's lower edge."""
-    pts = [(0, a), (0.76 * w, 0.98 * a), (brow * w, 0.80 * a), (w, 0.22 * a), (0.98 * w, -0.25 * b),
-           (jaw * w, -0.60 * b), (0.78 * jaw * w, -0.90 * b), (0.32 * w, -0.99 * b), (0, -b)]
-    return pts if level == 0 else [pts[i] for i in (0, 2, 3, 4, 6, 7, 8)]
-
-
-# s along the head: half-width, above the axis, below it, brow, jaw. The skull
-# with its cheek ruff, a stop in front of the eyes (s 0.5), then a long narrow
-# muzzle to the nose pad.
-
-
-HEAD = [  # in metres, from the side view's columns and the top view's half-widths
-    (0.04, (0.082, 0.112, 0.125, 0.90, 1.03)),
-    (0.14, (0.088, 0.114, 0.113, 0.92, 1.03)),
-    (0.24, (0.085, 0.111, 0.100, 0.96, 1.02)),
-    (0.34, (0.077, 0.104, 0.088, 1.08, 0.98)),
-    (0.42, (0.070, 0.095, 0.078, 1.10, 0.86)),
-    (0.50, (0.056, 0.080, 0.072, 0.92, 0.84)),
-    (0.58, (0.047, 0.062, 0.067, 0.86, 0.84)),
-    (0.68, (0.045, 0.040, 0.061, 0.86, 0.84)),
-    (0.78, (0.040, 0.032, 0.055, 0.86, 0.82)),
-    (0.88, (0.031, 0.026, 0.042, 0.88, 0.80)),
-    (0.96, (0.022, 0.020, 0.026, 0.88, 0.78)),
+# Upright slices of the face from behind the ears to the nose pad, read off the sheet:
+# z, top, bottom, then (x, y) of the crown's corner, the temple (the top of the dark
+# band), the band's lower edge, the cheek ruff and the jaw.
+FACE_ROWS = [
+    (-0.385, 0.750, 0.600, (0.045, 0.746), (0.076, 0.715), (0.086, 0.675), (0.082, 0.635), (0.045, 0.606)),
+    (-0.450, 0.782, 0.572, (0.050, 0.779), (0.096, 0.722), (0.112, 0.682), (0.126, 0.632), (0.062, 0.578)),
+    (-0.505, 0.768, 0.578, (0.044, 0.764), (0.080, 0.716), (0.094, 0.678), (0.096, 0.630), (0.050, 0.584)),
+    (-0.545, 0.735, 0.583, (0.030, 0.730), (0.054, 0.698), (0.066, 0.668), (0.064, 0.630), (0.038, 0.588)),
+    (-0.585, 0.690, 0.584, (0.020, 0.686), (0.034, 0.670), (0.041, 0.648), (0.043, 0.620), (0.028, 0.589)),
+    (-0.632, 0.655, 0.586, (0.017, 0.652), (0.026, 0.642), (0.029, 0.626), (0.029, 0.610), (0.020, 0.590)),
+    (-0.655, 0.641, 0.594, (0.013, 0.639), (0.019, 0.632), (0.020, 0.622), (0.017, 0.608), (0.011, 0.598)),
 ]
 
 
-EYE_S = 0.42
-
-
 def head(m, level):
-    rows = HEAD if level == 0 else [HEAD[i] for i in (0, 2, 4, 6, 8, 10)]
-    path = [head_at(s) for s, _ in rows]
-    fr = path_frames(path)
-    rings = [place(p, u, v, full_ring(head_half(*h, level=level))) for p, (t, u, v), (_, h) in zip(path, fr, rows)]
-    ss = [s for s, _ in rows]
-    k = len(rings[0])
-    half = k // 2  # the chin's index
-    lip = 6 if level == 0 else 4  # the jaw point: the mouth line runs along it
+    rows = [FACE_ROWS[i] for i in (range(7) if level == 0 else (0, 1, 3, 5, 6))]
+    rings = [np.array([(x, y, r[0]) for x, y in full_ring([(0.0, r[1]), *r[3:], (0.0, r[2])])]) for r in rows]
+    n, k = len(rows), len(rings[0])
 
     def col(c, i, j):
-        return col_face(c, i, j, min(j, k - 1 - j))
+        q = min(j, k - 1 - j)  # 0 the top, 1 corner to temple, 2 the band, 3 cheek, 4 jaw, 5 under
+        z = c[2]
+        if i >= n - 2:
+            return NOSE if q <= 2 else CREAM
+        if q == 0:
+            return mix(CROWN, MUZZLE, smooth(-0.50, -0.58, z))
+        if q == 1:
+            return mix(mix(CROWN, COAT_TOP, 0.4), MUZZLE, smooth(-0.50, -0.55, z))
+        if q == 2:
+            return mix(BAND, mix(MUZZLE, CREAM, 0.25), smooth(-0.515, -0.555, z))
+        if q == 3:
+            return mix(mix(CREAM, COAT_TOP, 0.30), CREAM, smooth(-0.44, -0.50, z))
+        return CREAM
 
-    def col_face(c, i, j, side_j):
-        if i >= len(rows) - 1:
-            return NOSE if side_j <= 3 else mix(CREAM, NOSE, 0.45)  # nose pad over the lip
-        s = ss[max(i, 0)]
-        if s >= 0.94 and side_j <= 1:
-            return NOSE  # the top of the nose pad
-        low = (4 <= side_j <= half) if level == 0 else (3 <= side_j <= half)
-        if low:
-            # cream lips, chin and cheeks
-            return mix(CREAM, mix(CREAM, MUZZLE, 0.35), smooth(0.2, 0.0, s))
-        top = side_j <= 1
-        base = mix(FACE, MUZZLE, smooth(0.40, 0.60, s) if top else smooth(0.30, 0.55, s))
-        if s >= 0.66 and side_j == lip - 1 and j < half + 3:
-            return mix(base, NOSE, 0.6)  # the mouth line
-        return base
+    fit, kit.RING_FIT = kit.RING_FIT, False  # the corners are the shape
+    skin(m, rings, col, start="flat", end=(0.0, 0.619, -0.665), seed=2)
+    kit.RING_FIT = fit
 
-    skin(m, rings, col, start=head_at(-0.10), end=head_at(1.0) + fr[-1][2] * 0.004, jitter=0.002 if level == 0 else 0.0, seed=2,
-         organic=0.6 * ORGANIC)
-
-    # Eyes: a thin dark lid line flush with the face around a black domed eye,
-    # under the brow (an amber iris read oddly at this size; the user asked for black). Every point is cast onto the head's
-    # surface (kit.surface_hit), as on the elk.
+    # Eyes: a slanted dark almond on the slope between the brow and the muzzle, turned forward
     HV, HT = m.V[-1], m.T[-1] - (m.nv - len(m.V[-1]))
-    t, u, v = path_frames([head_at(EYE_S - 0.02), head_at(EYE_S + 0.02)])[0]
-    w, a, b, brow, jaw = dict(HEAD)[EYE_S]
-    n_lid = 8 if level == 0 else 5
     for side in (-1, 1):
-        look = unit(u * side * 0.75 - t * 0.30 + v * 0.1)  # a canid's eyes look further forward than an elk's
-        c0 = head_at(EYE_S) + v * (0.34 * a)
-        c, n = surface_hit(HV, HT, c0 + look * 0.3, -look)
-        o = unit(n * 0.7 + look * 0.3)
-        tt = unit(t - o * (t @ o))
+        s3 = np.array([side, 1.0, 1.0])
+        look = unit(np.array([0.72, 0.10, -0.70]) * s3)
+        c, nrm = surface_hit(HV, HT, np.array([0.053, 0.700, -0.528]) * s3 + look * 0.2, -look)
+        o = unit(nrm + 0.35 * look)
+        tt = unit(np.array([-0.55 * side, -0.32, -0.75]))  # toward the nose, dropping
+        tt = unit(tt - o * (tt @ o))
         vv = unit(np.cross(o, tt) * side)
         if vv @ UP < 0:
             vv = -vv
-        ring = []
-        for q in range(n_lid):
-            ang = 2 * math.pi * q / n_lid
-            x, y = math.cos(ang), math.sin(ang)
-            # almond: pointed toward the nose, the front corner dropped, slanted
-            y *= 1.0 - 0.35 * max(0.0, x)
-            ring.append((x * 0.017, y * 0.0105 - 0.004 * max(0.0, x)))
-
-        def on_face(x, y, lift):
-            q = c + tt * x + vv * y
-            hit, _ = surface_hit(HV, HT, q + o * 0.1, -o)
-            return (q if hit is None else hit) + o * lift
-
-        outer = np.array([on_face(x, y, -0.0008) for x, y in ring])
-        rim = np.array([on_face(x * 0.86, y * 0.82, 0.0010) for x, y in ring])
-        iris = np.array([on_face(x * 0.78, y * 0.72, 0.0006) for x, y in ring])
-        skin(m, [outer, rim, iris], lambda *_: LID)
-        skin(m, [iris], lambda *_: EYE, end=c + o * 0.0026)  # a black domed eye
-
-    # Nostrils: comma slits on the front of the nose pad, cast onto it.
-    tn, un, vn = path_frames([head_at(0.94), head_at(0.99)])[0]
-    for side in (-1, 1):
-        o = unit(un * side * 0.45 + tn * 0.9)
-        c, _ = surface_hit(HV, HT, head_at(0.97) + un * side * 0.010 + vn * 0.004 + o * 0.1, -o)
-        along = unit(vn * 0.6 + un * side * 0.6)  # the slit curls up and out
-        across = unit(np.cross(o, along))
-        sl = [c + along * 0.008 * math.cos(q * 2 * math.pi / 5) + across * 0.0035 * math.sin(q * 2 * math.pi / 5)
-              for q in range(5)]
-        sl = [(h if h is not None else q) + o * 0.0015 for q in sl for h in [surface_hit(HV, HT, q + o * 0.05, -o)[0]]]
-        skin(m, [np.array(sl)], lambda *_: NOSE * 0.3, end=c + o * 0.0005)
-    return t, u, v
+        q = 6 if level == 0 else 4
+        ring = [(math.cos(a) * 0.0185, math.sin(a) * 0.0105) for a in (2 * math.pi * i / q for i in range(q))]
+        outer, _, ball = seat_eye(HV, HT, c, o, tt, vv, [(x * 1.35, y * 1.45) for x, y in ring], lift=0.0008, sink=0.002, depth=0.0)
+        lid = np.array([ball + tt * x + vv * y for x, y in ring])
+        skin(m, [outer, lid], lambda *_: LID)
+        skin(m, [lid], lambda *_: EYE, end=ball + o * 0.003)
 
 
-EAR_BASE = np.array([0.064, 0.775, -0.43])
+EAR_BASE = np.array([0.076, 0.752, -0.435])
 
 
-EAR_TIP = np.array([0.120, 0.893, -0.48])
+EAR_TIP = np.array([0.122, 0.892, -0.445])
 
 
 def ear(m, level, side):
-    """A tall pointed ear, broad across, cupped open to the front."""
+    """A tall ear, broad at the base, its hollow open forward and out: a pale rim
+    of fur round a dark middle."""
     s3 = np.array([side, 1.0, 1.0])
     base, tip = EAR_BASE * s3, EAR_TIP * s3
     axis = unit(tip - base)
-    face = unit(np.array([0.25 * side, 0.0, -1.0]))  # the opening looks forward and a little out
+    face = unit(np.array([0.50 * side, 0.0, -1.0]))
     face = unit(face - axis * (face @ axis))
     across = unit(np.cross(axis, face))
     L = np.linalg.norm(tip - base)
-    # the root runs narrow and deep into the skull: a wide root at the
-    # skull's edge left the ear's outer corner hanging in the air beside it
-    rows = [(-0.34, 0.024, 0.018), (-0.04, 0.040, 0.030), (0.30, 0.047, 0.027), (0.62, 0.030, 0.018), (0.86, 0.013, 0.008)]
+    # the root runs narrow into the skull, so no corner hangs beside it
+    rows = [(-0.30, 0.030, 0.024), (0.08, 0.052, 0.038), (0.50, 0.045, 0.028), (0.86, 0.021, 0.012)]
     if level:
-        rows = [rows[0], rows[1], rows[3], rows[4]]
+        rows = [rows[0], rows[1], rows[2]]
     rings = []
     for s, w, th in rows:
         c = base + axis * L * s
-        # front edge, the hollow, the other front edge, the back
-        rings.append(np.array([c + across * w + face * th * 0.3, c - face * th * 0.55, c - across * w + face * th * 0.3,
-                               c - face * th]))
+        # front edge, the hollow's two sides, the other edge, the back
+        rings.append(np.array([c + across * w, c + across * w * 0.30 - face * th * 0.5, c - across * w * 0.30 - face * th * 0.5,
+                               c - across * w, c - face * th * 1.3]))
 
     def col(c, i, j):
-        if j in (0, 1):
-            return CREAM if i >= 0 else FACE
-        back = mix(FACE, MUZZLE, 0.45)
-        return mix(back, SADDLE, 0.45 * smooth(0.3, 0.9, (c - base) @ axis / L))
+        if j in (0, 1, 2):
+            if i >= len(rows) - 1:
+                return mix(EAR_BACK, CREAM, 0.4)
+            return EAR_DARK if j == 1 else CREAM
+        return mix(EAR_BACK, SADDLE, 0.35 * smooth(0.4, 0.9, (c - base) @ axis / L))
 
+    fit, kit.RING_FIT = kit.RING_FIT, False
     skin(m, rings, col, start="flat", end=tip)
+    kit.RING_FIT = fit
 
 
 # ------------------------------------------------------------------ legs
@@ -311,8 +264,8 @@ def ear(m, level, side):
 
 
 FORE = [
-    (0.060, -0.19, 0.585, 0.022, 0.045, 0.045),  # top of the shoulder blade
-    (0.095, -0.26, 0.51, 0.046, 0.085, 0.075),  # shoulder mass
+    (0.045, -0.20, 0.56, 0.030, 0.045, 0.045),  # top of the shoulder blade
+    (0.092, -0.25, 0.49, 0.042, 0.075, 0.075),  # shoulder mass
     (0.098, -0.30, 0.42, 0.044, 0.060, 0.065),  # point of the shoulder, upper arm
     (0.092, -0.26, 0.33, 0.040, 0.050, 0.060),  # elbow
     (0.085, -0.255, 0.25, 0.031, 0.037, 0.037),  # forearm
@@ -325,7 +278,7 @@ FORE = [
 
 
 HIND = [
-    (0.055, 0.23, 0.555, 0.026, 0.060, 0.060),   # hip
+    (0.045, 0.23, 0.535, 0.030, 0.060, 0.060),   # hip
     (0.092, 0.25, 0.47, 0.050, 0.125, 0.115),   # haunch
     (0.094, 0.245, 0.37, 0.048, 0.110, 0.100),  # thigh
     (0.090, 0.235, 0.29, 0.040, 0.070, 0.070),  # stifle
@@ -341,14 +294,16 @@ HIND = [
 def leg(m, level, side, fore, rest=False):
     rows = FORE if fore else HIND
     if level:
-        keep = (0, 1, 3, 4, 6, 8, 9) if fore else (0, 1, 2, 4, 5, 7, 8, 9)
-        rows = [rows[i] for i in keep]
+        keep = (0, 1, 3, 6, 9) if fore else (0, 1, 3, 5, 9)
+    else:
+        keep = (0, 1, 3, 4, 6, 7, 8, 9) if fore else (0, 1, 2, 3, 5, 6, 8, 9)
+    rows = [rows[i] for i in keep]
     # the far legs (side 1) stand a little forward of the near ones, as in the painting
     stride, top = ((0.0, 1.0) if side < 0 else (-0.04, 0.62)) if fore else ((0.0, 1.0) if side < 0 else (-0.11, 0.58))
     if rest:  # standing square, for the game's rig
         stride = 0.0
     path = [np.array([x * side, y, z + stride * max(0.0, 1.0 - y / top)]) for x, z, y, *_ in rows]
-    sides = 6 if level == 0 else 5
+    sides = 5 if level == 0 else 4
     rings = []
     for p, (t, u, v), (x, z, y, w, f, b) in zip(path, path_frames(path, flip_up=False), rows):
         # v points back along the leg; the front of the leg is -v
@@ -366,20 +321,14 @@ def leg(m, level, side, fore, rest=False):
     n = len(rows)
 
     def col(c, i, j):
-        if i >= n - 3:
-            return PAW
+        if i >= n - 2 + level:
+            return mix(PAW, NOSE, 0.75) if i == n - 2 and c[1] < 0.012 and c[2] < path[-1][2] - 0.03 else PAW  # the claws
         body_c = body_colour(np.array([c[0], max(c[1], 0.40), c[2]]))
-        return mix(LEG, body_c, smooth(0.30, 0.42, c[1]))
+        leg_c = mix(LEG, PAW, 0.5 * smooth(0.22, 0.08, c[1]))
+        return mix(leg_c, body_c, smooth(0.30, 0.42, c[1]))
 
     skin(m, rings, col, start=path[0] + UP * 0.005, end="flat", jitter=0.002 if level == 0 else 0.0, seed=3 + side,
          organic=0.8 * ORGANIC)
-    if level == 0:
-        # claws: four dark points along the front of the paw
-        sole = path[-1]
-        for q in (-1.5, -0.5, 0.5, 1.5):
-            at = sole + np.array([q * 0.016, 0.010, -rows[-1][4] * 0.92 + abs(q) * 0.008])
-            d = unit(np.array([q * 0.15, -0.35, -1.0]))
-            horn(m, [at, at + d * 0.010], 0.0055, 0.004, 3, 0.008, NOSE, tip_from=0.9, mid_col=NOSE, tip_col=NOSE)
 
 
 TAIL = [  # centre line, from inside the rump down and back to the tip; side view centre, top view half-width
@@ -393,10 +342,10 @@ TAIL = [  # centre line, from inside the rump down and back to the tip; side vie
 
 
 def tail(m, level):
-    rows = TAIL if level == 0 else [TAIL[i] for i in (0, 2, 3, 5)]
+    rows = [TAIL[i] for i in ((0, 1, 3, 4, 5) if level == 0 else (0, 2, 3, 5))]
     path = [np.array(p) for p, _ in rows]
     fr = path_frames(path)
-    sides = 6 if level == 0 else 5
+    sides = 6 if level == 0 else 4
     rings = [place(p, u, v, poly(sides, w, w * 1.05, math.pi / 2)) for p, (t, u, v), (_, w) in zip(path, fr, rows)]
     tip = (0.0, 0.165, 0.50)
 

@@ -281,6 +281,8 @@ impl Process for Atoll {
                         lining: 0,
                         wall: 0,
                         cave: 0,
+                        laid: false,
+                        along: 0.0,
                     });
                 }
             }

@@ -51,6 +51,9 @@ pub struct Village {
     edge: Option<String>,
     #[serde(default)]
     extras: Vec<Extra>,
+    /// The city kit whose people live here (its `folk`); nobody when left out.
+    #[serde(default)]
+    folk: Option<String>,
     #[serde(default, deserialize_with = "crate::library::record_mats")]
     slots: HashMap<String, String>,
 }
@@ -257,6 +260,13 @@ impl Process for Village {
                 f.region[i] = rid;
             }
         });
+        if let Some(k) = &self.folk {
+            let lib = cx.lib;
+            match lib.city_kit(k) {
+                Some(kit) => crate::world::town::life::record_village(cx, &self.name, c, radius, &laid, &members, &kit.folk),
+                None => cx.warnings.push(format!("village {}: unknown city kit {k}", self.name)),
+            }
+        }
         cx.state.get::<super::settlement::Settlements>().0.insert(self.name.clone(), members.clone());
         cx.pois.push(Poi {
             name: self.name.clone(),

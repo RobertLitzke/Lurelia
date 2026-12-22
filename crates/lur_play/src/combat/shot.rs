@@ -348,7 +348,9 @@ fn kill(scene: &mut Scene, e: hecs::Entity, fling: Vec3) {
                 }
             }
             let at = world.get::<&Look>(e).map(|l| l.pos).unwrap_or_default();
-            let _ = world.insert(e, (Age::fresh_kill(now), crate::creatures::carcass::Carcass::fresh(height, at)));
+            let scale = world.get::<&crate::variety::Morph>(e).map_or(1.0, |m| m.scale);
+            let body = scene.models.get(model).map_or_else(|| crate::creatures::carcass::Carcass::fresh(height, at), |m| crate::creatures::carcass::Carcass::of(m, scale, at));
+            let _ = world.insert(e, (Age::fresh_kill(now), body));
         }
         // Nothing rigged to go limp (an insect, a bird drawn as one piece):
         // it simply stops and fades with the rest of the carcasses. It still

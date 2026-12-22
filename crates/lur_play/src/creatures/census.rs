@@ -195,6 +195,8 @@ pub fn doing(world: &hecs::World, e: hecs::Entity) -> String {
         match (mood, act) {
             (Some(super::walk::Mood::Flee), _) => "fleeing".to_string(),
             (Some(super::walk::Mood::Chase), _) => "hunting".to_string(),
+            (Some(super::walk::Mood::Stalk), _) => "stalking".to_string(),
+            (Some(super::walk::Mood::Watch), _) => "watching".to_string(),
             (Some(super::walk::Mood::Feed), _) => "carrying a kill".to_string(),
             (Some(super::walk::Mood::Eat), _) => "eating a kill".to_string(),
             (_, Some(a)) => acting(a).to_string(),

@@ -155,7 +155,8 @@ pub struct Globals {
     water: [[f32; 4]; 6],
     /// x = how many lamps are in the lamp buffer this frame (lur_scene/src/lamps.rs);
     /// y = 1 while the polish map has marks (polish.rs);
-    /// z = the sun's azimuth in the skyline map's layers (horizon.rs).
+    /// z = the sun's azimuth in the skyline map's layers (horizon.rs);
+    /// w = the hour, for the lamps that go out at one.
     lamps: [f32; 4],
     /// The weather (world/weather.rs `Sky::uniform`): x = cloud cover added
     /// to the deck, y = rain, z = snow, w = the wind's multiplier.
@@ -985,6 +986,8 @@ pub struct Renderer {
     /// Scratch for `near_to_far`.
     draw_order: Vec<(f32, Draw, u32)>,
     quad_index: wgpu::Buffer,
+    /// The open sea's mesh, two triangles a cell (`vs_water`).
+    sea_index: wgpu::Buffer,
     inst_scratch: Vec<Instance>,
     /// Entity draws: model, first instance, count, how they are drawn
     /// (`Kind`) and at what level.
@@ -1334,6 +1337,13 @@ impl Renderer {
         let quad_index = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("quad index"),
             contents: bytemuck::cast_slice(&(0..QUAD_INDEX).flat_map(|k| [4 * k, 4 * k + 1, 4 * k + 2, 4 * k, 4 * k + 2, 4 * k + 3]).collect::<Vec<u32>>()),
+            usage: wgpu::BufferUsages::INDEX,
+        });
+        // The cells' corners in the order `quad_corner` gives them.
+        let sea_cells = (0..SEA_GRID - 1).flat_map(|z| (0..SEA_GRID - 1).map(move |x| z * SEA_GRID + x));
+        let sea_index = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("sea index"),
+            contents: bytemuck::cast_slice(&sea_cells.flat_map(|a| [a, a + 1, a + SEA_GRID + 1, a, a + SEA_GRID + 1, a + SEA_GRID]).collect::<Vec<u32>>()),
             usage: wgpu::BufferUsages::INDEX,
         });
         let einst_buf = buf("entity instances", MAX_INSTANCES as u64 * std::mem::size_of::<Instance>() as u64, st);
@@ -1752,7 +1762,9 @@ impl Renderer {
         let p_entity_tri = draw("entity tri", "vs_entity_tri", "fs_entity", Some(wgpu::Face::Back), (true, ge, nobias), None, tri);
         let p_entity_tri_glass = draw("entity tri glass", "vs_entity_tri", "fs_entity_glass", Some(wgpu::Face::Back), (false, ge, nobias), blend, tri);
         let p_entity_fade = draw("entity fade", "vs_entity", "fs_entity_fade", Some(wgpu::Face::Back), (true, ge, nobias), None, tri);
-        let p_entity_tri_fade = draw("entity tri fade", "vs_entity_tri", "fs_entity_fade", Some(wgpu::Face::Back), (true, ge, nobias), None, tri);
+        // Both sides: through what has been eaten off a carcass its far side
+        // shows. The shader drops the backs of everything else.
+        let p_entity_tri_fade = draw("entity tri fade", "vs_entity_tri", "fs_entity_fade", None, (true, ge, nobias), None, tri);
         let p_entity_feather = draw("entity feather", "vs_entity_feather", "fs_entity_feather", None, (true, ge, nobias), None, tri);
         // Water blends its colour over the bed as usual, but adds its
         // coverage to the bed's alpha rather than blending it: alpha over 1
@@ -1980,6 +1992,7 @@ impl Renderer {
             models: Vec::new(),
             draws: Vec::new(),
             quad_index,
+            sea_index,
             main_list: Vec::new(),
             sprite_list: Vec::new(),
             shadow_lists: Default::default(),
@@ -2426,10 +2439,6 @@ impl Renderer {
     /// share's multiplier. `NO_MOSS_RULE` after `set_world`.
     pub fn set_moss(&mut self, m: [f32; 4]) {
         self.moss = m;
-    }
-
-    fn swell_on(&self) -> bool {
-        self.swell[2] > 0.0
     }
 
     fn tide_on(&self) -> bool {
@@ -3333,7 +3342,7 @@ impl Renderer {
                 self.lamp_n as f32,
                 if self.polish_tex.width() > 1 { 1.0 } else { 0.0 },
                 (s.dir.x.atan2(s.dir.z) / std::f32::consts::TAU * horizon::AZIMUTHS as f32).rem_euclid(horizon::AZIMUTHS as f32),
-                0.0,
+                p.hour,
             ],
             weather: p.sky.uniform(),
             season: p.season.uniform(),
@@ -3378,7 +3387,7 @@ impl Renderer {
             let lod = self.lod_of(*m, inst, p.cam_pos, px_per_m);
             let kind = if inst.shift[3] > GLASS - 0.5 {
                 Kind::Glass
-            } else if inst.fade[0] > 0.0 || self.models.get(*m).is_some_and(|r| r.clear) {
+            } else if inst.fade[0] > 0.0 || inst.fade[2] > 0.0 || self.models.get(*m).is_some_and(|r| r.clear) {
                 Kind::Fade
             } else {
                 Kind::Solid
@@ -3487,6 +3496,7 @@ impl Renderer {
             glass: glass_range,
             overlay_tested,
             highlight: p.highlight.is_some(),
+            swell: globals.swell[2] > 0.0,
             first,
         };
         draw_shadows(&mut enc, &self.shadow, &jobs, &self.frame_bg, &[&land]);
@@ -3574,6 +3584,18 @@ impl Renderer {
         self.counts.as_ref().map_or(Vec::new(), |c| c.run_averages())
     }
 
+    /// Draw `n` quads from quad `first` of a buffer whose vertex shader takes
+    /// four corners a quad, as many draws as the shared index list needs.
+    fn draw_quads(&self, pass: &mut wgpu::RenderPass<'_>, first: u32, n: u32) {
+        pass.set_index_buffer(self.quad_index.slice(..), wgpu::IndexFormat::Uint32);
+        let mut at = 0;
+        while at < n {
+            let k = (n - at).min(QUAD_INDEX);
+            pass.draw_indexed(0..6 * k, ((first + at) * 4) as i32, 0..1);
+            at += k;
+        }
+    }
+
     fn multi_draw(&self, pass: &mut wgpu::RenderPass<'_>, start: u32, count: u32) {
         pass.set_index_buffer(self.quad_index.slice(..), wgpu::IndexFormat::Uint32);
         if self.multi_draw {
@@ -3604,6 +3626,8 @@ struct Land<'a> {
     /// How many of the overlay's lines the world can hide; they come first.
     overlay_tested: u32,
     highlight: bool,
+    /// The open sea is a mesh the swell moves: the same test `vs_water` makes.
+    swell: bool,
     /// The first view of the frame: the one the GPU timers follow.
     first: bool,
 }
@@ -3737,20 +3761,23 @@ impl Feature for Land<'_> {
                 // The open sea: a mesh round the camera that the swell moves, or
                 // one quad where there is none (vs_water). With a tide, a second
                 // plane at high water for the hollows the open sea cannot reach.
-                let sea_verts = if r.swell_on() { 6 * (SEA_GRID - 1) * (SEA_GRID - 1) } else { 6 };
-                pass.draw(0..sea_verts, 0..1);
+                if self.swell {
+                    pass.set_index_buffer(r.sea_index.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.draw_indexed(0..6 * (SEA_GRID - 1) * (SEA_GRID - 1), 0, 0..1);
+                } else {
+                    pass.draw(0..6, 0..1);
+                }
                 if r.tide_on() {
                     pass.set_pipeline(&r.p_water_basin);
                     pass.draw(0..6, 1..2);
                 }
                 if r.river_n > 0 {
                     pass.set_pipeline(&r.p_river);
-                    pass.draw(0..6 * r.river_n, 0..1);
+                    r.draw_quads(pass, 0, r.river_n);
                 }
                 if r.fall_n > 0 {
-                    let a = r.river_n;
                     pass.set_pipeline(&r.p_fall);
-                    pass.draw(6 * a..6 * (a + r.fall_n), 0..1);
+                    r.draw_quads(pass, r.river_n, r.fall_n);
                 }
                 if r.spray_n > 0 {
                     // Instance i is spray piece i % SPRAY of waterfall i / SPRAY.
@@ -3864,14 +3891,17 @@ fn material_rows() -> Vec<[u32; 4]> {
                     | crate::world::matlib::flag::GLOW_SPECKS
                     | crate::world::matlib::flag::NIGHT_GLOW
                     | crate::world::matlib::flag::FLOODS
-                    | 63 << crate::world::matlib::flag::GLOW_SHIFT),
+                    | 63 << crate::world::matlib::flag::GLOW_SHIFT)
+                // The damage bits mean nothing here: when a lamp is lit rides in them.
+                | crate::world::matlib::lamp(m) << crate::world::matlib::flag::HURT_SHIFT,
         ]
     });
     let drifts = (0..2usize).flat_map(|style| {
         (0..IDS).map(move |m| {
-            // w: the calm row how long it holds the wet, the classic row its
+            // w: the calm row how long it holds the wet and, above its low
+            // byte, its big polygons (`matlib::pans`); the classic row its
             // moss (`matlib::moss`, common.wgsl `mat_moss`).
-            let holds = if style == 0 { (crate::world::matlib::holds(m as Mat) * 64.0).round() as u32 } else { crate::world::matlib::moss(m as Mat) };
+            let holds = if style == 0 { (crate::world::matlib::holds(m as Mat) * 64.0).round() as u32 | crate::world::matlib::pans(m as Mat) << 8 } else { crate::world::matlib::moss(m as Mat) };
             match crate::world::matlib::drift(m as Mat, style) {
                 Some([lo, hi]) => [pack_mul(lo), pack_mul(hi), 1, holds],
                 None => [0, 0, 0, holds],

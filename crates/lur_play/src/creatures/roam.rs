@@ -52,6 +52,10 @@ use glam::Vec3;
 
 /// Seconds between herd thinks.
 const THINK_S: f32 = 2.0;
+/// A herd this near the player is given the way it came by.
+const BEGIN_M: f32 = 700.0;
+/// How long a way that is.
+const CAME_M: f32 = 450.0;
 /// Within this of a waypoint, the herd's middle has passed it, metres.
 const PASS_M: f32 = 14.0;
 /// Within this of the goal anchor, the herd has arrived, metres.
@@ -215,6 +219,8 @@ struct Mind {
     trouble: Vec<(Vec3, f32)>,
     /// When its wariness last faded (game clock).
     faded: f32,
+    /// The way it has come, for its trail (trail.rs).
+    way: super::trail::Way,
 }
 
 #[derive(Default)]
@@ -239,6 +245,10 @@ pub struct Roam {
     /// `Sky::sheltering`), set by the caller each step: a downpour beds a
     /// herd down as the wrong hour does (diel.rs `drowsy_now`).
     pub shelter: f32,
+    /// Hours of game clock gone by, and the hour at the last think: how old a
+    /// trail is.
+    hours: f32,
+    hour_was: Option<f32>,
 }
 
 /// At most this many trips planned for herds not drawn in one call. A tile
@@ -371,6 +381,11 @@ pub fn update(roam: &mut Roam, world: &mut hecs::World, species: &[Species], gra
     };
     roam.links_for(graph);
     let shelter = roam.shelter;
+    // Never most of a day at a time: a clock set by hand is not time passing.
+    let gone = roam.hour_was.map_or(0.0, |w| (hour - w).rem_euclid(24.0));
+    roam.hours += if gone < 6.0 { gone } else { 0.0 };
+    roam.hour_was = Some(hour);
+    let hours = roam.hours;
 
     // The herds as they stand: middle, size, species, whether one of them
     // is running, and whether one of them has just eaten.
@@ -418,6 +433,8 @@ pub fn update(roam: &mut Roam, world: &mut hecs::World, species: &[Species], gra
         m.species = sp;
         m.members = n;
         m.hunter = hunter;
+        // Its own feet mark the ground this near (walk.rs `MARKS_M`).
+        m.way.go(centre, hours, false, flat(player - centre) < super::walk::MARKS_M - 15.0);
         if eating {
             // A new meal: the herd it came from is left alone a while.
             if m.ate.is_none_or(|t| clock - t > 60.0) {
@@ -448,6 +465,13 @@ pub fn update(roam: &mut Roam, world: &mut hecs::World, species: &[Species], gra
         if let Some(note) = think(m, g, &species[sp], centre, graph, adj, live, prey, dens, hour, shelter, clock, &mut plans) {
             log(g, clock, &note);
             notes.push((g, note));
+        }
+    }
+
+    // One met for the first time has come from somewhere (trail.rs).
+    for (&g, m) in roam.herds.iter_mut().filter(|(_, m)| !m.way.begun && m.members > 0) {
+        if flat(m.centre - player) < BEGIN_M {
+            m.way.before(&came_by(graph, &roam.adj, m.centre, g), hours, 5.0);
         }
     }
 
@@ -492,7 +516,7 @@ pub fn update(roam: &mut Roam, world: &mut hecs::World, species: &[Species], gra
         let lying = life.as_ref().is_some_and(|l| l.act == Act::Lie);
         // A herd bedded down gets up for anything but feeding along, a few
         // at a time: at dawn the herd rises over a minute or so, not at once.
-        if crit.mood == Mood::Idle && (!lying || urgent) && crit.alarm < 0.2 && crit.rng.unit() < if lying { 0.15 } else { p } {
+        if crit.mood == Mood::Idle && !crit.held && (!lying || urgent) && crit.alarm < 0.2 && crit.rng.unit() < if lying { 0.15 } else { p } {
             let d = to - look.pos;
             crit.mood = Mood::Walk;
             crit.heading = d.x.atan2(d.z) + (crit.rng.unit() - 0.5) * 0.5;
@@ -749,6 +773,8 @@ impl Roam {
         m.members = members;
         m.centre = *centre;
         m.hunter = !species[s].hunts.is_empty();
+        let lay_up = m.trip.as_ref().is_some_and(|t| t.need == Need::Rest && t.arrived.is_some());
+        m.way.go(*centre, self.hours, lay_up, false);
         if self.planned.0 != clock {
             self.planned = (clock, 0);
         }
@@ -757,7 +783,7 @@ impl Roam {
         let note = think(m, g, &species[s], *centre, graph, &self.adj, live, &self.prey, &self.dens, hour, self.shelter, clock, &mut plans);
         self.planned.1 += had - plans;
         if let Some(note) = note {
-            log(g, clock, &note);
+            log(g, clock, &format!("{} at {:.0},{:.0} {note}", species[s].name, centre.x, centre.z));
         }
         // A pack near its quarry shadows it, short of it.
         let m = &self.herds[&g];
@@ -791,6 +817,40 @@ impl Roam {
             }
         }
         m.centre = *centre;
+    }
+
+    /// Lay the trail of every herd and pack whose way passes near the player
+    /// (trail.rs), a little at a time. True while there is more to lay.
+    pub fn lay_trails(&mut self, species: &[Species], models: &[crate::models::Model], player: Vec3, soft: f32, store: &crate::world::store::Store, marks: &mut super::sign::Marks) -> bool {
+        // Feet tried in one step, about half a millisecond of them.
+        const TRIES: usize = 24;
+        let (now, mut budget) = (self.hours, TRIES);
+        for (g, m) in &mut self.herds {
+            let Some((sp, md)) = species.get(m.species).and_then(|s| Some((s, models.get(s.model)?))) else {
+                continue;
+            };
+            if sp.beh.fly_height > 0.0 {
+                continue;
+            }
+            let w = super::trail::Walkers {
+                group: *g,
+                members: m.members,
+                foot: super::sign::Foot::of(&sp.name, false),
+                height: md.height,
+                half_w: md.half_w,
+                grazes: !m.hunter,
+            };
+            let laid = m.way.lay(&w, now, player, soft, store, marks, &mut budget);
+            if laid > 0 {
+                let at = marks.signs.len().saturating_sub(laid);
+                let near = marks.signs[at..].iter().map(|s| s.pos).min_by(|a, b| a.distance_squared(player).total_cmp(&b.distance_squared(player))).unwrap_or_default();
+                log(*g, now, &format!("{} trail: {laid} marks near {:.0},{:.0}, nearest {near:.1}, herd at {:.0},{:.0}", sp.name, player.x, player.z, m.centre.x, m.centre.z));
+            }
+            if budget == 0 {
+                return true;
+            }
+        }
+        false
     }
 
     /// Forget herd `g` (a record that is gone).
@@ -1068,6 +1128,46 @@ fn plan(
     })
 }
 
+/// The way a herd at `centre` came over the last hours, oldest first: back
+/// along the links large walkers take, by water where one of them leads to
+/// it, the same for the same herd and place. Empty where there are no links.
+fn came_by(graph: &Graph, adj: &[Vec<(u32, u32)>], centre: Vec3, group: u32) -> Vec<Vec3> {
+    let ground = |a: usize| Vec3::new(graph.anchors[a].pos[0], 0.0, graph.anchors[a].pos[2]);
+    let near = (0..graph.anchors.len())
+        .filter(|&i| !adj[i].is_empty())
+        .map(|i| (i, flat(ground(i) - centre)))
+        .filter(|(_, d)| *d <= START_M);
+    let Some((mut at, mut gone)) = near.min_by(|a, b| a.1.total_cmp(&b.1)) else { return Vec::new() };
+    let mut back = vec![Vec3::new(centre.x, 0.0, centre.z), ground(at)];
+    let mut been = vec![at];
+    let mut drank = graph.anchors[at].kind == Kind::Drink;
+    while gone < CAME_M {
+        let liking = |b: usize| {
+            let r = (crate::world::noise::hash32(b as u32 ^ group.wrapping_mul(2_654_435_761)) & 0xffff) as f32 / 65535.0;
+            r + if !drank && graph.anchors[b].kind == Kind::Drink { 1.0 } else { 0.0 }
+        };
+        let next = adj[at]
+            .iter()
+            .filter(|(_, b)| !been.contains(&(*b as usize)))
+            .max_by(|a, b| liking(a.1 as usize).total_cmp(&liking(b.1 as usize)));
+        let Some(&(li, b)) = next else { break };
+        let l = &graph.links[li as usize];
+        let path = l.path.iter().map(|p| Vec3::new(p[0], 0.0, p[1]));
+        if l.b == b {
+            back.extend(path.skip(1));
+        } else {
+            back.extend(path.rev().skip(1));
+        }
+        gone += l.length;
+        at = b as usize;
+        been.push(at);
+        drank |= graph.anchors[at].kind == Kind::Drink;
+    }
+    back.dedup_by(|a, b| a.distance_squared(*b) < 1.0);
+    back.reverse();
+    back
+}
+
 #[derive(Clone, Copy, PartialEq, PartialOrd)]
 struct Ord32(f32);
 impl Eq for Ord32 {}
@@ -1135,6 +1235,18 @@ mod tests {
             },
             adj,
         )
+    }
+
+    /// The way a herd came by ends where it stands and does not jump.
+    #[test]
+    fn a_herd_came_from_somewhere() {
+        let (g, adj) = two_ways();
+        let at = Vec3::new(g.anchors[0].pos[0] + 5.0, 0.0, g.anchors[0].pos[2]);
+        let way = came_by(&g, &adj, at, 3);
+        assert!(way.len() >= 3, "{way:?}");
+        assert!(way.last().unwrap().distance(at) < 0.1);
+        assert_eq!(way, came_by(&g, &adj, at, 3));
+        assert!(came_by(&g, &adj, at + Vec3::X * 5000.0, 3).is_empty());
     }
 
     #[test]

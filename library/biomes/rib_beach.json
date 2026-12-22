@@ -5,7 +5,7 @@
   "notes": "The wide flat beach: wet grey-brown sand that holds the sky, as far as you can see each way.",
   "habitat": "beach",
   "priority": 6,
-  "rules": {"coast": [0, 210], "elev": [0, 3.2]},
+  "rules": {"coast": [-150, 210], "elev": [-3.2, 3.2], "amphibious": true},
   "surface": "wet_sand",
   "subsurface": "sand",
   "soil": 0.5,

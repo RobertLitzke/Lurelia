@@ -108,6 +108,7 @@
     "activities": {
       "stand": {"time": [2, 6], "next": {"walk": 3, "graze": 4, "look": 2, "sit": 2, "lie": 0.3}},
       "sit": {"time": [4, 15], "next": {"stand": 1, "look": 0.5}}
-    }
+    },
+    "stride": {"nod": 0.03, "lift": 0.13}
   }
 }

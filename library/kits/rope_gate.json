@@ -1,0 +1,19 @@
+{
+  "name": "rope_gate",
+  "version": 1,
+  "introduced_by": "jadewater",
+  "notes": "The red gate at each end of a rope_span: two lacquered posts half a metre square, a lintel 2.25 m clear over the deck and a dark cap that oversails it. Stood across the line by the span kit's ends; not laid by itself.",
+  "ground": "deck",
+  "width": 2.0,
+  "mat": "temple_wood",
+  "lift": 0.0,
+  "deck": {"thick": 0.5, "mat": "temple_wood", "under": "desert_planks"},
+  "rails": [
+    {"side": "both", "out": 0.0, "from": -0.5, "to": 2.75, "thick": 0.5, "mat": "coral_lacquer"},
+    {"side": "centre", "from": 2.25, "to": 2.75, "thick": 2.5, "mat": "coral_lacquer"},
+    {"side": "centre", "from": 2.75, "to": 3.0, "thick": 3.5, "mat": "temple_wood"},
+    {"side": "both", "out": 0.5, "from": 3.0, "to": 3.25, "thick": 0.25, "mat": "temple_wood"}
+  ],
+  "square": true,
+  "tags": ["bridge", "rope", "gate"]
+}

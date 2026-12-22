@@ -25,10 +25,10 @@ holds the line; anything that moves a bot by writing its position breaks it.
 | Steering | which keys get me toward that point? | `steer.rs` |
 | Navigation | where are the points? | `nav.rs` |
 | Decision | what do I want? | `duel.rs` |
-| Team | what does my side need? | `team.rs` |
+| Team | what does my side need? | `team.rs`, `squad.rs` |
 
 Each layer works without the one above it; only the decision and team
-layers are per-game, and the team layer only runs in capture the flag. `person.rs` holds the scalars every layer reads, so a difficulty is
+layers are per-game, and the team layer only runs in the team modes. `person.rs` holds the scalars every layer reads, so a difficulty is
 a row in a table rather than a branch. `aim.rs` and `desire.rs` serve the
 decision layer.
 
@@ -536,9 +536,15 @@ Capture the flag puts a layer over the decision one: `team.rs`, one
 `TeamBrain` per side, run by the rules before the bots think, once a second
 and at once whenever a flag moves. It hands each bot an `Order` (a `Role`, a
 `Goal`, an urgency, and optionally a lane to go by and a fighter to mark), and
-the bot reads it as `Me::order`. A team deathmatch has no team brain: its bots
-play the duel with their own side left out of `Memory` and out of the line of
-fire (`friend_in_line`).
+the bot reads it as `Me::order`. In any team match a bot's own side is left out
+of `Memory` and out of the line of fire (`friend_in_line`). Team deathmatch has
+a brain of its own ("Squads", below).
+
+The needs come from a plan: `NEEDS` in `team.rs` is a domain for the task
+planner the animals' packs hunt with (`crates/lur_play/src/htn.rs`), and
+`TeamBrain::plan` deals bots into its steps in order. Moving the old list of
+conditions into it changed nothing: on 2026-12-22 the bench printed the same
+tables from both builds, all three rows over 10 seeds.
 
 What a side may know is what the player's HUD shows them. Where a flag lies is
 public. Where the enemy carrying our flag is, only while one of our bots has
@@ -597,6 +603,41 @@ switch (`brain::switch`, see "Switches" below) until it has a verdict.
 `Base` and `team_v0.rs` are due for deletion on 2027-03-01 unless a bench run
 has needed them since; the frozen planner is built only for a side coached by
 it.
+
+## Squads
+
+`squad.rs` is the team-deathmatch brain, one `Squad` a side, run by
+`Teams::plan` twice a second on the same planner. While anybody on the side
+can see an enemy it gives no orders. Otherwise it sweeps: the side goes
+together to the part of the arena none of them has looked at for longest
+(`Role::Press`). With a player on the side, the nearer half of its bots go with
+them (`Role::Escort`) and the rest sweep; the bench has no player, so that part
+is unmeasured.
+
+`lurelia --headless --world slagdeck --tdm N [--ctf-seconds S] [--ctf-size K]
+[--ctf-skill NAME]` (`src/tools/tdm.rs`) plays a side with its squad against a
+side without, each seed from both ends, and gives the margin in kills a minute
+with its standard error. `CTF_SEED0` starts the seeds elsewhere.
+
+What it found on Slagdeck and Sluice (2026-12-22, three a side, average, 120 s
+a match, margin over a side of loners):
+
+| Tried | Seeds | Kills a minute | Verdict |
+|---|---|---|---|
+| sweep | 20, where it was chosen | +0.43 | |
+| sweep | 60 more | +0.19 +- 0.11 | |
+| sweep, as shipped | 160 more | +0.04 +- 0.08 | level; kept |
+| sweep, gathering first | 40 | +0.02 +- 0.17 | deleted |
+| help: those not in a fight go to one | 20 | +0.15 +- 0.24 | deleted |
+| help and sweep | 20, 40 | 0.00, -0.09 | deleted |
+| pincer: those not in it come round the side | 20, 20 | -0.34, -0.23 | deleted |
+| focus: everybody on one enemy | 20 | -0.50 +- 0.26 | deleted |
+| fall back on the rest when outnumbered | 20 | -0.30 +- 0.21 | deleted |
+
+Sweeping together is worth nothing in kills: the lead it had on the first seeds
+went away on more of them. It is kept because it costs nothing and a side that
+moves as one plays better to watch and to be on. Anything tried here next needs
+150 seeds or so before it is believed.
 
 ## The CTF bench
 

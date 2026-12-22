@@ -24,6 +24,7 @@ delete.
 
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -172,6 +173,28 @@ def engine_materials(file=("worldload.rs",), name="ENGINE_MATERIALS"):
     return [s.strip().strip('"') for s in src[start + 1 : end].split(",") if s.strip()]
 
 
+def room_materials():
+    """The materials of the rooms behind a kit's windows that its file need
+    not name: the defaults in `RoomKit` (world/city.rs), read from the Rust."""
+    path = os.path.join(ROOT, "crates", "lur_world", "src", "world", "city.rs")
+    with open(path, encoding="utf-8") as fh:
+        src = fh.read()
+    i = src.index("impl Default for RoomKit")
+    return re.findall(r'"(\w+)"', src[i : src.index("\n}\n", i)])
+
+
+def named_in_code(kind, n, d):
+    """The entries that entry `d` reaches by a name the engine makes up: the
+    people and animals of a city's `folk` (`folk::looks::entries`), and the
+    parts of a cabin's kit (the `canopy_town` event)."""
+    if kind == "kits":
+        return [n + part for part in ("_wall", "_gable", "_lintel")]
+    if kind == "cities":
+        folk = d.get("folk") or {}
+        return ["town_" + b for b in folk.get("bodies", {})] + list(folk.get("animals", {}))
+    return []
+
+
 def world_dirs():
     """Every world folder, as (label, path). `local/worlds` is kept out of the
     published game but its worlds reach library entries just
@@ -269,6 +292,7 @@ def world_uses(lib):
     would drift from the engine every time an event takes a new param."""
     uses = {}
     engine = engine_materials()
+    rooms = room_materials()
     kart_blocks = engine_materials(("defs", "kart.rs"), "KART_BLOCKS")
     by_name = {}
     for kind in KINDS:
@@ -308,6 +332,9 @@ def world_uses(lib):
                     strings(resolved(lib, kind, n), todo)
                 elif kind in WALKED:
                     strings(lib[kind][n], todo)
+                    todo.extend(named_in_code(kind, n, lib[kind][n]))
+                    if kind == "cities":
+                        todo.extend(rooms)
                 elif kind == "collectibles":
                     todo.append(n + "_mother")
             # A merged material answers to its old names (`was`).

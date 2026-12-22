@@ -1,0 +1,10 @@
+{
+  "name": "town_man",
+  "version": 1,
+  "introduced_by": "base",
+  "notes": "townlife: The body of a townsman on the humanoid's rig, drawn from library/meshes/town_man.json. The game dresses it from a town kit's `folk` (crates/lur_play/src/folk), so no spawn event places one.",
+  "half_w": 0.24,
+  "height": 1.76,
+  "behaviour": {"spawn_chance": 0.0, "walk_speed": 1.3, "wary": 3},
+  "like": "humanoid"
+}

@@ -13,8 +13,8 @@
     {
       "name": "silver",
       "weight": 1,
-      "notes": "The dark morph: black with the white tail tip left. About one fox in twenty.",
-      "colors": {"fox": [36, 28, 24], "white": [240, 236, 228]}
+      "notes": "The dark morph: near black all over. One map repaints the whole model, and orange and white are nearly the same in red, so a white tail tip turned the rest teal. About one fox in twenty.",
+      "colors": {"fox": [34, 29, 27], "white": [40, 42, 42]}
     }
   ],
   "behaviour": {
@@ -23,6 +23,7 @@
     "sleeps_on_side": true,
     "walk_speed": 1.6,
     "flee_speed": 6.5,
+    "pounce": 3.0,
     "wary": 7,
     "flightiness": 0.9,
     "juvenile_flightiness": 0.7,
@@ -89,6 +90,7 @@
   ],
   "rig": {
     "plan": "quadruped",
+    "stride": {"nod": 0.025, "lift": 0.14},
     "feed_crouch": 0.08,
     "feed_head": -0.25,
     "bones": [

@@ -1,0 +1,14 @@
+{
+  "name": "irish_elk_juvenile",
+  "version": 1,
+  "introduced_by": "windbarrow",
+  "notes": "The Irish elk's juvenile form (irish_elk `forms`): a long-legged calf with rows of white spots, as its relative the fallow deer has, drawn small at a juvenile's scale. Only its model is used.",
+  "colors": {
+    "coat": [164, 112, 72],
+    "belly": [188, 146, 106],
+    "mane": [158, 108, 72],
+    "rump": [196, 168, 132],
+    "leg": [176, 150, 116]
+  },
+  "like": "irish_elk_female"
+}

@@ -6647,6 +6647,7 @@
   {
    "year": 1250,
    "event": "town",
+   "plan": 2,
    "cause": "KITEHOLD: the wind town on the Kite, low houses of stone and timber round a flagged plaza, wind towers over the roofs, mills on the rim",
    "name": "kitehold",
    "at": [

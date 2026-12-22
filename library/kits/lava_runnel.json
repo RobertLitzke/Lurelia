@@ -1,0 +1,10 @@
+{
+  "name": "lava_runnel",
+  "version": 1,
+  "introduced_by": "saurischia",
+  "notes": "A thread of lava 1.25 m wide in a crack of a cooled flow.",
+  "ground": "follow",
+  "width": 0.0,
+  "rails": [{"side": "centre", "out": 0.0, "from": -0.6, "to": 0.0, "thick": 1.25, "mat": "lava_glow"}],
+  "tags": ["lava"]
+}

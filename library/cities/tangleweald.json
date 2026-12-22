@@ -48,5 +48,33 @@
     "town_wall": "dry_stone_wall",
     "garden": "dry_stone_wall",
     "hedge": "hedgerow"
-  }
+  },
+  "dress": {
+    "fronts": {
+      "stoops": 0.25,
+      "mats": 0.25,
+      "lanterns": 0.5,
+      "mail": 0.0,
+      "pots": 0.35,
+      "ivied": 0.3,
+      "plants": ["fern", "hedge_leaves"]
+    },
+    "clutter": {
+      "inn": ["street_barrels", "street_bench", "inn_table"],
+      "smithy": ["street_woodpile", "street_trough", "street_handcart"],
+      "warehouse": ["street_crates", "street_barrels", "street_handcart"],
+      "shop": ["street_crates", "street_barrels"],
+      "merchant": ["street_bench"],
+      "row_house": ["street_bench", "street_woodpile"],
+      "cottage": ["street_woodpile", "street_bench"],
+      "house": ["street_bench", "street_woodpile"],
+      "barn": ["street_handcart", "street_woodpile"]
+    },
+    "cluttered": 0.4,
+    "yard": ["street_woodpile", "washing_line", "kitchen_garden"],
+    "yards": 0.45,
+    "centre": ["town_fountain", "well"],
+    "stalls": []
+  },
+  "folk": {}
 }

@@ -39,6 +39,10 @@ pub struct Gull {
     /// way it faces there.
     spot: Vec3,
     spot_yaw: f32,
+    /// The carcass it is at, or coming down to (`scavenges`), and seconds
+    /// until it next looks for one.
+    meal: Option<hecs::Entity>,
+    look: f32,
     /// Places looked for so far, so each look draws afresh.
     looks: u32,
     /// Put in a room under the land (a cave): its circle was fitted to the
@@ -92,6 +96,11 @@ enum GullRest {
 }
 
 impl Gull {
+    /// Down beside a carcass, eating.
+    pub fn eating(&self) -> bool {
+        self.meal.is_some() && self.resting()
+    }
+
     /// On the water rather than in the air.
     pub fn sitting(&self) -> bool {
         matches!(self.rest, GullRest::Float { .. })
@@ -108,6 +117,8 @@ impl Gull {
             shown: false,
             spot: Vec3::ZERO,
             spot_yaw: 0.0,
+            meal: None,
+            look: 3.0 + (angle * 53.0).rem_euclid(5.0),
             looks: 0,
             roofed: false,
         }
@@ -140,6 +151,8 @@ impl Gull {
     }
 }
 
+/// How far round itself a scavenger sees a carcass, metres.
+const SCAVENGE_M: f32 = 120.0;
 /// Over this height a circler holds its own level; under it the circle rides
 /// over the ground (see `update`).
 const LOW_FLY: f32 = 8.0;
@@ -166,6 +179,8 @@ pub fn update(cx: &mut super::movers::StepCtx) {
     let (world, stats, cues) = (&mut *cx.world, &mut *cx.stats, &mut *cx.cues);
     let player = threat.pos;
     let sea = terrain.sea;
+    let mut found = Vec::new();
+    let mut pecks: Vec<(hecs::Entity, Vec3)> = Vec::new();
     for (gull, look, me, morph, show) in world.query_mut::<(&mut Gull, &mut Look, Option<&Creature>, Option<&crate::variety::Morph>, Option<&super::display::Show>)>() {
         look.begin_step();
         gull.angle += gull.speed * dt / gull.radius;
@@ -228,6 +243,21 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                 }
                 look.yaw = circle_yaw;
                 gull.next -= dt;
+                // A crow sees a carcass from the air and comes down beside it.
+                gull.look -= dt;
+                if gull.look <= 0.0 && !gull.roofed && !near && sp.is_some_and(|s| s.beh.scavenges) {
+                    gull.look = 4.0 + roll(7) * 4.0;
+                    gull.looks = gull.looks.wrapping_add(1);
+                    if let Some((e, at)) = super::carcass::table(cx.near, terrain, look.pos, SCAVENGE_M, r0 >> 8, &mut found) {
+                        gull.meal = Some(e);
+                        gull.spot = at;
+                        let d = look.pos - at;
+                        gull.spot_yaw = d.x.atan2(d.z);
+                        let dur = (d.length() / 6.0).clamp(1.5, 14.0);
+                        gull.rest = GullRest::Settle { from: look.pos, t: 0.0, dur };
+                        continue;
+                    }
+                }
                 if let Some(st) = settle.filter(|_| (gull.next <= 0.0 || sleepy) && !gull.roofed) {
                     gull.looks = gull.looks.wrapping_add(1);
                     let group = sp.and_then(|s| s.beh.group.as_ref());
@@ -383,7 +413,16 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                 look.pos = gull.spot;
                 look.yaw = gull.spot_yaw;
                 // One that sleeps away the wrong hours stays down through them.
-                let left = if sleepy { left } else { left - dt };
+                let mut left = if sleepy { left } else { left - dt };
+                if let Some(e) = gull.meal {
+                    // At a carcass it stays while there is meat on it.
+                    if super::carcass::has_meat(cx.near, e) {
+                        pecks.push((e, look.pos));
+                        left = left.max(1.0);
+                    } else {
+                        left = 0.0;
+                    }
+                }
                 gull.rest = if near || left <= 0.0 {
                     if lur_base::knob::VG_SETTLE.is_set() {
                         eprintln!("VG_SETTLE: {} up from {:.2},{:.2},{:.2}{}", sp.map_or("?", |s| s.name.as_str()), gull.spot.x, gull.spot.y, gull.spot.z, if near { " (startled)" } else { "" });
@@ -394,6 +433,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                 };
             }
             GullRest::Up { from, t } => {
+                gull.meal = None;
                 let t = (t + dt / 3.0).min(1.0);
                 let e = t * t;
                 look.pos = from.lerp(on_circle, e);
@@ -417,6 +457,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
         stats.gull_steps += 1;
         stats.gull_floating += gull.floating() as u32;
     }
+    super::carcass::pecks(world, cx.models, &pecks, dt, cx.now);
 }
 
 /// How far from its circle's centre a settler looks for somewhere to rest,

@@ -1,0 +1,20 @@
+{
+  "name": "town_smoke",
+  "version": 1,
+  "introduced_by": "townlab",
+  "notes": "A house fire's smoke from a town chimney (lur_play folk/): thinner and longer-lived than chimney_smoke, a puff at a time.",
+  "shape": "puff",
+  "count": [1, 1],
+  "speed": [0.5, 0.8],
+  "cone_deg": 8,
+  "life": [4.5, 7.0],
+  "size": [0.3, 2.1],
+  "size_jitter": 0.3,
+  "gravity": -0.25,
+  "drag": 0.5,
+  "wind": 0.9,
+  "color": [142, 142, 150],
+  "alpha": 0.5,
+  "near_fade": 1.0,
+  "most": 190
+}

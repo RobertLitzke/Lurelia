@@ -1,5 +1,6 @@
 use crate::util::FxHashMap as HashMap;
 use crate::world::chronicle::{EventCtx, Process};
+use crate::world::dwelling;
 use crate::world::city::{self, town_default, BuildingDef, CityFile, DeckDef, StreetDef};
 use crate::world::fields::{Fields, Poi, Pos};
 use crate::world::noise::hash32;
@@ -150,8 +151,10 @@ pub struct Town {
     region: Option<String>,
     #[serde(default)]
     seed: u32,
-    /// Which generator: 1 the present one, 2 the towns plan's (which does
-    /// nothing yet). `VG_TOWN_PLAN` overrides it for every town.
+    /// Structures the town is known for, each in a square of its own (plan 2).
+    #[serde(default)]
+    known_for: Vec<String>,
+    /// Which generator: 1 the older one, 2 the present one (docs/TOWNS.md). `VG_TOWN_PLAN` overrides it for every town.
     #[serde(default = "d_plan")]
     plan: u8,
 }
@@ -350,6 +353,7 @@ impl Process for Town {
             paths: self.paths,
             footprints: self.footprints && self.walkways.is_none(),
             court,
+            gables: kit.look.gables,
         };
         // Plan 2: every way laid so far.
         let world_ways = if plan_no >= 2 { cx.state.get::<route::Ways>().0.clone() } else { Vec::new() };
@@ -582,7 +586,8 @@ impl Process for Town {
                 deck_plots += 1;
                 continue;
             }
-            let h = b.seed;
+            // The masses of one house share its materials.
+            let h = b.form.map_or(b.seed, |f| hash32(seed ^ f.house.wrapping_mul(0x9e37_79b9)));
             let (walls, roofs) = (&walls[style_at(b.style)], &roofs[style_at(b.style)]);
             let floor = match b.kind {
                 Kind::Church => 4.0,
@@ -598,9 +603,14 @@ impl Process for Town {
                 Kind::Church => "church",
                 Kind::Barn => "industrial",
             };
+            // Plan 2: storeys, windows and roof by the building's type.
+            let drawn = b.form.map(|form| {
+                let w = b.poly[b.front].distance(b.poly[(b.front + 1) % b.poly.len()]);
+                dwelling::make(form, &kit.look, b.floors, w, b.roof, b.seed, h)
+            });
             let wall = if matches!(b.kind, Kind::Church | Kind::Tower) { tk.church.clone().unwrap_or_else(|| pick(walls, hash32(h ^ 1))) } else { pick(walls, hash32(h ^ 1)) };
             let roof_mat = if b.roof == Roof::Flat { tk.flat_roof.clone().unwrap_or_else(|| pick(roofs, hash32(b.tone ^ 2))) } else { pick(roofs, hash32(b.tone ^ 2)) };
-            cf.buildings.push(BuildingDef {
+            let mut bd = BuildingDef {
                 id: ((seed as u64) << 32) | k as u64,
                 style: style.into(),
                 poly: b.poly.iter().map(|p| [p.x, p.y]).collect(),
@@ -631,7 +641,28 @@ impl Process for Town {
                 // Terraced roofs barely overhang, or each eave laps its
                 // neighbour's roof.
                 eave: matches!(b.kind, Kind::Row | Kind::Shop).then_some(0.15),
-            });
+                make: None,
+                shutters: None,
+            };
+            if let Some(d) = drawn {
+                // Half the depth its roof spans, across the ridge.
+                let ridge = b.ridge.unwrap_or_else(|| {
+                    let n = b.poly.len();
+                    let e = (0..n).max_by(|&i, &j| b.poly[i].distance(b.poly[(i + 1) % n]).total_cmp(&b.poly[j].distance(b.poly[(j + 1) % n]))).unwrap_or(0);
+                    (b.poly[(e + 1) % n] - b.poly[e]).normalize_or_zero()
+                });
+                let v = Vec2::new(-ridge.y, ridge.x);
+                let (lo, hi) = b.poly.iter().fold((f32::MAX, f32::MIN), |(l, h), p| (l.min(p.dot(v)), h.max(p.dot(v))));
+                let half = (hi - lo) * 0.5;
+                bd.style = d.style.into();
+                bd.floor = d.floor;
+                bd.height = d.height;
+                bd.roof_rise = if d.make.lean { half * 2.0 * d.pitch } else { half * d.pitch }.clamp(0.5, if d.pitch > 1.5 { 9.0 } else { 6.5 });
+                bd.eave = Some(0.4);
+                bd.shutters = d.shutters;
+                bd.make = Some(d.make);
+            }
+            cf.buildings.push(bd);
         }
         let mut bridges = 0;
         // What is laid of each way: on plan 1 the way as it is; on plan 2
@@ -676,6 +707,8 @@ impl Process for Town {
             let mut runw: Vec<town::junction::Width> = Vec::new();
             let mut from0 = true;
             let mut after_deck = false;
+            // Whether the run starts inside a square, which draws over it.
+            let mut from_square = false;
             let mut wet_run: Vec<Vec2> = Vec::new();
             let n = way.pts.len();
             let street = |run: &mut Vec<[f32; 2]>, runw: &mut Vec<town::junction::Width>, cut: [bool; 2]| {
@@ -690,18 +723,19 @@ impl Process for Town {
                 if paved.iter().any(|sq| sq.contains(p, -1.0)) {
                     if let Some(&[x, z]) = run.last() {
                         let a = Vec2::new(x, z);
-                        let e = edge_point(paved, a, p);
+                        let e = edge_point(paved, a, p, way.width(k));
                         run.push([e.x, e.y]);
                         runw.push(way.width(k));
                     }
                     if run.len() >= 2 {
-                        let s = street(&mut run, &mut runw, [(from0 && way.cut[0]) || after_deck, false]);
+                        let s = street(&mut run, &mut runw, [(from0 && way.cut[0]) || after_deck || from_square, true]);
                         cf.streets.push(s);
                     }
                     run.clear();
                     runw.clear();
                     from0 = false;
                     after_deck = false;
+                    from_square = false;
                     continue;
                 }
                 if way.wet[k] {
@@ -710,13 +744,14 @@ impl Process for Town {
                     }
                     wet_run.push(p);
                     if run.len() >= 2 {
-                        let s = street(&mut run, &mut runw, [(from0 && way.cut[0]) || after_deck, true]);
+                        let s = street(&mut run, &mut runw, [(from0 && way.cut[0]) || after_deck || from_square, true]);
                         cf.streets.push(s);
                     }
                     run.clear();
                     runw.clear();
                     from0 = false;
                     after_deck = false;
+                    from_square = false;
                 } else {
                     if !wet_run.is_empty() {
                         // On settled water only the sited decks are drawn.
@@ -727,7 +762,8 @@ impl Process for Town {
                         after_deck = true;
                     }
                     if run.is_empty() && k > 0 && paved.iter().any(|sq| sq.contains(way.pts[k - 1], -1.0)) {
-                        let e = edge_point(paved, p, way.pts[k - 1]);
+                        let e = edge_point(paved, p, way.pts[k - 1], way.width(k));
+                        from_square = true;
                         run.push([e.x, e.y]);
                         runw.push(way.width(k));
                     }
@@ -736,7 +772,7 @@ impl Process for Town {
                 }
             }
             if run.len() >= 2 {
-                let s = street(&mut run, &mut runw, [(from0 && way.cut[0]) || after_deck, way.cut[1]]);
+                let s = street(&mut run, &mut runw, [(from0 && way.cut[0]) || after_deck || from_square, way.cut[1]]);
                 cf.streets.push(s);
             }
             // A street that ends out on the water (it met another there, mid
@@ -900,7 +936,7 @@ impl Process for Town {
             cf.trees.push((p.x, p.y, name));
         }
         let mut missing = std::collections::BTreeSet::new();
-        let (built, msg) = city::build(&mut cx.f, &cf, kit, cause, seed, |name| {
+        let (mut built, msg) = city::build(&mut cx.f, &cf, kit, cause, seed, |name| {
             lib.material(name).unwrap_or_else(|| {
                 missing.insert(name.to_string());
                 crate::world::material::STONE
@@ -909,7 +945,13 @@ impl Process for Town {
         for m in missing {
             cx.warnings.push(format!("town {}: unknown material {m}", self.name));
         }
-        cx.state.get::<city::City>().absorb(built);
+        built.squares = paved.iter().map(|sq| (*sq, plaza_mat)).collect();
+        let first_built = {
+            let c = cx.state.get::<city::City>();
+            let n = c.buildings.len();
+            c.absorb(built);
+            n
+        };
         if pinned && footprints_on {
             water_note += &format!("; {} of {} houses built ({wet_plots} plots wet, {deck_plots} beside a deck's end)", plan.buildings.len() - wet_plots - deck_plots, plan.buildings.len());
         }
@@ -1015,6 +1057,15 @@ impl Process for Town {
                 None => cx.warnings.push(format!("town {}: a landmark would not stand at {:.0},{:.0}", self.name, s.at.x, s.at.y)),
             }
         }
+        // The streets' own things, once every wall they keep off is up.
+        let dressed = {
+            let all = std::mem::take(&mut cx.state.get::<city::City>().buildings);
+            let (list, note) = super::town_dress::dress(cx, &self.name, laid, &all[first_built..], &kit.dress, &self.known_for, self.walkways.is_none(), hash32(seed ^ 0xd7e5));
+            cx.state.get::<city::City>().buildings = all;
+            members.extend(list);
+            note
+        };
+        town::life::record(cx, &self.name, c, self.radius, laid, first_built, &members, &kit.folk);
         // Its structures, by the town's name, for an `abandon` event.
         cx.state.get::<super::settlement::Settlements>().0.entry(self.name.clone()).or_default().extend(members);
         // Named landmarks: the first site of each structure, in the order
@@ -1068,7 +1119,7 @@ impl Process for Town {
         // Plan 2: where each road in ends, for the roads laid later and the
         // check after the chronicle (`town::exits`).
         if plan_no >= 2 {
-            record_exits(cx, &self.name, &plan, tk, ways_from)?;
+            record_exits(cx, &self.name, &plan, tk, ways_from, self.walkways.is_some())?;
         }
 
         // Walls and fences.
@@ -1102,6 +1153,7 @@ impl Process for Town {
             extra += &format!("; {sheds} field sheds ({why})");
         }
         extra += &water_note;
+        extra += &dressed;
         let by_rank = |r: u8| plan.ways.iter().filter(|w| w.rank == r).map(|w| w.pts.windows(2).map(|s| s[0].distance(s[1])).sum::<f32>()).sum::<f32>();
         cx.pois.push(Poi { name: self.name.clone(), pos: c, cause });
         Ok(format!(
@@ -1132,7 +1184,7 @@ const EXIT_REACH: f32 = 150.0;
 /// the free end of a road in nearest it, the heading out there, the width
 /// and surface there and the height it was graded to; with the town's
 /// outline and its own ways in `route::Ways` (from `own_from` on).
-fn record_exits(cx: &mut EventCtx, name: &str, plan: &town::Plan, tk: &city::TownKit, own_from: usize) -> Result<(), String> {
+fn record_exits(cx: &mut EventCtx, name: &str, plan: &town::Plan, tk: &city::TownKit, own_from: usize, stilts: bool) -> Result<(), String> {
     let ways: Vec<(usize, &town::Way)> = plan.ways.iter().enumerate().filter(|(_, w)| w.drawn && !w.fixed && w.pts.len() >= 2).collect();
     let tips: Vec<Vec2> = ways.iter().flat_map(|(_, w)| [w.pts[0], w.pts[w.pts.len() - 1]]).collect();
     let free = |p: Vec2| tips.iter().filter(|q| q.distance(p) < 0.5).count() == 1;
@@ -1169,7 +1221,7 @@ fn record_exits(cx: &mut EventCtx, name: &str, plan: &town::Plan, tk: &city::Tow
     let outline = town::exits::outline(dist.c, dist.ext.reach + 8.0, 4.0, 72, &|p| dist.at(p).is_some());
     let own_to = cx.state.get::<route::Ways>().0.len();
     let roads = ways.iter().filter(|(_, w)| w.rank == rank::COUNTRY || w.rank == rank::MAIN).map(|(_, w)| (w.pts.clone(), w.half + w.walk)).collect();
-    cx.state.get::<town::exits::Exits>().0.push(town::exits::TownExits { name: name.to_string(), centre: dist.c, outline, exits, own: (own_from..own_to).collect(), roads });
+    cx.state.get::<town::exits::Exits>().0.push(town::exits::TownExits { name: name.to_string(), centre: dist.c, outline, exits, own: (own_from..own_to).collect(), roads, stilts });
     Ok(())
 }
 
@@ -1335,6 +1387,8 @@ pub fn check_exits(cx: &mut EventCtx) -> Vec<String> {
                     faults.push(format!("  exit {} at {at}: ends {road:.0} m short of a way", t.name));
                 }
                 Outcome::Place => place += 1,
+                // A stilt town's boardwalk ends at a landing over the water.
+                Outcome::Nothing if t.stilts => place += 1,
                 Outcome::Nothing => {
                     nothing += 1;
                     faults.push(format!("  exit {} at {at}: ends at nothing", t.name));
@@ -1414,8 +1468,9 @@ fn street_mat(tk: &city::TownKit, way: &town::Way) -> String {
 }
 
 /// Where the line from `out` (outside every square) to `inn` (inside one)
-/// crosses the square's edge, carried a metre on in.
-fn edge_point(sqs: &[town::Square], out: Vec2, inn: Vec2) -> Vec2 {
+/// crosses the square's edge, carried a metre on in, and further where the
+/// street comes in at a slant, until its whole square end is inside.
+fn edge_point(sqs: &[town::Square], out: Vec2, inn: Vec2, width: town::junction::Width) -> Vec2 {
     let (mut a, mut b) = (0.0f32, 1.0f32);
     for _ in 0..20 {
         let m = (a + b) * 0.5;
@@ -1425,8 +1480,21 @@ fn edge_point(sqs: &[town::Square], out: Vec2, inn: Vec2) -> Vec2 {
             a = m;
         }
     }
-    let e = out.lerp(inn, b);
-    e + (inn - out).normalize_or_zero() * 1.0
+    let u = (inn - out).normalize_or_zero();
+    let e = out.lerp(inn, b) + u;
+    let r = width.half + width.walk;
+    let side = Vec2::new(-u.y, u.x) * r;
+    let held = |q: Vec2| [q - side, q + side].iter().filter(|&&c| sqs.iter().any(|sq| sq.contains(c, 0.0))).count();
+    // The first place as much of the end is inside as ever is: where a
+    // street comes in by a corner one side never is.
+    let mut best = (held(e), e);
+    for k in 1..=(r * 2.0) as i32 {
+        let q = e + u * (k as f32 * 0.5);
+        if held(q) > best.0 && sqs.iter().any(|sq| sq.contains(q, 0.0)) {
+            best = (held(q), q);
+        }
+    }
+    best.1
 }
 
 /// Smooth the ground along a street and ease the land each side to it.

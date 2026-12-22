@@ -1,0 +1,13 @@
+{
+  "name": "tree_cabin_lintel",
+  "version": 1,
+  "introduced_by": "hemlow",
+  "notes": "The head of a `tree_cabin`'s doorway.",
+  "ground": "deck",
+  "width": 0.0,
+  "lift": 0.0,
+  "max_span": 0.0,
+  "deck": {"thick": 0.25, "mat": "temple_cedar"},
+  "rails": [{"side": "centre", "out": 0.0, "from": 2.1, "to": 2.6, "thick": 0.35, "mat": "temple_cedar"}],
+  "tags": ["house", "treehouse"]
+}

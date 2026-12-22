@@ -52,5 +52,6 @@
     {"creature": "bee", "count": 6.6},
     {"creature": "nightjar", "count": 2.2},
     {"creature": "tortoise", "count": 2.2}
-  ]
+  ],
+  "far_cover": {"card": "heath"}
 }

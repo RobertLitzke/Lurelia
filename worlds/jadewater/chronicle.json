@@ -7184,67 +7184,102 @@
   },
   {
    "year": -380,
-   "event": "place",
+   "event": "ribbon",
    "cause": "the Red Way out over the lagoon, from one levelled tower to the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    580.0,
-    760.0
+   "kit": "rope_span",
+   "path": [
+    [
+     560,
+     760
+    ],
+    [
+     600,
+     760
+    ]
    ],
-   "bearing": 0,
-   "age": 0,
+   "curve": false,
+   "height": 45.0,
+   "to_rock": 0.75,
    "seed": 442
   },
   {
    "year": -380,
-   "event": "place",
+   "event": "ribbon",
    "cause": "the Red Way out over the lagoon, from one levelled tower to the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    620.0,
-    760.0
+   "kit": "rope_span",
+   "path": [
+    [
+     600,
+     760
+    ],
+    [
+     640,
+     760
+    ]
    ],
-   "bearing": 0,
-   "age": 0,
+   "curve": false,
+   "height": 45.0,
+   "to_rock": 0.75,
    "seed": 443
   },
   {
    "year": -380,
-   "event": "place",
+   "event": "ribbon",
    "cause": "the Red Way out over the lagoon, from one levelled tower to the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    640.0,
-    780.0
+   "kit": "rope_span",
+   "path": [
+    [
+     640,
+     760
+    ],
+    [
+     640,
+     800
+    ]
    ],
-   "bearing": 90,
-   "age": 0,
+   "curve": false,
+   "height": 45.0,
+   "to_rock": 0.75,
    "seed": 444
   },
   {
    "year": -380,
-   "event": "place",
+   "event": "ribbon",
    "cause": "the Red Way out over the lagoon, from one levelled tower to the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    660.0,
-    800.0
+   "kit": "rope_span",
+   "path": [
+    [
+     640,
+     800
+    ],
+    [
+     680,
+     800
+    ]
    ],
-   "bearing": 0,
-   "age": 0,
+   "curve": false,
+   "height": 45.0,
+   "to_rock": 0.75,
    "seed": 445
   },
   {
    "year": -380,
-   "event": "place",
+   "event": "ribbon",
    "cause": "the Red Way out over the lagoon, from one levelled tower to the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    700.0,
-    800.0
+   "kit": "rope_span",
+   "path": [
+    [
+     680,
+     800
+    ],
+    [
+     720,
+     800
+    ]
    ],
-   "bearing": 0,
-   "age": 0,
+   "curve": false,
+   "height": 45.0,
+   "to_rock": 0.75,
    "seed": 446
   },
   {
@@ -7307,11 +7342,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     792.6,
+     793,
      638
     ],
     [
-     792.6,
+     792,
      590
     ]
    ],
@@ -7361,11 +7396,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     622.9,
+     622,
      975
     ],
     [
-     622.9,
+     624,
      922
     ]
    ],
@@ -7415,11 +7450,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     853.9,
+     855,
      571
     ],
     [
-     853.9,
+     852,
      503
     ]
    ],
@@ -7470,11 +7505,11 @@
    "path": [
     [
      916,
-     391.4
+     391
     ],
     [
      882,
-     391.4
+     392
     ]
    ],
    "height": 9.45,
@@ -7524,11 +7559,11 @@
    "path": [
     [
      852,
-     503.4
+     503
     ],
     [
      788,
-     503.4
+     503
     ]
    ],
    "height": 42.75,
@@ -7578,11 +7613,11 @@
    "path": [
     [
      992,
-     670.5
+     672
     ],
     [
      938,
-     670.5
+     669
     ]
    ],
    "height": 40.45,
@@ -7631,11 +7666,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     733.3,
+     733,
      635
     ],
     [
-     733.3,
+     734,
      669
     ]
    ],
@@ -7685,11 +7720,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     579.8,
+     581,
      919
     ],
     [
-     579.8,
+     579,
      832
     ]
    ],
@@ -7740,11 +7775,11 @@
    "path": [
     [
      648,
-     690.5
+     688
     ],
     [
      593,
-     690.5
+     693
     ]
    ],
    "height": 32.55,
@@ -7794,11 +7829,11 @@
    "path": [
     [
      917,
-     571.4
+     572
     ],
     [
      855,
-     571.4
+     571
     ]
    ],
    "height": 53.05,
@@ -7848,11 +7883,11 @@
    "path": [
     [
      587,
-     394.5
+     393
     ],
     [
      535,
-     394.5
+     396
     ]
    ],
    "height": 29.45,
@@ -7902,11 +7937,11 @@
    "path": [
     [
      581,
-     920.2
+     919
     ],
     [
      624,
-     920.2
+     922
     ]
    ],
    "height": 18.25,
@@ -7955,11 +7990,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     699.6,
+     700,
      869
     ],
     [
-     699.6,
+     699,
      913
     ]
    ],
@@ -8010,11 +8045,11 @@
    "path": [
     [
      618,
-     504.2
+     506
     ],
     [
      582,
-     504.2
+     503
     ]
    ],
    "height": 40.55,
@@ -8060,18 +8095,18 @@
   {
    "year": -371,
    "event": "passage",
-   "cause": "a tunnel crossing the tower to a doorway on its far side",
+   "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     918,
-     605
+     948,
+     547
     ],
     [
-     981,
-     605
+     999,
+     622
     ]
    ],
-   "height": 34.25,
+   "height": 31.05,
    "radius": 1.7,
    "seed": 536
   },
@@ -8089,7 +8124,7 @@
      547
     ]
    ],
-   "height": 34.25,
+   "height": 31.05,
    "radius": 1.7,
    "seed": 537
   },
@@ -8099,11 +8134,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     917.6,
+     918,
      502
     ],
     [
-     917.6,
+     917,
      572
     ]
    ],
@@ -8153,11 +8188,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     793.8,
+     796,
      554
     ],
     [
-     793.8,
+     792,
      590
     ]
    ],
@@ -8208,11 +8243,11 @@
    "path": [
     [
      741,
-     529.1
+     528
     ],
     [
      822,
-     529.1
+     530
     ]
    ],
    "height": 18.65,
@@ -8261,11 +8296,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     794.3,
+     793,
      638
     ],
     [
-     794.3,
+     796,
      554
     ]
    ],
@@ -8315,11 +8350,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     581.4,
+     581,
      441
     ],
     [
-     581.4,
+     582,
      503
     ]
    ],
@@ -8370,11 +8405,11 @@
    "path": [
     [
      496,
-     767.4
+     767
     ],
     [
      451,
-     767.4
+     767
     ]
    ],
    "height": 43.75,
@@ -8423,11 +8458,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     741.3,
+     741,
      528
     ],
     [
-     741.3,
+     741,
      563
     ]
    ],
@@ -8478,11 +8513,11 @@
    "path": [
     [
      953,
-     385.1
+     385
     ],
     [
      997,
-     385.1
+     385
     ]
    ],
    "height": 50.35,
@@ -8531,11 +8566,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     854.3,
+     855,
      620
     ],
     [
-     854.3,
+     854,
      538
     ]
    ],
@@ -8585,11 +8620,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     616.4,
+     618,
      506
     ],
     [
-     616.4,
+     615,
      549
     ]
    ],
@@ -8639,11 +8674,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     820.5,
+     819,
      617
     ],
     [
-     820.5,
+     822,
      530
     ]
    ],
@@ -8693,11 +8728,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     917.6,
+     918,
      502
     ],
     [
-     917.6,
+     917,
      572
     ]
    ],
@@ -8747,11 +8782,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     699.6,
+     700,
      869
     ],
     [
-     699.6,
+     699,
      913
     ]
    ],
@@ -8802,11 +8837,11 @@
    "path": [
     [
      950,
-     885.7
+     888
     ],
     [
      994,
-     885.7
+     884
     ]
    ],
    "height": 13.45,
@@ -8855,11 +8890,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     468.3,
+     471,
      609
     ],
     [
-     468.3,
+     466,
      691
     ]
    ],
@@ -8910,11 +8945,11 @@
    "path": [
     [
      648,
-     690.5
+     688
     ],
     [
      593,
-     690.5
+     693
     ]
    ],
    "height": 16.55,
@@ -8963,11 +8998,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     995.6,
+     992,
      672
     ],
     [
-     995.6,
+     999,
      622
     ]
    ],
@@ -9018,11 +9053,11 @@
    "path": [
     [
      587,
-     394.5
+     393
     ],
     [
      535,
-     394.5
+     396
     ]
    ],
    "height": 21.05,
@@ -9071,11 +9106,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     794.3,
+     793,
      638
     ],
     [
-     794.3,
+     796,
      554
     ]
    ],
@@ -9126,11 +9161,11 @@
    "path": [
     [
      865,
-     464.8
+     467
     ],
     [
      799,
-     464.8
+     462
     ]
    ],
    "height": 26.35,
@@ -9179,11 +9214,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     579.8,
+     581,
      919
     ],
     [
-     579.8,
+     579,
      832
     ]
    ],
@@ -9233,11 +9268,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     854.7,
+     855,
      571
     ],
     [
-     854.7,
+     854,
      538
     ]
    ],
@@ -9288,11 +9323,11 @@
    "path": [
     [
      497,
-     534.3
+     532
     ],
     [
      442,
-     534.3
+     537
     ]
    ],
    "height": 13.25,
@@ -9342,11 +9377,11 @@
    "path": [
     [
      852,
-     503.4
+     503
     ],
     [
      788,
-     503.4
+     503
     ]
    ],
    "height": 55.15,
@@ -9396,11 +9431,11 @@
    "path": [
     [
      742,
-     964.5
+     969
     ],
     [
      663,
-     964.5
+     960
     ]
    ],
    "height": 17.45,
@@ -9450,11 +9485,11 @@
    "path": [
     [
      992,
-     670.5
+     672
     ],
     [
      938,
-     670.5
+     669
     ]
    ],
    "height": 48.85,
@@ -9504,11 +9539,11 @@
    "path": [
     [
      524,
-     955.4
+     959
     ],
     [
      597,
-     955.4
+     952
     ]
    ],
    "height": 9.85,
@@ -9557,11 +9592,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     616.4,
+     618,
      506
     ],
     [
-     616.4,
+     615,
      549
     ]
    ],
@@ -9611,11 +9646,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     853.9,
+     855,
      571
     ],
     [
-     853.9,
+     852,
      503
     ]
    ],
@@ -9665,11 +9700,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     533.3,
+     536,
      788
     ],
     [
-     533.3,
+     531,
      717
     ]
    ],
@@ -9720,11 +9755,11 @@
    "path": [
     [
      819,
-     618.7
+     617
     ],
     [
      855,
-     618.7
+     620
     ]
    ],
    "height": 47.05,
@@ -9773,11 +9808,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     943.6,
+     941,
      961
     ],
     [
-     943.6,
+     946,
      996
     ]
    ],
@@ -9827,11 +9862,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     741.3,
+     741,
      528
     ],
     [
-     741.3,
+     741,
      563
     ]
    ],
@@ -9882,11 +9917,11 @@
    "path": [
     [
      916,
-     391.4
+     391
     ],
     [
      882,
-     391.4
+     392
     ]
    ],
    "height": 14.75,
@@ -9935,11 +9970,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     594.8,
+     597,
      952
     ],
     [
-     594.8,
+     592,
      992
     ]
    ],
@@ -9990,11 +10025,11 @@
    "path": [
     [
      904,
-     993.7
+     992
     ],
     [
      946,
-     993.7
+     996
     ]
    ],
    "height": 33.05,
@@ -10043,11 +10078,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     848.8,
+     845,
      409
     ],
     [
-     848.8,
+     852,
      503
     ]
    ],
@@ -10098,11 +10133,11 @@
    "path": [
     [
      729,
-     459.8
+     457
     ],
     [
      799,
-     459.8
+     462
     ]
    ],
    "height": 37.45,
@@ -10151,11 +10186,11 @@
    "cause": "the tunnel each end of a bridge runs into",
    "path": [
     [
-     611.8,
+     615,
      549
     ],
     [
-     611.8,
+     609,
      458
     ]
    ],
@@ -10201,759 +10236,1063 @@
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_40",
-   "at": [
-    792.6,
-    614.0
+   "kit": "rope_span",
+   "path": [
+    [
+     793,
+     638
+    ],
+    [
+     792,
+     590
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 20.6,
-   "age": 0,
+   "to_rock": 0.75,
    "poi": "the high bridges",
    "seed": 655
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_48",
-   "at": [
-    622.9,
-    948.3
+   "kit": "rope_span",
+   "path": [
+    [
+     622,
+     975
+    ],
+    [
+     624,
+     922
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 23.7,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 656
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_56",
-   "at": [
-    853.9,
-    537.2
+   "kit": "rope_span",
+   "path": [
+    [
+     855,
+     571
+    ],
+    [
+     852,
+     503
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 23.0,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 657
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    898.6,
-    391.4
+   "kit": "rope_span",
+   "path": [
+    [
+     916,
+     391
+    ],
+    [
+     882,
+     392
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 8.4,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 658
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_64",
-   "at": [
-    820.2,
-    503.4
+   "kit": "rope_span",
+   "path": [
+    [
+     852,
+     503
+    ],
+    [
+     788,
+     503
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 41.7,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 659
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_40",
-   "at": [
-    965.0,
-    670.5
+   "kit": "rope_span",
+   "path": [
+    [
+     992,
+     672
+    ],
+    [
+     938,
+     669
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 39.4,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 660
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    733.3,
-    652.2
+   "kit": "rope_span",
+   "path": [
+    [
+     733,
+     635
+    ],
+    [
+     734,
+     669
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 17.8,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 661
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_80",
-   "at": [
-    579.8,
-    875.4
+   "kit": "rope_span",
+   "path": [
+    [
+     581,
+     919
+    ],
+    [
+     579,
+     832
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 17.1,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 662
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_40",
-   "at": [
-    620.5,
-    690.5
+   "kit": "rope_span",
+   "path": [
+    [
+     648,
+     688
+    ],
+    [
+     593,
+     693
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 31.5,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 663
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_48",
-   "at": [
-    886.1,
-    571.4
+   "kit": "rope_span",
+   "path": [
+    [
+     917,
+     572
+    ],
+    [
+     855,
+     571
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 52.0,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 664
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_40",
-   "at": [
-    560.9,
-    394.5
+   "kit": "rope_span",
+   "path": [
+    [
+     587,
+     393
+    ],
+    [
+     535,
+     396
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 28.4,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 665
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    602.0,
-    920.2
+   "kit": "rope_span",
+   "path": [
+    [
+     581,
+     919
+    ],
+    [
+     624,
+     922
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 17.2,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 666
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    699.6,
-    890.9
+   "kit": "rope_span",
+   "path": [
+    [
+     700,
+     869
+    ],
+    [
+     699,
+     913
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 21.3,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 667
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_24",
-   "at": [
-    600.1,
-    504.2
+   "kit": "rope_span",
+   "path": [
+    [
+     618,
+     506
+    ],
+    [
+     582,
+     503
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 39.5,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 668
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_56",
-   "at": [
-    948.9,
-    575.7
+   "kit": "rope_span",
+   "path": [
+    [
+     948,
+     547
+    ],
+    [
+     999,
+     622
+    ]
    ],
-   "bearing": 90,
-   "height": 33.2,
-   "age": 0,
+   "curve": false,
+   "height": 30.0,
+   "to_rock": 0.75,
    "seed": 669
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_64",
-   "at": [
-    917.6,
-    536.8
+   "kit": "rope_span",
+   "path": [
+    [
+     918,
+     502
+    ],
+    [
+     917,
+     572
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 21.7,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 670
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    793.8,
-    571.9
+   "kit": "rope_span",
+   "path": [
+    [
+     796,
+     554
+    ],
+    [
+     792,
+     590
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 17.5,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 671
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_80",
-   "at": [
-    781.4,
-    529.1
+   "kit": "rope_span",
+   "path": [
+    [
+     741,
+     528
+    ],
+    [
+     822,
+     530
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 17.6,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 672
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_80",
-   "at": [
-    794.3,
-    595.6
+   "kit": "rope_span",
+   "path": [
+    [
+     793,
+     638
+    ],
+    [
+     796,
+     554
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 20.9,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 673
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_56",
-   "at": [
-    581.4,
-    471.8
+   "kit": "rope_span",
+   "path": [
+    [
+     581,
+     441
+    ],
+    [
+     582,
+     503
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 27.8,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 674
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_40",
-   "at": [
-    473.9,
-    767.4
+   "kit": "rope_span",
+   "path": [
+    [
+     496,
+     767
+    ],
+    [
+     451,
+     767
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 42.7,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 675
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    741.3,
-    545.7
+   "kit": "rope_span",
+   "path": [
+    [
+     741,
+     528
+    ],
+    [
+     741,
+     563
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 19.3,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 676
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_40",
-   "at": [
-    975.1,
-    385.1
+   "kit": "rope_span",
+   "path": [
+    [
+     953,
+     385
+    ],
+    [
+     997,
+     385
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 49.3,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 677
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_80",
-   "at": [
-    854.3,
-    579.0
+   "kit": "rope_span",
+   "path": [
+    [
+     855,
+     620
+    ],
+    [
+     854,
+     538
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 34.7,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 678
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    616.4,
-    527.2
+   "kit": "rope_span",
+   "path": [
+    [
+     618,
+     506
+    ],
+    [
+     615,
+     549
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 11.9,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 679
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_80",
-   "at": [
-    820.5,
-    573.4
+   "kit": "rope_span",
+   "path": [
+    [
+     819,
+     617
+    ],
+    [
+     822,
+     530
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 38.8,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 680
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_56",
-   "at": [
-    917.6,
-    536.8
+   "kit": "rope_span",
+   "path": [
+    [
+     918,
+     502
+    ],
+    [
+     917,
+     572
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 6.0,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 681
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    699.6,
-    890.9
+   "kit": "rope_span",
+   "path": [
+    [
+     700,
+     869
+    ],
+    [
+     699,
+     913
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 27.5,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 682
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_40",
-   "at": [
-    971.9,
-    885.7
+   "kit": "rope_span",
+   "path": [
+    [
+     950,
+     888
+    ],
+    [
+     994,
+     884
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 12.4,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 683
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_72",
-   "at": [
-    468.3,
-    650.1
+   "kit": "rope_span",
+   "path": [
+    [
+     471,
+     609
+    ],
+    [
+     466,
+     691
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 37.3,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 684
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    620.5,
-    690.5
+   "kit": "rope_span",
+   "path": [
+    [
+     992,
+     672
+    ],
+    [
+     999,
+     622
+    ]
    ],
-   "bearing": 0,
-   "height": 15.5,
-   "age": 0,
-   "seed": 685
-  },
-  {
-   "year": -370,
-   "event": "place",
-   "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_40",
-   "at": [
-    995.6,
-    647.1
-   ],
-   "bearing": 90,
+   "curve": false,
    "height": 30.0,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 686
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    560.9,
-    394.5
+   "kit": "rope_span",
+   "path": [
+    [
+     587,
+     393
+    ],
+    [
+     535,
+     396
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 20.0,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 687
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_80",
-   "at": [
-    794.3,
-    595.6
+   "kit": "rope_span",
+   "path": [
+    [
+     793,
+     638
+    ],
+    [
+     796,
+     554
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 35.8,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 688
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_56",
-   "at": [
-    831.9,
-    464.8
+   "kit": "rope_span",
+   "path": [
+    [
+     865,
+     467
+    ],
+    [
+     799,
+     462
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 25.3,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 689
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_80",
-   "at": [
-    579.8,
-    875.4
+   "kit": "rope_span",
+   "path": [
+    [
+     581,
+     919
+    ],
+    [
+     579,
+     832
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 32.3,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 690
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    854.7,
-    554.4
+   "kit": "rope_span",
+   "path": [
+    [
+     855,
+     571
+    ],
+    [
+     854,
+     538
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 9.8,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 691
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_40",
-   "at": [
-    469.7,
-    534.3
+   "kit": "rope_span",
+   "path": [
+    [
+     497,
+     532
+    ],
+    [
+     442,
+     537
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 12.2,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 692
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_56",
-   "at": [
-    820.2,
-    503.4
+   "kit": "rope_span",
+   "path": [
+    [
+     852,
+     503
+    ],
+    [
+     788,
+     503
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 54.1,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 693
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_56",
-   "at": [
-    702.4,
-    964.5
+   "kit": "rope_span",
+   "path": [
+    [
+     742,
+     969
+    ],
+    [
+     663,
+     960
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 16.4,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 694
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_40",
-   "at": [
-    965.0,
-    670.5
+   "kit": "rope_span",
+   "path": [
+    [
+     992,
+     672
+    ],
+    [
+     938,
+     669
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 47.8,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 695
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_64",
-   "at": [
-    560.8,
-    955.4
+   "kit": "rope_span",
+   "path": [
+    [
+     524,
+     959
+    ],
+    [
+     597,
+     952
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 8.8,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 696
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    616.4,
-    527.2
+   "kit": "rope_span",
+   "path": [
+    [
+     618,
+     506
+    ],
+    [
+     615,
+     549
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 24.2,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 697
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_56",
-   "at": [
-    853.9,
-    537.2
+   "kit": "rope_span",
+   "path": [
+    [
+     855,
+     571
+    ],
+    [
+     852,
+     503
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 67.7,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 698
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_64",
-   "at": [
-    533.3,
-    752.7
+   "kit": "rope_span",
+   "path": [
+    [
+     536,
+     788
+    ],
+    [
+     531,
+     717
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 90.8,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 699
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    837.0,
-    618.7
+   "kit": "rope_span",
+   "path": [
+    [
+     819,
+     617
+    ],
+    [
+     855,
+     620
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 46.0,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 700
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_24",
-   "at": [
-    943.6,
-    978.3
+   "kit": "rope_span",
+   "path": [
+    [
+     941,
+     961
+    ],
+    [
+     946,
+     996
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 21.5,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 701
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    741.3,
-    545.7
+   "kit": "rope_span",
+   "path": [
+    [
+     741,
+     528
+    ],
+    [
+     741,
+     563
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 43.1,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 702
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    898.6,
-    391.4
+   "kit": "rope_span",
+   "path": [
+    [
+     916,
+     391
+    ],
+    [
+     882,
+     392
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 13.7,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 703
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    594.8,
-    972.1
+   "kit": "rope_span",
+   "path": [
+    [
+     597,
+     952
+    ],
+    [
+     592,
+     992
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 14.8,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 704
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_32",
-   "at": [
-    925.3,
-    993.7
+   "kit": "rope_span",
+   "path": [
+    [
+     904,
+     992
+    ],
+    [
+     946,
+     996
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 32.0,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 705
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_80",
-   "at": [
-    848.8,
-    456.2
+   "kit": "rope_span",
+   "path": [
+    [
+     845,
+     409
+    ],
+    [
+     852,
+     503
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 32.8,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 706
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_56",
-   "at": [
-    764.1,
-    459.8
+   "kit": "rope_span",
+   "path": [
+    [
+     729,
+     457
+    ],
+    [
+     799,
+     462
+    ]
    ],
-   "bearing": 0,
+   "curve": false,
    "height": 36.4,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 707
   },
   {
    "year": -370,
-   "event": "place",
+   "event": "ribbon",
    "cause": "one of the Order's rope bridges, strung from a tunnel in one tower to a tunnel in the next",
-   "structure": "rope_bridge_80",
-   "at": [
-    611.8,
-    503.3
+   "kit": "rope_span",
+   "path": [
+    [
+     615,
+     549
+    ],
+    [
+     609,
+     458
+    ]
    ],
-   "bearing": 90,
+   "curve": false,
    "height": 33.7,
-   "age": 0,
+   "to_rock": 0.75,
    "seed": 708
   },
   {
@@ -11540,6 +11879,7 @@
   {
    "year": 1660,
    "event": "town",
+   "plan": 2,
    "name": "ladderstone",
    "cause": "LADDERSTONE: the lay town of the Order on the top of the Stair Rock, its halls and houses in the Order's stone, lacquer and tile on five terraces stepping up the top, joined by stepped lanes, its pagoda on the highest, a stair cut down the face to the Lantern Way and another up the tall column beside it",
    "at": [

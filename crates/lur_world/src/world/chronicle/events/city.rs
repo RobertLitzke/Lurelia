@@ -135,6 +135,7 @@ fn place_signs(cx: &mut EventCtx, cf: &CityFile) -> usize {
             bearing: sg.bearing,
             style: si,
             text: sg.text.clone(),
+            arm: 0.0,
         });
         n += 1;
     }

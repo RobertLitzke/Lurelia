@@ -518,6 +518,7 @@
   "vary": {"size": 0.08, "shade": 0.08, "hue": 0.03},
   "rig": {
     "plan": "quadruped",
+    "stride": {"nod": 0.03, "lift": 0.07},
     "feed_head": 0.3,
     "bones": [
       {"name": "body", "role": "root"},

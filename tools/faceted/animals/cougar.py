@@ -1,7 +1,7 @@
 """Cougar, traced from refs/cougar_sheet.jpeg (the user's four-view sheet).
 
-Built from the lion and lioness (lion.py, lion_female.py): the same body
-section, head rows, two-bone legs and tail code, with the cougar's own
+The head is _cat.py's, shared by all the big cats. The rest was built from the
+lion and lioness (lion.py, lion_female.py): the same body section, two-bone legs and tail code, with the cougar's own
 tables, traced from the side and top panels at 1.40 m nose to rump. A long
 low tan cat with a small head, a white muzzle and chin with black marks at
 the whisker pads, dark-backed ears, a plain neck pale down the throat and a
@@ -23,6 +23,8 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _cat  # noqa: E402
 from kit import *  # noqa: E402,F401,F403
 
 NAME = "cougar"
@@ -57,7 +59,7 @@ EAR_BACK = rgb(92, 72, 58)
 TUFT = rgb(40, 32, 26)          # the tail's black tip
 LID = rgb(44, 32, 24)
 EYE = rgb(14, 11, 9)             # the pupil
-IRIS = rgb(196, 146, 54)        # the amber eye
+IRIS = rgb(188, 140, 62)        # the amber eye
 ACCENTS = [NOSE, DARK, TUFT, LID, EYE, IRIS]  # export.py keeps these exact, out of the coat's k-means
 
 MARKS = None  # a form's markings: MARKS(m, level, part, args, rest) after each part is added
@@ -150,289 +152,33 @@ def neck(m, level):
 # ------------------------------------------------------------------ head
 
 
-HEAD_BACK = np.array([0.0, 0.835, -0.665])
-HEAD_NOSE = np.array([0.0, 0.735, -0.905])
+# The head and ears are _cat.py's, point for point the sheet's: (0, 0, 0) of its
+# pixels, the nose tip, sits here, at the sheet's scale.
+NOSE_AT = (0.0, 0.767, -0.90)
+HEAD_PX = 0.001772
+HEAD_PTS, EAR_PTS = _cat.P, _cat.EAR
+HEAD_OVER = dict(PADS=mix(DARK, FACE, 0.12))  # colour roles set outright; the cougar's dark whisker marks
+EYE_KW = None
+HEAD_BACK, HEAD_NOSE, EYE_S, EYE_UP = _cat.axis(NOSE_AT, HEAD_PX)  # for views.py
 
 
 def head_at(s):
     return HEAD_BACK + (HEAD_NOSE - HEAD_BACK) * s
 
 
-def head_half(w, a, b, brow, jaw, top=0.75, level=0, lift=0.66, crease=1.0):
-    """Top, crown, brow, eye line, lower cheek, jaw, chin, under the chin. The crown point keeps
-    the forehead broad (a top point straight to the brow corner made a ridge); `lift` raises the
-    brow over the eyes and `crease` drops the top a little for the furrow down the forehead."""
-    pts = [(0, crease * a), (top * w, 0.95 * a), (brow * w, lift * a), (w, 0.10 * a), (0.90 * w, -0.40 * b),
-           (jaw * w, -0.80 * b), (0.30 * w, -0.98 * b), (0, -b)]
-    return pts if level == 0 else [pts[i] for i in FAR_POINTS]
-
-
-HEAD = [  # s: half-width, above the axis, below it, brow, jaw, crown: above and below cast square to the axis
-    # on the side mask, widths from the front panel (at the side's scale) and the top view. A short round
-    # skull, a broad flat face at the eyes, then a squared muzzle block, deep at the front, with a strong chin
-    (0.00, (0.128, 0.118, 0.115, 0.90, 0.62, 0.66)),
-    (0.14, (0.146, 0.136, 0.130, 0.92, 0.66, 0.70)),
-    (0.28, (0.152, 0.138, 0.124, 0.92, 0.66, 0.70)),   # the cheeks, widest
-    (0.45, (0.142, 0.128, 0.114, 0.94, 0.66, 0.66)),
-    (0.57, (0.124, 0.110, 0.108, 0.94, 0.70, 0.62)),   # the eyes, on a broad flat face
-    (0.68, (0.100, 0.088, 0.104, 0.55, 0.78, 0.26)),   # the bridge, narrow between the eyes
-    (0.79, (0.086, 0.068, 0.102, 0.92, 0.86, 0.72)),   # the muzzle block, whisker pads
-    (0.90, (0.076, 0.050, 0.090, 0.92, 0.88, 0.76)),
-    (1.00, (0.064, 0.036, 0.070, 0.90, 0.86, 0.78)),   # its deep front
-]
-HEAD_FAR = (0, 2, 4, 6, 7, 8)
-FAR_POINTS = (0, 2, 3, 4, 5, 7)  # the far ring: top, brow, eye line, lower cheek, jaw, under the chin
-EYE_S = 0.47
-EYE_UP = 0.045      # the eye's height above the axis (views.py aims eye.png there)
-EYE_X = 0.058       # its centre's distance from the midline: the front panel's eyes, on the broad face
-EYE_SIZE = (0.031, 0.019)  # the almond's half-length and half-height
-
-
-def brow_lift(s):
-    """The profile's brow height, raised over the eyes."""
-    return 0.66 + 0.12 * smooth(0.36, 0.50, s) * smooth(0.66, 0.54, s) - 0.34 * smooth(0.58, 0.68, s) * smooth(0.86, 0.76, s)
-    # ...and low on the bridge's shoulders in front of the eyes, which sat in a pocket behind them
-
-
-def crease(s):
-    return 1.0 - 0.05 * smooth(0.10, 0.30, s) * smooth(0.70, 0.55, s)
-
-
-def face_colour(s, f, level):
-    """The head's colour by row (s along the axis) and span of the profile (f, 0 the top: crown, brow,
-    eye line to lower cheek, lower cheek to jaw, jaw to chin, under the chin)."""
-    if 0.70 <= s < 0.84 and f == 4:
-        return mix(DARK, FACE, 0.55)  # the dark edge down the muzzle's side, behind the whisker pads
-    if f >= 5 and s >= 0.40:
-        return CHIN  # the white chin and lower lip
-    if (s >= 0.74 and f in (3, 4)) or (s >= 0.90 and f == 2):
-        return MUZZLE  # the white muzzle
-    col = mix(FACE, BROW, 0.6 * (f <= 1) * smooth(0.75, 0.55, s))
-    if 0.42 <= s < 0.68 and f == 3:
-        col = mix(col, CHIN, 0.55)  # the pale cheek under the eye
-    return col
-
-
-ALMOND = [(1.0, -0.25), (0.45, 0.75), (-0.35, 0.95), (-1.0, 0.15), (-0.40, -0.75), (0.40, -0.80)]
-DIAMOND = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)]
-
-
-def seat(HV, HT, centre, look, side):
-    """Where a ray along -look from in front of `centre` meets the head, the face's normal there and
-    two axes in the face: h level and toward the midline, vv up."""
-    c, n = surface_hit(HV, HT, centre + look * 0.3, -look)
-    if c is None:
-        return None
-    h = unit(np.cross(UP, n))
-    if h[0] * side > 0:
-        h = -h
-    vv = unit(np.cross(n, h))
-    if vv[1] < 0:
-        vv = -vv
-    return c, n, h, vv
-
-
-def flat_mark(HV, HT, frame, ring, size, colour, lift, level=0, at=(0.0, 0.0), rings=2, project=False):
-    """A flat polygon on the face (ring: unit points, scaled by size, offset by `at` in metres along
-    h and vv), cast along the face's normal and lifted a hair, so it lies flush. Near, two rings and a
-    middle, each point as high as the face anywhere between it and the middle, so a facet ridge
-    can't cut a piece off it; far, one ring."""
-    c0, n, h, vv = frame
-    c = c0 + h * at[0] + vv * at[1]
-    if project:
-        return decal(HV, HT, c, n, h, vv, ring, size, colour, lift, level, rings)
-    # lay the mark on the plane that best fits the face under it, not on the one facet the ray hit:
-    # where two facets meet in a crease the hit facet's plane dives under the other
-    pts = []
-    for x in (-1.0, -0.5, 0.0, 0.5, 1.0):
-        for y in (-1.0, 0.0, 1.0):
-            q = c + h * x * size[0] + vv * y * size[1]
-            hit, _ = surface_hit(HV, HT, q + n * 0.03, -n)
-            if hit is not None:
-                pts.append(hit)
-    if len(pts) >= 6:
-        P = np.array(pts)
-        mid = P.mean(0)
-        nn = np.linalg.svd(P - mid)[2][2]
-        if nn @ n < 0:
-            nn = -nn
-        if nn @ n > 0.7:
-            n = unit(nn)
-            c = mid + n * float((c - mid) @ n) - n * float((c - mid) @ n)  # the plane's point under c
-            c = c - n * float((c - mid) @ n)
-            h = unit(h - n * (h @ n))
-            vv = unit(np.cross(n, h))
-            if vv[1] < 0:
-                vv = -vv
-
-    def height(x, y):
-        q = c + h * x * size[0] + vv * y * size[1]
-        hit, _ = surface_hit(HV, HT, q + n * 0.03, -n)
-        return float(((q if hit is None else hit) - c) @ n)
-
-    k = len(ring)
-    fs = (1.0, 0.5) if level == 0 and k > 4 and rings == 2 else (1.0,)
-    V = []
-    for f in fs:
-        for x, y in ring:
-            top = max(height(x * g, y * g) for g in (f, 0.75 * f, 0.5 * f, 0.25 * f, 0.0))
-            V.append(c + h * x * f * size[0] + vv * y * f * size[1] + n * (top + lift))
-    V.append(c + n * (height(0.0, 0.0) + lift))
-    mid = len(V) - 1
-    last = (len(fs) - 1) * k
-    T = [(last + q, last + (q + 1) % k, mid) for q in range(k)]
-    if len(fs) == 2:
-        T += [(q, (q + 1) % k, k + (q + 1) % k) for q in range(k)] + [(q, k + (q + 1) % k, k + q) for q in range(k)]
-    T = outward(V, T, [n] * len(T))
-    return V, T, [colour * (1.0 if q % 2 else 0.96) for q in range(len(T))]
-
-
-def decal(HV, HT, c, n, h, vv, ring, size, colour, lift, level, rings):
-    """A mark projected onto the face along n (the way it is looked at), each point on the surface
-    under it and lifted along n, so it follows the facets and reads its true shape from the front."""
-    k = len(ring)
-    fs = (1.0, 0.5) if level == 0 and k > 4 and rings == 2 else (1.0,)
-
-    def height(x, y):
-        q = c + h * x * size[0] + vv * y * size[1]
-        hit, _ = surface_hit(HV, HT, q + n * 0.03, -n)
-        d = None if hit is None else float((hit - c) @ n)
-        if d is None or d < -0.02 or d > 0.010:  # or the face in front stands well clear of the eye
-            return 0.0  # the ray started inside the bridge in front and went out the back: the corner goes under it
-        return d
-
-    def on(x, y):
-        # as far forward as the face anywhere between here and the middle, so a ridge between two
-        # points can't cut through the mark
-        top = max(height(x * g, y * g) for g in (1.0, 0.75, 0.5, 0.25, 0.0))
-        return c + h * x * size[0] + vv * y * size[1] + n * (top + lift)
-
-    V = [on(x * f, y * f) for f in fs for x, y in ring] + [on(0.0, 0.0)]
-    mid = len(V) - 1
-    last = (len(fs) - 1) * k
-    T = [(last + q, last + (q + 1) % k, mid) for q in range(k)]
-    if len(fs) == 2:
-        T += [(q, (q + 1) % k, k + (q + 1) % k) for q in range(k)] + [(q, k + (q + 1) % k, k + q) for q in range(k)]
-    T = outward(V, T, [n] * len(T))
-    return V, T, [colour * (1.0 if q % 2 else 0.97) for q in range(len(T))]
-
-
-def face_marks(HV, HT, level):
-    """The eyes and the markings that make the face a cat's: a pale surround, an amber almond with a
-    slit pupil and a white patch over each eye, a dark tear line from the inner corner down beside the
-    nose, a broad dusky nose leather on the muzzle's front, the dark lip line and whisker-pad spots."""
-    t = unit(head_at(EYE_S + 0.02) - head_at(EYE_S - 0.02))
-    pieces = []
-    ex, ey = EYE_SIZE
-    for side in (-1, 1):
-        centre = head_at(EYE_S) + np.array([EYE_X * side, EYE_UP, 0.0])
-        look = unit(np.array([0.14 * side, 0.04, -1.0]))  # level and straight ahead, a touch out (along the head
-        # axis, which tips down, the ray came up from below and seated the eye on the muzzle)
-        fr = seat(HV, HT, centre, look, side)
-        if fr is None:
-            continue
-        h = unit(np.cross(UP, look))
-        if h[0] * side > 0:
-            h = -h
-        fr = (fr[0], look, h, unit(np.cross(look, h)) * (1 if np.cross(look, h)[1] > 0 else -1))
-        pieces.append(flat_mark(HV, HT, fr, ALMOND, (ex * 1.30, ey * 1.65), mix(CHIN, FACE, 0.30), 0.0030, level,
-                                at=(0.0, -0.20 * ey), rings=1, project=True))  # the pale surround
-        pieces.append(flat_mark(HV, HT, fr, ALMOND, (ex, ey), IRIS, 0.0060, level, project=True))  # 3 mm a layer, or they fight in the depth buffer
-        pieces.append(flat_mark(HV, HT, fr, DIAMOND, (0.40 * ey, 0.62 * ey), EYE, 0.0090, level,
-                                at=(0.0, 0.12 * ey), project=True))  # the pupil, its middle clear of the iris's (seams.py welds by the mm)
-        if level == 0:
-            pieces.append(flat_mark(HV, HT, fr, DIAMOND, (0.6 * ex, 0.40 * ey), mix(CHIN, FACE, 0.25), 0.0030, level,
-                                    at=(-0.2 * ex, 2.0 * ey), project=True))  # the white patch over the eye
-            # the tear line, from the inner corner down beside the nose to the muzzle's edge
-            out = unit(np.array([0.25 * side, 0.10, 0.0]) + t)
-            pts = [centre + np.array([-side * 0.70 * ex, -1.0 * ey, 0.0]), centre + np.array([-side * 0.74 * ex, -2.2 * ey, 0.0]),
-                   centre + np.array([-side * 0.60 * ex, -3.6 * ey, 0.0])]
-            st = stripe(HV, HT, [(q + out * 0.3, -out) for q in pts], (0.0, 0.0045, 0.0), (1.0, 0.0, 0.0), DARK, 0.005)
-            if st:
-                pieces.append(st)
-            # the lip line, from under the nose round the mouth's corner
-            out = unit(np.array([0.8 * side, -0.25, 0.0]) + t * 0.6)
-            pts = [head_at(0.99) + np.array([side * 0.010, -0.050, 0.0]), head_at(0.93) + np.array([side * 0.046, -0.052, 0.0]),
-                   head_at(0.84) + np.array([side * 0.066, -0.050, 0.0]), head_at(0.74) + np.array([side * 0.072, -0.036, 0.0])]
-            st = stripe(HV, HT, [(q + out * 0.2, -out) for q in pts], (0.003, 0.004, 0.004, 0.0), (0.0, 1.0, 0.0), DARK, 0.004)
-            if st:
-                pieces.append(st)
-            # dark spots on the whisker pad
-            spots = [(head_at(0.86) + np.array([side * 0.090, -0.010, 0.0]), 0.007, 0.005),
-                     (head_at(0.80) + np.array([side * 0.092, -0.024, 0.0]), 0.006, 0.004)]
-            casts = [(p, (-side, 0.0, 0.25), L, W, 0.4, 0, DARK) for p, L, W in spots]  # one angle both sides is the mirror (spot_shapes turns in y-z)
-            pieces.append(spot_shapes(HV, HT, casts, lift=0.003))
-    # the nose leather: a broad triangle on the muzzle's front, point down, and the line from it to the lip
-    front = unit(np.array([0.0, 0.35, 0.0]) + t)
-    fr = seat(HV, HT, head_at(1.0) + np.array([0.0, 0.020, 0.0]), front, 1)
-    if fr is not None:
-        pieces.append(flat_mark(HV, HT, fr, [(-1.0, 0.55), (1.0, 0.55), (0.0, -1.0)], (0.032, 0.021), NOSE, 0.004, 1, project=True))
-        if level == 0:
-            pieces.append(flat_mark(HV, HT, fr, DIAMOND, (0.0035, 0.016), DARK, 0.004, 1, at=(0.0, -0.034), project=True))
-    return pieces
+def head_colours():
+    return _cat.colours(FACE, BROW, CHIN, NOSE, DARK, IRIS, EAR_BACK, **HEAD_OVER)
 
 
 def head(m, level):
-    rows = HEAD if level == 0 else [HEAD[i] for i in HEAD_FAR]
-    path = [head_at(s) for s, _ in rows]
-    fr = path_frames(path)
-    rings = [place(p, u, v, full_ring(head_half(*h[:5], top=h[5], level=level, lift=brow_lift(s), crease=crease(s))))
-             for p, (t, u, v), (s, h) in zip(path, fr, rows)]
-    ss = [s for s, _ in rows]
-    k = len(rings[0])
-    # the rings stood square to the axis, which tips down, so the whole face leaned forward: the
-    # forehead stood in front of the eyes and the muzzle sloped back to a weak chin. Shear every ring
-    # upright (0.42, the axis's slope), so the face is an upright plane from brow to nose
-    for r, p in zip(rings, path):
-        r[:, 2] += (r[:, 1] - p[1]) * 0.42
-
-    def col(c, i, j):
-        f = min(j, k - 1 - j)
-        if level:
-            f = FAR_POINTS[f]
-        if i >= len(rows) - 1:
-            return FACE if f <= 1 else MUZZLE if f <= 4 else CHIN
-        return face_colour(ss[max(i, 0)], f, level)
-
-    skin(m, rings, col, start=head_at(-0.16), end=head_at(1.0) + fr[-1][2] * 0.004, jitter=0.0,  # jitter is not mirrored: it twisted the face
-         seed=2, organic=0.6 * ORGANIC)
-    HV, HT = part_mesh(m)
-    add_pieces(m, face_marks(HV, HT, level))
-    return path_frames([head_at(EYE_S - 0.02), head_at(EYE_S + 0.02)])[0]
-
-
-EAR_BASE = np.array([0.100, 0.904, -0.686])  # set wide on the crown's sides, at the back of the skull
-EAR_TIP = np.array([0.160, 0.984, -0.662])
-EAR_W = 1.0  # the ear's width, a share of the cougar's (a kitten's are bigger)
+    _cat.head(m, level, HEAD_PTS, head_colours(), NOSE_AT, HEAD_PX, EYE_KW)
 
 
 def ear(m, level, side):
-    """A rounded triangular ear, cupped forward and out, dark-backed with a pale inside."""
-    s3 = np.array([side, 1.0, 1.0])
-    base, tip = EAR_BASE * s3, EAR_TIP * s3
-    axis = unit(tip - base)
-    face = unit(np.array([0.75 * side, 0.0, -1.0]))
-    face = unit(face - axis * (face @ axis))
-    across = unit(np.cross(axis, face))
-    L = np.linalg.norm(tip - base)
-    rows = [(-0.40, 0.024, 0.015), (0.0, 0.046, 0.018), (0.62, 0.040, 0.015), (0.92, 0.022, 0.010)]  # a rounded tip
-    rings = []
-    for s, w, th in rows:
-        c = base + axis * L * s
-        w *= EAR_W
-        rings.append(np.array([c + across * w + face * th * 0.45, c + across * 0.45 * w - face * th * 0.15,
-                               c - across * 0.45 * w - face * th * 0.15, c - across * w + face * th * 0.45,
-                               c - across * 0.70 * w - face * th, c + across * 0.70 * w - face * th]))
+    _cat.ear(m, level, side, EAR_PTS, head_colours(), NOSE_AT, HEAD_PX)
 
-    def col(c, i, j):
-        f = (c - base) @ axis / L
-        if j in (1, 2) and 0.0 < f < 0.88:
-            return mix(CHIN, FACE, 0.35)  # pale inside
-        if j in (4, 5):
-            return mix(FACE, EAR_BACK, smooth(-0.1, 0.3, f))  # the dark back
-        return mix(FACE, EAR_BACK, smooth(0.25, 0.75, f))  # the rim, dark toward the tip
 
-    skin(m, rings, col, start="flat", end=base + axis * L * 1.0, organic=0.0)
+EAR_BASE = _cat.ear_root(EAR_PTS, NOSE_AT, HEAD_PX)
 
 
 # ------------------------------------------------------------------ legs
@@ -561,8 +307,7 @@ def turn_head(V, start_neck, start_head, end_head, deg):
 
 
 def part_mesh(m, k=1):
-    """The k-th piece back of those added (1, the last; the head skin is 2, before its eyes'
-    piece): its vertices and triangles, indexed from 0."""
+    """The k-th piece back of those added (1, the last): its vertices and triangles, indexed from 0."""
     start = m.nv - sum(len(v) for v in m.V[-k:])
     return m.V[-k], m.T[-k] - start
 

@@ -174,23 +174,6 @@ struct Tip {
     foot: crate::world::material::Mat,
 }
 
-/// The ground just off a bridge tip: mean height over the 0.5 to 3 m beyond
-/// it, across the deck's width, of cells that are not water. None if all are.
-fn ground_off(f: &Fields, t: &Tip, hw: f32) -> Option<f32> {
-    let side = Vec2::new(-t.out.y, t.out.x);
-    let (mut sum, mut n) = (0.0, 0);
-    for s in [0.5, 1.5, 2.5, 3.0] {
-        for j in -2..=2 {
-            let p = t.at + t.out * s + side * (hw * j as f32 / 2.0);
-            if !route::wet(f, f.idx(p.x, p.y)) {
-                sum += f.height(p.x, p.y);
-                n += 1;
-            }
-        }
-    }
-    (n > 0).then(|| sum / n as f32)
-}
-
 /// How many degrees a bridge's axis (tip to tip) is off square to the water
 /// it crosses, when that is more than 20. The water's line is the long axis
 /// of its banks (water cells beside dry ones) within 25 m of either end of
@@ -293,20 +276,6 @@ fn tips(cx: &EventCtx, k: usize) -> (Vec<Tip>, f32) {
     (out, hw.clamp(1.0, 8.0))
 }
 
-/// The most a free bridge's lower bank is built up to meet its deck, metres.
-/// Past this the higher bank is cut for the rest.
-const SEAT_FILL: f32 = 3.5;
-
-/// The deck height for a bridge set on its banks, from the ground off each
-/// tip: level with the higher bank, so that end is never sunk in a cutting,
-/// and the lower bank gets a walled approach. Where the banks differ by more
-/// than `SEAT_FILL` the deck stands that far over the lower one.
-fn seat_height(ground: &[f32]) -> f32 {
-    let hi = ground.iter().copied().fold(f32::MIN, f32::max);
-    let lo = ground.iter().copied().fold(f32::MAX, f32::min);
-    hi.min(lo + SEAT_FILL)
-}
-
 /// Seat a bridge on its banks. Without a given height its deck is set level
 /// with the higher of the ground just off its two tips (`seat_height`; the
 /// mean of the two sank the higher end in a cutting, and the highest ground
@@ -322,9 +291,9 @@ fn fit_bridge(cx: &mut EventCtx, k: usize, free: bool) -> String {
     }
     let mut note = String::new();
     if free {
-        let gs: Vec<(f32, i32)> = tips.iter().filter_map(|t| ground_off(&cx.f, t, hw).map(|g| (g, t.row))).collect();
+        let gs: Vec<(f32, i32)> = tips.iter().filter_map(|t| route::ground_off(&cx.f, t.at, t.out, hw).map(|g| (g, t.row))).collect();
         if !gs.is_empty() {
-            let want = seat_height(&gs.iter().map(|(g, _)| *g).collect::<Vec<_>>());
+            let want = route::seat_height(&gs.iter().map(|(g, _)| *g).collect::<Vec<_>>());
             let row = gs.iter().map(|(_, r)| *r as f32).sum::<f32>() / gs.len() as f32;
             let was = cx.placed[k].origin[1];
             cx.placed[k].origin[1] = (want * 4.0 - row).round() as i32;
@@ -336,7 +305,7 @@ fn fit_bridge(cx: &mut EventCtx, k: usize, free: bool) -> String {
     for t in &tips {
         let top = (oy + t.row) as f32 * 0.25;
         audit.push(crate::world::crossing::PlacedEnd { at: t.at, out: t.out, top, open: false, held: false, road: None });
-        let Some(g) = ground_off(&cx.f, t, hw) else {
+        let Some(g) = route::ground_off(&cx.f, t.at, t.out, hw) else {
             audit.last_mut().unwrap().open = true;
             // Free-standing in the water at a chain's inner end is fine;
             // a bridge set on the ground should land on both banks.
@@ -408,7 +377,7 @@ fn fit_bridge(cx: &mut EventCtx, k: usize, free: bool) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::world::route::{seat_height, SEAT_FILL};
 
     #[test]
     fn a_free_bridge_sits_on_its_higher_bank() {

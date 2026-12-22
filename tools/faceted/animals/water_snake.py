@@ -1,7 +1,6 @@
 """Water snake, no sheet: dark olive crossed by darker bands, a heavy body, a narrow head and no rattle.
 
-Built by _snake.py (read it for the rig, the rings and the frame) at the entry's scale of
-1.05 of the rattlesnake, so it lies where the voxel water snake lies.
+Built by _snake.py (read it for the rig, the rings and the patterns), in metres.
 """
 import os
 import sys
@@ -10,12 +9,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import _snake  # noqa: E402
 
-_snake.install(globals(), name="water_snake", title="Water snake", creature="water_snake", scale=1.05,
-               head="colubrid", pattern="bands", eye_r=0.36, girth=1.0,
-               colours=dict(skin=(86, 96, 66),
-             dark=(74, 58, 44),
-             pale=(210, 196, 176),
-             eye=(200, 164, 64)))
+_snake.install(globals(), name="water_snake", title="Water snake", creature="water_snake",
+               length=1.3, half_w=0.038, pattern="bands",
+               colours=dict(skin=(122, 104, 76),
+                            dark=(62, 46, 36),
+                            pale=(206, 190, 156),
+                            eye=(170, 110, 50)))
 
 if __name__ == "__main__":
     import numpy as np

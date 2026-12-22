@@ -1,0 +1,17 @@
+{
+  "name": "cafe_board",
+  "version": 1,
+  "introduced_by": "towns",
+  "notes": "A slate board on the ground beside a cafe's tables, lettered on both sides in chalk.",
+  "board": [0.7, 0.95],
+  "centre_m": 0.52,
+  "offset_m": 0.0,
+  "thickness": 0.06,
+  "face": [38, 42, 44],
+  "edge": [122, 84, 50],
+  "ink": [236, 234, 224],
+  "cap_m": 0.1,
+  "border_m": 0.04,
+  "letters": "italic",
+  "two_sided": true
+}

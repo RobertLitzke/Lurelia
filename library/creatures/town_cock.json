@@ -1,0 +1,9 @@
+{
+  "name": "town_cock",
+  "version": 1,
+  "introduced_by": "base",
+  "notes": "townlife: The cock with the hens: tall comb, golden hackle, dark sickle tail. He crows at dawn.",
+  "colors": {"grey": [34, 40, 40], "wing": [150, 64, 36]},
+  "like": "town_hen",
+  "scale": 1.15
+}

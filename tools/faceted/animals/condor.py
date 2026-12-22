@@ -31,7 +31,9 @@ import sys
 
 import numpy as np
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from _form import Perch  # noqa: E402
 from kit import *  # noqa: E402,F401,F403
 
 NAME = "condor"
@@ -39,10 +41,13 @@ TITLE = "California condor"
 GAME_CREATURE = "condor"
 SCALE = 1.3
 ORGANIC = 1.0
-BODY_SLOPE = 0.0  # traced level, from the flying side view
+# Traced level, from the flying side view, and stood up for the perch: see PERCH
+# below the rig. Level, it stood as a slab on two sticks.
+BODY_SLOPE = 0.55
+NECK_BEND = 0.50
 FLY_TIP = BODY_SLOPE + 0.12  # so it flies a little nose-down
-FLY_HEAD = 0.1
-FEED = {"fly_tip": FLY_TIP, "fly_head": FLY_HEAD, "fly_neck": 0.0}
+FLY_HEAD = 1.0 - 0.12 * 0.9 / FLY_TIP  # _form.Perch.fly_head(0.12, 0.1)
+FEED = {"fly_tip": FLY_TIP, "fly_head": FLY_HEAD, "fly_neck": NECK_BEND}
 SPAN_K = 1.03  # the hand stretched out to the voxel condor's span
 CHORD_K = 1.1  # the sheet's chord, grown a little back from the leading edge (2026-12-17)
 FLOOR = 0.0
@@ -85,7 +90,7 @@ BEAK = rgb(228, 214, 178)
 BEAK_TIP = rgb(196, 178, 140)
 LID = rgb(150, 82, 72)
 EYE = rgb(14, 12, 11)
-ACCENTS = [EYE]
+ACCENTS = [EYE, SKIN, COVERT, COVERT_LIGHT]  # the head and the coverts, which k-means ran together into a pink
 BREAST_SHADE = BODY_DARK
 
 
@@ -345,14 +350,14 @@ def tail(m, level):
 # straight down to the foot; blunt toes, a vulture's.
 HIP = np.array([0.060, 0.330, 0.020])
 LEG = [  # y, x, z, radius
-    (0.330, 0.060, 0.020, 0.048),
-    (0.250, 0.064, 0.030, 0.038),
-    (0.205, 0.066, 0.028, 0.022),
-    (0.110, 0.067, 0.010, 0.020),
+    (0.330, 0.060, 0.020, 0.060),
+    (0.240, 0.066, 0.016, 0.054),  # shaggy trousers
+    (0.150, 0.068, 0.018, 0.030),
+    (0.085, 0.067, 0.008, 0.019),
     (0.025, 0.068, -0.010, 0.021),
 ]
 FAR_LEG = (0, 1, 2, 4)
-LEG_FEATHER = 0.215
+LEG_FEATHER = 0.125
 TOES = [(-0.40, 0.090), (0.0, 0.105), (0.38, 0.088), (math.pi, 0.050)]  # angle off forward (outward +), length
 
 
@@ -619,6 +624,8 @@ def build_folded(level=0, grounded=False):
         m.tag = nm
         folded_wing(m, level, side, bm)
     V, T, C = m.arrays()
+    if PERCH is not None:
+        V = PERCH.move(V, m.tags, folded=True)
     if not grounded:
         V = V + np.array([0.0, FLOOR, 0.0])
     return V * SCALE, T, C, list(m.tags)
@@ -648,6 +655,8 @@ BONES = [
     ("leg_l", "body", tuple(HIP * np.array([-1.0, 1.0, 1.0])), 0.06),
     ("leg_r", "body", tuple(HIP), 0.06),
 ]
+PERCH = Perch(BONES, BODY_SLOPE, (0.0, 0.400, 0.060), bend=NECK_BEND)
+BONES = PERCH.bones(BONES)
 
 # How flight.rs folds the wings (the mesh file's `wing_fold`), as the raven's:
 # with folded twins it only steers the spread wing while it shrinks.
@@ -715,6 +724,8 @@ def build(level=0, head_turn=0.0, rest=False, wings="spread", grounded=False):
         RANGES[name] = (a, m.nv)
     V, T, C = m.arrays()
     TAGS[:] = m.tags
+    if PERCH is not None:
+        V = PERCH.move(V, TAGS)
     JOINTS.clear()
     JOINTS.update({b: np.array(j) * SCALE for b, _, j, _ in BONES})
     if wings == "folded":

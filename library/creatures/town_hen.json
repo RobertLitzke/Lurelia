@@ -1,0 +1,10 @@
+{
+  "name": "town_hen",
+  "version": 1,
+  "introduced_by": "base",
+  "notes": "townlife: A russet farmyard hen. A few keep together round a yard or a lane, walking and pecking; moved by the townsfolk code.",
+  "colors": {"grey": [166, 92, 48], "buff": [204, 138, 74], "wing": [156, 84, 44], "legs": [206, 160, 74]},
+  "behaviour": {"walk_speed": 0.45, "flee_speed": 3.0, "flees_from": [], "active": "any", "voice": {"calls": []}},
+  "like": "gambels_quail",
+  "scale": 2.0
+}

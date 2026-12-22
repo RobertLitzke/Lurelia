@@ -30,7 +30,7 @@ chain is resolved (`crates/lur_world/src/inherit.rs`):
 | `colors` | Colour name -> sRGB, with an optional fourth value for glow (the glassmoth's wings use 1.8). A fourth value below 0 is iridescence instead: the colour is dusky until the sun's reflection off it lines up with the eye, then flashes, brighter than lit paint (`entity_colour` in scene.wgsl); an Anna's hummingbird's gorget uses -1.6. A fifth value under 1 is the colour's opacity (the glasswing's clear panels use 0.2): the palette keeps it in the fourth slot as -100 less the opacity (`defs::linear_colour`, `clear_of`), so such a colour cannot glow. A model with one is always drawn by the entity fade pipeline (`fs_entity_fade`), which drops that share of the colour's pixels in screen-space noise: a screen door, so the background shows through, depth stays right and the decimated meshes need nothing new. Models without one never take that pipeline and cost nothing more. Its shadow is still whole. Older builds ignore the fifth value and draw the colour opaque. |
 | `ops` | The shape program: `box`, `ellipsoid`, `cylinder`, `log`, `disc`, `set`, `walls`, `gable`, `repeat`, `recolour_below` (bellies and socks) and `recolour` (a colour swapped inside a box: zebra stripes, a javelina's collar, a donkey's shoulder cross). Later ops overwrite earlier ones; `mat: "air"` carves. The model faces -Z and its pivot is the bottom centre. The same op language builds structures (`crates/lur_world/src/world/shape.rs`). |
 | `extra_ops` | Ops added after the parent's: longer ears, a mane, a horn, or `air` to carve something away. |
-| `behaviour` | `movement` (a Rust verb, below), `walk_speed`, `flee_speed`, `wary` (flee distance: how far out it minds you or a predator), `flightiness` and `juvenile_flightiness` (how readily it actually runs, below), `flees_from` (creature names or `"player"`), `hunts` (both take in the named creature's `like` children at any depth, so hunting rabbits means jackrabbits too), `fly_height`, `fly_speed` (circlers: cruising speed in the air, m/s, in place of the movement's own 6 to 9; a faster one flies a wider circle), `group` (family groups for walkers, flock and school sizes and boid weights), `leap` (fish: leaps per fish per minute; whales: the chance a dive ends in a breach), `floats` (seabirds that come down and float on the sea), `plunge` (floating seabirds that come down by plunging, gannets), `swims` (walkers: cross rivers and lakes too deep to wade by swimming, backs at the waterline and carried by the current; deer, bear, boar and horse and their children), `climbs` (walkers: the steepest rock it walks, as rise over run, below), `warns` (a snake that holds its ground and buzzes rather than leave), `active` and `off_hours` (the hours it keeps, below), `rain`, `snow`, `heat` and `wind` (the weather it keeps out of, below), `winter` (the share of it about in winter, below), `flight` and `wingbeat` (rigged birds, see ANIMATION.md) and `spawn_chance` (below 1 makes a creature rare: the chance, each half-second check while its biome wants one, that a missing one turns up). |
+| `behaviour` | `movement` (a Rust verb, below), `walk_speed`, `flee_speed`, `wary` (flee distance: how far out it minds you or a predator), `flightiness` and `juvenile_flightiness` (how readily it actually runs, below), `flees_from` (creature names or `"player"`), `hunts` (both take in the named creature's `like` children at any depth, so hunting rabbits means jackrabbits too), `fly_height`, `fly_speed` (cruising speed in the air, m/s: circlers, in place of the movement's own 6 to 9, a faster one flying a wider circle; and walkers that take off when they bolt, in place of 6.5), `group` (family groups for walkers, flock and school sizes and boid weights), `leap` (fish: leaps per fish per minute; whales: the chance a dive ends in a breach), `floats` (seabirds that come down and float on the sea), `plunge` (floating seabirds that come down by plunging, gannets), `swims` (walkers: cross rivers and lakes too deep to wade by swimming, backs at the waterline and carried by the current; deer, bear, boar and horse and their children), `climbs` (walkers: the steepest rock it walks, as rise over run, below), `warns` (a snake that holds its ground and buzzes rather than leave), `active` and `off_hours` (the hours it keeps, below), `rain`, `snow`, `heat` and `wind` (the weather it keeps out of, below), `winter` (the share of it about in winter, below), `flight` and `wingbeat` (rigged birds, see ANIMATION.md) and `spawn_chance` (below 1 makes a creature rare: the chance, each half-second check while its biome wants one, that a missing one turns up). |
 | `vary` | How much individuals differ (below). |
 | `ages` | Which of the four ages its individuals come in (below). |
 | `rig` | Optional bones for animation, with ops tagged `part` naming their bone ([ANIMATION.md](ANIMATION.md)). |
@@ -45,7 +45,7 @@ runs each verb and with what settings. The movers are in `crates/lur_play/src/cr
 | `graze` | `walk.rs`: wander, pause, flee | deer, elk, mule deer, bighorn, serow, pronghorn, marmot, boar, javelina, horse, donkey, zebra, fae horse, bear, panda |
 | `hop` | same, with a hop impulse on every step | rabbit, pale hare, jackrabbit |
 | `skulk` | same; hunts what it lists in `hunts`, noticing it within 14 m or eight times its own height if that is more, and taking it within 1 m or 0.6 of its height (so a tyrannosaur sees a hadrosaur 32 m off and takes it at body length) | fox, silver fox, coyote, lizard, tyrannosaurus, the raptors, compsognathus |
-| `wade` | same, steering back toward river or coast. A wader whose rig has wings and whose `fly_height` is above 0 takes off instead of running when it bolts (below): it flies 25 to 50 m on slow beats (`wingbeat`) to open ground by the water and lands (`Air` in `walk.rs`) | heron, sandhill crane, faerie heron (fly); capybara (walks) |
+| `wade` | same, steering back toward river or coast. A wader whose rig has wings and whose `fly_height` is above 0 takes off instead of running when it bolts (below): it flies 25 to 50 m (further with a high `fly_speed`) on slow beats (`wingbeat`) to open ground by the water and lands (`Air` in `walk.rs`) | heron, sandhill crane, faerie heron (fly); capybara (walks) |
 | `haulout` | same, close to the sea; lies out on rock or sand, and when it bolts (below) humps to the water and dives with a splash, swimming on in the water form its entry's `in_water` block describes. Seals at sea climb back out onto a low bank about once a minute | harbour seal, sea lion |
 | `plod` | same, slow; instead of running it stops and draws head, legs and tail into its shell while the player is within `wary`, and comes out slowly once you leave (`Pose.tuck`, `motors::retract`; legs that stick out sideways fold back under the rim) | tortoise, desert tortoise, moss tortoise |
 | `bask` | `plod` on a beach, plus: about once every two and a half minutes (when not hiding) it crawls back to the sea at `flee_speed` and swims off in its `in_water` form; swimmers haul out again like seals. Swimmers with legs beat their front flippers and trail the hind pair | sea turtle |
@@ -62,7 +62,7 @@ runs each verb and with what settings. The movers are in `crates/lur_play/src/cr
 | `soar` | `flock.rs`, a flock of one in wide slow circles. Now and then it comes down on the top of the tallest of a few trees 14 m or more that afford `perch` within 160 m (a Sitka spruce, a drowned snag) and sits 45 s to two minutes. With `hunts`, when hungry it stoops at twice its top speed on the nearest thing it eats below it in the open (in the air, on the ground or the sea, or a fish within 1.3 m of the surface), leading it; at the strike it takes a fish half the time, a bird sitting on the water, the ground or a perch 25%, a flying one 30%. A kill hangs in its talons (`carry::Talons`) for a minute, taken to a tree top if there is one, and is then dropped; it does not hunt again for three minutes. `VG_CATCH_M` prints each stoop, perch and kill | eagle (hunts gulls, herring, mallards, puffins, trout and rabbits), condor |
 | `glide` | `flock.rs`, a few big seabirds circling wide (60 m) on held wings like vultures, wandering far; seldom (one time in ten) they come down together on the highest dry ground of ten looks round them (a ridge, a rock, a bone, never a tree crown) and sit there half a minute to a minute and a half | albatross |
 | `flit` | `flit.rs`: sit on a shrub or tree top (about 3 m preferred), hop in a short bounding arc to another top 3-14 m away, sometimes drop to the ground to peck, burst 12-24 m away from the player | sparrow, dusk wren |
-| `school` | `swim.rs`: boids (the starling rules) in three dimensions under the surface, in sea at least 2 m deep or the deeper middle of a river or lake (a school listed by a river biome spawns in the deepest water within 30 m); scatter from a player in or beside the water; leap clear now and then with a splash. A swimmer 0.6 m tall or more (a seal or walrus at sea, a shark) keeps three quarters of its height under the surface and tilts at most 0.3 rad up or down; a fish tilts up to 1 rad. A rig with plan `ray` ripples its wings instead of wagging a tail | herring, trout, manta ray |
+| `school` | `swim.rs`: boids (the starling rules) in three dimensions under the surface, in sea at least 2 m deep or the deeper middle of a river or lake (a school listed by a river biome spawns in the deepest water within 30 m); scatter from a player in or beside the water; leap clear now and then with a splash. A swimmer 0.6 m tall or more (a seal or walrus at sea, a shark) keeps three quarters of its height under the surface and tilts at most 0.3 rad up or down; a fish tilts up to 1 rad. One with lungs sets `breath_s` (boto 35 s, seal 50, sea turtle 90) and comes up for a breath that often, back out and a puff of spray. A rig with plan `ray` ripples its wings instead of wagging a tail | herring, trout, manta ray |
 | `slither` | `snake.rs`: a snake on the ground. Crawls, lies coiled, or stretches out to bask; the body is posed along a path and let down onto what it crosses ([ANIMATION.md](ANIMATION.md)). With `warns` it coils, lifts its head and buzzes its tail while anything presses on it instead of leaving | rattlesnake (warns), garter snake |
 | `climb` | `snake.rs`: the same snake in trees. Crosses the ground to a trunk, climbs it in a slow spiral, lies along a limb with its front hanging off and swaying, and lets go and falls limp if you stand right under it | gopher snake, green tree snake |
 | `swim` | `snake.rs`: the same snake in water. At the surface with its head out and a long wave down its body, ducking under when startled, and hauling out on a bank to lie in the sun | water snake, anaconda |
@@ -384,7 +384,7 @@ Other families:
 | Parent | Children | Notes |
 |---|---|---|
 | heron (bird rig that walks; wings fold along the body on the ground, `motors::fold_wings`) | sandhill crane, faerie heron | walk and wade, fly off on huge slow wings |
-| quetzalcoatlus, pteranodon (each its own model; standing at rest on folded wings, opened by `spread` angles: ANIMATION.md, Pterosaurs) | | the quetzalcoatlus grazes and takes off when it bolts; the pteranodon glides and stands where it lands |
+| quetzalcoatlus, pteranodon (each its own model; standing at rest with the wings folded into blades, opened by `spread` angles: ANIMATION.md, Pterosaurs) | | the quetzalcoatlus grazes and takes off when it bolts; the pteranodon glides and stands where it lands |
 | tortoise (plan sprawler, `plod`) | desert tortoise, moss tortoise, sea turtle (`bask`: own rounded shape, long flippers that fold under the shell) | hide in the shell |
 | boar | javelina, capybara (own blunt head, no tail, `wade`) | |
 | horse | donkey (long ears, shoulder cross), zebra (`recolour` stripes), fae horse (glowing mane) | |
@@ -638,7 +638,7 @@ and a half of shadowing). On a kill:
   carcass, a third of its meat left, or as bones if it is older than a minute; so the player
   walks up on lions lying by what is left of a pronghorn. A carcass the spawner drops far behind
   is put down again on the way back.
-- Prints and trampled grass are not left yet: the marks go down only on loaded ground.
+- No marks are kept with a site. A kill made where the player can see it lays its own (below).
 
 The map draws kill sites as red crosses, `--eco-dump` lines carry them under `roster.kills`
 (victim, hunter, place, when, whether put down), and `VG_ROAM_LOG` prints each one.
@@ -688,6 +688,81 @@ the player.
 - A floor: a species under half its target has a herd walk in the same way, toward one of the
   species' seeded homes, at most once in 12 game hours.
 
+### Trails, beds and what a kill leaves
+
+Feet lay prints only while an animal is drawn and close (walk.rs). So that a trail leads
+somewhere, each herd and pack keeps the way it has come (`creatures/trail.rs` `Way`, the last
+half kilometre), and when the player comes within 62 m of a stretch nobody's feet have marked, the
+prints are laid then, as old as the walking of it: faint where it passed this morning, fresh toward
+the herd. A herd first met is given about five hours of way behind it, along the survey's links and
+by water if there is any (roam.rs `came_by`). Where it lay up there are beds, one an animal, and
+grazers leave droppings along the way. A kill on the ground leaves drag marks, and a killed bird
+its feathers (carcass.rs `marks`). `VG_ROAM_LOG` prints where trails are laid. Finding the drawn ground under a foot costs
+far more than the mark, so a trail goes down a couple of dozen feet a step (roam.rs `TRIES`).
+
+### Hunting as a pack
+
+`creatures/pack.rs` runs every hunter near enough to be drawn, a lone one as a pack of one.
+Twice a second each pack looks at how things stand and plans with the task planner in
+`crates/lur_play/src/htn.rs` (a hierarchical task network: compound tasks with methods tried
+best first, each a list of steps with a condition, an effect and a test for being done). The
+domain is `HUNT`:
+
+| Method | When | Steps |
+|---|---|---|
+| strip | a big carcass near, with meat on it | strip |
+| bring down | the quarry is large | stalk, bring down, strip |
+| run down | the quarry is small | stalk, rush |
+
+Every step each member gets a `Part` (go there, watch that, strike, eat, loiter), and walk.rs
+`play_part` carries it out in place of choosing for itself. A member running for its life or
+carrying a meal is left out.
+
+- Stalk: to places spread round the quarry, outside the distance it runs at. It ends when most
+  are in place, when the quarry runs or is nearly touched, or after a time limit.
+- Rush: up to five go after one small animal, every other one heading it off.
+- Bring down: most hold a moving ring and two or three at a time go in to bite, resting 4.5 to
+  8 s between bites. Each bite wounds (`Harried`): the prey slows by up to 45%, and with three
+  round it or hurt enough it stands at bay, turned to the nearest. The bites it takes go by
+  the two animals' bulk (`strikes`): eight for two wolves on an elk, seven for utahraptors on
+  a parasaurolophus. A pack won't start on what would take each member more than its share.
+- Strip: a large animal is not carried off. It goes limp where it stands and is eaten there.
+  Half the pack at most eat, spread along the body, in bouts of 28 to 55 s; the rest wait a few
+  metres out, lying, standing or looking about, and take their turns. A bigger pack of another
+  kind that eats the same things drives them off.
+
+Large means at least 2.5 m long and 1.2 m tall as drawn (`pack::large`): an elk or a bison and
+up, not a deer or a zebra. Such a carcass holds 90 s of one animal eating times its length to the
+power 1.6, about ten minutes for one wolf on an elk. It is drawn coming down to its bones as it
+is eaten (entities.rs `strip_flesh`, scene.wgsl `fs_entity_fade`): the trunk first, then legs
+and neck, the head last, raw at the edges with the skeleton inside.
+
+`pounce` in a creature's behaviour is how far it leaps, in metres (`creatures/pounce.rs`): it
+crouches, springs at where the quarry will be, and either has it or lands and rests 2.5 to 4.5
+s. Against big prey the leap is a bite. utahraptor 7, cougar 5.5 (and the cats and sabretooth
+through `like`), velociraptor 4.5, coyote 3.5 (and the wolves), fox 3, compsognathus 2; 0 for
+the hyena.
+
+`VG_ROAM_LOG=1` prints each pack's steps and bites. To stage a hunt:
+
+```text
+VG_ROAM_LOG=1 VG_SPAWN=utahraptor,parasaurolophus VG_SPAWN_AT=550,580 VG_SPAWN_DIST=12 \
+  lurelia --headless --world redrock --pos 566,57,596 --look 45,-22 --frames 1200 --screenshot kill.png
+```
+
+`VG_EATEN=0.6` draws every big carcass that far eaten.
+
+### Who comes to a carcass
+
+- A predator eating gives way to a bigger one (1.4 times its size) of another kind that hunts
+  the same things and comes within about 4 m, and stays off for 40 s (walk.rs `rival`).
+- A bird with `"scavenges": true` in its behaviour (crow, raven, vulture, condor) looks for a
+  carcass lying in the open, 120 m round for a `circle` flyer and 220 m for a `soar` one, comes
+  down beside it, and pecks until it is picked clean or something puts it up
+  (carcass.rs `table`).
+
+`VG_CATCH_M` prints both.
+
 `--eco-soak HOURS` runs the records alone, nothing drawn, for HOURS game hours as fast as they
 compute (the D4 plan's 100x clock for Tier 0), and prints each species' animals, records and
 target, and the births, kills, deaths, splits, walk-ins and replacements so far, as a JSON line
@@ -711,8 +786,8 @@ the dump use that name. Lone prey, burrowers and waders keep the spawner.
   one), a herd is two at the least. Kitehold gets 336 herds (1,488 animals) and 126
   predator records: 31 lion prides (62 lions), 61 compsognathus packs (419, after lizards, which
   are not records), 33 foxes and a coyote. Kitehold's lions were later halved (`kh_plain` count
-  0.8) and its compsognathus by 30% (count 7.8): it now seeds 13 prides (23 lions) and 36
-  compsognathus packs (231). With packs 40% faster out of sight and hunger after 60 hours, 12
+  0.8) and its compsognathus by 30% (count 7.8): it then seeded 13 prides (23 lions) and 36
+  compsognathus packs (231); in packs of 14 to 32 (2026-12-22) that is 8 packs (202). With packs 40% faster out of sight and hunger after 60 hours, 12
   lions starved in ten game days (62 before) and pronghorn held at 319-327 of 335. The spawner no longer makes these species.
 - Drawn: a herd is drawn once its middle is within 90% of its species' reach (spawn.rs `reach`):
   130 m out of view (260 m for a large animal), and in view 250 m (350 m for a large one,
@@ -975,7 +1050,7 @@ time. `behaviour.sleeps_on_side` makes an animal tip over as it lies down instea
 upright; the cats, dogs, wolves, bears, badgers, pigs, horses, elephants, hippos, monkeys,
 seals and walruses do, and so does the triceratops.
 
-Skeletons are derived from the creature's own voxels rather than authored, so a new creature
+Skeletons are derived from the creature's own mesh rather than authored, so a new creature
 gets one for nothing, and one too thin to read is dropped at load. The ages, the skeleton and
 the ragdoll that poses it are all in [ANIMATION.md](ANIMATION.md), along with predation.
 
@@ -1180,8 +1255,8 @@ The renderer picks each instance's level every frame by how many pixels one mode
 | Voxel | square quads | 2x2x2 quads | 1 px a voxel (`VOXEL_SWITCH_PX`) |
 
 Shadows cast from the far level of whichever mode is on. Instances are sorted by model and level
-before drawing, so the same part of a whole herd is one draw call. The setting is CREATURES
-(Smooth or Voxel) in the settings menu, or `--voxel-creatures` on the command line;
+before drawing, so the same part of a whole herd is one draw call. `--voxel-creatures` on the
+command line turns voxel mode on for that run, for models with no faceted mesh;
 `LOD_TIMES=1` prints how long the bake took.
 
 On Kitehold's plain at the spawn, 619 creature parts in view cost about 28,000 quads' worth of
@@ -1219,9 +1294,11 @@ flamingo, stegosaurus, deer, rabbit, boar and pond turtle at the same triangle c
 
 ## Faceted animals
 
-Creatures are moving from voxels to faceted, flat-shaded triangle meshes traced from painted
-reference sheets, one species at a time. Until every species has one, both kinds share the
-world. The elk were the first (2026-12-13): bull, cow and calf each have a file. The walrus
+Creatures are drawn as faceted, flat-shaded triangle meshes, most of them traced from painted
+reference sheets. The voxel animals are retired: an entry's ops still give its collision box, its
+rig's first joints and its colours, but nothing draws them, the skeleton an animal leaves is built
+from its triangles (`anim/carrion.rs`), and the CREATURES setting that chose between the two is gone.
+Notes below that call an animal voxel describe when they were written. The elk were the first (2026-12-13): bull, cow and calf each have a file. The walrus
 followed the same day, its two hind flippers on the rig's `tail` bone. So did the Przewalski's horse,
 whose entry carries its own copy of the horse rig to set `feed_head` to 0: its neck pivots
 low in the chest, and the graze motor's extra head drop folded the muzzle back under the neck. The woolly
@@ -1301,13 +1378,21 @@ A creature with a file `library/meshes/NAME.json` draws that file's triangles in
 mesh baked from its voxels (`crates/lur_play/src/anim/facets.rs`). Only the entry of that
 exact name takes it: `ice_elk` and its forms stay voxel until they get files of their own.
 The creature keeps the rest of its entry: its rig's bones and roles, so its motors,
-activities and displays are unchanged, its collision box and reach, and the voxels its
-skeleton is drawn from. The file moves the rig's joints to the faceted body's, sets each
+activities and displays are unchanged, and its collision box. The file moves the rig's joints to the faceted body's, sets each
 bone's hull from its corners, and gives each bone's part a near and a far mesh. Each corner
 carries a seam weight, 1 where it turns with the parent bone, so the skin stretches at a bent
-joint as a baked creature's does ([ANIMATION.md](ANIMATION.md) "Smooth parts"). The faces
+joint as a baked creature's does ([ANIMATION.md](ANIMATION.md) "Smooth parts"). Where two parts
+meet, their shared edges lap by a hair, since each part rounds its corners from its own joint
+and a thin wing let the sky through in specks (facets.rs `lap`). The faces
 shade flat, each with one value of the colour noise, and are drawn in voxel mode too, since
 the voxel parts no longer sit on the moved joints. A faceted creature skips the body bake.
+Its skeleton is made from the mesh too (`anim/carrion.rs`): a shell on the head that reaches past
+it on every side, a mane, is left out of the skull. A bone the mesh draws with its parent and
+gives no joint (the swordbill's bill) is named in the file's `merged`.
+
+A coat (`morphs`) is one straight line per colour channel over the whole model, so colours that
+are close in a channel can't be sent far apart in it: the silver fox could not keep its white tail
+tip. The test `no_coat_throws_a_colour_out_of_range` (variety.rs) catches one that tries.
 
 The file is written by `tools/faceted/export.py` (`_generated_by`), never by hand. The
 model, its skeleton and the steps are in `tools/faceted/` and the `faceted-animal` skill:

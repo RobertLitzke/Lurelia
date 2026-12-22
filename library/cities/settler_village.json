@@ -33,5 +33,70 @@
     "town_wall": "timber_fence",
     "garden": "timber_fence",
     "hedge": "hedgerow"
+  },
+  "dress": {
+    "fronts": {"stoops": 0.3, "mats": 0.4, "lanterns": 0.3, "mail": 0.2, "pots": 0.25, "ivied": 0.08},
+    "clutter": {
+      "inn": ["street_barrels", "street_bench", "inn_table"],
+      "smithy": ["street_woodpile", "street_trough", "street_handcart"],
+      "warehouse": ["street_crates", "street_barrels", "street_handcart"],
+      "shop": ["street_crates", "street_barrels"],
+      "merchant": ["street_bench"],
+      "row_house": ["street_bench", "street_woodpile"],
+      "cottage": ["street_woodpile", "street_bench"],
+      "house": ["street_bench", "street_woodpile"],
+      "barn": ["street_handcart", "street_woodpile"]
+    },
+    "cluttered": 0.4,
+    "yard": ["street_woodpile", "washing_line"],
+    "yards": 0.45,
+    "centre": ["well", "notice_board"],
+    "stalls": [],
+    "lamp": "lamp_post_timber",
+    "lamp_gap": 34,
+    "cafes": ["inn_table"],
+    "hanging": "shop_cream_hanging",
+    "fascia": "shop_cream_fascia",
+    "board": "cafe_board",
+    "shop_names": ["General|Store", "Smith", "Assay", "Outfitter", "Feed & Seed"],
+    "cafe_names": ["Cook House", "The Kettle"]
+  },
+  "folk": {
+    "per_house": 1.6,
+    "most": 80,
+    "bodies": {"man": 3, "woman": 3, "child": 1.6, "elder": 1, "elder_woman": 1},
+    "wears": {
+      "man": [
+        ["hair_short", "hat_wide", "moustache"],
+        ["hair_long", "hat_wide", "beard"],
+        ["hair_parted", "hat_felt"],
+        ["hair_short", "hat_wide", "tails"]
+      ],
+      "woman": [
+        ["hair_braids", "hat_wide", "skirt_long"],
+        ["hair_bun", "skirt_long", "basket"],
+        ["hair_long", "hat_straw", "skirt_long"],
+        ["hair_bun", "skirt_long", "shawl"]
+      ],
+      "child": [["hair_short", "hat_straw"], ["hair_braids", "skirt_mid"], ["hair_parted"]],
+      "elder": [["hair_short", "hat_wide", "beard", "cane"], ["hair_bald", "moustache"]],
+      "elder_woman": [["hat_scarf", "skirt_long", "shawl"], ["hair_bun", "hat_straw", "skirt_long", "basket"]]
+    },
+    "colours": {
+      "skin": [[217, 164, 126], [184, 122, 82], [142, 90, 60], [107, 65, 41], [224, 176, 140], [166, 110, 72]],
+      "hair": [[74, 52, 38], [43, 33, 28], [122, 84, 52], [169, 124, 70], [92, 58, 34], [140, 74, 40]],
+      "coat": [[138, 106, 68], [92, 70, 52], [76, 90, 102], [122, 64, 48], [110, 106, 76], [60, 58, 56]],
+      "vest": [[74, 58, 44], [110, 58, 48], [63, 74, 68]],
+      "shirt": [[228, 218, 194], [199, 185, 154], [159, 176, 182], [184, 118, 90]],
+      "trim": [[183, 168, 136], [58, 46, 38]],
+      "trousers": [[74, 90, 110], [92, 76, 60], [107, 97, 82], [60, 70, 84]],
+      "skirt": [[138, 76, 58], [90, 106, 114], [154, 126, 78], [106, 78, 92]],
+      "apron": [[228, 218, 194], [207, 196, 168]],
+      "boot": [[90, 60, 38], [58, 42, 32], [110, 74, 44]],
+      "hat": [[107, 82, 56], [60, 52, 44], [140, 116, 80], [168, 146, 104]],
+      "band": [[44, 38, 34], [122, 59, 52], [192, 168, 120]],
+      "shawl": [[160, 88, 62], [79, 100, 112], [138, 122, 76]]
+    },
+    "animals": {"town_dog": 2, "town_dog_tan": 2, "town_cat": 2, "town_cat_ginger": 1, "town_hen": 12, "town_cock": 2}
   }
 }

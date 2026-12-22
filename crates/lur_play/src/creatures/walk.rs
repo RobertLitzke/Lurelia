@@ -86,6 +86,12 @@ pub enum Mood {
     /// Standing over a carcass with its head down, eating
     /// (creatures/carcass.rs).
     Eat,
+    /// Going to its place in a hunt, or round a kill, at its part's pace
+    /// (pack.rs).
+    Stalk,
+    /// Standing, turned toward something: a stalker in its place, or a big
+    /// animal at bay.
+    Watch,
 }
 
 impl Mood {
@@ -97,7 +103,14 @@ impl Mood {
             Mood::Chase => "chase",
             Mood::Feed => "carry",
             Mood::Eat => "eat",
+            Mood::Stalk => "stalk",
+            Mood::Watch => "watch",
         }
+    }
+
+    /// Doing something its herd's steering has no say in (herd.rs).
+    pub fn busy(self) -> bool {
+        !matches!(self, Mood::Idle | Mood::Walk)
     }
 }
 
@@ -153,6 +166,11 @@ pub struct Critter {
     pub step_off: f32,
     /// The drawn ground's slope under it (physics::drawn_ground_lift), eased.
     pub ground_lift: f32,
+    /// How fast it goes to its place in `Mood::Stalk`, 0 its walk to 1 its run.
+    pub pace: f32,
+    /// Its pack has it staying where it is (pack.rs `Job::Loiter`): the herd
+    /// doesn't draw it in or send it on.
+    pub held: bool,
 }
 
 /// Turning and ground covered since `from` was taken, for the spin count.
@@ -175,10 +193,40 @@ const SPIN_M: f32 = 1.0;
 #[derive(Clone, Copy, Debug)]
 pub struct Air {
     pub from: Vec3,
+    /// What its path bends toward on the way: it sets off the way it was
+    /// bolting and banks round to the spot.
+    pub via: Vec3,
     pub to: Vec3,
+    /// How far through it is, 0 to 1, and how long it all takes, seconds.
     pub t: f32,
     pub dur: f32,
     pub height: f32,
+}
+
+/// The shares of a flight spent getting up to speed and slowing down to land.
+const TAKEOFF: f32 = 0.2;
+const LANDING: f32 = 0.35;
+
+impl Air {
+    /// How far along its path it is, 0 to 1: up to speed, across at one
+    /// speed, and slowing to land.
+    fn along(&self) -> f32 {
+        let (t, v) = (self.t.clamp(0.0, 1.0), 1.0 / (1.0 - 0.5 * (TAKEOFF + LANDING)));
+        if t < TAKEOFF {
+            0.5 * v * t * t / TAKEOFF
+        } else if t < 1.0 - LANDING {
+            v * (t - 0.5 * TAKEOFF)
+        } else {
+            1.0 - 0.5 * v * (1.0 - t) * (1.0 - t) / LANDING
+        }
+    }
+
+    /// Where it is over the ground, and which way it is going.
+    fn over(&self) -> (Vec3, Vec3) {
+        let s = self.along();
+        let (a, b) = (self.from.lerp(self.via, s), self.via.lerp(self.to, s));
+        (a.lerp(b, s), b - a)
+    }
 }
 
 impl Critter {
@@ -206,6 +254,8 @@ impl Critter {
             scramble: 0.0,
             step_off: 0.0,
             ground_lift: 0.0,
+            pace: 0.0,
+            held: false,
         }
     }
 }
@@ -359,6 +409,7 @@ fn turn_rate(height: f32, mood: Mood) -> f32 {
     let base = 4.5 * (TURN_FROM_M / height).powf(1.5);
     let urge = match mood {
         Mood::Flee | Mood::Chase => 1.6,
+        Mood::Watch => 1.2,
         _ => 1.0,
     };
     (base * urge).clamp(0.4, FREE_TURN - 0.01)
@@ -366,12 +417,12 @@ fn turn_rate(height: f32, mood: Mood) -> f32 {
 
 /// Footfalls are only reported this close to the player: further out nobody
 /// will find them before they wear away, and the walkers out there are few.
-const MARKS_M: f32 = 90.0;
+pub const MARKS_M: f32 = 90.0;
 
 /// How far off a hunter notices what it eats: 14 m for a fox or a raptor,
 /// further for a big animal whose head is high off the ground (a
 /// tyrannosaur sees a hadrosaur 30 m off).
-fn hunt_sight(height: f32) -> f32 {
+pub(super) fn hunt_sight(height: f32) -> f32 {
     (height * 8.0).max(14.0)
 }
 
@@ -391,6 +442,11 @@ enum Way {
 const BRUSH_COST: f32 = 0.35;
 /// How much worse a gap only its body's width fits through scores.
 const SQUEEZE_COST: f32 = 0.25;
+
+/// How near a bigger predator comes before a smaller one leaves it the kill,
+/// metres past its own height, and how long before it is back, seconds.
+const RIVAL_M: f32 = 4.0;
+const DRIVEN_OFF_S: f32 = 40.0;
 
 /// The tallest ledge a walker `height` metres tall steps up without a
 /// thought, metres: half a metre for a deer or smaller, up to 0.9 for an
@@ -477,6 +533,11 @@ pub(crate) fn climb_half_w(half_w: f32) -> f32 {
 /// tests it, metres: a deer's snout and rump stay within this, a
 /// triceratops's head and a sauropod's neck and tail don't.
 const LONG_M: f32 = 0.5;
+
+/// Past this and 15 m more per metre of its height, an animal's feet come
+/// down on the voxel under them rather than the drawn slope over it, which
+/// costs several times as much to find.
+const FEET_M: f32 = 25.0;
 
 /// The rise in the ground an end may meet, per metre out from the feet: a
 /// long body standing on a slope of about 20 degrees has its head that much
@@ -695,6 +756,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
         plants,
         threat,
         models,
+        species,
         hour,
         sky,
         thirst: thirst(hour),
@@ -707,9 +769,11 @@ pub fn update(cx: &mut super::movers::StepCtx) {
     let mut dived: Vec<(hecs::Entity, Vec3, usize)> = Vec::new();
     // Prey caught this step: (hunter, caught).
     let mut kills: Vec<(hecs::Entity, hecs::Entity)> = Vec::new();
+    // Bites given to big prey this step (pack.rs): (hunter, prey).
+    let mut bitten: Vec<(hecs::Entity, hecs::Entity)> = Vec::new();
     // Mouthfuls taken this step: (carcass, eater's position, a roll for a tug).
     let mut bites: Vec<(hecs::Entity, Vec3, f32)> = Vec::new();
-    for (ent, crit, body, look, mut anim, morph, me, age, show, mut kept, mut insp, (burrow, hunter, seagoer, flusher, floater)) in world.query_mut::<(
+    for (ent, crit, body, look, mut anim, morph, me, age, show, mut kept, mut insp, (burrow, hunter, seagoer, flusher, floater, harried)) in world.query_mut::<(
         hecs::Entity,
         &mut Critter,
         &mut Body,
@@ -721,7 +785,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
         Option<&super::display::Show>,
         Option<&mut super::zoo::Kept>,
         Option<&mut super::inspect::Inspect>,
-        (Option<&mut Burrow>, Option<&mut Hunter>, Option<&mut Seagoer>, Option<&mut Flusher>, Option<&mut Floater>),
+        (Option<&mut Burrow>, Option<&mut Hunter>, Option<&mut Seagoer>, Option<&mut Flusher>, Option<&mut Floater>, Option<&super::pack::Harried>),
     )>() {
         let mut own = Own { burrow, hunter, seagoer, flusher, floater };
         // The pinned animal (game/eco.rs): log what last step decided.
@@ -736,6 +800,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
             i.target = None;
         }
         let sp = me.map(|c| &species[c.species]);
+        let t0 = lur_base::trace::start();
         footfall(crit, own.flying(), body, look, sp, morph, player, steps);
         look.begin_step();
         look.prev_lift = look.lift;
@@ -752,7 +817,40 @@ pub fn update(cx: &mut super::movers::StepCtx) {
             fly_on(f, crit, body, look, anim, models, terrain, dt, stats);
             continue;
         }
+        // Springing at its prey (pounce.rs): likewise until it is down.
+        if let Some(h) = own.hunter.as_deref_mut() {
+            h.rest = (h.rest - dt).max(0.0);
+            if let (Some(mut s), Some(sp)) = (h.spring, sp) {
+                let (quarry, big) = (s.at, s.big);
+                let fast = sp.beh.flee_speed * morph.map_or(1.0, |m| m.speed);
+                let scale = morph.map_or(1.0, |m| m.scale);
+                let r = super::pounce::spring_on(&mut s, crit, body, look, anim.as_deref_mut(), models, species, near, &mut found, fast, scale, terrain, player, dt);
+                h.spring = (!r.over).then_some(s);
+                h.fed = (h.fed - dt).max(0.0);
+                if r.hit && big {
+                    bitten.push((ent, quarry));
+                } else if r.hit {
+                    // It has it: the rest is as any catch (`hunt_and_feed`).
+                    kills.push((ent, quarry));
+                    h.spring = None;
+                    h.meal = Some(quarry);
+                    h.fed = super::carry::CARRY_S;
+                    crit.mood = Mood::Feed;
+                    crit.timer = super::carry::CARRY_S + 1.0;
+                }
+                if r.over {
+                    h.rest = crate::util::lerp_range(if big { super::pounce::BITE_REST_S } else { super::pounce::REST_S }, crit.rng.unit());
+                }
+                stats.springs += h.spring.is_none() as u32;
+                continue;
+            }
+        }
         let mut p = sense(&step, near, &mut found, ent, crit, &own, body, look, anim.as_deref(), sp, morph, age, show, kept.as_deref(), insp.is_some());
+        if let Some(h) = harried {
+            // Hurt, it is slower; at bay, it stands.
+            p.fast *= 1.0 - LAMED * h.wounds.min(1.0);
+            p.bay = h.bay;
+        }
         stats.hiding_steps += p.hiding as u32;
         // Burrowers: down the hole, it stays there while the danger is near,
         // then comes up again at the mouth and looks about.
@@ -768,17 +866,38 @@ pub fn update(cx: &mut super::movers::StepCtx) {
             }
         }
 
+        let t1 = t0.elapsed();
         let life = anim.as_deref_mut().and_then(|a| a.life.as_deref_mut());
         let intent = decide(&p, crit, &mut own, life, kept.as_deref_mut(), insp.as_deref_mut(), dt, stats);
         if let Some(caught) = intent.caught {
             kills.push((ent, caught));
         }
+        if let Some(prey) = intent.struck {
+            bitten.push((ent, prey));
+        }
         if let Some((meal, roll)) = intent.bite {
             bites.push((meal, look.pos, roll));
         }
+        let t2 = t0.elapsed();
         locomote(&step, intent, &p, ent, crit, &mut own, body, look, anim, morph, me, kept.as_deref(), insp.as_deref_mut(), stats, crush, &mut dived);
+        // One animal this slow is a hitch of its own: say which (VOXEL_TRACE).
+        let t3 = t0.elapsed();
+        if t3.as_micros() > 1500 && lur_base::knob::VOXEL_TRACE.is_set() {
+            let ms = |d: std::time::Duration| d.as_secs_f32() * 1000.0;
+            eprintln!(
+                "slow walker {}: sense {:.1} decide {:.1} move {:.1} ms, {} at {:.0},{:.0}",
+                sp.map_or("?", |s| s.name.as_str()),
+                ms(t1),
+                ms(t2 - t1),
+                ms(t3 - t2),
+                crit.mood.name(),
+                look.pos.x,
+                look.pos.z
+            );
+        }
     }
     super::carry::take(world, species, models, &kills, now);
+    super::pack::bitten(world, species, models, &bitten, now);
     for (m, eater, roll) in bites {
         super::carcass::bite(world, models, m, eater, dt, now, roll);
     }
@@ -810,6 +929,7 @@ struct Step<'a> {
     plants: &'a super::plants::Flora,
     threat: &'a super::startle::Threat,
     models: &'a [Model],
+    species: &'a [Species],
     hour: f32,
     sky: &'a crate::world::weather::Sky,
     /// How thirsty animals are at this hour (`thirst`).
@@ -869,8 +989,8 @@ impl Outlook<'_> {
     }
 
     /// Where a startled flier comes down (`take_wing`).
-    pub fn take_wing(&self, from: Vec3, heading: f32, wades: bool, height: f32, rng: &mut Rng) -> Option<Air> {
-        take_wing(self.terrain, from, heading, wades, height, rng)
+    pub fn take_wing(&self, from: Vec3, heading: f32, wades: bool, height: f32, speed: f32, rng: &mut Rng) -> Option<Air> {
+        take_wing(self.terrain, from, heading, wades, height, speed, rng)
     }
 }
 
@@ -926,6 +1046,8 @@ pub struct Percept<'a> {
     /// as `fly_height`.
     pub wings: bool,
     pub fly_height: f32,
+    /// How fast it flies then, metres a second.
+    pub fly_speed: f32,
     /// It keeps a burrow and bolts down it.
     pub burrows: bool,
     /// It makes for the sea when startled and dives in (a seal).
@@ -944,6 +1066,10 @@ pub struct Percept<'a> {
     /// The carcass it is eating from, if that still has meat on it: where
     /// its middle is, and which.
     pub meal: Option<(Vec3, hecs::Entity)>,
+    /// A bigger predator of another kind come to take that carcass from it.
+    pub rival: Option<Vec3>,
+    /// Brought to bay by a pack, and turned toward here (pack.rs).
+    pub bay: Option<Vec3>,
     /// Hiding now: something that hides, with the player inside its distance.
     pub hiding: bool,
     /// How hard each thing presses on it, in nerve per second
@@ -978,6 +1104,8 @@ pub struct Intent {
     pub act: Move,
     /// The prey it has just caught, for creatures/carry.rs.
     pub caught: Option<hecs::Entity>,
+    /// The big animal it has just bitten (pack.rs `bitten`).
+    pub struck: Option<hecs::Entity>,
     /// A mouthful from the carcass it is eating: which, and a roll for a tug.
     pub bite: Option<(hecs::Entity, f32)>,
 }
@@ -1150,7 +1278,8 @@ fn sense<'a>(
             if s.flees.contains(os) && d < wary && hunter.is_none_or(|t| d < t.0) {
                 hunter = Some((d, *op, *ov));
             }
-            if s.hunts.contains(os) && d < hunt_sight(body.height) && prey.is_none_or(|t| d < t.0) && own.fed() <= 0.0 {
+            // Big prey is its pack's business (pack.rs).
+            if s.hunts.contains(os) && !models.get(w.species[*os].model).is_some_and(|m| super::pack::large(m, 1.0)) && d < hunt_sight(body.height) && prey.is_none_or(|t| d < t.0) && own.fed() <= 0.0 {
                 prey = Some((d, *op, *oe));
             }
         }
@@ -1177,6 +1306,20 @@ fn sense<'a>(
     let skirt = if live_senses && browses { skirt_kill(w.live, look.pos) } else { None };
     // The carcass it is at, while there is meat on it.
     let meal = own.meal().and_then(|m| near.carcasses.all().iter().find(|c| c.1 .1 == m)).map(|&(at, (_, m, _))| (at, m));
+    // Something bigger that eats the same thing, come up to it: it gives way.
+    let rival = match (sp, meal) {
+        (Some(s), Some((at, _))) if crit.mood == Mood::Eat => {
+            let size = |k: usize| w.models.get(w.species[k].model).map_or(0.0, |m| m.height * m.half_w);
+            let (mine, reach) = (body.height * body.half_w, RIVAL_M + body.height);
+            near.movers
+                .near(at, reach, found)
+                .filter_map(|(p, (k, _, e))| k.filter(|_| *e != ent).map(|k| (*p, k)))
+                .filter(|&(p, k)| p.distance_squared(at) < reach * reach && w.species[k].name != s.name && !w.species[k].hunts.is_empty() && w.species[k].hunts.iter().any(|h| s.hunts.contains(h)) && size(k) > mine * 1.4)
+                .map(|(p, _)| p)
+                .next()
+        }
+        _ => None,
+    };
     let hiding = hides && dist < wary;
     let burrows = verb.is_some_and(|v| v.burrows());
     // Alarm builds while the player (or a predator) presses on it, and it
@@ -1268,6 +1411,7 @@ fn sense<'a>(
         hides,
         wings,
         fly_height: sp.map_or(6.0, |s| s.beh.fly_height),
+        fly_speed: sp.and_then(|s| s.beh.fly_speed).filter(|v| *v > 0.0).unwrap_or(FLY_SPEED),
         burrows,
         dives: verb.is_some_and(|v| v.dives()),
         afloat,
@@ -1276,6 +1420,8 @@ fn sense<'a>(
         prey,
         food,
         meal,
+        rival,
+        bay: None,
         hiding,
         from_player,
         from_herd,
@@ -1313,6 +1459,7 @@ fn decide(
     let mut intent = Intent {
         act: Move::Ground { shown: None },
         caught: None,
+        struck: None,
         bite: None,
     };
     let (from_player, from_herd, from_hunter) = (p.from_player, p.from_herd, p.from_hunter);
@@ -1339,6 +1486,17 @@ fn decide(
     if p.hiding {
         crit.mood = Mood::Idle;
         crit.timer = crit.timer.max(2.0 + crit.rng.unit() * 3.0);
+    } else if let Some(at) = p.bay {
+        // At bay: it stands and turns to whichever is nearest.
+        if let Some(i) = insp.as_deref_mut().filter(|_| crit.mood != Mood::Watch) {
+            i.why("watch: at bay".into());
+        }
+        let to = at - p.pos;
+        crit.mood = Mood::Watch;
+        crit.heading = to.x.atan2(to.z);
+        crit.timer = 0.6;
+        crit.alarm = 0.0;
+        return intent;
     } else if bolts {
         crit.mood = Mood::Flee;
         // Set off by a neighbour bolting rather than by anything it
@@ -1364,14 +1522,14 @@ fn decide(
         }
         crit.timer = 1.5 + crit.rng.unit();
         if p.wings && p.on_ground {
-            if let Some(a) = p.land.take_wing(p.pos, crit.heading, p.wades, p.fly_height, &mut crit.rng) {
+            if let Some(a) = p.land.take_wing(p.pos, crit.heading, p.wades, p.fly_height, p.fly_speed, &mut crit.rng) {
                 intent.act = Move::Fly(a);
                 return intent;
             }
         }
     }
     if p.sp.is_some() {
-        hunt_and_feed(p, crit, own, insp.as_deref_mut(), &mut intent);
+        hunt_and_feed(p, crit, own, life.as_deref_mut(), insp.as_deref_mut(), &mut intent);
         // Walking near a kill, a browser bears away from it.
         if let Some(away) = p.skirt.filter(|_| crit.mood == Mood::Walk) {
             crit.heading = away.x.atan2(away.z);
@@ -1653,7 +1811,8 @@ fn locomote(
         Mood::Chase => fast * 0.9,
         // Carrying a kill off: a steady walk, no hurry.
         Mood::Feed => slow * 0.8,
-        Mood::Eat => 0.0,
+        Mood::Eat | Mood::Watch => 0.0,
+        Mood::Stalk => slow + (fast * 0.9 - slow).max(0.0) * crit.pace.clamp(0.0, 1.0),
     };
     let speed = match shown.map(|o| o.drive) {
         Some(super::display::Drive::Go { to, speed: v }) if crit.mood == Mood::Walk => {
@@ -1707,7 +1866,7 @@ fn locomote(
         crit.detour = None;
     }
     let speed = match crit.mood {
-        Mood::Idle => 0.0,
+        Mood::Idle | Mood::Watch => 0.0,
         _ if afloat => speed.min(slow.max(0.8) * 1.2),
         _ => speed,
     };
@@ -1864,7 +2023,7 @@ fn locomote(
         }
     }
     // Eating, turned to face what it is eating.
-    if crit.mood == Mood::Eat && speed <= 0.1 {
+    if matches!(crit.mood, Mood::Eat | Mood::Watch) && speed <= 0.1 {
         face(crit, &mut look.yaw, crit.heading + std::f32::consts::PI, rate.min(FREE_TURN * 0.5), dt);
         turned = true;
     }
@@ -1906,9 +2065,10 @@ fn locomote(
         let from_y = look.pos.y + 1.5 + climbs * 0.5;
         let ground = |x: f32, z: f32| voxel_ground(store, x, z, from_y).map(|g| g.0).or_else(|| super::terrain::far_ground(store, x, z));
         // Where a planted foot comes down: the ground under any brush, as
-        // it is drawn.
+        // it is drawn, or to the voxel where it is too far off to tell.
+        let seen = (look.pos - player).length() < FEET_M + 15.0 * body.height;
         let feet = |x: f32, z: f32| match firm_ground(store, x, z, from_y) {
-            Some((gy, _)) if w.slopes => Some(gy + drawn_ground_lift(store, Vec3::new(x, gy, z))),
+            Some((gy, _)) if w.slopes && seen => Some(gy + drawn_ground_lift(store, Vec3::new(x, gy, z))),
             Some((gy, _)) => Some(gy),
             None => super::terrain::far_ground(store, x, z),
         };
@@ -1918,7 +2078,7 @@ fn locomote(
             &crate::anim::life::Input {
                 dt,
                 speed: moving,
-                moving: !matches!(crit.mood, Mood::Idle | Mood::Eat),
+                moving: !matches!(crit.mood, Mood::Idle | Mood::Eat | Mood::Watch),
                 alarm: crit.mood == Mood::Flee,
                 on_ground: body.on_ground,
                 pos: look.pos,
@@ -2078,6 +2238,17 @@ fn footfall(crit: &mut Critter, flying: bool, body: &Body, look: &Look, sp: Opti
                         0.0
                     },
                 });
+                // Now and then a grazer leaves droppings.
+                let at = look.pos.x.to_bits() ^ look.pos.z.to_bits().rotate_left(13);
+                if sp.is_some_and(|s| s.hunts.is_empty()) && crate::world::noise::hash32(at) % 90 == 0 {
+                    steps.push(super::sign::Step {
+                        pos: look.pos,
+                        yaw: look.yaw,
+                        foot: super::sign::Foot::Dung,
+                        height: body.height,
+                        weight: 0.0,
+                    });
+                }
             }
         }
     }
@@ -2090,14 +2261,17 @@ fn fly_on(flusher: &mut Flusher, crit: &mut Critter, body: &mut Body, look: &mut
     let Some(mut a) = flusher.air else { return };
     a.t = (a.t + dt / a.dur).min(1.0);
     let t = a.t;
-    let flat = a.from.lerp(a.to, t * t * (3.0 - 2.0 * t));
+    let (flat, way) = a.over();
     // Up over the ground between, then down onto the spot.
     let under = terrain.surface(flat.x, flat.z).unwrap_or(flat.y);
-    let arc = (std::f32::consts::PI * t).sin().powf(0.5);
-    let y = (a.from.y + (a.to.y - a.from.y) * t).max(under * arc + flat.y * (1.0 - arc)) + a.height * arc;
+    let ease = |x: f32| {
+        let x = x.clamp(0.0, 1.0);
+        x * x * (3.0 - 2.0 * x)
+    };
+    let arc = ease(t / 0.35) * ease((1.0 - t) / 0.45);
+    let y = (flat.y.max(under * arc + flat.y * (1.0 - arc)) + a.height * arc).max(under.min(flat.y + a.height));
     look.pos = Vec3::new(flat.x, y, flat.z);
-    let d = a.to - a.from;
-    look.yaw = crate::util::turn_toward(look.yaw, d.x.atan2(d.z) + std::f32::consts::PI, (dt * 4.0).min(1.0));
+    look.yaw = crate::util::turn_toward(look.yaw, way.x.atan2(way.z) + std::f32::consts::PI, (dt * 4.0).min(1.0));
     body.vel = Vec3::ZERO;
     stats.flying_steps += 1;
     if t >= 1.0 {
@@ -2184,7 +2358,13 @@ fn keep_to_the_edge(p: &Percept, crit: &mut Critter, stats: &mut Pathing) {
 /// eating it, and putting a carried kill down to eat (creatures/carry.rs,
 /// carcass.rs). `Percept::prey` and `food` are the nearest of each it could
 /// go for. A catch and a mouthful go on `intent`.
-fn hunt_and_feed(p: &Percept, crit: &mut Critter, own: &mut Own, mut insp: Option<&mut super::inspect::Inspect>, intent: &mut Intent) {
+fn hunt_and_feed(p: &Percept, crit: &mut Critter, own: &mut Own, life: Option<&mut crate::anim::life::Life>, mut insp: Option<&mut super::inspect::Inspect>, intent: &mut Intent) {
+    crit.held = false;
+    let part = own.hunter.as_ref().and_then(|h| h.part);
+    if let Some(part) = part.filter(|_| !p.hides && !matches!(crit.mood, Mood::Flee | Mood::Feed)) {
+        play_part(p, part, crit, own, life, insp, intent);
+        return;
+    }
     // Chase prey, unless something is being run from.
     if p.hides || crit.mood == Mood::Flee {
         // Hiding or running, not hunting.
@@ -2192,6 +2372,22 @@ fn hunt_and_feed(p: &Percept, crit: &mut Critter, own: &mut Own, mut insp: Optio
         // Head down over the carcass until it is picked clean or it
         // has had its fill (`crit.timer`).
         match p.meal {
+            // Driven off it: away a little and back later, if there is
+            // anything left.
+            Some(_) if p.rival.is_some() => {
+                let from = p.pos - p.rival.unwrap_or(p.pos);
+                crit.mood = Mood::Walk;
+                crit.heading = from.x.atan2(from.z);
+                crit.timer = 6.0;
+                own.set_meal(None);
+                own.set_fed(DRIVEN_OFF_S);
+                if let Some(i) = insp.as_deref_mut() {
+                    i.why("walk: driven off its kill".into());
+                }
+                if lur_base::knob::VG_CATCH_M.is_set() {
+                    eprintln!("VG_CATCH: driven off a kill at {:.1},{:.1},{:.1}", p.pos.x, p.pos.y, p.pos.z);
+                }
+            }
             Some((at, m)) if crit.timer > 0.0 => {
                 let to = at - p.pos;
                 crit.heading = to.x.atan2(to.z);
@@ -2215,21 +2411,7 @@ fn hunt_and_feed(p: &Percept, crit: &mut Critter, own: &mut Own, mut insp: Optio
             crit.mood = Mood::Chase;
             crit.heading = to.x.atan2(to.z);
             crit.timer = crit.timer.max(0.6);
-            // Close enough to take it. No model for the pounce: it is
-            // in the predator's mouth from here (creatures/carry.rs).
-            if d < super::carry::catch_m().max(p.height * 0.6) && p.on_ground {
-                if let Some(i) = insp.as_deref_mut() {
-                    i.why("kill: caught, carrying it off".into());
-                }
-                intent.caught = Some(pe);
-                crit.mood = Mood::Feed;
-                own.set_meal(Some(pe));
-                own.set_fed(super::carry::CARRY_S);
-                // A second over, so the carry runs out on `fed`
-                // below and not on the timer, which would have it
-                // pick something else to do and walk off.
-                crit.timer = super::carry::CARRY_S + 1.0;
-            }
+            seize(p, crit, own, insp, intent, pp, pe);
         }
     } else if let Some(at) = p.smell_to.filter(|_| matches!(crit.mood, Mood::Walk | Mood::Idle) && p.drowsy < super::diel::ABOUT) {
         // The smell of a kill out of sight: up and toward it at a walk,
@@ -2278,6 +2460,148 @@ fn hunt_and_feed(p: &Percept, crit: &mut Critter, own: &mut Own, mut insp: Optio
         crit.mood = Mood::Eat;
         crit.timer = super::carry::EAT_S;
         own.set_fed(super::carry::FULL_S);
+    }
+}
+
+/// How near its prey a hunter has to be to have it, metres.
+fn grab_m(height: f32) -> f32 {
+    super::carry::catch_m().max(height * 0.6)
+}
+
+/// Chasing small prey `e` that is at `at`: take it if it is in reach, or
+/// spring the last of the way (pounce.rs).
+fn seize(p: &Percept, crit: &mut Critter, own: &mut Own, insp: Option<&mut super::inspect::Inspect>, intent: &mut Intent, at: Vec3, e: hecs::Entity) {
+    if !p.on_ground {
+        return;
+    }
+    let grab = grab_m(p.height);
+    // In the predator's mouth from here (creatures/carry.rs).
+    if (at - p.pos).with_y(0.0).length() < grab {
+        if let Some(i) = insp {
+            i.why("kill: caught, carrying it off".into());
+        }
+        intent.caught = Some(e);
+        crit.mood = Mood::Feed;
+        own.set_meal(Some(e));
+        own.set_fed(super::carry::CARRY_S);
+        // A second over, so the carry runs out on `fed` and not on the
+        // timer, which would have it pick something else to do and walk off.
+        crit.timer = super::carry::CARRY_S + 1.0;
+    } else {
+        spring_at(p, crit, own, at, e, false, grab);
+    }
+}
+
+/// Leap at `e`, if this animal leaps and `at` is within its leap.
+fn spring_at(p: &Percept, crit: &Critter, own: &mut Own, at: Vec3, e: hecs::Entity, big: bool, grab: f32) {
+    let reach = p.sp.map_or(0.0, |s| s.beh.pounce);
+    if reach <= 0.0 || crit.far || p.afloat || !p.on_ground {
+        return;
+    }
+    if let Some(h) = own.hunter.as_deref_mut().filter(|h| h.rest <= 0.0 && h.spring.is_none()) {
+        if super::pounce::can(reach, grab, p.pos, p.yaw, at) {
+            h.spring = Some(super::pounce::Spring::at(e, big, grab));
+        }
+    }
+}
+
+/// How near its place a hunter has to be to be in it, metres.
+const IN_PLACE_M: f32 = 0.45;
+/// A bitten animal's run is this much slower when it is about to go down.
+const LAMED: f32 = 0.45;
+
+/// Do what its pack has given it to do (pack.rs) in place of choosing.
+fn play_part(p: &Percept, part: super::pack::Part, crit: &mut Critter, own: &mut Own, life: Option<&mut crate::anim::life::Life>, insp: Option<&mut super::inspect::Inspect>, intent: &mut Intent) {
+    use super::pack::Job;
+    let (to, face) = (part.to - p.pos, part.face - p.pos);
+    let d = to.with_y(0.0).length();
+    let was = crit.mood;
+    crit.pace = part.pace;
+    // How far off its place it lets itself be before it moves again.
+    let slack = |moving: bool, near: f32, far: f32| if moving { near } else { far };
+    let go = |crit: &mut Critter| {
+        crit.mood = Mood::Stalk;
+        crit.heading = to.x.atan2(to.z);
+        crit.timer = crit.timer.clamp(0.6, 2.0);
+    };
+    let watch = |crit: &mut Critter| {
+        crit.mood = Mood::Watch;
+        crit.heading = face.x.atan2(face.z);
+        crit.timer = crit.timer.clamp(0.6, 2.0);
+    };
+    match part.job {
+        Job::Stalk => {
+            if d > slack(was == Mood::Stalk, IN_PLACE_M, 1.2 + p.height) {
+                go(crit);
+            } else {
+                watch(crit);
+            }
+        }
+        Job::Rush => {
+            crit.mood = Mood::Chase;
+            crit.timer = crit.timer.max(0.6);
+            crit.heading = to.x.atan2(to.z);
+            if let Some(e) = part.at {
+                // Near it, straight at it rather than at where it is going.
+                if face.with_y(0.0).length() < 4.0 {
+                    crit.heading = face.x.atan2(face.z);
+                }
+                seize(p, crit, own, None, intent, part.face, e);
+            }
+        }
+        Job::Strike => {
+            crit.mood = Mood::Chase;
+            crit.timer = crit.timer.max(0.6);
+            crit.heading = to.x.atan2(to.z);
+            if let Some(e) = part.at.filter(|_| p.on_ground) {
+                if d < part.reach {
+                    if own.hunter.as_ref().is_some_and(|h| h.rest <= 0.0) {
+                        intent.struck = Some(e);
+                        if let Some(h) = own.hunter.as_deref_mut() {
+                            h.rest = crate::util::lerp_range(super::pounce::BITE_REST_S, crit.rng.unit());
+                        }
+                    }
+                } else {
+                    spring_at(p, crit, own, part.to, e, true, part.reach);
+                }
+            }
+        }
+        Job::Eat => {
+            if d > slack(was != Mood::Eat, IN_PLACE_M, 0.9 + p.height * 0.3) {
+                go(crit);
+            } else {
+                crit.mood = Mood::Eat;
+                crit.heading = face.x.atan2(face.z);
+                crit.timer = 1.0;
+                own.set_meal(part.at);
+                own.set_fed(super::carry::FULL_S);
+                if let Some(m) = part.at {
+                    intent.bite = Some((m, crit.rng.unit()));
+                }
+            }
+        }
+        Job::Loiter => {
+            crit.held = true;
+            // Having come to its place it takes its ease there, and is let
+            // shift about a little.
+            if d > slack(was == Mood::Stalk, IN_PLACE_M + 0.3, 2.5 + p.height) {
+                go(crit);
+            } else if was.busy() {
+                crit.mood = Mood::Idle;
+                crit.heading = face.x.atan2(face.z);
+                let r = crit.rng.unit();
+                crit.timer = 12.0 + 25.0 * crit.rng.unit();
+                if let Some(l) = life {
+                    l.act = if r < 0.45 { Act::Lie } else if r < 0.6 { Act::Look } else { Act::Stand };
+                }
+            }
+        }
+    }
+    if let Some(i) = insp {
+        i.target = Some(format!("{:?} {d:.0} m", part.job));
+        if crit.mood != was {
+            i.why(format!("{}: {:?} with its pack", crit.mood.name(), part.job));
+        }
     }
 }
 
@@ -2590,18 +2914,29 @@ pub(crate) fn daytime(hour: f32) -> bool {
     }
 }
 
-/// Where a startled flier goes: 25-50 m away, roughly away from the
-/// threat, onto dry open ground (by the water for a wader).
-fn take_wing(terrain: &Terrain, from: Vec3, heading: f32, wades: bool, height: f32, rng: &mut Rng) -> Option<Air> {
+/// How fast a startled walker flies when its species names no `fly_speed`,
+/// metres a second.
+const FLY_SPEED: f32 = 6.5;
+
+/// Where a startled flier goes: 25-50 m away, further for a fast one (a
+/// giant pterosaur would be down again before it was up), roughly away from
+/// the threat, onto dry open ground (by the water for a wader).
+fn take_wing(terrain: &Terrain, from: Vec3, heading: f32, wades: bool, height: f32, speed: f32, rng: &mut Rng) -> Option<Air> {
     // Under a roof the flight would arc over the land laid on top of it, so
     // it goes on foot (#377).
     if terrain.roof(from).is_some() {
         return None;
     }
     let mut best: Option<(f32, Vec3)> = None;
-    for _ in 0..12 {
+    let far = (speed / FLY_SPEED).max(1.0).powf(1.4);
+    for k in 0..24 {
+        // Nowhere to land out there (or the land isn't loaded): nearer.
+        let near = if k < 12 { 1.0 } else { 0.5 };
+        if k == 12 && (best.is_some() || far <= 1.0) {
+            break;
+        }
         let a = heading + (rng.unit() - 0.5) * 1.6;
-        let r = 25.0 + rng.unit() * 25.0;
+        let r = (25.0 + rng.unit() * 25.0) * (far * near).max(1.0);
         let (x, z) = (from.x + a.sin() * r, from.z + a.cos() * r);
         if !terrain.inside(x, z, 8.0) {
             continue;
@@ -2624,9 +2959,11 @@ fn take_wing(terrain: &Terrain, from: Vec3, heading: f32, wades: bool, height: f
     let dist = (to - from).with_y(0.0).length();
     Some(Air {
         from,
+        via: from + Vec3::new(heading.sin(), 0.0, heading.cos()) * dist * 0.4 + Vec3::Y * (to.y - from.y) * 0.5,
         to,
         t: 0.0,
-        dur: (dist / 4.5).max(4.0),
+        // Slower over the takeoff and the landing (`Air::along`).
+        dur: (dist / (speed * (1.0 - 0.5 * (TAKEOFF + LANDING)))).max(3.0),
         height: height.max(3.0),
     })
 }
@@ -2653,6 +2990,40 @@ mod tests {
     use crate::creatures::startle::Threat;
     use crate::ride::Mode;
 
+    /// A startled flier crosses at its species' speed, never backs up, and
+    /// is slow at both ends; a fast one goes further than a slow one.
+    #[test]
+    fn a_startled_flier_goes_at_its_own_speed() {
+        let store = flat(24);
+        let terrain = Terrain {
+            store: &store,
+            land: None,
+            sea: -100.0,
+        };
+        let from = Vec3::new(95.0, 1.0, 4.0);
+        let mut far = Vec::new();
+        for speed in [FLY_SPEED, 16.0] {
+            let mut rng = Rng::walker(5);
+            let Some(mut a) = take_wing(&terrain, from, 0.0, false, 10.0, speed, &mut rng) else { panic!("nowhere to land at {speed} m/s") };
+            let dt = 1.0 / 60.0;
+            let (mut at, mut fastest, mut last) = (from, 0.0f32, 0.0f32);
+            let mut first = None;
+            while a.t < 1.0 {
+                a.t = (a.t + dt / a.dur).min(1.0);
+                let (p, _) = a.over();
+                last = (p - at).with_y(0.0).length() / dt;
+                first.get_or_insert(last);
+                fastest = fastest.max(last);
+                at = p;
+            }
+            assert!(at.distance(a.to) < 0.01, "it came down at {at}, not {}", a.to);
+            assert!(fastest > speed * 0.8 && fastest < speed * 1.5, "{fastest} m/s, not {speed}");
+            assert!(first.unwrap() < speed * 0.2 && last < speed * 0.2, "off at {first:?}, down at {last}");
+            far.push((a.to - from).length());
+        }
+        assert!(far[1] >= far[0], "{far:?}");
+    }
+
     /// Midday is day and midnight is not, whatever the world's latitude
     /// does to first and last light.
     #[test]
@@ -2676,7 +3047,17 @@ mod tests {
         let _ = live.due(crate::world::live::TICK_S);
         live.tick(glam::Vec2::ZERO);
         let mut world = hecs::World::new();
-        let c = world.spawn((Creature::of(0), Carcass { meat: 10.0, at: kill, bones: false }));
+        let c = world.spawn((
+            Creature::of(0),
+            Carcass {
+                meat: 10.0,
+                full: 10.0,
+                big: false,
+                at: kill,
+                bones: false,
+                struck: None,
+            },
+        ));
         let mut found = Vec::new();
         let fox_at = Vec3::new(100.0, 0.0, 100.0);
         let near = super::super::near::Nearby::of(&world, 1.0 / 60.0);
@@ -2693,14 +3074,21 @@ mod tests {
     /// are loaded first: `Store::set` drops a voxel in a chunk that is not,
     /// and an unloaded chunk reads as solid.
     fn flat_store() -> crate::world::store::Store {
+        flat(5)
+    }
+
+    /// Flat ground out to chunk `far` each way from a chunk short of the origin.
+    fn flat(far: i32) -> crate::world::store::Store {
+        // A wide field is loaded up to the sky, for a search from the top.
+        let (end, tall) = if far == 5 { (168, 2) } else { (far * 32, 16) };
         let mut store = crate::world::store::Store::default();
-        for cx in -1..=5 {
-            for cz in -1..=5 {
-                store.insert_column(cx, cz, 2, 0, Vec::new());
+        for cx in -1..=far {
+            for cz in -1..=far {
+                store.insert_column(cx, cz, tall, 0, Vec::new());
             }
         }
-        for vx in -8..168 {
-            for vz in -8..168 {
+        for vx in -8..end {
+            for vz in -8..end {
                 for vy in 0..4 {
                     store.set(vx, vy, vz, 1);
                 }

@@ -113,8 +113,8 @@ The settings are the player's, not a world's, and live in
 `saves/settings.json`: fullscreen, style, shadows, sloped ground,
 antialiasing, view distance (64 to 256 m, applied at the next world load),
 vsync, the performance stats overlay (F3), the debug minimap (F6), sound on
-or off with its four levels (VOLUME, AMBIENCE, EFFECTS and MUSIC, 0 to 100
-in tens; see "Sound"), and the last world played. Antialiasing is off or 4x; the renderer reads it when
+or off with its levels (VOLUME, AMBIENCE, EFFECTS, WILDLIFE and MUSIC LEVEL,
+0 to 100 in tens; see "Sound"), music on or off (off by default), and the last world played. Antialiasing is off or 4x; the renderer reads it when
 it is made, so a change waits for the next start, and the line says so.
 On an RTX 3060 at 1080p, 4x costs about 1.0 ms of frame time over off. 2x is
 not offered: it measured no cheaper than 4x on a 3060 and looks worse, and a
@@ -391,6 +391,15 @@ middle) are made to be paddled under. In first person you see the bow deck
 and the paddle turning over stroke by stroke; the chase camera shows the
 paddler.
 
+X in the kayak swaps it for a foil board (`crates/lur_play/src/ride/foil.rs`), and
+X again swaps back; K leaves either. The board wallows until about 20 km/h, where
+the wing under it lifts it clear of the water, the drag falls away and it runs at
+about 53 km/h (Shift about 64), banking into its turns. It follows the swell,
+and running down the face of a wave pushes it. Off the back of a steep wave, or
+with Space once it is up, the wing leaves the water and it flies until it lands. In
+water too shallow for the mast (about 1.4 m) it stays down on the board.
+`--ride foil` rides it headless.
+
 ## Driving
 
 A world can be driven wherever its `modes` allow `drive`. Its `world.json`
@@ -404,7 +413,8 @@ The ATV is a quad bike on the kart's handling, tuned from the heavy kart: A
 and D steer, Space hops and drifts as on a kart. It is bigger and rides on
 long soft travel, so it rolls up voxel steps and over rough ground a kart
 can't take. It gets more air than a kart, and in the air its nose is held
-about 8 degrees up over the ground below so the rear wheels land first.
+about 8 degrees up over the ground below so the rear wheels land first. Its rider
+leans into turns, back as it pulls away and forward under the brakes.
 
 U gets in. The first time it sets the car down at your feet, facing the way
 you look; after that it is wherever you left it, and U within 5 m of it gets
@@ -1120,6 +1130,26 @@ The scrapbook keeps its images in `saves/<world>/scrapbook/` and its list in
 `saves/<world>/scrapbook.json`; film, tasks and rewards are in
 `progress.json`. Rewards add up but don't unlock anything.
 
+### In the towns
+
+Inns, smithies, churches and bell towers stand open and can be walked into,
+at any hour. On foot with the camera lowered, a line under the crosshair says
+what E does where you stand:
+
+- At a notice board, one to a town, it opens the logbook of photo tasks.
+- At an inn, it trades a find for word of the nearest one not yet found. Its
+  name, distance and direction then stay under the FINDS count until you
+  have it.
+- At the shop nearest the notice board, it trades two finds for a roll of
+  film.
+- At the foot of a church's bell tower, or up beside the bell, it rings it.
+
+TOWNSPEOPLE in SETTINGS puts people in the streets and has the church bell strike
+the hours; it is off by default. Dogs, cats, hens and chimney smoke are there
+either way.
+
+How the towns are grown is in docs/TOWNS.md.
+
 ## Screenshot mode
 
 F2 pauses the game (creatures, the rider and the clock all stop) and frees a
@@ -1406,6 +1436,8 @@ to about 7 m above it, the face is the biome's ground over a metre of its
 earth, with bare earth in scars where it is under 1 (`bank_map` and
 `bank_material` in gen/column.rs). Hemlow and Kitehold use 0.9; Redrock and
 Windbarrow keep their strata. `LUR_BANK_TURF=0.9` tries it on any world.
+`bank_dress` plants the face (reeds, sedge, fern, osier, willow) and lays loose
+stone at the foot (`flora::dress_banks`).
 
 Water glitters: small points of sun on the ripples, each lasting a fraction of
 a second, make a glitter path toward a low sun (only on real water, not the
@@ -1823,10 +1855,19 @@ coverage to the bed's alpha instead of blending it, so the post pass can
 tell a mirror from everything else (opaque surfaces write exactly 1). For
 each mirror pixel `mirror` in `post.wgsl` reflects the view about straight
 up from the water's surface (the sea's level for open water, whose own depth
-is not in the buffer) and marches it across the depth buffer; what it first
-passes behind is what the water shows, weighted by the Fresnel term. What
-is off the screen is not reflected, and the sky the scene shader put there
-stays. `VOXEL_SSR=0` turns it off for a comparison.
+is not in the buffer) and marches it across the depth buffer in steps that
+are even on the screen; what it first passes behind is what the water shows,
+weighted by the Fresnel term. A ray that slips just behind an edge counts in
+part and goes on, so reflections fade at their edges instead of switching on
+and off. The blur gathers only what stands where the ray met something: the
+sky past an edge is brighter than its reflection, and blurred in it drew a
+white line round trees and masts. What is off the screen is not reflected,
+and the sky the scene shader put there stays. `VOXEL_SSR=0` turns it off for
+a comparison.
+
+The sun's glints (`water_glints` in `scene.wgsl`) are cells on the water,
+0.18 m across near the camera and doubling with distance; each pixel mixes
+the two sizes nearest its own, and each glint fades in and out.
 
 A world may set `mirage` in `world.json` (0 to 1, default 0). In the heat of
 the day, with the sun well up and the ground dry, everything below the
@@ -2061,6 +2102,9 @@ and the last of it comes in slowly, instead of the grass pushing up out of the
 dirt a few metres in front of you. `VOXEL_GROW_CURVE=1` gives a straight
 ramp.
 
+Grass within about a metre of the player's feet leans away from them (`PART_M`
+in `foliage.wgsl`), on foot only.
+
 ### The far cover
 
 Past about 40 m the tufts are gone and the ground would be bare colour, which
@@ -2076,6 +2120,12 @@ detail, 2 m and 3.2 m in the next ring out, and so on. The count per ring
 therefore stays about the same however far the view reaches, and a card stays
 about the same size on screen. Only the height is held back (it grows as the
 square root of the step), or far ridges would wear four-metre grass.
+
+A biome can name its own card with `far_cover`: `{"card": "heath", "tint":
+"heather", "height": 0.6, "share": 0.6}`, `card` one of `heath` (low
+cushions), `scrub` (bushes) or `none`. `tint` is a material whose colour it
+takes, the ground's own if left out. Hemlow's heath, Saltmirror's fynbos and
+gravel fan, and Gannet's and Ribshore's heaths use it.
 
 Two things it has to get right:
 
@@ -2213,7 +2263,8 @@ Everything you hear is synthesised while it plays; the game ships no
 recordings. There are four buses, each with its level in SETTINGS:
 **ambience** (the place itself), **effects** (guns, rounds striking, bursts,
 footsteps, pickups, the match's signals), **wildlife** (the animals' calls,
-60 by default so they stay in the background) and **music** (nothing yet).
+60 by default so they stay in the background) and **music** (off until MUSIC
+is switched on; see "The music").
 VOLUME is over all of them, and the levels
 are heard on a curve, so 50 sounds like half. SOUND off lets go of the sound
 device altogether. The mix ducks to a third behind the pause menu and goes
@@ -2351,6 +2402,66 @@ With every level at 100, a songbird 10 m away peaks at about -26 dBFS, a few
 dB over the rustle of a breezy wood (`WILDLIFE_LEVEL`). A howl peaks at -11
 dBFS at 10 m, -32 at 100 m and -47 at 500 m. At default levels, subtract
 about 15 dB from each.
+
+### The music
+
+MUSIC in SETTINGS turns it on; it is off by default, and while it is off
+nothing is worked out for it. Like the rest it is synthesised as it plays, and
+it is composed as it plays too, so no two pieces are the same and there are no
+tracks to pick from.
+
+`src/sound/mood.rs` turns the game into a few numbers ten times a second
+(`Mood`), and `crates/lur_audio/src/score` turns those into music:
+
+- **The scene** decides the form. Out in a world a piece lasts three or four
+  minutes, then there are two to five minutes of nothing. A match, a race and
+  a zombie round have music throughout, which comes in on the next beat and
+  closes on a cadence when the result is known, major for a win. The main
+  menu has its own quiet piece. Music with no end goes round sections (`Part`
+  in the score): the world's tune, a contrasting one a fourth up, four bars
+  with the drums out, the tune upside down. Over ten minutes under a fifth of
+  its four-bar phrases may be ones already heard
+  (`a_long_match_does_not_go_round_and_round`; they measure 0 to 7%).
+- **Energy** brings the parts in one at a time: held chords, a plucked figure,
+  bass, drums. In the open it comes from what you are riding and how fast; in
+  a match from gunfire within 45 m; in a race from your speed and the last
+  lap, which also goes up a tone; among zombies from how many are after you.
+- **Tension** darkens the harmony: your wounds, the last half minute of a
+  match, a storm, rapids, a cave, a predator running something down within
+  50 m.
+- **Brightness** picks the mode, from Phrygian at the darkest to Lydian: the
+  sun's height, less for rain, cloud and mist. A strange place (Hemlow's faerie
+  wood) goes to Lydian by itself.
+- **The place** seeds the tune. Each world's name gives it a key, two short
+  figures and the pattern of the plucked part, and everything played there is
+  made from those, so a race on a world and a walk in it share a tune. The
+  habitat moves the key to a near one and picks the instrument (`country` in
+  mood.rs): piano in woods and fields, guitar in towns and dry country,
+  kalimba in rainforest and on beaches, flute in marsh and moor, glass on
+  snow, on fells and under the sea.
+- **The long build** (`score/swell.rs`) is a second kind of piece out in the
+  world, after post-rock. One progression goes round for 56 bars, just over
+  three minutes, with the tune at half speed: bowed strings and glass, then a
+  clean guitar, the tune on a bow, a bass, a guitar picked fast on one note,
+  slow drums, and a wall of distorted guitar, which all drops away to the
+  strings. It has its own hall, seven seconds long with an octave shimmer. A
+  walk gets the edge of the wall and a glide all of it. `country`'s last
+  number is how often a piece is one: 75% on a fell, 70% on moor and bog, half
+  on bare rock, dunes and rocky shore, 5 to 40% elsewhere, 25 points more
+  in snow and 15 more on the wing. The F9 line has it as WIDE.
+
+Under water it goes dull with everything else, a cave loses the plucked part and
+gains reverb, and a pause turns it down. The F9 readout's last line is the mood.
+The score takes 1 to 4% of one core, on the audio thread.
+
+To listen without playing, the score's example writes a WAV for each of
+fifteen made-up situations, and `--music` puts the music in a
+`--sound-bake`:
+
+```bash
+cargo run --release -p lur_audio --example score -- shots/music 60
+cargo run --release -- --world redrock --hour 21 --music --sound-bake dusk.wav --secs 60
+```
 
 ### Checking it
 
@@ -2660,27 +2771,25 @@ still and `swims` goes over the head.
 ## Snakes
 
 Snakes move by none of the above. A snake has no legs to swing and no
-collision box; what it has is a path (`crates/lur_play/src/anim/spine.rs`). The mover leads
-the head, every bone behind it keeps its own distance from the one ahead, so
-the body follows where the head has been, and the path is let down onto
-whatever it crosses: a rattlesnake going over a boulder lies over it rather
-than through it. A wave runs down the joints as it goes, standing still on
-the ground while the body slides through it, which is what lateral undulation
-actually is.
+collision box; what it has is a track (`crates/lur_play/src/anim/spine.rs`). The
+mover leads the head along a meander and the body lies exactly where the head has
+been, let down onto whatever it crosses. The curves stand still on the ground
+and the body slides through them. How much a body meanders comes from how long it
+is for its girth, so a slug or a millipede on the same mover goes straight.
 
 There are three habits, one mover (`crates/lur_play/src/creatures/snake.rs`):
 
-- On the ground (`slither`): crawling, lying coiled, or stretched out in the
-  sun. A rattlesnake `warns` instead of leaving: it winds up tight, lifts
-  its head at you and buzzes its tail for as long as you press it, and only
-  crawls off if you keep at it. A gopher snake or a garter snake just goes.
-- In the trees (`climb`): up a trunk in a slow spiral, then out to lie along
-  a limb with the front of it hanging off and swaying. Stand right
-  underneath one and it lets go: it falls limp (the same code that
-  lays out the dead), lands, and crawls away.
-- In the water (`swim`): at the surface with its head out and a long wave
-  down its back, ducking under when startled, and hauling out on a bank now
-  and then to lie in the sun.
+- On the ground (`slither`): crawling, lying where it stopped with its curves
+  still in it, or winding inward into a coil and later pouring out over its own
+  loops. A rattlesnake `warns` instead of leaving: it winds up fast, raises its
+  neck in an S, holds its tail up and buzzes it, and strikes short if you come
+  within reach. A gopher snake or a garter snake just goes.
+- In the trees (`climb`): up a trunk in a spiral, then out along a limb until the
+  front of it hangs off the end and sways. Stand right underneath one and it
+  lets go: it falls limp (the same code that lays out the dead), lands, and
+  crawls away.
+- In the water (`swim`): at the surface with its head out, ducking under when
+  startled, and hauling out on a bank now and then to lie in the sun.
 
 Rattlesnakes are on the red desert, the slickrock and the canyon floor;
 gopher snakes in the pinyon-juniper, the ponderosa and the prairie; garter
@@ -4278,12 +4387,11 @@ cargo run --release -- --headless --screenshot shot.png --stats stats.json
 - `--dig N`, `--place N` and `--showcase` exercise editing and the creature
   models before the screenshot.
 - `--sound-bake FILE --secs N` renders what is heard where the camera
-  stands into a WAV (see "Sound").
+  stands into a WAV, with the music too under `--music` (see "Sound").
 - `--call-bake DIR [--calls a,b] [--call-m M]` renders animal calls alone,
   each to a WAV with a spectrogram (see "Sound").
-- `--anim-sheet NAME:moves` on a snake shows its crawl at four phases of the
-  wave, a turn and a swim below, and stretched out, coiled, coiled with its
-  head up, climbing, draped and limp above.
+- `--anim-sheet NAME:moves` on a snake shows its crawl, a turn and a swim, and
+  lying out, coiled, raised to strike, climbing, draped and limp.
 - `--anim-sheet NAME` floats two rows of a rigged creature above eye height,
   each column with one bone bent (lower row pitch, upper row yaw, rest first),
   and prints which bone each column bends. `--anim-sheet NAME:moves` shows the
@@ -4376,7 +4484,8 @@ cargo run --release -- --headless --screenshot shot.png --stats stats.json
   the current tasks under `camera_tasks`.
 - `--frames N` sets how many frames a headless run steps before the
   screenshot (default 30), and `--wait S` the most seconds it waits for the
-  view to stream in before giving up and shooting anyway.
+  view to stream in before giving up and shooting anyway (default 120). It
+  prints how many columns were still missing; those show as sky.
 - `--tour S` walks a loop round the island for S seconds and reports every
   creature met, by species.
 - `--hud` shots take `--show-help` (the key help over the view) and
@@ -4465,8 +4574,8 @@ above the sea, 46.7 here, not the ground's absolute height), entered through the
 `ice_adit` portal; its `shoulder` lines walls and roof in ice, and the nodes keep
 north of the snout lake's gorge so no gallery breaks out into the open. A meltwater `lake` lies
 under the face; the stream runs milky blue (`jk_meltwater` and `jk_sandur`
-carry their own `water`) down a ravine, under a `rope_bridge_64` placed
-without a height, so `place` seats its deck on both rims and joins the trails, to a black-sand sandur (a low `deposit` fan
+carry their own `water`) down a ravine, under a `rope_span` ribbon laid as
+a `bridge`, so its deck is seated on both rims and joins the trails, to a black-sand sandur (a low `deposit` fan
 kept clear of the map edge, which the renderer stretches) with braided
 channels and stranded ice. A `region` paints the valley walls beside the
 snout into the ice's biome, so the face is ice from wall to wall. All three settlements are `town` events with their own city kits
@@ -4561,12 +4670,12 @@ one on each bank, and a last faint length climbs to the town. Los Almendros is a
 the ice house; about 60 houses). A `vent` of `rising_sheet` over one patio
 house lets a sheet go up now and then. Los Nombres is a 10-house `town` at
 the edge of Chak Ek' with painted-board `sign`s naming things. The
-`steamer_wreck` (42 m) stands on the south-east ridge, with its old haul
+`steamer_wreck` (87 m) stands on the south-east ridge, with its old haul
 swath (kit `haul_scar`, three `rotted_roller`s) running down to the sea; four
 `jabiru_nest_tree`s stand in open grass. The ice road comes up from
 Jokulgil's north edge at x 1412 (`network`).
 
-Its `look.json` holds the greens toward olive (saturation 0.86, `site_lush` 0.6) and darkens and cools the shadows (ambient and the low end of the tint), so the trees sit in the land. The open ground is grass in clumps with bare patches between (`xt_floodgrass`, `xt_cerrado_grass`, and some 580 small `silt_bare` / `cerrado_bare` regions of `xt_flood_silt` and `xt_red_earth`). Rainforest and temple woods are planted after Jadewater's `karst_jungle`; the big trees are `xt_ceiba`, a kapok grown like a banyan, broad-buttressed under a wide tiered crown. Trails use `xt_trail`, the footpath with a frayed edge (kit `fray`), and the sacbe banks are laid in short uneven lengths.
+Its `look.json` holds the greens toward olive (saturation 0.86, `site_lush` 0.6) and darkens and cools the shadows (ambient and the low end of the tint), so the trees sit in the land. The open ground is grass in clumps with bare patches between (`xt_floodgrass`, `xt_cerrado_grass`, and some 580 small `silt_bare` / `cerrado_bare` regions of `xt_flood_silt` and `xt_red_earth`). Rainforest and temple woods are planted after Jadewater's `karst_jungle`; the big trees are `xt_ceiba`, a kapok on broad plank buttresses under one full dome. Its crown is grown from the leaves inward (plant `boughs`, flora.rs `boughs`): some forty clumps are laid over the dome, then limbs grow out to them, forking and thinning by what each carries, so the canopy is shut and the forks show underneath. A tree plant's `vines` lists the vines it always carries (`plant`, `strands`, `loops`; flora.rs `carried_vines`), besides any its biome hangs on it by chance: the ceiba has lianas, some to the ground and some looped between limbs, and white morning glory. Trails use `xt_trail`, the footpath with a frayed edge (kit `fray`), and the sacbe banks are laid in short uneven lengths.
 
 Anomalies: the two flower groves, yellow (`xt_yellow_grove`) in the north
 plain and pink (`xt_pink_grove`) below Chak Ek', near-monochrome (three blossom morphs each), ringed by a petal-strewn edge

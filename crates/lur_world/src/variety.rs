@@ -472,6 +472,40 @@ mod tests {
         assert!(spread(r.of(pairs[0].0)) < 1.5 && spread(pairs[0].0) > 2.5);
     }
 
+    /// Every coat in the library, on the colours of the mesh it is worn over:
+    /// nothing it makes is far more vivid than what it was asked to paint.
+    /// Two colours nearly the same in one channel but wanted far apart make a
+    /// line so steep that the rest of the model leaves the range (the silver
+    /// fox's cheeks came out teal while it kept its white tail tip).
+    #[test]
+    fn no_coat_throws_a_colour_out_of_range() {
+        let lin = |c: &[f32]| -> [f32; 3] {
+            let v = crate::defs::linear_colour(c);
+            [v[0], v[1], v[2]]
+        };
+        let chroma = |c: [f32; 3]| c.iter().cloned().fold(0.0, f32::max) - c.iter().cloned().fold(1.0, f32::min);
+        let (lib, _) = crate::library::Library::load(&crate::library::data_root());
+        let mut bad = Vec::new();
+        for (ci, c) in lib.creatures.iter().enumerate() {
+            let coats = lib.creature_coats(ci);
+            let path = crate::library::data_root().join("library/meshes").join(format!("{}.json", c.name));
+            let Ok(text) = std::fs::read_to_string(path) else { continue };
+            let mesh: serde_json::Value = serde_json::from_str(&text).unwrap();
+            let colours: Vec<Vec<f32>> = serde_json::from_value(mesh["colours"].clone()).unwrap();
+            for w in wears(&coats, &c.colors) {
+                let Some(coat) = coats.iter().find(|k| k.name == w.name) else { continue };
+                let wanted = coat.paint.iter().filter_map(|(_, p)| p.ends()).flat_map(|(a, b)| [chroma(lin(a)), chroma(lin(b))]).fold(0.0, f32::max);
+                for rgb in &colours {
+                    let out = w.ends[0].of(lin(rgb)).map(|x| x.min(1.0));
+                    if chroma(out) > wanted.max(chroma(lin(rgb))) + 0.3 {
+                        bad.push(format!("{} {}: {rgb:?} -> {out:.2?}", c.name, w.name));
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{} of them: {:#?}", bad.len(), &bad[..bad.len().min(40)]);
+    }
+
     #[test]
     fn a_coat_that_names_one_colour_only_multiplies() {
         // Nothing says how the rest of the model should follow, so the honest

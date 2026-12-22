@@ -1,0 +1,8 @@
+{
+  "name": "polar_bear_female",
+  "version": 1,
+  "introduced_by": "kaldvik",
+  "notes": "The polar bear's female form (polar_bear `forms`): a sow, four fifths of the boar's size and slimmer in the neck and shoulders. Only its model is used; it spawns as a polar_bear.",
+  "like": "polar_bear",
+  "scale": 0.82
+}

@@ -439,7 +439,7 @@ JOINTS = {}
 # parent's turn into the bone's own. Ear joints are worked out in build().
 BONES = [
     ("body", None, (0.0, 1.40, 0.05), 0.0),
-    ("neck", "body", (0.0, 1.55, -0.80), 0.16),
+    ("neck", "body", (0.0, 1.10, -0.58), 0.60),
     ("head", "neck", (0.0, 1.96, -1.20), 0.09),
     ("ear_l", "head", None, 0.06),
     ("ear_r", "head", None, 0.06),
@@ -453,6 +453,10 @@ BONES = [
     ("leg_hr_low", "leg_hr", (0.18, 0.56, 1.10), 0.09),
     ("tail", "body", (0.0, 1.62, 1.00), 0.05),
 ]
+
+# The neck joint sits low in the chest so the graze turn (1.3 rad) carries the head to the grass;
+# high at the withers it left the nose 80 cm up.
+FEED = {"feed_head": 0.0, "feed_crouch": 0.08}
 
 
 def build(level=0, head_turn=22.0, antlers=False, shape=None, rest=False):

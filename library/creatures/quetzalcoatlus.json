@@ -1,6 +1,6 @@
 {
   "name": "quetzalcoatlus",
-  "version": 3,
+  "version": 4,
   "introduced_by": "saurischia",
   "notes": "Quetzalcoatlus: a giant pterosaur about 5 m tall at the head, stalking the grass on all fours. It stands on its forelimbs with each wing finger folded up and back from the hand and the dark membrane bunched between finger and arm; startled, it vaults into the air and flies off on wings about 12 m across. Pale grey with darker wing membranes, a long stiff neck, a huge tapering beak and a reddish crest; slow, solitary and wary of people.",
   "voxel": 0.16,
@@ -26,14 +26,15 @@
     "wary": 24,
     "flightiness": 0.8,
     "flees_from": ["player"],
-    "fly_height": 10,
+    "fly_height": 16,
     "flight": "flap_glide",
-    "wingbeat": 0.9,
+    "wingbeat": 0.7,
     "active": "diurnal",
     "voice": {
       "size": 4.0,
       "calls": [{"cry": "caw", "on": "idle", "every_s": [200, 600]}, {"cry": "hiss", "on": "flee", "size": 0.6, "chance": 0.5}]
-    }
+    },
+    "fly_speed": 16
   },
   "ops": [
     {"op": "ellipsoid", "centre": [16, 17, 23.5], "radius": [3.9, 3.6, 8.3], "mat": "fur"},
@@ -124,27 +125,27 @@
       "points": [[11.2, 10.5, 19.6], [11.0, 2.0, 18.2]],
       "radius": 1.05,
       "mat": "shank",
-      "part": "leg_fl"
+      "part": "leg_fl_low"
     },
-    {"op": "ellipsoid", "centre": [11.0, 0.9, 17.6], "radius": [1.5, 0.9, 1.9], "mat": "shank", "part": "leg_fl"},
-    {"op": "box", "from": [20, 1, 18], "to": [22, 2, 26], "mat": "wing", "part": "leg_fl"},
-    {"op": "box", "from": [20, 2, 18], "to": [22, 3, 26], "mat": "wing", "part": "leg_fl"},
-    {"op": "box", "from": [20, 3, 18], "to": [22, 4, 27], "mat": "wing", "part": "leg_fl"},
-    {"op": "box", "from": [20, 4, 18], "to": [22, 5, 27], "mat": "wing", "part": "leg_fl"},
-    {"op": "box", "from": [20, 5, 18], "to": [22, 6, 28], "mat": "wing", "part": "leg_fl"},
-    {"op": "box", "from": [20, 6, 18], "to": [22, 7, 28], "mat": "wing", "part": "leg_fl"},
-    {"op": "box", "from": [20, 7, 19], "to": [22, 8, 29], "mat": "wing", "part": "leg_fl"},
-    {"op": "box", "from": [20, 8, 19], "to": [22, 9, 29], "mat": "wing", "part": "leg_fl"},
-    {"op": "box", "from": [20, 9, 19], "to": [22, 10, 30], "mat": "wing", "part": "leg_fl"},
-    {"op": "box", "from": [20, 10, 19], "to": [22, 11, 30], "mat": "wing", "part": "leg_fl"},
-    {"op": "box", "from": [20, 11, 19], "to": [22, 12, 30], "mat": "wing", "part": "leg_fl"},
-    {"op": "box", "from": [20, 12, 19], "to": [22, 13, 31], "mat": "wing", "part": "leg_fl"},
-    {"op": "box", "from": [20, 13, 19], "to": [22, 14, 31], "mat": "wing", "part": "leg_fl"},
-    {"op": "box", "from": [20, 14, 20], "to": [22, 15, 32], "mat": "wing", "part": "leg_fl"},
-    {"op": "box", "from": [20, 15, 20], "to": [22, 16, 32], "mat": "wing", "part": "leg_fl"},
-    {"op": "box", "from": [20, 16, 20], "to": [22, 17, 33], "mat": "wing", "part": "leg_fl"},
-    {"op": "box", "from": [20, 17, 20], "to": [22, 18, 33], "mat": "wing", "part": "leg_fl"},
-    {"op": "box", "from": [20, 18, 20], "to": [22, 19, 34], "mat": "wing", "part": "leg_fl"},
+    {"op": "ellipsoid", "centre": [11.0, 0.9, 17.6], "radius": [1.5, 0.9, 1.9], "mat": "shank", "part": "leg_fl_low"},
+    {"op": "box", "from": [20, 1, 18], "to": [22, 2, 26], "mat": "wing", "part": "leg_fr"},
+    {"op": "box", "from": [20, 2, 18], "to": [22, 3, 26], "mat": "wing", "part": "leg_fr"},
+    {"op": "box", "from": [20, 3, 18], "to": [22, 4, 27], "mat": "wing", "part": "leg_fr"},
+    {"op": "box", "from": [20, 4, 18], "to": [22, 5, 27], "mat": "wing", "part": "leg_fr"},
+    {"op": "box", "from": [20, 5, 18], "to": [22, 6, 28], "mat": "wing", "part": "leg_fr"},
+    {"op": "box", "from": [20, 6, 18], "to": [22, 7, 28], "mat": "wing", "part": "leg_fr"},
+    {"op": "box", "from": [20, 7, 19], "to": [22, 8, 29], "mat": "wing", "part": "leg_fr"},
+    {"op": "box", "from": [20, 8, 19], "to": [22, 9, 29], "mat": "wing", "part": "leg_fr"},
+    {"op": "box", "from": [20, 9, 19], "to": [22, 10, 30], "mat": "wing", "part": "leg_fr"},
+    {"op": "box", "from": [20, 10, 19], "to": [22, 11, 30], "mat": "wing", "part": "leg_fr"},
+    {"op": "box", "from": [20, 11, 19], "to": [22, 12, 30], "mat": "wing", "part": "leg_fr"},
+    {"op": "box", "from": [20, 12, 19], "to": [22, 13, 31], "mat": "wing", "part": "leg_fr"},
+    {"op": "box", "from": [20, 13, 19], "to": [22, 14, 31], "mat": "wing", "part": "leg_fr"},
+    {"op": "box", "from": [20, 14, 20], "to": [22, 15, 32], "mat": "wing", "part": "leg_fr"},
+    {"op": "box", "from": [20, 15, 20], "to": [22, 16, 32], "mat": "wing", "part": "leg_fr"},
+    {"op": "box", "from": [20, 16, 20], "to": [22, 17, 33], "mat": "wing", "part": "leg_fr"},
+    {"op": "box", "from": [20, 17, 20], "to": [22, 18, 33], "mat": "wing", "part": "leg_fr"},
+    {"op": "box", "from": [20, 18, 20], "to": [22, 19, 34], "mat": "wing", "part": "leg_fr"},
     {"op": "box", "from": [22, 0, 22], "to": [24, 1, 27], "mat": "wing", "part": "panel_r"},
     {"op": "box", "from": [22, 1, 22], "to": [24, 2, 27], "mat": "wing", "part": "panel_r"},
     {"op": "box", "from": [22, 2, 21], "to": [24, 3, 27], "mat": "wing", "part": "panel_r"},
@@ -200,9 +201,9 @@
       "points": [[20.8, 10.5, 19.6], [21.0, 2.0, 18.2]],
       "radius": 1.05,
       "mat": "shank",
-      "part": "leg_fr"
+      "part": "leg_fr_low"
     },
-    {"op": "ellipsoid", "centre": [21.0, 0.9, 17.6], "radius": [1.5, 0.9, 1.9], "mat": "shank", "part": "leg_fr"},
+    {"op": "ellipsoid", "centre": [21.0, 0.9, 17.6], "radius": [1.5, 0.9, 1.9], "mat": "shank", "part": "leg_fr_low"},
     {"op": "segment", "points": [[13.2, 14, 29], [13.35, 11.5, 28.3]], "radius": 1.95, "mat": "fur", "part": "leg_hl"},
     {"op": "segment", "points": [[13.35, 11.5, 28.3], [13.5, 9, 27.5]], "radius": 1.6, "mat": "fur", "part": "leg_hl"},
     {"op": "segment", "points": [[13.5, 9, 27.5], [13.4, 4, 29]], "radius": 1.3, "mat": "shank", "part": "leg_hl_low"},
@@ -213,7 +214,7 @@
       "mat": "shank",
       "part": "leg_hl_low"
     },
-    {"op": "ellipsoid", "centre": [13.2, 0.9, 28.6], "radius": [1.5, 0.9, 2.2], "mat": "shank", "part": "leg_hl_low"},
+    {"op": "ellipsoid", "centre": [13.2, 0.9, 28.6], "radius": [1.5, 0.9, 2.2], "mat": "shank", "part": "foot_hl"},
     {"op": "segment", "points": [[18.8, 14, 29], [18.65, 11.5, 28.3]], "radius": 1.95, "mat": "fur", "part": "leg_hr"},
     {"op": "segment", "points": [[18.65, 11.5, 28.3], [18.5, 9, 27.5]], "radius": 1.6, "mat": "fur", "part": "leg_hr"},
     {"op": "segment", "points": [[18.5, 9, 27.5], [18.6, 4, 29]], "radius": 1.3, "mat": "shank", "part": "leg_hr_low"},
@@ -224,15 +225,15 @@
       "mat": "shank",
       "part": "leg_hr_low"
     },
-    {"op": "ellipsoid", "centre": [18.8, 0.9, 28.6], "radius": [1.5, 0.9, 2.2], "mat": "shank", "part": "leg_hr_low"},
+    {"op": "ellipsoid", "centre": [18.8, 0.9, 28.6], "radius": [1.5, 0.9, 2.2], "mat": "shank", "part": "foot_hr"},
     {"op": "segment", "points": [[16, 15.5, 32], [16, 15, 34.8]], "radius": 1.7, "mat": "fur", "part": "tail"}
   ],
   "rig": {
     "plan": "quadruped",
     "bones": [
-      {"name": "body", "role": "root", "spread": [-0.22, 0, 0]},
-      {"name": "neck", "role": "neck", "parent": "body", "joint": [16, 20, 18.5], "spread": [-1.0, 0, 0]},
-      {"name": "head", "role": "head", "parent": "neck", "joint": [16, 31, 15.5], "spread": [1.0, 0, 0]},
+      {"name": "body", "role": "root", "spread": [-0.28, 0.0, 0.0]},
+      {"name": "neck", "role": "neck", "parent": "body", "joint": [16, 20, 18.5], "spread": [-0.6994, 0.0, 0.0]},
+      {"name": "head", "role": "head", "parent": "neck", "joint": [16, 31, 15.5], "spread": [1.301, 0.0, 0.0]},
       {
         "name": "leg_fl",
         "role": "leg",
@@ -240,15 +241,24 @@
         "joint": [11.4, 19.0, 20.6],
         "side": "l",
         "pair": 0,
-        "spread": [0, -0.0, -1.571]
+        "spread": [0.0, -0.4383, -0.9616]
+      },
+      {
+        "name": "leg_fl_low",
+        "role": "leg",
+        "parent": "leg_fl",
+        "joint": [11.25, 12.5, 20.0],
+        "side": "l",
+        "pair": 0,
+        "spread": [-0.2369, 0.7111, -0.6907]
       },
       {
         "name": "wing_l",
         "role": "wing",
-        "parent": "leg_fl",
+        "parent": "leg_fl_low",
         "joint": [7.9, 5.0, 19.4],
         "side": "l",
-        "spread": [2.404, 0, 0]
+        "spread": [-3.9311, -0.0202, 0.467]
       },
       {
         "name": "panel_l",
@@ -256,7 +266,7 @@
         "parent": "wing_l",
         "joint": [7.9, 5.0, 19.4],
         "side": "l",
-        "spread": [-2.182, 0, 0],
+        "spread": [-0.6748, 2.6945, -2.507],
         "loose": true
       },
       {
@@ -266,15 +276,24 @@
         "joint": [20.6, 19.0, 20.6],
         "side": "r",
         "pair": 0,
-        "spread": [0, 0.0, 1.571]
+        "spread": [0.0, 0.4383, 0.9616]
+      },
+      {
+        "name": "leg_fr_low",
+        "role": "leg",
+        "parent": "leg_fr",
+        "joint": [20.75, 12.5, 20.0],
+        "side": "r",
+        "pair": 0,
+        "spread": [-0.2369, -0.7111, 0.6907]
       },
       {
         "name": "wing_r",
         "role": "wing",
-        "parent": "leg_fr",
+        "parent": "leg_fr_low",
         "joint": [24.1, 5.0, 19.4],
         "side": "r",
-        "spread": [2.404, 0, 0]
+        "spread": [-3.9311, 0.0202, -0.467]
       },
       {
         "name": "panel_r",
@@ -282,7 +301,7 @@
         "parent": "wing_r",
         "joint": [24.1, 5.0, 19.4],
         "side": "r",
-        "spread": [-2.182, 0, 0],
+        "spread": [-0.6748, -2.6945, 2.507],
         "loose": true
       },
       {
@@ -292,7 +311,7 @@
         "joint": [13.2, 14, 29],
         "side": "l",
         "pair": 1,
-        "spread": [-1.25, 0, 0]
+        "spread": [-1.4364, 0.0, 0.0]
       },
       {
         "name": "leg_hl_low",
@@ -301,7 +320,16 @@
         "joint": [13.5, 9, 27.5],
         "side": "l",
         "pair": 1,
-        "spread": [0.5, 0, 0]
+        "spread": [0.7476, 0.0, 0.0]
+      },
+      {
+        "name": "foot_hl",
+        "role": "leg",
+        "parent": "leg_hl_low",
+        "joint": [13.2, 1.8, 29.5],
+        "side": "l",
+        "pair": 1,
+        "spread": [-1.6502, 0.0, 0.0]
       },
       {
         "name": "leg_hr",
@@ -310,7 +338,7 @@
         "joint": [18.8, 14, 29],
         "side": "r",
         "pair": 1,
-        "spread": [-1.25, 0, 0]
+        "spread": [-1.4364, 0.0, 0.0]
       },
       {
         "name": "leg_hr_low",
@@ -319,10 +347,20 @@
         "joint": [18.5, 9, 27.5],
         "side": "r",
         "pair": 1,
-        "spread": [0.5, 0, 0]
+        "spread": [0.7476, 0.0, 0.0]
+      },
+      {
+        "name": "foot_hr",
+        "role": "leg",
+        "parent": "leg_hr_low",
+        "joint": [18.8, 1.8, 29.5],
+        "side": "r",
+        "pair": 1,
+        "spread": [-1.6502, 0.0, 0.0]
       },
       {"name": "tail", "role": "tail", "parent": "body", "joint": [16, 15.5, 32]}
-    ]
+    ],
+    "stride": {"nod": 0.04, "lift": 0.09}
   },
   "realms": ["dinosaur"]
 }

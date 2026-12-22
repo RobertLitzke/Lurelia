@@ -1,0 +1,17 @@
+{
+  "name": "shop_oxblood_hanging",
+  "version": 1,
+  "introduced_by": "towns",
+  "notes": "Oxblood paint and cream lettering: a board hung out over the pavement on a bracket, lettered on both sides. `centre_m` is above the shop's floor.",
+  "board": [0.95, 0.62],
+  "centre_m": 2.95,
+  "offset_m": 0.3,
+  "thickness": 0.05,
+  "face": [112, 34, 30],
+  "edge": [226, 206, 164],
+  "ink": [240, 226, 194],
+  "cap_m": 0.12,
+  "border_m": 0.04,
+  "letters": "italic",
+  "two_sided": true
+}

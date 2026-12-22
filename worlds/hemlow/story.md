@@ -107,6 +107,10 @@ fishponds stepped down the brook. Its stone came from Abbey Quarry to the
 south, a deep pit in the oolite with a green pool in its floor and the
 stone-cutters' lodge at its lip.
 
+Under the chancel is the monks' crypt, low and aisled, with burial niches in
+its walls. Its stair goes down from the grass between the church and the
+graveyard.
+
 ## The Pucklands
 
 South of Chepworth the common grazing of Chepworth Down runs open and unwalled
@@ -172,6 +176,11 @@ vine, its floor green with moss that glows faintly, with a pool where the drips
 collect. Three passages open into it. A ravine, Hob's Gill, comes down into it
 from the wood, and is the one way in that needs no light: its head is a short
 walk from the wise woman's cottage.
+
+Further west, where the redwoods come up to the foot of the Edge, is the
+Glimmer, a smaller cave with three halls. They are
+roofed with the same lights. One way in is at the level of the vale, and the
+other comes down from the wood on top to a ledge high in a hall's wall.
 
 The face of the Edge is hung with a beech hanger, ferns and vines over the lip.
 

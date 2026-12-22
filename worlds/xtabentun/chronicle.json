@@ -615,7 +615,7 @@
     95
    ],
    "radius": 22,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.39,
@@ -632,7 +632,7 @@
     195
    ],
    "radius": 26,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.48,
@@ -713,7 +713,7 @@
     232
    ],
    "radius": 16,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.3,
@@ -794,7 +794,7 @@
     400
    ],
    "radius": 22,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.35,
@@ -875,7 +875,7 @@
     445
    ],
    "radius": 19,
-   "depth": 1.4,
+   "depth": 2.0,
    "bed": "salina_sand",
    "bank": "salina_sand",
    "ragged": 0.55,
@@ -1211,7 +1211,7 @@
     555
    ],
    "radius": 22,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.48,
@@ -1292,7 +1292,7 @@
     585
    ],
    "radius": 26,
-   "depth": 1.4,
+   "depth": 2.0,
    "bed": "salina_sand",
    "bank": "salina_sand",
    "ragged": 0.4,
@@ -1496,7 +1496,7 @@
     300
    ],
    "radius": 19,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.48,
@@ -1577,7 +1577,7 @@
     420
    ],
    "radius": 15,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.47,
@@ -1594,7 +1594,7 @@
     170
    ],
    "radius": 14,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.44,
@@ -1675,7 +1675,7 @@
     470
    ],
    "radius": 18,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.33,
@@ -1692,7 +1692,7 @@
     520
    ],
    "radius": 15,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.33,
@@ -1773,7 +1773,7 @@
     930
    ],
    "radius": 28,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.5,
@@ -1854,7 +1854,7 @@
     968
    ],
    "radius": 19,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.34,
@@ -1935,7 +1935,7 @@
     1065
    ],
    "radius": 24,
-   "depth": 1.4,
+   "depth": 2.0,
    "bed": "salina_sand",
    "bank": "salina_sand",
    "ragged": 0.38,
@@ -2271,7 +2271,7 @@
     1125
    ],
    "radius": 17,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.52,
@@ -2352,7 +2352,7 @@
     1020
    ],
    "radius": 30,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.4,
@@ -2369,7 +2369,7 @@
     1170
    ],
    "radius": 26,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.46,
@@ -2450,7 +2450,7 @@
     1005
    ],
    "radius": 24,
-   "depth": 1.4,
+   "depth": 2.0,
    "bed": "salina_sand",
    "bank": "salina_sand",
    "ragged": 0.41,
@@ -2698,7 +2698,7 @@
     1045
    ],
    "radius": 16,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.34,
@@ -2779,7 +2779,7 @@
     950
    ],
    "radius": 16,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.32,
@@ -2860,7 +2860,7 @@
     1160
    ],
    "radius": 18,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.38,
@@ -2877,7 +2877,7 @@
     1100
    ],
    "radius": 14,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.43,
@@ -2958,7 +2958,7 @@
     880
    ],
    "radius": 14,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.36,
@@ -3039,7 +3039,7 @@
     450
    ],
    "radius": 20,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.46,
@@ -3120,7 +3120,7 @@
     520
    ],
    "radius": 14,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.46,
@@ -3201,7 +3201,7 @@
     960
    ],
    "radius": 18,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.43,
@@ -3282,7 +3282,7 @@
     450
    ],
    "radius": 16,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.48,
@@ -3363,7 +3363,7 @@
     980
    ],
    "radius": 15,
-   "depth": 1.8,
+   "depth": 2.6,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.31,
@@ -33121,7 +33121,7 @@
     902
    ],
    "radius": 12,
-   "depth": 2.2,
+   "depth": 2.8,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.45,
@@ -33138,7 +33138,7 @@
     884
    ],
    "radius": 8,
-   "depth": 2.2,
+   "depth": 2.8,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.45,
@@ -33155,7 +33155,7 @@
     850
    ],
    "radius": 7,
-   "depth": 2.2,
+   "depth": 2.8,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.45,
@@ -33172,7 +33172,7 @@
     866
    ],
    "radius": 5,
-   "depth": 2.2,
+   "depth": 2.8,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.45,
@@ -33189,7 +33189,7 @@
     846
    ],
    "radius": 6,
-   "depth": 2.2,
+   "depth": 2.8,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.45,
@@ -33206,7 +33206,7 @@
     842
    ],
    "radius": 4,
-   "depth": 2.2,
+   "depth": 2.8,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.45,
@@ -33223,7 +33223,7 @@
     862
    ],
    "radius": 4,
-   "depth": 2.2,
+   "depth": 2.8,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.45,
@@ -33240,7 +33240,7 @@
     914
    ],
    "radius": 5,
-   "depth": 2.2,
+   "depth": 2.8,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.45,
@@ -33257,7 +33257,7 @@
     900
    ],
    "radius": 4,
-   "depth": 2.2,
+   "depth": 2.8,
    "bed": "river_mud",
    "bank": "xt_reed_bank",
    "ragged": 0.45,
@@ -35673,6 +35673,8 @@
   {
    "year": -180,
    "event": "town",
+   "plan": 2,
+   "known_for": ["honey_still"],
    "name": "los_almendros",
    "cause": "LOS ALMENDROS: settlers up from the sea built where the rivers meet, low white houses with deep porches, almond trees down every street, a church and an ice house on the square",
    "at": [
@@ -35737,6 +35739,7 @@
   {
    "year": -100,
    "event": "town",
+   "plan": 2,
    "name": "los_nombres",
    "cause": "LOS NOMBRES: ten houses out on the sacbe toward Chak Ek', where a sickness of forgetting once went through and everything was labelled",
    "at": [
@@ -36020,8 +36023,12 @@
      1352
     ],
     [
-     1334,
-     1308
+     1352,
+     1304
+    ],
+    [
+     1358,
+     1269
     ]
    ],
    "curve": true,
@@ -36065,10 +36072,11 @@
    "event": "place",
    "structure": "steamer_wreck",
    "at": [
-    1320,
-    1290
+    1312,
+    1255
    ],
-   "bearing": 320,
+   "bearing": 286,
+   "height": 167,
    "cause": "a river steamer hauled up from the sea toward the basin and given up halfway, long ago",
    "poi": "the steamer"
   },
@@ -36234,10 +36242,10 @@
    "name": "The steamer",
    "kind": "wreck",
    "at": [
-    1320,
-    1290
+    1312,
+    1255
    ],
-   "radius": 50,
+   "radius": 65,
    "cause": "what the place is called"
   }
  ]

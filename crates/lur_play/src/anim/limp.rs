@@ -47,6 +47,7 @@ pub enum Grip {
     Point(usize),
 }
 
+#[derive(Clone, Debug)]
 pub struct Limp {
     body: lur_body::Limp,
     /// The root joint's place at rest, metres from the model pivot.
@@ -223,6 +224,17 @@ impl Limp {
         self.body.run_out(ground);
     }
 
+    /// Step it `n` times on flat ground. True once it is still.
+    pub fn run(&mut self, n: u32) -> bool {
+        for _ in 0..n {
+            if self.body.settled() {
+                break;
+            }
+            self.body.step(lur_body::limp::STEP, &flat, Vec3::ZERO);
+        }
+        self.body.settled()
+    }
+
     /// The pose this body is in, in the frame it was made in.
     pub fn pose(&self, rig: &Rig) -> Pose {
         let n = rig.bones.len();
@@ -277,8 +289,17 @@ pub fn settled(rig: &Rig, voxel: f32, pivot: Vec3, seed: u32) -> Pose {
 }
 
 /// Lying on one side, every limb let go onto the ground: the pose an animal
-/// that sleeps that way is in. `side` is -1 or 1.
+/// that sleeps that way is in. `side` is -1 or 1. All at once, which is up to
+/// 30 ms: in play it is worked out over a second (`let_down`).
 pub fn on_side(rig: &Rig, voxel: f32, pivot: Vec3, side: f32, seed: u32) -> Pose {
+    let mut l = let_down(rig, voxel, pivot, side, seed);
+    l.run_out(&flat);
+    l.pose(rig)
+}
+
+/// The body `on_side` lets fall, before it has: put over on its side just
+/// above flat ground. `Limp::run` it until it is still.
+pub fn let_down(rig: &Rig, voxel: f32, pivot: Vec3, side: f32, seed: u32) -> Limp {
     let mut start = Pose::rest(rig.bones.len());
     // Put over onto the side first, about the middle of the body, so it
     // starts out lying rather than having to fall there.
@@ -292,8 +313,7 @@ pub fn on_side(rig: &Rig, voxel: f32, pivot: Vec3, side: f32, seed: u32) -> Pose
         let v = Vec3::new(rng.signed(), 0.0, rng.signed()) * 0.2;
         l.body.set_velocity(i, v);
     }
-    l.run_out(&flat);
-    l.pose(rig)
+    l
 }
 
 /// Unwrap the angles of `pose` onto those of `prev`, so drawing between

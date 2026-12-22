@@ -252,6 +252,13 @@ fn reach_mains(g: &mut Graph, dist: &Districts, ground: &dyn Ground) {
         if dist.sd(p) > 0.0 {
             continue;
         }
+        // Two roads that meet head on at the corner of a third (four roads in
+        // to a town with no market) run along one side of the corner each, so
+        // neither meets it squarely: they join at the corner itself.
+        if let Some(o) = corner_ahead(g, ground, n, dir) {
+            g.add_seg(n, o, s.rank, s.district);
+            continue;
+        }
         let Some(&(_, hk, x)) = g.hits(p, p + dir * 30.0, Some(n)).first() else { continue };
         let steps = (p.distance(x) / 2.0).ceil().max(1.0) as usize;
         if (1..steps).any(|j| ground.wet(p.lerp(x, j as f32 / steps as f32))) {
@@ -265,6 +272,33 @@ fn reach_mains(g: &mut Graph, dist: &Districts, ground: &dyn Ground) {
         g.add_seg(n, m, s.rank, s.district);
     }
 }
+
+/// The bend or junction of a main road, turning at least 40 degrees, that
+/// road end `n` running along `dir` stops within `CORNER` m of.
+fn corner_ahead(g: &Graph, ground: &dyn Ground, n: u32, dir: Vec2) -> Option<u32> {
+    let p = g.nodes[n as usize];
+    (0..g.nodes.len() as u32)
+        .filter(|&o| {
+            let q = g.nodes[o as usize];
+            let d = q.distance(p);
+            if o == n || !(0.5..CORNER).contains(&d) || angle(dir, (q - p) / d) > 40.0 || g.pinned(o) {
+                return false;
+            }
+            let at = g.segs_at(o);
+            if !(2..4).contains(&at.len()) || at.iter().any(|&k| g.segs[k].rank != rank::MAIN || g.locked(k)) {
+                return false;
+            }
+            let out = |k: usize| (g.nodes[other(g, k, o) as usize] - q).normalize_or_zero();
+            let bent = at.len() > 2 || angle(out(at[0]), -out(at[1])) > 40.0;
+            // Not back along an arm that is already there.
+            let apart = at.iter().all(|&k| angle(out(k), (p - q) / d) > 40.0);
+            bent && apart && !ground.wet(p.lerp(q, 0.5)) && g.hits(p, q, Some(n)).iter().all(|h| h.0 >= 0.999)
+        })
+        .min_by(|&a, &b| g.nodes[a as usize].distance(p).total_cmp(&g.nodes[b as usize].distance(p)))
+}
+
+/// How far short of a corner a main road's end still joins it, metres.
+const CORNER: f32 = 16.0;
 
 /// Two junctions joined by a piece shorter than `ONE_JUNCTION` become one
 /// at its middle, main roads included: where the roads into a market meet

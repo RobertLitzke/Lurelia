@@ -26,9 +26,12 @@ pub fn ride_demo(game: &mut Game, renderer: &mut Renderer, kind: &str, args: &Ar
     } else if wing {
         game.player.body.vel = game.player.forward() * 18.0;
         r.launch_wing(&mut game.player);
-    } else if kind == "kayak" {
+    } else if kind == "kayak" || kind == "foil" {
         let level = game.water_at(game.player.pos).0;
         r.toggle_kayak(&mut game.player, &game.store, level);
+        if kind == "foil" && r.mode == Mode::Kayak {
+            r.toggle_bike(&mut game.player);
+        }
     } else if kind == "drive" || kind == "park" {
         game.player.body.on_ground = true;
         if let Some(v) = &args.vehicle {
@@ -399,7 +402,7 @@ pub fn run_headless(args: Args) {
         args.frames
     };
     set_maps(&mut game, &args, &plan);
-    let log = run_frames(&gpu, &view, &mut game, &mut renderer, &args, frames, bench.as_mut(), edit.as_mut(), gun_sheet.as_ref());
+    let log = run_frames(&gpu, (&target, &view), &mut game, &mut renderer, &args, frames, bench.as_mut(), edit.as_mut(), gun_sheet.as_ref());
     save_at_end(&mut game, &args);
     if args.screenshot_mode {
         let path = screenshot::next_path(std::path::Path::new("screenshots"), &worldload::selected());
@@ -480,7 +483,9 @@ fn load_view(game: &mut Game, renderer: &mut Renderer, bench: Option<&Bench>, ar
                 break;
             }
             if t_load.elapsed().as_secs_f32() > args.wait {
-                eprintln!("gave up waiting for the view to load");
+                // Whatever has not arrived is drawn as sky, which from inside
+                // a cave looks like walls the renderer dropped.
+                eprintln!("gave up waiting for the view to load after {:.0} s: {} columns are still missing and show as sky (--wait SECONDS waits longer)", args.wait, game.streamer.waiting());
                 break;
             }
             std::thread::sleep(Duration::from_millis(1));
@@ -879,7 +884,7 @@ fn set_maps(game: &mut Game, args: &Args, plan: &Plan) {
 #[allow(clippy::too_many_arguments)]
 fn run_frames(
     gpu: &Gpu,
-    view: &wgpu::TextureView,
+    (target, view): (&wgpu::Texture, &wgpu::TextureView),
     game: &mut Game,
     renderer: &mut Renderer,
     args: &Args,
@@ -1087,6 +1092,16 @@ fn run_frames(
             parts_max[k] = parts_max[k].max(split[k]);
         }
         frame_times.push(ms);
+        if let Some(path) = &args.screenshot {
+            let film = lur_base::knob::LUR_FILM.or(0u32);
+            if frame + film >= frames {
+                let name = format!("{}_{:02}.png", path.file_stem().unwrap_or_default().to_string_lossy(), frame + film - frames);
+                let pixels = render::read_texture(gpu, target, w, h);
+                if let Err(e) = crate::util::save_png(&path.with_file_name(&name), w, h, &pixels) {
+                    eprintln!("{name}: {e}");
+                }
+            }
+        }
         // --frame-trace: each frame's time with the sky as it stands, and
         // a race's sky switches as they come, for a trace through one.
         if args.hooks.frame_trace {

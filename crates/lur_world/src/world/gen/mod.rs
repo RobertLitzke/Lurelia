@@ -25,6 +25,7 @@ mod trees;
 
 pub use atlas::*;
 pub use column::*;
+pub(crate) use column::bank_map;
 pub use decay::*;
 use structures::draw_structures;
 pub use studio::*;
@@ -164,6 +165,8 @@ pub struct Generator {
     banks: HashMap<u32, (f32, f32)>,
     /// How much those banks are turfed (`WorldDef::bank_turf`).
     bank_turf: f32,
+    /// The stone at their foot and how much of it (`BankDress::foot`).
+    bank_foot: (Mat, f32),
 }
 
 const S_COAST: usize = 0;
@@ -238,6 +241,8 @@ struct ColInfo {
     /// and that water's level.
     bank: f32,
     bank_level: f32,
+    /// The loose stone at that bank's foot, and how much of it.
+    bank_foot: (Mat, f32),
 }
 
 impl Generator {
@@ -262,6 +267,7 @@ impl Generator {
             near_trees: std::sync::RwLock::new(None),
             banks: HashMap::default(),
             bank_turf: 0.0,
+            bank_foot: (0, 0.0),
         }
     }
 
@@ -272,6 +278,11 @@ impl Generator {
             return 0.5;
         }
         self.world_at(x, z).and_then(|(w, at)| w.site.as_ref().map(|s| s.lush_scaled(x - at.x, z - at.y))).unwrap_or(0.5)
+    }
+
+    /// The far cover the biome at (x, z) names in place of grass, if any.
+    pub fn far_card(&self, x: f32, z: f32) -> Option<crate::world::fields::FarCard> {
+        self.world_at(x, z).and_then(|(w, at)| w.biome_mats.get(w.f.biome[w.f.idx(x - at.x, z - at.y)] as usize)?.far)
     }
 
     /// The biome index at (x, z), from the tile that holds it.
@@ -337,6 +348,9 @@ impl Generator {
         };
         let mut g = Self::new(spec);
         (g.bank_turf, g.banks) = column::bank_map(&world);
+        if let Some((name, d)) = world.def.bank_dress.as_ref().and_then(|d| d.foot.as_ref().map(|n| (n, d))) {
+            g.bank_foot = (world.lib.material(name).unwrap_or(0), d.foot_share.unwrap_or(0.4).clamp(0.0, 1.0));
+        }
         g.world = Some(world);
         g.ground_epoch = next_ground_epoch();
         g

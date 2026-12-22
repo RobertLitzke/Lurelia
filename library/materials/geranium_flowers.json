@@ -1,0 +1,16 @@
+{
+  "name": "geranium_flowers",
+  "version": 1,
+  "introduced_by": "towns",
+  "notes": "Geraniums in a window box: scarlet heads over green.",
+  "smooth": false,
+  "sprites": "flower",
+  "texture": {
+    "pattern": "speckle",
+    "base": [206, 44, 40],
+    "alt": [92, 138, 62],
+    "scale": 8,
+    "contrast": 0.8,
+    "calm": {"base": [210, 56, 50], "alt": [112, 150, 78]}
+  }
+}

@@ -83,7 +83,7 @@ pub struct RigDef {
     #[serde(default)]
     pub feed_head: Option<f32>,
     /// Planted feet and a gait with weight in it (lur_play anim/stride.rs),
-    /// for four two-bone legs: each foot stays where it was set down while
+    /// for two or four legs of one or two bones: each foot stays where it was set down while
     /// the body passes over it, and the head, hips and body answer the
     /// feet. `{}` takes the defaults. Left out, the legs swing from the
     /// motors' sine gait.

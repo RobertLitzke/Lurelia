@@ -113,7 +113,7 @@ facts! {
     "surface_wet": "What the weather has left: wet, standing water, frost in shade and sun, fog in the hollows (Damp)", "0 to 1 each", World, Step, "lur_world/world/damp.rs",
         ["game.rs", "sound/bed.rs", "lur_voxel_render/shaders/scene.wgsl", "lur_voxel_render/shaders/foliage.wgsl"], ["Damp", "damp.wet", "damp.uniform", "damp.mist", "damp.soft", "g.damp"];
     "lying_snow": "Snow lying on the ground", "0 to 1.5", World, Step, "lur_world/world/season.rs",
-        ["game.rs", "sound/bed.rs"], ["lying()"];
+        ["game.rs", "sound/bed.rs", "sound/mood.rs"], ["lying()"];
     "snow_cover": "Snow on upward faces as the shaders draw it: the frame's, a tile's, lingering in the land's shade", "0 to 1", Ground, Step, "lur_voxel_render/shaders/scene.wgsl",
         ["lur_voxel_render/shaders/foliage.wgsl", "game.rs", "lur_voxel_render/render/mod.rs", "lur_world/world/fields/def.rs"], ["snow_cover"];
     "season_phase": "The season as it stands: green, straw, melt, declination, the weather's bias", "per field", World, Season, "lur_world/world/season.rs",

@@ -1,6 +1,6 @@
 {
   "name": "xt_pink_grove",
-  "version": 1,
+  "version": 2,
   "introduced_by": "xtabentun",
   "notes": "The pink grove below Chak Ek': pink ipe always in flower, the ground buried in pink petals, dark trunks and nothing else.",
   "habitat": "broadleaf_forest",
@@ -11,7 +11,7 @@
   "fringe": 2,
   "soil": 0.6,
   "map_color": [230, 90, 150],
-  "plants": [{"plant": "grove_pink_ipe", "density": 0.03, "placement": {"verb": "scatter", "params": {}}}],
+  "plants": [{"plant": "grove_pink_ipe", "density": 0.011, "placement": {"verb": "scatter", "params": {}}}],
   "features": [],
   "creatures": [{"creature": "king_swallowtail", "count": 30}],
   "collectibles": []

@@ -5,6 +5,17 @@
   "height_m": 256,
   "sea_level_m": 34,
   "bank_turf": 0.9,
+  "bank_dress": {
+    "plants": [
+      {"plant": "common_reed", "density": 0.12, "rise": [-0.4, 0.7]},
+      {"plant": "golden_sedge", "density": 0.5, "rise": [0.2, 6]},
+      {"plant": "fern", "density": 0.35, "rise": [0.8, 9]},
+      {"plant": "osier", "density": 0.06, "rise": [0.2, 3]},
+      {"plant": "willow", "density": 0.012, "rise": [1, 7]}
+    ],
+    "foot": "river_cobbles",
+    "foot_share": 0.4
+  },
   "neighbours": {
     "south": {
       "world": "gannet",

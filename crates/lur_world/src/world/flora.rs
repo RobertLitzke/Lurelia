@@ -570,7 +570,12 @@ pub fn grow(lib: &Library, p: &PlantDef, base: Vec3, seed: u32, worn: Worn) -> T
             // under a crown of lobes. `curve` and `canopy` (canopy.rs) decide
             // the shape of a limb and how the foliage over it is massed, so
             // species differ by more than their numbers.
-            branching(p, &mut rnd, base, height, trunk_r, crown, flower, &mut blobs, &mut branches)
+            // With `boughs` the leaves come first and the wood grows to them.
+            if let Some(n) = p.boughs {
+                boughs(p, n, &mut rnd, base, height, trunk_r, crown, &mut blobs, &mut branches)
+            } else {
+                branching(p, &mut rnd, base, height, trunk_r, crown, flower, &mut blobs, &mut branches)
+            }
         }
         Form::Conifer | Form::Columnar | Form::Sapling => {
             // Whorls of branches up a leader, each clothed in needles, over a
@@ -1442,7 +1447,7 @@ fn bend(curve: Curve) -> glam::Vec2 {
 /// horizontal direction away from the trunk. Returns the path's points and
 /// the direction it ends in, so foliage and the next fork can follow it.
 #[allow(clippy::too_many_arguments)]
-fn trace(branches: &mut Vec<(Vec3, Vec3, f32)>, curve: Curve, at: Vec3, dir: Vec3, out: Vec3, len: f32, r0: f32, r1: f32, segs: usize, crook: f32, rnd: &mut dyn FnMut() -> f32) -> (Vec<Vec3>, Vec3) {
+fn trace(branches: &mut Vec<(Vec3, Vec3, f32)>, curve: Curve, at: Vec3, dir: Vec3, out: Vec3, len: f32, r0: f32, r1: f32, segs: usize, rnd: &mut dyn FnMut() -> f32) -> (Vec<Vec3>, Vec3) {
     let mut d = dir.normalize_or_zero();
     if d == Vec3::ZERO {
         d = Vec3::Y;
@@ -1469,13 +1474,6 @@ fn trace(branches: &mut Vec<(Vec3, Vec3, f32)>, curve: Curve, at: Vec3, dir: Vec
         };
         let jitter = (side * (rnd() - 0.5) + Vec3::Y * (rnd() - 0.5) * 0.6) * wander / segs as f32 * 2.0;
         d = (d + turn + jitter).normalize_or_zero();
-        // Crooked limbs (`crook`): now and then a joint breaks to a new
-        // angle, sideways, up or down, where the limb was broken or turned
-        // for the light. No draws at all at 0, so other plants are unchanged.
-        if crook > 0.0 && s > 0 && rnd() < 0.3 + 0.35 * crook {
-            let kink = side * (rnd() * 2.0 - 1.0) + Vec3::Y * (rnd() * 2.0 - 1.0) * 0.8 + out * (rnd() - 0.3) * 0.5;
-            d = (d + kink * 0.55 * crook).normalize_or_zero();
-        }
         if d == Vec3::ZERO {
             d = Vec3::Y;
         }
@@ -1527,9 +1525,6 @@ fn branching(
     // climbing less, each under a flatter pad (`crown_mass`). Lobes and vase
     // only; cloud and layers have their own massing.
     let tier = if matches!(canopy, Canopy::Lobes | Canopy::Vase) && basal == 1 { p.tier.unwrap_or(0.0).clamp(0.0, 1.0) } else { 0.0 };
-    // Crooked limbs (`crook`): each first limb its own curve, climb and
-    // heading, and kinks along every limb and fork. 0 is today's tree.
-    let crook = p.crook.unwrap_or(0.0).clamp(0.0, 1.0);
 
     // The trunk's clear length. A wide crown forks lower; a multi-stemmed
     // plant has almost no trunk at all.
@@ -1559,19 +1554,6 @@ fn branching(
         let f = k as f32 / n_first.max(1) as f32;
         let y = first_lo + (trunk_h - first_lo) * f + (rnd() - 0.5) * 0.2;
         let az = a0 + k as f32 * PHI + (rnd() - 0.5) * 0.5;
-        // A crooked tree's limbs each go their own way: one nearly upright,
-        // the next long and low, one bowed, one kinked.
-        let (curve, climb, reach, az) = if crook > 0.0 {
-            let c = match (rnd() * 4.0) as u32 {
-                0 => curve,
-                1 => Curve::Sweep,
-                2 => Curve::Kinked,
-                _ => Curve::Straight,
-            };
-            (c, 1.0 + crook * (rnd() * 1.7 - 0.6), 1.0 + crook * (rnd() - 0.5) * 0.5, az + (rnd() - 0.5) * crook * 0.9)
-        } else {
-            (curve, 1.0, 1.0, az)
-        };
         let out = Vec3::new(az.cos(), 0.0, az.sin());
         let foot = base + Vec3::Y * y;
         // A limb is aimed by the box the crown is meant to fill: so far out
@@ -1586,7 +1568,6 @@ fn branching(
         // Tiers flatten the low limbs most and the top ones hardly at all,
         // so a tiered crown still reaches the plant's height.
         let rise = deep * (0.38 + 0.30 * f) * (1.0 - 0.25 * spread) * (0.85 + 0.3 * rnd()) * (1.0 - 0.4 * tier * (1.0 - f));
-        let (rise, run) = if crook > 0.0 { ((rise * climb).min(deep * 0.9), run * reach) } else { (rise, run) };
         let aim = (Vec3::Y * rise + out * run).normalize();
         let b = bend(curve);
         let dir = (aim - out * b.x * 0.5 - Vec3::Y * b.y * 0.5).normalize();
@@ -1597,9 +1578,9 @@ fn branching(
         let r = share_r(trunk_r_at, share.clamp(0.12, 0.85));
         trunk_r_at = share_r(trunk_r_at, (1.0 - share).clamp(0.2, 0.97));
         let len = (rise * rise + run * run).sqrt();
-        let (pts, end_dir) = trace(branches, curve, foot, dir, out, len, r, r * 0.68, 4, crook, rnd);
+        let (pts, end_dir) = trace(branches, curve, foot, dir, out, len, r, r * 0.68, 4, rnd);
         let mut mine = Vec::new();
-        fork(branches, curve, &pts, end_dir, out, len, r * 0.68, depth, crook, rnd, &mut mine);
+        fork(branches, curve, &pts, end_dir, out, len, r * 0.68, depth, rnd, &mut mine);
         lobes.push((mine.iter().map(|t: &Vec<Vec3>| *t.last().unwrap()).collect(), out));
         twigs.extend(mine);
     }
@@ -1611,9 +1592,9 @@ fn branching(
         let len = height * 0.32 * leader + 0.6;
         let az = rnd() * TAU;
         let out = Vec3::new(az.cos(), 0.0, az.sin());
-        let (pts, end_dir) = trace(branches, Curve::Straight, foot, Vec3::Y, out * 0.3, len, trunk_r_at, trunk_r_at * 0.6, 3, crook, rnd);
+        let (pts, end_dir) = trace(branches, Curve::Straight, foot, Vec3::Y, out * 0.3, len, trunk_r_at, trunk_r_at * 0.6, 3, rnd);
         let mut mine = Vec::new();
-        fork(branches, curve, &pts, end_dir, out, len * 0.8, trunk_r_at * 0.6, depth, crook, rnd, &mut mine);
+        fork(branches, curve, &pts, end_dir, out, len * 0.8, trunk_r_at * 0.6, depth, rnd, &mut mine);
         lobes.push((mine.iter().map(|t: &Vec<Vec3>| *t.last().unwrap()).collect(), out));
         twigs.extend(mine);
     }
@@ -1623,10 +1604,145 @@ fn branching(
     (TreeKind::Broad, trunk_h, canopy_lo.max(0.0))
 }
 
+/// A giant's crown grown from its leaves inward (plant `boughs`): clumps of
+/// leaf laid over a broad uneven dome, close enough to shut it, then limbs
+/// grown out to them. A limb heads for the middle of the clumps it carries,
+/// parts where they part, and thins by the share each side takes, so every
+/// limb ends in leaves and no leaf hangs clear of the wood. Underneath the
+/// dome is hollow and the limbs show, as under a real ceiba.
+#[allow(clippy::too_many_arguments)]
+fn boughs(p: &PlantDef, count: [f32; 2], rnd: &mut dyn FnMut() -> f32, base: Vec3, height: f32, trunk_r: f32, crown: f32, blobs: &mut Vec<Blob>, branches: &mut Vec<(Vec3, Vec3, f32)>) -> (TreeKind, f32, f32) {
+    let n = lerp_range(count, rnd()).round().max(6.0) as usize;
+    let trunk_h = height * p.bole.unwrap_or(0.3).clamp(0.15, 0.85);
+    // Clumps wide enough to overlap their neighbours all over the dome.
+    let clump = crown * (2.7 / n as f32).sqrt();
+    let rise = 0.74;
+    // The dome: its rim a little above the bole's top, its crest a clump's
+    // height under the plant's. Lobed in plan, so no two crowns are round.
+    let rim = trunk_h + (height - trunk_h) * 0.45;
+    let up = height - rim - clump * rise;
+    let (w1, w2) = (rnd() * TAU, rnd() * TAU);
+    const PHI: f32 = 2.399_963;
+    let a0 = rnd() * TAU;
+    let mut pads: Vec<(Vec3, f32)> = Vec::with_capacity(n);
+    for i in 0..n {
+        // Even over the dome's surface, from the crest to just under the
+        // rim, then each knocked off its place.
+        let h = 1.0 - 1.08 * (i as f32 + 0.5) / n as f32;
+        let ring = (1.0 - h * h).sqrt();
+        let az = a0 + i as f32 * PHI + (rnd() - 0.5) * 0.35;
+        let lobe = 1.0 + 0.10 * (2.0 * az + w1).cos() + 0.08 * (3.0 * az + w2).cos();
+        let out = (crown - clump * 0.75) * ring * lobe * (0.90 + 0.16 * rnd());
+        let r = clump * (0.84 + 0.36 * rnd());
+        let y = rim + up * h * (0.90 + 0.12 * rnd());
+        pads.push((base + Vec3::new(az.cos() * out, y, az.sin() * out), r));
+    }
+    for &(c, r) in &pads {
+        blobs.push(Blob::dome(c, r, rise * (0.9 + 0.25 * rnd())));
+    }
+
+    // The bole's top, rounded over, with the limbs leaving round and below it.
+    let top_r = trunk_r * (1.0 - p.trunk_taper.unwrap_or(TRUNK_TAPER).clamp(0.0, 0.85));
+    branches.push((base + Vec3::Y * (trunk_h - top_r), base + Vec3::Y * (trunk_h - 0.1), top_r));
+    // Each limb takes a slice of the crown, no two the same width.
+    let limbs = 4 + (rnd() < 0.6) as usize + (rnd() < 0.35) as usize;
+    let turn = rnd() * TAU;
+    let cuts: Vec<f32> = (0..limbs).map(|k| (k as f32 + 0.55 * (rnd() - 0.5)) / limbs as f32).collect();
+    let mut slices: Vec<Vec<(Vec3, f32)>> = vec![Vec::new(); limbs];
+    for &pad in &pads {
+        let d = pad.0 - base;
+        let f = ((d.z.atan2(d.x) - turn) / TAU).rem_euclid(1.0);
+        let k = cuts.iter().rposition(|&c| f >= c).unwrap_or(limbs - 1);
+        slices[k].push(pad);
+    }
+    for (k, mine) in slices.iter().enumerate().filter(|(_, s)| !s.is_empty()) {
+        let mid = middle(mine);
+        let out = Vec3::new(mid.x - base.x, 0.0, mid.z - base.z).normalize_or_zero();
+        let foot = base + Vec3::Y * trunk_h * (0.80 + 0.18 * ((k * 2) % limbs) as f32 / limbs as f32);
+        let r = share_r(trunk_r * p.limb.unwrap_or(0.88), mine.len() as f32 / n as f32);
+        // Out of the bole low and wide, then up to the light.
+        let dir = (out + Vec3::Y * (0.35 + 0.5 * rnd())).normalize();
+        bough(branches, foot, dir, r, mine, rnd);
+    }
+    let lo = blobs.iter().map(|b| b.c.y - b.r * rise).fold(f32::MAX, f32::min) - base.y;
+    (TreeKind::Broad, trunk_h, lo.max(0.0))
+}
+
+/// The middle of a set of leaf clumps.
+fn middle(pads: &[(Vec3, f32)]) -> Vec3 {
+    pads.iter().fold(Vec3::ZERO, |a, b| a + b.0) / pads.len().max(1) as f32
+}
+
+/// One limb of a `boughs` crown, `r` thick, leaving `at` along `dir` to carry
+/// `pads`: on toward their middle, then parted between them.
+fn bough(branches: &mut Vec<(Vec3, Vec3, f32)>, at: Vec3, dir: Vec3, r: f32, pads: &[(Vec3, f32)], rnd: &mut dyn FnMut() -> f32) {
+    const TWIG: f32 = 0.13;
+    let mid = middle(pads);
+    let last = pads.len() == 1;
+    // The last limb ends low in its clump; the others part short of the
+    // middle of theirs, sooner the more they carry.
+    let to = if last { mid - Vec3::Y * pads[0].1 * 0.15 } else { at.lerp(mid, 0.34 + 0.12 * rnd() + 0.5 / pads.len() as f32) };
+    let len = at.distance(to);
+    let end_r = if last { TWIG } else { (r * 0.86).max(TWIG) };
+    let mut heading = dir;
+    let mut tip = at;
+    if len > 0.3 {
+        // A curve that leaves the way its parent was going and comes round to
+        // the clumps, with a slight kink at each joint.
+        let aim = (to - at) / len;
+        let arrive = (aim * 1.4 + (mid - to).normalize_or_zero() * 0.4 + Vec3::Y * 0.25).normalize();
+        let (m0, m1) = (dir * len * 0.9, arrive * len * 0.9);
+        let segs = (len / 2.6).ceil().clamp(2.0, 6.0) as usize;
+        for k in 1..=segs {
+            let t = k as f32 / segs as f32;
+            let (t2, t3) = (t * t, t * t * t);
+            let mut q = at * (2.0 * t3 - 3.0 * t2 + 1.0) + m0 * (t3 - 2.0 * t2 + t) + to * (3.0 * t2 - 2.0 * t3) + m1 * (t3 - t2);
+            if k < segs {
+                q += Vec3::new(rnd() - 0.5, (rnd() - 0.5) * 0.7, rnd() - 0.5) * (len / segs as f32) * 0.28;
+            }
+            branches.push((tip, q, r + (end_r - r) * (t - 0.5 / segs as f32)));
+            heading = (q - tip).normalize_or_zero();
+            tip = q;
+        }
+    }
+    if last {
+        // Two or three twigs spread under the clump.
+        let (_, pr) = pads[0];
+        let a0 = rnd() * TAU;
+        for k in 0..2 + (rnd() < 0.5) as usize {
+            let a = a0 + k as f32 * 2.3 + rnd() * 0.5;
+            let from = at.lerp(tip, 0.72);
+            branches.push((from, mid + Vec3::new(a.cos() * pr * 0.6, -pr * 0.05, a.sin() * pr * 0.6), TWIG));
+        }
+        return;
+    }
+    // Part between the two clumps that lie furthest apart as seen from here.
+    let way: Vec<Vec3> = pads.iter().map(|q| (q.0 - tip).normalize_or_zero()).collect();
+    let (mut a, mut b, mut apart) = (0, 1, f32::MAX);
+    for i in 0..way.len() {
+        for j in i + 1..way.len() {
+            let d = way[i].dot(way[j]);
+            if d < apart {
+                (a, b, apart) = (i, j, d);
+            }
+        }
+    }
+    let (mut one, mut two) = (Vec::new(), Vec::new());
+    for (i, &q) in pads.iter().enumerate() {
+        let first = i == a || (i != b && way[i].dot(way[a]) > way[i].dot(way[b]));
+        if first { &mut one } else { &mut two }.push(q);
+    }
+    for part in [one, two] {
+        let share = part.len() as f32 / pads.len() as f32;
+        let d = (heading * 0.8 + (middle(&part) - tip).normalize_or_zero()).normalize_or_zero();
+        bough(branches, tip, d, share_r(end_r, share).max(TWIG), &part, rnd);
+    }
+}
+
 /// Fork the end of a limb into two or three, and again, down to the twigs,
 /// which are collected in `twigs` for the foliage pass.
 #[allow(clippy::too_many_arguments)]
-fn fork(branches: &mut Vec<(Vec3, Vec3, f32)>, curve: Curve, pts: &[Vec3], dir: Vec3, out: Vec3, len: f32, r: f32, depth: u32, crook: f32, rnd: &mut dyn FnMut() -> f32, twigs: &mut Vec<Vec<Vec3>>) {
+fn fork(branches: &mut Vec<(Vec3, Vec3, f32)>, curve: Curve, pts: &[Vec3], dir: Vec3, out: Vec3, len: f32, r: f32, depth: u32, rnd: &mut dyn FnMut() -> f32, twigs: &mut Vec<Vec<Vec3>>) {
     let at = *pts.last().unwrap();
     if depth == 0 {
         twigs.push(pts.to_vec());
@@ -1641,15 +1757,13 @@ fn fork(branches: &mut Vec<(Vec3, Vec3, f32)>, curve: Curve, pts: &[Vec3], dir: 
         let o = (Vec3::new(az.cos(), 0.0, az.sin()) * 0.75 + out * 0.5).normalize_or_zero();
         let o = if o == Vec3::ZERO { out } else { o };
         let tilt = 0.20 + 0.22 * rnd();
-        // Crooked: the forks splay wider some of the time.
-        let tilt = if crook > 0.0 { tilt + crook * 0.25 * rnd() } else { tilt };
         let d = (dir * (1.0 - tilt) + o * tilt).normalize();
         let cr = share_r(r, 1.0 / n as f32);
         // Well under half the parent: the twigs stay inside the lobe of
         // foliage grown over them.
         let cl = len * (0.26 + 0.12 * rnd());
-        let (cp, cd) = trace(branches, curve, at, d, o, cl, cr, cr * 0.6, 3, crook, rnd);
-        fork(branches, curve, &cp, cd, o, cl, cr * 0.6, depth - 1, crook, rnd, twigs);
+        let (cp, cd) = trace(branches, curve, at, d, o, cl, cr, cr * 0.6, 3, rnd);
+        fork(branches, curve, &cp, cd, o, cl, cr * 0.6, depth - 1, rnd, twigs);
     }
 }
 
@@ -2163,6 +2277,7 @@ pub fn place_plants(w: &mut World) {
     } else {
         place_by_list(w, &mut taken, &room, &mut sow, &mut vines);
     }
+    dress_banks(w, &mut taken, &room, &mut sow);
     let mut trees = grow_all(w, &sow);
     trees.extend(place_growths(w));
     for (bi, ui, pi) in vines {
@@ -2172,11 +2287,80 @@ pub fn place_plants(w: &mut World) {
             place_vines(w, &mut trees, bi, ui, pi);
         }
     }
+    carried_vines(w, &mut trees);
     // Plants taking ruins in a wet, warm climate (overgrow.rs).
     if let Some(line) = super::overgrow::overgrow(w, &mut trees) {
         w.log.push(line);
     }
     w.trees = trees;
+}
+
+/// The plants of the world's turfed banks (`WorldDef::bank_dress`): reeds
+/// and tall grass up the face, a willow or two at the lip. They come after
+/// every biome's own plants, on the ground those left, so dressing the banks
+/// moves nothing else. A bank is far steeper than the plants' `max_slope`,
+/// which herbs and canes ignore here; a woody plant takes some more slope
+/// than usual.
+fn dress_banks(w: &mut World, taken: &mut [bool], room: &[f32], sow: &mut Vec<Sow>) {
+    let Some(dress) = w.def.bank_dress.clone().filter(|d| !d.plants.is_empty()) else { return };
+    let (turf, map) = super::gen::bank_map(w);
+    if turf <= 0.0 {
+        return;
+    }
+    for u in dress.plants.iter().filter(|u| w.lib.plant(&u.plant).is_none()) {
+        w.warnings.push(format!("bank_dress: unknown plant {}", u.plant));
+    }
+    if let Some(m) = dress.foot.as_ref().filter(|m| w.lib.material(m).is_none()) {
+        w.warnings.push(format!("bank_dress: unknown material {m}"));
+    }
+    let f = &w.f;
+    let n = f.n;
+    // The bank's cells, in order, with their height over the water.
+    let mut cells: Vec<(usize, f32)> = map
+        .iter()
+        .filter_map(|(&k, &(d, level))| {
+            let i = k as usize;
+            let rise = f.h[i] - level;
+            // The face, or the strip right by the water; the level meadow
+            // behind the lip is the biome's.
+            let face = (f.slope[i] > 0.45 && f.slope[i] < 3.2) || rise < 0.5;
+            (d < 15.0 && face && rise > -0.4 && f.water[i] == Water::None && f.h[i] > f.sea + 0.3).then_some((i, rise))
+        })
+        .collect();
+    cells.sort_unstable_by_key(|c| c.0);
+    let mut count = 0usize;
+    // Woody plants first: the rest fills in round them.
+    let mut plants: Vec<_> = dress.plants.iter().filter_map(|u| w.lib.plant(&u.plant).map(|pi| (u, pi))).collect();
+    plants.sort_by_key(|&(_, pi)| !woody(w.lib.plants[pi].form));
+    for (u, pi) in plants {
+        let plant = &w.lib.plants[pi];
+        let morphs = w.lib.plant_morphs(pi);
+        let seed = hash32(w.def.seed ^ name_key(&u.plant) ^ 0x6261_6e6b);
+        let is_woody = woody(plant.form);
+        for &(i, rise) in &cells {
+            if taken[i] || rise < u.rise[0] || rise > u.rise[1] || room[i] < plant.height[1] + 1.0 {
+                continue;
+            }
+            if is_woody && f.slope[i] > plant.max_slope + 0.5 {
+                continue;
+            }
+            let (x, z) = ((i % n) as i32, (i / n) as i32);
+            let h0 = hash2(x, z, seed);
+            let p = Vec2::new((x as f32 + 0.25 + 0.5 * unit(h0)) * CELL, (z as f32 + 0.25 + 0.5 * unit(hash32(h0 ^ 1))) * CELL);
+            // In patches, so the bank isn't one hedge.
+            let patch = if is_woody { 0.5 } else { super::noise::smoothstep(0.42, 0.6, fbm2(p.x / 11.0, p.y / 11.0, 2, seed) * 0.5 + 0.5) };
+            if unit(hash32(h0 ^ 2)) > u.density * patch * CELL * CELL {
+                continue;
+            }
+            if (f.height(p.x, p.y) - f.h[i]).abs() > 1.2 || (is_woody && crowded(taken, n, p, clear_of(plant.form))) {
+                continue;
+            }
+            taken[i] = true;
+            sow_at(w, sow, pi, &morphs, None, p, -rise, h0, seed, 1.0);
+            count += 1;
+        }
+    }
+    w.log.push(format!("bank dressing: {count} plants on {} cells of turfed bank", cells.len()));
 }
 
 /// Placement v1: each present biome's plant list in order. Every plant
@@ -3146,6 +3330,143 @@ fn down_face(w: &World, at: Vec2, out: Vec2, top: f32, len: f32) -> Vec<(Vec3, f
     pieces
 }
 
+/// The record of one hang of vine: `strands` are (top, length), and `swags`
+/// (one end, the other, sag) go in `branches`. The bounds cover both.
+fn vine_tree(w: &World, pi: usize, pick: Option<&MorphPick>, seed: u32, strands: Vec<(Vec3, f32)>, swags: Vec<(Vec3, Vec3, f32)>, s: u32) -> Option<super::gen::Tree> {
+    use super::gen::{Tree, TreeKind};
+    let p = &w.lib.plants[pi];
+    let plain = p.leaf.as_ref().and_then(|l| w.lib.material(l))?;
+    // How heavy the swags are (plant `swag`): carried to the stamp in the
+    // vine's `flare`, which a vine has no other use for.
+    let heavy = p.swag.unwrap_or(1.0).clamp(0.25, 4.0);
+    // A vine is one material all through, so its coat is drawn where it
+    // hangs: a curtain of wisteria is violet or lilac or white, and the next
+    // tree along carries another.
+    let leaf_at = |x: f32, z: f32| coat_at(&w.lib, pi, pick, x, z, seed).get("leaf").unwrap_or(plain);
+    // A vine turns with the year like any other leaf (world/season.rs). It
+    // keeps hanging where it hangs in winter, wearing that colour: a creeper
+    // stripped bare would leave nothing on the wall at all.
+    let autumn = p.autumn.as_ref().and_then(|a| w.lib.material(a)).unwrap_or(0);
+    if strands.is_empty() && swags.is_empty() {
+        return None;
+    }
+    let mut pts: Vec<Vec3> = strands.iter().map(|x| x.0).collect();
+    let mut lo = strands.iter().map(|x| x.0.y - x.1).fold(f32::MAX, f32::min);
+    for &(a, b, sag) in &swags {
+        pts.push(a);
+        pts.push(b);
+        // The low point, and the dangles hanging from the swag.
+        lo = lo.min(a.y.min(b.y) - sag - 1.4);
+    }
+    let n = pts.len() as f32;
+    let c = pts.iter().fold(Vec3::ZERO, |a, x| a + *x) / n;
+    let leaf = leaf_at(c.x, c.z);
+    let top = pts.iter().map(|x| x.y).fold(f32::MIN, f32::max);
+    let radius = pts.iter().map(|x| Vec2::new(x.x - c.x, x.z - c.z).length()).fold(0.0, f32::max) + 1.0;
+    Some(Tree {
+        pos: Vec3::new(c.x, lo, c.z),
+        kind: TreeKind::Vine,
+        trunk_h: 0.0,
+        trunk_r: 0.0,
+        blobs: strands.into_iter().map(|(c, l)| Blob::ball(c, l)).collect(),
+        canopy_lo: 0.0,
+        top: top - lo + 0.3,
+        radius,
+        leaf,
+        bark: leaf,
+        seed: s,
+        squash: 1.0,
+        branches: swags,
+        plant: pi as u16,
+        flare: heavy,
+        autumn,
+        flower: 0,
+        sticks: 0.0,
+        taper: crate::world::flora::TRUNK_TAPER,
+        tube_limbs: false,
+        blob_ids: Vec::new(),
+        tufts: Vec::new(),
+    })
+}
+
+/// The vines trees carry of their own (`PlantDef::vines`), hung on every one
+/// that is in leaf.
+fn carried_vines(w: &World, trees: &mut Vec<super::gen::Tree>) {
+    let mut add = Vec::new();
+    for t in trees.iter() {
+        let Some(p) = w.lib.plants.get(t.plant as usize) else { continue };
+        if p.vines.is_empty() || t.leaf == 0 || t.trunk_h <= 0.0 {
+            continue;
+        }
+        let share = (t.top / p.height[0]).min(1.0).powi(2);
+        for (k, load) in p.vines.iter().enumerate() {
+            let Some(pi) = w.lib.plant(&load.plant) else { continue };
+            let s = hash32(t.seed ^ 0x6c69_616e ^ (k as u32).wrapping_mul(0x9e37_79b9));
+            let (strands, loops) = hang_on(t, load, share, w.lib.plants[pi].height, &|x, z| w.f.height(x, z), &mut Rng::walker(s));
+            add.extend(vine_tree(w, pi, None, s, strands, loops, s));
+        }
+    }
+    trees.extend(add);
+}
+
+/// One vine's strands and loops on the tree `t`: strands off the underside of
+/// its limbs and round the edge of its crown, one in three of those on the
+/// limbs reaching nearly to the ground, and loops from limb to limb.
+#[allow(clippy::type_complexity)]
+fn hang_on(t: &super::gen::Tree, load: &crate::library::VineLoad, share: f32, long: [f32; 2], ground: &dyn Fn(f32, f32) -> f32, rng: &mut Rng) -> (Vec<(Vec3, f32)>, Vec<(Vec3, Vec3, f32)>) {
+    let mut rnd = || rng.unit();
+    let out = |q: Vec3| Vec2::new(q.x - t.pos.x, q.z - t.pos.z).length();
+    // Limbs, not twigs, and clear of the bole.
+    let limbs: Vec<&(Vec3, Vec3, f32)> = t.branches.iter().filter(|l| l.2 >= 0.18 && out((l.0 + l.1) * 0.5) > t.trunk_r * 1.6).collect();
+    let leafy: Vec<&Blob> = t.blobs.iter().filter(|b| b.r > 0.5).collect();
+    let on_limb = |rnd: &mut dyn FnMut() -> f32| {
+        let l = limbs[(rnd() * limbs.len() as f32) as usize % limbs.len()];
+        l.0.lerp(l.1, rnd()) - Vec3::Y * l.2 * 0.6
+    };
+    let mut strands = Vec::new();
+    let n = (lerp_range(load.strands, rnd()) * share).round() as usize;
+    for i in 0..n {
+        let limb = i % 2 == 0 && !limbs.is_empty();
+        let top = if limb || leafy.is_empty() {
+            if limbs.is_empty() {
+                break;
+            }
+            on_limb(&mut rnd)
+        } else {
+            // The outermost of three clumps, on the side away from the bole.
+            let pick = |u: f32| leafy[(u * leafy.len() as f32) as usize % leafy.len()];
+            let b = [pick(rnd()), pick(rnd()), pick(rnd())].into_iter().max_by(|a, b| out(a.c).total_cmp(&out(b.c))).unwrap();
+            let a = (b.c.z - t.pos.z).atan2(b.c.x - t.pos.x) + (rnd() - 0.5) * 2.4;
+            let q = 0.35 + 0.5 * rnd();
+            b.c + Vec3::new(a.cos() * b.r * q, 0.1, a.sin() * b.r * q)
+        };
+        let room = top.y - ground(top.x, top.z) - 0.6;
+        if room < 1.5 {
+            continue;
+        }
+        let len = if limb && rnd() < 0.34 { room - 1.5 * rnd() } else { lerp_range(long, rnd()).min(room * (0.55 + 0.4 * rnd())) };
+        strands.push((top, len.max(1.0)));
+    }
+    let mut loops = Vec::new();
+    let want = (lerp_range(load.loops, rnd()) * share).round() as usize;
+    for _ in 0..want * 12 {
+        if loops.len() >= want || limbs.is_empty() {
+            break;
+        }
+        let (a, b) = (on_limb(&mut rnd), on_limb(&mut rnd));
+        let span = Vec2::new(b.x - a.x, b.z - a.z).length();
+        if !(4.0..=13.0).contains(&span) || (a.y - b.y).abs() > span * 0.7 {
+            continue;
+        }
+        let mid = (a + b) * 0.5;
+        let sag = (span * (0.14 + 0.14 * rnd())).min(a.y.min(b.y) - ground(mid.x, mid.z) - 2.5);
+        if sag > span * 0.08 {
+            loops.push((a, b, sag));
+        }
+    }
+    (strands, loops)
+}
+
 /// A vine plant's strands on its hosts in biome `bi`: hanging from the crowns
 /// of broadleaf trees and swagged between neighbouring crowns, draping down
 /// from the lip of cliffs, and hanging on the outer walls of structures. The
@@ -3156,67 +3477,15 @@ fn place_vines(w: &World, trees: &mut Vec<super::gen::Tree>, bi: usize, ui: usiz
     use super::gen::{Tree, TreeKind};
     let u = &w.lib.biomes[bi].plants[ui];
     let p = &w.lib.plants[pi];
-    let Some(plain) = p.leaf.as_ref().and_then(|l| w.lib.material(l)) else {
+    if p.leaf.as_ref().and_then(|l| w.lib.material(l)).is_none() {
         return;
-    };
+    }
     let host = |h: &str| p.hosts.is_empty() || p.hosts.iter().any(|x| x == h);
     let seed = hash32(w.def.seed ^ name_key(&w.lib.biomes[bi].name) ^ use_key(w.def.seeds_v1(), ui, &u.plant, 0x85eb_ca6b) ^ 0x7669_6e65);
-    // How heavy the swags are (plant `swag`): carried to the stamp in the
-    // vine's `flare`, which a vine has no other use for.
+    // How heavy the swags are (plant `swag`).
     let heavy = p.swag.unwrap_or(1.0).clamp(0.25, 4.0);
-    // A vine is one material all through, so its coat is drawn where it
-    // hangs: a curtain of wisteria is violet or lilac or white, and the next
-    // tree along carries another.
-    let leaf_at = |x: f32, z: f32| coat_at(&w.lib, pi, u.morph.as_ref(), x, z, seed).get("leaf").unwrap_or(plain);
-    // A vine turns with the year like any other leaf (world/season.rs). It
-    // keeps hanging where it hangs in winter, wearing that colour: a creeper
-    // stripped bare would leave nothing on the wall at all.
-    let autumn = p.autumn.as_ref().and_then(|a| w.lib.material(a)).unwrap_or(0);
     let f = &w.f;
-    // Strands are (top, length); swags (one crown, the other, sag) go in
-    // `branches`. The record's bounds cover both.
-    let make = |strands: Vec<(Vec3, f32)>, swags: Vec<(Vec3, Vec3, f32)>, s: u32| -> Option<Tree> {
-        if strands.is_empty() && swags.is_empty() {
-            return None;
-        }
-        let mut pts: Vec<Vec3> = strands.iter().map(|x| x.0).collect();
-        let mut lo = strands.iter().map(|x| x.0.y - x.1).fold(f32::MAX, f32::min);
-        for &(a, b, sag) in &swags {
-            pts.push(a);
-            pts.push(b);
-            // The low point, and the dangles hanging from the swag.
-            lo = lo.min(a.y.min(b.y) - sag - 1.4);
-        }
-        let n = pts.len() as f32;
-        let c = pts.iter().fold(Vec3::ZERO, |a, x| a + *x) / n;
-        let leaf = leaf_at(c.x, c.z);
-        let top = pts.iter().map(|x| x.y).fold(f32::MIN, f32::max);
-        let radius = pts.iter().map(|x| Vec2::new(x.x - c.x, x.z - c.z).length()).fold(0.0, f32::max) + 1.0;
-        Some(Tree {
-            pos: Vec3::new(c.x, lo, c.z),
-            kind: TreeKind::Vine,
-            trunk_h: 0.0,
-            trunk_r: 0.0,
-            blobs: strands.into_iter().map(|(c, l)| Blob::ball(c, l)).collect(),
-            canopy_lo: 0.0,
-            top: top - lo + 0.3,
-            radius,
-            leaf,
-            bark: leaf,
-            seed: s,
-            squash: 1.0,
-            branches: swags,
-            plant: pi as u16,
-            flare: heavy,
-            autumn,
-            flower: 0,
-            sticks: 0.0,
-            taper: crate::world::flora::TRUNK_TAPER,
-            tube_limbs: false,
-            blob_ids: Vec::new(),
-            tufts: Vec::new(),
-        })
-    };
+    let make = |strands, swags, s| vine_tree(w, pi, u.morph.as_ref(), seed, strands, swags, s);
     let mut add = Vec::new();
     if host("tree") {
         // Broadleaf crowns by 8 m cell, for the swags between neighbours.
@@ -4176,6 +4445,77 @@ mod tests {
         }
     }
 
+    /// A crown grown from its leaves (`boughs`) is shut over the top, its
+    /// limbs all join, and every clump has wood in it.
+    #[test]
+    fn a_bough_crown_is_full_and_joined() {
+        let (lib, _) = Library::load(&crate::library::data_root());
+        let p = &lib.plants[lib.plant("xt_ceiba").expect("no xt_ceiba")];
+        for s in 0..24u32 {
+            let t = grow(&lib, p, Vec3::ZERO, hash32(s.wrapping_mul(2654435761)), Worn::default());
+            let (mut seen, mut shut) = (0, 0);
+            let r = p.crown_radius[0] * 0.75;
+            for i in -10..=10 {
+                for j in -10..=10 {
+                    let q = Vec2::new(i as f32, j as f32) * r / 10.0;
+                    if q.length() > r {
+                        continue;
+                    }
+                    seen += 1;
+                    shut += t.blobs.iter().any(|b| Vec2::new(b.c.x, b.c.z).distance(q) < b.r * 0.9) as usize;
+                }
+            }
+            assert!(shut * 100 >= seen * 93, "seed {s}: {shut} of {seen} shut");
+            assert!(t.top >= p.height[0] * 0.9 && t.top <= p.height[1] * 1.15, "seed {s}: top {:.1}", t.top);
+            assert!(t.radius <= p.crown_radius[1] * 1.5, "seed {s}: radius {:.1}", t.radius);
+            for b in &t.blobs {
+                assert!(t.branches.iter().any(|l| l.1.distance(b.c) < b.r * 0.7), "seed {s}: a clump with no wood");
+            }
+            for (i, l) in t.branches.iter().enumerate().skip(1) {
+                let trunk = l.0.x.hypot(l.0.z) < t.trunk_r && l.0.y <= t.trunk_h;
+                let joined = |m: &(Vec3, Vec3, f32)| {
+                    let d = m.1 - m.0;
+                    let k = ((l.0 - m.0).dot(d) / d.length_squared().max(1e-6)).clamp(0.0, 1.0);
+                    (m.0 + d * k).distance(l.0) < m.2 + l.2 + 0.6
+                };
+                assert!(trunk || t.branches[..i].iter().any(joined), "seed {s}: limb {i} hangs loose");
+            }
+        }
+    }
+
+    /// The ceiba's own vines: enough of them, every strand fixed to wood or
+    /// leaves and clear of the ground, every loop slung between limbs.
+    #[test]
+    fn a_ceiba_carries_its_vines() {
+        let (lib, _) = Library::load(&crate::library::data_root());
+        let p = &lib.plants[lib.plant("xt_ceiba").expect("no xt_ceiba")];
+        assert!(!p.vines.is_empty());
+        for s in 0..24u32 {
+            let t = grow(&lib, p, Vec3::ZERO, hash32(s.wrapping_mul(2654435761)), Worn::default());
+            for load in &p.vines {
+                let vine = &lib.plants[lib.plant(&load.plant).expect("no such vine")];
+                assert_eq!(vine.form, Form::Vine);
+                let (strands, loops) = hang_on(&t, load, 1.0, vine.height, &|_, _| 0.0, &mut Rng::walker(s));
+                assert!(strands.len() as f32 >= load.strands[0] * 0.8, "seed {s}: {} strands", strands.len());
+                assert!(loops.len() as f32 >= load.loops[0] * 0.5, "seed {s}: {} loops", loops.len());
+                let held = |q: Vec3| {
+                    t.blobs.iter().any(|b| b.c.distance(q) <= b.r)
+                        || t.branches.iter().any(|l| {
+                            let d = l.1 - l.0;
+                            let k = ((q - l.0).dot(d) / d.length_squared().max(1e-6)).clamp(0.0, 1.0);
+                            (l.0 + d * k).distance(q) <= l.2 + 0.05
+                        })
+                };
+                for &(top, len) in &strands {
+                    assert!(held(top) && top.y - len >= 0.5, "seed {s}: a loose strand at {top}");
+                }
+                for &(a, b, sag) in &loops {
+                    assert!(held(a) && held(b) && a.y.min(b.y) - sag > 2.0, "seed {s}: a loose loop");
+                }
+            }
+        }
+    }
+
     /// The year dresses a tree: an oak wears its autumn colour and then
     /// stands bare, keeping its trunk and limbs, while a fir never changes.
     /// And a wood turns tree by tree rather than all at once.
@@ -4366,7 +4706,7 @@ mod tests {
                     assert_eq!(v[pidx(c.x as usize, c.y as usize, c.z as usize)], t.leaf, "{} seed {s}: tuft at {q} not drawn", p.name);
                 }
                 let mut out = Vec::new();
-                scatter(v, false, None, [0, 0, 0], vsize, false, &|_, _| -1.0e6, &|_, _| 0.5, &mut out);
+                scatter(v, false, None, [0, 0, 0], vsize, false, &|_, _| -1.0e6, &|_, _| 0.5, &|_, _| None, &mut out);
                 // Bit 24 is REACH on a card, billboard or spray (kinds 0 to
                 // 2) and means something else on other kinds (litter's wet).
                 let reach: Vec<_> = out.iter().filter(|q| q[3] & REACH != 0 && (q[1] >> 8 & 255) <= 2).collect();

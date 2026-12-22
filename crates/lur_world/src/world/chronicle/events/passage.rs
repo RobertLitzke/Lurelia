@@ -15,6 +15,10 @@ use serde::Deserialize;
 pub struct Passage {
     path: Vec<Pos>,
     height: f32,
+    /// The centre line's height at each path point instead of `height`
+    /// everywhere: a stair down to a crypt.
+    #[serde(default)]
+    heights: Vec<f32>,
     radius: f32,
     #[serde(default)]
     lining: Option<crate::library::MatName>,
@@ -42,8 +46,28 @@ impl Process for Passage {
         let lining = self.lining.as_ref().map(|m| cx.mat(m)).transpose()?.unwrap_or(0);
         let wall = self.wall.as_ref().map(|m| cx.mat(m)).transpose()?.unwrap_or(0);
         let cave = crate::world::cave::kind(cx, self.cave.as_deref())?;
+        let lining = if lining != 0 { lining } else { crate::world::cave::lining(cx, cave) };
         let line = if self.wander > 0.0 { densify(&pts, self.wander, seed) } else { pts.clone() };
         let y = cx.f.sea + self.height;
+        if !self.heights.is_empty() && self.heights.len() != pts.len() {
+            cx.warnings.push(format!("passage: {} heights for {} points; using `height`", self.heights.len(), pts.len()));
+        }
+        let sea = cx.f.sea;
+        // The height `t` of the way along the path.
+        let at = |t: f32| -> f32 {
+            if self.heights.len() != pts.len() {
+                return y;
+            }
+            let mut left = t * pts.windows(2).map(|w| w[0].distance(w[1])).sum::<f32>();
+            for (w, h) in pts.windows(2).zip(self.heights.windows(2)) {
+                let len = w[0].distance(w[1]);
+                if left <= len {
+                    return sea + h[0] + (h[1] - h[0]) * left / len.max(1e-3);
+                }
+                left -= len;
+            }
+            sea + self.heights[pts.len() - 1]
+        };
         let n = line.len();
         let mut inside = 0.0;
         let mut total = 0.0;
@@ -63,7 +87,8 @@ impl Process for Passage {
             let k = ((s as f32 + 1.0) / (self.shafts as f32 + 1.0) * n as f32) as usize;
             let p = line[k.min(n - 1)];
             let top = cx.f.height(p.x, p.y) + 1.0;
-            shafts.push(Tube { a: Vec3::new(p.x, y, p.y), b: Vec3::new(p.x, top, p.y), r: self.radius * 0.6, lining: 0, wall: 0, cave });
+            let y = at(k.min(n - 1) as f32 / (n - 1).max(1) as f32);
+            shafts.push(Tube { a: Vec3::new(p.x, y, p.y), b: Vec3::new(p.x, top, p.y), r: self.radius * 0.6, lining: 0, wall: 0, cave, laid: false, along: 0.0 });
         }
         // Lined only under a real roof: where the rock over the tunnel is
         // thinner than the lining, it would show on the open ground.
@@ -76,15 +101,27 @@ impl Process for Passage {
             })
             .chain(std::iter::once(line[n - 1]))
             .collect();
+        // A built kind (`bays`) keeps its size and its square end, and counts
+        // its bays from where the passage begins.
+        let laid = crate::world::cave::built(cx, cave);
+        let mut along = 0.0;
         let mut segs = Vec::new();
+        let whole: f32 = fine.windows(2).map(|w| w[0].distance(w[1])).sum::<f32>().max(1e-3);
         for w in fine.windows(2) {
+            let (ya, yb) = (at(along / whole), at((along + w[0].distance(w[1])) / whole));
+            let y = ya.max(yb);
             // Rock over it and to both sides, or one wall of the tunnel is open.
             let d = (w[1] - w[0]).normalize_or_zero();
             let side = Vec2::new(-d.y, d.x) * (self.radius + 2.0);
             let mid = (w[0] + w[1]) * 0.5;
             let roof = [w[0], w[1], mid, mid + side, mid - side].iter().map(|p| cx.f.height(p.x, p.y)).fold(f32::MAX, f32::min);
             let lined = if roof > y + self.radius * 1.2 + 2.5 { lining } else { 0 };
-            segs.push(Tube { a: Vec3::new(w[0].x, y, w[0].y), b: Vec3::new(w[1].x, y, w[1].y), r: self.radius, lining: lined, wall, cave });
+            segs.push(Tube { a: Vec3::new(w[0].x, ya, w[0].y), b: Vec3::new(w[1].x, yb, w[1].y), r: self.radius, lining: lined, wall, cave, laid, along });
+            along += w[0].distance(w[1]);
+        }
+        if laid {
+            let tall = cx.state.get::<crate::world::cave::Caves>().0[cave as usize - 1].shape.tall;
+            crate::world::cave::clear_openings(cx, &segs, tall);
         }
         let tubes = &mut cx.state.get::<Tubes>().0;
         tubes.extend(segs);

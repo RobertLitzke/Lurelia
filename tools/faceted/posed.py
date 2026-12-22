@@ -67,7 +67,7 @@ def pose_mesh(data, level, pose, parents):
     grow = lambda a, b: (lambda t: t * t * (3 - 2 * t))(min(max((f - a) / (b - a), 0.0), 1.0))  # noqa: E731
     # a tip on a wing with a twin shrinks with it, toward the shoulder
     # (any other twin, the body's, swaps at once mid-fold)
-    wing = lambda b: b.startswith("wing_")  # noqa: E731
+    wing = lambda b: b.startswith(("wing_", "panel_"))  # noqa: E731
     swap = 1.0 if f >= 0.6 else 0.0
 
     def keep(b):
@@ -184,6 +184,71 @@ def bird_pose(data, rig, fold, inner_up, tip_up, tuck):
         pose["neck"] = (-reach, 0.0, 0.0)
     pose["head"] = (tip * rig.get("fly_head", 1.0) + reach, 0.0, 0.0)
     return pose
+
+
+def mat(q):
+    return np.stack([qrot(q, np.eye(3)[k]) for k in range(3)], 1)
+
+
+def euler_of(q):
+    """(pitch, yaw, roll) of a turn, as `bone_rot` takes them."""
+    R = mat(q)
+    return (math.asin(max(-1.0, min(1.0, -R[1, 2]))), math.atan2(R[0, 2], R[2, 2]), math.atan2(R[1, 0], R[1, 1]))
+
+
+def part_way(q, t):
+    """`t` of the way from no turn to `q`, the short way round (glam's slerp)."""
+    q = q if q[3] >= 0 else -q
+    a = 2 * math.acos(min(1.0, q[3]))
+    n = np.linalg.norm(q[:3])
+    return quat(q[:3] / n, a * t) if n > 1e-9 else np.array([0.0, 0.0, 0.0, 1.0])
+
+
+def spreads(rig):
+    """Whether this rig stands at rest and flies by its bones' `spread` angles (a pterosaur)."""
+    return any(b.get("spread") for b in rig.get("bones", []))
+
+
+def spread_pose(rig, open_=1.0, inner_up=0.04, tip_up=0.05, flex=0.0):
+    """flight.rs `compose_spread`: every bone `open_` of the way to its spread;
+    the limb that carries the wing beats by `inner_up`, the finger by
+    `tip_up` on top, `flex` of its way folded again on the upstroke, and the
+    membrane on the finger's bone keeps with the forearm."""
+    bones = {b["name"]: b for b in rig["bones"]}
+    Z = lambda a: quat((0, 0, 1), a)  # noqa: E731
+    inv = lambda q: np.array([-q[0], -q[1], -q[2], q[3]])  # noqa: E731
+    turn = {n: part_way(bone_rot(b.get("spread") or (0, 0, 0)), open_) for n, b in bones.items()}
+    for n, b in bones.items():
+        up = bones.get(b.get("parent"))
+        if b["role"] != "wing" or up is None or up["role"] == "wing":
+            continue
+        side = -1.0 if b.get("side") == "l" else 1.0
+        chain, q = [], up
+        while q["role"] == "leg":
+            chain.insert(0, q["name"])
+            q = bones[q["parent"]]
+        arm = np.array([0.0, 0.0, 0.0, 1.0])
+        for c in chain:
+            arm = qmul(arm, turn[c])
+        turn[n] = part_way(bone_rot(b["spread"]), open_ * (1.0 - flex))
+        turn[n] = qmul(qmul(inv(arm), qmul(Z(side * tip_up * open_), arm)), turn[n])
+        turn[chain[0]] = qmul(Z(side * inner_up * open_), turn[chain[0]])
+        for c in bones.values():
+            if c.get("parent") == n and c["role"] == "wing":
+                turn[c["name"]] = inv(turn[n])
+    pose = {n: euler_of(q) for n, q in turn.items()}
+    pose["_fold"] = 1.0 - open_
+    return pose
+
+
+SPREAD_POSES = [  # (label, open, inner wing's and tip's lift, flex)
+    ("standing", 0.0, 0.0, 0.0, 0.0),
+    ("half open", 0.5, 0.0, 0.0, 0.0),
+    ("gliding", 1.0, 0.04, 0.05, 0.0),
+    ("top of the stroke", 1.0, 0.42, 0.20, 0.0),
+    ("upstroke", 1.0, 0.10, -0.12, 0.08),
+    ("bottom of the stroke", 1.0, -0.26, -0.10, 0.0),
+]
 
 
 def sit_up_pose(data, rig):

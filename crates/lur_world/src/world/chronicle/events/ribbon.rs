@@ -35,6 +35,20 @@ pub struct Ribbon {
     /// follow the land: a bored passage, a walkway strung between towers.
     #[serde(default)]
     height: Option<f32>,
+    /// With a `height`: the path runs from inside one cliff or rock tower to
+    /// inside another, and the line is trimmed to the open run between them,
+    /// each end this many metres into the rock behind its face.
+    #[serde(default)]
+    to_rock: Option<f32>,
+    /// A deck kit laid as a bridge (`route::lay_bridge`): level, seated on
+    /// its two banks unless `height` says where, with a landing graded and
+    /// walled at each end and the nearest road carried on to it.
+    #[serde(default)]
+    bridge: bool,
+    /// For a graded kit: stretches held at a height while the rest follows
+    /// the land (`route::Level`).
+    #[serde(default)]
+    level: Vec<route::Level>,
     #[serde(default)]
     poi: Option<String>,
 }
@@ -62,7 +76,21 @@ impl Process for Ribbon {
         if self.meander > 0.0 {
             line = densify(&line, self.meander, cx.seed);
         }
-        let laid = route::lay_at(cx, &line, k, self.smooth, self.height);
+        if self.bridge {
+            let (laid, y) = route::lay_bridge(cx, &line, k, self.height.map(|h| cx.f.sea + h), self.to_rock);
+            if let Some(name) = &self.poi {
+                cx.pois.push(Poi { name: name.clone(), pos: (line[0] + line[line.len() - 1]) * 0.5, cause: cx.cause });
+            }
+            return Ok(format!("{} bridge {:.0} m, deck {:.1} m over the sea, {} piers", self.kit, laid.length, y - cx.f.sea, laid.piers));
+        }
+        if let (Some(bear), Some(h)) = (self.to_rock, self.height) {
+            let y = cx.f.sea + h;
+            match route::between_rock(cx, &line, y, bear) {
+                Some(l) => line = l,
+                None => cx.warnings.push(format!("ribbon {} at {:.0},{:.0}: no gap between rock at {h} m", self.kit, line[0].x, line[0].y)),
+            }
+        }
+        let laid = if self.level.is_empty() { route::lay_at(cx, &line, k, self.smooth, self.height) } else { route::lay_level(cx, &line, k, self.smooth, &self.level)? };
         if let Some(name) = &self.poi {
             cx.pois.push(Poi {
                 name: name.clone(),

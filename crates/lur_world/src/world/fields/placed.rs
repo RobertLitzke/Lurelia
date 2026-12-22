@@ -126,6 +126,16 @@ pub struct Tube {
     /// carved the old way: a round tube with a flat floor).
     #[serde(default)]
     pub cave: u16,
+    /// Laid by a `cave_system`, or of a built kind (`bays`): its radius is the size it is meant to be
+    /// there, so its kind's pacing doesn't swell or pinch it, and it ends in
+    /// a round wall where it ends. Other cave tubes run on past their ends
+    /// as far as their widest room reaches, which worlds are built round.
+    #[serde(default)]
+    pub laid: bool,
+    /// How far along its passage it begins, metres: where a built kind
+    /// counts its bays from.
+    #[serde(default)]
+    pub along: f32,
 }
 
 /// Something the chronicle asks to grow at an exact spot (a banyan on a

@@ -2,7 +2,7 @@
   "name": "velociraptor",
   "version": 3,
   "introduced_by": "dinosaurs",
-  "notes": "Velociraptor: a small raptor the size of a big turkey, 2 m long and half a metre at the hips, slim and long-legged, with a long low snout, feathered arms and tail fan and the sickle claw on each foot. Sandy buff spotted with brown, the wing feathers dark with pale tips. Hunts small animals in twos and threes. v2 at 28 mm voxels: capsule limbs, neck and tail, flat feathered arm blades and tail fan, eyes as ellipsoids.",
+  "notes": "Velociraptor: a small raptor the size of a big turkey, 2 m long and half a metre at the hips, slim and long-legged, with a long low snout, feathered arms and tail fan and the sickle claw on each foot. Sandy buff spotted with brown, the wing feathers dark with pale tips. Hunts in packs of five to nine. v2 at 28 mm voxels: capsule limbs, neck and tail, flat feathered arm blades and tail fan, eyes as ellipsoids.",
   "voxel": 0.028,
   "grid": [32, 32, 78],
   "half_w": 0.15,
@@ -25,12 +25,13 @@
     "movement": "skulk",
     "walk_speed": 1.4,
     "flee_speed": 10.0,
+    "pounce": 4.5,
     "wary": 12,
     "flightiness": 0.8,
     "juvenile_flightiness": 1.0,
     "flees_from": ["player", "utahraptor", "tyrannosaurus"],
     "hunts": ["compsognathus", "archaeopteryx", "lizard", "protoceratops"],
-    "group": {"size": [2, 4], "spacing": 1.5, "range": 10},
+    "group": {"size": [5, 9], "spacing": 1.5, "range": 18, "alignment": 1.0, "cohesion": 1.2},
     "voice": {
       "calls": [
         {"cry": "screech", "on": "chase", "size": 1.2, "boost": 2},
@@ -213,7 +214,8 @@
       {"name": "leg_l_low", "role": "leg", "parent": "leg_l", "joint": [12.354, 10.2, 27.703], "side": "l", "pair": 1},
       {"name": "leg_r", "role": "leg", "parent": "body", "joint": [19.035, 17.0, 30.746], "side": "r", "pair": 1},
       {"name": "leg_r_low", "role": "leg", "parent": "leg_r", "joint": [19.646, 10.2, 27.703], "side": "r", "pair": 1}
-    ]
+    ],
+    "stride": {"nod": 0.05, "lift": 0.15}
   },
   "vary": {"size": 0.1, "shade": 0.08},
   "realms": ["dinosaur"]

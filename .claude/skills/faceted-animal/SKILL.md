@@ -380,6 +380,11 @@ These came from his notes on the bull; check every new animal against them.
   as their voxel forms are). Glowing colours: define `glow(rgb)` and
   export.py writes each colour's fourth value. The user asked for the rime wolf
   as "a simple recoloration".
+- Raptors and big cats (2026-12-22): heads and bodies for a whole family are in
+  `animals/_raptor.py` and `animals/_cat.py`, with shared sculpting in `animals/_sculpt.py`; the
+  species modules pass their numbers in. A module's `MAX_TRIS` (near, far) is a ceiling
+  `tidy.py` `fit_budget` trims to on export, for a resculpt that must not cost more than the
+  mesh it replaces.
 - `animals/_form.py` is the helper for a form from a parent module: `swapped(base, names, fn, ...)`
   sets colours, constants or part functions on the base for one call, and `nearest_glow` gives
   each palette colour the glow of the nearest named one. Built on it (2026-12-13, the user asked each
@@ -702,6 +707,10 @@ These came from his notes on the bull; check every new animal against them.
   `posed.py` adds an "on its back (afloat)" row for a `back_float` creature. A one-bone leg
   can't bend: folded flat (pitch 1.0) the otter's fore paw sank 4 cm inside its chest, so
   measure each paw's height against the chest before trusting a render (0.6 shows).
+  The hind legs lie back beside the tail with the feet up, as the sheet has them (pitch -0.95,
+  2026-12-21); swung toward the head they stuck up in the air. `tidy.py` tries the back pose too
+  when it drops hidden faces. otter.json and sea_otter.json predate faceting v2 and were edited by
+  hand for this: a re-export refacets them and cuts them to 24 colours.
 - Don't tag a neck skin `body+head` when the head joint sits inside it: export.py handles the
   tag `body` first, so the body's axis comes from its own vertices (near zero), and that axis
   picks which neck vertices lie past the head joint and so the head's axis. On the red
@@ -813,8 +822,13 @@ The grey heron (`animals/heron.py`, from `refs/heron_standing.jpg` and
   wing; it only steers the wing while it shrinks. `build(wings="folded")`
   shows the standing bird as the game draws it, and `posed.py` draws the
   swap.
-- Keep spread wings thin: the heron's are 3.4 cm at the root down to 5 mm
-  at the tip, about half the eagle's.
+- Spread wings need depth (2026-12-21: they looked really thin; most outer wings were 2.5
+  to 5% of their chord and vanished edge-on). Trace the planform and don't worry about thickness:
+  `thicken.py`, which export.py runs on anything with a `wing_l_tip` and folded twins but the bats,
+  deepens the arm to about 0.17 of its chord and the hand to 0.11, keeping the outline, joints and
+  triangle count. The mesh file records it (`wing_depth`) so it isn't done twice. The hairline
+  "seam" at the wrist was the engine's (facets.rs `lap`, scene.wgsl `entity_normal_seam`), not
+  the meshes': seams.py reads 0.0 there.
 - Its standing side view's toes stand on the floor's shadow: the side mask
   (`refs/heron_side_mask.png`, REFS `mask=`) is the `edges` cut above the
   soles plus the olive toes picked out by saturation.
@@ -1112,9 +1126,12 @@ When several species go at once:
   horns). `_form.swapped` can swap part functions and `BONES` as well as tables.
 - A bone with role head whose parent is a head gets peck and look twice: bind its geometry
   to the parent (the pteranodon's beak). Two rigid membrane pieces on bones with different
-  spreads overlap rather than share an edge. On the spread rig, `compose_spread` never sets
-  `pose.fold`, so folded twins are dead weight; a folded pterosaur wing needs the finger
-  spread solved as a full rotation, chosen among equal Euler triples by its opening path.
+  spreads overlap rather than share an edge. A pterosaur (reworked 2026-12-21) stands with its wings as a folded twin
+  (`build_folded`, a slim pleated blade) and its flight pose is given as world directions
+  (`FLY_*` in pteranodon.py) that `spreads()` solves into the rig's angles; run the module to
+  check the library against it. `posed.spread_pose` poses it as the engine does. A limb that
+  bends near a right angle at rest (its elbow) is two overlapping skins, each `:rigid`: split by
+  the chain tag, export.py gave the forearm the whole arm.
 - On a small animal the top overlay is offset by (1 - model height) x tan 0.5 degrees
   (44 px on the plover); check its position before trusting the top IoU.
 
@@ -1213,3 +1230,11 @@ When several species go at once:
   (`spine_pts`, ten-point rings, the garter at 764). The eels may use twice the fish budget
   (wolf eel 322, garden eel 172). The octopus (`giant_octopus.py`, 1,206) has one six-sided skin
   an arm tagged with that arm's chain; seams.py never bends an arm, so check curls by script.
+- Deer and coyote, second pass (2026-12-21, both revised at the same triangle count).
+  The faces are upright slices whose points are read off the sheet's side and front panels
+  (`FACE_ROWS`, z then corner, side, cheek, jaw), skinned with `kit.RING_FIT` off so the corners stay:
+  use this for any new head in place of `head_half` rows. The whitetails share `_whitetail.py` (head,
+  ears, tail). The old ears opened backwards (a sign on `face`), so no cream showed from the front:
+  check an ear's hollow in the front view. The mule deer, mossback, lechwe
+  and unicorn take the same face through `_whitetail.py`'s `coat()`. `animals/coyote.py` makes the game's coyote again
+  (`export.py coyote --colours 60`); `refs/coyote-v3.json` is history.

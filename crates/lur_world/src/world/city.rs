@@ -144,6 +144,162 @@ pub struct Kit {
     /// What a generated town (`town` event, `world/town/`) is made of.
     #[serde(default)]
     pub town: TownKit,
+    /// What shows through the windows.
+    #[serde(default)]
+    pub rooms: RoomKit,
+    /// What stands on the streets of a generated town and hangs on its houses.
+    #[serde(default)]
+    pub dress: DressKit,
+    /// Who lives in a generated town (world/town/life.rs).
+    #[serde(default)]
+    pub folk: super::town::life::FolkKit,
+    /// How a plan 2 town's houses are built (`dwelling`).
+    #[serde(default)]
+    pub look: super::dwelling::Look,
+}
+
+/// Street lamps, cafe tables, shop signs and window boxes
+/// (`chronicle/events/town_dress.rs`). Whatever a kit leaves out, its towns
+/// go without, but for `fronts`, which has a little of everything.
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct DressKit {
+    /// The structure that lights the streets, and metres between two.
+    pub lamp: Option<String>,
+    pub lamp_gap: f32,
+    /// Structures for a table and its chairs, and materials for their `cloth`
+    /// slot (one to a cafe).
+    pub cafes: Vec<String>,
+    pub cafe_cloth: Vec<String>,
+    /// Sign styles: the name over a shopfront, one hung out from the wall,
+    /// and a board standing by the tables. Their `centre_m` is above the
+    /// shop's floor.
+    pub fascia: Option<String>,
+    pub hanging: Option<String>,
+    pub board: Option<String>,
+    /// What the shops and cafes are called; `|` starts a new line.
+    pub shop_names: Vec<String>,
+    pub cafe_names: Vec<String>,
+    /// Window boxes: what share of the houses have them, what they are made
+    /// of and the flowers in them (one kind to a house).
+    pub boxes: f32,
+    pub box_mat: Option<String>,
+    pub flowers: Vec<String>,
+    /// Structures put out against the front of each type of building
+    /// (`town::massing::Type::key`; `house` for a library house), and the
+    /// share of buildings that have any.
+    pub clutter: HashMap<String, Vec<String>>,
+    pub cluttered: f32,
+    /// Structures for the yard behind a house, and the share that have one.
+    pub yard: Vec<String>,
+    pub yards: f32,
+    /// What stands in the middle of a square, the market's first, and the
+    /// stalls round it.
+    pub centre: Vec<String>,
+    pub stalls: Vec<String>,
+    /// What the fronts of the houses have on and by them.
+    pub fronts: FrontKit,
+}
+
+/// The small things on a house's front (`fit_fronts`): each number is the
+/// share of the houses that have it, each list what it is made of, one to a
+/// house. Only buildings with a make (plan 2 towns) have any.
+#[derive(Deserialize, Clone, Debug)]
+#[serde(default)]
+pub struct FrontKit {
+    /// A step up to the door, standing out into the street.
+    pub stoops: f32,
+    /// Its stone: one that isn't `smooth`, or the step slumps to a ramp.
+    pub step_mats: Vec<String>,
+    /// A mat at the door.
+    pub mats: f32,
+    pub mat_mats: Vec<String>,
+    /// A lantern on the wall beside the door, lit after dark.
+    pub lanterns: f32,
+    pub lantern_mat: String,
+    pub bracket: String,
+    /// A box for the post on the other side of it.
+    pub mail: f32,
+    pub mail_mats: Vec<String>,
+    /// Pots by the door and along the wall, and what grows in them.
+    pub pots: f32,
+    pub pot_mats: Vec<String>,
+    pub plants: Vec<String>,
+    /// Ivy up the wall.
+    pub ivied: f32,
+    pub ivy_mat: String,
+}
+
+impl Default for FrontKit {
+    fn default() -> Self {
+        let all = |v: &[&str]| v.iter().map(|s| s.to_string()).collect();
+        FrontKit {
+            stoops: 0.3,
+            step_mats: all(&["stone_tiles", "stone_tiles", "brick_brown"]),
+            mats: 0.4,
+            mat_mats: all(&["straw_bound", "kite_cloth_red", "canvas", "kite_cloth_indigo"]),
+            lanterns: 0.4,
+            lantern_mat: "lantern_glass".into(),
+            bracket: "timber_frame".into(),
+            mail: 0.4,
+            mail_mats: all(&["kite_cloth_red", "kite_cloth_green", "kite_cloth_indigo", "rust_iron"]),
+            pots: 0.4,
+            pot_mats: all(&["terracotta", "terracotta", "door_wood"]),
+            plants: all(&["geranium_flowers", "hedge_leaves", "rose_flowers", "fern"]),
+            ivied: 0.12,
+            ivy_mat: "ivy_leaves".into(),
+        }
+    }
+}
+
+impl FrontKit {
+    fn materials(&self) -> impl Iterator<Item = &String> {
+        self.mat_mats.iter().chain(&self.step_mats).chain(&self.mail_mats).chain(&self.pot_mats).chain(&self.plants).chain([&self.lantern_mat, &self.bracket, &self.ivy_mat])
+    }
+}
+
+impl DressKit {
+    /// The materials named.
+    pub fn materials(&self) -> impl Iterator<Item = &String> {
+        self.cafe_cloth.iter().chain(&self.box_mat).chain(&self.flowers).chain(self.fronts.materials())
+    }
+}
+
+/// The materials of the rooms behind a building's windows (`room_voxel`).
+/// Each building draws its own from the lists; the lamp list is drawn from
+/// room by room, one name for each time the lights go on and off.
+#[derive(Deserialize, Clone, Debug)]
+#[serde(default)]
+pub struct RoomKit {
+    /// Walls and ceiling of a room nobody lights.
+    pub wall: String,
+    /// The same where a lamp is lit after dark (`MaterialDef::lamp`).
+    pub lamps: Vec<String>,
+    /// The lamps and the hearth of a room that can be gone into: lit at
+    /// every hour, since there is no daylight in there.
+    pub hall_lamp: String,
+    pub floors: Vec<String>,
+    /// Tables, shelves and beds.
+    pub wood: Vec<String>,
+    /// Curtains, blinds and bedding.
+    pub cloth: Vec<String>,
+    /// What stands on shelves and in shop windows.
+    pub goods: Vec<String>,
+}
+
+impl Default for RoomKit {
+    fn default() -> Self {
+        let all = |v: &[&str]| v.iter().map(|s| s.to_string()).collect();
+        RoomKit {
+            wall: "room_plaster".into(),
+            lamps: all(&["room_lamp_early", "room_lamp_evening", "room_lamp_late", "room_lamp_night"]),
+            hall_lamp: "hall_lamp".into(),
+            floors: all(&["weathered_planks", "maple_planks", "stone_tiles"]),
+            wood: all(&["door_wood", "oak_post", "maple_planks"]),
+            cloth: all(&["canvas", "kite_cloth_white", "kite_cloth_red", "kite_cloth_green", "kite_cloth_indigo", "kite_cloth_saffron"]),
+            goods: all(&["kite_cloth_red", "kite_cloth_saffron", "kite_cloth_green", "kite_cloth_indigo", "straw_bound", "trim_white"]),
+        }
+    }
 }
 
 /// The materials of a generated town, by district style (`grid`, `radial`,
@@ -377,6 +533,14 @@ impl Kit {
         .chain(self.town.church.iter())
         .chain(self.town.trees.iter())
         .chain(self.town.steps.iter())
+        .chain(std::iter::once(&self.rooms.wall))
+        .chain(self.rooms.lamps.iter())
+        .chain(std::iter::once(&self.rooms.hall_lamp))
+        .chain(self.rooms.floors.iter())
+        .chain(self.rooms.wood.iter())
+        .chain(self.rooms.cloth.iter())
+        .chain(self.rooms.goods.iter())
+        .chain(self.dress.materials())
     }
 }
 
@@ -406,6 +570,9 @@ pub struct BuildingDef {
     /// How far the roof overhangs the walls, metres (0.5 when left out).
     #[serde(default)]
     pub eave: Option<f32>,
+    /// A plan 2 town's typed building, and what its shutters are made of.
+    pub make: Option<super::dwelling::Make>,
+    pub shutters: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -526,6 +693,28 @@ pub struct Building {
     pub seed: u32,
     /// Stands on water (a houseboat): a hull under the floor.
     pub afloat: bool,
+    pub room: Room,
+    /// Window boxes: the box and what grows in it.
+    pub flowers: Option<(Mat, Mat)>,
+    /// How much ivy is on its walls, as `City::ivy`.
+    pub ivy: f32,
+    /// What is on and by its front (`fit_fronts`).
+    pub fittings: Option<Box<Fittings>>,
+    /// How a plan 2 town's typed building is put together.
+    pub make: Option<super::dwelling::Make>,
+}
+
+/// What the rooms behind a building's windows are made of.
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+pub struct Room {
+    pub wall: Mat,
+    /// Walls lit after dark, earliest to bed first.
+    pub lamps: [Mat; 4],
+    pub hall_lamp: Mat,
+    pub floor: Mat,
+    pub wood: Mat,
+    pub cloth: Mat,
+    pub goods: [Mat; 6],
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -636,6 +825,9 @@ pub struct Street {
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct City {
     pub buildings: Vec<Building>,
+    /// Paved squares and what each is paved with. A square's ground is its
+    /// own: a street that runs in ends at its edge, pavement and all.
+    pub squares: Vec<(super::town::Square, Mat)>,
     pub decks: Vec<Deck>,
     pub piers: Vec<Pier>,
     pub streets: Vec<Street>,
@@ -700,7 +892,7 @@ impl City {
         // a street carried to a bridge): this city's materials stand.
         if self.buildings.is_empty() && self.deck == AIR && self.pavement == AIR {
             let keep = std::mem::take(self);
-            let City { buildings, decks, piers, streets, trees, pads, .. } = keep;
+            let City { buildings, squares, decks, piers, streets, trees, pads, .. } = keep;
             *self = other;
             self.buildings.splice(0..0, buildings);
             self.decks.splice(0..0, decks);
@@ -708,6 +900,7 @@ impl City {
             self.streets.splice(0..0, streets);
             self.trees.splice(0..0, trees);
             self.pads.splice(0..0, pads);
+            self.squares.splice(0..0, squares);
             return;
         }
         self.buildings.extend(other.buildings);
@@ -715,6 +908,7 @@ impl City {
         self.piers.extend(other.piers);
         self.streets.extend(other.streets);
         self.pads.extend(other.pads);
+        self.squares.extend(other.squares);
         self.trees.extend(other.trees);
     }
 
@@ -777,6 +971,9 @@ impl City {
     /// what lies there; its pavement gives way to any street's carriageway.
     pub fn street_at(&self, x: f32, z: f32) -> Mat {
         let p = Vec2::new(x, z);
+        if let Some((_, m)) = self.squares.iter().find(|(sq, _)| sq.contains(p, 0.0)) {
+            return *m;
+        }
         let mut pad_walk = false;
         if let Some(list) = self.pad_grid.get(&(bucket(x), bucket(z))) {
             for &k in list {
@@ -993,6 +1190,12 @@ impl Building {
         match self.roof {
             Roof::Flat => self.wall_top,
             Roof::Hip => self.wall_top + (d_in * self.pitch).min(self.max_rise),
+            Roof::Gable if self.make.as_ref().is_some_and(|m| m.lean) => {
+                let r = &self.rings[0];
+                let n = Vec2::new(-self.axis.y, self.axis.x);
+                let v = (p - r[self.door_edge]).dot(n).abs();
+                self.wall_top + ((self.half_w * 2.0 - v) * self.pitch).min(self.max_rise)
+            }
             Roof::Gable => {
                 let n = Vec2::new(-self.axis.y, self.axis.x);
                 let v = (p.dot(n) - self.ridge).abs();
@@ -1012,11 +1215,16 @@ impl Building {
     }
 }
 
-/// Window opening on a wall at height `yin` into floor `fl`, `t` metres along an
-/// edge of length `len`. Returns 1 for a window, 2 for a shopfront, 0 for wall.
-fn opening(b: &Building, fl: i32, yin: f32, t: f32, len: f32) -> u8 {
-    if len < 2.0 || t < 0.6 || t > len - 0.6 {
-        return 0;
+/// The window bays along an edge of length `len` on floor `fl`: the width of a
+/// bay, half the window's, its sill and head above the floor, and what it is
+/// (1 a window, 2 a shopfront).
+fn bays(b: &Building, fl: i32, len: f32) -> (f32, f32, f32, f32, u8) {
+    if let Some(m) = &b.make {
+        let w = m.win[(fl > 0) as usize];
+        let span = len - 1.0;
+        // At least a window's width of wall between two.
+        let bay = span / (span / w.bay.max(1.0)).round().max(1.0);
+        return (bay, (w.width * 0.5).min(bay * 0.42), w.y0, w.y1, w.kind);
     }
     let (bay, win, y0, y1, kind): (f32, f32, f32, f32, u8) = match (b.style, fl) {
         (Style::House, _) => (3.0, b.win_w, 0.85, 2.2, 1),
@@ -1025,22 +1233,208 @@ fn opening(b: &Building, fl: i32, yin: f32, t: f32, len: f32) -> u8 {
         (Style::Industrial, _) => (6.0, 4.0, 3.9, 5.1, 1),
         (Style::Church, _) => (4.0, 1.3, 1.6, 5.6, 1),
     };
+    let span = len - 1.2;
+    let w = span / (span / (bay * b.bay)).round().max(1.0);
+    (w, (win * 0.5).min(w * 0.4), y0, y1, kind)
+}
+
+/// Window opening on a wall at height `yin` into floor `fl`, `t` metres along an
+/// edge of length `len`. Returns 1 for a window, 2 for a shopfront, 0 for wall.
+fn opening(b: &Building, fl: i32, yin: f32, t: f32, len: f32) -> u8 {
+    if len < 2.0 || t < 0.6 || t > len - 0.6 {
+        return 0;
+    }
+    let (w, half, y0, y1, kind) = bays(b, fl, len);
+    // A typed building's bays fill the wall from half a metre in.
+    let t = if b.make.is_some() { t + 0.1 } else { t };
     if yin < y0 || yin >= y1 {
         return 0;
     }
-    let span = len - 1.2;
-    let bays = (span / (bay * b.bay)).round().max(1.0);
-    let w = span / bays;
-    let tt = (t - 0.6) % w;
-    if (tt - w * 0.5).abs() < (win * 0.5).min(w * 0.4) {
+    if ((t - 0.6) % w - w * 0.5).abs() < half {
         kind
     } else {
         0
     }
 }
 
+/// Is there a window at `t` on this wall of a typed building? None where
+/// another building stands against it, nor over the door or an arch.
+fn windowed(b: &Building, fl: i32, ring: usize, edge: usize, t: f32, len: f32) -> bool {
+    let Some(m) = &b.make else { return true };
+    if ring != 0 {
+        return true;
+    }
+    let foot = if fl == 0 { 0.0 } else { m.ground + (fl - 1) as f32 * b.floor };
+    if m.blind.get(edge).is_some_and(|&top| foot < top) {
+        return false;
+    }
+    if edge != b.door_edge {
+        return true;
+    }
+    let (w, half, _, _, kind) = bays(b, fl, len);
+    let mid = 0.5 + (((t - 0.5) / w).floor() + 0.5) * w;
+    if fl > 0 {
+        return !m.hoist || (mid - len * 0.5).abs() > half + 0.8;
+    }
+    let door = if m.wide.is_some() { m.wide.unwrap().0 + 0.2 } else if m.door && kind != 2 { 0.75 } else { 0.0 };
+    if door > 0.0 && (mid - b.door_t).abs() < half + door {
+        return false;
+    }
+    !m.arch.is_some_and(|(at, hw, _)| (mid - at * len).abs() < half + hw + 0.2)
+}
+
+/// How far a room goes back behind its window, metres. The rest of the
+/// building is solid: nobody can see it, and it costs no faces.
+const ROOM_M: f32 = 1.5;
+/// The same behind a shopfront.
+const SHOP_M: f32 = 2.25;
+
+/// A voxel behind the wall and its glass: a shallow furnished room along every
+/// wall with windows, or None in the solid core. `e` is how far it is in from
+/// the back of the glass, `d` from the wall's face, `yf` its height over the
+/// ground floor, `under` how far it is below the wall top. Rooms take one or
+/// two window bays. Voxels too coarse to furnish draw the room's back wall
+/// straight behind the glass, so a window keeps its colour and its light at
+/// any distance.
+#[allow(clippy::too_many_arguments)]
+fn room_voxel(b: &Building, yf: f32, under: f32, d: f32, ring: usize, edge: usize, t: f32, len: f32, vs: f32) -> Option<Mat> {
+    let e = d - vs * 2.0;
+    let s = t - 0.6;
+    if len < 2.0 || s < 0.0 || s > len - 1.2 {
+        return None;
+    }
+    let (fl, yin) = floor_of(b, yf);
+    let shop = b.style == Style::Shop && fl == 0;
+    let depth = if shop { SHOP_M } else { ROOM_M };
+    if e >= depth + vs || (vs > 0.3 && e >= vs) {
+        return None;
+    }
+    if !windowed(b, fl, ring, edge, t, len) {
+        return None;
+    }
+    let (w, half, y0, y1, kind) = bays(b, fl, len);
+    if kind == 0 {
+        return None;
+    }
+    let s = if b.make.is_some() { s + 0.1 } else { s };
+    let k = (s / w) as i32;
+    let wall = (edge * 8 + ring * 4096) as i32;
+    let off = (hash(wall, fl, b.seed ^ 0x51) < 0.5) as i32;
+    let id = (k + off) / 2;
+    let roll = |n: u32| hash(wall + 1000 * id, fl, b.seed ^ n.wrapping_mul(0x9e37_79b9));
+    // Whether anyone is in after dark, and until when.
+    let home = match (b.style, fl) {
+        (Style::Shop, 0) => 0.8,
+        (Style::Industrial, _) => 0.15,
+        (Style::Church, _) => 0.3,
+        _ => 0.65,
+    };
+    let lit = roll(1) < home;
+    let hours = roll(2);
+    let lamp = b.room.lamps[[0.3, 0.65, 0.9].iter().filter(|&&q| hours >= q).count()];
+    let back = if lit { lamp } else { b.room.wall };
+    if vs > 0.3 || e >= depth {
+        return Some(back);
+    }
+    // Floor, ceiling, the walls between rooms, and one across each corner,
+    // where the next wall's rooms begin.
+    let high = match &b.make {
+        Some(m) if fl == 0 => m.ground,
+        _ if shop => 4.2,
+        _ => b.floor,
+    };
+    if yin < vs {
+        return Some(b.room.floor);
+    }
+    if yin >= high - vs || under < vs {
+        return Some(back);
+    }
+    let x = s - k as f32 * w;
+    let first = (k + off) % 2 == 0;
+    if (first && x < vs) || (!first && x >= w - vs) || t - d < vs || len - t - d < vs {
+        return Some(back);
+    }
+    let a = x - w * 0.5;
+    let r = &b.room;
+    let goods = |i: f32, j: f32| r.goods[(hash((i * 4.0).floor() as i32, (j * 4.0).floor() as i32 + wall, b.seed ^ 0x77 ^ id as u32) * 6.0) as usize % 6];
+    // Shelves against the back wall, a board every half metre.
+    let shelves = |top: f32| {
+        (e >= depth - 0.5 && yin < top).then(|| {
+            if (yin % 0.5) < vs {
+                Some(r.wood)
+            } else {
+                (hash((a * 4.0).floor() as i32 + 64 * k, (yin * 2.0) as i32, b.seed ^ 0x33) < 0.75).then(|| goods(a + 100.0 * k as f32, yin))
+            }
+        })
+    };
+    if shop {
+        // A stepped display in the window, and stocked shelves behind.
+        if e < 0.75 && a.abs() < half {
+            let pile = 0.75 + 0.75 * hash((a * 2.0).floor() as i32, k, b.seed ^ 0x44);
+            if yin < 0.75 {
+                return Some(r.wood);
+            }
+            if yin < pile {
+                return Some(goods((a * 2.0).floor(), 0.0));
+            }
+        }
+        return Some(shelves(2.75).flatten().unwrap_or(AIR));
+    }
+    if matches!(b.style, Style::Industrial | Style::Church) {
+        return Some(AIR);
+    }
+    // Curtains, just inside the glass, each window its own way.
+    let c = hash(wall + k, fl, b.seed ^ 0x61);
+    if e < vs && a.abs() < half + vs && yin >= y0 - vs && yin < y1 + vs {
+        let drawn = if c < 0.2 {
+            false
+        } else if c < 0.6 {
+            a.abs() > half - 0.25
+        } else if c < 0.78 {
+            yin > y1 - 0.5
+        } else if c < 0.9 {
+            a > half * 0.2
+        } else {
+            true
+        };
+        if drawn {
+            return Some(r.cloth);
+        }
+    }
+    // A plant or a jug on a sill.
+    if c < 0.2 && e < 0.5 && a.abs() < 0.25 && yin >= y0 - vs && yin < y0 + 0.4 {
+        return Some(if yin < y0 { r.wood } else { goods(k as f32, 9.0) });
+    }
+    // A hanging lamp over the middle of the room, high enough to be seen
+    // from the street.
+    if first && a.abs() < 0.26 && (0.5..1.0).contains(&e) && yin >= high - 0.75 {
+        return Some(if yin < high - 0.5 { back } else { r.wood });
+    }
+    let made = match (roll(3) * 4.0) as i32 {
+        // A table.
+        0 if (0.25..1.25).contains(&e) && a.abs() < 0.75 => {
+            if (0.75..1.0).contains(&yin) || (yin < 0.75 && a.abs() > 0.5) {
+                Some(r.wood)
+            } else {
+                None
+            }
+        }
+        1 if a.abs() < 0.9 => shelves(2.25).flatten(),
+        // A bed under the window.
+        2 if e >= 0.25 && a.abs() < 1.0 && yin < 0.75 => Some(if yin < 0.5 { r.wood } else { r.cloth }),
+        // A dresser, and a picture over it.
+        3 if e >= depth - 0.5 && a.abs() < 0.6 && yin < 1.0 => Some(r.wood),
+        3 if e >= depth - vs && a.abs() < 0.5 && (1.4..2.1).contains(&yin) => Some(goods(k as f32, 3.0)),
+        _ => None,
+    };
+    Some(made.unwrap_or(AIR))
+}
+
 /// Floor index and height within it, `y` metres above the ground floor.
 fn floor_of(b: &Building, y: f32) -> (i32, f32) {
+    if let Some(m) = &b.make {
+        return if y < m.ground { (0, y) } else { (1 + ((y - m.ground) / b.floor) as i32, (y - m.ground) % b.floor) };
+    }
     if b.style == Style::Shop {
         if y < 4.2 {
             (0, y)
@@ -1055,14 +1449,14 @@ fn floor_of(b: &Building, y: f32) -> (i32, f32) {
 /// Ivy over a wall voxel: patches that climb from the ground and thin out with
 /// height, a few reaching the eaves.
 fn ivy_at(c: &City, b: &Building, p: Vec2, ym: f32) -> bool {
-    if c.ivy <= 0.0 || c.ivy_mat == 0 {
+    if b.ivy <= 0.0 || c.ivy_mat == 0 {
         return false;
     }
     let y = ym - b.base;
     let n = super::noise::perlin3(p.x * 0.45, ym * 0.22, p.y * 0.45, b.seed) * 0.5 + 0.5;
-    let reach = 3.0 + 14.0 * c.ivy * (super::noise::perlin2(p.x * 0.15, p.y * 0.15, b.seed ^ 7) * 0.5 + 0.5);
+    let reach = 3.0 + 14.0 * b.ivy * (super::noise::perlin2(p.x * 0.15, p.y * 0.15, b.seed ^ 7) * 0.5 + 0.5);
     let fine = super::noise::perlin3(p.x * 2.1, ym * 2.1, p.y * 2.1, b.seed ^ 3);
-    (0.35 + 0.65 * n) * (1.0 - (y / reach).min(1.2)) + 0.12 * fine > 1.0 - c.ivy
+    (0.35 + 0.65 * n) * (1.0 - (y / reach).min(1.2)) + 0.12 * fine > 1.0 - b.ivy
 }
 
 /// The material for one voxel of a building column inside its outline, or None
@@ -1077,6 +1471,327 @@ fn inside_voxel(c: &City, b: &Building, ym: f32, ground: f32, p: Vec2, d: f32, r
         }
         return if ym > ground - 0.3 && y > -6.0 { Some(b.plinth_mat) } else { None };
     }
+    if let Some(mk) = &b.make {
+        if let Some(m) = made_voxel(c, b, mk, ym, p, d, ring, edge, t, len, vs) {
+            return Some(m);
+        }
+    }
+    // Upper floors that stand out over the street carry their wall with them.
+    let d = match &b.make {
+        Some(mk) if mk.jetty > 0.0 && ring == 0 && edge == b.door_edge && y >= b.plinth + mk.ground => d + mk.jetty,
+        _ => d,
+    };
+    wall_voxel(c, b, ym, ground, p, d, ring, edge, t, len, vs)
+}
+
+/// What a typed building's own parts put at a voxel inside its outline: the
+/// arch through it, its wide doors, loading doors, dormers, end walls that
+/// stand past the roof and a second chimney.
+#[allow(clippy::too_many_arguments)]
+fn made_voxel(c: &City, b: &Building, mk: &super::dwelling::Make, ym: f32, p: Vec2, d: f32, ring: usize, edge: usize, t: f32, len: f32, vs: f32) -> Option<Mat> {
+    let r = &b.rings[0];
+    let yf = ym - b.base - b.plinth;
+    let (a, e) = (r[b.door_edge], r[(b.door_edge + 1) % r.len()]);
+    let flen = a.distance(e);
+    let u = (e - a) / flen.max(0.1);
+    // Along the front, and how far behind it.
+    let tf = (p - a).dot(u);
+    let df = (p - a).perp_dot(u).abs();
+    if let Some((at, hw, h)) = mk.arch {
+        let x = (tf - at * flen).abs();
+        if x < hw && yf < h - 0.5 * (x / hw).powi(2) {
+            return (yf >= 0.0).then_some(AIR);
+        }
+    }
+    let front = ring == 0 && edge == b.door_edge;
+    if let (Some((hw, h)), true) = (mk.wide, front && d < vs * 2.0) {
+        let x = (t - b.door_t).abs();
+        if x < hw && yf < h {
+            // A smithy's stand open all day.
+            return Some(if d < vs || mk.hall { AIR } else if x < 0.13 { b.trim } else { b.door_mat });
+        }
+        if d < vs && x < hw + 0.25 && yf < h + 0.25 {
+            return Some(b.trim);
+        }
+    }
+    if mk.hoist && front && d < vs * 2.0 && yf >= mk.ground && ym < b.wall_top - 0.25 {
+        let (x, yin) = ((t - len * 0.5).abs(), (yf - mk.ground) % b.floor);
+        if x < 0.65 && yin < 2.1 {
+            return Some(if d < vs { AIR } else { b.door_mat });
+        }
+        if d < vs && x < 0.9 && yin < 2.35 {
+            return Some(b.trim);
+        }
+    }
+    if mk.hall {
+        if let Some(m) = hall_voxel(c, b, mk, yf, ym, p, d, ring, edge, t, len, tf, df, flen, vs) {
+            return Some(m);
+        }
+    }
+    if ym < b.wall_top - 0.5 {
+        return None;
+    }
+    if let Some((q, top)) = mk.stack {
+        let q = p - q;
+        if ym < top && q.dot(b.axis).abs() < 0.45 && q.perp_dot(b.axis).abs() < 0.45 {
+            return Some(if ym >= top - 0.25 { c.metal } else { c.chimney });
+        }
+    }
+    let up = ym - b.wall_top;
+    if up < 0.0 {
+        return None;
+    }
+    if mk.parapet > 0.0 && ring == 0 && d < 0.35 && b.gable_end(edge) {
+        let top = b.roof_line(p, d) + 0.3 + mk.parapet;
+        if ym < top {
+            return Some(if ym >= top - 0.25 { b.trim } else { b.wall });
+        }
+    }
+    if mk.dormers && up < 2.0 && df >= 0.4 && df < b.half_w {
+        let n = ((flen - 1.0) / 3.2).floor().max(1.0);
+        let w = (flen - 1.0) / n;
+        let x = ((tf - 0.5).rem_euclid(w) - w * 0.5).abs();
+        let inside = tf > 0.5 && tf < flen - 0.5;
+        // Its own little gable over the window.
+        let top = 1.95 - x * 0.7;
+        if inside && x < 0.8 && up < top && ym >= b.roof_line(p, d) - 0.5 {
+            if up >= top - 0.3 {
+                return Some(b.roof_mat);
+            }
+            if x < 0.45 && (0.4..1.3).contains(&up) && df < 1.15 {
+                return Some(if df < 0.4 + vs { c.glass } else if df < 0.9 { AIR } else { b.room.lamps[(b.seed >> 9) as usize % 4] });
+            }
+            return Some(if df < 0.4 + vs { b.trim } else { b.wall });
+        }
+    }
+    None
+}
+
+/// The room inside a building that can be gone into, and the way in. None
+/// for its walls and what is above its ceiling. `tf` is metres along its
+/// front, `df` metres behind it.
+#[allow(clippy::too_many_arguments)]
+fn hall_voxel(c: &City, b: &Building, mk: &super::dwelling::Make, yf: f32, ym: f32, p: Vec2, d: f32, ring: usize, edge: usize, t: f32, len: f32, tf: f32, df: f32, flen: f32, vs: f32) -> Option<Mat> {
+    let front = ring == 0 && edge == b.door_edge;
+    use super::town::massing::Type;
+    let ty = mk.ty?;
+    if yf < 0.0 {
+        return None;
+    }
+    if d < vs * 2.0 {
+        // The door stands open.
+        let door = front && mk.wide.is_none() && (t - b.door_t).abs() < 0.65 && yf < 2.25;
+        if door {
+            return Some(AIR);
+        }
+        // A bell chamber's windows have no glass.
+        if ty == Type::Belfry && ym < b.wall_top {
+            let (fl, yin) = floor_of(b, yf);
+            if fl as f32 >= belfry_top(b, mk).1 && windowed(b, fl, ring, edge, t, len) && opening(b, fl, yin, t, len) > 0 {
+                return Some(AIR);
+            }
+        }
+        return None;
+    }
+    let r = &b.room;
+    let deep = hall_depth(b);
+    let lamp = r.hall_lamp;
+    if ty == Type::Belfry {
+        let (top, _) = belfry_top(b, mk);
+        let mid = b.rings[0].iter().copied().sum::<Vec2>() / b.rings[0].len() as f32;
+        let q = p - mid;
+        let turn = (q.y.atan2(q.x) / std::f32::consts::TAU).rem_euclid(1.0);
+        const PITCH: f32 = 3.0;
+        if yf < top {
+            if q.length() < 0.3 {
+                return Some(r.wood);
+            }
+            // The landing, over the last of the stair's turn.
+            let end = (top / PITCH).rem_euclid(1.0);
+            if yf >= top - 0.25 && (turn - end).rem_euclid(1.0) < 0.3 {
+                return Some(r.floor);
+            }
+            // Treads: each a quarter metre high, wound round the newel.
+            let up = ((yf - turn * PITCH) / PITCH).round() * PITCH + turn * PITCH;
+            let tread = (up / 0.25).floor() * 0.25;
+            if tread >= 0.0 && tread < top && yf >= tread - 0.25 && yf < tread + 0.01 {
+                return Some(b.wall);
+            }
+            return Some(AIR);
+        }
+        if ym >= b.wall_top - vs {
+            return None;
+        }
+        // The bell, hung from a beam.
+        let h = b.wall_top - vs - ym;
+        if q.x.abs() < 0.15 && h < 0.5 {
+            return Some(r.wood);
+        }
+        let bell = if h < 0.9 { 0.3 } else if h < 1.4 { 0.45 } else { 0.6 };
+        if (0.5..1.6).contains(&h) && q.length() < bell {
+            return Some(c.metal);
+        }
+        return Some(AIR);
+    }
+    let high = mk.ground;
+    if ty == Type::Church {
+        // Open to the rafters; pews either side of an aisle, an altar at
+        // the far end.
+        if ym >= b.wall_top && ym >= b.roof_line(p, d) - 0.4 {
+            return None;
+        }
+        if yf < vs {
+            return Some(r.floor);
+        }
+        let n = Vec2::new(-b.axis.y, b.axis.x);
+        let (lo, hi) = b.rings[0].iter().fold((f32::MAX, f32::MIN), |(l, h), q| (l.min(q.dot(b.axis)), h.max(q.dot(b.axis))));
+        let (s, x) = (p.dot(b.axis) - lo, (p.dot(n) - b.ridge).abs());
+        let long = hi - lo;
+        if s > long - 2.25 && s < long - 1.25 && x < 1.25 && yf < 1.25 {
+            return Some(if yf >= 1.0 { r.cloth } else { b.trim });
+        }
+        // The side door's way in is kept clear of pews.
+        let clear = df < 2.0 && (tf - b.door_t).abs() < 1.1;
+        if s > 2.0 && s < long - 4.0 && x > 0.8 && x < b.half_w - 1.1 && !clear {
+            let k = s.rem_euclid(1.25);
+            if (k < 0.5 && (0.5..0.75).contains(&yf)) || (k < 0.25 && yf < 1.25) {
+                return Some(r.wood);
+            }
+        }
+        if x < 0.2 && s.rem_euclid(5.0) < 0.4 && (3.75..4.25).contains(&yf) {
+            return Some(lamp);
+        }
+        return Some(AIR);
+    }
+    if yf >= high {
+        return None;
+    }
+    if yf >= high - vs {
+        return Some(r.wood);
+    }
+    if yf < vs {
+        return Some(r.floor);
+    }
+    // A wall between the room and an arch through the building.
+    if mk.arch.is_some_and(|(at, hw, _)| (tf - at * flen).abs() < hw + 0.3) {
+        return Some(b.wall);
+    }
+    // The hearth under the chimney.
+    if b.chimney.1 > 0.0 {
+        let q = p - b.chimney.0;
+        let (x, z) = (q.dot(b.axis).abs(), q.perp_dot(b.axis).abs());
+        if x < 0.8 && z < 1.0 {
+            let fire = z < 0.5 && yf < 1.25 && x > 0.2;
+            return Some(if !fire { c.chimney } else if yf < 0.75 { lamp } else { AIR });
+        }
+    }
+    let goods = |i: f32, j: f32| r.goods[(hash((i * 4.0).floor() as i32, (j * 4.0).floor() as i32, b.seed ^ 0x77) * 6.0) as usize % 6];
+    if ty == Type::Smithy {
+        // The anvil on its block, in the middle of the floor.
+        let (x, z) = ((tf - flen * 0.5).abs(), (df - deep * 0.5).abs());
+        if x < 0.25 && z < 0.25 && yf < 0.75 {
+            return Some(r.wood);
+        }
+        if x < 0.5 && z < 0.25 && (0.75..1.0).contains(&yf) {
+            return Some(c.metal);
+        }
+        // A bench along the back with tools over it.
+        if df > deep - 1.25 && (tf - flen * 0.5).abs() < flen * 0.5 - 1.6 {
+            if (0.75..1.0).contains(&yf) || (yf < 0.75 && tf.rem_euclid(1.5) < 0.25) {
+                return Some(r.wood);
+            }
+            if df > deep - 0.75 && (1.5..2.0).contains(&yf) && tf.rem_euclid(0.75) < 0.25 {
+                return Some(c.metal);
+            }
+        }
+        return Some(AIR);
+    }
+    // The inn: a bar across the back with bottles behind it, and tables
+    // with benches between it and the door.
+    let bar = deep - 2.4;
+    if tf > 1.5 && tf < flen - 1.5 {
+        if (bar..bar + 0.5).contains(&df) && tf < flen - 2.75 && yf < 1.25 {
+            return Some(if yf >= 1.0 { b.trim } else { r.wood });
+        }
+        if df > deep - 1.0 && yf < 2.25 {
+            return Some(if yf.rem_euclid(0.5) < 0.25 { r.wood } else { goods(tf, yf) });
+        }
+    }
+    let (x, z) = (tf.rem_euclid(2.75) - 1.375, df - 1.0 - (bar - 1.9) * 0.5);
+    let whole = tf - x > 1.4 && tf - x < flen - 1.4 && (tf - x - b.door_t).abs() > 1.4;
+    if whole && bar > 3.2 {
+        if x.abs() < 0.5 && z.abs() < 0.5 && ((0.75..1.0).contains(&yf) || (x.abs() < 0.13 && z.abs() < 0.13 && yf < 0.75)) {
+            return Some(r.wood);
+        }
+        if (0.75..1.1).contains(&x.abs()) && z.abs() < 0.5 && yf < 0.5 {
+            return Some(r.wood);
+        }
+        if x.abs() < 0.2 && z.abs() < 0.2 && yf >= high - 0.75 {
+            return Some(lamp);
+        }
+    }
+    Some(AIR)
+}
+
+/// The foot of a building's front door.
+pub fn door_at(b: &Building) -> Vec2 {
+    let r = &b.rings[0];
+    let (a, e) = (r[b.door_edge], r[(b.door_edge + 1) % r.len()]);
+    a + (e - a).normalize_or_zero() * b.door_t
+}
+
+/// Where the light in a building's hall comes from, and how far each reaches:
+/// its hearth and lamps. Nothing for a building without one.
+pub fn hall_lights(b: &Building) -> Vec<(glam::Vec3, f32)> {
+    use super::town::massing::Type;
+    let Some(mk) = b.make.as_ref().filter(|m| m.hall) else { return Vec::new() };
+    let ring = &b.rings[0];
+    let mid = ring.iter().copied().sum::<Vec2>() / ring.len() as f32;
+    let floor = b.base + b.plinth;
+    let at = |p: Vec2, y: f32| glam::Vec3::new(p.x, floor + y, p.y);
+    match mk.ty {
+        Some(Type::Church) => {
+            let (lo, hi) = ring.iter().fold((f32::MAX, f32::MIN), |(l, h), q| (l.min(q.dot(b.axis)), h.max(q.dot(b.axis))));
+            let n = Vec2::new(-b.axis.y, b.axis.x);
+            let k = ((hi - lo) / 7.0).round().max(1.0);
+            (0..k as i32).map(|i| (at(b.axis * (lo + (hi - lo) * (i as f32 + 0.5) / k) + n * b.ridge, 3.5), 9.0)).collect()
+        }
+        Some(Type::Belfry) => vec![(at(mid, 2.0), 6.0), (at(mid, belfry_top(b, mk).0 * 0.7), 6.0)],
+        _ => {
+            let mut v = vec![(at(mid, mk.ground - 0.6), 8.5)];
+            if b.chimney.1 > 0.0 {
+                v.push((at(b.chimney.0.lerp(mid, 0.25), 0.8), 5.0));
+            }
+            v
+        }
+    }
+}
+
+/// Metres from a building's front wall to its furthest corner behind it.
+fn hall_depth(b: &Building) -> f32 {
+    let r = &b.rings[0];
+    let (a, e) = (r[b.door_edge], r[(b.door_edge + 1) % r.len()]);
+    let u = (e - a).normalize_or_zero();
+    r.iter().map(|q| (*q - a).perp_dot(u).abs()).fold(0.0, f32::max)
+}
+
+/// How high a bell tower's bell chamber stands over its ground floor; `None`
+/// for any other building.
+pub fn bell_floor(b: &Building) -> Option<f32> {
+    b.make.as_ref().filter(|m| m.ty == Some(super::town::massing::Type::Belfry)).map(|m| belfry_top(b, m).0)
+}
+
+/// The height of a bell tower's top floor over its ground, and which it is.
+fn belfry_top(b: &Building, mk: &super::dwelling::Make) -> (f32, f32) {
+    let floors = ((b.wall_top - b.base - b.plinth - mk.ground) / b.floor).floor().max(1.0);
+    (mk.ground + (floors - 1.0) * b.floor, floors)
+}
+
+/// The material for one voxel of the walls, roof and rooms of a building,
+/// `d` m in from the wall's face.
+#[allow(clippy::too_many_arguments)]
+fn wall_voxel(c: &City, b: &Building, ym: f32, ground: f32, p: Vec2, d: f32, ring: usize, edge: usize, t: f32, len: f32, vs: f32) -> Option<Mat> {
+    let y = ym - b.base;
     let shell = d < vs;
     let behind = d < vs * 2.0;
     // The chimney stands through the roof.
@@ -1117,13 +1832,29 @@ fn inside_voxel(c: &City, b: &Building, ym: f32, ground: f32, p: Vec2, d: f32, r
         if ring == 0 && behind && !shell && b.gable_end(edge) && (t - len * 0.5).abs() < 0.45 && ym - b.wall_top > 0.5 && ym - b.wall_top < 1.4 && ym < top - 0.8 {
             return Some(c.glass);
         }
+        // A dim loft behind it.
+        if ring == 0 && !behind && b.gable_end(edge) && (t - len * 0.5).abs() < 0.9 && ym - b.wall_top > 0.2 && ym - b.wall_top < 1.7 {
+            let e = d - vs * 2.0;
+            let open = vs <= 0.3 && e < 1.0 && (t - len * 0.5).abs() < 0.6 && ym - b.wall_top > 0.5 && ym - b.wall_top < 1.4 && ym < top - 0.8;
+            if open {
+                return Some(AIR);
+            }
+            if e < 1.0 + vs {
+                return Some(b.room.wall);
+            }
+        }
         return Some(b.wall);
     }
     if b.roof == Roof::Flat && ym >= b.wall_top - vs {
         return Some(b.roof_mat);
     }
     if !behind {
-        return Some(b.wall);
+        let room = if y >= b.plinth && ym > ground + 0.25 {
+            room_voxel(b, y - b.plinth, b.wall_top - ym, d, ring, edge, t, len, vs)
+        } else {
+            None
+        };
+        return Some(room.unwrap_or(b.wall));
     }
     // The raised ground floor's plinth.
     if y < b.plinth {
@@ -1133,7 +1864,7 @@ fn inside_voxel(c: &City, b: &Building, ym: f32, ground: f32, p: Vec2, d: f32, r
     let (fl, yin) = floor_of(b, yf);
     // The door: recessed one voxel, a frame of trim round it, and on some
     // houses a glazed upper panel.
-    if ring == 0 && edge == b.door_edge && len >= 2.0 {
+    if ring == 0 && edge == b.door_edge && len >= 2.0 && b.make.as_ref().is_none_or(|m| m.door && m.wide.is_none()) {
         let along = (t - b.door_t).abs();
         if along < 0.5 && yf < 2.1 {
             if shell {
@@ -1151,13 +1882,14 @@ fn inside_voxel(c: &City, b: &Building, ym: f32, ground: f32, p: Vec2, d: f32, r
             return Some(b.trim);
         }
     }
-    let open = opening(b, fl, yin, t, len);
+    let open = if windowed(b, fl, ring, edge, t, len) { opening(b, fl, yin, t, len) } else { 0 };
     if open > 0 && ym > ground + 0.25 {
         return Some(if shell { AIR } else { c.glass });
     }
     if shell {
         // Window frames on houses.
-        if b.style == Style::House && ym > ground + 0.25 {
+        let framed = b.make.as_ref().map_or(b.style == Style::House, |m| m.frames && b.style != Style::Shop && windowed(b, fl, ring, edge, t, len));
+        if framed && ym > ground + 0.25 {
             let near = |dt: f32, dy: f32| opening(b, fl, yin + dy, t + dt, len) > 0;
             if near(0.22, 0.0) || near(-0.22, 0.0) || near(0.0, 0.22) || near(0.0, -0.22) {
                 return Some(b.trim);
@@ -1166,6 +1898,8 @@ fn inside_voxel(c: &City, b: &Building, ym: f32, ground: f32, p: Vec2, d: f32, r
         // Trim: corners of houses, floor lines of blocks, the shop sign band.
         let corner = t < 0.25 || t > len - 0.25;
         let line = match b.style {
+            _ if b.make.as_ref().is_some_and(|m| m.jetty > 0.0 && ring == 0 && edge == b.door_edge) => fl == 1 && yin < 0.25,
+            Style::Block | Style::Church if b.make.is_some() => fl > 0 && yin < 0.25 && b.make.as_ref().is_some_and(|m| m.band),
             Style::Block => fl > 0 && yin < 0.25,
             Style::Shop => fl == 0 && yin >= 3.4,
             _ => false,
@@ -1180,13 +1914,223 @@ fn inside_voxel(c: &City, b: &Building, ym: f32, ground: f32, p: Vec2, d: f32, r
     Some(b.wall)
 }
 
+/// How far a window box stands out from the wall, metres.
+const BOX_M: f32 = 0.26;
+
+/// A box of flowers under a window of the street front, `y` over the
+/// building's base: the box below the sill and the flowers over it, across
+/// the foot of the glass.
+fn window_box(b: &Building, y: f32, d: f32, ring: usize, edge: usize, t: f32, len: f32) -> Option<Mat> {
+    let (wood, bloom) = b.flowers?;
+    if ring != 0 || edge != b.door_edge || d >= BOX_M || y < b.plinth || len < 2.0 || t < 0.6 || t > len - 0.6 {
+        return None;
+    }
+    let (fl, yin) = floor_of(b, y - b.plinth);
+    let (w, half, y0, _, kind) = bays(b, fl, len);
+    if !windowed(b, fl, ring, edge, t, len) || b.make.as_ref().is_some_and(|m| m.jetty > 0.0) {
+        return None;
+    }
+    let from = if b.make.is_some() { 0.5 } else { 0.6 };
+    let k = ((t - from) / w) as i32;
+    let mid = from + (k as f32 + 0.5) * w;
+    if kind != 1 || (t - mid).abs() >= half + 0.1 || yin < y0 - 0.25 || yin >= y0 + 0.25 {
+        return None;
+    }
+    // None across the door or its porch, over the eaves, or at the odd
+    // window nobody waters.
+    let at_door = fl == 0 && (mid - b.door_t).abs() < half + 0.9f32.max(b.porch.1);
+    if at_door || b.base + y + 1.0 > b.wall_top || hash(k, fl, b.seed ^ 0xf10) < 0.2 {
+        return None;
+    }
+    Some(if yin < y0 { wood } else { bloom })
+}
+
+/// What is on and by a building's front: where along it, metres, and of what.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct Fittings {
+    /// The step's stone, where there is one, and the mat on it or before
+    /// the door.
+    step: Option<Mat>,
+    mat: Option<Mat>,
+    lantern: Option<(f32, Mat, Mat)>,
+    mail: Option<(f32, Mat)>,
+    /// The pot, what grows in it, and whether it grows tall.
+    pots: Vec<(f32, Mat, Mat, bool)>,
+}
+
+/// How far out a door's step stands, metres, and half its width.
+const STOOP_M: (f32, f32) = (1.0, 0.9);
+
+/// Whether a building's door is one with a step, a mat and a lantern to it.
+fn stoops(m: &super::dwelling::Make) -> bool {
+    use super::town::massing::Type;
+    let homely = matches!(m.ty, Some(Type::Cottage | Type::RowHouse | Type::Merchant | Type::House));
+    homely && m.door && m.arch.is_none() && m.wide.is_none()
+}
+
+/// Give the fronts of a town's houses their fittings, by `k`, once their
+/// doors are where they will stay.
+fn fit_fronts(all: &mut [Building], k: &FrontKit, mat: &mut dyn FnMut(&str) -> Mat) {
+    use super::town::massing::Type;
+    for b in all.iter_mut().filter(|b| !b.afloat && b.porch.0 == 0.0) {
+        let Some(m) = b.make.as_ref().filter(|m| m.door && m.wide.is_none()) else { continue };
+        let Some(ty) = m.ty.filter(|t| !matches!(t, Type::Barn | Type::Shed | Type::WallTower | Type::Belfry)) else { continue };
+        let len = b.rings[0][b.door_edge].distance(b.rings[0][(b.door_edge + 1) % b.rings[0].len()]);
+        if len < 3.0 {
+            continue;
+        }
+        let homely = stoops(m);
+        let u = |n: u32| super::noise::unit(super::noise::hash32(b.seed ^ 0xf17 ^ n.wrapping_mul(0x9e37_79b9)));
+        // Clear wall at `t` between two heights over the floor.
+        let clear = |t: f32, lo: f32, hi: f32| {
+            t > 0.3 && t < len - 0.3 && {
+                let mut y = lo;
+                let mut ok = true;
+                while y < hi {
+                    ok &= [-0.13, 0.13].iter().all(|o| !windowed(b, 0, 0, b.door_edge, t + o, len) || opening(b, 0, y, t + o, len) == 0);
+                    y += 0.12;
+                }
+                ok
+            }
+        };
+        let mut pick = |l: &[String], n: u32| l.get((u(n) * l.len() as f32) as usize).map(|s| mat(s));
+        let mut f = Fittings::default();
+        if homely && b.plinth > 0.4 {
+            f.step = pick(&k.step_mats, 14);
+        }
+        if (homely || ty == Type::Inn) && u(1) < k.mats {
+            f.mat = pick(&k.mat_mats, 2);
+        }
+        let side = if u(3) < 0.5 { 1.0 } else { -1.0 };
+        let near = |s: f32, lo: f32, hi: f32| [0.95, 1.2, 1.45].iter().map(|o| b.door_t + s * o).find(|&t| clear(t, lo, hi));
+        let share = if ty == Type::Inn { 1.0 } else { k.lanterns };
+        if u(4) < share {
+            let one = |s: &String| std::slice::from_ref(s).to_vec();
+            if let (Some(t), Some(glass), Some(iron)) = (near(side, 1.9, 2.4).or(near(-side, 1.9, 2.4)), pick(&one(&k.lantern_mat), 5), pick(&one(&k.bracket), 5)) {
+                f.lantern = Some((t, glass, iron));
+            }
+        }
+        if homely && u(6) < k.mail {
+            if let (Some(t), Some(m)) = (near(-side, 1.0, 1.45), pick(&k.mail_mats, 7)) {
+                f.mail = Some((t, m));
+            }
+        }
+        if u(8) < k.pots && ty != Type::Smithy && ty != Type::Warehouse {
+            if let (Some(pot), Some(plant)) = (pick(&k.pot_mats, 9), pick(&k.plants, 10)) {
+                // A pair at the door, or one there and a few along the wall.
+                let out = if f.step.is_some() { STOOP_M.1 + 0.25 } else { 1.05 };
+                let pair = u(11) < 0.5;
+                f.pots.push((b.door_t + side * out, pot, plant, pair && u(12) < 0.5));
+                if pair {
+                    f.pots.push((b.door_t - side * out, pot, plant, u(12) < 0.5));
+                } else {
+                    for i in 0..(u(13) * 3.0) as u32 {
+                        let other = pick(&k.plants, 20 + i).unwrap_or(plant);
+                        f.pots.push((b.door_t + side * (out + 0.5 + 0.5 * i as f32), pot, other, u(24 + i) < 0.3));
+                    }
+                }
+                f.pots.retain(|q| q.0 > 0.3 && q.0 < len - 0.3);
+            }
+        }
+        b.reach = b.reach.max(if f.step.is_some() { STOOP_M.0 + 0.1 } else { 0.6 });
+        b.fittings = Some(Box::new(f));
+    }
+}
+
+/// One voxel of a front's fittings, `d` metres out from it and `t` along.
+fn fitting_voxel(b: &Building, f: &Fittings, ym: f32, ground: f32, d: f32, t: f32, vs: f32) -> Option<Mat> {
+    let yf = ym - b.base - b.plinth;
+    let x = (t - b.door_t).abs();
+    let over = ym - ground;
+    if let Some(stone) = f.step {
+        // Down to the street, however far that is, and one step to it.
+        let top = if d < STOOP_M.0 - 0.35 { 0.0 } else { -0.25 };
+        if x < STOOP_M.1 && d < STOOP_M.0 && yf < top && over > -0.3 {
+            return Some(match f.mat {
+                Some(m) if vs < 0.3 && yf > -vs && x < 0.5 && d < 0.5 => m,
+                _ => stone,
+            });
+        }
+    }
+    // The rest is too small for a coarse chunk.
+    if vs > 0.3 || d >= 0.55 {
+        return None;
+    }
+    if let (Some(m), None) = (f.mat, f.step) {
+        if x < 0.5 && over < 0.0 && over > -vs {
+            return Some(m);
+        }
+    }
+    let half = vs * 0.5 + 0.01;
+    if let Some((at, glass, iron)) = f.lantern {
+        if (t - at).abs() < half && d < 0.26 && (1.9..2.4).contains(&yf) {
+            return Some(if yf < 2.15 { glass } else { iron });
+        }
+    }
+    if let Some((at, m)) = f.mail {
+        if (t - at).abs() < half && d < 0.26 && (1.0..1.45).contains(&yf) {
+            return Some(m);
+        }
+    }
+    if d < 0.3 && over >= 0.0 {
+        for &(at, pot, plant, tall) in &f.pots {
+            if (t - at).abs() < half && over < if tall { 1.0 } else { 0.5 } {
+                return Some(if over < 0.25 { pot } else { plant });
+            }
+        }
+    }
+    None
+}
+
+/// Where the lantern by a building's door hangs.
+pub fn door_lamp(b: &Building) -> Option<glam::Vec3> {
+    let (t, ..) = b.fittings.as_ref()?.lantern?;
+    let r = &b.rings[0];
+    let (a, e) = (r[b.door_edge], r[(b.door_edge + 1) % r.len()]);
+    let u = (e - a).normalize_or_zero();
+    let mid = r.iter().copied().sum::<Vec2>() / r.len() as f32;
+    let n = Vec2::new(-u.y, u.x);
+    let n = if (a - mid).dot(n) < 0.0 { -n } else { n };
+    let p = a + u * t + n * 0.35;
+    Some(glam::Vec3::new(p.x, b.base + b.plinth + 2.0, p.y))
+}
+
 /// The material for one voxel just outside the outline (eaves, porch, step),
 /// `d` metres out from edge `edge`.
 #[allow(clippy::too_many_arguments)]
-fn outside_voxel(c: &City, b: &Building, ym: f32, p: Vec2, d: f32, ring: usize, edge: usize, t: f32) -> Option<Mat> {
+fn outside_voxel(c: &City, b: &Building, ym: f32, ground: f32, p: Vec2, d: f32, ring: usize, edge: usize, t: f32, len: f32, vs: f32) -> Option<Mat> {
     let y = ym - b.base;
+    if let Some(m) = b.fittings.as_ref().filter(|_| ring == 0 && edge == b.door_edge).and_then(|f| fitting_voxel(b, f, ym, ground, d, t, vs)) {
+        return Some(m);
+    }
     if y < 0.0 {
         return None;
+    }
+    if let Some(mk) = &b.make {
+        // Nothing hangs out over a neighbour that stands against this wall.
+        if ring == 0 && mk.blind.get(edge).is_some_and(|&top| y < top + 0.5) {
+            return None;
+        }
+        if ring == 0 && edge == b.door_edge {
+            let yf = y - b.plinth;
+            if mk.jetty > 0.0 && d < mk.jetty && yf >= mk.ground && ym < b.roof_line(p, -d) - 0.05 {
+                return wall_voxel(c, b, ym, b.base - 9.0, p, mk.jetty - d, ring, edge, t, len, vs);
+            }
+            if mk.hoist && d < 1.25 && (t - len * 0.5).abs() < 0.14 && (b.wall_top + 0.6..b.wall_top + 0.85).contains(&ym) {
+                return Some(b.trim);
+            }
+            if mk.shutter != AIR && d < 0.26 && mk.jetty == 0.0 && y >= b.plinth {
+                let (fl, yin) = floor_of(b, yf);
+                let (w, half, y0, y1, kind) = bays(b, fl, len);
+                let x = ((t - 0.5).rem_euclid(w) - w * 0.5).abs();
+                if kind == 1 && t > 0.5 && t < len - 0.5 && yin >= y0 && yin < y1 && ym < b.wall_top && x >= half && x < half + 0.45 && half + 0.4 < w * 0.5 && windowed(b, fl, ring, edge, t, len) {
+                    return Some(mk.shutter);
+                }
+            }
+        }
+    }
+    if let Some(m) = window_box(b, y, d, ring, edge, t, len) {
+        return Some(m);
     }
     // Eaves: the roof runs on past the walls.
     if b.roof != Roof::Flat && d < b.eave && ring == 0 {
@@ -1286,7 +2230,7 @@ pub fn draw(c: &City, list: &[u32], v: &mut [Mat], o: Vec3, vsize: f32, pad: usi
                             let m = if ins {
                                 inside_voxel(c, b, ym, g, p, d, ring, edge, t, len, vsize)
                             } else {
-                                outside_voxel(c, b, ym, p, d, ring, edge, t)
+                                outside_voxel(c, b, ym, g, p, d, ring, edge, t, len, vsize)
                             };
                             if let Some(m) = m {
                                 let i = idx(px, py, pz);
@@ -1432,6 +2376,77 @@ fn paint_line(f: &mut Fields, pts: &[[f32; 2]], r: f32, mut g: impl FnMut(&mut F
     }
 }
 
+/// What typed buildings need to know of each other once all stand: which
+/// walls have a neighbour against them and how high, a door in the middle of
+/// a window bay, and chimneys on the end walls, where a terrace's hearths are.
+fn fit_makes(all: &mut [Building]) {
+    let mut blind: Vec<Vec<f32>> = Vec::with_capacity(all.len());
+    for (k, b) in all.iter().enumerate() {
+        let r = &b.rings[0];
+        let mut tops = vec![0.0f32; r.len()];
+        if b.make.is_some() {
+            let near: Vec<&Building> = all.iter().enumerate().filter(|(j, o)| *j != k && o.lo.x < b.hi.x + 2.5 && o.hi.x > b.lo.x - 2.5 && o.lo.y < b.hi.y + 2.5 && o.hi.y > b.lo.y - 2.5).map(|(_, o)| o).collect();
+            for (e, top) in tops.iter_mut().enumerate() {
+                let (p, q) = (r[e], r[(e + 1) % r.len()]);
+                let u = (q - p).normalize_or_zero();
+                let n = Vec2::new(-u.y, u.x);
+                let mid = (p + q) * 0.5;
+                let n = if inside(&b.rings, mid + n * 0.2) { -n } else { n };
+                // The second highest of three places along it: a neighbour
+                // against most of the wall.
+                let mut at = [1.0f32 / 6.0, 0.5, 5.0 / 6.0].map(|s| {
+                    [0.5f32, 1.6].iter().flat_map(|&o| near.iter().filter(move |b| inside(&b.rings, p.lerp(q, s) + n * o)).map(|o| o.wall_top - b.base)).fold(0.0f32, f32::max)
+                });
+                at.sort_by(f32::total_cmp);
+                *top = at[1];
+            }
+        }
+        blind.push(tops);
+    }
+    for (b, blind) in all.iter_mut().zip(blind) {
+        let Some(mut m) = b.make.take() else { continue };
+        let r = b.rings[0].clone();
+        let u = |k: u32| super::noise::unit(super::noise::hash32(b.seed ^ k.wrapping_mul(0x9e37_79b9)));
+        if m.wide.is_none() && b.style != Style::Shop {
+            let len = r[b.door_edge].distance(r[(b.door_edge + 1) % r.len()]);
+            let span = len - 1.0;
+            let n = (span / m.win[0].bay.max(1.0)).round().max(1.0);
+            let mut k = (u(3) * n).floor();
+            if let Some((at, hw, _)) = m.arch {
+                // Well clear of the arch.
+                k = if at < 0.5 { n - 1.0 } else { 0.0 };
+                if ((k + 0.5) * span / n + 0.5 - at * len).abs() < hw + 0.8 {
+                    m.arch = None;
+                }
+            }
+            b.door_t = 0.5 + (k + 0.5) * span / n;
+        }
+        m.blind = blind;
+        if m.chimneys > 0 && b.roof != Roof::Flat {
+            let top = b.wall_top + b.max_rise + 0.9;
+            let ends: Vec<Vec2> = if b.roof == Roof::Gable && r.len() == 4 {
+                let c = r.iter().copied().sum::<Vec2>() * 0.25;
+                let nrm = Vec2::new(-b.axis.y, b.axis.x);
+                // On the ridge, half a metre in from each end wall.
+                let mut at: Vec<Vec2> = (0..4).filter(|&e| b.gable_end(e)).map(|e| { let q = (r[e] + r[(e + 1) % 4]) * 0.5; q + b.axis * 0.55 * (c - q).dot(b.axis).signum() }).map(|q| q + nrm * (b.ridge - q.dot(nrm))).collect();
+                if u(31) < 0.5 {
+                    at.reverse();
+                }
+                at
+            } else {
+                vec![r.iter().copied().sum::<Vec2>() / r.len() as f32]
+            };
+            if let Some(&q) = ends.first() {
+                b.chimney = (q, top);
+            }
+            if m.chimneys > 1 {
+                m.stack = ends.get(1).map(|&q| (q, top));
+            }
+        }
+        b.make = Some(m);
+    }
+}
+
 /// Run the `city` event: streets and areas into the fields, buildings levelled
 /// onto pads, decks, piers and street trees kept for later. `mat` resolves a
 /// library material name (warning when it is missing).
@@ -1471,7 +2486,7 @@ pub fn build(f: &mut Fields, file: &CityFile, kit: &Kit, cause: u16, seed: u32, 
         chimney: mat(&kit.chimney),
         porch_floor: mat(&kit.porch_floor),
         ivy: kit.ivy,
-        ivy_mat: kit.ivy_mat.as_deref().map_or(0, &mut mat),
+        ivy_mat: kit.ivy_mat.as_deref().or((kit.dress.fronts.ivied > 0.0).then_some(&kit.dress.fronts.ivy_mat)).map_or(0, &mut mat),
         ..City::default()
     };
     // Streets: kept as segments (the generator draws the surface per voxel
@@ -1601,16 +2616,23 @@ pub fn build(f: &mut Fields, file: &CityFile, kit: &Kit, cause: u16, seed: u32, 
         // roof to match so the ridge lands where it was meant to.
         if bd.roof_rise > 0.0 && roof != Roof::Flat {
             max_rise = bd.roof_rise;
-            pitch = (max_rise / half_w.max(0.5)).clamp(0.15, 1.6);
+            let across = if bd.make.as_ref().is_some_and(|m| m.lean) { half_w * 2.0 } else { half_w };
+            pitch = (max_rise / across.max(0.5)).clamp(0.15, if bd.make.is_some() { 2.2 } else { 1.6 });
         }
-        let plinth = if house && !on_water { 0.25 * (u(2) * 4.0).floor() } else { 0.0 };
+        let plinth = match &bd.make {
+            Some(m) if on_water || !m.door || style == Style::Shop || m.arch.is_some() || m.wide.is_some() || m.hall => 0.0,
+            Some(m) if stoops(m) && u(20) < kit.dress.fronts.stoops => 0.5,
+            Some(_) => 0.25 * (u(2) * 2.0).floor(),
+            None if house && !on_water => 0.25 * (u(2) * 4.0).floor(),
+            None => 0.0,
+        };
         let wall_top = base + bd.height + plinth;
         // The door's edge, and where along it.
         let door_edge = bd.door.min(outer.len() - 1);
         let de = outer[(door_edge + 1) % outer.len()] - outer[door_edge];
         let dlen = de.length();
         let door_t = if house && dlen > 4.0 { dlen * (0.3 + 0.4 * u(3)) } else { dlen * 0.5 };
-        let porch = if house && !on_water && dlen >= 4.0 && u(4) < 0.55 {
+        let porch = if house && !on_water && dlen >= 4.0 && u(4) < 0.55 && bd.make.is_none() {
             let half = (1.2 + 1.2 * u(5)).min(door_t - 0.2).min(dlen - door_t - 0.2);
             if half > 0.9 {
                 (1.8 + 0.6 * u(6), half)
@@ -1620,20 +2642,36 @@ pub fn build(f: &mut Fields, file: &CityFile, kit: &Kit, cause: u16, seed: u32, 
         } else {
             (0.0, 0.0)
         };
-        let chimney = if roof != Roof::Flat && house && u(7) < 0.55 {
+        let chimney = if bd.make.is_some() {
+            (Vec2::ZERO, 0.0)
+        } else if roof != Roof::Flat && house && u(7) < 0.55 {
             let c = axis * ((a0 + a1) * 0.5 + (a1 - a0) * (u(8) - 0.5) * 0.5) + nrm * ((v0 + v1) * 0.5 + half_w * 0.35 * (u(9) - 0.5));
             (c, wall_top + max_rise + 0.9)
         } else {
             (Vec2::ZERO, 0.0)
         };
         let eave: f32 = if roof == Roof::Flat { 0.0 } else { bd.eave.unwrap_or(0.5) };
-        let reach = eave.max(if porch.0 > 0.0 { porch.0 + 0.1 } else { 0.0 }).max(if plinth > 0.2 { 1.5 } else { 0.0 });
+        let flowers = match &kit.dress.box_mat {
+            Some(wood) if matches!(style, Style::House | Style::Block | Style::Shop) && !kit.dress.flowers.is_empty() && u(18) < kit.dress.boxes => {
+                let l = &kit.dress.flowers;
+                Some((mat(wood), mat(&l[(u(19) * l.len() as f32) as usize % l.len()])))
+            }
+            _ => None,
+        };
+        let built_on = bd.make.as_ref().map_or(0.0, |m| if m.hoist { 1.3 } else { m.jetty + 0.4 });
+        let reach = eave.max(built_on).max(if flowers.is_some() { BOX_M } else { 0.0 }).max(if porch.0 > 0.0 { porch.0 + 0.1 } else { 0.0 }).max(if plinth > 0.2 { 1.5 } else { 0.0 });
         kinds[match roof {
             Roof::Flat => 0,
             Roof::Hip => 1,
             Roof::Gable => 2,
         }] += 1;
+        let make = bd.make.clone().map(|mut m| {
+            m.shutter = bd.shutters.as_deref().map_or(AIR, &mut mat);
+            m
+        });
+        let eave = eave + make.as_ref().map_or(0.0, |m| m.jetty);
         city.buildings.push(Building {
+            make,
             rings,
             lo,
             hi,
@@ -1664,8 +2702,29 @@ pub fn build(f: &mut Fields, file: &CityFile, kit: &Kit, cause: u16, seed: u32, 
             bay: 0.85 + 0.3 * u(13),
             seed: bseed,
             afloat: on_water,
+            flowers,
+            ivy: if bd.make.as_ref().is_some_and(|m| m.ty.is_some()) && style != Style::Shop && u(21) < kit.dress.fronts.ivied { kit.ivy.max(0.4 + 0.25 * u(22)) } else { kit.ivy },
+            fittings: None,
+            room: {
+                let k = &kit.rooms;
+                let mut pick = |v: &[String], n: u32| v.get((u(n) * v.len() as f32) as usize).map_or(AIR, |m| mat(m));
+                let (floor, wood, cloth) = (pick(&k.floors, 15), pick(&k.wood, 16), pick(&k.cloth, 17));
+                // Short lists go round again.
+                let mut nth = |v: &[String], i: usize| v.get(i % v.len().max(1)).map_or(AIR, |m| mat(m));
+                Room {
+                    wall: nth(std::slice::from_ref(&k.wall), 0),
+                    lamps: std::array::from_fn(|i| nth(&k.lamps, i)),
+                    hall_lamp: nth(std::slice::from_ref(&k.hall_lamp), 0),
+                    floor,
+                    wood,
+                    cloth,
+                    goods: std::array::from_fn(|i| nth(&k.goods, i)),
+                }
+            },
         });
     }
+    fit_makes(&mut city.buildings);
+    fit_fronts(&mut city.buildings, &kit.dress.fronts, &mut mat);
     for d in &file.decks {
         let top = match &d.top {
             Some(n) => mat(n),
@@ -1772,6 +2831,96 @@ mod kit_tests {
         for n in faerie.names() {
             let known = lib.materials.iter().any(|m| &m.name == n) || lib.plants.iter().any(|p| &p.name == n);
             assert!(known, "faerie kit names {n}, which is neither a material nor a plant");
+        }
+    }
+}
+
+#[cfg(test)]
+mod room_tests {
+    use super::*;
+
+    const WALL: Mat = 1;
+    const GLASS: Mat = 2;
+
+    fn building(style: Style, floors: f32) -> Building {
+        let ring = vec![Vec2::ZERO, Vec2::new(12.0, 0.0), Vec2::new(12.0, 10.0), Vec2::new(0.0, 10.0)];
+        Building {
+            lo: Vec2::ZERO,
+            hi: Vec2::new(12.0, 10.0),
+            rings: vec![ring],
+            reach: 0.5,
+            base: 0.0,
+            plinth: 0.0,
+            wall_top: floors * 3.0 + 1.2,
+            floor: 3.0,
+            style,
+            roof: Roof::Gable,
+            pitch: 0.7,
+            max_rise: 3.5,
+            axis: Vec2::X,
+            ridge: 5.0,
+            half_w: 5.0,
+            eave: 0.5,
+            wall: WALL,
+            trim: 3,
+            roof_mat: 4,
+            door_mat: 5,
+            plinth_mat: 6,
+            door_edge: 0,
+            door_t: 6.0,
+            porch: (0.0, 0.0),
+            chimney: (Vec2::ZERO, 0.0),
+            door_glass: false,
+            win_w: 1.2,
+            bay: 1.0,
+            seed: 7,
+            afloat: false,
+            room: Room { wall: 20, lamps: [21, 22, 23, 24], hall_lamp: 21, floor: 25, wood: 26, cloth: 27, goods: [28; 6] },
+            flowers: None,
+            ivy: 0.0,
+            fittings: None,
+            make: None,
+        }
+    }
+
+    /// No window looks onto the wall's own material: behind every pane is a
+    /// room, at full detail and in the coarse levels drawn far off. The panes
+    /// used to stand straight on a solid block of siding.
+    #[test]
+    fn no_window_has_wall_behind_it() {
+        let c = City { glass: GLASS, ..City::default() };
+        for style in [Style::House, Style::Shop, Style::Block, Style::Industrial, Style::Church] {
+            let b = building(style, 3.0);
+            for vs in [0.25f32, 0.5, 1.0] {
+                let at = |p: Vec2, y: f32| {
+                    let (d, ring, edge, t, len) = nearest_edge(&b.rings, p);
+                    inside_voxel(&c, &b, y, 0.0, p, d, ring, edge, t, len, vs)
+                };
+                let mut panes = 0;
+                for iy in 0..(16.0 / vs) as i32 {
+                    let y = (iy as f32 + 0.5) * vs;
+                    // The long wall along z = 0, whose door is not glass here.
+                    // The rows of the gable end's loft window are on x = 0.
+                    for along in 0..(12.0 / vs) as i32 {
+                        let u = (along as f32 + 0.5) * vs;
+                        let mut look = |pane: Vec2, behind: Vec2| {
+                            // Close to a corner the voxel behind may be the next
+                            // wall's own thickness, which is wall as it should be.
+                            let clear = inside(&b.rings, behind) && nearest_edge(&b.rings, behind).0 >= 2.0 * vs;
+                            if clear && at(pane, y) == Some(GLASS) {
+                                let door = b.style == Style::Shop && pane.y < 2.0 * vs && (u - b.door_t).abs() < 0.5 && y < 2.1;
+                                if !door {
+                                    panes += 1;
+                                    assert_ne!(at(behind, y), Some(WALL), "{style:?} at {vs} m: wall behind the pane at {pane}, {y} up");
+                                }
+                            }
+                        };
+                        look(Vec2::new(u, 1.5 * vs), Vec2::new(u, 2.5 * vs));
+                        look(Vec2::new(1.5 * vs, u), Vec2::new(2.5 * vs, u));
+                    }
+                }
+                assert!(panes > 0 || vs == 1.0, "{style:?} at {vs} m has no panes to check");
+            }
         }
     }
 }

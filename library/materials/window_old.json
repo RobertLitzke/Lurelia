@@ -1,0 +1,8 @@
+{
+  "name": "window_old",
+  "version": 1,
+  "introduced_by": "bonebight",
+  "notes": "Old window glass dulled by salt and dust, without a glint, but clear enough to show the room behind it and its lamp in the evening.",
+  "like": "window_dark",
+  "see_through": true
+}

@@ -196,11 +196,16 @@ pub mod layer {
     /// card twice as tall as it is wide (Rule::Canopy `tall`), so the drops
     /// come out round on the longer strands.
     pub const GLOW_STRANDS: u32 = 72;
-    pub const COUNT: u32 = 73;
+    /// The far cover of ground where grass is not what grows (a biome's
+    /// `far_cover`): low cushions of heath run together, and rounded bushes
+    /// standing apart. Drawn like TUFT_PATCH, one card for a whole cell.
+    pub const HEATH_PATCH: u32 = 73;
+    pub const SCRUB_PATCH: u32 = 74;
+    pub const COUNT: u32 = 75;
 
     /// Layers numbered after FROND that are still drawn small (sprite_tex.rs).
     pub fn small(l: u32) -> bool {
-        l < FROND || (l >= LEAVES_BROAD_A && !(LEAF_LITTER..=JUNGLE_LITTER).contains(&l)) || l == FLOWERS_YELLOW || l == FLOWERS_RED || l == ROSES || l == VINE_FLOWERS || l == WISTERIA || l == GLOW_THREADS || l == LILY_FLOWER
+        l < FROND || (l >= LEAVES_BROAD_A && l < HEATH_PATCH && !(LEAF_LITTER..=JUNGLE_LITTER).contains(&l)) || l == FLOWERS_YELLOW || l == FLOWERS_RED || l == ROSES || l == VINE_FLOWERS || l == WISTERIA || l == GLOW_THREADS || l == LILY_FLOWER
     }
 
     /// Blooms drawn in their own colour on a canopy, not the block's.
@@ -983,6 +988,10 @@ fn extras_on() -> bool {
 /// the same way (they face the camera) combs the hillside into corduroy;
 /// near enough to square, the same field reads as fuzz.
 pub const PATCH_W: f32 = 6.4;
+/// The same for a biome's own far cover: cushions and bushes are lower than
+/// the grass a card stands for, so the card is narrower to keep them from
+/// flattening into strokes.
+const FAR_W: f32 = 4.4;
 /// The FAR COVER MATCH experiment (render/exp.rs): read the meadows' tall
 /// and short patches in full-detail voxels at every level, so the coarse
 /// rings' cover follows the same patches as the full detail's.
@@ -996,6 +1005,15 @@ const LUSH_THICK: f32 = 0.8;
 /// them and they run together into one stand of grass instead of reading as
 /// a scatter of separate marks.
 pub const PATCH_CELL: i32 = 4;
+
+/// The hash of the far cover cell voxel column (`wx`, `wz`) is in, where that
+/// column is the one of its cell the card stands in; None elsewhere.
+#[inline]
+fn patch_spot(wx: i32, wz: i32) -> Option<u32> {
+    let hc = hash3(wx.div_euclid(PATCH_CELL), 0, wz.div_euclid(PATCH_CELL), 23);
+    let cm = PATCH_CELL as u32 - 1;
+    (wx.rem_euclid(PATCH_CELL) == (hc & cm) as i32 && wz.rem_euclid(PATCH_CELL) == (hc >> 3 & cm) as i32).then_some(hc)
+}
 
 /// Litter (`scatter`), on unless VOXEL_LITTER=0 (for comparisons).
 fn litter_on() -> bool {
@@ -1342,6 +1360,7 @@ pub fn scatter(
     cover_only: bool,
     water: &dyn Fn(f32, f32) -> f32,
     lush: &dyn Fn(f32, f32) -> f32,
+    far: &dyn Fn(f32, f32) -> Option<crate::world::fields::FarCard>,
     out: &mut Vec<Quad>,
 ) -> (u32, u32, u32, u32) {
     // Sizes are stored in the column's own voxels, so a card doubles in
@@ -1397,7 +1416,14 @@ pub fn scatter(
                 // shrunk away long before, and the cover is what the
                 // distance is made of.
                 let strewn = if cover_only || !litter_on() { &[][..] } else { strewn_on(m) };
-                if strewn.is_empty() && (r.is_none() || cover_only && !matches!(r, Some(Rule::Ground { .. }))) {
+                // The far cover of a biome that names its own (heath, scrub),
+                // whatever this ground grows close to: at the one column of
+                // its cell a grass card would stand in.
+                let own_far = if patches_on() && at(px, py + 1, pz) == AIR { patch_spot(origin[0] + x as i32, origin[2] + z as i32) } else { None }.and_then(|hc| {
+                    let (cx, cz) = ((origin[0] + x as i32) as f32 + 0.5, (origin[2] + z as i32) as f32 + 0.5);
+                    far(cx * scale, cz * scale).filter(|c| c.ground == m).map(|c| (hc, c))
+                });
+                if own_far.is_none() && strewn.is_empty() && (r.is_none() || cover_only && !matches!(r, Some(Rule::Ground { .. }))) {
                     continue;
                 }
                 let (wx, wy, wz) = (origin[0] + x as i32, origin[1] + y as i32, origin[2] + z as i32);
@@ -1418,7 +1444,20 @@ pub fn scatter(
                         litter(&site, e, [px, py, pz], [wx, wy, wz], &mut grass);
                     }
                 }
-                let Some(r) = r else {
+                if let Some((hc, c)) = own_far {
+                    if let (Some(l), true) = (c.layer, unit(crate::world::noise::hash32(hc ^ 0x5c1e)) < c.share) {
+                        let ground = if smooth {
+                            ground_height_h(at, ch, px as f32 + 0.5, pz as f32 + 0.5, (py + 1) as f32).unwrap_or((py + 1) as f32)
+                        } else {
+                            (py + 1) as f32
+                        };
+                        let pos = [x as f32 + 0.5, ground - my0 as f32 - 0.4, z as f32 + 0.5];
+                        // Cushions and bushes are not all one height.
+                        let hgt = c.height / crate::world::gen::VOXEL * hscale * (0.75 + 0.5 * unit(hc.rotate_left(9)));
+                        patches.push(pack(pos, c.tint, CARD, hc >> 8 & 255, FAR_W, hgt, hc >> 16 & 255, l as u32 | FADE_FAR, 7));
+                    }
+                }
+                let Some(r) = r.filter(|r| !cover_only || matches!(r, Rule::Ground { .. })) else {
                     continue;
                 };
                 match r {
@@ -1462,11 +1501,9 @@ pub fn scatter(
                         // grass (d = 0.1) holds about six tufts, whose cards cover
                         // about as much as one patch, so almost every cell gets
                         // one; sparse ones are lower.
-                        if patches_on() {
+                        if own_far.is_none() && patches_on() {
                             let (cx, cz) = (wx.div_euclid(PATCH_CELL), wz.div_euclid(PATCH_CELL));
-                            let hc = hash3(cx, 0, cz, 23);
-                            let cm = PATCH_CELL as u32 - 1;
-                            if wx.rem_euclid(PATCH_CELL) == (hc & cm) as i32 && wz.rem_euclid(PATCH_CELL) == (hc >> 3 & cm) as i32 && unit(hash3(cx, wy, cz, 24)) < (d * 20.0).min(1.0) {
+                            if let Some(hc) = patch_spot(wx, wz).filter(|_| unit(hash3(cx, wy, cz, 24)) < (d * 20.0).min(1.0)) {
                                 let ground = if smooth {
                                     ground_height_h(at, ch, px as f32 + 0.5, pz as f32 + 0.5, (py + 1) as f32).unwrap_or((py + 1) as f32)
                                 } else {
@@ -2035,7 +2072,7 @@ mod tests {
         // The chunk starts at 0 m, the bed is at 1 m, the lake surface 3 m up.
         let level = 3.0f32;
         let mut out = Vec::new();
-        scatter(&v, false, None, [0, 0, 0], scale, false, &|_, _| level, &|_, _| 0.5, &mut out);
+        scatter(&v, false, None, [0, 0, 0], scale, false, &|_, _| level, &|_, _| 0.5, &|_, _| None, &mut out);
         let pads: Vec<f32> = out.iter().filter(|q| (q[1] >> 8) & 255 == FLOAT).map(|q| (((q[0] >> 20) & 2047) as f32 / 16.0 - 2.0) * scale).collect();
         assert!(!pads.is_empty(), "no pads were laid at all");
         for y in &pads {
@@ -2059,7 +2096,7 @@ mod tests {
     fn grass_grows_tufts_on_its_surface() {
         let v = meadow();
         let mut out = Vec::new();
-        scatter(&v, true, None, [0, 0, 0], crate::world::gen::VOXEL, false, &|_, _| f32::MIN, &|_, _| 0.5, &mut out);
+        scatter(&v, true, None, [0, 0, 0], crate::world::gen::VOXEL, false, &|_, _| f32::MIN, &|_, _| 0.5, &|_, _| None, &mut out);
         assert!(out.len() > 100, "{} sprites", out.len());
         for q in &out {
             let y = (q[0] >> 20) as f32 / 16.0 - 2.0;
@@ -2076,7 +2113,7 @@ mod tests {
         let mut out = Vec::new();
         // A spot where the meadow is tall and long grass grows, and one where it doesn't.
         for origin in [[0, 0, 0], [640, 0, 320], [-900, 0, 1500]] {
-            let (n_fill, n_grass, n_patch, _) = scatter(&v, true, None, origin, crate::world::gen::VOXEL, false, &|_, _| f32::MIN, &|_, _| 0.5, &mut out);
+            let (n_fill, n_grass, n_patch, _) = scatter(&v, true, None, origin, crate::world::gen::VOXEL, false, &|_, _| f32::MIN, &|_, _| 0.5, &|_, _| None, &mut out);
             assert!(n_fill > 0 && n_grass > 0 && n_patch > 0, "{n_fill} fill, {n_grass} grass, {n_patch} patches at {origin:?}");
             assert_eq!((n_fill + n_grass + n_patch) as usize, out.len(), "nothing but grass on a meadow");
             // At most one far cover card per cell, and a chunk holds
@@ -2119,7 +2156,7 @@ mod tests {
         let mut counts = Vec::new();
         for i in 0..24 {
             let origin = [i * 32 * 7, 0, (i % 5) * 32 * 11];
-            scatter(&v, true, None, origin, crate::world::gen::VOXEL, false, &|_, _| f32::MIN, &|_, _| 0.5, &mut out);
+            scatter(&v, true, None, origin, crate::world::gen::VOXEL, false, &|_, _| f32::MIN, &|_, _| 0.5, &|_, _| None, &mut out);
             let litter: Vec<&Quad> = out.iter().filter(|q| (q[1] >> 8) & 255 == LITTER).collect();
             for q in &litter {
                 let y = ((q[0] >> 20) & 2047) as f32 / 16.0 - 2.0;
@@ -2147,7 +2184,7 @@ mod tests {
             }
         }
         let mut out = Vec::new();
-        scatter(&v, false, None, [0, 0, 0], crate::world::gen::VOXEL, false, &|_, _| f32::MIN, &|_, _| 0.5, &mut out);
+        scatter(&v, false, None, [0, 0, 0], crate::world::gen::VOXEL, false, &|_, _| f32::MIN, &|_, _| 0.5, &|_, _| None, &mut out);
         assert!(out.is_empty());
     }
 
@@ -2158,7 +2195,7 @@ mod tests {
             v[pidx(M + 4 * i, MY + 10, M + 5)] = PINE;
         }
         let mut out = Vec::new();
-        scatter(&v, false, None, [0, 0, 0], crate::world::gen::VOXEL, false, &|_, _| f32::MIN, &|_, _| 0.5, &mut out);
+        scatter(&v, false, None, [0, 0, 0], crate::world::gen::VOXEL, false, &|_, _| f32::MIN, &|_, _| 0.5, &|_, _| None, &mut out);
         assert!(!out.is_empty());
         for q in &out {
             assert_eq!(q[1] >> 8 & 255, SPRAY);
@@ -2177,7 +2214,7 @@ mod tests {
         for i in 0..8 {
             v[pidx(M + 4 * i, MY + 10, M + 5)] = LEAVES;
         }
-        scatter(&v, false, None, [0, 0, 0], crate::world::gen::VOXEL, false, &|_, _| f32::MIN, &|_, _| 0.5, &mut out);
+        scatter(&v, false, None, [0, 0, 0], crate::world::gen::VOXEL, false, &|_, _| f32::MIN, &|_, _| 0.5, &|_, _| None, &mut out);
         assert!(!out.is_empty());
         for q in &out {
             assert_eq!(q[1] >> 8 & 255, BILLBOARD);

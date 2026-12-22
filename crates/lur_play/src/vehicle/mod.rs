@@ -52,6 +52,9 @@ pub const DRIFT_TIERS: u32 = 3;
 /// radians, and how much further each tier.
 const DRIFT_LEAN: f32 = 0.06;
 const DRIFT_LEAN_TIER: f32 = 0.014;
+/// How far an ATV's rider leans, radians for each g, and the most they do.
+const RIDER_LEAN: f32 = 0.3;
+const RIDER_BACK: f32 = 0.24;
 /// Seconds after a boost begins that `Vehicle::surge` stops counting: the
 /// driver is back upright and the exhaust's flare is over well before.
 pub const SURGE_DONE: f32 = 1.0;
@@ -231,6 +234,10 @@ pub struct Vehicle {
     /// The drawn chassis' extra roll and pitch, and their rates.
     vis: [f32; 4],
     pub prev_vis: [f32; 2],
+    /// The rider's own lean on top of the chassis (roll and its rate, pitch
+    /// and its rate), and last step's angles (`rider_lean`).
+    rider: [f32; 4],
+    prev_rider: [f32; 2],
     prev_vel: Vec3,
     /// The engine: revs 0 (idle) to 1, and how hard it is working.
     pub rpm: f32,
@@ -473,6 +480,8 @@ impl Vehicle {
             good_t: 0.0,
             vis: [0.0; 4],
             prev_vis: [0.0; 2],
+            rider: [0.0; 4],
+            prev_rider: [0.0; 2],
             prev_vel: Vec3::ZERO,
             rpm: 0.0,
             load: 0.0,
@@ -634,6 +643,7 @@ impl Vehicle {
         self.prev_rot = self.b.rot;
         self.prev_steer = self.steer;
         self.prev_vis = [self.vis[0], self.vis[2]];
+        self.prev_rider = [self.rider[0], self.rider[2]];
         self.prev_squash = self.squash;
         for w in &mut self.wheels {
             w.prev_t = w.t;
@@ -1365,6 +1375,21 @@ impl Vehicle {
         self.kick_seen = self.kick_t;
         (self.vis[2], self.vis[3]) = spring(self.vis[2], self.vis[3], pitch_to.clamp(-0.1, 0.1));
 
+        // Someone sitting on it rather than in it moves their weight about:
+        // into the turn, back as it pulls away or leaves the ground, forward
+        // as it brakes.
+        let lean_to = if down > 0 {
+            [-acc.x / g * RIDER_LEAN, -acc.z / g * RIDER_LEAN * 0.8]
+        } else {
+            [0.0, RIDER_BACK]
+        };
+        for (k, to) in lean_to.into_iter().enumerate() {
+            let w = std::f32::consts::TAU * 1.3;
+            let (x, v) = (self.rider[2 * k], self.rider[2 * k + 1]);
+            let v = v + (-(x - to.clamp(-RIDER_BACK, RIDER_BACK)) * w * w - 1.6 * w * v) * dt;
+            (self.rider[2 * k], self.rider[2 * k + 1]) = ((x + v * dt).clamp(-0.3, 0.3), v);
+        }
+
         // The engine: revs through four gears with the road speed, flaring
         // when the wheels spin or leave the ground under throttle.
         let frac = (self.v_fwd().abs() / s.top_speed).clamp(0.0, 1.2);
@@ -1475,6 +1500,13 @@ impl Vehicle {
     /// The boost a drift has charged so far: 0 to `DRIFT_TIERS`.
     pub fn drift_tier(&self) -> u32 {
         self.drift.map_or(0, |d| (d.t / self.spec.drift_charge.max(0.1)).floor().min(DRIFT_TIERS as f32) as u32)
+    }
+
+    /// How far a rider sat on it leans (roll, pitch; back is positive),
+    /// `alpha` of the way through the step.
+    pub fn rider_lean(&self, alpha: f32) -> (f32, f32) {
+        let l = |a: f32, b: f32| a + (b - a) * alpha;
+        (l(self.prev_rider[0], self.rider[0]), l(self.prev_rider[1], self.rider[2]))
     }
 
     /// The drawn chassis' extra lean, `alpha` of the way through the step.

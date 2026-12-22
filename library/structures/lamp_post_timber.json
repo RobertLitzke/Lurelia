@@ -1,0 +1,21 @@
+{
+  "name": "lamp_post_timber",
+  "version": 1,
+  "introduced_by": "towns",
+  "notes": "A village street lamp 3.75 m over the ground: a squared timber post with a braced arm and a small lantern hung from it, lit from dusk. The bottom layer is under the ground.",
+  "size": [5, 16, 3],
+  "anchor": [1, 0, 1],
+  "foundation": 1,
+  "level": false,
+  "tags": ["street", "lantern"],
+  "slots": {"timber": "oak_post", "glass": "lantern_glass", "cap": "roof_tar"},
+  "ops": [
+    {"op": "box", "from": [1, 0, 1], "to": [2, 16, 2], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [0, 0, 0], "to": [3, 2, 3], "mat": "timber", "part": "timber"},
+    {"op": "box", "from": [1, 14, 1], "to": [5, 15, 2], "mat": "timber", "part": "timber"},
+    {"op": "set", "at": [2, 13, 1], "mat": "timber", "part": "timber"},
+    {"op": "set", "at": [4, 13, 1], "mat": "cap", "part": "metal"},
+    {"op": "box", "from": [4, 11, 1], "to": [5, 13, 2], "mat": "glass", "part": "glass"},
+    {"op": "set", "at": [4, 10, 1], "mat": "cap", "part": "metal"}
+  ]
+}

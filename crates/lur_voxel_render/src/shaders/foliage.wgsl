@@ -6,6 +6,13 @@
 // Grass pressed flat round the camera (render/foliage.rs trample_texels): r
 // how flat, g and b the way it was laid.
 @group(3) @binding(2) var trample_tex: texture_2d<f32>;
+// The part of each layer's card its art fills (sprite_tex.rs `card_fit`):
+// its sides at the foot (x, y) and at the top (z, w), and the top (up.x).
+struct CardFit { sides: vec4<f32>, up: vec4<f32> };
+@group(3) @binding(3) var<storage, read> card_fits: array<CardFit>;
+
+// How far round the legs grass parts, metres.
+const PART_M: f32 = 1.1;
 
 // How trampled the ground at `p` is: x how flat (0 to 1), yz the way it was
 // laid. Nothing outside the map round the camera.
@@ -172,14 +179,31 @@ fn kelp_segs(len: f32) -> f32 {
     return clamp(ceil(len / 0.8), 2.0, 40.0);
 }
 
+// Where a card's corner (u, v) goes when only the part its art fills is drawn.
+// Every corner of a whole card is at v 0 or 1, so as long as the card's shape
+// is even in u and v (a bend goes with v, not its square) nothing in the
+// picture moves. Left whole: a card `tall` metres high too far off for the
+// fit, which shows a coarser mip than that was made for, and one at the
+// camera's feet, which leans out of the way unevenly.
+fn fitted(layer: u32, u: f32, v: f32, root: vec3<f32>, tall: f32, dist: f32) -> vec2<f32> {
+    let away = root.xz - g.cam_pos.xz;
+    if (tall * length(transpose(g.view_proj)[1].xyz) < 0.04 * dist || dot(away, away) < PART_M * PART_M) {
+        return vec2<f32>(u, v);
+    }
+    let fit = card_fits[layer];
+    let left = select(fit.sides.x, fit.sides.z, v > 0.5);
+    let right = select(fit.sides.y, fit.sides.w, v > 0.5);
+    return vec2<f32>(select(left, right, u > 0.5), v * fit.up.x);
+}
+
 @vertex
 fn vs_sprite(@builtin(vertex_index) vi: u32) -> SpriteOut {
     // Drawn indexed, four vertices a sprite (see render QUAD_INDEX).
     let q = quads[vi / 4u];
     var cu = array<f32, 4>(0.0, 1.0, 1.0, 0.0);
     var cv = array<f32, 4>(0.0, 0.0, 1.0, 1.0);
-    let u = cu[vi % 4u];
-    let v = cv[vi % 4u];
+    var u = cu[vi % 4u];
+    var v = cv[vi % 4u];
     let ch = chunks[(q.y >> 16u) * 2u];
     let s = ch.w;
     let local = vec3<f32>(f32(q.x & 1023u), f32((q.x >> 20u) & 2047u), f32((q.x >> 10u) & 1023u)) / 16.0 - vec3<f32>(0.0, 2.0, 0.0);
@@ -296,7 +320,13 @@ fn vs_sprite(@builtin(vertex_index) vi: u32) -> SpriteOut {
             let ph = dot(root.xz, vec2<f32>(0.11, 0.07));
             bend = vec3<f32>(0.8, 0.0, 0.6) * (sin(t * 0.55 + ph) * 0.32 + sin(t * 1.4 + seed) * 0.04) * hh;
         }
-        let k = v * v;
+        // A wet card can fold along the surface partway up, so it stays whole.
+        if (!wet) {
+            let at = fitted(layer, u, v, root, hh, dist);
+            u = at.x;
+            v = at.y;
+        }
+        let k = v;
         world = root + across * (u - 0.5) * wf + upright * (v * hh) + bend * k;
         // Keep the blade's length roughly as it bends.
         world.y -= dot(bend, bend) / max(hh, 1e-3) * 0.5 * k;
@@ -468,7 +498,10 @@ fn vs_sprite(@builtin(vertex_index) vi: u32) -> SpriteOut {
         }
         let bob = sin(t * 1.9 + seed * 0.3 + dot(root.xz, vec2<f32>(0.7, 0.3))) * 0.5 + gs;
         let tip = (wind3 * (0.015 * wind_scale() + 0.05 * gs) - vec3<f32>(0.0, 0.025 * bob, 0.0)) * h;
-        world = root + (across * (u - 0.5) * w + along * v * h + tip * v * v) * f;
+        let at = fitted(layer, u, v, root, h * f, dist);
+        u = at.x;
+        v = at.y;
+        world = root + (across * (u - 0.5) * w + along * v * h + tip * v) * f;
         normal = normalize(vec3<f32>(0.0, 0.8, 0.0) + head * 0.5);
     } else {
         // Billboard: centred on the root, facing the camera, fluttering a little.
@@ -486,6 +519,9 @@ fn vs_sprite(@builtin(vertex_index) vi: u32) -> SpriteOut {
         let r2 = right * cos(roll) + up * sin(roll);
         let u2 = -right * sin(roll) + up * cos(roll);
         let sway = (wind3 * (0.01 * wind_scale() + 0.03 * gs) + vec3<f32>(0.0, 0.01, 0.0) * sin(t * 3.3 + seed * 0.7)) * (1.0 + sin(t * 1.3 + seed));
+        let at = fitted(layer, u, v, root, h * f, dist);
+        u = at.x;
+        v = at.y;
         // As tall as it is wide, unless it says otherwise (a glow-worm's
         // strand hangs twice its width): `h` over `w0` keeps the thinning.
         world = root + (r2 * (u - 0.5) + u2 * (v - 0.5) * (h / w0)) * w * f + sway * f;
@@ -507,6 +543,17 @@ fn vs_sprite(@builtin(vertex_index) vi: u32) -> SpriteOut {
     if (kind != 5u && kind != 6u && tr.x > 0.004 && root.y - ground_height(root.xz) < 1.2) {
         let up = max(world.y - root.y, 0.0);
         world = vec3<f32>(world.x, root.y + up * (1.0 - 0.85 * tr.x), world.z) + vec3<f32>(tr.y, 0.0, tr.z) * up * 0.45 * tr.x;
+    }
+    // Parted round whoever is looking: standing or walking in it at eye
+    // height, grass and low plants lean out of the way of the legs and close
+    // again behind. From higher up (flying, a vehicle's camera) nothing does.
+    let out_of = root.xz - g.cam_pos.xz;
+    let eye_up = g.cam_pos.y - root.y;
+    if (kind != 5u && kind != 6u && dot(out_of, out_of) < PART_M * PART_M && eye_up > 0.4 && eye_up < 2.3) {
+        let d = max(length(out_of), 0.02);
+        let k = 1.0 - smoothstep(0.25, PART_M, d);
+        let up = max(world.y - root.y, 0.0);
+        world += vec3<f32>(out_of.x / d, -0.35, out_of.y / d) * min(up, 1.2) * 0.8 * k;
     }
     var out: SpriteOut;
     // Flat litter is drawn pulled a little toward the eye, along the line of

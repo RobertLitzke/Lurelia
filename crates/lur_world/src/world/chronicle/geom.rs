@@ -163,7 +163,9 @@ pub fn smoothed_ground(f: &Fields, line: &[Vec2], window: f32, closed: bool) -> 
     cur.into_iter().map(|h| h.max(f.sea + 0.6)).collect()
 }
 
-const GAP: f32 = 3.0;
+/// Ground more than this far under a road's grade is a gap to be spanned,
+/// not filled, metres.
+pub const GAP: f32 = 3.0;
 
 /// How a graded strip looks: its width, surface and shoulder materials, and
 /// how many metres beside it the cut is feathered back.

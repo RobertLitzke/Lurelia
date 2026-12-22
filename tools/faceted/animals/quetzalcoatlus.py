@@ -1,31 +1,24 @@
 """Quetzalcoatlus: the pteranodon's code (pteranodon.py) made into a giant azhdarchid, with no sheet.
 
 library/creatures/quetzalcoatlus.json: a giant pterosaur about 5 m tall at
-the head, stalking the grass on all fours with each wing finger folded up and
-back from the hand and the dark membrane bunched between finger and arm;
+the head, stalking the grass on all fours with its wings folded up its flanks;
 pale grey, darker wing membranes, a long stiff neck, a huge tapering beak and
-a short reddish crest. Its rig is the pteranodon's without the beak bone, with
-its own spread angles (anim/flight.rs `compose_spread`).
+a short reddish crest. Its rig is the pteranodon's without the beak bone.
 
-Built through `_form.swapped` on the pteranodon at SCALE (body, arms, hind
-legs, tail, the inner curtain and the outer wing are the pteranodon's, the
-finger a tenth shorter for the entry's 12 m span), with these of its own:
+Built through `_form.swapped` on the pteranodon at SCALE (body, limbs, tail
+and the way the wing folds are the pteranodon's), with these of its own:
 
-- the neck: a long, slender path rising steeply from the chest, the head
-  joint at its top;
+- a long neck curving up from the chest, the head joint at its top;
 - the head: one skin along an axis pitched down to the beak's tip, rings
   square to it, a small skull narrowing over the whole length to a long,
   straight, pointed beak, the mouth line along its side;
 - a short, low crest over the back of the skull;
+- a broader wing with a shorter finger, as azhdarchids had, for a 12 m span;
 - every colour from the entry's materials.
 
-The library rig's wing spreads are a plain pitch (wing_l 2.404, panel_l
--2.182), not the pteranodon's solved turn, and they are left as they are: the
-outer wing is built in flight and turned back through those angles, so at
-rest the finger runs up and back along the arm and its membrane lies flat
-against the flank in front of it.
+`spreads()` solves the library rig's flight angles; run this file to check
+they agree.
 """
-import json
 import math
 import os
 import sys
@@ -48,10 +41,6 @@ RANGES = base.RANGES
 TAGS = base.TAGS
 JOINTS = base.JOINTS
 
-_RIG = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "library", "creatures",
-                                   "quetzalcoatlus.json"), encoding="utf-8"))["rig"]
-SPREAD = {b["name"]: tuple(b.get("spread") or (0.0, 0.0, 0.0)) for b in _RIG["bones"]}
-
 # library/creatures/quetzalcoatlus.json
 FUR = rgb(184, 184, 190)
 BELLY = rgb(218, 216, 214)
@@ -71,10 +60,18 @@ COLOURS = dict(
 )
 ACCENTS = [EYE, CLAW, MOUTH]
 
-# the finger a tenth shorter: the pteranodon's planform at this SCALE spans 13.5 m
-FINGER_K = 0.9
-OUTER = [(L * FINGER_K, c * 0.85, th, sp) for L, c, th, sp in base.OUTER]  # a slenderer wing
-FINGER_LEN = base.FINGER_LEN * FINGER_K
+# An azhdarchid's wing: the arm a bigger share of it, the finger short, the
+# chord narrow for the span.
+FINGER_LEN = 1.10
+_CHORD_IN = (0.62, 0.52, 0.44, 0.46, 0.50)
+_CHORD_OUT = (0.505, 0.470, 0.415, 0.345, 0.265, 0.175, 0.085)
+INNER = [(b, t, c, th, sp) for (b, t, _, th, sp), c in zip(base.INNER, _CHORD_IN)]
+OUTER = [(s, c, th, sp) for (s, _, th, sp), c in zip(base.OUTER, _CHORD_OUT)]
+FLIGHT = dict(FLY_NECK=13.0, FLY_HEAD=-9.0, FINGER_SWEEP=(6.0, 34.0))
+# the folded blade shorter, ending over the hips
+BLADE = [(lo, hi, dp) for lo, hi, dp in base.BLADE[:3]] + [((-0.360, 0.610, 0.310), (-0.290, 0.745, 0.270), 0.020),
+                                                           ((-0.325, 0.790, 0.440), (-0.285, 0.850, 0.400), 0.011)]
+BLADE_TIP = (-0.290, 0.99, 0.56)
 
 
 def tone(c, a, b, k=0.35):
@@ -85,13 +82,13 @@ def tone(c, a, b, k=0.35):
 # A long, stiff neck from inside the chest steeply up and a little forward to
 # under the back of the skull: (z, y), half-width, half-depth (front to back).
 NECK = [
-    ((-0.25, 0.84), 0.110, 0.165),
-    ((-0.33, 0.98), 0.080, 0.110),
-    ((-0.41, 1.14), 0.064, 0.080),
-    ((-0.48, 1.30), 0.056, 0.066),
-    ((-0.54, 1.45), 0.052, 0.060),
-    ((-0.59, 1.58), 0.052, 0.060),
-    ((-0.63, 1.68), 0.056, 0.064),  # inside the skull's back
+    ((-0.25, 0.81), 0.115, 0.165),
+    ((-0.335, 0.95), 0.084, 0.112),
+    ((-0.405, 1.10), 0.064, 0.080),
+    ((-0.46, 1.25), 0.055, 0.065),
+    ((-0.51, 1.40), 0.051, 0.058),
+    ((-0.56, 1.55), 0.051, 0.058),
+    ((-0.61, 1.67), 0.056, 0.064),  # inside the skull's back
 ]
 FAR_NECK = (0, 2, 4, 6)
 
@@ -116,7 +113,7 @@ def neck(m, level):
 # One skin along an axis from the back of the skull down to the beak's tip:
 # s, half-width, height above the axis, below it.
 HEAD_BACK = np.array([0.0, 1.70, -0.62])
-HEAD_NOSE = np.array([0.0, 1.20, -1.36])  # the beak's tip: 0.89 m (2.7 m in game) down and forward
+HEAD_NOSE = np.array([0.0, 1.29, -1.41])  # the beak's tip: 0.89 m (2.7 m in game) down and forward
 HEAD = [
     (-0.06, 0.050, 0.060, 0.056),  # inside the neck's end
     (0.00, 0.066, 0.084, 0.074),
@@ -227,31 +224,21 @@ def crest(m, level):
 # ---------------------------------------------------------------- rig
 # The library rig's bones (no beak bone), joints before SCALE, blends before SCALE
 _BONES = [
-    ("body", None, (0.0, 0.82, -0.05), 0.0),
-    ("neck", "body", (0.0, 0.92, -0.30), 0.12),
+    ("body", None, (0.0, 0.76, -0.12), 0.0),
+    ("neck", "body", (0.0, 0.86, -0.29), 0.14),
     ("head", "neck", (0.0, 1.62, -0.58), 0.06),
-    ("leg_fl", "body", tuple(base.J_SHOULDER), 0.0),
-    ("wing_l", "leg_fl", tuple(base.J_KNUCKLE), 0.0),
-    ("panel_l", "wing_l", tuple(base.J_KNUCKLE), 0.0),
-    ("leg_fr", "body", tuple(base.mirror(base.J_SHOULDER, 1)), 0.0),
-    ("wing_r", "leg_fr", tuple(base.mirror(base.J_KNUCKLE, 1)), 0.0),
-    ("panel_r", "wing_r", tuple(base.mirror(base.J_KNUCKLE, 1)), 0.0),
-    ("leg_hl", "body", tuple(base.J_HIP), 0.10),
-    ("leg_hl_low", "leg_hl", tuple(base.J_KNEE), 0.08),
-    ("leg_hr", "body", tuple(base.mirror(base.J_HIP, 1)), 0.10),
-    ("leg_hr_low", "leg_hr", tuple(base.mirror(base.J_KNEE, 1)), 0.08),
-    ("tail", "body", (0.0, 0.76, 0.27), 0.06),
-]
+    ("tail", "body", (0.0, 0.52, 0.28), 0.06),
+] + base.limb_bones()
 BONES = [(b, p, j, L * SCALE) for b, p, j, L in _BONES]
 # Stalking prey on the ground: the graze motor drops the neck 1.3 rad; the
 # head lifts 0.6 on it so the beak comes down at a slant, its tip touching at
 # the nibble's top (measured by shots/faceted/quetzalcoatlus/spread_poses.py:
 # 4 cm up at -0.6). Near 0 the beak hangs vertical and its tip swings back up.
-FEED = {"feed_head": -0.6}
+FEED = {"feed_neck": 1.38, "feed_head": -0.8}
 HEAD_FOCUS = tuple(head_at(0.3))
 
-NAMES = dict(COLOURS, SPREAD=SPREAD, SCALE=SCALE, OUTER=OUTER, FINGER_LEN=FINGER_LEN, _BONES=_BONES,
-             neck=neck, head=head, beak=beak, crest=crest)
+NAMES = dict(COLOURS, SCALE=SCALE, INNER=INNER, OUTER=OUTER, FINGER_LEN=FINGER_LEN, _BONES=_BONES, BLADE=BLADE, BLADE_TIP=BLADE_TIP,
+             HEAD_BACK=HEAD_BACK, HEAD_NOSE=HEAD_NOSE, neck=neck, head=head, beak=beak, crest=crest, **FLIGHT)
 
 
 def build(level=0, head_turn=0.0, rest=False, pose=None):
@@ -260,14 +247,13 @@ def build(level=0, head_turn=0.0, rest=False, pose=None):
     return V, T, C
 
 
-def flight_pose(open_=1.0, inner_up=0.04, tip_up=0.05):
-    return swapped(base, NAMES, base.flight_pose, open_, inner_up, tip_up)
+def build_folded(level=0):
+    return swapped(base, NAMES, base.build_folded, level)
+
+
+def spreads():
+    return swapped(base, NAMES, base.spreads)
 
 
 if __name__ == "__main__":
-    for lv in (0, 1):
-        V, T, C = build(lv)
-        print(f"level {lv}: {len(V)} verts, {len(T)} tris, extent {np.round(V.min(0), 2)} .. {np.round(V.max(0), 2)}")
-        print("  " + ", ".join(f"{k} {(b - a)}" for k, (a, b) in RANGES.items()))
-    V, T, C = build(0, pose="flight")
-    print("flight extent", np.round(V.min(0), 2), np.round(V.max(0), 2))
+    base.report(GAME_CREATURE, build, spreads)

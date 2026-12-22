@@ -50,6 +50,27 @@ stays on the smoothed grade line, piers go down to the ground where the drop
 is deep enough, and the kit's `span` names what to build instead across the
 hole.
 
+The deck is there for a gap, a cutting or a wash. Where the smoothed line
+leaves a steep hillside (a switchback, the foot of a cliff) it is brought
+back down onto the land instead of being decked, and a short slight dip is
+filled. `GAP` (`chronicle/geom.rs`) is how far the ground may lie under the
+line before it counts as a gap.
+
+### Over water
+
+Left alone, a graded route stops at one bank and goes on at the other: a
+ford. A kit with `over_water` bridges instead. Each stretch of the line in
+water deeper than the kit's `ford` is carried straight from bank to bank on
+the `span` kit, its deck no lower than the banks and its underside at least
+`over_water` metres over the water, with the road ramped up to both ends and
+the ends walled in the span's `abutment`. An islet under 16 m long is
+bridged over with the water either side. Where the line only grazes the
+water and there is dry ground round it close by, no bridge is built.
+Crossings longer than `max_span` stay as they were. `over_water` changes
+what is built, not where the line runs. `dirt_lane`, `cattle_track`,
+`chalk_trail`, `lantern_way`, `shell_road`, `shell_path` and `highway_guard`
+have it; `footpath` and `bottom_trail` don't, so their crossings are fords.
+
 A kit's `max_span` holds over water: the search knows how far each wet cell
 is from the nearest shore, and a crossing through a cell that far out is at
 least twice as long whichever banks it joins, so a cell more than half the
@@ -121,6 +142,24 @@ treads) and Jokulgil's `carved_steps` (0.5 m) are stair kits; `stone_steps`
 is the `stairs` event's default. A route given its heights (`lay_heights`)
 with a stair kit is laid out the same way.
 
+Keys for bridges and roadsides, all optional:
+
+| Key | What it does |
+|---|---|
+| `over_water`, `ford` | bridges over water, above |
+| `wades` | a trail that goes down into water and comes out on the far side, with nothing built in between |
+| `guard_drop` | a graded road's rails and posts stand only where the land within 8 m of its edge lies this far below it |
+| `sag_rate` | sag as a share of the span, when that is more than `sag` |
+| `square` | the line's two ends are cut square across it |
+| `abutment` | the stone under and beside a bridge's ends |
+| `ends` | a piece of another kit across each end (`kit`, `long`, `inset`): a rope bridge's gate |
+| `deck.boards` | `[board, gap]`: separate boards with the `under` showing between; needs a `thick` of 0.5 or more |
+| `arches` | masonry arches and piers (`every`, `pier`, `rise`, `crown`, `nose`, `mat`, `ring`); the bays are stretched so a whole number fits |
+| `stands` | structures along the line (`structure`, `side`, `out`, `every`, `up`): statues over a bridge's piers |
+
+A graded kit with no `piers` of its own uses its span kit's under its decks,
+evenly spaced.
+
 `braces` are struts repeated along the line on a slant across it, each from
 one [across, up] point to another (up measured from the deck surface): a
 platform's knee braces from under the deck's edge in to the trunk.
@@ -135,6 +174,7 @@ so a fence's posts stay evenly spaced across a corner.
 | Event | What it does |
 |---|---|
 | `ribbon` | one polyline, one kit — a fence line, a skywalk, a guardrail |
+| `ribbon` with `bridge` | a level deck kit laid between two banks: seated on them, or at `height`, with a graded and walled landing at each end and the nearest road joined to it |
 | `route` | A\* from one place to another with a kit; builds spans where it must |
 | `stairs` | a `route` for a stair kit (default `stone_steps`) at grade 0.9: climbs straight where it can, switches back where the ground is steeper, laid out as flights and landings as above with a landing at top and bottom; sits on gentle ground and is cut into steep ground |
 | `network` | named nodes and links, routed together, junctions resolved |
@@ -142,6 +182,20 @@ so a fence's posts stay evenly spaced across a corner.
 | `town` | a whole town grown from its roads in: districts in their own styles, closed blocks, squares, quays, fields (docs/TOWNS.md) |
 | `watercourse` | a channel that finds its own way down, and the distributaries that leave it |
 | `canopy_town` | host trees grown at chronicle time, a ring platform round each trunk, walkways picked between them and stairs up a few trunks |
+
+A `network` link with a `line`, a list of points, is drawn through them as a
+curve instead of searched for (`[]` for straight), and still gets the
+network's junctions: Lowmouth's cane trails go where they were trodden.
+
+A `ribbon` also takes:
+
+- `to_rock` (metres), with a `height`: the path runs from inside one cliff or
+  rock tower to inside another and is trimmed to the open run between them,
+  each end this far into the rock. Jadewater's rope bridges are laid this way.
+- `level`, for a graded kit: a list of stretches held at a height,
+  `{"at", "length", "height", "ease"}`, the road easing to it over `ease`
+  metres either side. `"open": true` says something else carries that stretch
+  (Redrock's arch bridge), so no deck, pier or ground is made under it.
 
 ## In the trees
 
@@ -168,6 +222,12 @@ platform: a helix just outside the deck's edge, its radius following the
 trunk out over its buttresses, and a flat landing in onto the deck. It
 arrives at the far end of the longest stretch of rail, so its last turn,
 which passes close under the deck's edge, has no walkway over it.
+
+With a `cabin` kit, a share `cabins` of the platforms take the wide ring
+`cabin_ring` and carry a cabin bent round the trunk: an arc of the kit, with
+its end walls from `<cabin>_wall`, `<cabin>_gable` and `<cabin>_lintel`.
+`lookouts` is how many of the others get a second, smaller platform 6.5 m up,
+with a stair of its own.
 
 Walkways and platforms are laid with `route::lay_heights`, which takes the
 surface height point by point; `lay_at` is the same with one height for the

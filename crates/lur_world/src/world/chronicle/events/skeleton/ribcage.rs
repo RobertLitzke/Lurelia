@@ -52,6 +52,8 @@ pub(super) fn lay(sk: &Skeleton, cx: &mut EventCtx, pts: &[Vec2]) -> Result<Stri
     // Colonies draw from their own dice so the ribs come out the same
     // with or without them.
     let mut hdice = Dice(cx.seed ^ 0x4a6e);
+    // And the ones on the inner faces from another, for the same reason.
+    let mut idice = Dice(cx.seed ^ 0x5d13);
     let mut hang_defs = Vec::new();
     for n in &sk.colony {
         match cx.lib.structure(n) {
@@ -106,8 +108,12 @@ pub(super) fn lay(sk: &Skeleton, cx: &mut EventCtx, pts: &[Vec2]) -> Result<Stri
             }
             if !hang_defs.is_empty() {
                 let none = crate::util::FxHashMap::default();
-                for t in [0.07f32, 0.14, 0.22] {
-                    if t > end || hdice.next() >= sk.hang_share {
+                // Outside first, then inside, over the lane and higher up.
+                let outer = [0.07f32, 0.14, 0.22].map(|t| (t, side, sk.hang_share));
+                let inner = [0.1f32, 0.18, 0.27, 0.36].map(|t| (t, -side, sk.inside_share));
+                for (k, (t, out, share)) in outer.into_iter().chain(inner).enumerate() {
+                    let hdice = if k < outer.len() { &mut hdice } else { &mut idice };
+                    if t > end || hdice.next() >= share {
                         continue;
                     }
                     let q = pt(t);
@@ -123,11 +129,11 @@ pub(super) fn lay(sk: &Skeleton, cx: &mut EventCtx, pts: &[Vec2]) -> Result<Stri
                     for (up, over, size) in COLONY {
                         let seed = (hdice.next() * 1.0e6) as u32;
                         let from = pt((t + up / rate).max(0.0)) + t3 * over;
-                        let Some(edge) = surface(&bones.list[root..], from, side) else {
+                        let Some(edge) = surface(&bones.list[root..], from, out) else {
                             missed += 1;
                             continue;
                         };
-                        let on = edge - side * ROOTED;
+                        let on = edge - out * ROOTED;
                         let def = hang_defs[size.min(hang_defs.len() - 1)];
                         if let Some(k) = cx.place(def, Vec2::new(on.x, on.z), 0.0, slots, 0.0, seed) {
                             let lift = cx.lib.structures[def].anchor[1];

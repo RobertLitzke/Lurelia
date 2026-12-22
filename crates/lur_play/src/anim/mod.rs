@@ -10,6 +10,7 @@
 //! entity instance. A creature without an `Anim` component is drawn at rest.
 
 pub mod bones;
+pub mod carrion;
 pub mod facets;
 pub mod figure;
 pub mod flesh;

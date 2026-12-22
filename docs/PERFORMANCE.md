@@ -175,7 +175,8 @@ loads in 2.6 seconds rather than over 25.
   pixels before their colour is worked out. They are put in that order by
   counting them into buckets four metres deep rather than sorting them.
 - Grass and leaf sprites are lit once per corner rather than once per pixel,
-  and thin out with distance.
+  and thin out with distance. Each card is cut to the shape of its art
+  (`card_fit` in `render/sprite_tex.rs`), which shades about 13% fewer pixels.
 - Distant land is meshed at lower detail (*level of detail*): voxels 50 cm,
   then 1 m, and so on, the farther away.
 - The slow-moving outer parts of the shadow maps are redrawn in slices across
@@ -285,6 +286,8 @@ cost:
 - `LUR_SCENE_FORMAT=rg11b10` draws the scene in the 32-bit float format,
   to time what the 64-bit one costs under MSAA. Standing water loses its
   reflections with it, and dark skies band a little.
+- `LUR_FILM=N` with `--screenshot` saves each of the last N frames as well, to
+  look for flicker between one frame and the next.
 - `VOXEL_EXP=name,name=value` sets the renderer experiments (`render/exp.rs`,
   the LOOK page's EXPERIMENTS list), and the stats file lists the ones not
   at their default.

@@ -20,6 +20,7 @@
   },
   "behaviour": {
     "movement": "soar",
+    "scavenges": true,
     "walk_speed": 7.0,
     "flee_speed": 14.0,
     "wary": 30,

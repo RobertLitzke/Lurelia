@@ -1344,6 +1344,8 @@
   {
    "year": 1702,
    "event": "town",
+   "plan": 2,
+   "known_for": ["fish_auction"],
    "cause": "GANNET HARBOR: a fishing station in the 1680s, a whaling town by 1790, kept and painted and empty now; laid out on a grid, the houses standing apart, the church on the market and the burying ground at the edge",
    "name": "gannet_harbor",
    "at": [
@@ -1759,6 +1761,7 @@
   {
    "year": 1760,
    "event": "town",
+   "plan": 2,
    "cause": "SHAD LANDING: a hamlet at the river mouth, the ferry and the shad nets",
    "name": "shad_landing",
    "at": [

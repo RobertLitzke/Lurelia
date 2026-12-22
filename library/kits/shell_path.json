@@ -1,0 +1,15 @@
+{
+  "name": "shell_path",
+  "version": 1,
+  "introduced_by": "lowmouth",
+  "notes": "A path of oyster shell 2 m wide along a chenier, crossing water on foot_bridge.",
+  "ground": "grade",
+  "width": 2.0,
+  "mat": "oyster_shell",
+  "shoulder": "oyster_shell",
+  "margin": 1.5,
+  "span": "foot_bridge",
+  "over_water": 0.8,
+  "ford": 0.3,
+  "tags": ["path"]
+}

@@ -154,9 +154,19 @@ pub fn upper_leg(rig: &Rig, i: usize) -> bool {
     b.role == Role::Leg && b.parent.is_none_or(|p| rig.bones[p].role != Role::Leg)
 }
 
+/// The bone under an upper leg. A foot hinged below that is neither.
 pub fn lower_leg(rig: &Rig, i: usize) -> bool {
-    let b = &rig.bones[i];
-    b.role == Role::Leg && b.parent.is_some_and(|p| rig.bones[p].role == Role::Leg)
+    rig.bones[i].role == Role::Leg && depth(rig, i) == 1
+}
+
+/// The weight an animal without planted feet (stride.rs) carries in its body:
+/// leaning into a turn, back against slowing down, and standing, a slow sway.
+/// `lean` is (roll, pitch) as `Life` eases them.
+pub fn weight(pose: &mut Pose, lean: (f32, f32), t: f32, seed: f32, moving: f32, leg_m: f32) {
+    let still = 1.0 - moving;
+    pose.bones[0].z += lean.0 + still * 0.012 * (0.45 * t + seed).sin();
+    pose.bones[0].x += lean.1;
+    pose.root.x += still * 0.01 * leg_m * (0.6 * t + seed * 1.7).sin();
 }
 
 /// How far down a chain of bones of one role this bone sits: 0 for the one
@@ -176,6 +186,12 @@ pub fn depth(rig: &Rig, i: usize) -> u32 {
         }
     }
     n
+}
+
+/// Whether this bone is part of a pterosaur's arm: a `wing`, or a leg bone
+/// with one somewhere below it (flight.rs `spread_arms`).
+pub fn carries_wing(rig: &Rig, i: usize) -> bool {
+    rig.bones[i].role == Role::Wing || rig.bones.iter().enumerate().any(|(k, b)| b.parent == Some(i) && k != i && carries_wing(rig, k))
 }
 
 /// Height of the hips above the feet, in model voxels.

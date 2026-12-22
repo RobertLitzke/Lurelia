@@ -1,0 +1,9 @@
+{
+  "name": "moose_female",
+  "version": 1,
+  "introduced_by": "kaldvik",
+  "notes": "The moose's female form (moose `forms`): a cow, smaller than the bull, without antlers, her coat warmer and her face paler. Only its model is used; it spawns as a moose. The mesh file draws her; without it the voxels keep the bull's antlers.",
+  "colors": {"coat": [90, 66, 48], "belly": [104, 80, 62], "mane": [68, 50, 38], "rump": [128, 106, 84], "leg": [176, 158, 132]},
+  "like": "moose",
+  "scale": 0.9
+}

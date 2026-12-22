@@ -1,0 +1,18 @@
+{
+  "name": "town_cat",
+  "version": 1,
+  "introduced_by": "base",
+  "notes": "townlife: A town's cat, a grey tabby. It sits by a door for most of the day and wanders along the walls between; moved by the townsfolk code.",
+  "colors": {"coat": [142, 128, 112]},
+  "behaviour": {
+    "movement": "graze",
+    "walk_speed": 0.7,
+    "flee_speed": 6.0,
+    "flees_from": [],
+    "hunts": [],
+    "active": "any",
+    "voice": {"calls": []}
+  },
+  "like": "cougar",
+  "scale": 0.36
+}

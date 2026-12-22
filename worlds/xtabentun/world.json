@@ -95,5 +95,12 @@
     "xt_riverbluff",
     "seabed"
   ],
-  "bank_turf": 0.9
+  "bank_turf": 0.9,
+  "bank_dress": {
+    "plants": [
+      {"plant": "common_reed", "density": 0.12, "rise": [-0.4, 0.8]},
+      {"plant": "switchcane", "density": 0.1, "rise": [0.4, 5]},
+      {"plant": "heliconia", "density": 0.08, "rise": [0.6, 7]}
+    ]
+  }
 }

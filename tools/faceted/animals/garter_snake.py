@@ -2,8 +2,7 @@
 real garter snake; the entry says olive and dark bands, and has no stripe colour, so the
 stripe is a yellowed pale. No rattle.
 
-Built by _snake.py (read it for the rig, the rings and the frame) at the entry's scale of
-0.56 of the rattlesnake, so it lies where the voxel garter snake lies.
+Built by _snake.py (read it for the rig, the rings and the patterns), in metres.
 """
 import os
 import sys
@@ -12,13 +11,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import _snake  # noqa: E402
 
-_snake.install(globals(), name="garter_snake", title="Garter snake", creature="garter_snake", scale=0.56,
-               head="colubrid", pattern="garter", spine_pts=True, eye_r=0.4, girth=0.9,
+_snake.install(globals(), name="garter_snake", title="Garter snake", creature="garter_snake",
+               length=0.9, half_w=0.018, pattern="garter", eye_r=0.2,
                colours=dict(skin=(98, 104, 70),
-             dark=(74, 58, 44),
-             pale=(210, 196, 176),
-             eye=(200, 164, 64),
-             stripe=(206, 196, 120)))
+                            dark=(46, 48, 36),
+                            pale=(206, 204, 160),
+                            eye=(200, 150, 64),
+                            stripe=(214, 200, 112)))
 
 if __name__ == "__main__":
     import numpy as np

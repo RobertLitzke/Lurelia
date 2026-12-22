@@ -63,6 +63,19 @@ pub struct CanopyTown {
     /// How steeply a stair climbs, rise over run along its arc.
     #[serde(default = "d_stair_grade")]
     stair_grade: f32,
+    /// Cabins wrapped round some of the trunks: the kit's name. Its ends are
+    /// `<cabin>_wall`, `<cabin>_gable` and `<cabin>_lintel`.
+    #[serde(default)]
+    cabin: Option<String>,
+    /// The deck of a platform with a cabin, wide enough to walk round it.
+    #[serde(default)]
+    cabin_ring: Option<String>,
+    /// The share of the platforms that have a cabin.
+    #[serde(default = "d_cabins")]
+    cabins: f32,
+    /// How many of those have a lookout above the roof, up a second stair.
+    #[serde(default)]
+    lookouts: usize,
     #[serde(default)]
     poi: Option<String>,
 }
@@ -88,6 +101,9 @@ fn d_grade() -> f32 {
 fn d_loops() -> f32 {
     0.25
 }
+fn d_cabins() -> f32 {
+    0.25
+}
 fn d_stair_grade() -> f32 {
     0.42
 }
@@ -102,6 +118,10 @@ const PASS_OVER: f32 = 4.5;
 const HEADROOM: f32 = 2.4;
 /// The narrowest angle between two things joining one platform, radians.
 const MIN_APART: f32 = 0.6;
+/// How far a lookout stands over the cabin's deck.
+const LOOKOUT: f32 = 6.5;
+/// How much higher a cabin's roof meets the trunk than its eaves.
+const ROOF_RISE: f32 = 1.5;
 
 struct Host {
     c: Vec2,
@@ -117,6 +137,8 @@ struct Platform {
     r: f32,
     /// Outer edge of the deck.
     outer: f32,
+    /// A wide deck with a cabin on it.
+    cabin: bool,
 }
 
 /// A walkway that could be built between two platforms.
@@ -150,6 +172,25 @@ impl Process for CanopyTown {
         if plants.is_empty() {
             return Ok("skipped: no host plant found".into());
         }
+
+        // The cabin's kits: arc, end wall, gable and lintel, then its deck.
+        let cabin = match (&self.cabin, &self.cabin_ring) {
+            (Some(c), Some(ring)) => {
+                let k = [c.clone(), format!("{c}_wall"), format!("{c}_gable"), format!("{c}_lintel"), ring.clone()].map(|n| route::kit_index(cx, &n));
+                if let [Some(a), Some(b), Some(g), Some(l), Some(r)] = k {
+                    Some([a, b, g, l, r])
+                } else {
+                    None
+                }
+            }
+            (None, None) => None,
+            _ => {
+                cx.warnings.push("canopy_town: `cabin` and `cabin_ring` go together; no cabins built".into());
+                None
+            }
+        };
+        let wide = cabin.map_or(0.0, |k| cx.state.get::<Ribbons>().kits[k[4]].half * 2.0);
+        let cabin_deep = cabin.map_or(0.0, |k| cx.state.get::<Ribbons>().kits[k[0]].half * 2.0);
 
         // ---- hosts ---------------------------------------------------------
         let mut rng = Rng::walker(seed ^ 0x7472_6565);
@@ -207,8 +248,10 @@ impl Process for CanopyTown {
                 let top = (h.tree.canopy_lo - 4.0).max(self.levels[0]);
                 let up = want.min(top);
                 let inner = trunk_reach(&h.tree, up, 0.0) + TRUNK_GAP;
-                let r = inner + deck_half;
-                Platform { host: k, y: h.ground + up, r, outer: r + deck_half }
+                // Every so many platforms has a cabin, evenly over the town.
+                let has = cabin.is_some() && ((k + 1) as f32 * self.cabins).floor() > (k as f32 * self.cabins).floor();
+                let deck = if has { wide } else { self.deck };
+                Platform { host: k, y: h.ground + up, r: inner + deck * 0.5, outer: inner + deck, cabin: has }
             })
             .collect();
 
@@ -327,7 +370,7 @@ impl Process for CanopyTown {
         }
         let mut stair_len = 0.0;
         for &k in &stair_at {
-            let (line, hs, head) = self.stair_line(&hosts[plats[k].host], &plats[k], stair_half, &gaps[k]);
+            let (line, hs, head) = self.stair_line(&hosts[plats[k].host], &plats[k], stair_half, &gaps[k], hosts[plats[k].host].ground);
             if line.len() < 2 {
                 continue;
             }
@@ -347,12 +390,66 @@ impl Process for CanopyTown {
             let c = hosts[p.host].c;
             let ring = circle(c, p.r, 0.0, TAU);
             let n = ring.len();
-            route::lay_heights(cx, &ring, k_ring, vec![p.y; n]);
+            let deck = if p.cabin { cabin.map_or(k_ring, |k| k[4]) } else { k_ring };
+            route::lay_heights(cx, &ring, deck, vec![p.y; n]);
             for (a0, a1) in rail_arcs(&gaps[k]) {
-                let arc = circle(c, p.r, a0, a1);
+                let arc = circle(c, p.outer - deck_half, a0, a1);
                 let n = arc.len();
                 route::lay_heights(cx, &arc, k_rail, vec![p.y; n]);
             }
+        }
+        // ---- cabins and lookouts ----------------------------------------------
+        let (mut n_cabins, mut n_lookouts) = (0, 0);
+        for (k, p) in plats.iter().enumerate().filter(|(_, p)| p.cabin) {
+            let Some([k_cabin, k_wall, k_gable, k_lintel, _]) = cabin else { break };
+            let h = &hosts[p.host];
+            let up = p.y - h.ground;
+            let mut mid = (hash32(seed ^ 0xcab1 ^ k as u32) % 628) as f32 * 0.01;
+            // The lookout's stair goes up on the side the cabin is not.
+            if n_lookouts < self.lookouts && h.tree.canopy_lo > up + LOOKOUT + 3.0 {
+                let inner = trunk_reach(&h.tree, up + LOOKOUT, 0.0) + TRUNK_GAP;
+                let top = Platform { host: p.host, y: p.y + LOOKOUT, r: inner + deck_half, outer: inner + self.deck, cabin: false };
+                let (line, hs, head) = self.stair_line(h, &top, stair_half, &[(mid + 1.2, 0.05)], p.y);
+                if line.len() > 2 {
+                    route::lay_heights(cx, &line, k_stair, hs);
+                    let ring = circle(h.c, top.r, 0.0, TAU);
+                    let n = ring.len();
+                    route::lay_heights(cx, &ring, k_ring, vec![top.y; n]);
+                    for (a0, a1) in rail_arcs(&[(head, (stair_half + 0.35) / top.outer)]) {
+                        let arc = circle(h.c, top.r, a0, a1);
+                        let n = arc.len();
+                        route::lay_heights(cx, &arc, k_rail, vec![top.y; n]);
+                    }
+                    let climb = LOOKOUT / self.stair_grade / top.outer;
+                    mid = head - climb * 0.5 + TAU * 0.5;
+                    n_lookouts += 1;
+                }
+            }
+            let inner = p.outer - wide;
+            let r = inner + cabin_deep * 0.5;
+            let half = (9.0 / r).min(3.0) * 0.5;
+            let arc = circle(h.c, r, mid - half, mid + half);
+            let n = arc.len();
+            route::lay_heights(cx, &arc, k_cabin, vec![p.y; n]);
+            for (a, door) in [(mid - half, true), (mid + half, false)] {
+                let dir = Vec2::new(a.cos(), a.sin());
+                // From inside the bark out to the outer wall, less a doorway.
+                let (r0, r1) = (inner - TRUNK_GAP - 0.2, inner + cabin_deep - 0.2);
+                let split = if door { r1 - 1.25 } else { r1 };
+                let line = |a: f32, b: f32| -> Vec<Vec2> { (0..=4).map(|i| h.c + dir * (a + (b - a) * i as f32 / 4.0)).collect() };
+                let slope = |a: f32, b: f32| -> Vec<f32> { (0..=4).map(|i| p.y + ROOF_RISE * ((r1 - (a + (b - a) * i as f32 / 4.0)) / (r1 - r0)).clamp(0.0, 1.0)).collect() };
+                route::lay_heights(cx, &line(r0, split), k_wall, vec![p.y; 5]);
+                route::lay_heights(cx, &line(r0, split), k_gable, slope(r0, split));
+                if door {
+                    route::lay_heights(cx, &line(split, r1), k_lintel, vec![p.y; 5]);
+                }
+            }
+            // Lamplight inside, after dark, along the room.
+            for f in [0.2, 0.5, 0.8] {
+                let q = arc[((n - 1) as f32 * f) as usize];
+                cx.lamps.push(crate::world::fields::WorldLamp { pos: Vec3::new(q.x, p.y + 2.0, q.y), reach: 5.5, colour: [1.0, 0.6, 0.28], strength: 1.6, after_dark: true });
+            }
+            n_cabins += 1;
         }
         if let Some(name) = &self.poi {
             cx.pois.push(Poi {
@@ -362,7 +459,7 @@ impl Process for CanopyTown {
             });
         }
         Ok(format!(
-            "{} hosts, {} walkways ({} in the tree, {loops} loops), {total:.0} m of walkway, {} stairs ({stair_len:.0} m){}{}",
+            "{} hosts, {} walkways ({} in the tree, {loops} loops), {total:.0} m of walkway, {} stairs ({stair_len:.0} m), {n_cabins} cabins, {n_lookouts} lookouts{}{}",
             hosts.len(),
             built.len(),
             tree_links,
@@ -443,14 +540,14 @@ impl CanopyTown {
         true
     }
 
-    /// A stair wound up the trunk from the ground to platform `p`: a helix
+    /// A stair wound up the trunk from `foot` (the ground, or a lower deck) to platform `p`: a helix
     /// just outside the deck's outer edge (so it never runs under the deck),
     /// climbing anticlockwise, and a short flat landing straight in onto the
     /// deck at the top. Its last turn passes close under the deck's edge, so
     /// it arrives at the far end of a stretch of rail long enough for that
     /// turn to have no walkway over it. Returns the line, its heights and
     /// the bearing it arrives at.
-    fn stair_line(&self, h: &Host, p: &Platform, half: f32, gaps: &[(f32, f32)]) -> (Vec<Vec2>, Vec<f32>, f32) {
+    fn stair_line(&self, h: &Host, p: &Platform, half: f32, gaps: &[(f32, f32)], foot: f32) -> (Vec<Vec2>, Vec<f32>, f32) {
         let around = p.outer + 0.3 + half;
         // How far back round from the head the stair is still too close
         // under the deck for headroom.
@@ -461,8 +558,8 @@ impl CanopyTown {
             .max_by(|x, y| (x.1 - x.0).partial_cmp(&(y.1 - y.0)).unwrap())
             .map(|&(a0, a1)| (a1 - (half + 0.4) / around).max(a0 + close.min((a1 - a0) * 0.5)))
             .unwrap_or(0.0);
-        let rise = p.y - h.ground;
-        let radius = |up: f32| (trunk_reach(&h.tree, up.max(0.0), 0.0) + TRUNK_GAP + half).max(around);
+        let rise = p.y - foot;
+        let radius = |up: f32| (trunk_reach(&h.tree, up.max(0.0) + foot - h.ground, 0.0) + TRUNK_GAP + half).max(around);
         let dir = Vec2::new(head.cos(), head.sin());
         // The landing, from the deck's edge out to the helix, flat.
         let mut pts = vec![h.c + dir * (p.outer - 0.3), h.c + dir * around];
@@ -477,10 +574,10 @@ impl CanopyTown {
                 break;
             }
             pts.push(h.c + Vec2::new(ang.cos(), ang.sin()) * radius(up));
-            hs.push(h.ground + up);
+            hs.push(foot + up);
         }
         pts.push(h.c + Vec2::new(ang.cos(), ang.sin()) * radius(0.0));
-        hs.push(h.ground);
+        hs.push(foot);
         pts.reverse();
         hs.reverse();
         (pts, hs, head.rem_euclid(TAU))

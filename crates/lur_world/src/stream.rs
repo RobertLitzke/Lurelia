@@ -600,6 +600,11 @@ impl Streamer {
         q.jobs.is_empty() && q.busy == 0 && self.pending.is_empty() && self.remesh_cols.is_empty()
     }
 
+    /// How many of the columns this view wants have not been built yet.
+    pub fn waiting(&self) -> usize {
+        self.desired.iter().filter(|k| !self.loaded.contains_key(k)).count()
+    }
+
     /// How tall the world is, metres: the top of any column's box.
     pub fn world_height_m(&self) -> f32 {
         self.shared.gen.height_vox as f32 * VOXEL
@@ -1344,6 +1349,7 @@ fn worker(s: Arc<Shared>, tx: Sender<JobResult>) {
                         key.lod > 0,
                         &|x, z| s.gen.water_m(x, z),
                         &|x, z| s.gen.lush(x, z),
+                        &|x, z| s.gen.far_card(x, z),
                         &mut mesh.sprites,
                     );
                     mesh.index_sprites();
@@ -1416,6 +1422,7 @@ fn worker(s: Arc<Shared>, tx: Sender<JobResult>) {
                     false,
                     &|x, z| s.gen.water_m(x, z),
                     &|x, z| s.gen.lush(x, z),
+                    &|x, z| s.gen.far_card(x, z),
                     &mut mesh.sprites,
                 );
                 mesh.index_sprites();

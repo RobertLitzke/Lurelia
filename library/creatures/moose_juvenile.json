@@ -1,0 +1,14 @@
+{
+  "name": "moose_juvenile",
+  "version": 1,
+  "introduced_by": "kaldvik",
+  "notes": "The moose's juvenile form (moose `forms`): a rust-brown calf, unspotted, all legs, with a short muzzle and no bell or antlers, drawn small at a juvenile's scale. Only its model is used.",
+  "colors": {
+    "coat": [146, 96, 62],
+    "belly": [150, 106, 72],
+    "mane": [128, 84, 56],
+    "rump": [160, 112, 76],
+    "leg": [150, 116, 86]
+  },
+  "like": "moose_female"
+}

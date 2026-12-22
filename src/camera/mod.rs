@@ -58,6 +58,8 @@ pub struct CameraSave {
     pub rolls: u32,
     /// Finds already turned into rolls.
     pub credited: usize,
+    /// Finds traded away in towns (game/town.rs).
+    pub traded: u32,
     /// The board: the briefs on offer and the ones pinned (mission.rs).
     pub board: Board<Task>,
     /// The queue from before the board: read once into it.
@@ -76,6 +78,7 @@ impl Default for CameraSave {
             film: ROLL,
             rolls: 1,
             credited: 0,
+            traded: 0,
             board: Board::default(),
             tasks: Vec::new(),
             next_task: 0,
@@ -111,6 +114,8 @@ pub struct Camera {
     pub film: u8,
     pub rolls: u32,
     credited: usize,
+    /// Finds traded away in towns (game/town.rs).
+    pub traded: u32,
     /// Seconds left of loading a roll.
     pub reloading: f32,
     /// The briefs on offer, of which up to `PINS` are pinned to the HUD.
@@ -157,6 +162,7 @@ impl Camera {
             rolls: s.rolls,
             // A save from before the camera: finds already made don't count.
             credited: if fresh { finds } else { s.credited },
+            traded: s.traded,
             reloading: 0.0,
             board: if s.board.offered.is_empty() && !s.tasks.is_empty() {
                 // A queue from before the board: its five on offer, pinned.
@@ -191,6 +197,7 @@ impl Camera {
             film: self.film,
             rolls: self.rolls,
             credited: self.credited,
+            traded: self.traded,
             board: self.board.clone(),
             tasks: Vec::new(),
             next_task: 0,

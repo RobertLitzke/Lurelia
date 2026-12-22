@@ -30,6 +30,7 @@
 //! side where nobody has one.
 
 use super::{Goal, Order, Role, Sighting};
+use crate::htn::{self, Method, Step, Task};
 use glam::Vec3;
 
 /// Seconds between plans when nothing happens.
@@ -157,6 +158,76 @@ pub const RESET_S: f32 = 10.0;
 /// defender stands while nobody threatens the flag.
 const FORWARD: f32 = 0.4;
 
+/// How the flags stand, for choosing the needs.
+#[derive(Clone)]
+struct Flags {
+    /// Our flag lying somewhere; on an enemy's back; theirs lying
+    /// somewhere; theirs on one of ours.
+    ours_down: bool,
+    stolen: bool,
+    theirs_down: bool,
+    carrying: bool,
+    /// Bots the defence is worth, before what is going on is counted.
+    keep: usize,
+    small: bool,
+    /// Behind, with a minute left.
+    last_minute: bool,
+    /// Our flag at home, and every enemy just killed.
+    all_reset: bool,
+    /// Our flag at home, and nobody seen near it lately.
+    quiet: bool,
+}
+
+/// A need: what `TeamBrain::plan` deals bots into, in the order planned.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Need {
+    Return,
+    Retrieve,
+    PickUp,
+    Escort,
+    HoldMidfield,
+    HoldHome,
+    Attack,
+}
+
+/// A need that is there while `wanted` holds, and is left out otherwise.
+const fn need(act: Need, unwanted: fn(&Flags) -> bool) -> Task<Flags, Need> {
+    Task::Do(Step { act, when: |_| true, then: |_| {}, done: unwanted })
+}
+
+/// The table at the top of the file, as a domain for the planner (`htn.rs`).
+static NEEDS: Task<Flags, Need> = Task::Any(&[Method {
+    name: "flags",
+    when: |_| true,
+    tasks: &[
+        need(Need::Return, |s| !s.ours_down),
+        need(Need::Retrieve, |s| !s.stolen),
+        need(Need::PickUp, |s| !s.theirs_down),
+        // An escort only while the carrier can score: in a standoff the
+        // carrier waits at home and its escort is needed after the thief.
+        need(Need::Escort, |s| !s.carrying || s.stolen),
+        Task::Any(&[
+            // Everybody goes: a small side chasing its own flag, a side
+            // behind with a minute left, or one that has just killed every
+            // enemy, so nobody is coming. (That last is slightly ahead of
+            // keeping the defender on the bench, within noise, and kept for
+            // the livelier game: docs/BOTS.md, `reset`.)
+            Method {
+                name: "nobody home",
+                when: |s| s.keep == 0 || s.stolen && s.small || s.last_minute || s.all_reset,
+                tasks: &[],
+            },
+            // Nobody seen near the flag lately: the defence stands forward,
+            // at midfield, where it meets an attack early and can still drop
+            // back. Level with the defence at home on the bench, and kept
+            // because it makes for a livelier game (docs/BOTS.md, `stance`).
+            Method { name: "forward", when: |s| s.quiet, tasks: &[need(Need::HoldMidfield, |_| false)] },
+            Method { name: "home", when: |_| true, tasks: &[need(Need::HoldHome, |_| false)] },
+        ]),
+        need(Need::Attack, |_| false),
+    ],
+}]);
+
 /// How many of `n` bots defend when nothing is happening.
 fn defenders(n: usize) -> usize {
     match n {
@@ -254,78 +325,66 @@ impl TeamBrain {
             return out;
         }
 
-        // The needs, most wanted first: (role, how many, goal, urgency).
-        let mut needs: Vec<(Role, usize, Goal, f32, Option<usize>)> = Vec::new();
-        if let Seen::Dropped(at) = cx.own.seen {
-            needs.push((Role::Return, 1, Goal::Point(at), 0.9, None));
-        }
-        if let Some(by) = thief {
-            // Chase the last sighting while it is fresh; after that, cut
-            // them off where they are going, which is their own stand.
-            let goal = match self.carrier_seen {
-                Some((p, t)) if cx.now - t < CHASE_S => p,
-                _ => cx.theirs.stand,
-            };
-            // A standoff, both flags out, is broken by whoever gets their
-            // own flag back first, and the carrier cannot score until then:
-            // everybody but the carrier goes. Otherwise half the side.
-            let k = if carrier.is_some() { free.len() } else { (free.len() / 2).max(1) };
-            needs.push((Role::Retrieve, k, Goal::Point(goal), 0.8, Some(by)));
-        }
-        if let Seen::Dropped(at) = cx.theirs.seen {
-            needs.push((Role::Attack, 1, Goal::Point(at), 0.9, None));
-        }
-        // An escort only while the carrier can score: in a standoff the
-        // carrier waits at home and its escort is needed after the thief.
-        if let Some(c) = carrier.filter(|_| thief.is_none()) {
-            let k = if free.len() >= 4 { 2 } else { 1 };
-            needs.push((Role::Escort, k.min(free.len()), Goal::Follow(c), 0.6, None));
-        }
-        // Defence: by the side's size, less a player holding the base,
-        // none while the side is chasing its own flag (unless it is big),
-        // and none when it is behind with a minute left.
+        // Defence: by the side's size, less a player holding the base.
         let player_home = cx.members.iter().any(|m| !m.bot && m.alive && m.at.distance(cx.own.stand) < 15.0);
-        let mut d = defenders(bots.len()).saturating_sub(usize::from(player_home));
-        if thief.is_some() && bots.len() < 4 {
-            d = 0;
-        }
-        if cx.behind && cx.left.is_some_and(|t| t < 60.0) {
-            d = 0;
-        }
+        let keep = defenders(bots.len()).saturating_sub(usize::from(player_home));
         if let Some(s) = sightings.iter().filter(|s| s.at.distance(cx.own.stand) < THREAT_M).max_by(|a, b| a.when.total_cmp(&b.when)) {
             self.threat_at = self.threat_at.max(s.when);
         }
-        // Every enemy freshly killed and walking back from its spawn:
-        // nobody is coming, so everybody goes. Slightly ahead of keeping the
-        // defender on the bench, within noise, and kept for the livelier
-        // game (docs/BOTS.md, `reset`).
         let home_safe = cx.own.seen == Seen::Home && thief.is_none();
-        if home_safe && cx.foes > 0 && cx.reset >= cx.foes {
-            d = 0;
-        }
-        // Nobody seen near the flag lately: the defence stands forward, at
-        // midfield, where it meets an attack early and can still drop back.
-        // An enemy seen near home brings it back to the posts. Level with
-        // the defence at home on the bench, and kept because it makes for a
-        // livelier game (docs/BOTS.md, `stance`).
-        let forward = home_safe && (cx.now - self.threat_at > THREAT_S || self.threat_at == 0.0);
-        for k in 0..d {
-            let post = if forward {
-                cx.own.stand + (cx.theirs.stand - cx.own.stand) * FORWARD
-            } else {
-                cx.posts.get(k).copied().unwrap_or(cx.own.stand)
-            };
-            needs.push((
-                Role::Defend,
-                1,
-                Goal::Hold {
-                    post,
-                    leash: LEASH_M,
-                    watch: cx.theirs.stand,
-                },
-                0.3,
-                None,
-            ));
+        let flags = Flags {
+            ours_down: matches!(cx.own.seen, Seen::Dropped(_)),
+            stolen: thief.is_some(),
+            theirs_down: matches!(cx.theirs.seen, Seen::Dropped(_)),
+            carrying: carrier.is_some(),
+            keep,
+            small: bots.len() < 4,
+            last_minute: cx.behind && cx.left.is_some_and(|t| t < 60.0),
+            all_reset: home_safe && cx.foes > 0 && cx.reset >= cx.foes,
+            quiet: home_safe && (cx.now - self.threat_at > THREAT_S || self.threat_at == 0.0),
+        };
+        let lying = |f: &FlagView| match f.seen {
+            Seen::Dropped(at) => at,
+            _ => f.stand,
+        };
+        // The needs, most wanted first: (role, how many, goal, urgency).
+        let mut needs: Vec<(Role, usize, Goal, f32, Option<usize>)> = Vec::new();
+        for step in htn::plan(&NEEDS, &flags).map_or(Vec::new(), |p| p.steps) {
+            match step.act {
+                Need::Return => needs.push((Role::Return, 1, Goal::Point(lying(&cx.own)), 0.9, None)),
+                Need::Retrieve => {
+                    // Chase the last sighting while it is fresh; after that,
+                    // cut them off where they are going, which is their own
+                    // stand.
+                    let goal = match self.carrier_seen {
+                        Some((p, t)) if cx.now - t < CHASE_S => p,
+                        _ => cx.theirs.stand,
+                    };
+                    // A standoff, both flags out, is broken by whoever gets
+                    // their own flag back first, and the carrier cannot score
+                    // until then: everybody but the carrier goes. Otherwise
+                    // half the side.
+                    let k = if carrier.is_some() { free.len() } else { (free.len() / 2).max(1) };
+                    needs.push((Role::Retrieve, k, Goal::Point(goal), 0.8, thief));
+                }
+                Need::PickUp => needs.push((Role::Attack, 1, Goal::Point(lying(&cx.theirs)), 0.9, None)),
+                Need::Escort => {
+                    let k = if free.len() >= 4 { 2 } else { 1 };
+                    needs.extend(carrier.map(|c| (Role::Escort, k.min(free.len()), Goal::Follow(c), 0.6, None)));
+                }
+                Need::HoldMidfield | Need::HoldHome => {
+                    for k in 0..keep {
+                        let post = if step.act == Need::HoldMidfield {
+                            cx.own.stand + (cx.theirs.stand - cx.own.stand) * FORWARD
+                        } else {
+                            cx.posts.get(k).copied().unwrap_or(cx.own.stand)
+                        };
+                        needs.push((Role::Defend, 1, Goal::Hold { post, leash: LEASH_M, watch: cx.theirs.stand }, 0.3, None));
+                    }
+                }
+                // Whoever is left, below.
+                Need::Attack => {}
+            }
         }
 
         // Deal the needs, nearest first, then everybody left attacks.

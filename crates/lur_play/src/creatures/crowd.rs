@@ -173,6 +173,12 @@ pub fn measure_reach(cells: &[u8], dims: crate::anim::slice::Dims, voxel: f32, h
     [lo.min(-half_w), hi.max(half_w)]
 }
 
+/// The same for a faceted animal, from the ends of its triangles.
+pub fn hull_reach(rig: &crate::anim::Rig, pivot_z: f32, voxel: f32, half_w: f32) -> [f32; 2] {
+    let zs = rig.bones.iter().flat_map(|b| &b.hull).map(|p| (p.z - pivot_z) * voxel);
+    zs.fold([-half_w, half_w], |[lo, hi], z| [lo.min(z), hi.max(z)])
+}
+
 /// The reach of a body whose long neck bends or whose tail is dragged
 /// (anim/trail.rs `flexible`, `dragged_tail`): a neck or tail that swings
 /// out of a neighbour's way doesn't keep animals apart, so the capsule runs

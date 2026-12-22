@@ -18,6 +18,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *  # noqa: E402,F401,F403
+import _cat  # noqa: E402
 import lion as base  # noqa: E402
 
 NAME = "lion_female"
@@ -71,24 +72,14 @@ TAIL = [  # rooted deep in the rump and turning down in a smooth curve: a ring o
 TAIL += [((0.0, y, 0.85 + (z - 0.85) * 0.72 if z > 0.85 else z), w * 0.92) for (_, y, z), w in base.TAIL[3:]]
 TAIL_TIP = (0.0, 0.29, 1.17)
 
-HEAD_BACK = np.array([0.0, 1.30, -0.74])
-HEAD_NOSE = np.array([0.0, 1.16, -1.15])
-HEAD = [  # s: half-width, above the axis, below it, brow, jaw, flat top: from the side columns and the front panel.
-    # Narrower than his; flat across the top with a corner at the brow, a
-    # straight line from the ears to the nose, a deep square jaw and chin
-    (0.00, (0.088, 0.125, 0.130, 0.95, 1.00, 0.90)),
-    (0.14, (0.104, 0.150, 0.158, 0.98, 1.02, 0.90)),
-    (0.28, (0.110, 0.160, 0.175, 1.02, 1.04, 0.90)),   # the cheeks
-    (0.42, (0.108, 0.164, 0.182, 1.06, 1.04, 0.90)),
-    (0.55, (0.098, 0.158, 0.185, 1.08, 1.02, 0.86)),   # the brow over the eyes
-    (0.65, (0.086, 0.138, 0.182, 1.00, 1.02, 0.70)),
-    (0.75, (0.080, 0.112, 0.176, 0.95, 1.02, 0.60)),   # the square muzzle, a long straight bridge
-    (0.85, (0.075, 0.085, 0.166, 0.92, 1.00, 0.58)),
-    (0.93, (0.066, 0.062, 0.140, 0.90, 0.98, 0.60)),   # the chin, deep and square
-    (1.00, (0.046, 0.036, 0.095, 0.90, 0.95, 0.60)),
-]
-EAR_BASE = np.array([0.080, 1.39, -0.83])
-EAR_TIP = np.array([0.118, 1.515, -0.85])
+# her head: _cat.py's, read off her own sheet (the nose at row 203): longer in the
+# muzzle and narrower than the cougar's, a broad nose, a deep chin
+NOSE_AT = (0.0, 1.190, -1.15)
+HEAD_PX = 0.00326
+HEAD_PTS = _cat.shaped(x=0.74, y=0.80, z=0.80, down=0.84, muzzle=(1.10, 1.14, 5, 0), eyes=1.06, move=dict(nw_t=(4, 1, 1), nw_o=(4, 0, 2), c_bot=(0, -4, -2)))
+EAR_PTS = _cat.ear_shaped(x=0.76, y=0.80, z=0.80, wide=1.25, tall=0.98)
+EAR_BASE = _cat.ear_root(EAR_PTS, NOSE_AT, HEAD_PX)
+HEAD_BACK, HEAD_NOSE, EYE_S, EYE_UP = _cat.axis(NOSE_AT, HEAD_PX)
 
 NECK = [  # z, crest, throat, half-width: from the side columns; the top view's 0.17-0.18
     (-0.40, 1.30, 0.62, 0.20),   # inside the shoulders
@@ -128,8 +119,8 @@ def body_colour(c, *_):
 
 
 base_body_colour = base.body_colour
-SWAP = dict(BODY=BODY, FORE=FORE, HIND=HIND, TAIL=TAIL, TAIL_TIP=TAIL_TIP, HEAD_BACK=HEAD_BACK,
-            HEAD_NOSE=HEAD_NOSE, HEAD=HEAD, EYE_SIZE=(0.032, 0.021), EAR_BASE=EAR_BASE, EAR_TIP=EAR_TIP, SCALE=SCALE, **COLOURS)
+SWAP = dict(BODY=BODY, FORE=FORE, HIND=HIND, TAIL=TAIL, TAIL_TIP=TAIL_TIP, NOSE_AT=NOSE_AT,
+            HEAD_PX=HEAD_PX, HEAD_PTS=HEAD_PTS, EAR_PTS=EAR_PTS, SCALE=SCALE, **COLOURS)
 
 RANGES = {}
 TAGS = []

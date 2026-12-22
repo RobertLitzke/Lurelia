@@ -589,6 +589,7 @@
    "colony": ["bb_glass_ear_s", "bb_glass_ear", "bb_glass_ear_l"],
    "colony_slots": [{"glow": "glass_ear_amber"}, {"glow": "glass_ear_teal"}],
    "hang_share": 0.85,
+   "inside_share": 0.2,
    "open_under": true
   },
   {
@@ -681,6 +682,7 @@
   {
    "year": 1795,
    "event": "town",
+   "plan": 2,
    "cause": "BONEBIGHT: the bone-cutters' camp in the shelter of the ribcage, grown into a town of cedar shingle that fills the lane between the rib rows and spills out round their feet: houses, bone yards, sheds and boat sheds",
    "name": "bonebight",
    "at": "ribtown",
@@ -953,6 +955,7 @@
   {
    "year": 1866,
    "event": "town",
+   "plan": 2,
    "cause": "VILA AZUL: the Azorean families' town on the point above the creek mouth, packed tight inside its lanes, white walls covered in glazed tile, and the towers each family put up to outdo the last",
    "name": "vila_azul",
    "at": "vila",
@@ -968,8 +971,8 @@
      1105
     ],
     [
-     110,
-     1215
+     146,
+     1254
     ],
     "va_quay"
    ],
@@ -1288,7 +1291,8 @@
     }
    ],
    "kit": "pelagos_walk",
-   "height": 4.5
+   "height": 4.5,
+   "curve": false
   },
   {
    "year": 1974,
@@ -1310,8 +1314,32 @@
      ]
     },
     [
-     1186,
-     952
+     1191.2,
+     962.8
+    ],
+    [
+     1189.3,
+     959.4
+    ],
+    [
+     1187.0,
+     956.5
+    ],
+    [
+     1184.4,
+     953.9
+    ],
+    [
+     1181.4,
+     951.9
+    ],
+    [
+     1178.1,
+     950.2
+    ],
+    [
+     1174.4,
+     949.0
     ],
     {
      "from": "pg_west",
@@ -1329,7 +1357,8 @@
     }
    ],
    "kit": "pelagos_walk",
-   "height": 4.5
+   "height": 4.5,
+   "curve": false
   },
   {
    "year": 1974,
@@ -1366,7 +1395,8 @@
     }
    ],
    "kit": "pelagos_walk",
-   "height": 4.5
+   "height": 4.5,
+   "curve": false
   },
   {
    "year": 1977,

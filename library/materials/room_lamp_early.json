@@ -1,0 +1,18 @@
+{
+  "name": "room_lamp_early",
+  "version": 1,
+  "introduced_by": "city",
+  "notes": "Plaster in a room behind a window, first lit, first to bed: dim by day, lamplit after dark. Generated buildings draw it behind their glass (docs/TOWNS.md, Rooms).",
+  "smooth": false,
+  "glow": 0.6,
+  "texture": {
+    "pattern": "noise",
+    "base": [242, 156, 74],
+    "alt": [232, 144, 64],
+    "scale": 4,
+    "contrast": 0.6,
+    "calm": {"base": [246, 162, 80], "alt": [236, 150, 70]}
+  },
+  "night_glow": true,
+  "lamp": {"dusk": 0.0, "until": 21.75}
+}

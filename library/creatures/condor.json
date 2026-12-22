@@ -19,6 +19,7 @@
     "white": [240, 236, 228]
   },
   "behaviour": {
+    "scavenges": true,
     "walk_speed": 10,
     "flee_speed": 13,
     "wary": 24,

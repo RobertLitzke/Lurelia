@@ -485,11 +485,11 @@ JOINTS = {}
 # Grazing (docs/CREATURES.md): the Przewalski's needed feed_head 0, or the
 # graze motor's extra head drop folded the muzzle back under the neck. Here it
 # goes in the mesh file, since the horse rig is shared with voxel forms.
-FEED = {"feed_head": 0.0}
+FEED = {"feed_head": -0.2}
 
 BONES = [
     ("body", None, (0.0, 1.05, 0.0), 0.0),
-    ("neck", "body", (0.0, 1.00, -0.47), 0.16),
+    ("neck", "body", (0.0, 0.90, -0.40), 0.36),  # low, and a long blend: a crisp one folded the withers into a flap
     ("head", "neck", (0.0, 1.57, -1.05), 0.08),
     ("ear_l", "head", tuple(EAR_BASE * np.array([-1.0, 1.0, 1.0])), 0.03),
     ("ear_r", "head", tuple(EAR_BASE), 0.03),

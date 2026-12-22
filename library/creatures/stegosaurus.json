@@ -162,6 +162,7 @@
   ],
   "rig": {
     "plan": "quadruped",
+    "stride": {"nod": 0.03, "lift": 0.07},
     "bones": [
       {"name": "body", "role": "root"},
       {

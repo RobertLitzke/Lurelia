@@ -15,11 +15,14 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _cat  # noqa: E402
 from kit import *  # noqa: E402,F401,F403
 
 NAME = "lion"
 TITLE = "Lion"
 GAME_CREATURE = "lion"  # the library creature compare.py sets it against
+MAX_TRIS = (1289, 670)  # (near, far) after export: no more than the model it replaced
 # Traced at a real lion's size (2.2 m nose to rump, 1.25 m at the back). The
 # game's voxel lion is 1.07 m at the back; the user asked for slightly larger:
 # 1.15 m at the back, 2.0 m nose to rump.
@@ -168,124 +171,39 @@ def mane(m, level):
 # ------------------------------------------------------------------ head
 
 
-HEAD_BACK = np.array([0.0, 1.30, -0.82])
-HEAD_NOSE = np.array([0.0, 1.19, -1.30])
+# The head is _cat.py's in the lion sheet's proportions: a longer, deeper muzzle than
+# the cougar's, a broad nose, a heavy chin with its white tuft. The nose sits at
+# (0, 1.175, -1.30), row 231 of the sheet.
+NOSE_AT = (0.0, 1.175, -1.30)
+HEAD_PX = 0.003465
+HEAD_PTS = _cat.shaped(x=0.80, y=0.92, z=0.98, down=0.98, muzzle=(1.12, 1.12, 3, 0), eyes=1.05, move=dict(
+    nw_t=(5, 1, 2), nw_o=(5, 0, 3), c_bot=(0, -7, -4), chin_l=(5, -5, 0), chin_s=(4, 0, 0)))
+EAR_PTS = _cat.ear_shaped(x=1.02, y=0.80, z=0.84, wide=1.05, tall=1.05)
+HEAD_OVER = {}
+EYE_KW = None
+IRIS = rgb(170, 116, 48)
+HEAD_BACK, HEAD_NOSE, EYE_S, EYE_UP = _cat.axis(NOSE_AT, HEAD_PX)  # for views.py
 
 
 def head_at(s):
     return HEAD_BACK + (HEAD_NOSE - HEAD_BACK) * s
 
 
-def head_half(w, a, b, brow, jaw, top=0.75, level=0):
-    """Top, crown, brow, eye line, cheek, lower cheek, jaw, lower jaw, chin."""
-    pts = [(0, a), (top * w, 0.97 * a), (brow * w, 0.74 * a), (w, 0.18 * a), (0.98 * w, -0.28 * b),
-           (jaw * w, -0.62 * b), (0.74 * jaw * w, -0.90 * b), (0.32 * w, -0.99 * b), (0, -b)]
-    return pts if level == 0 else [pts[i] for i in (0, 2, 3, 4, 6, 7, 8)]
-
-
-HEAD = [  # s: half-width, above the axis, below it, brow, jaw, flat top. A broad skull, cheek ruffs, a deep square muzzle
-    (0.00, (0.120, 0.150, 0.150, 0.90, 1.00, 0.75)),
-    (0.14, (0.145, 0.180, 0.180, 0.92, 1.02, 0.75)),
-    (0.28, (0.160, 0.190, 0.200, 0.94, 1.03, 0.75)),   # the cheeks
-    (0.42, (0.160, 0.200, 0.210, 0.98, 1.00, 0.72)),
-    (0.55, (0.140, 0.190, 0.210, 1.04, 0.95, 0.65)),   # the brow over the eyes
-    (0.65, (0.118, 0.165, 0.200, 0.96, 0.92, 0.55)),   # the stop
-    (0.75, (0.104, 0.130, 0.180, 0.92, 0.92, 0.50)),   # the broad muzzle
-    (0.85, (0.096, 0.090, 0.145, 0.92, 0.92, 0.50)),
-    (0.93, (0.078, 0.060, 0.105, 0.90, 0.88, 0.55)),
-    (1.00, (0.050, 0.035, 0.060, 0.90, 0.85, 0.60)),
-]
-EYE_S = 0.55
-EYE_SIZE = (0.036, 0.024)  # the lid's half-length and half-height
+def head_colours():
+    over = dict(PADS=mix(MUZZLE, FACE, 0.45), MUZZLE=mix(MUZZLE, CHIN, 0.5))
+    over.update(HEAD_OVER)
+    return _cat.colours(FACE, BROW, CHIN, NOSE, DARK, IRIS, mix(FACE, DARK, 0.75), **over)
 
 
 def head(m, level):
-    rows = HEAD if level == 0 else [HEAD[i] for i in (0, 2, 4, 6, 8, 9)]
-    path = [head_at(s) for s, _ in rows]
-    fr = path_frames(path)
-    rings = [place(p, u, v, full_ring(head_half(*h[:5], top=h[5], level=level)))
-             for p, (t, u, v), (_, h) in zip(path, fr, rows)]
-    ss = [s for s, _ in rows]
-    k = len(rings[0])
-    half = k // 2
-    lip = 6 if level == 0 else 4
-
-    def col(c, i, j):
-        side_j = min(j, k - 1 - j)
-        f = side_j if level == 0 else (0, 2, 3, 4, 6, 7, 8)[side_j]
-        if i >= len(rows) - 1:
-            return NOSE if f <= 1 else MUZZLE if f <= 4 else CHIN
-        s = ss[max(i, 0)]
-        if s >= 0.93 and f <= 1:
-            return NOSE  # the nose leather, a small triangle on top of the muzzle's end
-        if f >= 6 and s >= 0.35:
-            return CHIN  # the white chin and lower lip
-        base = mix(FACE, BROW, 0.6 * (f <= 1) * smooth(0.75, 0.55, s))
-        if s >= 0.68 and 3 <= f <= 5:
-            base = mix(MUZZLE, CHIN, 0.4 * smooth(0.80, 0.95, s))  # the whisker pads
-        if s >= 0.70 and f == lip - 1 and j < half + 3:
-            return mix(base, DARK, 0.6)  # the mouth line
-        return base
-
-    skin(m, rings, col, start=head_at(-0.10), end=head_at(1.0) + fr[-1][2] * 0.01, jitter=0.004 if level == 0 else 0.0,
-         seed=2, organic=0.6 * ORGANIC)
-
-    # Eyes: dark almonds set forward under the brow, a cat's look ahead
-    HV, HT = m.V[-1], m.T[-1] - (m.nv - len(m.V[-1]))
-    t, u, v = path_frames([head_at(EYE_S - 0.02), head_at(EYE_S + 0.02)])[0]
-    a = dict(HEAD)[EYE_S][1]
-    n_lid = 8 if level == 0 else 5
-    for side in (-1, 1):
-        look = unit(-u * side * 0.75 + t * 0.55 + v * 0.08)  # out and forward (t runs to the nose): backwards, the eyes faced into the skull
-        c0 = head_at(EYE_S) + v * (0.32 * a)
-        c, n = surface_hit(HV, HT, c0 + u * side * 0.5, -u * side)
-        o = unit(n * 0.65 + look * 0.35)
-        tt = unit(t - o * (t @ o))
-        vv = unit(np.cross(o, tt) * side)
-        if vv @ UP < 0:
-            vv = -vv
-        ring = []
-        for q in range(n_lid):
-            ang = 2 * math.pi * q / n_lid
-            x, y = math.cos(ang), math.sin(ang)
-            y *= 1.0 - 0.35 * max(0.0, x)
-            ring.append((x * EYE_SIZE[0], y * EYE_SIZE[1] - 0.005 * max(0.0, x)))
-        outer, lid, ball = seat_eye(HV, HT, c, o, tt, vv, ring, lift=0.004, sink=0.003, depth=0.005)
-        skin(m, [outer, lid], lambda *_: LID)
-        skin(m, [lid], lambda *_: EYE, end=ball + o * 0.012)  # domed up to the lid, so no face shows inside
-    return t, u, v
-
-
-EAR_BASE = np.array([0.130, 1.43, -0.975])  # in front of the mane's ruff, beside the forelock
-EAR_TIP = np.array([0.172, 1.535, -0.99])
+    _cat.head(m, level, HEAD_PTS, head_colours(), NOSE_AT, HEAD_PX, EYE_KW)
 
 
 def ear(m, level, side):
-    """A small round ear, cupped forward, standing out of the mane on the crown."""
-    s3 = np.array([side, 1.0, 1.0])
-    base, tip = EAR_BASE * s3, EAR_TIP * s3
-    axis = unit(tip - base)
-    face = unit(np.array([0.45 * side, 0.0, -1.0]))
-    face = unit(face - axis * (face @ axis))
-    across = unit(np.cross(axis, face))
-    L = np.linalg.norm(tip - base)
-    rows = [(-0.40, 0.030, 0.026), (0.0, 0.050, 0.030), (0.35, 0.056, 0.028), (0.68, 0.046, 0.024), (0.92, 0.024, 0.015)]
-    if level:
-        rows = [rows[0], rows[1], rows[3], rows[4]]
-    rings = []
-    for s, w, th in rows:
-        c = base + axis * L * s
-        rings.append(np.array([c + across * w + face * th * 0.45, c + across * 0.45 * w - face * th * 0.15,
-                               c - across * 0.45 * w - face * th * 0.15, c - across * w + face * th * 0.45,
-                               c - across * 0.70 * w - face * th, c + across * 0.70 * w - face * th]))
+    _cat.ear(m, level, side, EAR_PTS, head_colours(), NOSE_AT, HEAD_PX)
 
-    def col(c, i, j):
-        f = (c - base) @ axis / L
-        if j in (1, 2) and 0.0 < f < 0.85:
-            return mix(CHIN, FACE, 0.4)  # pale inside
-        return mix(FACE, DARK, 0.7 * smooth(0.4, 0.9, f))  # dark-backed and dark-rimmed
 
-    skin(m, rings, col, start="flat", end=base + axis * L * 1.0, organic=0.0)
+EAR_BASE = _cat.ear_root(EAR_PTS, NOSE_AT, HEAD_PX)
 
 
 # ------------------------------------------------------------------ legs

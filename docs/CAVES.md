@@ -26,6 +26,40 @@ The floor of every cave tube lies `shape.floor * radius` below the centre line a
 as the passage swells, so a `place`, `lamp` or `find` set on the floor before the kind was
 named still sits on it while `floor` is 0.55, the old bore's.
 
+A `passage` takes `heights`, one per path point, in place of its one `height`, for a stair or a
+ramp down.
+
+## A whole system from one event
+
+```json
+{"event": "cave_system", "at": [1430, 620], "cave": "limestone_cave", "depth": 26, "levels": 2, "poi": "the Undercroft"}
+```
+
+`cave_system` lays a cave from the world seed (`world/cave_plan.rs`): halls joined into at
+least one loop by passages that pinch to 0.72 of their width before each hall, rooms at the
+ends of ways, two or more ways in, one of them coming out on a balcony high in a hall's wall,
+and with `levels` over 1 a shaft and a walkable ramp between each two. Every room can be
+reached on foot without the shafts. Floors climb at most 0.42 m a metre and the roof keeps
+2.5 m of rock over it up to the last 18 m before a mouth.
+
+| Key | Default | |
+|---|---|---|
+| `at`, `cave` | | where the first hall lies, and the kind |
+| `reach` | 80 | how far from `at` the halls may lie, metres |
+| `height`, `depth` | 26 deep | the upper floor above the sea, or its depth under the land at `at` |
+| `levels`, `drop` | 1, 12 | how many floors and the metres between them |
+| `halls`, `ends`, `entrances` | 4, 2, 2 | how many of each; a lower level has one hall fewer |
+| `balcony` | true | one way in comes out high in a hall |
+| `radius`, `hall` | 2.2, 3 times that | a passage's and a hall's radius |
+| `lining` | | a material over the roofs of the end rooms |
+| `poi` | | names the first end room and the mouths |
+
+It tries up to 400 layouts and fails with the reason when the ground has no room for one:
+it wants a hill or a scarp with 35 m or so of rock over `at`. The build report lists every
+room with its floor, for the `place`, `lamp` and `find` that go in it. Its tubes are `laid`:
+their size is what the plan says, with no pacing of the kind's own on top. An exe older than
+the event can't load a world that uses it.
+
 ## Which caves have a kind
 
 Lava tubes: Kitehold (the tubes and the glowing gallery), Glassfall and Redrock. Limestone:
@@ -33,7 +67,9 @@ Hemlow's network and its three glow-worm rooms, and Windbarrow's chalk passages 
 Flint Down (chalk is a limestone; the passages keep their own `cave_chalk` wall). Sea caves
 (`sea_cave`, wide and low, cool light thrown up off the water): Gannet's sea cave and grotto,
 Jadewater's four cenote waterline notches and its blue hole. Ice (`ice_cave`, blue ice lit
-through, icicles): Jokulgil's mine, as a cave network at its old floor height.
+through, icicles): Jokulgil's mine, as a cave network at its old floor height. The `crypt` is
+under the chancel of Hemlow Abbey, and the `glow_worm_grotto` is the Glimmer, a `cave_system`
+in the west of Hemlow Edge.
 
 Jadewater's passages through its lagoon towers stay plain bores. The towers are drawn on their
 own, not in the height field, so neither the carve nor the cave light knows they are roofed;
@@ -65,6 +101,13 @@ tunnels) stay plain.
   `chance`, `length` and `radius` ([low, high]). Nothing stands in the middle `walk` share of
   the passage, and what hangs there leaves `headroom` m. Formations grow only under rock, never
   under a skylight or out of a mouth, and only into air.
+- `lining`: a material over the roof where the event names none.
+- `bays`: masonry in place of worn rock, repeating every `every` metres along the passage
+  (`world/cave_bays.rs`): an `arch` across it in `mat`, two rows of pillars (`pillar`, their
+  radius) where it is over `aisled` m wide, and `rows` of `niche`s in both walls, the `closed`
+  share of them behind a slab and `lies` in some of the rest. It goes with `shape.vault`,
+  straight walls under a vault with flat ends. Niches are left off a sloping passage, and arches off one with no roof over
+  it. The `crypt` uses it.
 - `light`: how the cave is lit when nothing else lights it (below).
 - `creatures`: what lives there, wanted in place of the biome overhead's lists while the player
   is in a cave of this kind (`creatures/spawn.rs`). In a cave it is always night, so nocturnal
@@ -103,10 +146,12 @@ skylights, glow-worms and lamps stand out.
 |---|---|---|
 | `limestone_cave` | 0.45 | warm, wet, readable |
 | `lava_tube_cave` | 0.4 | dark basalt, faint ember warmth, skylights stand out |
+| `glow_worm_grotto` | 0.32 | cool and dim under a roof of lights |
+| `crypt` | 0.26 | dry stone, dark past the lantern |
 
 Planned kinds, as a share of these two: ice cave brighter than limestone, ruin hall about
-the same, cenote or sunken river a little darker, fungal or crystal half, glow-worm grotto
-and crypt a fifth or less, where the glow and the lamps are what you see by.
+the same, cenote or sunken river a little darker, fungal or crystal half. The
+grotto was tried at 0.2 and its floors went black.
 
 ## Skylights
 
@@ -137,6 +182,12 @@ first two or three (game/cave_light.rs `lantern`). Nothing draws the lantern its
    (`--pos X,FLOOR+1.7,Z`) and from a room's edge, at midday and at night: the cave's own
    light should make the two look the same.
 3. `--validate` checks its materials and creatures.
+
+## Sky inside a hall
+
+Sky or gaps in a cave wall in a headless shot mean the land there had not loaded when `--wait`
+ran out, and the run prints how many columns were missing. A big hall costs more to generate
+than open ground: about 135 ms a column at full detail in Xtabentun's Hall under the Ceiba.
 
 ## Glowing linings
 

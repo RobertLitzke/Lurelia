@@ -1,0 +1,17 @@
+{
+  "name": "shop_green_hanging",
+  "version": 1,
+  "introduced_by": "towns",
+  "notes": "Bottle green and gilt: a board hung out over the pavement on a bracket, lettered on both sides. `centre_m` is above the shop's floor.",
+  "board": [0.95, 0.62],
+  "centre_m": 2.95,
+  "offset_m": 0.3,
+  "thickness": 0.05,
+  "face": [28, 62, 48],
+  "edge": [206, 168, 84],
+  "ink": [232, 204, 132],
+  "cap_m": 0.12,
+  "border_m": 0.04,
+  "letters": "caps",
+  "two_sided": true
+}

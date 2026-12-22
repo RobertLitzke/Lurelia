@@ -205,7 +205,8 @@
         "side": "r",
         "pair": 1
       }
-    ]
+    ],
+    "stride": {"nod": 0.03, "lift": 0.08}
   },
   "vary": {"size": 0.1, "shade": 0.06},
   "realms": ["dinosaur"]

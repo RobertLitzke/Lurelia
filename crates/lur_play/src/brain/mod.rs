@@ -35,6 +35,7 @@ pub mod person;
 pub mod senses;
 pub mod steer;
 pub mod switch;
+pub mod squad;
 pub mod team;
 pub mod team_v0;
 pub mod zombie;
@@ -238,6 +239,8 @@ pub enum Role {
     Retrieve,
     /// Walk onto its own flag where it was dropped.
     Return,
+    /// Go with its squad to where it is sweeping (`squad.rs`).
+    Press,
 }
 
 impl Role {
@@ -249,6 +252,7 @@ impl Role {
             Role::Defend => "defend",
             Role::Retrieve => "retrieve",
             Role::Return => "return",
+            Role::Press => "press",
         }
     }
 }

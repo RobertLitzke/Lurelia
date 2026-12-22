@@ -1442,6 +1442,11 @@ impl Shooter {
         self.zombie_round()?.chasing(&self.arena, k)
     }
 
+    /// How a zombie round has ended, if it has: whether the party made it.
+    pub fn zombies_made(&self) -> Option<bool> {
+        self.zombie_round()?.over.map(|(o, _)| o == Outcome::Made)
+    }
+
     /// The round for the headless report.
     pub fn zombie_report(&self) -> Option<serde_json::Value> {
         Some(self.zombie_round()?.report(&self.arena))

@@ -517,6 +517,44 @@
           "type": "string"
         }
       ]
+    },
+    "VineLoad": {
+      "description": "One vine a tree carries (`PlantDef::vines`).",
+      "properties": {
+        "loops": {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "description": "Loops slung from limb to limb, [lo, hi].",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "plant": {
+          "description": "A plant of form \"vine\". Its `height` is how long the strands are.",
+          "type": "string"
+        },
+        "strands": {
+          "description": "Strands on a grown tree, [lo, hi]: half from the limbs, half from the\nedge of the crown.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "plant",
+        "strands"
+      ],
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -557,6 +595,20 @@
       "format": "float",
       "type": [
         "number",
+        "null"
+      ]
+    },
+    "boughs": {
+      "default": null,
+      "description": "Form \"branching\": grow the crown from its leaves inward. So many\nclumps of leaf (least and most) are laid over a broad uneven dome the\nplant's `crown_radius` wide, then limbs grow out to them, parting and\nthinning by what each carries: a full canopy, open underneath, for a\ngiant whose few huge lobes would stand apart (a ceiba). `bole` and\n`limb` still count; `curve`, `canopy`, `fill`, `spread`, `dome`,\n`leader` and `tier` do not.",
+      "items": {
+        "format": "float",
+        "type": "number"
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "type": [
+        "array",
         "null"
       ]
     },
@@ -622,15 +674,6 @@
       ],
       "default": null,
       "description": "Form \"branching\": how the foliage is massed (`flora::CANOPIES`) —\n\"lobes\" (one lobe over each big limb, notches between, the default),\n\"layers\" (flat tiers, an elder), \"tufts\" (leaves on the twigs only, an\nopen crown), \"cloud\" (one soft mass) or \"vase\" (tall lobes leaning in,\na beech). Form \"canes\" with \"tufts\": a thorny shrub of arching canes\nwith spurs, leaf tufts and berries along the stems (sea buckthorn)."
-    },
-    "crook": {
-      "default": null,
-      "description": "Form \"branching\": 0 to 1, how crooked the limbs are. Each first limb\ntakes its own curve, climb and heading instead of all sharing the\nplant's `curve`, and limbs and forks break to new angles at some\njoints: an old ceiba's or kapok's limbs going up and out every which\nway. Default 0, every limb alike.",
-      "format": "float",
-      "type": [
-        "number",
-        "null"
-      ]
     },
     "crown_base": {
       "default": null,
@@ -1039,6 +1082,13 @@
       "format": "uint32",
       "minimum": 0,
       "type": "integer"
+    },
+    "vines": {
+      "description": "Vines this tree always carries, wherever it grows, besides any the\nbiome hangs on it by chance: a ceiba's lianas. A young tree carries\nfewer.",
+      "items": {
+        "$ref": "#/$defs/VineLoad"
+      },
+      "type": "array"
     },
     "water_depth": {
       "default": null,

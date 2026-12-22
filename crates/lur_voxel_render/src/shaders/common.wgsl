@@ -11,7 +11,7 @@ struct Globals {
     air_sun: vec4<f32>,      // toward the real sun (the key light may be the moon); w = night
     mist: vec4<f32>,         // biome mist scale, mist everywhere, mist height (m), 1 = map set
     water: array<vec4<f32>, 6>, // world shallow, deep, then two alternates; w = 1 where set
-    lamps: vec4<f32>,        // x = how many lamps are in the lamp buffer, y = 1 while the polish map has marks, z = the sun's azimuth in the horizon map's layers
+    lamps: vec4<f32>,        // x = how many lamps are in the lamp buffer, y = 1 while the polish map has marks, z = the sun's azimuth in the horizon map's layers, w = the hour
     // The weather (world/weather.rs): x = cover added to the cloud deck,
     // y = rain, z = snow, w = the wind's multiplier. All zero and w = 1 on a
     // fair day, which is the sky every one of these was tuned under.
@@ -203,7 +203,14 @@ fn drift_of(mat: u32, style: u32) -> Drift {
 // (world/matlib.rs `holds`, in the calm drift row's w: render/mod.rs
 // `material_rows`).
 fn mat_holds(mat: u32) -> f32 {
-    return f32(mats[MAT_IDS + mat].w) / 64.0;
+    return f32(mats[MAT_IDS + mat].w & 255u) / 64.0;
+}
+
+// Material `mat`'s big polygons (world/matlib.rs `pans`, above the low byte
+// of the same word): metres across, 0 for none, and how plain, 0 to 1.
+fn mat_pans(mat: u32) -> vec2<f32> {
+    let w = mats[MAT_IDS + mat].w >> 8u;
+    return vec2<f32>(f32(w & 255u) * 0.25, f32((w >> 8u) & 255u) / 255.0);
 }
 
 // The moss painted over material `mat` (world/matlib.rs `moss`, in the

@@ -1,0 +1,8 @@
+{
+  "name": "town_cat_ginger",
+  "version": 1,
+  "introduced_by": "base",
+  "notes": "townlife: The other town cat, ginger with a white bib and feet.",
+  "colors": {"coat": [208, 138, 74]},
+  "like": "town_cat"
+}

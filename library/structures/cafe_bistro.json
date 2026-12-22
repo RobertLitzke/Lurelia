@@ -1,0 +1,21 @@
+{
+  "name": "cafe_bistro",
+  "version": 1,
+  "introduced_by": "towns",
+  "notes": "A small cafe table and two chairs in a row along a wall, 1.75 m by 0.75 m, for a pavement too narrow for a parasol. The bottom layer is under the ground. `cloth` is the tablecloth.",
+  "size": [7, 5, 3],
+  "anchor": [3, 0, 1],
+  "foundation": 1,
+  "level": false,
+  "tags": ["street", "cafe"],
+  "slots": {"wood": "oak_post", "cloth": "kite_cloth_white", "ware": "kite_cloth_green"},
+  "ops": [
+    {"op": "box", "from": [3, 0, 1], "to": [4, 3, 2], "mat": "wood", "part": "timber"},
+    {"op": "box", "from": [2, 3, 0], "to": [5, 4, 3], "mat": "cloth", "part": "cloth"},
+    {"op": "set", "at": [3, 4, 1], "mat": "ware", "part": "glass"},
+    {"op": "box", "from": [1, 1, 1], "to": [2, 3, 2], "mat": "wood", "part": "timber"},
+    {"op": "box", "from": [0, 1, 1], "to": [1, 5, 2], "mat": "wood", "part": "timber"},
+    {"op": "box", "from": [5, 1, 1], "to": [6, 3, 2], "mat": "wood", "part": "timber"},
+    {"op": "box", "from": [6, 1, 1], "to": [7, 5, 2], "mat": "wood", "part": "timber"}
+  ]
+}

@@ -10,7 +10,7 @@
 use super::{Pose, Rig};
 use crate::anim::{Plan, Role};
 use crate::world::noise::Rng;
-use glam::Vec3;
+use glam::{Quat, Vec3};
 use std::f32::consts::TAU;
 
 /// The wingbeat patterns, as a creature entry names them (`flight`).
@@ -328,6 +328,13 @@ impl Flight {
         let necks = rig.bones.iter().filter(|b| b.role == Role::Neck).count();
         let reach = if necks > 0 { rig.fly_neck * open } else { 0.0 };
         let (inner_up, tip_up) = self.stroke();
+        // Walking, the head goes forward and is held at each step.
+        let bob = if self.afloat { 0.0 } else { 0.22 * self.walk * f * (2.0 * TAU * self.stride).sin() };
+        // On its feet and still, it shifts its weight and breathes, and now
+        // and then flicks its tail.
+        let still = f * (1.0 - self.walk) * if self.afloat || self.shuts_up { 0.0 } else { 1.0 };
+        let flick = (((self.t + self.cycle) * 0.17).fract() * 14.0).min(1.0);
+        let flick = 0.22 * still * (flick * TAU).sin() * (1.0 - flick);
         let bounding_fold = if self.pattern == Pattern::Bound && self.resting { (1.0 - self.flapping) * 0.85 } else { 0.0 };
         for i in 0..n {
             let b = &rig.bones[i];
@@ -357,7 +364,7 @@ impl Flight {
                     p.bones[i] = Vec3::new(fold_pitch * tuck, yaw, side * up);
                 }
                 Role::Tail => {
-                    p.bones[i].x = 0.5 * self.flare * open + 0.12 * (self.t * 3.0).sin() * f;
+                    p.bones[i].x = 0.5 * self.flare * open + 0.12 * (self.t * 3.0).sin() * f + flick;
                     p.bones[i].y = -self.bank * 0.3;
                 }
                 Role::Leg => {
@@ -374,53 +381,49 @@ impl Flight {
                 Role::Head => {
                     p.bones[i].y = self.look.0;
                     p.bones[i].x = self.look.1 - 0.9 * (self.peck * std::f32::consts::PI).sin() - 0.3 * self.pitch + tip * rig.fly_head + reach;
+                    p.bones[i].x += if necks > 0 { -0.5 * bob } else { 0.4 * bob };
                     p.bones[i].z = -self.bank * 0.5;
                 }
-                Role::Neck => p.bones[i].x = -reach / necks as f32,
+                Role::Neck => p.bones[i].x = -reach / necks as f32 + 0.5 * bob,
                 Role::Root | Role::Spine | Role::Jaw | Role::Arm | Role::Ear => {}
             }
         }
-        p.bones[0].x = self.pitch - tip;
+        p.bones[0].x = self.pitch - tip + 0.012 * still * (self.t * 1.9).sin();
         p.fold = f;
         // A waddle: the body rolls onto each foot in turn.
-        p.bones[0].z = self.bank + 0.07 * self.walk * f * (TAU * self.stride).sin();
+        p.bones[0].z = self.bank + 0.07 * self.walk * f * (TAU * self.stride).sin() + 0.02 * still * (self.t * 0.6 + self.beat).sin();
         // Perched: stand on the feet, which hang below the model's floor.
         // Afloat the feet are under the water: lifted onto them, an eider
         // stood on the sea as if walking on it.
-        p.root.y = if self.afloat { 0.0 } else { -rig.floor * voxel * f };
+        p.root.y = if self.afloat { 0.0 } else { -rig.floor * voxel * f } + if self.shuts_up || self.pattern == Pattern::Hover { 0.0 } else { self.heave() };
         p
+    }
+
+    /// How far the body rides up and down against the beat, metres: what a
+    /// push once a beat lifts it, so a big slow wing heaves it a hand's
+    /// breadth and a small quick one hardly at all.
+    fn heave(&self) -> f32 {
+        let w = TAU * self.beat.max(0.4);
+        (0.3 * 9.8 / (w * w)).min(0.2) * (TAU * self.phase).cos() * self.flapping * (1.0 - self.fold)
     }
 
     /// The beat and attitude for a rig that stands at rest and flies with
     /// its bones at their `spread` angles (a pterosaur). Folded is the rest
-    /// pose, so landing just eases every bone back to it. The bone carrying
-    /// the wing (a forelimb with a `wing` child) beats as a bird's inner
-    /// wing does, on top of its spread roll; the `wing` bone hinged on it
-    /// flexes as a wing tip, and a `wing` bone hinged on that (a membrane
-    /// panel that fans out behind the finger) just takes its spread angle.
-    /// The finger lies folded up the arm at rest and its spread pitch swings
-    /// it down into line, so a roll before that pitch bends it out of the
-    /// wing's plane: hence the tip's sign.
+    /// pose, so landing just eases every bone back to it, and the folded
+    /// twins take the wings' place (`Pose::fold`). `spread_arms` beats the
+    /// wings, from the shoulder.
     fn compose_spread(&self, rig: &Rig) -> Pose {
         let n = rig.bones.len();
         let mut p = Pose::rest(n);
         let open = 1.0 - self.fold;
-        let (inner_up, tip_up) = self.stroke();
+        // On the way up the finger folds back a little, as a wing does to
+        // slip through the air.
+        let flex = 0.05 * (TAU * self.phase).cos().max(0.0) * self.flapping;
+        spread_arms(rig, &mut p, open, self.stroke(), 0.4 * self.flare, flex);
         for i in 0..n {
             let b = &rig.bones[i];
-            let side = b.side;
-            if let Some(sp) = b.spread {
+            if let (Some(sp), false) = (b.spread, super::motors::carries_wing(rig, i)) {
                 p.bones[i] = sp * open;
-                // The limb carrying the wing beats; the finger hinged on it
-                // flexes; a panel hinged on the finger rides along with it.
-                let carries = b.role != Role::Wing && rig.bones.iter().any(|c| c.parent == Some(i) && c.role == Role::Wing);
-                let tip = b.role == Role::Wing && b.parent.is_some_and(|q| rig.bones[q].role != Role::Wing);
-                if carries {
-                    p.bones[i].z += side * inner_up * open;
-                    p.bones[i].y += side * 0.4 * self.flare * open;
-                } else if tip {
-                    p.bones[i].z -= side * tip_up * open;
-                }
             }
             match b.role {
                 Role::Tail => {
@@ -439,7 +442,47 @@ impl Flight {
         }
         p.bones[0].x += self.pitch;
         p.bones[0].z += self.bank;
+        p.root.y += self.heave();
+        p.fold = self.fold;
         p
+    }
+}
+
+/// Open a pterosaur's arms `open` of the way from rest to their `spread`
+/// angles: every bone from the shoulder to the wing finger. `beat` lifts the
+/// whole arm about the shoulder and the finger about the knuckle, radians
+/// above level, as the wing lies spread; `sweep` turns the arm forward;
+/// `flex` is how much of its way the finger is folded back. A `wing` bone
+/// hinged on the finger is the membrane behind the arm: it turns back by as
+/// much as the finger turns, so it keeps with the forearm.
+pub fn spread_arms(rig: &Rig, pose: &mut Pose, open: f32, beat: (f32, f32), sweep: f32, flex: f32) {
+    let turn = |i: usize, k: f32| rig.bones[i].spread.map_or(Quat::IDENTITY, |sp| Quat::IDENTITY.slerp(super::bone_rot(sp), k));
+    let mut put = |i: usize, q: Quat| {
+        let (y, x, z) = q.to_euler(glam::EulerRot::YXZ);
+        pose.bones[i] = Vec3::new(x, y, z);
+    };
+    for (w, b) in rig.bones.iter().enumerate() {
+        let Some(arm) = b.parent.filter(|&q| b.role == Role::Wing && b.spread.is_some() && rig.bones[q].role != Role::Wing) else { continue };
+        // From the forearm up to the shoulder.
+        let mut all = Quat::IDENTITY;
+        let mut at = Some(arm);
+        while let Some(i) = at.filter(|&i| rig.bones[i].role == Role::Leg) {
+            let q = turn(i, open);
+            all = q * all;
+            at = rig.bones[i].parent;
+            if at.is_none_or(|p| rig.bones[p].role != Role::Leg) {
+                put(i, Quat::from_rotation_z(b.side * beat.0 * open) * Quat::from_rotation_y(b.side * sweep * open) * q);
+            } else {
+                put(i, q);
+            }
+        }
+        let finger = all.inverse() * Quat::from_rotation_z(b.side * beat.1 * open) * all * turn(w, open * (1.0 - flex));
+        put(w, finger);
+        for (k, c) in rig.bones.iter().enumerate() {
+            if c.parent == Some(w) && c.role == Role::Wing {
+                put(k, finger.inverse());
+            }
+        }
     }
 }
 

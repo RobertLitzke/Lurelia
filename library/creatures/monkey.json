@@ -134,6 +134,7 @@
         "pair": 1
       },
       {"name": "tail", "role": "tail", "parent": "body", "joint": [16, 12, 20]}
-    ]
+    ],
+    "stride": {"nod": 0.03, "lift": 0.13}
   }
 }

@@ -122,6 +122,7 @@
       "stand": {"time": [1.5, 4], "next": {"walk": 2, "graze": 4, "look": 2, "sit": 5, "lie": 0.1}},
       "sit": {"time": [5, 20], "next": {"stand": 1, "look": 0.4}}
     },
-    "sit_up": 1.35
+    "sit_up": 1.35,
+    "stride": {"nod": 0.03, "lift": 0.14}
   }
 }

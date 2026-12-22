@@ -243,6 +243,8 @@ def paint_head(V, T, C):
 
 BONES = []
 for _b, _p, _j, _blend in base.BONES:
+    if _b == "neck":
+        _j, _blend = (0.0, 1.00, -0.47), 0.16  # its graze numbers were set on this joint; the horse's is lower now
     BONES.append((_b, _p, tuple(warp(np.array(_j))), _blend))
 _ear = warp(EAR_BASE)
 BONES = [(b, p, (tuple(_ear * np.array([-1.0, 1, 1])) if b == "ear_l" else tuple(_ear) if b == "ear_r" else j), L)

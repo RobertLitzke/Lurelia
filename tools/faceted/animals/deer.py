@@ -4,7 +4,8 @@ Started from the cow elk (cow_elk.py), whose shape it shares to within a few
 cm once both are the same length: the tables are traced at the cow's 2.9 m
 nose to rump, so the cow's colour heights, joins and rig carry over, and
 SCALE brings it to the game deer's 1.8 m. White belly, throat, muzzle band,
-eye ring, inner legs and tail underside; whitetail antlers.
+eye ring and tail underside; whitetail antlers. The face, ears and tail are
+_whitetail.py's, shared with the doe.
 """
 import math
 import os
@@ -14,6 +15,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from kit import *  # noqa: E402,F401,F403
+import _whitetail as wt  # noqa: E402
 
 NAME = "deer"
 TITLE = "Whitetail buck"
@@ -128,9 +130,9 @@ def neck(m, level):
     def col(c, *_):
         col = mix(MANE, mix(MANE, COAT_DARK, 0.3), smooth(1.85, 2.15, c[1]))
         col = mix(col, mix(MANE, FACE, 0.5), smooth(-1.16, -1.30, c[2]))
-        # the white throat patch under the jaw, on the front of the neck
-        mid = 1.12 + (c[2] + 0.92) * -1.1  # rises toward the head with the throat
-        throat = smooth(mid + 0.06, mid - 0.04, c[1]) * smooth(0.13, 0.05, abs(c[0])) * smooth(-0.95, -1.08, c[2])
+        # the white throat patch under the jaw: the front of the neck's top
+        front = np.interp(c[2], [-1.29, -1.20, -1.03, -0.92], [1.68, 1.40, 1.22, 1.12])
+        throat = smooth(0.22, 0.12, c[1] - front) * smooth(1.44, 1.52, c[1]) * smooth(0.16, 0.11, abs(c[0]))
         return mix(col, WHITE, throat)
 
     skin(m, rings, col, start="flat", end=(0, 1.93, -1.37), jitter=0.018 if level == 0 else 0.01, seed=1,
@@ -155,118 +157,26 @@ def head_half(w, a, b, brow, jaw, level=0):
     return pts if level == 0 else [pts[i] for i in (0, 2, 3, 4, 6, 7, 8)]
 
 
-# s along the head: half-width, above the axis, below it, brow, jaw. Deep at the
-# jaw's angle (s 0.24), brow ridge over the eye (s 0.33), a muzzle swell.
-
-
-HEAD = [  # in metres, from the side view's columns and the top view's half-widths
-    (0.04, (0.165, 0.13, 0.20, 0.80, 0.75)),
-    (0.19, (0.185, 0.165, 0.31, 0.92, 1.08)),
-    (0.26, (0.187, 0.17, 0.26, 1.00, 0.95)),
-    (0.32, (0.18, 0.165, 0.22, 1.05, 0.92)),
-    (0.43, (0.153, 0.155, 0.195, 0.88, 0.88)),
-    (0.56, (0.12, 0.14, 0.16, 0.84, 0.82)),
-    (0.74, (0.10, 0.11, 0.14, 0.83, 0.77)),
-    (0.91, (0.085, 0.072, 0.085, 0.86, 0.72)),
-    (0.97, (0.06, 0.05, 0.055, 0.88, 0.70)),
+# Upright slices of the face from the poll to the nose pad, read off the sheet:
+# z, top, bottom, then (x, y) of the crown's corner, the side, the cheek and the jaw.
+FACE_ROWS = [
+    (-1.14, 2.07, 1.80, (0.07, 2.06), (0.13, 1.99), (0.14, 1.90), (0.08, 1.82)),
+    (-1.27, 2.14, 1.725, (0.105, 2.13), (0.165, 2.01), (0.165, 1.86), (0.085, 1.74)),
+    (-1.40, 2.09, 1.71, (0.105, 2.075), (0.180, 1.95), (0.150, 1.82), (0.075, 1.725)),
+    (-1.53, 1.995, 1.71, (0.068, 1.985), (0.118, 1.90), (0.118, 1.80), (0.062, 1.72)),
+    (-1.655, 1.90, 1.70, (0.052, 1.892), (0.088, 1.84), (0.092, 1.77), (0.052, 1.71)),
+    (-1.745, 1.855, 1.695, (0.045, 1.85), (0.076, 1.81), (0.072, 1.755), (0.042, 1.705)),
+    (-1.79, 1.835, 1.725, (0.036, 1.83), (0.056, 1.80), (0.048, 1.765), (0.026, 1.735)),
 ]
 
 
-EYE_S = 0.32
-
-
 def head(m, level):
-    rows = [HEAD[i] for i in ((0, 1, 3, 5, 7, 8) if level == 0 else (0, 1, 3, 5, 8))]
-    path = [head_at(s) for s, _ in rows]
-    fr = path_frames(path)
-    rings = [place(p, u, v, full_ring(head_half(*h, level=1))) for p, (t, u, v), (_, h) in zip(path, fr, rows)]
-    ss = [s for s, _ in rows]
-    k = len(rings[0])
-    half = k // 2  # the chin's index
-    lip = 4  # the jaw point: the mouth line runs along it
-
-    def col(c, i, j):
-        if i >= len(rows) - 1:
-            return NOSE_PAD
-        s = ss[max(i, 0)]
-        side_j = min(j, k - 1 - j)
-        if s >= 0.91 and side_j <= 1:
-            return NOSE_PAD  # the top of the nose pad
-        low = 3 <= side_j <= half - 1
-        base = mix(mix(MANE, FACE, 0.5), FACE, smooth(0.04, 0.16, s) if low else smooth(0.08, 0.30, s))
-        base = mix(base, MUZZLE, smooth(0.62, 0.86, s))
-        if s >= 0.80 and side_j == lip - 1 and j < half + 3:
-            return mix(base, NOSE, 0.55)  # the mouth line
-        if s >= 0.83 and (side_j >= 2 or i == len(rows) - 2):
-            return WHITE  # the white band behind the nose
-        if s >= 0.5 and side_j >= half - 2:
-            return WHITE  # the white chin
-        return base
-
-    skin(m, rings, col, start=head_at(-0.10), end=head_at(1.0) + fr[-1][2] * 0.01, jitter=0.005 if level == 0 else 0.0, seed=2,
-         organic=0.6 * ORGANIC)
-
-    # Eyes: an almond lid set proud of the face, the eyeball sunk inside it.
-    # kit.seat_eye seats the lid on the head's surface: the cow's head is small
-    # and curves fast under the eye (the deer's is the cow's), and the organic facets put ridges across it.
-    HV, HT = m.V[-1], m.T[-1] - (m.nv - len(m.V[-1]))
-    t, u, v = path_frames([head_at(EYE_S - 0.02), head_at(EYE_S + 0.02)])[0]
-    w, a, b, brow, jaw = dict(HEAD)[EYE_S]
-    n_lid = 6 if level == 0 else 5
-    for side in (-1, 1):
-        look = unit(u * side * 0.85 - t * 0.15 + v * 0.1)  # the eye looks a little forward
-        c0 = head_at(EYE_S) + v * (0.46 * a)
-        c, n = surface_hit(HV, HT, c0 + look * 0.5, -look)
-        o = unit(n * 0.7 + look * 0.3)
-        tt = unit(t - o * (t @ o))
-        vv = unit(np.cross(o, tt) * side)
-        if vv @ UP < 0:
-            vv = -vv
-        ring = []
-        for q in range(n_lid):
-            ang = 2 * math.pi * q / n_lid
-            x, y = math.cos(ang), math.sin(ang)
-            # almond: pointed toward the nose, the front corner dropped
-            y *= 1.0 - 0.35 * max(0.0, x)
-            ring.append((x * 0.056, y * 0.035 - 0.008 * max(0.0, x)))  # a fifth larger than the cow's
-
-        outer, lid, ball = seat_eye(HV, HT, c, o, tt, vv, ring)
-        lid_col = FACE * 0.62  # a dark lid; a pale whitetail eye ring read as a stray white band
-        skin(m, [outer, lid], lambda *_: lid_col)
-        skin(m, [lid], lambda *_: NOSE * 0.8, end=ball)
-
-    # No nostril slits: the dark nose pad reads as the nose at the game's distances.
-    return t, u, v
+    wt.head(m, level, FACE_ROWS, (0.0, 1.79, -1.81), (0.15, 1.985, -1.405), 0.047, (0.80, 0.12, -0.60),
+            FACE, MUZZLE, WHITE, NOSE_PAD, (0, 1, 2, 4, 5, 6))
 
 
 def ear(m, level, side):
-    t, u, v = path_frames([head_at(0.10), head_at(0.2)])[0]
-    base = head_at(-0.04) + u * side * 0.13 + v * 0.12
-    # in world terms, traced: out, up and back about 40 degrees from upright
-    axis = unit(u * side * 0.85 + UP * 0.42 + np.array([0.0, 0.0, 0.32]))  # out more than up, as the front panel
-    across = unit(np.cross(axis, unit(t + v * 0.3)))  # the ear's broad direction
-    face = unit(np.cross(across, axis))  # its opening faces forward-out
-    if face @ (-t) < 0:
-        face = -face
-    L = 0.37
-    rows = [(0.0, 0.06, 0.045), (0.30, 0.125, 0.05), (0.62, 0.105, 0.04), (0.88, 0.04, 0.02)]
-    rows = [rows[0], rows[2], rows[3]] if level == 0 else [rows[0], rows[2]]
-    rings = []
-    for s, w, th in rows:
-        c = base + axis * L * s
-        # a cupped section: the middle of the open face sits back
-        pts = [c + across * w, c + face * th * 0.2 - face * th * 0.9, c - across * w, c - face * th]
-        pts[1] = c - face * th * 0.1 + face * th * 0.0
-        pts = [c + across * w, c - face * th * 0.2, c - across * w, c - face * th]
-        rings.append(np.array(pts))
-
-    def col(c, i, j):
-        if i >= 3:
-            return EAR_RIM
-        return EAR_IN if j in (0, 1) and i >= 1 else FACE
-
-    skin(m, rings, col, start="flat", end=base + axis * L)
-    return base
+    return wt.ear(m, level, side * -1, (0.135, 2.03, -1.20), (0.44, 2.22, -1.02), 0.105, FACE, EAR_IN, EAR_RIM)
 
 
 # ------------------------------------------------------------------ legs
@@ -275,8 +185,8 @@ def ear(m, level, side):
 
 
 FORE = [
-    (0.21, -0.55, 1.74, 0.045, 0.09, 0.09),   # top of the shoulder blade
-    (0.235, -0.68, 1.40, 0.11, 0.22, 0.19),  # shoulder mass
+    (0.13, -0.55, 1.62, 0.05, 0.09, 0.09),   # top of the shoulder blade
+    (0.215, -0.66, 1.38, 0.105, 0.20, 0.19),  # shoulder mass
     (0.225, -0.72, 1.14, 0.095, 0.15, 0.20),   # point of the shoulder, upper arm
     (0.2, -0.57, 0.92, 0.085, 0.12, 0.13),  # elbow
     (0.19, -0.56, 0.75, 0.07, 0.09, 0.085),   # forearm
@@ -289,7 +199,7 @@ FORE = [
 
 
 HIND = [
-    (0.19, 0.70, 1.72, 0.05, 0.15, 0.15),     # hip
+    (0.13, 0.72, 1.62, 0.05, 0.13, 0.13),     # hip
     (0.225, 0.78, 1.42, 0.115, 0.28, 0.30),    # haunch
     (0.215, 0.84, 1.12, 0.10, 0.26, 0.20),    # thigh
     (0.205, 0.94, 0.90, 0.08, 0.15, 0.11),     # stifle
@@ -340,7 +250,7 @@ def leg(m, level, side, fore, rest=False):
         lower = LEG if fore else HIND_LEG
         # white down the inside of the leg
         inner = abs(c[0]) < rows[min(i, n - 1)][0] - 0.25 * rows[min(i, n - 1)][3]
-        lower = mix(lower, WHITE, 0.75 if inner else 0.0)
+        lower = mix(lower, WHITE, 0.45 * smooth(0.45, 0.65, c[1]) if inner else 0.0)
         return mix(lower, body_c, smooth(top - 0.12, top + 0.10, c[1]))
 
     skin(m, rings, col, start=path[0] + UP * 0.04, end="flat", jitter=0.008 if level == 0 else 0.0, seed=3 + side,
@@ -348,65 +258,40 @@ def leg(m, level, side, fore, rest=False):
 
 
 def tail(m, level):
-    """The whitetail's broad flat tail, hanging: brown on top, white beneath
-    and along the edges."""
-    path = [np.array(p) for p in [(0, 1.56, 0.98), (0, 1.52, 1.10), (0, 1.38, 1.17), (0, 1.22, 1.18)]]  # rooted inside the rump
-    fr = path_frames(path)
-    rings = [place(p, u, v, poly(5, w, w * 0.45, math.pi / 2)) for p, (t, u, v), w in zip(path, fr, (0.07, 0.10, 0.10, 0.07))]
-    rings = [rings[0], rings[1], rings[3]]
-
-    def col(c, i, j):
-        back = np.interp(c[1], [1.22, 1.38, 1.52], [1.18, 1.17, 1.10])
-        return RUMP if c[2] > back + 0.015 and abs(c[0]) < 0.06 else WHITE
-
-    skin(m, rings, col, start="flat", end=(0, 1.10, 1.16), organic=ORGANIC)
+    wt.tail(m, level, [(0, 1.52, 0.98), (0, 1.47, 1.10), (0, 1.27, 1.16)], (0.06, 0.09, 0.085), RUMP, WHITE)
 
 
 # ------------------------------------------------------------------ antlers
 
 
 def antler(m, level, side):
-    """Whitetail: the beam leaves the burr out, up and back, then sweeps out
-    and forward in a wide arc with its tip turned in over the face; the tines
-    stand straight up off its top, a short brow tine near the base. Traced in
-    the side and top panels (cow-elk metres)."""
-    sx = np.array([side, 1.0, 1.0])
-    t, u, v = path_frames([head_at(0.2), head_at(0.3)])[0]
-    # u points to -x and the beam's offsets go to +x * side: the burr goes on
-    # the beam's side (on u * side the two beams crossed over the forehead)
-    ped = head_at(0.10) - u * side * 0.13 + v * 0.17
-    # x out from the burr; the beam's back, outer front and tip from the top
-    # panel, heights from the side (the tip 0.47 above the burr)
-    ctrl = [ped + sx * np.array(p) for p in [
-        (0.00, 0.00, 0.00),
-        (0.13, 0.16, 0.14),
-        (0.30, 0.25, 0.25),
-        (0.44, 0.30, 0.18),
-        (0.51, 0.34, -0.04),
-        (0.46, 0.40, -0.25),
-        (0.31, 0.48, -0.40),
-    ]]
-    beam = np.array([ctrl[i] for i in ((0, 2, 3, 4, 5, 6) if level == 0 else (0, 2, 4, 6))])
-    sides_b = 4 if level == 0 else 3
-    # plain geometric pieces: a square beam whose thick base is the burr
-    horn(m, beam, 0.062, 0.022, sides_b, 0.08, ANT_BASE, tip_from=0.6, mid_col=ANT_MID, tip_col=ANT_TIP)
-    cum = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(beam, axis=0), axis=1))])
-    tines = [  # along the beam, direction (x out), length, base radius
-        (0.10, (0.05, 1.0, -0.25), 0.17, 0.026),   # brow tine
-        (0.30, (-0.10, 1.0, 0.10), 0.54, 0.034),   # the tallest, over the ears
-        (0.50, (-0.12, 1.0, 0.0), 0.48, 0.031),
-        (0.70, (-0.14, 1.0, -0.10), 0.34, 0.026),
+    """Whitetail: the beam leaves the crown's corner out, up and back, turns over
+    above the ear and runs forward to a tip turned in over the face, with a brow tine
+    and three more standing off its top, each shorter than the one behind. Points read off the
+    front (x, y) and side (z, y) panels."""
+    s3 = np.array([side, 1.0, 1.0])
+    beam = np.array([(0.085, 2.09, -1.29), (0.19, 2.21, -1.21), (0.38, 2.315, -1.10), (0.56, 2.41, -1.03),
+                     (0.64, 2.52, -1.12), (0.59, 2.575, -1.31)]) * s3
+    if level:
+        beam = beam[[0, 2, 3, 5]]
+    horn(m, beam, 0.052, 0.030, 4 if level == 0 else 3, 1.0, ANT_BASE, tip_from=0.6, mid_col=ANT_MID, tip_col=ANT_TIP)
+    # the beam's own tip turns in and up over the brow
+    v, k = m.V[-1], len(m.V[-1])
+    v[k - 1] = np.array([0.37, 2.70, -1.56]) * s3
+    tines = [  # root, tip, radius
+        ((0.175, 2.18, -1.22), (0.165, 2.46, -1.27), 0.030),  # brow tine
+        ((0.55, 2.39, -1.03), (0.62, 2.86, -0.92), 0.040),
+        ((0.63, 2.50, -1.12), (0.50, 2.95, -1.20), 0.042),
+        ((0.595, 2.56, -1.29), (0.52, 2.84, -1.38), 0.034),
     ]
     if level:
         tines = tines[1:]
-    for f, d, L, r in tines:
-        at = np.array([np.interp(f * cum[-1], cum, beam[:, k]) for k in range(3)])
-        d = unit(np.array([d[0] * side, d[1], d[2]]))
-        n = 2
-        out = unit(np.array([side, 0.0, 0.0]))
-        pts = [at - d * r * 0.5, at + d * L * 0.55 - out * L * 0.04]
-        horn(m, pts, r, r * 0.55, 3, L * 0.45, ANT_MID * 0.9, tip_from=0.45,
-             mid_col=ANT_MID, tip_col=ANT_TIP)
+    for a, b, r in tines:
+        a, b = np.array(a) * s3, np.array(b) * s3
+        d = b - a
+        L = np.linalg.norm(d)
+        bow = np.array([0.05 * side, 0, 0.03]) * L  # a slight curve
+        horn(m, [a - d * 0.04, a + d * 0.55 + bow], r, r * 0.66, 3, L * 0.45, ANT_MID * 0.92, tip_from=0.45, mid_col=ANT_MID, tip_col=ANT_TIP)
 
 
 def turn_head(V, start_neck, start_head, end_head, deg):
@@ -437,7 +322,7 @@ JOINTS = {}
 # parent's turn into the bone's own. Ear joints are worked out in build().
 BONES = [
     ("body", None, (0.0, 1.40, 0.05), 0.0),
-    ("neck", "body", (0.0, 1.55, -0.80), 0.16),
+    ("neck", "body", (0.0, 1.10, -0.58), 0.60),
     ("head", "neck", (0.0, 1.96, -1.20), 0.09),
     ("ear_l", "head", None, 0.06),
     ("ear_r", "head", None, 0.06),
@@ -451,6 +336,10 @@ BONES = [
     ("leg_hr_low", "leg_hr", (0.18, 0.56, 1.10), 0.09),
     ("tail", "body", (0.0, 1.62, 1.00), 0.05),
 ]
+
+# The neck joint sits low in the chest so the graze turn (1.3 rad) carries the head to the grass;
+# high at the withers it left the nose 54 cm up.
+FEED = {"feed_head": 0.3, "feed_crouch": 0.05}
 
 
 def build(level=0, head_turn=22.0, antlers=True, shape=None, rest=False):

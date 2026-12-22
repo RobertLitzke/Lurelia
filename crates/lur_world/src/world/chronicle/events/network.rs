@@ -1,6 +1,6 @@
 use crate::world::material::Mat;
 use crate::util::FxHashMap as HashMap;
-use crate::world::chronicle::geom::crossing_points;
+use crate::world::chronicle::geom::{crossing_points, spline};
 use crate::world::chronicle::{EventCtx, Process};
 use crate::world::fields::Pos;
 use crate::world::route::{self, cost, ribbon::Ribbons};
@@ -62,6 +62,10 @@ struct Link {
     kit: String,
     #[serde(default)]
     terms: Option<route::Terms>,
+    /// Draw this link through these points, curved, instead of searching for
+    /// a way; empty for a straight one.
+    #[serde(default)]
+    line: Option<Vec<Pos>>,
 }
 
 /// A line from `a` to `b` about a metre between points, swinging to either
@@ -155,7 +159,14 @@ impl Process for Network {
             let kit = cx.state.get::<Ribbons>().kits[ki].clone();
             let terms = self.links[k].terms.clone().unwrap_or_else(|| self.terms.clone()).over(&kit);
             let (a, b) = ends[k];
-            let found = if self.height.is_some() { Some(level_line(a, b, self.wander, cx.seed.wrapping_add(k as u32))) } else { route::find_line(&grid, a, b, &terms) };
+            let found = if let Some(via) = &self.links[k].line {
+                let mut pts = vec![a];
+                for p in via {
+                    pts.push(cx.pos(p)?);
+                }
+                pts.push(b);
+                Some(spline(&pts, false, 1.0))
+            } else if self.height.is_some() { Some(level_line(a, b, self.wander, cx.seed.wrapping_add(k as u32))) } else { route::find_line(&grid, a, b, &terms) };
             match found {
                 Some(line) => {
                     let what = format!("network link {} to {}", self.links[k].from, self.links[k].to);
@@ -269,7 +280,13 @@ impl Process for Network {
         let mut spans = 0;
         let mut laid = 0;
         let cave = match (self.height, &self.cave) {
-            (Some(_), Some(name)) => crate::world::cave::kind(cx, Some(name))?,
+            (Some(_), Some(name)) => {
+                let k = crate::world::cave::kind(cx, Some(name))?;
+                if crate::world::cave::built(cx, k) {
+                    cx.warnings.push(format!("network: {name} is built in bays, which only `passage` and `lava_tube` lay out"));
+                }
+                k
+            }
             _ => 0,
         };
         if cave != 0 {
@@ -291,7 +308,7 @@ impl Process for Network {
                 for w in pts.windows(2) {
                     total += w[0].distance(w[1]);
                     let y = floor + lift * r;
-                    tubes.push(Tube { a: Vec3::new(w[0].x, y, w[0].y), b: Vec3::new(w[1].x, y, w[1].y), r, lining: 0, wall: 0, cave });
+                    tubes.push(Tube { a: Vec3::new(w[0].x, y, w[0].y), b: Vec3::new(w[1].x, y, w[1].y), r, lining: 0, wall: 0, cave, laid: false, along: 0.0 });
                 }
                 laid += 1;
             }
@@ -302,7 +319,7 @@ impl Process for Network {
                     let p = at[n];
                     let rr = r * 1.5;
                     let y = floor + lift * rr;
-                    tubes.push(Tube { a: Vec3::new(p.x - 1.0, y, p.y), b: Vec3::new(p.x + 1.0, y, p.y), r: rr, lining: 0, wall: 0, cave });
+                    tubes.push(Tube { a: Vec3::new(p.x - 1.0, y, p.y), b: Vec3::new(p.x + 1.0, y, p.y), r: rr, lining: 0, wall: 0, cave, laid: false, along: 0.0 });
                 }
             }
             cx.state.get::<super::lava_tube::Tubes>().0.extend(tubes);

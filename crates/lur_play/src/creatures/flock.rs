@@ -79,6 +79,8 @@ pub enum Mode {
     Stoop,
 }
 
+/// How far a soaring scavenger sees a carcass, metres.
+const SCAVENGE_M: f32 = 220.0;
 /// How long a stoop may last before the hunter gives it up, seconds.
 const STOOP_S: f32 = 14.0;
 /// How far round and below itself a hunter looks for prey, metres.
@@ -111,6 +113,8 @@ pub struct Flock {
     /// Seconds until a hunter next looks. How long until it is hungry is
     /// its `Hunter`, on this entity.
     look_t: f32,
+    /// The carcass it is at, or coming down to (`scavenges`).
+    pub meal: Option<hecs::Entity>,
     /// Seconds it has left carrying a kill.
     hold: f32,
     rng: Rng,
@@ -149,6 +153,7 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, at: Vec3, n: u32, 
         glide,
         soar,
         prey: None,
+        meal: None,
         look_t: 0.0,
         hold: 0.0,
         rng: Rng::new(seed | 1),
@@ -167,7 +172,7 @@ pub fn spawn(world: &mut hecs::World, s: usize, sp: &Species, at: Vec3, n: u32, 
     }
     let fe = world.spawn((f,));
     if !sp.hunts.is_empty() {
-        let _ = world.insert_one(fe, super::carry::Hunter { fed: full, meal: None });
+        let _ = world.insert_one(fe, super::carry::Hunter { fed: full, ..Default::default() });
     }
     for (pos, vel) in members {
         let yaw = vel.x.atan2(vel.z) + std::f32::consts::PI;
@@ -215,6 +220,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
         }
     }
     let quarry_at = |e: hecs::Entity| quarry.iter().find(|q| q.0 == e);
+    let mut pecks: Vec<(hecs::Entity, Vec3)> = Vec::new();
     // Flock decisions: wander, land, flush, hunt.
     let mut flushed: Vec<hecs::Entity> = Vec::new();
     for (fe, f, mut hunter) in world.query_mut::<(hecs::Entity, &mut Flock, Option<&mut super::carry::Hunter>)>() {
@@ -266,6 +272,21 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                         f.prey = Some(e);
                         f.mode = Mode::Stoop;
                         f.timer = STOOP_S;
+                    }
+                }
+                // A vulture watches the ground for anything dead and comes
+                // down beside it.
+                if sp.beh.scavenges && f.look_t <= 0.0 && f.hold <= 0.0 && !near_player {
+                    f.look_t = 3.0 + f.rng.unit() * 4.0;
+                    let own = (f.rng.unit() * 1000.0) as u32;
+                    if let Some((e, at)) = super::carcass::table(near_by, terrain, centre, SCAVENGE_M, own, &mut found) {
+                        if lur_base::knob::VG_CATCH_M.is_set() {
+                            eprintln!("VG_CATCH: {} coming down to a carcass at {:.0},{:.0},{:.0}", sp.name, at.x, at.y, at.z);
+                        }
+                        f.meal = Some(e);
+                        f.goal = at;
+                        f.mode = Mode::Land;
+                        f.timer = 60.0;
                     }
                 }
                 if f.mode == Mode::Soar && f.timer <= 0.0 {
@@ -383,6 +404,15 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                 }
             }
             Mode::Perch => {
+                if let Some(e) = f.meal {
+                    if super::carcass::has_meat(near_by, e) {
+                        pecks.push((e, centre));
+                        f.timer = f.timer.max(1.0);
+                    } else {
+                        f.meal = None;
+                        f.timer = f.timer.min(4.0);
+                    }
+                }
                 if f.timer <= 0.0 || near_player {
                     flushed.push(fe);
                 }
@@ -393,6 +423,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
             // round somewhere new.
             let away = Vec3::new(centre.x - from.x, 0.0, centre.z - from.z).normalize_or_zero();
             f.home = centre + away * 40.0;
+            f.meal = None;
             f.goal = f.home;
             f.mode = if f.soar { Mode::Soar } else { Mode::Fly };
             f.timer = 20.0 + f.rng.unit() * 25.0;
@@ -574,6 +605,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
         }
     }
     super::carry::take(world, species, cx.models, &kills, cx.now);
+    super::carcass::pecks(world, cx.models, &pecks, dt, cx.now);
 }
 
 /// Where a hunter wheels round after a strike: about where it struck.

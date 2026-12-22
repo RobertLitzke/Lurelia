@@ -20,6 +20,7 @@
     "sleeps_on_side": true,
     "walk_speed": 1.5,
     "flee_speed": 7,
+    "pounce": 3.5,
     "wary": 14,
     "flightiness": 0.8,
     "juvenile_flightiness": 0.75,

@@ -1,0 +1,21 @@
+{
+  "name": "lantern_bridge",
+  "version": 1,
+  "introduced_by": "jadewater",
+  "notes": "The Lantern Way over water: a level deck of the temple's pale stone on round stone piers, with a red lacquer rail on stone posts.",
+  "ground": "deck",
+  "width": 3.5,
+  "mat": "temple_stone",
+  "lift": 0.0,
+  "max_span": 60.0,
+  "deck": {"thick": 0.5, "mat": "temple_stone"},
+  "rails": [
+    {"side": "both", "out": 0.0, "from": 0.0, "to": 0.25, "thick": 0.5, "mat": "moss_flagstone"},
+    {"side": "both", "out": 0.0, "from": 0.75, "to": 1.0, "thick": 0.25, "mat": "coral_lacquer"}
+  ],
+  "posts": [{"side": "both", "out": 0.0, "every": 2.5, "size": [0.5, 1.25, 0.5], "mat": "temple_stone"}],
+  "piers": {"every": 5.0, "radius": 0.6, "mat": "temple_stone", "min_drop": 0.75},
+  "square": true,
+  "abutment": "temple_stone",
+  "tags": ["bridge"]
+}

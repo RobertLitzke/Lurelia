@@ -44,6 +44,9 @@ pub struct Paint {
     pub slot: HashMap<String, u8>,
     pub bone: u8,
     pub bone_dark: u8,
+    /// Its mesh (library/meshes), and where each of its colours went.
+    pub mesh: Option<crate::anim::facets::Faceted>,
+    pub facets: Vec<u8>,
 }
 
 impl Paint {
@@ -71,7 +74,19 @@ pub fn paint_of(def: &CreatureDef) -> Paint {
     // there, whether a skeleton comes of it or not.
     let bone = models::block_slot(&mut colours, 0, models::linear_colour(&[238.0, 232.0, 214.0]));
     let bone_dark = models::block_slot(&mut colours, 0, models::linear_colour(&[186.0, 176.0, 152.0]));
-    Paint { colours, slot, bone, bone_dark }
+    // Its mesh's colours, as the loader adds them to the block.
+    let mesh = def.rig.as_ref().and_then(|_| crate::anim::facets::load(&def.name).ok().flatten());
+    let facets = mesh.as_ref().map_or(Vec::new(), |f| {
+        f.colours.iter().map(|rgb| models::block_slot(&mut colours, 0, models::linear_colour(&rgb[..]))).collect()
+    });
+    Paint {
+        colours,
+        slot,
+        bone,
+        bone_dark,
+        mesh,
+        facets,
+    }
 }
 
 /// The species row an entry asks for, with the model it is already drawn by
@@ -130,16 +145,36 @@ pub fn creature(def: &CreatureDef, lib: &Library, model_base: usize, block: u32,
         let sliced = crate::anim::slice::slice(rig_def, &def.ops, &cells, dims, &|n| resolve(n).is_some(), def.voxel, def.half_w, def.height);
         problems.extend(sliced.oversize.iter().map(|b| crate::anim::slice::oversize_problem(&def.name, b)));
         let base = sliced.rig.clone();
-        let skeleton = stages
-            .bones
+        let skeleton = (stages.bones && paint.mesh.is_none())
             .then(|| crate::anim::bones::skeletonise(&sliced, bone, bone_dark, def.voxel, def.half_w, def.height))
             .and_then(|(cells, built)| {
                 let n = crate::anim::bones::voxels(&cells);
                 (n >= crate::anim::bones::MIN_BONE_VOXELS).then(|| (crate::anim::bones::hulls(&sliced, &cells), built))
             });
         let mut rig = base.clone();
+        if let Some(f) = &paint.mesh {
+            crate::anim::facets::bind(f, &mut rig, def.voxel, dims.pivot(), &mut problems);
+        }
         rig.offset_models(model_base + 1 + parts.len());
-        parts.extend(sliced.parts);
+        let names: Vec<String> = rig.bones.iter().map(|b| b.name.clone()).collect();
+        // Drawn from its mesh as in the game, and so are its bones.
+        if let Some(f) = &paint.mesh {
+            let n = sliced.parts.len();
+            let mut drawn: Vec<Model> = sliced.parts.iter().map(|m| crate::anim::facets::twin(m, None)).collect();
+            if stages.bones {
+                let sk = crate::anim::carrion::Skeleton::of(f, &rig);
+                let mut srig = sk.rig(&rig, def.voxel, dims.pivot());
+                srig.offset_models(n);
+                drawn.extend(sliced.parts.iter().map(|m| crate::anim::facets::twin(m, None)));
+                sk.dress(&mut drawn, n, &names, &[bone, bone_dark], def.voxel);
+                model.skeleton = Some(srig);
+                has_bones = true;
+            }
+            crate::anim::facets::dress(&mut drawn, 0, &names, f, &paint.facets, def.voxel);
+            parts.extend(drawn);
+        } else {
+            parts.extend(sliced.parts);
+        }
         model.rig = Some(rig);
         if let Some((hulls, bones)) = skeleton {
             let mut srig = base;

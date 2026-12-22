@@ -473,6 +473,7 @@ impl Generator {
                     },
                     bank: 0.0,
                     bank_level: 0.0,
+                    bank_foot: (0, 0.0),
                 });
                 if !self.banks.is_empty() && tower == 0 {
                     let last = info.last_mut().unwrap();
@@ -486,6 +487,7 @@ impl Generator {
                         let edge = 0.1 + 0.85 * (perlin2(xm * 0.13, zm * 0.13, sd[S_STRATA] + 33) * 0.5 + 0.5);
                         last.bank = if near * low > edge { self.bank_turf } else { 0.0 };
                         last.bank_level = level;
+                        last.bank_foot = self.bank_foot;
                     }
                 }
             }
@@ -940,12 +942,16 @@ const BANK_REACH: f32 = 22.0;
 /// keeps its own rock.
 const BANK_TOP: f32 = 10.0;
 
+/// How high (m) above the water the loose stone at a bank's foot reaches
+/// (`BankDress::foot`).
+const FOOT_TOP: f32 = 1.6;
+
 /// The cells within `BANK_REACH` of river or lake water, for a world that
 /// turfs its banks (`WorldDef::bank_turf`): each one's distance to the
 /// nearest water's edge and that water's level. Empty for every other
 /// world. Run once when the generator takes the world; returns the amount
 /// of turf too, which `LUR_BANK_TURF` overrides.
-pub(super) fn bank_map(w: &super::fields::World) -> (f32, HashMap<u32, (f32, f32)>) {
+pub(crate) fn bank_map(w: &super::fields::World) -> (f32, HashMap<u32, (f32, f32)>) {
     let f = &w.f;
     let turf = lur_base::knob::LUR_BANK_TURF.parse().unwrap_or(w.def.bank_turf).clamp(0.0, 1.0);
     let mut out: HashMap<u32, (f32, f32)> = HashMap::default();
@@ -997,6 +1003,15 @@ fn bank_material(w: &super::fields::World, c: &ColInfo, p: Vec3, depth: f32, vsi
     // turfed, as the lip of the bank.
     if top && (c.street != 0 || c.laid != 0 || c.lying || c.slope <= 1.1) {
         return None;
+    }
+    // Loose stone at the foot, in broken heaps that thin out upward.
+    let (foot, share) = c.bank_foot;
+    if foot != 0 && depth < 0.8 && c.street == 0 && c.laid == 0 {
+        let up = (p.y - c.bank_level) / FOOT_TOP;
+        let n = (perlin3(p.x * 0.16, 0.0, p.z * 0.16, seed + 34) * 0.7 + perlin3(p.x * 0.8, p.y * 0.8, p.z * 0.8, seed + 35) * 0.3) * 0.5 + 0.5;
+        if up < 1.0 && n < share * (1.1 - up.max(0.0)) {
+            return Some(foot);
+        }
     }
     let bm = w.biome_mats[w.f.biome[c.fringe as usize] as usize];
     let earth = bm.subsurface;

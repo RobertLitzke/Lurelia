@@ -412,6 +412,76 @@ fn scene_depth(uv: vec2<f32>, dims: vec2<f32>) -> f32 {
     return select(post.s.z / max(d, 1e-9), 1e9, d <= 0.0);
 }
 
+// How far apart on the screen two looks at the scene along a reflected ray
+// are, as a share of its height (18 pixels at 1440).
+const MIRROR_STEP: f32 = 0.0125;
+// How far a reflected ray is followed, in metres.
+const MIRROR_FAR: f32 = 4000.0;
+
+// Fades a reflection out where what it shows nears the edge of the screen.
+fn screen_edge(uv: vec2<f32>) -> f32 {
+    return smoothstep(0.0, 0.06, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+}
+
+// How far behind the scene at depth `sh` a ray `hit` metres along may be and
+// still be taken to have met it.
+fn mirror_reach(sh: f32, hit: f32) -> f32 {
+    return max(2.0, sh * 0.06) + hit * 0.08;
+}
+
+// What a reflected ray shows where it goes behind the scene at `at`, `hit`
+// metres from the water: its colour times how much it counts, and that.
+//
+// The scene a little way behind the ray is what it met. Further behind, the
+// ray has passed in back of an edge, and what it would meet there is not on
+// the screen; the count fades over that depth rather than stopping at it, or
+// whole bands flicked between the edge's colour and the bare sky.
+//
+// The colour is a slight blur, longer up and down than across, as ripples
+// smear a reflection, and growing a little with how far off the thing stands.
+// Only what stands about where the ray met something is gathered. The sky past
+// an edge is brighter than its own reflection in the water, and blurred in it
+// drew a white line round every tree. How much of the blur is not sky is how
+// much the thing counts, which softens its edge instead.
+fn mirrored(at: vec3<f32>, hit: f32, dims: vec2<f32>) -> vec4<f32> {
+    let q = to_screen(at);
+    let sh = scene_depth(q.xy, dims);
+    let reach = mirror_reach(sh, hit);
+    let sure = 1.0 - smoothstep(reach * 0.35, reach, q.z - sh);
+    if (sure <= 0.0) {
+        return vec4<f32>(0.0);
+    }
+    let edge = screen_edge(q.xy);
+    let ry = clamp(1.5 + hit * 0.04, 1.5, 4.0) * dims.y / 1080.0;
+    let rx = ry * 0.5;
+    // x and y in pixels, and the sample's share.
+    var taps = array<vec3<f32>, 7>(
+        vec3<f32>(0.0, 0.0, 2.0),
+        vec3<f32>(0.0, ry, 1.0),
+        vec3<f32>(0.0, -ry, 1.0),
+        vec3<f32>(rx, ry * 2.0, 0.5),
+        vec3<f32>(-rx, -ry * 2.0, 0.5),
+        vec3<f32>(rx, 0.0, 1.0),
+        vec3<f32>(-rx, 0.0, 1.0),
+    );
+    var sum = vec3<f32>(0.0);
+    var n = 0.0;
+    var sky = 0.0;
+    for (var i = 0; i < 7; i++) {
+        let px = clamp(q.xy * dims + taps[i].xy, vec2<f32>(0.0), dims - 1.0);
+        let d = textureLoad(depth_tex, vec2<i32>(px), 0);
+        let far = select(post.s.z / max(d, 1e-9), 1e9, d <= 0.0);
+        if (abs(far - sh) <= reach) {
+            sum += textureLoad(hdr, vec2<i32>(px), 0).rgb * taps[i].z;
+            n += taps[i].z;
+        } else if (d <= 0.0) {
+            sky += taps[i].z;
+        }
+    }
+    let k = (1.0 - sky / 7.0) * sure * edge;
+    return vec4<f32>(sum / max(n, 1.0) * k, k);
+}
+
 // Reflections in standing water. The terrain writes alpha over 1 where it
 // holds a pool or a flooded pan, and the water pass adds its own coverage on
 // top of the bed (render/mod.rs), so alpha - 1 is how much of a mirror a
@@ -457,29 +527,51 @@ fn mirror(px: vec2<f32>, uv: vec2<f32>, c: vec3<f32>) -> vec3<f32> {
     let t = post.x.y;
     let rip = vec2<f32>(sin(p.x * 0.9 + t * 1.7) + sin(p.z * 1.3 - t * 1.1), sin(p.z * 0.8 + t * 1.3) + sin(p.x * 1.1 + t * 0.9)) * 0.0035;
     let r = normalize(vec3<f32>(v.x + rip.x, -v.y, v.z + rip.y));
-    // Each time the ray goes from in front of the scene to behind it, close in
-    // on the crossing before judging it: the steps grow to metres long, and a
-    // whole step's worth of gap failed the thickness test on a hillside seen
-    // at a slant, so whole stretches of water flicked between the reflection
-    // and the bare sky as the ripple or the camera moved. A crossing that is
-    // still too deep once found is the ray passing behind something thin
-    // (a trunk, a post): it marches on to whatever stands beyond.
-    var tt = 0.6;
+    // March so that every step covers about the same stretch of the screen.
+    // From water a distance D off, the ray's height on screen goes with
+    // (tt - D) / (tt + D), which tt = D s / (1 - s) makes even in s. Steps
+    // that only grew with distance were 25 pixels apart in the middle of the
+    // way, and a deck, a mast or a rib thinner than that was mirrored or
+    // stepped over by where the steps happened to fall, so its reflection
+    // came and went as the camera moved.
+    let dist = length(p - cam);
+    let span = 2.0 * asin(clamp(-v.y, 0.0, 1.0)) * dims.y * 0.5 / max(post.m.y, 1e-3);
+    let steps = clamp(ceil(span / (dims.y * MIRROR_STEP)), 10.0, 44.0);
+    // Each time the ray goes from in front of the scene to behind it, close
+    // in on the crossing before judging it (`mirrored`). What it finds is
+    // laid over what lies further along, nearest first: a crossing where the
+    // ray only just slips behind an edge counts in part, and it marches on to
+    // whatever stands beyond.
+    // The last of the even steps can end a hundred metres off, with all that
+    // is far away left in the few pixels beyond it, so the ray then goes on
+    // in doublings.
     var prev = 0.0;
     var behind = false;
-    var hit = -1.0;
-    // The last point of the march still on the screen, and whether the scene
-    // there was solid (not sky) with the ray in front of it.
-    for (var i = 0; i < 44; i++) {
+    var past = false;
+    var last = vec3<f32>(0.0);
+    var seen = vec3<f32>(0.0);
+    var left = 1.0;
+    var tt = 0.0;
+    for (var i = 1.0; tt < MIRROR_FAR; i += 1.0) {
+        tt = select(tt * 2.0, max(dist * i / (steps - i), 0.05), i < steps);
         let q = to_screen(p + r * tt);
         if (q.z <= 0.0 || q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) {
             break;
         }
-        let sd = scene_depth(q.xy, dims);
-        if (q.z > sd + 0.05) {
+        let sh = scene_depth(q.xy, dims);
+        if (q.z <= sh + 0.05) {
+            behind = false;
+            past = false;
+            prev = tt;
+            continue;
+        }
+        // In back of an edge already, and now up against what stands beyond
+        // it: that is met here, with no crossing to close in on.
+        let deep = q.z - sh > mirror_reach(sh, tt);
+        if (!behind || (past && !deep)) {
+            var hi = tt;
             if (!behind) {
                 var lo = prev;
-                var hi = tt;
                 for (var j = 0; j < 6; j++) {
                     let mid = (lo + hi) * 0.5;
                     let qm = to_screen(p + r * mid);
@@ -489,44 +581,34 @@ fn mirror(px: vec2<f32>, uv: vec2<f32>, c: vec3<f32>) -> vec3<f32> {
                         lo = mid;
                     }
                 }
-                let qh = to_screen(p + r * hi);
-                let sh = scene_depth(qh.xy, dims);
-                if (qh.z < sh + max(2.0, sh * 0.06) + hi * 0.08) {
-                    hit = hi;
-                    break;
-                }
-                behind = true;
             }
-        } else {
-            behind = false;
-            prev = tt;
+            let hit = mirrored(p + r * hi, hi, dims);
+            seen += hit.rgb * left;
+            left *= 1.0 - hit.a;
+            if (left < 0.03) {
+                break;
+            }
         }
-        tt *= 1.22;
+        behind = true;
+        past = deep;
+        last = vec3<f32>(q.xy, sh);
     }
-    if (hit < 0.0) {
+    // A ray that never came out from behind the last thing it went in back of
+    // did not reach the sky either, and the sky was left as bright specks
+    // down the sides of piles and masts. It takes the colour of what hides it,
+    // so long as that stands beyond the water (not a boat's bow or a hand).
+    if (behind && left > 0.03 && last.z > to_screen(p).z) {
+        let k = left * screen_edge(last.xy);
+        seen += textureLoad(hdr, vec2<i32>(clamp(last.xy * dims, vec2<f32>(0.0), dims - 1.0)), 0).rgb * k;
+        left -= k;
+    }
+    if (left > 0.995) {
         return c;
     }
-    let q = to_screen(p + r * hit);
-    let edge = smoothstep(0.0, 0.06, min(min(q.x, 1.0 - q.x), min(q.y, 1.0 - q.y)));
-    // A slight blur, longer up and down than across, as ripples smear a
-    // reflection, and growing a little with how far off the reflected thing
-    // stands. It also hides the stair-steps of a point-sampled march.
-    let k = dims.y / 1080.0;
-    let ry = clamp(1.5 + hit * 0.04, 1.5, 4.0) * k;
-    let rx = ry * 0.5;
-    let at = q.xy * dims;
-    let hi_px = dims - 1.0;
-    var img = textureLoad(hdr, vec2<i32>(clamp(at, vec2<f32>(0.0), hi_px)), 0).rgb * 2.0;
-    img += textureLoad(hdr, vec2<i32>(clamp(at + vec2<f32>(0.0, ry), vec2<f32>(0.0), hi_px)), 0).rgb;
-    img += textureLoad(hdr, vec2<i32>(clamp(at - vec2<f32>(0.0, ry), vec2<f32>(0.0), hi_px)), 0).rgb;
-    img += textureLoad(hdr, vec2<i32>(clamp(at + vec2<f32>(rx, ry * 2.0), vec2<f32>(0.0), hi_px)), 0).rgb * 0.5;
-    img += textureLoad(hdr, vec2<i32>(clamp(at - vec2<f32>(rx, ry * 2.0), vec2<f32>(0.0), hi_px)), 0).rgb * 0.5;
-    img += textureLoad(hdr, vec2<i32>(clamp(at + vec2<f32>(rx, 0.0), vec2<f32>(0.0), hi_px)), 0).rgb;
-    img += textureLoad(hdr, vec2<i32>(clamp(at - vec2<f32>(rx, 0.0), vec2<f32>(0.0), hi_px)), 0).rgb;
-    img = img / 7.0;
+    let img = seen / (1.0 - left);
     let cosv = -v.y;
     let fres = 0.02 + 0.98 * pow(1.0 - cosv, 5.0);
-    return mix(c, img * 0.92, m * mix(fres, 1.0, 0.15) * edge);
+    return mix(c, img * 0.92, m * mix(fres, 1.0, 0.15) * (1.0 - left));
 }
 
 // The heat mirage over a flat (world.json `mirage`). A ray that runs into the

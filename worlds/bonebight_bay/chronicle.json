@@ -146,6 +146,7 @@
     }
    ],
    "hang_share": 0.95,
+   "inside_share": 0.2,
    "open_under": true
   },
   {

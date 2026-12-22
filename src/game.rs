@@ -31,6 +31,7 @@ mod cave_light;
 pub mod eco;
 mod live;
 pub mod map;
+mod town;
 
 /// Where an atlas tile holds its whole trees (`Game::follow_rings`).
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -142,7 +143,9 @@ pub struct Settings {
     pub style: Style,
     pub slopes: bool,
     /// Creatures drawn as smooth decimated meshes (true) or as voxels
-    /// (docs/CREATURES.md "Model resolution and decimation").
+    /// (docs/CREATURES.md "Model resolution and decimation"). For comparing,
+    /// by `--voxel-creatures`; never saved, since no menu row sets it back.
+    #[serde(skip)]
     pub smooth_creatures: bool,
     /// Feather cards on faceted animals (anim/facets.rs `feathers`), drawn
     /// up close.
@@ -161,6 +164,8 @@ pub struct Settings {
     /// When a bot kills the player in the arena, the last seconds are shown
     /// again through its eyes (shooter/killcam.rs).
     pub kill_camera: bool,
+    /// People in the towns while exploring (lur_play folk/).
+    pub townspeople: bool,
 }
 
 impl Default for Settings {
@@ -176,6 +181,7 @@ impl Default for Settings {
             drive_chase: true,
             juice: crate::juice::Settings::default(),
             kill_camera: true,
+            townspeople: false,
         }
     }
 }
@@ -221,6 +227,9 @@ struct Progress {
     /// the start tile's corner (it lay at the origin then).
     #[serde(default)]
     tile: Option<String>,
+    /// The find an innkeeper has told the player of (game/town.rs), by its key.
+    #[serde(default)]
+    told: Option<(i32, i32)>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -280,6 +289,8 @@ pub struct Game {
     /// Prints and trampled grass left by the animals and the player
     /// (creatures/sign.rs). Not saved: a world opens on clean ground.
     pub marks: crate::creatures::sign::Marks,
+    /// Steps until the herds' trails are next looked at (`lay_marks`).
+    trails_in: i32,
     /// Metres the player has walked since their last bootprint, and which
     /// foot it was.
     boot: (f32, bool),
@@ -366,6 +377,9 @@ pub struct Game {
     inst: Vec<(usize, Instance)>,
     /// What `Entities::instances` works in, kept from frame to frame.
     inst_scratch: crate::entities::Scratch,
+    /// The towns' people and animals (lur_play folk/).
+    pub folk: crate::folk::Folk,
+    folk_scratch: (crate::anim::Pose, Vec<(Vec3, glam::Quat)>),
     /// Instances this frame had to leave out because more than the
     /// renderer's buffer holds were in view (see `cull_instances`). The
     /// stats HUD shows it, so the cap is never silent again.
@@ -411,6 +425,8 @@ pub struct Game {
     /// For a creature under the crosshair: its sex, age and what it is doing
     /// (census.rs `doing`), shown above its name, and which one it is.
     pub looking_doing: Option<(String, hecs::Entity)>,
+    /// What a town has to do beside the player (game/town.rs).
+    towns: town::Towns,
     pub last_render: FrameStats,
     pub gpu_name: String,
     pub freeze_creatures: bool,
@@ -640,6 +656,7 @@ impl Game {
         let mut library_colours = 0;
         let mut platforms = crate::platforms::Platforms::default();
         let mut portals = crate::portals::Portals::default();
+        let mut folk = crate::folk::Folk::default();
         // The overhead map's tiles (game/map.rs): an atlas's pictures were
         // drawn at load; a single world's is drawn the first time it opens.
         let mut map_tiles = Vec::new();
@@ -673,6 +690,14 @@ impl Game {
                 it.model += base;
                 it
             });
+            let mut cast = l.cast;
+            cast.offset(base);
+            let creature = |n: &str| l.world.lib.creature(n).map(|i| i + base).filter(|_| launch.animals);
+            let mut towns = l.world.towns.clone();
+            if let Some(a) = &l.atlas {
+                towns = a.tiles.iter().flat_map(|(w, at)| w.towns.iter().map(|t| t.shifted(*at))).collect();
+            }
+            folk = crate::folk::Folk::new(towns, &cast, &creature);
             platforms = crate::platforms::Platforms::new(&l.platform_defs, &l.platforms, base + l.platform_models);
             // The last world's platforms keep no grass out of this one.
             crate::mesh::sprites::set_keep_out(Vec::new());
@@ -739,6 +764,7 @@ impl Game {
             lantern_on: true,
             lightning: crate::world::lightning::Lightning::new(spec.seed as u32),
             marks: crate::creatures::sign::Marks::default(),
+            trails_in: 0,
             boot: (0.0, false),
             tyre_marks: [None; 2],
             trample: Default::default(),
@@ -790,6 +816,8 @@ impl Game {
             sea,
             inst: Vec::new(),
             inst_scratch: Default::default(),
+            folk,
+            folk_scratch: Default::default(),
             instances_dropped: 0,
             plates: Default::default(),
             fx: Default::default(),
@@ -810,6 +838,7 @@ impl Game {
             autosave: 30.0,
             looking_at: None,
             looking_doing: None,
+            towns: town::Towns::with_told(progress.as_ref().and_then(|p| p.told)),
             last_render: FrameStats::default(),
             gpu_name: String::new(),
             freeze_creatures: false,
@@ -1638,6 +1667,9 @@ impl Game {
             }
         }
         self.start_activity();
+        // E is the camera's while it is out.
+        let used = !self.camera.active && self.activity.is_none() && std::mem::take(&mut actions.tilt_right);
+        self.town_tick(used, dt);
         if self.camera_actions(input, actions, dt) {
             // The logbook is open: the world waits.
             actions.dig = false;
@@ -2263,6 +2295,7 @@ impl Game {
             self.lay_marks();
             self.trample_shrubs();
         }
+        self.step_folk(slopes);
         self.step_juice();
         if self.spawned && !self.editing {
             self.hitch_step(input.focus_far && !self.camera.active);
@@ -2434,6 +2467,15 @@ impl Game {
                 }
             }
         }
+        // Every couple of seconds: the trails of herds that passed out of
+        // sight, and the beds of the ones lying down now.
+        self.trails_in -= 1;
+        if self.trails_in <= 0 {
+            let tr = lur_base::trace::start();
+            let more = self.ents.lay_trails(&self.models, self.player.pos, soft, &self.store, &mut self.marks);
+            lur_base::trace::end("trails", tr);
+            self.trails_in = if more { 1 } else { 60 };
+        }
         let steps = std::mem::take(&mut self.ents.steps);
         self.feel_steps(&steps);
         for step in steps {
@@ -2523,6 +2565,35 @@ impl Game {
         };
         let snows = self.local_weather().climate().has(crate::world::weather::Kind::Snow);
         season * if snows { 1.0 } else { 0.25 }
+    }
+
+    /// The people and animals of the town here (lur_play folk/), and its
+    /// chimneys. Exploring only: a match or a race has the streets to itself.
+    fn step_folk(&mut self, smooth: bool) {
+        let tr = crate::trace::start();
+        self.folk.on = !lur_base::knob::VG_NO_FOLK.is_set() && self.activity.is_none() && self.parked.is_none() && self.spawned && !self.editing;
+        self.folk.people = self.settings.townspeople;
+        let (at, vel, riding) = match self.ride.car() {
+            Some(v) => (v.pos(), v.b.vel, true),
+            None => (self.player.pos, self.player.body.vel, !matches!(self.ride.mode, crate::ride::Mode::Foot)),
+        };
+        let cx = crate::folk::Around {
+            store: &self.store,
+            hour: self.hour,
+            player: at,
+            player_vel: vel,
+            about: !self.player.fly && !self.pinned,
+            riding,
+            smooth,
+            models: &self.models,
+            greeted: false,
+            cold: self.frost_cold().max(if self.year.turn().snow > 0 { 1.0 } else { 0.0 }),
+        };
+        self.folk.step(&cx, STEP);
+        for &p in &self.folk.puffs {
+            self.fx.burst("town_smoke", p, Vec3::Y, AIR, 1.0);
+        }
+        crate::trace::end("folk", tr);
     }
 
     fn step_fx(&mut self, before: (bool, Vec3, Vec3), water: f32) {
@@ -3373,6 +3444,7 @@ impl Game {
             (c - eye).length_squared() <= reach * reach || crate::render::sphere_in_frustum(&planes, c, r)
         };
         self.ents.instances(alpha, &self.models, &ground, &seen, &mut self.inst_scratch, &mut self.inst);
+        self.folk.instances(alpha, &self.models, &seen, &mut self.folk_scratch.0, &mut self.folk_scratch.1, &mut self.inst);
         let pinned_from = self.inst.len();
         if let (Some(a), true) = (&self.activity, self.weapon_models != usize::MAX) {
             a.instances(self.seat, &self.player, alpha, self.weapon_models, &self.models, &mut self.inst);
@@ -4159,6 +4231,14 @@ impl Game {
         let gems = format!("{} {}", if self.ents.has_world() { "FINDS" } else { "GEMS" }, self.ents.gems_collected.len());
         let gw = Hud::text_width(&gems, s * 1.5);
         hud.label(w - gw - 20.0, 16.0, s * 1.5, [1.0, 0.95, 0.9, 0.8], &gems);
+        if let Some(t) = self.town_told() {
+            let tw = Hud::text_width(&t, s * 1.2);
+            hud.label(w - tw - 20.0, 16.0 + line * 1.4, s * 1.2, [1.0, 0.86, 0.55, 0.9], &t);
+        }
+        if let Some(t) = self.town_prompt() {
+            let tw = Hud::text_width(&t, s * 1.4);
+            hud.label(cx - tw * 0.5, h * 0.62, s * 1.4, [1.0, 0.96, 0.86, 0.95], &t);
+        }
 
         // With the camera in hand its two lines of guidance sit in the
         // bottom left corner, so what you are looking at and where you are
@@ -4363,6 +4443,7 @@ impl Game {
             gems: self.ents.gems_collected.iter().copied().collect(),
             camera: Some(self.camera.save()),
             best_flight: self.ride.soar.best,
+            told: self.towns.told_key(),
             season: Some(self.year.season.name().to_string()),
             day: self.year.day,
             // A car being driven is saved as parked where it is.
@@ -4927,9 +5008,9 @@ mod tests {
         let path = dir.join("progress.json");
         let bad = dir.join("progress.json.bad");
 
-        std::fs::write(&path, r#"{"pos":[1.0,2.0,3.0],"gems":[[4,5]],"day":7}"#).unwrap();
+        std::fs::write(&path, r#"{"pos":[1.0,2.0,3.0],"gems":[[4,5]],"day":7,"told":[4,6]}"#).unwrap();
         let p = load_progress(&path).expect("an old file with no version loads");
-        assert_eq!((p.pos, p.day, p.version), ([1.0, 2.0, 3.0], 7, 0));
+        assert_eq!((p.pos, p.day, p.version, p.told), ([1.0, 2.0, 3.0], 7, 0, Some((4, 6))));
         assert!(!bad.exists(), "a sound file was set aside");
 
         // A file from when the style and slopes were saved with the world:

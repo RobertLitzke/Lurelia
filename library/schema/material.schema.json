@@ -223,6 +223,28 @@
       },
       "type": "object"
     },
+    "LampDef": {
+      "additionalProperties": false,
+      "description": "When a `night_glow` lamp is lit.",
+      "properties": {
+        "dusk": {
+          "default": 0.0,
+          "description": "How dark it must be before it is lit: 0 at the first dusk, 1 at full night.",
+          "format": "float",
+          "type": "number"
+        },
+        "until": {
+          "default": null,
+          "description": "The hour it goes out, 21 to 25.5 (half past one in the morning), to the\nnearest three quarters; left out, dawn.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "MossDef": {
       "additionalProperties": false,
       "description": "Moss painted over a material's faces (`MaterialDef::moss`).",
@@ -251,6 +273,30 @@
       },
       "required": [
         "share"
+      ],
+      "type": "object"
+    },
+    "PansDef": {
+      "additionalProperties": false,
+      "description": "Ridges that divide a ground into big polygons (`pans`).",
+      "properties": {
+        "size": {
+          "description": "How far across one polygon is, metres (1 to 60).",
+          "format": "float",
+          "type": "number"
+        },
+        "strength": {
+          "default": null,
+          "description": "How plain the ridges and the difference in tone between polygons\nare, 0 to 1; 0.5 if left out.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "size"
       ],
       "type": "object"
     },
@@ -600,6 +646,17 @@
       "default": "",
       "type": "string"
     },
+    "lamp": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LampDef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "With `night_glow`: when that lamp is lit, so a street's windows come\non one by one through dusk and go out one by one. Left out, it burns\nfrom dusk to dawn."
+    },
     "like": {
       "description": "The entry this one is a variant of (inherit.rs): it starts from that entry and overrides what it gives.",
       "type": "string"
@@ -626,6 +683,17 @@
     "notes": {
       "description": "One sentence on what the entry is, for people and the catalogue.",
       "type": "string"
+    },
+    "pans": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PansDef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A net of raised ridges over its top faces, metres across, on top of\nits own texture: the pressure ridges of a salt pan, the big polygons\nof a dry lake. The texture repeats every metre, so a crack pattern\nalone is one tone to the horizon (scene.wgsl `pans_over`).\n`{\"size\": 9}`, with `strength` 0 to 1 (0.5) for how plain it is."
     },
     "passable": {
       "default": false,

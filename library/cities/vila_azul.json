@@ -4,7 +4,16 @@
   "introduced_by": "bonebight",
   "notes": "Vila Azul: a walled medieval and Renaissance hill town gone white: limewashed houses with cobalt-blue trim and terracotta roofs, lanes of pale stone flags, a plaza of blue and white mosaic. Meant for a dense maze town that stands the world's own white towers among its houses as landmarks.",
   "like": "old_town",
-  "glass": "window_dark",
+  "glass": "window_old",
+  "look": {
+    "gables": 0.15,
+    "pitch": [0.4, 0.55],
+    "shutters": ["azulejo_cobalt"],
+    "shuttered": 0.45,
+    "dormers": 0.0,
+    "parapets": 0.25,
+    "chimneys": 0.6
+  },
   "town": {
     "walls": {
       "maze": ["va_limewash"],
@@ -45,5 +54,93 @@
     "flat_roof": "city_flags",
     "church": "va_limewash",
     "trees": ["shore_pine"]
+  },
+  "dress": {
+    "fronts": {
+      "stoops": 0.3,
+      "mats": 0.3,
+      "lanterns": 0.5,
+      "mail": 0.35,
+      "pots": 0.7,
+      "ivied": 0.06,
+      "plants": ["geranium_flowers", "geranium_flowers", "hedge_leaves"]
+    },
+    "clutter": {
+      "inn": ["street_barrels", "street_bench", "inn_table"],
+      "smithy": ["street_woodpile", "street_trough", "street_handcart"],
+      "warehouse": ["street_net_rack", "street_crates", "street_barrels"],
+      "shop": ["street_crates", "street_barrels"],
+      "merchant": ["street_bench"],
+      "row_house": ["street_bench"],
+      "cottage": ["street_bench"],
+      "house": ["street_bench", "street_woodpile"],
+      "barn": ["street_handcart", "street_woodpile"]
+    },
+    "cluttered": 0.4,
+    "yard": ["washing_line", "kitchen_garden"],
+    "yards": 0.45,
+    "centre": ["town_fountain", "well"],
+    "stalls": ["stall_red", "stall_green"],
+    "lamp": "lamp_post",
+    "lamp_gap": 26,
+    "cafes": ["cafe_parasol", "cafe_bistro"],
+    "cafe_cloth": ["kite_cloth_indigo", "kite_cloth_white", "kite_cloth_saffron"],
+    "hanging": "shop_cream_hanging",
+    "fascia": "shop_cream_fascia",
+    "board": "cafe_board",
+    "shop_names": [
+      "Padaria",
+      "Livraria",
+      "Azulejos",
+      "Mercearia",
+      "Farmácia",
+      "Vinhos",
+      "Alfaiate",
+      "Queijos",
+      "Sapateiro",
+      "Talho"
+    ],
+    "cafe_names": ["Café Azul", "Pastelaria", "O Galo", "Taberna"],
+    "boxes": 0.6,
+    "box_mat": "door_blue",
+    "flowers": ["geranium_flowers", "rose_flowers"]
+  },
+  "folk": {
+    "per_house": 1.2,
+    "most": 140,
+    "bodies": {"man": 3, "woman": 3, "child": 1.6, "elder": 1, "elder_woman": 1},
+    "wears": {
+      "man": [
+        ["hair_short", "hat_flat_cap"],
+        ["hair_parted", "moustache"],
+        ["hair_short", "beard"],
+        ["hair_short", "hat_felt"]
+      ],
+      "woman": [
+        ["hair_bun", "skirt_mid"],
+        ["hair_long", "skirt_long"],
+        ["hat_scarf", "skirt_long", "basket"],
+        ["hair_bun", "hat_straw", "skirt_long"]
+      ],
+      "child": [["hair_short"], ["hair_braids", "skirt_mid"], ["hair_parted"]],
+      "elder": [["hair_short", "hat_flat_cap", "cane"], ["hair_bald", "moustache"]],
+      "elder_woman": [["hat_scarf", "skirt_long", "shawl"], ["hair_bun", "skirt_long", "shawl", "basket"]]
+    },
+    "colours": {
+      "skin": [[201, 143, 104], [217, 164, 126], [184, 122, 82], [166, 110, 72], [224, 176, 140]],
+      "hair": [[30, 25, 23], [43, 33, 28], [58, 42, 32], [36, 28, 26], [74, 52, 38], [92, 58, 34]],
+      "coat": [[47, 90, 154], [240, 234, 218], [216, 168, 72], [58, 67, 78], [168, 69, 58], [138, 154, 168]],
+      "vest": [[47, 90, 154], [58, 54, 50], [240, 234, 218]],
+      "shirt": [[246, 242, 232], [220, 230, 238]],
+      "trim": [[47, 90, 154], [240, 234, 218], [194, 62, 58]],
+      "trousers": [[58, 67, 78], [107, 97, 82], [200, 190, 164], [74, 70, 64]],
+      "skirt": [[42, 42, 48], [47, 90, 154], [194, 90, 58], [232, 224, 204], [216, 168, 72]],
+      "apron": [[246, 242, 232], [47, 90, 154]],
+      "boot": [[58, 42, 32], [74, 52, 38], [44, 40, 38]],
+      "hat": [[58, 54, 50], [90, 100, 120], [140, 122, 88]],
+      "band": [[47, 90, 154], [44, 38, 34]],
+      "shawl": [[42, 42, 48], [47, 90, 154], [181, 82, 60]]
+    },
+    "animals": {"town_dog": 2, "town_dog_tan": 2, "town_cat": 6, "town_cat_ginger": 4, "town_hen": 8, "town_cock": 1}
   }
 }

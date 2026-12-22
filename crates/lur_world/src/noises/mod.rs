@@ -255,6 +255,11 @@ pub enum Kind {
     Land(f32),
     /// Running into a tree trunk, by the speed into it, m/s.
     Thunk(f32),
+    /// A town's (lur_play folk/): its church bell, struck once; a hammer on
+    /// an anvil; and a few words from people talking, one of six.
+    Bell,
+    Anvil,
+    Murmur(u32),
     /// A jump pad's launch and a teleporter's crossing.
     Pad,
     Teleport,

@@ -194,12 +194,28 @@ impl Foliage {
             view_formats: &[],
         });
         let trample_view = trample.create_view(&Default::default());
+        let fit: Vec<[f32; 8]> = (0..crate::mesh::sprites::layer::COUNT as usize).map(|l| sprite_tex::card_fit(&mips, l)).collect();
+        if lur_base::knob::VOXEL_TIMING.is_set() {
+            for (l, f) in fit.iter().enumerate() {
+                let share = (f[1] - f[0] + f[3] - f[2]) * 0.5 * f[4];
+                eprintln!("card {} {:.2} of it drawn: {f:.2?}", sprite_tex::NAMES[l], share);
+            }
+        }
+        let fits = wgpu::util::DeviceExt::create_buffer_init(
+            device,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("card fits"),
+                contents: bytemuck::cast_slice(&fit),
+                usage: wgpu::BufferUsages::STORAGE,
+            },
+        );
         let bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("sprites"),
             entries: &[
                 super::bgl_entry(0, super::tex_ty(wgpu::TextureViewDimension::D2Array, true)),
                 super::bgl_entry(1, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)),
                 super::bgl_entry(2, super::tex_ty(wgpu::TextureViewDimension::D2, true)),
+                super::bgl_entry(3, lur_render::gpu::storage_ro()),
             ],
         });
         let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -217,6 +233,10 @@ impl Foliage {
                 wgpu::BindGroupEntry {
                     binding: 2,
                     resource: wgpu::BindingResource::TextureView(&trample_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: fits.as_entire_binding(),
                 },
             ],
         });

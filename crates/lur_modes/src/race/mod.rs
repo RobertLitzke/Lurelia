@@ -505,6 +505,21 @@ pub struct Race {
     flat: Option<(f32, f32)>,
 }
 
+/// How a race stands for one person (`Race::pulse`).
+#[derive(Clone, Copy, Debug)]
+pub struct Pulse {
+    /// The countdown is over.
+    pub begun: bool,
+    /// They have finished.
+    pub home: bool,
+    pub last_lap: bool,
+    /// Their place, from 1, of how many.
+    pub place: usize,
+    pub field: usize,
+    /// Their speed as a share of the kart's top speed, 0 to 1.
+    pub pace: f32,
+}
+
 /// A kart out of an ELIMINATION race: which, on what lap, and when.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Gone {
@@ -1024,6 +1039,20 @@ impl Race {
 
     pub fn humans(&self) -> usize {
         self.humans
+    }
+
+    /// How the race stands for seat 0, for the music (sound/mood.rs).
+    pub fn pulse(&self) -> Pulse {
+        let me = &self.pilots[0];
+        let place = self.standings().iter().position(|s| s.0 == 0).map_or(1, |p| p + 1);
+        Pulse {
+            begun: !matches!(self.phase, Phase::Grid(_)),
+            home: me.laps.finish.is_some() || matches!(self.phase, Phase::Done(_)),
+            last_lap: self.trial.is_none() && self.laps > 1 && me.laps.lap(self.track.length, self.laps) == self.laps,
+            place,
+            field: self.karts(),
+            pace: (me.speed / self.spec.top_speed.max(1.0)).clamp(0.0, 1.0),
+        }
     }
 
     /// Kart `k`'s rival, if it is one: its place in `bots`.

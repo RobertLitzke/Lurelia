@@ -1,16 +1,21 @@
 {
   "name": "rope_span",
-  "version": 1,
+  "version": 2,
   "introduced_by": "routing engine",
-  "notes": "A lacquered rope bridge between two rims: a 2 m plank deck sagging 1.2 m at mid-span, rope handlines and a post each side every 4 m. Replaces the rope_bridge_NN structures, which were the same bridge cut to eight fixed lengths.",
+  "notes": "A lacquered rope bridge between two rims, any length and any bearing: a 2 m deck of separate boards on a bed of slats, slung from two iron cables, sagging 3 cm for every metre of its span, with hand ropes 1.1 m up on hangers every 2 m and a red gate (rope_gate) at each end. For a bridge between two tunnels in rock towers, a ribbon with a height, its path run from tower middle to tower middle, and to_rock 0.75, which is where the gate stands clear of the rock. Replaced the rope_bridge_NN structures.",
   "ground": "deck",
   "width": 2.0,
   "mat": "temple_wood",
   "lift": 0.0,
-  "sag": 1.2,
   "max_span": 90.0,
-  "deck": {"thick": 0.25, "mat": "temple_wood"},
-  "rails": [{"side": "both", "out": 0.0, "from": 0.9, "to": 1.15, "thick": 0.25, "mat": "coral_lacquer"}],
-  "posts": [{"side": "both", "out": 0.0, "every": 4.0, "size": [0.25, 1.15, 0.25], "mat": "coral_lacquer"}],
+  "deck": {"thick": 0.5, "mat": "temple_wood", "under": "desert_planks", "boards": [0.5, 0.25]},
+  "rails": [
+    {"side": "both", "out": 0.0, "from": -0.5, "to": 0.0, "thick": 0.25, "mat": "rust_iron"},
+    {"side": "both", "out": 0.0, "from": 1.0, "to": 1.25, "thick": 0.25, "mat": "coral_lacquer"}
+  ],
+  "posts": [{"side": "both", "out": 0.0, "every": 2.0, "phase": 1.0, "size": [0.25, 1.0, 0.25], "mat": "rust_iron"}],
+  "sag_rate": 0.03,
+  "square": true,
+  "ends": {"kit": "rope_gate", "long": 0.5, "inset": 0.75},
   "tags": ["bridge", "rope"]
 }

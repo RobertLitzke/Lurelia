@@ -879,6 +879,12 @@ impl Duel {
                 Act::Hunt if contact.is_some_and(|c| Some(c.who) != o.mark) => Act::Errand,
                 a => a,
             },
+            // With its squad: that is where it goes when it has nobody of
+            // its own to deal with, and nothing else changes.
+            Role::Press => match act {
+                Act::Roam => Act::Errand,
+                a => a,
+            },
             // Holding ground: fight what comes within the leash and no
             // further, then go back.
             Role::Defend => {

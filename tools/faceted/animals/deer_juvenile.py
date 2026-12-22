@@ -33,7 +33,7 @@ JOINTS = base.JOINTS
 FEED = base.FEED
 
 SPOT = rgb(240, 232, 218)
-EYE_K = 1.45  # juveniles get bigger, rounder eyes (the elk calf)
+EYE_K = 1.26  # juveniles get bigger, rounder eyes (the elk calf)
 EAR_K = 1.08
 
 

@@ -87,6 +87,7 @@ pub struct BoneIn {
 }
 
 /// A rigid part of the body: the points it moves and where each sits in it.
+#[derive(Clone, Debug)]
 struct Part {
     /// The part it hangs from, if any.
     parent: Option<usize>,
@@ -100,6 +101,7 @@ struct Part {
     rot: Quat,
 }
 
+#[derive(Clone, Debug)]
 pub struct Limp {
     pts: Vec<Vec3>,
     prev: Vec<Vec3>,

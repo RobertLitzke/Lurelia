@@ -1,0 +1,25 @@
+{
+  "name": "tree_ring_wide",
+  "version": 1,
+  "introduced_by": "hemlow",
+  "notes": "The deck of a platform with a cabin on it, 5.25 m wide: `tree_ring` with longer knee braces that still reach the trunk. The cabin (`tree_cabin`) stands on its inner half and the outer half is left to walk round.",
+  "ground": "deck",
+  "width": 5.25,
+  "mat": "temple_cedar",
+  "lift": 0.0,
+  "clear": 2.4,
+  "max_span": 0.0,
+  "deck": {"thick": 0.25, "mat": "temple_cedar", "under": "timber_frame"},
+  "braces": [
+    {
+      "side": "left",
+      "every": 2.5,
+      "phase": 1.0,
+      "from": [2.3, -0.3],
+      "to": [-3.0, -4.6],
+      "thick": 0.5,
+      "mat": "timber_frame"
+    }
+  ],
+  "tags": ["platform", "treehouse"]
+}

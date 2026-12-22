@@ -120,6 +120,12 @@
           "format": "float",
           "type": "number"
         },
+        "breath_s": {
+          "default": 0.0,
+          "description": "Seconds between breaths for a `school` swimmer that has lungs (a\nriver dolphin, a seal, a sea turtle): it comes up, shows its back and\nblows, and goes down again. 0 for a fish.",
+          "format": "float",
+          "type": "number"
+        },
         "climbs": {
           "default": 0.0,
           "description": "Walkers: picks its way up and across steep rock the way an ibex\ndoes, and makes for it when it wanders or runs. The steepest ground\nit will walk, as rise over run: 2 is about 63 degrees, 4 about 76.\n0 (the default) is an ordinary walker, held to a half-metre step.",
@@ -200,7 +206,7 @@
         },
         "fly_speed": {
           "default": null,
-          "description": "Circlers: cruising speed in the air, metres a second. Unset, the\nmovement's own (6 to 9 for `circle`): right for a gull, slow for a\ncormorant, which flies low and fast on whirring wings.",
+          "description": "Cruising speed in the air, metres a second, for circlers and for\nwalkers that take wing when startled. Unset, the movement's own (6 to\n9 for `circle`, 6.5 for a walker): right for a gull, slow for a\ncormorant, which flies low and fast on whirring wings.",
           "format": "float",
           "type": [
             "number",
@@ -290,6 +296,12 @@
           "description": "Floating seabirds that come down by plunging (gannets): from the\ncircle it folds its wings and drops straight into deep water under\nit, goes under for a few seconds after fish (as deep as `dive_depth`)\nand comes up to float, then climbs back and does it again before\nlong. Over shallows or land it waits.",
           "type": "boolean"
         },
+        "pounce": {
+          "default": 0.0,
+          "description": "Walkers that hunt: how far it can leap onto its prey, metres\n(creatures/pounce.rs). About three of its own lengths for a small\nraptor or a fox. 0 (the default) runs its prey down on its feet.",
+          "format": "float",
+          "type": "number"
+        },
         "rain": {
           "default": null,
           "description": "What it minds about the weather (world/weather.rs `Taste`): the share\nof it still abroad in a downpour, in falling snow, in the full heat of\nthe day, and in a gale. Each is 0 (gone) to 1 (doesn't notice it), and\neach left out follows from the way it moves -- birds and insects keep\nout of rain and wind, walkers mind it less, fish not at all -- so most\nentries need none of them. A lizard sets `heat: 1`, a seabird\n`wind: 1`, a duck `rain: 1`.",
@@ -298,6 +310,11 @@
             "number",
             "null"
           ]
+        },
+        "scavenges": {
+          "default": false,
+          "description": "A bird that comes down to a carcass lying in the open and eats at it\n(`soar`: vultures and condors; `circle`: crows and ravens), until it\nis picked clean or something puts it up.",
+          "type": "boolean"
         },
         "settle": {
           "anyOf": [
@@ -1819,7 +1836,7 @@
               "type": "null"
             }
           ],
-          "description": "Planted feet and a gait with weight in it (lur_play anim/stride.rs),\nfor four two-bone legs: each foot stays where it was set down while\nthe body passes over it, and the head, hips and body answer the\nfeet. `{}` takes the defaults. Left out, the legs swing from the\nmotors' sine gait."
+          "description": "Planted feet and a gait with weight in it (lur_play anim/stride.rs),\nfor two or four legs of one or two bones: each foot stays where it was set down while\nthe body passes over it, and the head, hips and body answer the\nfeet. `{}` takes the defaults. Left out, the legs swing from the\nmotors' sine gait."
         }
       },
       "required": [

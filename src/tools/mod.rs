@@ -6,6 +6,7 @@ pub mod bench;
 pub mod bot_sheet;
 pub mod catalog;
 pub mod ctf;
+pub mod tdm;
 pub mod duel;
 pub mod gun_sheet;
 pub mod headless;

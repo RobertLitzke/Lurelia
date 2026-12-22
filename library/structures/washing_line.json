@@ -1,0 +1,27 @@
+{
+  "name": "washing_line",
+  "version": 1,
+  "introduced_by": "towns",
+  "notes": "Washing on a line between two posts, 4.5 m long: sheets, shirts and a blanket.",
+  "size": [18, 9, 3],
+  "anchor": [9, 0, 1],
+  "foundation": 2,
+  "level": false,
+  "tags": ["town", "street"],
+  "slots": {
+    "post": "weathered_planks",
+    "line": "ship_rigging",
+    "sheet": "kite_cloth_white",
+    "shirt": "kite_cloth_indigo",
+    "blanket": "kite_cloth_red"
+  },
+  "ops": [
+    {"op": "box", "from": [0, 0, 1], "to": [1, 9, 2], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [17, 0, 1], "to": [18, 9, 2], "mat": "post", "part": "timber"},
+    {"op": "box", "from": [1, 8, 1], "to": [17, 9, 2], "mat": "line", "part": "cloth"},
+    {"op": "box", "from": [2, 3, 1], "to": [6, 8, 2], "mat": "sheet", "part": "cloth"},
+    {"op": "box", "from": [7, 5, 1], "to": [9, 8, 2], "mat": "shirt", "part": "cloth"},
+    {"op": "box", "from": [10, 4, 1], "to": [13, 8, 2], "mat": "blanket", "part": "cloth"},
+    {"op": "box", "from": [14, 5, 1], "to": [16, 8, 2], "mat": "sheet", "part": "cloth"}
+  ]
+}

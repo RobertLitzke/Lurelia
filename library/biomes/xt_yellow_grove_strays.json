@@ -1,6 +1,6 @@
 {
   "name": "xt_yellow_grove_strays",
-  "version": 1,
+  "version": 2,
   "introduced_by": "xtabentun",
   "notes": "The open Pantanal round the yellow grove, with a stray yellow ipe here and there well out from it.",
   "like": "xt_pantanal",
@@ -8,5 +8,7 @@
   "rules": {"region": "yellow_grove_strays"},
   "subsurface": "dirt",
   "creatures": [],
-  "add": {"plants": [{"plant": "yellow_ipe", "density": 0.0008, "placement": {"verb": "lone", "params": {"spacing": 22}}}]}
+  "add": {
+    "plants": [{"plant": "grove_yellow_ipe", "density": 0.0005, "placement": {"verb": "lone", "params": {"spacing": 22}}}]
+  }
 }

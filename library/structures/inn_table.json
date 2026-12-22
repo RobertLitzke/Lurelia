@@ -1,0 +1,26 @@
+{
+  "name": "inn_table",
+  "version": 1,
+  "introduced_by": "towns",
+  "notes": "A plank table and two benches outside an inn, 2 m by 1.75 m, with mugs and a loaf on it. The bottom layer is under the ground.",
+  "size": [8, 5, 7],
+  "anchor": [4, 0, 3],
+  "foundation": 1,
+  "level": false,
+  "tags": ["street", "cafe"],
+  "slots": {"wood": "weathered_planks", "leg": "oak_post", "ware": "canvas"},
+  "ops": [
+    {"op": "box", "from": [1, 0, 3], "to": [2, 3, 4], "mat": "leg", "part": "timber"},
+    {"op": "box", "from": [6, 0, 3], "to": [7, 3, 4], "mat": "leg", "part": "timber"},
+    {"op": "box", "from": [0, 3, 2], "to": [8, 4, 5], "mat": "wood", "part": "timber"},
+    {"op": "box", "from": [0, 2, 0], "to": [8, 3, 1], "mat": "wood", "part": "timber"},
+    {"op": "box", "from": [1, 0, 0], "to": [2, 2, 1], "mat": "leg", "part": "timber"},
+    {"op": "box", "from": [6, 0, 0], "to": [7, 2, 1], "mat": "leg", "part": "timber"},
+    {"op": "box", "from": [0, 2, 6], "to": [8, 3, 7], "mat": "wood", "part": "timber"},
+    {"op": "box", "from": [1, 0, 6], "to": [2, 2, 7], "mat": "leg", "part": "timber"},
+    {"op": "box", "from": [6, 0, 6], "to": [7, 2, 7], "mat": "leg", "part": "timber"},
+    {"op": "set", "at": [2, 4, 2], "mat": "ware", "part": "timber"},
+    {"op": "set", "at": [4, 4, 3], "mat": "ware", "part": "timber"},
+    {"op": "set", "at": [6, 4, 4], "mat": "leg", "part": "timber"}
+  ]
+}

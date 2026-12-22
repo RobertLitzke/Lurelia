@@ -10,6 +10,8 @@
 use crate::physics::{drawn_ground_lift, free_body, hits_wet, move_body_with, snap_down, Body};
 
 pub mod dive;
+#[cfg(test)]
+mod swim_check;
 use crate::ride::Ride;
 use crate::world::store::Store;
 use glam::Vec3;
@@ -537,6 +539,12 @@ impl Player {
             free_body(store, &mut self.pos, self.body.half_w, self.body.height, 2.0, hits_wet);
         }
 
+        // A swimmer steps up a rising bed as a walker does. Afloat it stands on
+        // nothing, so without this the first voxel of the shelf its feet
+        // meet, a body's length under water, is a wall along the whole bank.
+        if self.swimming && self.haul <= 0.0 {
+            self.body.on_ground = true;
+        }
         let delta = self.body.vel * dt;
         let res = move_body_with(store, &mut self.pos, &mut self.body, delta, 0.5, hits_wet);
         // Swimming into the side of a pool: haul out over the rim.
@@ -849,6 +857,38 @@ mod tests {
         assert!(!p.swimming, "it is still in the water at {:?}", p.pos);
         assert!(p.pos.x < 0.0, "it did not get over the rim: {:?}", p.pos);
         assert!((p.pos.y - 8.0).abs() < 0.1, "it is not standing on the floor: {:?}", p.pos);
+    }
+
+    /// A river's bed rises to its bank in voxel steps. A swimmer goes up
+    /// them and out with only forward held.
+    #[test]
+    fn a_swimmer_walks_out_up_a_stepped_bank() {
+        let mut s = Store::default();
+        for (cx, cz) in [(-1, -1), (-1, 0), (0, -1), (0, 0)] {
+            for cy in 0..3 {
+                s.chunks.insert((cx, cy, cz), Voxels::Uniform(0));
+            }
+        }
+        // Water to 8 m over a bed 3 m down that comes up a voxel every half
+        // metre to 8.5 m on the left bank.
+        for x in -31..32 {
+            let top = (20 + (12 - x).max(0) / 2).min(34);
+            for z in -8..8 {
+                for y in 0..top {
+                    s.set(x, y, z, STONE);
+                }
+            }
+        }
+        let mut ride = crate::ride::Ride::default();
+        let mut p = Player::new(Vec3::new(5.0, 7.0, 0.0), std::f32::consts::FRAC_PI_2);
+        let fwd = MoveInput { forward: true, ..Default::default() };
+        for _ in 0..360 {
+            p.update(&mut ride, &fwd, &s, 0.0, (8.0, glam::Vec2::ZERO), false, 1.0 / 60.0);
+            if p.pos.y > 8.0 {
+                return;
+            }
+        }
+        panic!("stuck in the water at {:?}", p.pos);
     }
 
     /// A second tap in mid-air lifts you again, and a third once more, and

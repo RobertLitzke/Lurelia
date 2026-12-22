@@ -26,7 +26,7 @@ GAME_CREATURE = "mule_deer_juvenile"
 SCALE = doe.SCALE
 HEAD_FOCUS = doe.HEAD_FOCUS
 REFS = doe.REFS
-EYE_S, HEAD_BACK, HEAD_NOSE, head_at, SHAPE = doe.EYE_S, doe.HEAD_BACK, doe.HEAD_NOSE, doe.head_at, doe.SHAPE
+HEAD_BACK, HEAD_NOSE, head_at, SHAPE = doe.HEAD_BACK, doe.HEAD_NOSE, doe.head_at, doe.SHAPE
 BONES = doe.BONES
 RANGES = base.RANGES
 TAGS = base.TAGS
@@ -35,7 +35,7 @@ FEED = doe.FEED
 ACCENTS = doe.ACCENTS
 
 SPOT = rgb(232, 222, 204)  # the entry's spot, a touch lighter
-SWAP = mule_deer.swaps(base, mule_deer.COLOURS, ear_base=(-0.02, 0.14, 0.14), ear_len=0.62, ear_w=0.18,
+SWAP = mule_deer.swaps(base, mule_deer.COLOURS, ear_base=(0.165, 2.47, -1.17), ear_len=0.62, ear_w=0.175,
                        rump=(0.86, 1.88, 1.42), tail_path=doe.TAIL_PATH, with_antlers=False)
 _coat_body = base.body
 

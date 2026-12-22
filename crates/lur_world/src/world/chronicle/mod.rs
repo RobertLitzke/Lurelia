@@ -18,6 +18,7 @@ pub mod race_track;
 
 pub use ctx::{compile_structure, EventCtx, EventState, Process};
 pub use events::defaults_used as event_defaults;
+pub(crate) use events::tower::Towers;
 pub(crate) use events::circuit::LAMP_POST;
 pub use gazetteer::gazetteer;
 
@@ -613,6 +614,7 @@ pub fn build_world_with(files: &crate::worldload::WorldFiles, lib: Library, edge
             subsurface: lib.material(&b.subsurface).unwrap_or(2),
             rock: b.rock.as_ref().and_then(|r| lib.material(r)).unwrap_or(0),
             fringe: b.fringe.max(0.0),
+            far: b.far_cover.as_ref().map(|c| FarCard::new(c, lib.material(&b.surface).unwrap_or(1), |n| lib.material(n))),
         })
         .collect();
 
@@ -626,6 +628,7 @@ pub fn build_world_with(files: &crate::worldload::WorldFiles, lib: Library, edge
     let doors = lib.materials.iter().filter(|m| m.is_door()).filter_map(|m| lib.material(&m.name)).collect();
     let mut world = World {
         doors,
+        towns: Vec::new(),
         spawn: Vec3::ZERO,
         spawn_yaw: 0.0,
         def,
@@ -765,6 +768,10 @@ pub fn build_world_with(files: &crate::worldload::WorldFiles, lib: Library, edge
     world.spawn_yaw = -(world.def.spawn_bearing + 90.0 * spawn_at.map_or(0, |s| s.1) as f32).to_radians();
     world.index();
     (world.glows, world.beacons) = super::glow::lights(&world);
+    let halls: Vec<_> = world.city.buildings.iter().flat_map(super::city::hall_lights).collect();
+    world.lamps.extend(halls.into_iter().map(|(pos, reach)| super::fields::WorldLamp { pos, reach, colour: [1.0, 0.62, 0.32], strength: 1.7, after_dark: false }));
+    let doors: Vec<_> = world.city.buildings.iter().filter_map(super::city::door_lamp).collect();
+    world.lamps.extend(doors.into_iter().map(|pos| super::fields::WorldLamp { pos, reach: 7.0, colour: [1.0, 0.6, 0.28], strength: 0.9, after_dark: true }));
     world.cave_lights = super::glow::lining_lights(&world);
     world.cave_mouths = super::cave::mouths(&world.tubes);
     if !world.cave_lights.is_empty() {

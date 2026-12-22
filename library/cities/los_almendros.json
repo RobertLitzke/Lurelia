@@ -44,5 +44,66 @@
     "flat_roof": "tile_terracotta",
     "church": "va_limewash",
     "trees": ["almendro"]
+  },
+  "dress": {
+    "fronts": {
+      "stoops": 0.25,
+      "mats": 0.3,
+      "lanterns": 0.5,
+      "mail": 0.2,
+      "pots": 0.6,
+      "ivied": 0.08,
+      "plants": ["geranium_flowers", "fern"]
+    },
+    "clutter": {"house": ["street_bench", "street_handcart", "street_crates"]},
+    "cluttered": 0.4,
+    "yard": ["washing_line", "kitchen_garden"],
+    "yards": 0.45,
+    "centre": ["town_fountain", "well"],
+    "stalls": ["stall_red", "stall_green"],
+    "lamp": "lamp_post_timber",
+    "lamp_gap": 30,
+    "cafes": ["cafe_parasol"],
+    "cafe_cloth": ["kite_cloth_saffron", "kite_cloth_red", "kite_cloth_green"],
+    "board": "cafe_board",
+    "cafe_names": ["Café|El Almendro", "La Garza", "Jugos|y Café"]
+  },
+  "folk": {
+    "per_house": 1.6,
+    "most": 90,
+    "bodies": {"man": 3, "woman": 3, "child": 1.6, "elder": 1, "elder_woman": 1},
+    "wears": {
+      "man": [
+        ["hair_short", "hat_straw"],
+        ["hair_short", "hat_straw", "moustache"],
+        ["hair_parted", "moustache"],
+        ["hair_short", "hat_wide"]
+      ],
+      "woman": [
+        ["hair_braids", "skirt_long"],
+        ["hair_braids", "skirt_long", "shawl"],
+        ["hair_bun", "skirt_long", "basket"],
+        ["hair_long", "skirt_long", "shawl"]
+      ],
+      "child": [["hair_short", "hat_straw"], ["hair_braids", "skirt_mid"], ["hair_short"]],
+      "elder": [["hair_short", "hat_straw", "moustache", "cane"], ["hair_short", "moustache"]],
+      "elder_woman": [["hair_braids", "skirt_long", "shawl"], ["hair_bun", "skirt_long", "basket"]]
+    },
+    "colours": {
+      "skin": [[166, 110, 72], [142, 90, 60], [181, 123, 83], [153, 99, 63], [122, 76, 51]],
+      "hair": [[30, 25, 23], [43, 33, 28], [58, 42, 32], [36, 28, 26]],
+      "coat": [[242, 237, 224], [242, 237, 224], [232, 224, 204], [201, 216, 216], [230, 200, 120], [216, 120, 90]],
+      "vest": [[242, 237, 224], [181, 74, 60], [46, 106, 112]],
+      "shirt": [[246, 242, 232], [232, 224, 204]],
+      "trim": [[194, 62, 74], [46, 122, 138], [216, 154, 58], [62, 138, 90]],
+      "trousers": [[232, 224, 204], [200, 190, 164], [107, 97, 82], [90, 106, 114]],
+      "skirt": [[242, 237, 224], [194, 62, 74], [46, 106, 112], [242, 237, 224], [122, 62, 104]],
+      "apron": [[246, 242, 232], [230, 200, 120]],
+      "boot": [[110, 74, 44], [138, 90, 54], [74, 52, 38]],
+      "hat": [[200, 180, 138], [140, 116, 80]],
+      "band": [[44, 38, 34], [194, 62, 74], [46, 106, 112]],
+      "shawl": [[194, 62, 106], [46, 106, 112], [216, 154, 58], [74, 74, 120]]
+    },
+    "animals": {"town_dog": 1, "town_dog_tan": 4, "town_cat": 2, "town_cat_ginger": 2, "town_hen": 16, "town_cock": 3}
   }
 }

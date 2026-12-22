@@ -60,7 +60,9 @@ pub mod locomotion;
 pub mod movers;
 pub mod near;
 pub mod octopus;
+pub mod pack;
 pub mod plants;
+pub mod pounce;
 pub mod roam;
 pub mod roost;
 pub mod roster;
@@ -74,6 +76,7 @@ pub mod voice;
 pub mod swim;
 pub mod terrain;
 pub mod tracked;
+pub mod trail;
 pub mod walk;
 pub mod woodpecker;
 pub mod zoo;
@@ -330,6 +333,8 @@ pub struct Pathing {
     /// Flights taken by walkers that fly (herons), and steps spent in the air.
     pub flights: u32,
     pub flying_steps: u32,
+    /// Leaps that caught something or missed (creatures/pounce.rs).
+    pub springs: u32,
     /// Steps a plodder spent drawn into its shell.
     pub hiding_steps: u32,
     /// Steps a walker spent drinking at the water's edge.

@@ -1,5 +1,52 @@
 {
   "$defs": {
+    "ArchDef": {
+      "description": "Masonry arches under a deck: a pier every bay, down to the ground, a\nhalf-ellipse between each two, and the wall over it up to the deck. The\nbays are stretched or closed up so a whole number fits the line, and\nposts and stands with the same `every` go with them.",
+      "properties": {
+        "crown": {
+          "description": "From the top of the arch up to the deck's surface, metres.",
+          "format": "float",
+          "type": "number"
+        },
+        "every": {
+          "description": "Pier to pier, middle to middle, metres. A line starts and ends in\nthe middle of a pier.",
+          "format": "float",
+          "type": "number"
+        },
+        "mat": {
+          "type": "string"
+        },
+        "nose": {
+          "default": 0.0,
+          "description": "How far a pier's rounded cutwater stands out past the deck's edge.",
+          "format": "float",
+          "type": "number"
+        },
+        "pier": {
+          "description": "A pier's thickness along the line, metres.",
+          "format": "float",
+          "type": "number"
+        },
+        "ring": {
+          "description": "The ring of stones round each arch, standing out of the wall by a\nvoxel or two.",
+          "type": "string"
+        },
+        "rise": {
+          "description": "From where the arch springs up to its top, metres.",
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "every",
+        "pier",
+        "rise",
+        "crown",
+        "mat",
+        "ring"
+      ],
+      "type": "object"
+    },
     "BraceDef": {
       "description": "A strut repeated along the line, running across it on a slant: a knee\nbrace under a platform from the deck's edge in to the trunk. Its ends are\n[across, up] in metres, across measured left of the line as for a rail\n(`side: \"right\"` and `\"both\"` mirror it), up from the deck surface.",
       "properties": {
@@ -54,6 +101,20 @@
     "DeckDef": {
       "description": "The slab a line rides on where it leaves the ground.",
       "properties": {
+        "boards": {
+          "default": null,
+          "description": "[board, gap] in metres: the top row laid as separate boards across\nthe line with the `under` showing between them. Give the deck a\n`thick` of at least 0.5, so there is an under to show.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "mat": {
           "description": "The top voxel of the deck (what you walk on).",
           "type": "string"
@@ -75,6 +136,31 @@
       },
       "required": [
         "mat"
+      ],
+      "type": "object"
+    },
+    "EndDef": {
+      "description": "What stands at each end of a line.",
+      "properties": {
+        "inset": {
+          "default": 0.0,
+          "description": "How far in from the line's end it starts, metres. A line trimmed to a\nrock face (`to_rock`) counts this from the face.",
+          "format": "float",
+          "type": "number"
+        },
+        "kit": {
+          "description": "The kit it is drawn with; its rails are what stand across the line.",
+          "type": "string"
+        },
+        "long": {
+          "default": 0.5,
+          "description": "How much of the line it takes up, metres.",
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kit"
       ],
       "type": "object"
     },
@@ -208,6 +294,40 @@
       ],
       "type": "object"
     },
+    "StandDef": {
+      "description": "A structure stood on or beside the line, over and over.",
+      "properties": {
+        "every": {
+          "format": "float",
+          "type": "number"
+        },
+        "out": {
+          "default": 0.0,
+          "description": "Metres outward from the surface edge to its anchor.",
+          "format": "float",
+          "type": "number"
+        },
+        "side": {
+          "default": "left",
+          "description": "left or right.",
+          "type": "string"
+        },
+        "structure": {
+          "type": "string"
+        },
+        "up": {
+          "default": 0.0,
+          "description": "Height of its anchor over the surface, metres.",
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "structure",
+        "every"
+      ],
+      "type": "object"
+    },
     "WalkDef": {
       "description": "A pavement each side, past a planting gap.",
       "properties": {
@@ -249,6 +369,25 @@
     "^_": {}
   },
   "properties": {
+    "abutment": {
+      "default": null,
+      "description": "The stone a bridge of this kit has under and beside its ends, where\na bank is built up to meet it; the world's own stone if left out.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "arches": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ArchDef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A stone bridge's arches and piers under the deck."
+    },
     "braces": {
       "items": {
         "$ref": "#/$defs/BraceDef"
@@ -272,6 +411,23 @@
       ],
       "description": "The slab where the line flies; on a stair (`steps`), the treads. A\nstair's surface is often ground the mesher smooths (path dirt), which\nwould round its risers off: give it a deck of a stone that is not."
     },
+    "ends": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EndDef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A piece of another kit stood across the line at each end: a rope\nbridge's gate, a causeway's pair of pylons."
+    },
+    "ford": {
+      "default": 0.0,
+      "description": "With `over_water`: water no deeper than this is still a ford, metres.",
+      "format": "float",
+      "type": "number"
+    },
     "fray": {
       "default": 0.0,
       "description": "How far the surface's edge wanders in and out, metres: 0 a ruled\nedge; 0.5 to 1 a trodden path or an old bank whose verge the grass\nhas taken back in places. The surface narrows and widens along the\nline by this much each side, the two sides independently.",
@@ -288,6 +444,15 @@
       "default": "grade",
       "description": "grade, deck, follow or none.",
       "type": "string"
+    },
+    "guard_drop": {
+      "default": null,
+      "description": "A graded road's rails and posts stand only where the land beside it\nfalls this far below the road within 8 m of its edge, metres: a\nguard rail along a drop, and an open verge on the flat. Left out,\nthey run the whole way.",
+      "format": "float",
+      "type": [
+        "number",
+        "null"
+      ]
     },
     "introduced_by": {
       "default": "",
@@ -326,6 +491,15 @@
       "default": "",
       "type": "string"
     },
+    "over_water": {
+      "default": null,
+      "description": "A graded road's bridges over water: where the line crosses a river or\na lake of any depth it is carried straight from bank to bank on the\n`span` kit, the deck no lower than the banks and its underside at\nleast this far over the water, metres. Left out, the road stops at\none bank and goes on at the other: a ford.",
+      "format": "float",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
     "piers": {
       "anyOf": [
         {
@@ -354,6 +528,12 @@
       "format": "float",
       "type": "number"
     },
+    "sag_rate": {
+      "default": 0.0,
+      "description": "The sag as a share of the span, when that is more than `sag`: a long\nrope bridge hangs deeper than a short one.",
+      "format": "float",
+      "type": "number"
+    },
     "shoulder": {
       "default": null,
       "description": "Material for the last metre each side of the surface.",
@@ -369,6 +549,18 @@
         "string",
         "null"
       ]
+    },
+    "square": {
+      "default": false,
+      "description": "Cut the line's two ends square across it. Left out, each end is\nrounded off, reaching up to the kit's own reach past its last point.",
+      "type": "boolean"
+    },
+    "stands": {
+      "description": "Structures stood along the line (statues over a bridge's piers).",
+      "items": {
+        "$ref": "#/$defs/StandDef"
+      },
+      "type": "array"
     },
     "steps": {
       "default": 0.0,
@@ -388,6 +580,11 @@
       "format": "uint32",
       "minimum": 0,
       "type": "integer"
+    },
+    "wades": {
+      "default": false,
+      "description": "A trail that goes down into water and comes out on the far side:\nnothing is graded, filled or decked in between.",
+      "type": "boolean"
     },
     "walk": {
       "anyOf": [

@@ -1,0 +1,9 @@
+{
+  "name": "polar_bear_juvenile",
+  "version": 1,
+  "introduced_by": "kaldvik",
+  "notes": "The polar bear's juvenile form (polar_bear `forms`): a round-headed white cub with a short muzzle and round ears, drawn small at a juvenile's scale. Only its model is used.",
+  "colors": {"bear": [240, 236, 222], "muzzle": [226, 220, 204], "dark": [30, 28, 28]},
+  "like": "polar_bear",
+  "scale": 0.92
+}

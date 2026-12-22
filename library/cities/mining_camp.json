@@ -1,0 +1,37 @@
+{
+  "name": "mining_camp",
+  "version": 1,
+  "introduced_by": "redrock",
+  "notes": "A desert mining camp: beaten-dirt streets, few lamps, no gardens, no cafe tables. Meant for a town that stands its world's own false fronts and shacks on its plots (`houses`, `footprints: false`) along a main street laid as a `camp_street` ribbon and given to it as `streets`.",
+  "like": "old_town",
+  "deck": "weathered_planks",
+  "deck_top": "weathered_planks",
+  "rail": "timber_frame",
+  "town": {
+    "walls": {"village": ["desert_planks"], "ribbon": ["desert_planks"]},
+    "roofs": {"village": ["corrugated_tin"], "ribbon": ["corrugated_tin"]},
+    "trims": ["trim_dark"],
+    "streets": {
+      "main": "path_dirt",
+      "ring": "path_dirt",
+      "street": "path_dirt",
+      "lane": "path_dirt",
+      "close": "path_dirt",
+      "alley": "path_dirt",
+      "country": "path_dirt",
+      "village_main": "path_dirt",
+      "village_street": "path_dirt",
+      "ribbon_main": "path_dirt",
+      "drive": "path_dirt"
+    },
+    "plaza": "path_dirt",
+    "flat_roof": "corrugated_tin",
+    "church": "desert_planks",
+    "trees": [],
+    "field_wall": "timber_fence",
+    "rail": "timber_fence",
+    "town_wall": "timber_fence",
+    "garden": "timber_fence"
+  },
+  "dress": {"lamp": "lamp_post_timber", "lamp_gap": 40, "cafes": [], "shop_names": [], "cafe_names": [], "boxes": 0.0}
+}

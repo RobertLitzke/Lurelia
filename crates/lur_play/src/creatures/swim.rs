@@ -34,6 +34,8 @@ pub struct Stats {
     pub fish: u32,
     pub whales: u32,
     pub leaps: u32,
+    /// Breaths taken at the surface (`breath_s`).
+    pub breaths: u32,
     /// Hunters rushing a school this step, and fish caught.
     pub chases: u32,
     pub caught: u32,
@@ -394,6 +396,10 @@ pub fn spawn_whale(world: &mut hecs::World, s: usize, species: &[Species], model
     }
 }
 
+/// How long a breather stays at the surface for a breath, coming up to it
+/// included, seconds.
+const BREATH_S: f32 = 4.5;
+
 /// A splash at surface point `at` (a seal diving in): `size` 0.5 small, 1 big.
 pub fn splash_at(cues: &mut Vec<Cue>, at: Vec3, size: f32) {
     splash(cues, "splash", at, 0.6 * size, size * 1.2);
@@ -422,6 +428,7 @@ pub fn update(cx: &mut super::movers::StepCtx) {
     // tallies of what has happened run on.
     *stats = Stats {
         leaps: stats.leaps,
+        breaths: stats.breaths,
         spouts: stats.spouts,
         breaches: stats.breaches,
         shallow: stats.shallow,
@@ -711,6 +718,16 @@ pub fn update(cx: &mut super::movers::StepCtx) {
                 // Down into the coral.
                 want_y = b_here + 0.2;
             }
+            // Up for air, each member in its own time.
+            let since = if sp.beh.breath_s > 0.0 { (cx.now + (f.lane * 7.31).fract().abs() * sp.beh.breath_s) % sp.beh.breath_s } else { f32::MAX };
+            let airing = since < BREATH_S;
+            if airing {
+                want_y = top_here;
+                if since <= BREATH_S * 0.6 && since + dt > BREATH_S * 0.6 && p.y > top_here - models[l.model].height * 1.6 {
+                    splash(sprays, "splash_mist", Vec3::new(p.x, top_here, p.z), 0.12, 0.35);
+                    stats.breaths += 1;
+                }
+            }
             // Darting away from a hunter close by, one fish at a time: a bait
             // ball splits round the jack driving through it.
             if let Some(h) = hunted_near(me.species, p, 4.0) {
@@ -806,8 +823,8 @@ pub fn update(cx: &mut super::movers::StepCtx) {
             // A small fish keeps its whole body under, back and fins too; in
             // water shallower than it is tall it settles into the bed, which
             // hides it, rather than standing out of the water.
-            let under = models[l.model].height * if big { 0.75 } else { 1.0 };
-            let hi = top - 0.12 - under;
+            let under = models[l.model].height * if airing { 0.6 } else if big { 0.75 } else { 1.0 };
+            let hi = top - if airing { 0.0 } else { 0.12 } - under;
             l.pos.y = l.pos.y.clamp((b + 0.1).min(hi), hi.max(b - under * 0.5));
             // The bed is the floor under the fish (`bed_under`), but the
             // rock beside it is not in that: a step into a solid voxel is

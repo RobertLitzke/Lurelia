@@ -1,0 +1,9 @@
+{
+  "name": "cabin_glass",
+  "version": 1,
+  "introduced_by": "hemlow",
+  "notes": "The panes of Loftwood's cabins: a low amber lamp behind them from dusk, softer than `window_warm`.",
+  "like": "window_warm",
+  "glow": 0.4,
+  "texture": {"base": [214, 132, 62], "alt": [236, 164, 88], "calm": {"base": [214, 132, 62], "alt": [236, 164, 88]}}
+}

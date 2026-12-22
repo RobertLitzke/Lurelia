@@ -90,6 +90,7 @@
   "vary": {"size": 0.1, "shade": 0.1, "hue": 0.06},
   "rig": {
     "plan": "quadruped",
+    "stride": {"nod": 0.03, "lift": 0.09},
     "bones": [
       {"name": "body", "role": "root"},
       {"name": "hips", "role": "spine", "parent": "body", "joint": [17, 20.5, 35.5]},

@@ -7,11 +7,12 @@
   "width": 2.5,
   "lift": 0.0,
   "max_span": 0.0,
-  "deck": {"thick": 0.25, "mat": "weathered_planks", "under": "timber_frame"},
+  "deck": {"thick": 0.25, "mat": "temple_cedar", "under": "timber_frame"},
   "rails": [{"side": "left", "out": -0.25, "from": 0.95, "to": 1.2, "thick": 0.25, "mat": "timber_frame"}],
   "posts": [
     {"side": "left", "out": -0.25, "every": 0.5, "size": [0.25, 0.95, 0.25], "mat": "timber_frame"},
-    {"side": "left", "out": -0.25, "every": 2.5, "size": [0.25, 1.45, 0.25], "mat": "timber_frame"}
+    {"side": "left", "out": -0.25, "every": 2.5, "size": [0.25, 1.45, 0.25], "mat": "timber_frame"},
+    {"side": "left", "out": -0.25, "every": 2.5, "size": [0.25, 0.25, 0.25], "base": 1.45, "mat": "fairy_light"}
   ],
   "tags": ["platform", "rail", "treehouse"]
 }

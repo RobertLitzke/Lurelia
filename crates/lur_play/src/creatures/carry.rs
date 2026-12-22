@@ -52,6 +52,12 @@ pub struct Hunter {
     pub fed: f32,
     /// The carcass it is carrying, making for or eating (walkers).
     pub meal: Option<hecs::Entity>,
+    /// What its pack has it doing this step (pack.rs; walkers).
+    pub part: Option<super::pack::Part>,
+    /// A leap onto its prey under way (pounce.rs), and seconds until it can
+    /// leap or bite again.
+    pub spring: Option<super::pounce::Spring>,
+    pub rest: f32,
 }
 
 impl Hunter {
@@ -121,7 +127,7 @@ pub fn take(world: &mut hecs::World, species: &[Species], models: &[Model], kill
             eprintln!("VG_CATCH: {by} took a {who}");
         }
         let grip = grab(world, hunter, victim, models, flier);
-        let _ = world.insert(victim, (age, Carried { by: hunter, grip }, Carcass::fresh(prey_m.height, at)));
+        let _ = world.insert(victim, (age, Carried { by: hunter, grip }, { let scale = world.get::<&crate::variety::Morph>(victim).map_or(1.0, |m| m.scale); Carcass::of(prey_m, scale, at) }));
     }
 }
 
